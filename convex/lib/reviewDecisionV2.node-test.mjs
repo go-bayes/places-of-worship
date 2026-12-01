@@ -13,7 +13,7 @@ import {
   sortedPlaceLinks,
 } from "./reviewDecisionV2.ts";
 import { DEFINITION_STAMP, RULINGS } from "./rulingRegister.generated.ts";
-import { canonicalJson } from "./sha256.ts";
+import { canonicalJson, sha256 } from "./sha256.ts";
 
 const met = { finding: "met" };
 const criteria = (c1 = met, c2 = met, c3 = met) => ({ c1, c2, c3 });
@@ -86,4 +86,38 @@ test("the version 2 envelope sorts its set-like arrays, so input order does not 
   // absent keys drop out of the canonical bytes
   assert.ok(!canonicalJson(one).includes("review_snapshot_hash"));
   assert.ok(!canonicalJson(one).includes("rejection_kind"));
+});
+
+// a frozen vector: two competing findings, unsorted place links and cited
+// rulings. any change to the envelope, to sortedFindings or to
+// sortedPlaceLinks changes this hash and must come with a new hash version
+test("the version 2 decision hash of a fixed decision is frozen", () => {
+  const envelope = decisionHashV2Envelope({
+    v1Fields: {
+      review_decision_id: "task_1:review:1789000000000:users_2",
+      task_id: "task_1",
+      evidence_draft_id: "task_1:draft",
+      reviewer_user_id: "users_2",
+      decision_status: "accepted_for_export",
+      decision_note: "Checked the record and its sources.",
+      identity_decision: "conversion",
+      target_year_affects: [],
+      created_at: 1789000000000,
+      updated_at: 1789000000000,
+    },
+    identityFindings: [
+      { passage_key: "resumption|2015|link:bbbbbbbbbbbbbbbb", passage_date: { mode: "known", date: "2015" }, relation: "succeeds", manner_of_passage: "sale", rejected_reading: "The retreat began a new place.", account_source: "Diocesan sale record", competing: true },
+      { passage_key: "resumption|2015|link:bbbbbbbbbbbbbbbb", passage_date: { mode: "known", date: "2015" }, relation: "continues", rejected_reading: "The sale ended the place.", account_source: "Parish history", competing: true },
+    ],
+    placeLinks: [
+      { link_type: "shares_precinct", to_ref: "n2", start: { mode: "known", date: "2000" } },
+      { link_type: "by_location", to_ref: "n1" },
+    ],
+    criteriaAssessment: { c1: { finding: "met" }, c2: { finding: "met" }, c3: { finding: "uncertain" } },
+    rejectionKind: undefined,
+    rulingsCited: ["R-B", "R-A"],
+    definitionSha256: "a".repeat(64),
+    reviewSnapshotHash: "b".repeat(64),
+  });
+  assert.equal(sha256(canonicalJson(envelope)), "2f633d62bc03dd11d0846b99693ea1c7ce767546ef954bfb5c93600526aa8255");
 });

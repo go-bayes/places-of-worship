@@ -212,3 +212,35 @@ test("a new-place basis is refused while worship continues across a passage", ()
   // new place, no predecessor, is a valid answer where there is no passage
   assert.doesNotThrow(() => check([], [], { identityDecision: "new_candidate" }));
 });
+
+test("a community that returns after another community's period is a change of community each time", () => {
+  const T = "link:tttttttttttttttt";
+  const segments = [
+    seg({ link: LINK_P, start: "1900", end: "1950", endBasis: "departure_stated" }),
+    seg({ link: T, start: "1950", startBasis: "arrival_stated", end: "1980", endBasis: "departure_stated" }),
+    seg({ link: LINK_P, start: "1980", startBasis: "arrival_stated" }),
+  ];
+  const passages = listIdentityPassages(segments, [], undefined);
+  assert.deepEqual(passages.map((p) => passageLabel(p)), ["Community changed, 1950", "Community changed, 1980"]);
+  assert.equal(new Set(passages.map((p) => p.passage_key)).size, 2);
+});
+
+test("hagia sophia (dates shifted after 1600): every change of community, including a return, is a passage", () => {
+  const O = "link:oooooooooooooooo", LA = "link:llllllllllllllll", M = "link:mmmmmmmmmmmmmmmm";
+  const segments = [
+    seg({ link: O, start: "1650", startBasis: "founding_stated", end: "1700", endBasis: "departure_stated" }),
+    seg({ link: LA, start: "1700", startBasis: "arrival_stated", end: "1750", endBasis: "departure_stated" }),
+    seg({ link: O, start: "1750", startBasis: "arrival_stated", end: "1800-05", endBasis: "departure_stated" }),
+    seg({ link: M, start: "1800-05", startBasis: "arrival_stated", end: "1900", endBasis: "departure_stated" }),
+  ];
+  assert.deepEqual(listIdentityPassages(segments, [], undefined).map((p) => passageLabel(p)), ["Community changed, 1700", "Community changed, 1750", "Community changed, 1800-05"]);
+});
+
+test("a gap of months inside one year is no resumption: every year stays in use", () => {
+  const within = [seg({ link: LINK_P, start: "1900", end: "1950-06" }), seg({ link: LINK_P, start: "1950-09" })];
+  assert.deepEqual(listIdentityPassages(within, [], undefined), []);
+  const adjacent = [seg({ link: LINK_P, start: "1900", end: "1950" }), seg({ link: LINK_P, start: "1951" })];
+  assert.deepEqual(listIdentityPassages(adjacent, [], undefined), []);
+  const wholeYear = [seg({ link: LINK_P, start: "1900", end: "1950" }), seg({ link: LINK_P, start: "1952" })];
+  assert.deepEqual(listIdentityPassages(wholeYear, [], undefined).map((p) => p.kind), ["resumption"]);
+});

@@ -12,6 +12,23 @@ import { sortedFindings } from "./identityFindings.ts";
 import type { CriteriaAssessment, IdentityFinding, PlaceLinkInput, PlaceLinkType, RejectionKind } from "./portalContracts.ts";
 
 export const MAX_RULINGS_CITED = 20;
+
+// a community whose grouping the contributor could not settle: one place or
+// two is a reviewer's decision, which acceptance waits for (definition
+// 0.1.7: in one precinct, spaces used by communities under separate bodies
+// are separate places)
+export const UNCERTAIN_GROUPING_REFUSAL = "The contributor could not say whether one body organises this community's worship with the others here, so this may be two places. Before accepting, confirm with the contributor that one body (or one shared room) holds them together, or request changes so that the community is entered as its own place and linked as sharing a precinct.";
+
+// refuses acceptance while a link that an active period names has grouping
+// basis uncertain
+export function assertGroupingSettled(
+  links: readonly { link_id: string; grouping_basis?: string }[],
+  activeLinkIds: ReadonlySet<string>,
+): void {
+  if (links.some((link) => activeLinkIds.has(link.link_id) && link.grouping_basis === "uncertain")) {
+    throw new Error(UNCERTAIN_GROUPING_REFUSAL);
+  }
+}
 export const MIN_REASON_NOTE = 8;
 
 export type CriterionKey = "c1" | "c2" | "c3";

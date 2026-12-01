@@ -2,12 +2,13 @@ import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { exportAuthorityDecision } from "./lib/exportEligibility";
-import { mapRefOf } from "./lib/placeRefs";
+import { mapRefOf, refSpellings, registryRefsOf } from "./lib/placeRefs";
 import {
   applyPlacePlan,
   placeForTask,
   placeLinksForDecision,
   planPlace,
+  tasksSharingMapRef,
   type PlanMode,
 } from "./lib/placeRegistry";
 
@@ -19,10 +20,16 @@ import {
 // person has reviewed it and named a resolution. run a dry run first:
 //   npx convex run places:backfillRegistry '{"dryRun":true,"cursor":null}'
 // then the same with "status":"exported", then the write runs.
+//
+// a dry run reports what the write run with the same arguments writes: a
+// task whose plan reads a ref that an earlier task on the same page would
+// register is deferred in both, and registered by a rerun once that task
+// is in the registry.
 
 const BACKFILL_PAGE_DEFAULT = 50;
-const BACKFILL_PAGE_MAX = 200;
-const ACCEPTED_STATUSES = ["pi_accepted", "exported"] as const;
+// about fifteen indexed reads a task, so a page stays well inside one
+// transaction's read limits
+const BACKFILL_PAGE_MAX = 100;
 
 const collisionResolution = v.object({
   task_id: v.string(),
@@ -41,6 +48,7 @@ const taskOutcome = v.object({
     v.literal("grandfathered"),
     v.literal("collision"),
     v.literal("refused"),
+    v.literal("deferred"),
   ),
   map_ref: v.union(v.string(), v.null()),
   site_id: v.union(v.string(), v.null()),
@@ -53,18 +61,12 @@ const taskOutcome = v.object({
   reason: v.optional(v.string()),
 });
 
-async function tasksSharingMapRef(ctx: any, task: Doc<"tasks">): Promise<string[]> {
-  const others = new Set<string>();
-  const collect = async (index: string, field: string, value: string | undefined) => {
-    if (value === undefined || value.trim() === "") return;
-    const rows: Doc<"tasks">[] = await ctx.db.query("tasks").withIndex(index, (q: any) => q.eq(field, value)).collect();
-    for (const row of rows) {
-      if (row.task_id !== task.task_id && (ACCEPTED_STATUSES as readonly string[]).includes(row.status)) others.add(row.task_id);
-    }
-  };
-  await collect("by_matched_site", "matched_current_site_id", task.matched_current_site_id);
-  await collect("by_candidate_site", "candidate_site_id", task.candidate_site_id);
-  return [...others].sort();
+// the refs a task's plan reads, every spelling: its own refs and the refs
+// its decision links
+function refsReadBy(task: Doc<"tasks">, linked: readonly string[]): Set<string> {
+  const out = new Set<string>();
+  for (const ref of [...registryRefsOf(task).map((row) => row.ref), ...linked]) for (const spelling of refSpellings(ref)) out.add(spelling);
+  return out;
 }
 
 export const backfillRegistry = internalMutation({
@@ -87,6 +89,7 @@ export const backfillRegistry = internalMutation({
       grandfathered: v.number(),
       collision: v.number(),
       refused: v.number(),
+      deferred: v.number(),
     }),
     tasks: v.array(taskOutcome),
   }),
@@ -99,7 +102,9 @@ export const backfillRegistry = internalMutation({
       .withIndex("by_status_priority", (q) => q.eq("status", status))
       .paginate({ numItems: pageSize, cursor: args.cursor });
     const now = Date.now();
-    const counts = { already_registered: 0, reused: 0, minted: 0, grandfathered: 0, collision: 0, refused: 0 };
+    const counts = { already_registered: 0, reused: 0, minted: 0, grandfathered: 0, collision: 0, refused: 0, deferred: 0 };
+    // every spelling of the refs earlier tasks on this page may register
+    const pageRefs = new Set<string>();
     const tasks: Array<typeof taskOutcome.type> = [];
 
     for (const task of page.page) {
@@ -121,6 +126,15 @@ export const backfillRegistry = internalMutation({
         continue;
       }
       const links = await placeLinksForDecision(ctx, authority.review_decision_id);
+      // a plan that reads what an earlier task on this page registers
+      // waits for a rerun, so a dry run and a write run agree
+      const reads = refsReadBy(task, [...(authority.linked_site_ids ?? []), ...links.map((link) => link.to_ref)]);
+      const dependsOnPage = [...reads].some((ref) => pageRefs.has(ref));
+      for (const ref of registryRefsOf(task)) for (const spelling of refSpellings(ref.ref)) pageRefs.add(spelling);
+      if (dependsOnPage) {
+        record({ outcome: "deferred", site_id: null, reason: "An earlier task on this page registers a place this task's plan reads; a rerun registers it." });
+        continue;
+      }
       const resolution = resolutions.get(task.task_id);
       const mode: PlanMode = resolution ?? "auto";
       let plan;

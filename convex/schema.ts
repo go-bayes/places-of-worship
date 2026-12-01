@@ -700,6 +700,10 @@ export default defineSchema({
     replaced_by: v.array(v.string()),
     minted_from_task_id: v.string(),
     minted_acceptance_id: v.string(),
+    // the identity basis of the decision the place was registered under:
+    // a place another task registered as new at a shared point is not
+    // joined by a same-place decision on that point
+    minted_identity_decision: v.optional(v.string()),
     retired_by_acceptance_id: v.optional(v.string()),
     created_at: v.number(),
   })

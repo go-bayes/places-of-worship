@@ -96,7 +96,7 @@ test("place registry: a task with no map ref is minted a pow: id at acceptance; 
   assert.equal(w.rows.places.length, 1);
 });
 
-test("place registry: two places at one osm point coexist; a same-site task or a duplicate naming the shared point is then refused, and a duplicate naming a place one place holds joins it", async () => {
+test("place registry: two places at one osm point coexist; a same-site task joins the place whose site_id is the point, and a duplicate naming a site_id or a task joins that place", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 500));
   await w.addTask(osmTask("task_2", 500));
@@ -114,13 +114,14 @@ test("place registry: two places at one osm point coexist; a same-site task or a
     w.rows.place_refs.filter((row) => row.ref === "n500").map((row) => row.site_id).sort(),
     [second.site_id, "n500"].sort(),
   );
-  // the point now names two places: a same-site decision cannot choose
-  await assert.rejects(accept(w, "task_3", { identity_decision: "same_site" }), /names two places/);
-  // nor can a duplicate that links to the point
-  await assert.rejects(
-    accept(w, "task_4", { identity_decision: "duplicate", linked_site_ids: ["n500"] }),
-    /This reference names two places; choose one in the link\./,
-  );
+  // n500 is the first chapel's site_id: a same-site task on the point joins
+  // it, and the minted chapel, which only sits at the point, is left out
+  const third = await accept(w, "task_3", { identity_decision: "same_site" });
+  assert.equal(third.site_id, "n500");
+  // a duplicate that names the site_id n500 joins that place, although
+  // the osm point is shared
+  const fourth = await accept(w, "task_4", { identity_decision: "duplicate", linked_site_ids: ["n500"] });
+  assert.equal(fourth.site_id, "n500");
   // a duplicate that names the first place's task resolves to it
   await accept(w, "task_6", { identity_decision: "same_site" });
   const dup = await accept(w, "task_5", { identity_decision: "duplicate", linked_site_ids: ["task_6"] });
@@ -246,10 +247,13 @@ test("backfillRegistry: a dry run writes nothing and reports collisions; a write
 
   const dry = await backfillRegistry._handler(w.ctx, { dryRun: true, cursor: null });
   assert.equal(dry.is_done, true);
-  assert.deepEqual(dry.counts, { already_registered: 0, reused: 0, minted: 1, grandfathered: 1, collision: 2, refused: 0 });
+  // task_d shares task_c's point on the same page: it waits for a rerun, in
+  // the dry run and the write run alike
+  assert.deepEqual(dry.counts, { already_registered: 0, reused: 0, minted: 1, grandfathered: 1, collision: 1, refused: 0, deferred: 1 });
   const byTask = Object.fromEntries(dry.tasks.map((row) => [row.task_id, row]));
   assert.equal(byTask.task_a.site_id, "n11");
   assert.deepEqual(byTask.task_c.other_task_ids, ["task_d"]);
+  assert.equal(byTask.task_d.outcome, "deferred");
   assert.equal(w.rows.places.length, 0);
   assert.equal(w.rows.place_refs.length, 0);
 
@@ -270,7 +274,13 @@ test("backfillRegistry: a dry run writes nothing and reports collisions; a write
   });
   assert.equal(reviewed.counts.already_registered, 2);
   assert.equal(reviewed.counts.grandfathered, 1);
-  assert.equal(reviewed.counts.minted, 1);
+  assert.equal(reviewed.counts.deferred, 1);
+  const rerun = await backfillRegistry._handler(w.ctx, {
+    dryRun: false,
+    cursor: null,
+    collisionResolutions: [{ task_id: "task_d", resolve: "own_place" }],
+  });
+  assert.equal(rerun.counts.minted, 1);
   assert.equal(place(w, "n22").minted_from_task_id, "task_c");
   assert.equal(w.rows.places.length, 4);
 
@@ -283,9 +293,10 @@ test("backfillRegistry: a reviewed collision may join the place its map ref alre
   await legacyAccepted(w, osmTask("task_c", 22), { identity_decision: "same_site" });
   await legacyAccepted(w, osmTask("task_d", 22), { identity_decision: "new_candidate" });
   const first = await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: null });
-  // the same-site task's own map ref is free, so it is grandfathered; the
-  // other waits as a collision
-  assert.equal(first.counts.collision, 2);
+  // the two tasks share a map ref: the first waits as a collision, and the
+  // second, on the same page, is deferred
+  assert.equal(first.counts.collision, 1);
+  assert.equal(first.counts.deferred, 1);
   await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: null, collisionResolutions: [{ task_id: "task_c", resolve: "own_place" }] });
   const joined = await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: null, collisionResolutions: [{ task_id: "task_d", resolve: "join_map_ref_place" }] });
   assert.equal(joined.counts.reused, 1);

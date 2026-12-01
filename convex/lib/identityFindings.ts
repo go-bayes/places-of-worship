@@ -183,15 +183,18 @@ export function listIdentityPassages(
   const resumedAt = new Set<string>();
 
   // resumptions: a worship segment that begins after every earlier worship
-  // segment of any link has ended, by at least one uncovered day, or after
-  // a stated closure (or with a stated reopening) that no other link spans
+  // segment of any link has ended, with at least one whole calendar year
+  // between that no worship segment reaches (the derivation's unit), or
+  // after a stated closure (or with a stated reopening) that no other link
+  // spans
   for (let index = 1; index < worship.length; index += 1) {
     const current = worship[index];
     const earlier = worship.slice(0, index);
     const begins = current.startLower ?? current.startUpper;
     if (begins === undefined) continue;
     const coverEnd = earlier.reduce((max, row) => (row.coverEnd > max ? row.coverEnd : max), "0000-00-00");
-    const byDates = current.startLower !== undefined && current.startLower > dayAfter(coverEnd);
+    const byDates = current.startLower !== undefined && current.startLower > dayAfter(coverEnd)
+      && (yearOf(current.startLower) as number) - (yearOf(coverEnd) as number) >= 2;
     let byBases = false;
     if (!byDates) {
       // the earlier segment that ends last governs the stated bases
@@ -227,36 +230,46 @@ export function listIdentityPassages(
   }
 
   // changes of community: one link's worship ends and another link's
-  // first worship begins across one date (the same year or the next), while
-  // the first link has no worship reaching past that date
+  // worship begins across one date (the same year or the next), while the
+  // first link has no worship reaching past that date. every segment of the
+  // incoming link is tested, so a community that returns after another
+  // community's period is a change of community too: its earlier segment
+  // ended before the other community's segment did
   const byLink = new Map<string, Placed[]>();
   for (const row of worship) byLink.set(row.link, [...(byLink.get(row.link) ?? []), row]);
   for (const [incoming, rows] of byLink) {
-    const first = rows[0];
-    if (resumedAt.has(first.segment.occupancy_id)) continue;
-    const begins = first.startLower ?? first.startUpper;
-    if (begins === undefined) continue;
-    const beginLow = yearOf(first.startLower ?? first.startUpper) as number;
-    const beginHigh = yearOf(first.startUpper ?? first.startLower) as number;
-    for (const [outgoing, others] of byLink) {
-      if (outgoing === incoming) continue;
-      const ended = others.find((row) => {
-        if (row.coverEnd >= FAR_FUTURE || row.sortKey > first.sortKey) return false;
-        const endLow = yearOf(row.endLower ?? row.coverEnd) as number;
-        const endHigh = yearOf(row.coverEnd) as number;
-        return beginLow <= endHigh + 1 && beginHigh >= endLow;
-      });
-      if (ended === undefined) continue;
-      if (others.some((row) => row !== ended && row.sortKey <= first.sortKey && row.coverEnd > ended.coverEnd)) continue;
-      const date = segmentStartDate(first.segment);
-      if (date === undefined) continue;
-      add({
-        passage_key: passageKey("community_change", outgoing, incoming),
-        kind: "community_change",
-        passage_date: date,
-        link_ids: [outgoing, incoming],
-        occupancy_ids: [ended.segment.occupancy_id, first.segment.occupancy_id],
-      });
+    for (const [index, current] of rows.entries()) {
+      if (resumedAt.has(current.segment.occupancy_id)) continue;
+      const begins = current.startLower ?? current.startUpper;
+      if (begins === undefined) continue;
+      const previous = index > 0 ? rows[index - 1] : undefined;
+      const beginLow = yearOf(current.startLower ?? current.startUpper) as number;
+      const beginHigh = yearOf(current.startUpper ?? current.startLower) as number;
+      for (const [outgoing, others] of byLink) {
+        if (outgoing === incoming) continue;
+        const ended = others.find((row) => {
+          if (row.coverEnd >= FAR_FUTURE || row.sortKey > current.sortKey) return false;
+          // the incoming community's own earlier period ended first
+          if (previous !== undefined && !(previous.coverEnd < row.coverEnd)) return false;
+          const endLow = yearOf(row.endLower ?? row.coverEnd) as number;
+          const endHigh = yearOf(row.coverEnd) as number;
+          return beginLow <= endHigh + 1 && beginHigh >= endLow;
+        });
+        if (ended === undefined) continue;
+        if (others.some((row) => row !== ended && row.sortKey <= current.sortKey && row.coverEnd > ended.coverEnd)) continue;
+        const date = segmentStartDate(current.segment);
+        if (date === undefined) continue;
+        add({
+          // the first segment keeps the link pair alone; a return adds its date
+          passage_key: index === 0
+            ? passageKey("community_change", outgoing, incoming)
+            : passageKey("community_change", outgoing, incoming, dateKey(date)),
+          kind: "community_change",
+          passage_date: date,
+          link_ids: [outgoing, incoming],
+          occupancy_ids: [ended.segment.occupancy_id, current.segment.occupancy_id],
+        });
+      }
     }
   }
   for (const change of chain?.changes ?? []) {

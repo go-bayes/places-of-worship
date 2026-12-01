@@ -21,12 +21,14 @@ import { assertIdentityFindings, listIdentityPassages, passageLabel, type Passag
 import {
   assertAcceptanceCriteria,
   assertCriteriaAssessment,
+  assertGroupingSettled,
   assertRejection,
   assertRulingsCited,
   currentDefinitionStamp,
   decisionHashV2Envelope,
   type HashedPlaceLink,
 } from "./lib/reviewDecisionV2";
+import { planPlace } from "./lib/placeRegistry";
 
 async function getTaskOrThrow(ctx: any, taskId: string): Promise<Doc<"tasks">> {
   const task = await ctx.db
@@ -348,6 +350,18 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
     // rulings; without the envelope the v1 rules apply unchanged, so an open
     // tab on the old portal keeps working
     assertNoV2FieldsOnV1(args.decision);
+    // an unsettled grouping waits for the reviewer, under either contract
+    if (args.decision.decision_status === "accepted_for_export" && judgedDraft !== null) {
+      const draftId = judgedDraft.evidence_draft_id;
+      const links = await ctx.db.query("occupancy_links").withIndex("by_parent", (q) => q.eq("parent_draft_id", draftId)).take(41);
+      if (links.some((link) => link.grouping_basis === "uncertain")) {
+        const segments = await ctx.db
+          .query("site_occupancies")
+          .withIndex("by_parent_status_and_segment", (q) => q.eq("parent_evidence_draft_id", draftId).eq("claim_status", "submitted"))
+          .take(41);
+        assertGroupingSettled(links, new Set(segments.map((segment) => segment.link_id).filter((id): id is string => typeof id === "string")));
+      }
+    }
     const v2 = args.decision.review_contract_version === "review_v2"
       ? await checkReviewV2(ctx, task, judgedDraft, args.decision)
       : undefined;
@@ -357,6 +371,18 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
       : checkedLinks === undefined
         ? undefined
         : await resolveIdentityLinks(ctx.db, task, checkedLinks, args.decision.confirm_unmatched_links === true);
+    // the place registry reads the decision at acceptance; a decision it
+    // would refuse there (a same-place decision on a point another task
+    // took as a new place, a duplicate of an unregistered place, a link to
+    // the place itself) is refused now, while the reviewer can still change it
+    if (args.decision.decision_status === "accepted_for_export") {
+      await planPlace(
+        ctx,
+        task,
+        { review_decision_id: "", identity_decision: args.decision.identity_decision, linked_site_ids: linkedSiteIds },
+        (v2?.placeLinks ?? []).map((link) => ({ link_type: link.link_type, to_ref: link.to_ref })),
+      );
+    }
     assertMaxString("review decision note", args.decision.decision_note, TASK_REASON_MAX);
     assertMaxString("accepted action", args.decision.accepted_action, MEDIUM_TEXT_MAX);
     assertMaxString("required follow-up", args.decision.required_follow_up, LONG_TEXT_MAX);

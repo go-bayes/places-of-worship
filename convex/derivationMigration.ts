@@ -11,6 +11,8 @@ import type { QueryCtx } from "./_generated/server";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { segmentBounds, type OccupancySegment } from "./lib/occupancies";
 import { meteredCtx, newMeter } from "./lib/readMeter";
+import { mapRefOf } from "./lib/placeRefs";
+import { tasksSharingMapRef } from "./lib/placeRegistry";
 import {
   derivationInputs,
   deriveForParent,
@@ -41,8 +43,15 @@ const blankRow = (kind: string, taskId: string): ReportRow => ({
   old_status: "", old_rule: "", new_status: "", new_rule: "", detail: "",
 });
 
-// the decided task statuses: a parent on one of these is never re-derived
-const DECIDED_TASK_STATUSES = new Set(["pi_accepted", "exported"]);
+// the decided task statuses: a parent on one of these is never re-derived.
+// reviewed is decided: a reviewer accepted and the pi ratifies the derived
+// rows the reviewer saw
+const DECIDED_TASK_STATUSES = new Set(["reviewed", "pi_accepted", "exported"]);
+// the draft statuses a full re-derivation may touch: records still open.
+// an accepted, superseded, withdrawn or rejected draft is marked only
+const OPEN_DRAFT_STATUSES = new Set(["draft", "submitted", "unresolved_note"]);
+// the impact report's page ceiling, so a page stays inside one transaction
+const IMPACT_PAGE_MAX = 100;
 const CONFIRMED_STATES = new Set(["reviewer_confirmed", "reviewer_overridden"]);
 // a single v1 record longer than this, open to the present, may hide a
 // silent bridge across years no source covers
@@ -119,15 +128,11 @@ async function taskFindings(ctx: QueryCtx, task: Doc<"tasks">): Promise<ReportRo
   if (before !== after) {
     out.push({ ...blankRow("wide_row_count_changes", task.task_id), old_status: String(before), new_status: String(after), detail: `${accepted.length} accepted draft${accepted.length === 1 ? "" : "s"}; estimate from draft statuses, the export recheck decides` });
   }
-  const ref = task.matched_current_site_id ?? task.candidate_site_id;
-  if (ref !== undefined) {
-    const sameRef = [
-      ...(await ctx.db.query("tasks").withIndex("by_matched_site", (q) => q.eq("matched_current_site_id", ref)).take(20)),
-      ...(await ctx.db.query("tasks").withIndex("by_candidate_site", (q) => q.eq("candidate_site_id", ref)).take(20)),
-    ];
-    const others = [...new Set(sameRef
-      .filter((t) => t.task_id !== task.task_id && DECIDED_TASK_STATUSES.has(t.status))
-      .map((t) => t.task_id))].sort();
+  const ref = mapRefOf(task);
+  if (ref !== null) {
+    // the backfill's own test: every spelling of the map site id, the
+    // candidate id and the osm object
+    const others = await tasksSharingMapRef(ctx, task);
     // each pair once, from its lower task id
     for (const other of others) {
       if (other < task.task_id) continue;
@@ -152,11 +157,12 @@ export const v4ImpactReport = internalQuery({
   handler: async (ctx, args) => {
     const meter = newMeter("impact_report");
     const read = meteredCtx(ctx, meter) as QueryCtx;
+    const paginationOpts = { ...args.paginationOpts, numItems: Math.min(Math.max(Math.trunc(args.paginationOpts.numItems), 1), IMPACT_PAGE_MAX) };
     const rows: ReportRow[] = [];
     let continueCursor: string;
     let isDone: boolean;
     if (args.section === "derivation") {
-      const page = await read.db.query("evidence_drafts").paginate(args.paginationOpts);
+      const page = await read.db.query("evidence_drafts").paginate(paginationOpts);
       for (const parent of page.page) {
         const inputs = await derivationInputs(read, parent.evidence_draft_id);
         if (inputs.segments.length === 0) continue;
@@ -170,7 +176,7 @@ export const v4ImpactReport = internalQuery({
       }
       ({ continueCursor, isDone } = page);
     } else {
-      const page = await read.db.query("tasks").paginate(args.paginationOpts);
+      const page = await read.db.query("tasks").paginate(paginationOpts);
       for (const task of page.page) rows.push(...(await taskFindings(read, task)));
       ({ continueCursor, isDone } = page);
     }
@@ -179,7 +185,8 @@ export const v4ImpactReport = internalQuery({
 });
 
 // re-derives under v4 only the parents nobody has decided: every stored row
-// still derived_unconfirmed, on a task that is not accepted or exported.
+// still derived_unconfirmed, on an open draft (draft, submitted or
+// unresolved note) of a task not reviewed, accepted or exported.
 // every other parent gets pending_rederivation only. a dry run reports what
 // it would do and writes nothing
 export const rederiveUnconfirmed = internalMutation({
@@ -214,7 +221,9 @@ export const rederiveUnconfirmed = internalMutation({
         .query("derived_target_year_states")
         .withIndex("by_parent_evidence_draft_id", (q) => q.eq("parent_evidence_draft_id", parent.evidence_draft_id))
         .collect()).filter((row) => row.review_state !== "superseded");
-      const undecided = stored.every((row) => row.review_state === "derived_unconfirmed") && !DECIDED_TASK_STATUSES.has(task.status);
+      const undecided = stored.every((row) => row.review_state === "derived_unconfirmed")
+        && !DECIDED_TASK_STATUSES.has(task.status)
+        && OPEN_DRAFT_STATUSES.has(parent.draft_status);
       if (undecided) {
         if (!args.dryRun) await rederive(ctx, task, parent, args.actorUserId!, "migration", now);
         rederived.push(parent.evidence_draft_id);

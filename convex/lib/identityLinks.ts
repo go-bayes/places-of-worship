@@ -205,6 +205,24 @@ export function unmatchedLinksMessage(ids: readonly string[]): string {
 // matches more than one place, a link to this task's own place, and two
 // links that name the same place; after those checks, it refuses links
 // accepted by form alone unless confirmUnmatched is true
+// the registry site_id a ref is, under either osm spelling, or undefined
+async function registrySiteId(db: TaskReader, id: string): Promise<string | undefined> {
+  const osm = osmObjectOf(id);
+  const spellings = osm === undefined ? [id] : [id, `osm:${osm.type}/${osm.number}`, `${osm.type[0]}${osm.number}`];
+  for (const spelling of new Set(spellings)) {
+    const rows = await db.query("places").withIndex("by_site_id", (q) => q.eq("site_id", spelling)).take(1);
+    if (rows.length > 0) return rows[0].site_id;
+  }
+  return undefined;
+}
+
+// the registry site_id a task was registered under, or undefined
+async function registeredSiteOf(db: TaskReader, taskId: string): Promise<string | undefined> {
+  const rows = await db.query("place_refs").withIndex("by_ref", (q) => q.eq("ref", taskId)).take(MAX_RESOLUTION_MATCHES + 1);
+  const sites = [...new Set(rows.filter((row) => row.ref_kind === "task").map((row) => row.site_id))];
+  return sites.length === 1 ? sites[0] : undefined;
+}
+
 export async function resolveIdentityLinks(
   db: TaskReader,
   task: TaskIdentifiers,
@@ -212,18 +230,29 @@ export async function resolveIdentityLinks(
   confirmUnmatched = false,
 ): Promise<string[]> {
   const ownPlaces = new Set(ownIdentifiers(task).map(placeKey));
+  // once registered, the task's place is its registry site_id: a link that
+  // resolves through the registry is compared with that, not with the osm
+  // refs the task shares with other places at its point
+  const ownSite = await registeredSiteOf(db, task.task_id);
   const resolved: string[] = [];
   const resolvedFrom = new Map<string, string>();
   const unmatched: string[] = [];
   for (const id of links) {
     let canonical: string;
-    // a site id a task carries stands as entered, whatever its form
-    if ((await db.query("tasks").withIndex("by_matched_site", (q) => q.eq("matched_current_site_id", id)).take(1)).length > 0) {
+    // true when the link names a registry place, whose site_id is unique
+    let throughRegistry = false;
+    // true when the link names an unregistered task by its id
+    let byTaskId = false;
+    const siteId = await registrySiteId(db, id);
+    if (siteId !== undefined) {
+      // a registry site_id (minted, or a grandfathered map ref) names its
+      // own place, even where another place shares its osm point
+      canonical = siteId;
+      throughRegistry = true;
+    } else if ((await db.query("tasks").withIndex("by_matched_site", (q) => q.eq("matched_current_site_id", id)).take(1)).length > 0) {
+      // a site id a task carries stands as entered, whatever its form
       canonical = id;
     } else if ((await db.query("tasks").withIndex("by_candidate_site", (q) => q.eq("candidate_site_id", id)).take(1)).length > 0) {
-      canonical = id;
-    } else if (MINTED_SITE_ID_PATTERN.test(id) && (await db.query("places").withIndex("by_site_id", (q) => q.eq("site_id", id)).take(1)).length > 0) {
-      // a registry id names its place directly; no task carries it
       canonical = id;
     } else {
       const holders = new Map<string, TaskIdentifiers>();
@@ -248,11 +277,35 @@ export async function resolveIdentityLinks(
         throw new Error(`Linked place "${id}" is this task's own record; a link must name another place.`);
       }
       if (holders.size > 0) {
-        const places = placesOf([...holders.values()], id);
-        if (places.length > 1) {
-          throw new Error(`Linked place "${id}" matches more than one place (${places.slice(0, 3).join(", ")}${places.length > 3 ? ", ..." : ""}); give the site identifier of the one meant.`);
+        // registered holders name their registry places
+        const sites = new Set<string>();
+        let unregistered = 0;
+        for (const holder of holders.keys()) {
+          const site = await registeredSiteOf(db, holder);
+          if (site === undefined) unregistered += 1;
+          else sites.add(site);
         }
-        canonical = places[0];
+        if (sites.size > 1) {
+          const named = [...sites].sort();
+          throw new Error(`Linked place "${id}" matches more than one place (${named.slice(0, 3).join(", ")}${named.length > 3 ? ", ..." : ""}); give the site identifier of the one meant.`);
+        }
+        if (unregistered === 0 && sites.size === 1) {
+          canonical = [...sites][0];
+          throughRegistry = true;
+        } else {
+          const places = placesOf([...holders.values()], id);
+          if (places.length > 1) {
+            throw new Error(`Linked place "${id}" matches more than one place (${places.slice(0, 3).join(", ")}${places.length > 3 ? ", ..." : ""}); give the site identifier of the one meant.`);
+          }
+          canonical = places[0];
+          // another task named by its id, not yet registered, at an osm
+          // point this task shares: the task id is stored, and names that
+          // task's place once it is registered (place_refs hold task ids)
+          if (holders.size === 1 && holders.has(id) && ownPlaces.has(placeKey(canonical))) {
+            canonical = id;
+            byTaskId = true;
+          }
+        }
       } else if (isPlaceIdentifier(id)) {
         canonical = id;
         unmatched.push(id);
@@ -260,7 +313,8 @@ export async function resolveIdentityLinks(
         throw new Error(`Linked place "${id}" is not a place identifier and no task carries it. Give a site identifier such as n123 or w456, an OpenStreetMap reference such as osm:node/123, a candidate identifier such as candidate:nz-candidate-1, a registry identifier such as pow:abcdefghijklmnopqrstuvwxyz, or the task identifier or source record of a place in the portal.`);
       }
     }
-    if (ownPlaces.has(placeKey(canonical))) {
+    const ownPlace = throughRegistry ? canonical === ownSite : byTaskId ? false : ownPlaces.has(placeKey(canonical));
+    if (ownPlace) {
       throw new Error(`Linked place "${id}" resolves to this task's own place (${canonical}); a link must name another place.`);
     }
     const earlier = resolvedFrom.get(placeKey(canonical));
@@ -288,7 +342,9 @@ export const PLACE_LINK_RULES: Readonly<Record<string, { required: readonly Plac
   duplicate: { required: [], allowed: [] },
   split: { required: ["split_from"], allowed: [] },
   merge: { required: ["merged_into"], allowed: [] },
-  uncertain: { required: ["possible_continuation"], allowed: [] },
+  // a possible continuation still stands at the same location, so the
+  // location link fits under either reading a study reports
+  uncertain: { required: ["possible_continuation"], allowed: ["by_location"] },
 });
 
 export const MAX_PLACE_LINK_NOTE = 2_048;

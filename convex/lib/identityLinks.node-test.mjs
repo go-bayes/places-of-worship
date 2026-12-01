@@ -61,6 +61,10 @@ function tasksDb(rows) {
   return {
     reads,
     query(table) {
+      // the registry tables are empty here: no place is registered yet
+      if (table === "places" || table === "place_refs") {
+        return { withIndex() { return { async take() { return []; } }; } };
+      }
       assert.equal(table, "tasks");
       return {
         withIndex(index, range) {
@@ -180,8 +184,12 @@ test("a link to a place in another country is accepted", async () => {
 test("a link that resolves to this task's own place is refused", async () => {
   // another task on this task's site, named by its task id or source record
   const rows = [...known, { task_id: "revise-nz-1-n200", matched_current_site_id: "n200", source_record_id: "nz_places:abc#n200" }];
-  await assert.rejects(resolve(["revise-nz-1-n200"], thisTask, rows), /resolves to this task's own place \(n200\)/);
+  // by its source record, the other task names the shared site: refused
   await assert.rejects(resolve(["nz_places:abc#n200"], thisTask, rows), /own place/);
+  // by its task id, it may be another place at the same point (two chapels
+  // at one hospital point): the task id is stored, and the registry
+  // refuses a self-link at acceptance if the two turn out to be one place
+  assert.deepEqual(await resolve(["revise-nz-1-n200"], thisTask, rows), ["revise-nz-1-n200"]);
   // the place an internal-intake task names by osm reference
   const intake = known.find((row) => row.task_id === "agent-research:k1");
   const other = [...known, { task_id: "nz-workpack-2", source_record_id: "nz-osm-date-tag-way-777", matched_osm_id: "777", osm_object_type: "way" }];

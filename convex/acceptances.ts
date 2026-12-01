@@ -141,8 +141,10 @@ export const recordAcceptance = mutation({
       self_decided: selfDecided,
       created_at: now,
     };
-    // the hash covers every stored field but itself; recomputing it from
-    // the row must reproduce it, as for review decisions
+    // the hash covers every stored field but itself and site_registry_id,
+    // which the place registry adds (and its backfill patches onto older
+    // rows); recomputing it from the row without those two fields must
+    // reproduce it, as for review decisions
     const acceptanceHash = sha256(canonicalJson({ ...record, pi_user_id: String(record.pi_user_id) }));
     // the place registry (definition 0.1.7): an accepted
     // task resolves to its place, or one is minted, before the row is

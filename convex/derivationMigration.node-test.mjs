@@ -1,5 +1,6 @@
 // derivation v4 migration: the impact report and
-// rederiveUnconfirmed on an in-memory database (t17's report clause)
+// rederiveUnconfirmed on an in-memory database: what the report lists, and
+// which parents a re-derivation may touch
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { registerHooks } from "node:module";
@@ -151,4 +152,32 @@ test("rederiveUnconfirmed re-derives only undecided parents and marks the rest",
   assert.deepEqual(rows("draft_2").filter((r) => r.pending_rederivation).map((r) => `${r.target_year}:${r.pending_rederivation.derived_status}`), ["2018:unknown", "2023:unknown"]);
   // the observed vocabulary on the drafts is untouched
   assert.deepEqual(db.tables.evidence_drafts[1].target_year_statuses, { 2013: "present" });
+});
+
+test("rederiveUnconfirmed leaves a reviewed task's accepted draft and a superseded draft alone", async () => {
+  const o1 = occupancy("o1", "draft_r", { ...anchored, use_frequency: "uncertain" });
+  const o2 = occupancy("o2", "draft_s", { ...anchored, use_frequency: "uncertain" });
+  const db = fakeDb({
+    users: [{ _id: "users:curator", roles: ["curator"] }],
+    tasks: [
+      { task_id: "task_r", status: "reviewed", country_code: "NZ", target_years: [2013, 2018, 2023], geometry: { type: "Point", coordinates: [172.637, -43.531] } },
+      { task_id: "task_s", status: "needs_review", country_code: "NZ", target_years: [2013, 2018, 2023], geometry: { type: "Point", coordinates: [172.637, -43.531] } },
+    ],
+    evidence_drafts: [
+      { evidence_draft_id: "draft_r", task_id: "task_r", draft_status: "accepted_for_export", created_by: "users:ra" },
+      { evidence_draft_id: "draft_s", task_id: "task_s", draft_status: "superseded", created_by: "users:ra" },
+    ],
+    site_occupancies: [o1, o2],
+    derived_target_year_states: [...v3Rows("draft_r", "task_r", o1, "derived_unconfirmed"), ...v3Rows("draft_s", "task_s", o2, "derived_unconfirmed")],
+  });
+  const before = JSON.stringify(db.tables.derived_target_year_states.map((r) => [r.parent_evidence_draft_id, r.derived_status, r.rule_id]));
+  const run = await rederiveUnconfirmed._handler({ db }, { dryRun: false, cursor: null, actorUserId: "users:curator" });
+  assert.deepEqual(run.rederived, []);
+  assert.equal(JSON.stringify(db.tables.derived_target_year_states.map((r) => [r.parent_evidence_draft_id, r.derived_status, r.rule_id])), before);
+});
+
+test("the impact report clamps its page size", async () => {
+  const db = world();
+  const tasks = await v4ImpactReport._handler({ db }, { section: "tasks", paginationOpts: { cursor: null, numItems: 100000 } });
+  assert.equal(tasks.isDone, true);
 });

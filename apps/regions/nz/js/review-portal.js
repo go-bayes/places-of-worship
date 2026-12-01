@@ -2457,7 +2457,7 @@ function human(value) {
         duplicate: { required: [], allowed: [] },
         split: { required: ["split_from"], allowed: [] },
         merge: { required: ["merged_into"], allowed: [] },
-        uncertain: { required: ["possible_continuation"], allowed: [] },
+        uncertain: { required: ["possible_continuation"], allowed: ["by_location"] },
     };
     // CRITERION_REASONS in convex/model.ts; other is offered under each
     const reasonLabel = (value, fallback) => (VOCAB ? VOCAB.label("CRITERION_REASON", value) : fallback);
