@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### 2026-12-02 (operational definition 0.1.7, plain rules)
+
+- The [operational definition](docs/operational-definition.md) 0.1.7 now holds JB's rulings of 2026-12-01 and 2026-12-02, written as plain rules with examples. In brief:
+  - A vehicle where worship by or for a community recurs can be a place of worship, located where it spends most of its time with a positional uncertainty that covers where it travels. This replaces the ruling of 2026-11-16 that a vehicle is not a site.
+  - A year of established worship is in use whatever its frequency. A year can also be *not in use* (evidence shows that worship stopped) or *unknown* (no source covers it). This replaces rulings R-F1 and R-F1′ of 2026-09-03.
+  - Each community has an identifier, and its worship at a place is a dated community-use link. A community is people from more than one household, or a resident religious community; people from two households are enough.
+  - Worship spaces form one place of worship when one body organises the worship in all of them within one precinct. The term *coherent worship complex* is withdrawn.
+  - A place stays on its site while worship continues within the ground it used before, whoever owns it. When a community moves away, its use of the old site ends; the old site stays active if another community worships there, and the years after the move are unknown until a source covers them.
+  - The record no longer marks a place as ended. A place whose worship has ceased is inactive, whatever else its site is used for, and identity is decided when worship resumes.
+  - The legal standing of worship defaults to *not stated* until a source gives it.
+  - Worship held only once does not count, however many days it lasts; a civic gathering opened with a prayer is a civic observance, not a place of worship; every OpenStreetMap place of worship enters as an uncertain candidate until a reviewer checks it.
+- The dated snapshot `docs/development/place-of-worship-definition-2026-11-16-v0.1.7.md` now matches the canonical text. Its revision note lists where the implementation lags this version: the portal's census-year preview and the backend derivation still follow R-F1 and R-F1′, have no *not in use* or *unknown* state, and never mark the years after a move as unknown; there are no community identifiers, no legal-standing field and no *possible continuation* link. No portal code changes in this entry.
+- The RA guide's site, cemetery, shared-space and move rules, and the PI and reviewer guide's identity bases, inactivity, shared-point and household rules, now follow the definition; the RA guide notes that the census-year preview lags the frequency rule. `FAQ.md` now answers that a vehicle can be a place of worship and records the withdrawal of *coherent worship complex*. `apps/guides/definition.html` is re-rendered.
+- Files: `docs/operational-definition.md`, `docs/development/place-of-worship-definition-2026-11-16-v0.1.7.md`, `apps/guides/definition.html`, `apps/guides/ra.html`, `apps/guides/pi.html`, `FAQ.md`.
+
 ### 2026-11-27 (EuroGeographics notice on six country maps)
 
 - The country maps for Bulgaria, Czechia, Hungary, Poland, Romania and Serbia draw their area outlines from Eurostat GISCO boundary files, whose terms ask for the notice "© EuroGeographics for the administrative boundaries" wherever the outlines are shown. The Romania and Poland pages did not carry the notice, the Czechia pages carried a shortened form, and Bulgaria's overview page lacked it. Each map page now carries the full notice in its source attribution and in the credit line of every area popup, and each overview page carries it in its sources table. For Poland the notice applies to the 17 dioceses drawn from GISCO municipal outlines. Wording only: no data, boundary file or behaviour changes. The inline configuration scripts changed, so the content-security-policy hashes were restamped. Files: `index.html` and `overview.html` under `apps/regions/{bg,cz,hu,pl,ro,rs}/`.
