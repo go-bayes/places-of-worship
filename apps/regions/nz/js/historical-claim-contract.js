@@ -64,13 +64,20 @@
         return "";
     }
 
+    // a state open through the evidence reference date runs to that date
+    // and no further, as on the server
     function claimSpan(claim) {
         const earliest = String(claim.earliest_supported_date || "").trim();
         const latest = String(claim.latest_supported_date || "").trim();
         if (!earliest && !latest) return null;
+        const reference = String(claim.reference_date || "").trim();
         return {
             lower: partialDateLower(earliest || latest),
-            upper: claim.continues_through_observation ? "9999-12-31" : partialDateUpper(latest || earliest),
+            upper: !claim.continues_through_observation
+                ? partialDateUpper(latest || earliest)
+                : reference
+                    ? partialDateUpper(reference.slice(0, 10))
+                    : "9999-12-31",
         };
     }
 

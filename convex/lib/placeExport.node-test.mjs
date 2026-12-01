@@ -81,6 +81,14 @@ test("pooling bundles keeps, for each site_id, the rows of the bundle frozen las
     { frozen_at: 30, ...retired },
   ]);
   assert.deepEqual([...new Set(withRetirement.map((row) => row.site_id))], ["n1"]);
+  // two bundles frozen at one moment that both list a place: refused, in
+  // either order, rather than resolved by input order
+  const tie = [
+    { frozen_at: 10, place_year_states: early.place_year_states, place_registry: early.place_registry },
+    { frozen_at: 10, place_year_states: late.place_year_states, place_registry: late.place_registry },
+  ];
+  assert.throws(() => poolPlaceYearStates(tie), /distinct frozen_at/);
+  assert.throws(() => poolPlaceYearStates([...tie].reverse()), /distinct frozen_at/);
 });
 
 test("the wide legal standing is the dated standing the review pane reads: a change within a year, and a claim with one known bound", () => {
@@ -97,4 +105,8 @@ test("the wide legal standing is the dated standing the review pane reads: a cha
   const onlyLatest = wideV2Columns({ ...base, claims: [claim("c3", "registered", undefined, "2013")] }, YEARS);
   assert.equal(onlyLatest.target_year_2013_legal_standing, "registered");
   assert.equal(onlyLatest.target_year_2018_legal_standing, "not_stated");
+  // a state open through its evidence dated 2015 covers 2013, not 2018
+  const open = wideV2Columns({ ...base, claims: [{ ...claim("c4", "tolerated", "2010", undefined), continues_through_observation: true, reference_date: "2015-03-01" }] }, YEARS);
+  assert.equal(open.target_year_2013_legal_standing, "tolerated");
+  assert.equal(open.target_year_2018_legal_standing, "not_stated");
 });

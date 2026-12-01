@@ -193,8 +193,9 @@ export function assertClaimValueCode(
   assertMaxString("issuing authority", issuingAuthority, MEDIUM_TEXT_MAX);
 }
 
-// the span of days a claim supports: an open state runs on past its
-// reference date; a claim with one bound covers that bound alone
+// the span of days a claim supports: a state open through the evidence
+// reference date runs to that date and no further (no claim speaks for
+// years after its evidence); a claim with one bound covers that bound alone
 export type DatedClaim = {
   claim_kind: string;
   claim_status?: string;
@@ -202,6 +203,7 @@ export type DatedClaim = {
   earliest_supported_date?: string;
   latest_supported_date?: string;
   continues_through_observation: boolean;
+  reference_date?: string;
 };
 
 function claimSpan(claim: DatedClaim): { lower: string; upper: string } | undefined {
@@ -209,7 +211,12 @@ function claimSpan(claim: DatedClaim): { lower: string; upper: string } | undefi
   const latest = claim.latest_supported_date?.trim() ?? "";
   if (!earliest && !latest) return undefined;
   const lower = partialDateLower(earliest || latest);
-  const upper = claim.continues_through_observation ? "9999-12-31" : partialDateUpper(latest || earliest);
+  const reference = claim.reference_date?.trim() ?? "";
+  const upper = !claim.continues_through_observation
+    ? partialDateUpper(latest || earliest)
+    : reference
+      ? partialDateUpper(reference.slice(0, 10))
+      : "9999-12-31";
   return { lower, upper };
 }
 

@@ -81,6 +81,14 @@ test("legal standing reads not_stated by default, and a tolerated claim gives to
   assert.equal(legalStandingForYear([{ ...claims[0], claim_status: "superseded" }], 1860), "not_stated");
 });
 
+test("a state open through its evidence reference date ends there: no legal standing for the years after", () => {
+  const claims = [claim({ value_code: "established", earliest_supported_date: "1880", latest_supported_date: "", continues_through_observation: true, reference_date: "1895-06-01" })];
+  for (const [year, expected] of [[1879, "not_stated"], [1880, "established"], [1895, "established"], [1896, "not_stated"], [2020, "not_stated"]]) {
+    assert.equal(legalStandingForYear(claims, year), expected, String(year));
+    assert.equal(mirror.legalStandingForYear(claims, year), expected, `mirror ${year}`);
+  }
+});
+
 test("the in-use warning names claims of ruin, destruction or other use covering a year in use", () => {
   const claims = [
     claim({ claim_kind: "site_state", value_code: "ruined", earliest_supported_date: "1900", latest_supported_date: "1910" }),
