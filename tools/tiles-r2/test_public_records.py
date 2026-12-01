@@ -69,6 +69,18 @@ class BuildWritesPlaceholdersTest(unittest.TestCase):
         self.assertEqual(out["url"], "https://example.org/home/page/")
         self.assertEqual(out["n"], 3)
 
+    def test_public_paths_ignores_relative_roots(self):
+        # a bare --source file name has "." as its parent: no dot in the record may change
+        record = {"uri": "build-cache:a.pmtiles", "schema": "../../../schemas/data-manifest.schema.json",
+                  "cmd": "tippecanoe -o out/a.pmtiles places.mbtiles"}
+        self.assertEqual(tiles._public_paths(record, [(Path("places.mbtiles").parent, "<source-dir>"),
+                                                      (Path("work"), "<work>")]),
+                         {**record, "cmd": "tippecanoe -o out/a.pmtiles places.mbtiles"})
+
+    def test_public_paths_matches_whole_components(self):
+        out = tiles._public_paths(["/srv/build/work/x.json", "/srv/build/work2/y.json"], [("/srv/build/work", "<work>")])
+        self.assertEqual(out, ["<work>/x.json", "<local>/y.json"])
+
     def test_tiles_v2_manifest_carries_no_host_or_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp) / "work"

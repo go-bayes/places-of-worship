@@ -1169,15 +1169,19 @@ def _public_paths(value, roots=()):
     """Return value (a string, or lists and dicts of them) with each local root replaced by its placeholder
     and any other absolute local path reduced to <local>/<file name>, so public records never carry a
     machine's directory layout."""
+    # only absolute forms of a root, matched as whole path components: a relative root such as "."
+    # (the parent of a bare file name) must never rewrite ordinary text
     forms = sorted({(form.rstrip("/"), placeholder)
                     for root, placeholder in roots if root
-                    for form in (str(Path(str(root))), str(Path(str(root)).expanduser().resolve()))},
+                    for form in (str(Path(str(root)).expanduser()), str(Path(str(root)).expanduser().resolve()))
+                    if form.startswith("/") and form.rstrip("/")},
                    key=lambda f: -len(f[0]))
+    patterns = [(re.compile(r"(?<![\w.-])" + re.escape(form) + r"(?=/|$|[^\w.-])"), placeholder)
+                for form, placeholder in forms]
 
     def clean(s):
-        for form, placeholder in forms:
-            if form and form != "/":
-                s = s.replace(form, placeholder)
+        for pattern, placeholder in patterns:
+            s = pattern.sub(lambda m: placeholder, s)
         return _LOCAL_PATH.sub(lambda m: "<local>/" + re.split(r"[/\\]", m.group(0).rstrip("/\\"))[-1], s)
 
     def walk(v):
@@ -1380,7 +1384,7 @@ def cmd_record_uploads(a):
     path = Path(a.manifest)
     manifest = json.loads(path.read_text())
     uploads = json.loads(Path(a.uploads).read_text())
-    by_name = {_uri_name(f["uri"]): f for f in manifest["durable_files"] if f["uri"].startswith("build-cache:")}
+    by_name = {_uri_name(f["uri"]): f for f in manifest["durable_files"] if not f["uri"].startswith("r2://")}
     added = []
     for u in uploads:
         src = by_name[u["key"]]
