@@ -7,36 +7,34 @@
     // mirrors PRESENCE_RULE_TEXT in convex/lib/occupancies.ts; change both
     const PRESENCE_RULE_TEXT = {
         inside_interval: "the year falls inside the recorded period",
+        boundary_year_attested: "the source dates the start or end of established worship to this year",
         before_stated_founding: "the year is before the stated founding",
         before_stated_reopening: "the year is before the stated reopening",
-        before_first_record: "the year is before the first record, which does not prove absence",
+        before_stated_arrival: "the year is before this community began worshipping here; the source says nothing about earlier worship here",
+        before_first_record: "the year is before the first record, and no source covers it",
         after_stated_closure: "the year is after the stated closure",
-        after_last_record: "the year is after the last record, which does not prove absence",
+        after_stated_departure: "this community had left by this year; the source says nothing about other worship here, so the year is unknown",
+        after_last_record: "the year is after the last record, and no source covers it",
         within_start_window: "the year falls inside the start uncertainty window",
         within_end_window: "the year falls inside the end uncertainty window",
         beyond_active_anchor: "the year is after the still-active date; an observation cannot speak past itself",
         start_unknown: "the start is unknown",
         end_unknown: "the end is unknown",
-        intermittent_use: "the year falls inside a period of annual, occasional, or uncertain use, which does not establish a place of worship in use",
-        // derivation v4 (definition 0.1.7). the wording follows the plan's
-        // rule table; PRESENCE_RULE_TEXT in convex/lib/occupancies.ts is the
-        // authority once it carries these ids, and the two must then agree
-        boundary_year_attested: "the source dates established worship to this year",
-        somewhere_within: "the source shows worship at some time within these years, not in each year",
+        somewhere_within: "the source shows worship at some time within the period, not in every year of it",
         occurrence_without_establishment: "the source shows worship took place but not that it was established",
-        other_purposes_only: "the source shows the site was used only for other purposes",
-        worship_not_stated: "the source says nothing either way about worship",
-        legacy_uncertain_frequency: "the period's frequency was recorded as uncertain, which is no longer offered",
-        after_stated_departure: "this community had left by this year; the source says nothing about other worship here, so the year is unknown",
+        worship_not_stated: "the source says nothing either way about worship in this period",
+        legacy_uncertain_frequency: "the period's frequency of use was recorded as uncertain, a choice no longer offered",
+        other_purposes_only: "the source shows the site used only for other purposes",
         between_attestations: "no source covers this year between two records of the same community; a reviewer may bridge it",
         bridged: "a reviewer bridged the years between two records of the same community",
+        intermittent_use: "the year falls inside a period whose frequency of use is uncertain",
     };
 
     // mirrors FUNCTION_RULE_TEXT in convex/lib/functionChain.ts; change both
     const FUNCTION_RULE_TEXT = {
         inside_state: "the year falls inside one recorded function state",
         within_change_window: "the year falls inside the window of a change, so both labels are candidates",
-        within_start_window: "the year falls inside the start window of the first recorded state",
+        within_start_window: "the year falls inside the start window of the first recorded state, or of the state that resumed worship after a gap",
     };
 
     // mirrors USE_FREQUENCY_TEXT in convex/lib/occupancies.ts; change both
