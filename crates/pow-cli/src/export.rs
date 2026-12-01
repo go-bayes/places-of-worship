@@ -77,6 +77,66 @@ fn push_error(
     });
 }
 
+/// Whether a file being validated or staged is a member of a frozen bundle.
+pub(crate) enum BundleMembership {
+    /// no export_manifest.json sits beside the file
+    NotInBundle,
+    /// the bundle beside the file verifies and its manifest lists the file
+    /// under its own name, so the file's bytes are the frozen bytes
+    Verified,
+    /// a manifest sits beside the file, but the bundle does not verify or
+    /// does not list the file; the reason is given
+    Unverified(String),
+}
+
+/// A file is read as frozen export output only when the bundle beside it
+/// verifies in full and lists it: a site_id column or a file name alone is
+/// not evidence of where a file came from.
+pub(crate) fn bundle_membership(input: &Path) -> BundleMembership {
+    let dir = match input.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    if !dir.join("export_manifest.json").is_file() {
+        return BundleMembership::NotInBundle;
+    }
+    let Some(name) = input.file_name().and_then(|name| name.to_str()) else {
+        return BundleMembership::Unverified("the file has no readable name".to_owned());
+    };
+    let listed = fs::read(dir.join("export_manifest.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|manifest| {
+            manifest
+                .get("files")
+                .and_then(Value::as_array)
+                .map(|files| {
+                    files
+                        .iter()
+                        .any(|entry| entry.get("filename").and_then(Value::as_str) == Some(name))
+                })
+        })
+        .unwrap_or(false);
+    if !listed {
+        return BundleMembership::Unverified(format!(
+            "the export_manifest.json beside it does not list {name}"
+        ));
+    }
+    match verify_bundle(dir) {
+        Ok(report) if report.valid => BundleMembership::Verified,
+        Ok(report) => BundleMembership::Unverified(
+            report
+                .errors
+                .iter()
+                .map(|error| error.message.as_str())
+                .take(3)
+                .collect::<Vec<_>>()
+                .join("; "),
+        ),
+        Err(error) => BundleMembership::Unverified(format!("{error:#}")),
+    }
+}
+
 /// One `files[]` entry from the manifest, with the fields verification needs.
 struct FileEntry {
     filename: String,
@@ -680,58 +740,95 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
     }
 
     for task_id in &included_task_ids {
-        let latest = acceptances_by_task
+        // the decision carrying the task's export authority, chosen as the
+        // exporter chooses it (exportAuthorityDecision in
+        // convex/lib/exportEligibility.ts): the one the task's latest
+        // accepted acceptance names, or, for a task accepted before the
+        // acceptance layer and so carrying no acceptance row, the task's
+        // newest accepted_for_export decision. a task whose acceptance rows
+        // hold no accepted one (it was returned) has no authority
+        let task_acceptances = acceptances_by_task
             .get(task_id.as_str())
-            .into_iter()
-            .flatten()
-            .copied()
-            .filter(|row| row.get("outcome").and_then(Value::as_str) == Some("accepted"))
-            .max_by(|a, b| {
-                let key = |row: &&Map<String, Value>| {
-                    (
-                        row.get("created_at")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(f64::MIN),
-                        row.get("_creationTime")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(f64::MIN),
-                    )
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let latest = newest_row(
+            task_acceptances
+                .iter()
+                .copied()
+                .filter(|row| row.get("outcome").and_then(Value::as_str) == Some("accepted")),
+            "acceptance_id",
+        );
+        let (review_decision_id, named_by) = match latest {
+            Some(row) => {
+                let acceptance_id = row
+                    .get("acceptance_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("<unknown acceptance_id>");
+                let Some(review_decision_id) =
+                    row.get("review_decision_id").and_then(Value::as_str)
+                else {
+                    push_error(
+                        &mut errors,
+                        "acceptance",
+                        Some("task_acceptances.jsonl"),
+                        format!(
+                            "accepted acceptance {acceptance_id:?} carries no review_decision_id"
+                        ),
+                    );
+                    continue;
                 };
-                key(a)
-                    .partial_cmp(&key(b))
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
-        let Some(row) = latest else {
-            push_error(
-                &mut errors,
-                "acceptance",
-                Some("task_acceptances.jsonl"),
-                format!("task {task_id:?} has no accepted acceptance"),
-            );
-            continue;
-        };
-        let acceptance_id = row
-            .get("acceptance_id")
-            .and_then(Value::as_str)
-            .unwrap_or("<unknown acceptance_id>");
-        let Some(review_decision_id) = row.get("review_decision_id").and_then(Value::as_str) else {
-            push_error(
-                &mut errors,
-                "acceptance",
-                Some("task_acceptances.jsonl"),
-                format!("accepted acceptance {acceptance_id:?} carries no review_decision_id"),
-            );
-            continue;
+                (
+                    review_decision_id,
+                    format!("accepted acceptance {acceptance_id:?}"),
+                )
+            }
+            None if task_acceptances.is_empty() => {
+                let fallback = newest_row(
+                    decision_rows.iter().filter(|row| {
+                        row.get("task_id").and_then(Value::as_str) == Some(task_id.as_str())
+                            && row.get("decision_status").and_then(Value::as_str)
+                                == Some("accepted_for_export")
+                    }),
+                    "review_decision_id",
+                );
+                let Some(review_decision_id) = fallback
+                    .and_then(|row| row.get("review_decision_id"))
+                    .and_then(Value::as_str)
+                else {
+                    push_error(
+                        &mut errors,
+                        "acceptance",
+                        Some("task_acceptances.jsonl"),
+                        format!(
+                            "task {task_id:?} has no accepted acceptance and no \
+                             accepted_for_export decision"
+                        ),
+                    );
+                    continue;
+                };
+                (
+                    review_decision_id,
+                    format!(
+                        "the newest accepted decision of task {task_id:?}, which has no acceptance row"
+                    ),
+                )
+            }
+            None => {
+                push_error(
+                    &mut errors,
+                    "acceptance",
+                    Some("task_acceptances.jsonl"),
+                    format!("task {task_id:?} has no accepted acceptance"),
+                );
+                continue;
+            }
         };
         let Some(decision) = decision_by_id.get(review_decision_id) else {
             push_error(
                 &mut errors,
                 "acceptance",
                 Some("task_acceptances.jsonl"),
-                format!(
-                    "accepted acceptance {acceptance_id:?} names missing review_decision_id \
-                     {review_decision_id:?}"
-                ),
+                format!("{named_by} names missing review_decision_id {review_decision_id:?}"),
             );
             continue;
         };
@@ -741,8 +838,8 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
                 "acceptance",
                 Some("review_decisions.jsonl"),
                 format!(
-                    "decision {review_decision_id:?}, named by accepted acceptance \
-                     {acceptance_id:?}, is not accepted_for_export"
+                    "decision {review_decision_id:?}, named by {named_by}, is not \
+                     accepted_for_export"
                 ),
             );
             continue;
@@ -1166,6 +1263,27 @@ fn read_jsonl_objects(
 /// newline (which yields no extra empty line) and of invalid UTF-8 (lossily
 /// decoded, since a decoding error will already have been reported by the
 /// sha256/byte_length check).
+// the newest row by created_at, equal times falling back to the greater id,
+// so the choice never depends on row order (newestFirst in
+// convex/lib/exportEligibility.ts)
+fn newest_row<'a>(
+    rows: impl Iterator<Item = &'a Map<String, Value>>,
+    id_field: &str,
+) -> Option<&'a Map<String, Value>> {
+    rows.max_by(|a, b| {
+        let created = |row: &Map<String, Value>| {
+            row.get("created_at")
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::MIN)
+        };
+        let id = |row: &'a Map<String, Value>| row.get(id_field).and_then(Value::as_str);
+        created(a)
+            .partial_cmp(&created(b))
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| id(a).cmp(&id(b)))
+    })
+}
+
 fn split_nonempty_lines(bytes: &[u8]) -> Vec<(usize, &str)> {
     let text = match std::str::from_utf8(bytes) {
         Ok(text) => text,
@@ -1948,6 +2066,96 @@ mod tests {
             "expected the committed v2 fixture bundle to verify, got errors: {:#?}",
             report.errors
         );
+    }
+
+    /// A task accepted before the acceptance layer carries an accepted review
+    /// decision and no acceptance row. The bundle in
+    /// tests/fixtures/pow-export-bundle.v2-legacy-authority is what the real
+    /// registry backfill and freeze serve for such a task (written by
+    /// tests/fixtures/legacy_authority_bundle.mjs): the exporter takes the
+    /// newest accepted decision as its authority, and so must the verifier.
+    #[test]
+    fn a_backfilled_and_frozen_legacy_task_with_no_acceptance_row_verifies() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/pow-export-bundle.v2-legacy-authority");
+        let acceptances = fs::read(dir.join("task_acceptances.jsonl")).expect("acceptances");
+        assert!(split_nonempty_lines(&acceptances).is_empty());
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.valid, "{:#?}", report.errors);
+        // its place is counted once, with one row for each target year
+        let years = fs::read(dir.join("place_year_states.jsonl")).expect("place years");
+        let rows: Vec<Value> = split_nonempty_lines(&years)
+            .into_iter()
+            .map(|(_, line)| serde_json::from_str(line).expect("row"))
+            .collect();
+        let sites: BTreeSet<&str> = rows
+            .iter()
+            .filter_map(|row| row["site_id"].as_str())
+            .collect();
+        assert_eq!(sites.len(), 1);
+        assert_eq!(rows.len(), 4);
+    }
+
+    /// The fallback picks the task's newest accepted decision, as the
+    /// exporter does, whatever order the rows are in; a task with no
+    /// acceptance row and no accepted decision has no authority.
+    #[test]
+    fn a_task_with_no_acceptance_row_takes_its_newest_accepted_decision() {
+        // two accepted decisions on one task with no acceptance row: the
+        // older names draft-0, the newer draft-1, and only the draft whose
+        // status is given is accepted_for_export
+        let legacy = |order: [usize; 2], accepted_draft: &str| {
+            let mut rows = valid_rows();
+            rows.task_acceptances.clear();
+            let mut newer = rows.review_decisions[0].clone();
+            newer["created_at"] = json!(2);
+            let mut older = newer.clone();
+            older["review_decision_id"] = json!("decision-0");
+            older["evidence_draft_id"] = json!("draft-0");
+            older["created_at"] = json!(1);
+            let pair = [older, newer];
+            rows.review_decisions = order.iter().map(|&i| pair[i].clone()).collect();
+            let mut draft_0 = rows.evidence_drafts[0].clone();
+            draft_0["evidence_draft_id"] = json!("draft-0");
+            rows.evidence_drafts.push(draft_0);
+            for draft in &mut rows.evidence_drafts {
+                let status = if draft["evidence_draft_id"] == json!(accepted_draft) {
+                    "accepted_for_export"
+                } else {
+                    "superseded"
+                };
+                draft["draft_status"] = json!(status);
+            }
+            rows
+        };
+        let verify = |label: &str, rows: &BundleRows| {
+            let dir = unique_temp_dir(label);
+            let (manifest, disk) = build_bundle(rows);
+            write_bundle(&dir, &manifest, &disk);
+            let report = verify_bundle(&dir).expect("verify");
+            fs::remove_dir_all(&dir).ok();
+            report
+        };
+        for order in [[0, 1], [1, 0]] {
+            // the newest decision's draft is the accepted one
+            let report = verify("legacy-newest", &legacy(order, "draft-1"));
+            assert!(report.valid, "order {order:?}: {:#?}", report.errors);
+            // the older decision's draft is: the newest still rules
+            let report = verify("legacy-older", &legacy(order, "draft-0"));
+            assert!(
+                report.errors.iter().any(|error| error.check == "acceptance"
+                    && error.message.contains("\"draft-1\"'s draft_status")),
+                "order {order:?}: {:#?}",
+                report.errors
+            );
+        }
+        // no acceptance row and no accepted decision
+        let mut rows = valid_rows();
+        rows.task_acceptances.clear();
+        rows.review_decisions[0]["decision_status"] = json!("needs_changes");
+        let report = verify("legacy-none", &rows);
+        assert!(report.errors.iter().any(|error| error.check == "acceptance"
+            && error.message.contains("no accepted_for_export decision")));
     }
 
     fn v2_fixture() -> std::path::PathBuf {

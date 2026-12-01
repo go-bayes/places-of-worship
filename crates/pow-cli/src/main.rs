@@ -2677,7 +2677,8 @@ fn diff(args: DiffArgs) -> Result<DiffOutcome> {
     revalidate_events(&events, &args.schema_dir)?;
     enforce_target_year_affects(&events)?;
 
-    let warnings = build_warnings(&events);
+    let mut warnings = build_warnings(&events);
+    warnings.extend(merge_site_identifiers(&events).1);
     let source_coverage = build_source_coverage(&events);
     let target_years = aggregate_target_years(&events);
     let sites = build_site_changesets(&events);
@@ -2864,14 +2865,69 @@ type SiteIdTuple = (
     Option<String>,
 );
 
-fn build_site_changesets(events: &[ProposedEvent]) -> Vec<SiteChangeset> {
-    let mut grouped: BTreeMap<String, Vec<&ProposedEvent>> = BTreeMap::new();
+// each changeset's identifiers, merged over all of its events: an
+// identifier takes the value whichever event carries it, so a master site
+// uuid carried by any event of a registry place is kept in any event order.
+// two different values of one identifier under one key are a conflict: the
+// smaller value is kept (again whatever the order) and each event carrying
+// a value that was not kept is reported
+fn merge_site_identifiers(
+    events: &[ProposedEvent],
+) -> (BTreeMap<String, SiteIdTuple>, Vec<DiffWarning>) {
     let mut keys_to_ids: BTreeMap<String, SiteIdTuple> = BTreeMap::new();
     for event in events {
         let (key, site_id, matched, candidate, registry) = site_key_for_event(&event.event);
-        keys_to_ids
-            .entry(key.clone())
-            .or_insert((site_id, matched, candidate, registry));
+        let ids = keys_to_ids.entry(key).or_insert((None, None, None, None));
+        for (slot, value) in [
+            (&mut ids.0, site_id),
+            (&mut ids.1, matched),
+            (&mut ids.2, candidate),
+            (&mut ids.3, registry),
+        ] {
+            if let Some(value) = value
+                && slot.as_ref().is_none_or(|kept| value < *kept)
+            {
+                *slot = Some(value);
+            }
+        }
+    }
+    let mut warnings = Vec::new();
+    for event in events {
+        let (key, site_id, matched, candidate, registry) = site_key_for_event(&event.event);
+        let Some(kept) = keys_to_ids.get(&key) else {
+            continue;
+        };
+        for (name, value, kept) in [
+            ("site_id", site_id, &kept.0),
+            ("matched_current_site_id", matched, &kept.1),
+            ("candidate_site_id", candidate, &kept.2),
+            ("registry_site_id", registry, &kept.3),
+        ] {
+            if let Some(value) = value
+                && kept.as_ref() != Some(&value)
+            {
+                warnings.push(DiffWarning {
+                    record_index: event.record_index,
+                    event_id: event_event_id(&event.event).map(str::to_owned),
+                    kind: "site_identifier_conflict".to_owned(),
+                    message: format!(
+                        "{key} carries {name} {value:?} here and {:?} elsewhere; one place \
+                         must carry one {name} (record {})",
+                        kept.as_deref().unwrap_or_default(),
+                        event.record_index
+                    ),
+                });
+            }
+        }
+    }
+    (keys_to_ids, warnings)
+}
+
+fn build_site_changesets(events: &[ProposedEvent]) -> Vec<SiteChangeset> {
+    let mut grouped: BTreeMap<String, Vec<&ProposedEvent>> = BTreeMap::new();
+    let (mut keys_to_ids, _) = merge_site_identifiers(events);
+    for event in events {
+        let (key, ..) = site_key_for_event(&event.event);
         grouped.entry(key).or_default().push(event);
     }
 
@@ -4323,6 +4379,33 @@ fn validate_csv(input: &Path, template_dir: &Path) -> Result<ValidationSummary> 
     let input_headers: Vec<&str> = headers.iter().collect();
     let template = templates.detect(input_headers.iter().copied());
 
+    // the rows of a wide csv are read as frozen export output only when the
+    // bundle beside the file verifies and lists it. a working sheet keeps
+    // every required field, whatever its site_id column holds
+    let frozen_member = match template {
+        Some(template) if template.filename == "site_evidence_wide.csv" => {
+            match export::bundle_membership(input) {
+                export::BundleMembership::Verified => true,
+                export::BundleMembership::NotInBundle => false,
+                export::BundleMembership::Unverified(reason) => {
+                    summary.warning(
+                        None,
+                        None,
+                        None,
+                        format!(
+                            "an export manifest sits beside this file but does not verify it ({reason}); it is checked as a working sheet"
+                        ),
+                    );
+                    false
+                }
+            }
+        }
+        _ => false,
+    };
+    // a frozen bundle counts places by site_id: each row carries one, and
+    // no two rows carry the same one
+    let mut frozen_site_ids: BTreeMap<String, usize> = BTreeMap::new();
+
     match template {
         // a wide header of either version for any country's years has
         // already matched the template's shape
@@ -4375,8 +4458,36 @@ fn validate_csv(input: &Path, template_dir: &Path) -> Result<ValidationSummary> 
             template,
             &vocabularies,
             record_number,
+            frozen_member,
             &mut summary,
         );
+        if frozen_member {
+            let site_id = headers
+                .iter()
+                .position(|header| header == "site_id")
+                .and_then(|index| row.get(index))
+                .map(str::trim)
+                .unwrap_or_default();
+            if site_id.is_empty() {
+                summary.error(
+                    Some(record_number),
+                    Some("site_id"),
+                    None,
+                    "a frozen bundle row must carry its place's site_id",
+                );
+            } else if let Some(first) = frozen_site_ids.get(site_id) {
+                summary.error(
+                    Some(record_number),
+                    Some("site_id"),
+                    None,
+                    format!(
+                        "site_id {site_id:?} is already the place of record {first}; a frozen bundle has one row per site_id"
+                    ),
+                );
+            } else {
+                frozen_site_ids.insert(site_id.to_owned(), record_number);
+            }
+        }
     }
 
     Ok(summary)
@@ -4637,20 +4748,18 @@ fn validate_csv_row(
     template: Option<&CsvTemplate>,
     vocabularies: &ControlledVocabularies,
     record_number: usize,
+    frozen_member: bool,
     summary: &mut ValidationSummary,
 ) {
     let values: BTreeMap<&str, &str> = headers.iter().zip(row.iter()).collect();
 
-    // a row carrying a registry site_id comes from a frozen portal export:
-    // the bundle's acceptance rows are its review record and the portal
-    // names no source dataset, so those two working-sheet fields are not
-    // asked of it (its clearance is still checked in validate_review_flags)
-    let frozen_export_row = values
-        .get("site_id")
-        .is_some_and(|value| !value.trim().is_empty());
+    // a row of a verified frozen bundle's wide csv: the bundle's acceptance
+    // rows are its review record and the portal names no source dataset, so
+    // those two working-sheet fields are not asked of it (its clearance is
+    // still checked in validate_review_flags)
     if let Some(template) = template {
         for field in template.required_fields {
-            if frozen_export_row
+            if frozen_member
                 && template.filename == "site_evidence_wide.csv"
                 && matches!(*field, "source_dataset_id" | "review_status")
             {
@@ -5615,6 +5724,155 @@ mod tests {
                 (json!("site:uuid-2"), Value::Null, json!("uuid-2"), json!(1)),
             ]
         );
+    }
+
+    #[test]
+    fn a_registry_place_keeps_its_master_site_uuid_in_either_event_order() {
+        let event = |id: &str, target: Value| {
+            json!({
+                "event_id": id,
+                "event_type": "site_evidence_recorded",
+                "recorded_at": "2026-12-02T00:00:00Z",
+                "target": target,
+                "payload": {}
+            })
+        };
+        let proposed = |targets: Vec<Value>| -> Vec<ProposedEvent> {
+            targets
+                .into_iter()
+                .enumerate()
+                .map(|(index, target)| ProposedEvent {
+                    record_index: index + 1,
+                    event: event(&format!("e{}", index + 1), target),
+                })
+                .collect()
+        };
+        let registry_only = json!({"registry_site_id": "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"});
+        let with_uuid =
+            json!({"site_id": "uuid-1", "registry_site_id": "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"});
+        for targets in [
+            vec![registry_only.clone(), with_uuid.clone()],
+            vec![with_uuid.clone(), registry_only.clone()],
+        ] {
+            let events = proposed(targets);
+            let changesets = serde_json::to_value(build_site_changesets(&events)).expect("json");
+            let changesets = changesets.as_array().expect("changesets");
+            assert_eq!(changesets.len(), 1);
+            assert_eq!(changesets[0]["site_id"], json!("uuid-1"));
+            assert_eq!(
+                changesets[0]["registry_site_id"],
+                json!("pow:aaaaaaaaaaaaaaaaaaaaaaaaaa")
+            );
+            assert_eq!(changesets[0]["event_count"], json!(2));
+            assert!(merge_site_identifiers(&events).1.is_empty());
+        }
+        // two master uuids under one registry place: one is kept whatever
+        // the order, and the other is reported
+        let other_uuid =
+            json!({"site_id": "uuid-2", "registry_site_id": "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"});
+        for targets in [
+            vec![other_uuid.clone(), with_uuid.clone()],
+            vec![with_uuid.clone(), other_uuid.clone()],
+        ] {
+            let events = proposed(targets);
+            let changesets = serde_json::to_value(build_site_changesets(&events)).expect("json");
+            assert_eq!(changesets[0]["site_id"], json!("uuid-1"));
+            let warnings = merge_site_identifiers(&events).1;
+            assert_eq!(warnings.len(), 1);
+            assert_eq!(warnings[0].kind, "site_identifier_conflict");
+            assert!(warnings[0].message.contains("uuid-2"));
+        }
+    }
+
+    #[test]
+    fn only_a_verified_bundle_member_is_spared_the_working_sheet_fields() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let template_dir = repo_root.join("docs/templates/ra-historical-site-evidence");
+        let headers: Vec<String> =
+            csv::Reader::from_path(template_dir.join("site_evidence_wide.csv"))
+                .expect("open template")
+                .headers()
+                .expect("headers")
+                .iter()
+                .map(str::to_owned)
+                .collect();
+        // an ordinary working-sheet row that happens to carry a site_id
+        let working = validate_wide(
+            "working-site-id",
+            &headers,
+            &[
+                ("evidence_row_id", "row-1"),
+                ("site_id", "n701"),
+                ("country_code", "NZ"),
+                ("source_type", "denominational_directory"),
+                ("privacy_flag", "clear"),
+                ("licence_flag", "clear"),
+            ],
+        );
+        let missing: Vec<&str> = working
+            .errors
+            .iter()
+            .filter_map(|issue| issue.field.as_deref())
+            .collect();
+        assert!(
+            missing.contains(&"source_dataset_id") && missing.contains(&"review_status"),
+            "{missing:?}"
+        );
+
+        // a copy of the frozen bundle verifies wherever it sits
+        let copy = |label: &str| {
+            let dir = std::env::temp_dir().join(format!(
+                "pow-frozen-copy-{label}-{}",
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .expect("clock")
+                    .as_nanos()
+            ));
+            fs::create_dir_all(&dir).expect("create dir");
+            for entry in fs::read_dir(repo_root.join("schemas/fixtures/pow-export-bundle.v2"))
+                .expect("read fixture")
+            {
+                let entry = entry.expect("entry");
+                fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy");
+            }
+            dir
+        };
+        let intact = copy("intact");
+        let summary =
+            validate_csv(&intact.join("site_evidence_wide.csv"), &template_dir).expect("validate");
+        assert!(summary.errors.is_empty(), "{:#?}", summary.errors);
+        let _ = fs::remove_dir_all(&intact);
+
+        // the frozen row repeated: the bundle no longer verifies, the file
+        // is checked as a working sheet, and both validate and stage refuse it
+        let repeated = copy("repeated");
+        let wide = repeated.join("site_evidence_wide.csv");
+        let text = fs::read_to_string(&wide).expect("read wide");
+        let row = text.lines().nth(1).expect("a frozen row").to_owned();
+        fs::write(&wide, format!("{text}{row}\n")).expect("write wide");
+        let summary = validate_csv(&wide, &template_dir).expect("validate");
+        assert_eq!(summary.records_checked, 2);
+        assert!(!summary.errors.is_empty());
+        assert!(
+            summary
+                .warnings
+                .iter()
+                .any(|warning| warning.message.contains("checked as a working sheet")),
+            "{:#?}",
+            summary.warnings
+        );
+        let db = repeated.join("staging.sqlite");
+        let outcome = stage(StageArgs {
+            input: wide,
+            db,
+            schema_dir: repo_root.join("schemas"),
+            template_dir: template_dir.clone(),
+            format: InputFormat::Auto,
+            report: ReportFormat::Text,
+        })
+        .expect("stage");
+        assert!(matches!(outcome, StageOutcome::Rejected(_)));
+        let _ = fs::remove_dir_all(&repeated);
     }
 
     #[test]
