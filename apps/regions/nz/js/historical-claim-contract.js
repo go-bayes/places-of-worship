@@ -33,6 +33,81 @@
         return value;
     }
 
+    // definition 0.1.7 dated-attribute kinds (assertClaimValueCode in
+    // convex/lib/historicalClaims.ts): the same codes and the same refusals
+    const LEGAL_STANDING_CODES = ["established", "tolerated", "unregistered", "prohibited", "concealed"];
+    const SITE_STATE_CODES = ["standing", "derelict", "ruined", "destroyed", "abandoned", "restored"];
+    const CODED_CLAIM_KINDS = ["legal_standing", "site_state", "other_use", "classification_local", "classification_legal", "polity"];
+    const MAX_VALUE_LABEL = 120;
+    const LEGAL_STANDING_NOT_STATED = "not_stated";
+
+    function claimValueCodeProblem(kind, valueCode, issuingAuthority) {
+        const code = String(valueCode || "").trim();
+        const authority = String(issuingAuthority || "").trim();
+        if (!CODED_CLAIM_KINDS.includes(kind)) {
+            if (code) return "A coded value applies only to legal standing, site state, other use, a classification or a polity.";
+            if (authority) return "An issuing authority applies only to a legal classification.";
+            return "";
+        }
+        if (kind === "legal_standing") {
+            if (!LEGAL_STANDING_CODES.includes(code)) return "Choose the legal standing: established, tolerated, unregistered, prohibited or concealed. Leave legal standing out when the source does not state it.";
+        } else if (kind === "site_state") {
+            if (!SITE_STATE_CODES.includes(code)) return "Choose the state of the site: standing, derelict, ruined, destroyed, abandoned or restored.";
+        } else {
+            if (code.length < 2) {
+                return kind === "other_use" ? "Name the other use, such as museum, café or dwelling." : kind === "polity" ? "Name the polity." : "Name the classification.";
+            }
+            if (code.length > MAX_VALUE_LABEL) return `The value must be ${MAX_VALUE_LABEL} characters or fewer.`;
+        }
+        if (kind === "classification_legal" && authority.length < 3) return "A legal classification names the authority that issued it.";
+        if (authority && kind !== "classification_legal" && kind !== "classification_local") return "An issuing authority applies only to a classification.";
+        return "";
+    }
+
+    function claimSpan(claim) {
+        const earliest = String(claim.earliest_supported_date || "").trim();
+        const latest = String(claim.latest_supported_date || "").trim();
+        if (!earliest && !latest) return null;
+        return {
+            lower: partialDateLower(earliest || latest),
+            upper: claim.continues_through_observation ? "9999-12-31" : partialDateUpper(latest || earliest),
+        };
+    }
+
+    function claimCoversYear(claim, year) {
+        const span = claimSpan(claim);
+        return Boolean(span) && span.lower <= `${year}-12-31` && span.upper >= `${year}-01-01`;
+    }
+
+    function activeClaim(claim) {
+        return claim.claim_status === undefined || claim.claim_status === "submitted";
+    }
+
+    // the legal standing in force in a year; not_stated when no claim
+    // covers it, and the later-starting claim where two do
+    function legalStandingForYear(claims, year) {
+        const covering = (claims || [])
+            .filter((claim) => activeClaim(claim) && claim.claim_kind === "legal_standing" && claimCoversYear(claim, year))
+            .sort((a, b) => (claimSpan(a).lower < claimSpan(b).lower ? -1 : 1));
+        const last = covering[covering.length - 1];
+        return (last && last.value_code) || LEGAL_STANDING_NOT_STATED;
+    }
+
+    const CLAIM_IN_USE_WARNING = "A claim says the site was ruined, destroyed or in other use in a year marked in use.";
+
+    function claimsConflictingWithInUse(claims, inUseYears) {
+        const out = [];
+        for (const claim of claims || []) {
+            if (!activeClaim(claim)) continue;
+            const conflicting = (claim.claim_kind === "site_state" && (claim.value_code === "destroyed" || claim.value_code === "ruined"))
+                || claim.claim_kind === "other_use";
+            if (!conflicting) continue;
+            const years = (inUseYears || []).filter((year) => claimCoversYear(claim, year));
+            if (years.length > 0) out.push({ claim, years });
+        }
+        return out;
+    }
+
     function validateHistoricalClaim(values, referenceDate) {
         const earliest = values.earliestSupportedDate?.trim() || "";
         const latest = values.latestSupportedDate?.trim() || "";
@@ -56,12 +131,14 @@
         if (values.sourceBasis === "named_public_source" && !values.sourceReference?.trim()) return "Add the public source URL, archive reference, or agreed file reference.";
         if ((values.sourceAccount?.trim().length || 0) < 5) return "Retain the source wording or a short dictated account.";
         if (!values.privacyFlag) return "Choose the sensitivity and privacy setting.";
-        return "";
+        return claimValueCodeProblem(values.claimKind, values.valueCode, values.issuingAuthority);
     }
 
     function historicalClaimPayload(values) {
         return {
             claim_kind: values.claimKind,
+            value_code: String(values.valueCode || "").trim() || undefined,
+            issuing_authority: String(values.issuingAuthority || "").trim() || undefined,
             claim_timing: values.claimTiming,
             claim_text: values.claimText.trim(),
             earliest_supported_date: values.earliestSupportedDate?.trim() || undefined,
@@ -79,8 +156,14 @@
     }
 
     window.PowHistoricalClaim = {
+        CLAIM_IN_USE_WARNING,
+        LEGAL_STANDING_CODES,
+        SITE_STATE_CODES,
+        claimValueCodeProblem,
+        claimsConflictingWithInUse,
         historicalClaimPayload,
         isValidPartialDate,
+        legalStandingForYear,
         validateHistoricalClaim,
     };
 })();

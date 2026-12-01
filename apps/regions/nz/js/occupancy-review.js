@@ -18,6 +18,18 @@
         start_unknown: "the start is unknown",
         end_unknown: "the end is unknown",
         intermittent_use: "the year falls inside a period of annual, occasional, or uncertain use, which does not establish a place of worship in use",
+        // derivation v4 (definition 0.1.7). the wording follows the plan's
+        // rule table; PRESENCE_RULE_TEXT in convex/lib/occupancies.ts is the
+        // authority once it carries these ids, and the two must then agree
+        boundary_year_attested: "the source dates established worship to this year",
+        somewhere_within: "the source shows worship at some time within these years, not in each year",
+        occurrence_without_establishment: "the source shows worship took place but not that it was established",
+        other_purposes_only: "the source shows the site was used only for other purposes",
+        worship_not_stated: "the source says nothing either way about worship",
+        legacy_uncertain_frequency: "the period's frequency was recorded as uncertain, which is no longer offered",
+        after_stated_departure: "this community had left by this year; the source says nothing about other worship here, so the year is unknown",
+        between_attestations: "no source covers this year between two records of the same community; a reviewer may bridge it",
+        bridged: "a reviewer bridged the years between two records of the same community",
     };
 
     // mirrors FUNCTION_RULE_TEXT in convex/lib/functionChain.ts; change both
@@ -35,6 +47,8 @@
         annual: "annual",
         occasional: "occasional or irregular",
         uncertain: "frequency uncertain",
+        on_occasion_of_need: "on occasion of need",
+        not_stated: "frequency not stated",
     };
 
     // mirrors CHAIN_CHANGE_TEXT in convex/lib/functionChain.ts
@@ -65,12 +79,14 @@
         building_dedication: "building dedication",
         first_seen_only: "first seen only",
         unknown: "basis unknown",
+        arrival_stated: "this community arrived",
     };
 
     const END_BASIS_TEXT = {
         closure_stated: "closure stated",
         last_seen_only: "last seen only",
         unknown: "basis unknown",
+        departure_stated: "this community left",
     };
 
     const END_REASON_TEXT = {
@@ -106,9 +122,11 @@
     }
 
     // present is green only once a reviewer has written it; before that the
-    // proposal stays neutral, uncertain stays amber throughout
+    // proposal stays neutral, uncertain stays amber throughout, and unknown
+    // takes its own token (never the absent grey or the not-assessed ring)
     function statusPillClass(status, reviewState) {
         if (status === "uncertain") return "amber";
+        if (status === "unknown") return "unknown";
         if (status === "present" && (reviewState === "reviewer_confirmed" || reviewState === "reviewer_overridden")) return "green";
         return "";
     }
@@ -475,7 +493,130 @@
         return parts.join(" ");
     }
 
+    // definition 0.1.7 wording (status-vocabulary.js holds the labels): the
+    // stored present and absent read as in use and not in use. each status
+    // also carries a glyph, so it never rests on colour alone
+    const STATUS_FALLBACK = {
+        present: ["In use", ""],
+        absent: ["Not in use", ""],
+        uncertain: ["Uncertain", "the evidence leaves open whether worship took place"],
+        unknown: ["Unknown", "no source covers this year"],
+        not_assessed: ["Not assessed", "not yet reviewed"],
+    };
+    const STATUS_GLYPH = { present: "●", absent: "✕", uncertain: "?", unknown: "–", not_assessed: "○" };
+
+    function vocabulary() {
+        return root.PowStatusVocabulary || null;
+    }
+
+    function statusLabel(status) {
+        const vocab = vocabulary();
+        if (vocab) return vocab.label("TARGET_YEAR_STATUS", status);
+        return (STATUS_FALLBACK[status] || [String(status || "")])[0];
+    }
+
+    function statusGloss(status) {
+        const vocab = vocabulary();
+        if (vocab) return vocab.gloss("TARGET_YEAR_STATUS", status);
+        return (STATUS_FALLBACK[status] || ["", ""])[1];
+    }
+
+    function statusGlyph(status) {
+        return STATUS_GLYPH[status] || "";
+    }
+
+    function useLevelLabel(level) {
+        const vocab = vocabulary();
+        return vocab ? vocab.label("USE_LEVEL", level) : String(level || "").replaceAll("_", " ");
+    }
+
+    // "In use · intermittent", "In use · 2 communities": the level and the
+    // count of communities beside an in-use year. communities_in_use is null
+    // when any community in use is unnamed, and is then left unsaid
+    function statusDetail(status, presence) {
+        const parts = [statusLabel(status)];
+        if (status === "present" && presence?.use_level) parts.push(useLevelLabel(presence.use_level));
+        const count = presence?.communities_in_use;
+        if (status === "present" && Number.isInteger(count) && count > 0) parts.push(`${count} ${count === 1 ? "community" : "communities"}`);
+        return parts.join(" · ");
+    }
+
+    function linkStatusLabel(status) {
+        const vocab = vocabulary();
+        if (vocab) return vocab.label("LINK_YEAR_STATUS", status);
+        return { in_use: "In use", not_in_use: "Not in use", uncertain: "Uncertain", unknown: "Unknown" }[status] || String(status || "");
+    }
+
+    // one lane per community-use link above the census strip: the link's
+    // status in each derived year, from the rows' link_statuses. links are
+    // ordered by their first year in use, then by id
+    function linkLanes(presenceRows, links) {
+        const named = new Map((links || []).map((link) => [link.link_id, link]));
+        const lanes = new Map();
+        for (const row of presenceRows || []) {
+            for (const entry of row.link_statuses || []) {
+                if (!lanes.has(entry.link_id)) lanes.set(entry.link_id, new Map());
+                lanes.get(entry.link_id).set(row.target_year, entry);
+            }
+        }
+        const firstInUse = (years) => {
+            const inUse = [...years.entries()].filter(([, entry]) => entry.link_status === "in_use").map(([year]) => year);
+            return inUse.length > 0 ? Math.min(...inUse) : Infinity;
+        };
+        return [...lanes.entries()]
+            .map(([linkId, years]) => {
+                const link = named.get(linkId);
+                return {
+                    link_id: linkId,
+                    label: link?.community?.name || link?.community_label || (linkId === "v1" ? "Periods without a named community" : "Community not named"),
+                    matched: Boolean(link?.community),
+                    years: [...years.entries()].sort((a, b) => a[0] - b[0]).map(([year, entry]) => ({ year, status: entry.link_status, use_level: entry.use_level, basis: entry.basis, rule_id: entry.rule_id })),
+                    order: firstInUse(years),
+                };
+            })
+            .sort((a, b) => (a.order - b.order) || (a.link_id < b.link_id ? -1 : 1));
+    }
+
+    // "Bridge (N years)" on a gap the derivation reports as bridgeable
+    function bridgeLabel(bridgeable) {
+        if (!bridgeable) return "";
+        const years = Number(bridgeable.gap_years);
+        return `Bridge (${years} year${years === 1 ? "" : "s"})`;
+    }
+
+    // the chip on a confirmed row whose derivation changed version only:
+    // "v4 would derive: Unknown (after last record)"
+    function pendingRederivationText(presence) {
+        const pending = presence?.pending_rederivation;
+        if (!pending) return "";
+        const version = String(pending.derivation_version || "").match(/v(\d+)$/);
+        const rule = String(pending.rule_id || "").replaceAll("_", " ");
+        return `${version ? `v${version[1]}` : "A newer derivation"} would derive: ${statusLabel(pending.derived_status)}${rule ? ` (${rule})` : ""}`;
+    }
+
+    // a period's legal standing, read from the claims at the period's start
+    // year (a11: not stated unless a claim says otherwise)
+    function periodLegalStanding(segment, claims) {
+        const contract = root.PowHistoricalClaim;
+        const bounds = segmentBounds(segment);
+        const year = Number(String(bounds.startLower || bounds.startUpper || bounds.endLower || "").slice(0, 4));
+        const code = contract && Number.isFinite(year) && year > 0 ? contract.legalStandingForYear(claims || [], year) : "not_stated";
+        const vocab = vocabulary();
+        const label = vocab ? vocab.label("LEGAL_STANDING", code) : String(code).replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+        return `Legal standing: ${label}`;
+    }
+
     const api = {
+        STATUS_GLYPH,
+        statusLabel,
+        statusGloss,
+        statusGlyph,
+        statusDetail,
+        linkStatusLabel,
+        linkLanes,
+        bridgeLabel,
+        pendingRederivationText,
+        periodLegalStanding,
         PRESENCE_RULE_TEXT,
         LOCATION_RULE_TEXT,
         FUNCTION_RULE_TEXT,

@@ -1,5 +1,7 @@
 import type { QueryCtx } from "../_generated/server";
-import type { AssertPlaceLinksFn } from "./portalContracts.ts";
+import { isValidPartialDate } from "./limits.ts";
+import { partialDateLower, partialDateUpper } from "./historicalClaims.ts";
+import type { AssertPlaceLinksFn, ChainDate, IdentityDecision, PlaceLinkInput, PlaceLinkType } from "./portalContracts.ts";
 
 // identity bases and their links (operational definition 0.1.6; jb,
 // 2026-10-19 on pr #205): a successor at a new site, an end and new
@@ -267,13 +269,110 @@ export async function resolveIdentityLinks(
 }
 
 // review_v2 (definition 0.1.7): typed place links replace the two basis
-// lists above for v2 decisions. each basis requires or allows link types
-// (successor_at_new_site requires predecessor; end_and_new_foundation
-// requires by_location and allows predecessor; merge requires merged_into;
-// split requires split_from; uncertain requires possible_continuation;
-// same_site allows moved_from; any basis allows shares_precinct,
-// reuses_building and component_of). signature fixed here; the body
-// follows. nothing calls it yet
-export const assertPlaceLinks: AssertPlaceLinksFn = () => {
-  throw new Error("assertPlaceLinks is not implemented yet");
+// lists above for v2 decisions. every link reads from this place to the
+// other place (schemas/README.md). each basis requires or allows link
+// types; shares_precinct, reuses_building and component_of fit any basis
+export const ANY_BASIS_PLACE_LINKS: readonly PlaceLinkType[] = Object.freeze(["shares_precinct", "reuses_building", "component_of"] as PlaceLinkType[]);
+export const PLACE_LINK_RULES: Readonly<Record<string, { required: readonly PlaceLinkType[]; allowed: readonly PlaceLinkType[] }>> = Object.freeze({
+  same_site: { required: [], allowed: ["moved_from"] },
+  conversion: { required: [], allowed: [] },
+  successor_at_new_site: { required: ["predecessor"], allowed: [] },
+  end_and_new_foundation: { required: ["by_location"], allowed: ["predecessor"] },
+  new_candidate: { required: [], allowed: [] },
+  duplicate: { required: [], allowed: [] },
+  split: { required: ["split_from"], allowed: [] },
+  merge: { required: ["merged_into"], allowed: [] },
+  uncertain: { required: ["possible_continuation"], allowed: [] },
+});
+
+export const MAX_PLACE_LINK_NOTE = 2_048;
+
+const PLACE_LINK_LABELS: Record<PlaceLinkType, string> = {
+  moved_from: "moved from",
+  by_location: "linked by location",
+  possible_continuation: "possible continuation",
+  reuses_building: "reuses the building of",
+  shares_precinct: "shares a precinct with",
+  component_of: "part of",
+  predecessor: "predecessor",
+  merged_into: "merged into",
+  split_from: "split from",
 };
+
+const BASIS_LABELS: Record<string, string> = {
+  same_site: "same place",
+  conversion: "a conversion",
+  successor_at_new_site: "a successor at a new site",
+  end_and_new_foundation: "an end and new foundation",
+  new_candidate: "a new place",
+  duplicate: "a duplicate",
+  split: "a split",
+  merge: "a merge",
+  uncertain: "an uncertain decision",
+};
+
+function placeLinkDateBounds(date: ChainDate): { lower?: string; upper?: string } {
+  const text = (value: string | undefined) => (value ?? "").trim();
+  const valid = (value: string | undefined) => isValidPartialDate(text(value));
+  if (date.mode === "known" && valid(date.date)) return { lower: partialDateLower(text(date.date)), upper: partialDateUpper(text(date.date)) };
+  if (date.mode === "between" && valid(date.not_earlier_than) && valid(date.not_later_than)) {
+    return { lower: partialDateLower(text(date.not_earlier_than)), upper: partialDateUpper(text(date.not_later_than)) };
+  }
+  if (date.mode === "by" && valid(date.not_later_than)) return { upper: partialDateUpper(text(date.not_later_than)) };
+  throw new Error("A place link's dates must be YYYY, YYYY-MM, or YYYY-MM-DD, given as a known date, an earliest and a latest date, or a latest date.");
+}
+
+function capitalise(text: string): string {
+  return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1);
+}
+
+// refuses a missing required link type or a type the basis does not allow,
+// and checks each link's reference, dates and note. relocation stays
+// refused, as in assertIdentityLinks
+export function assertPlaceLinks(decision: IdentityDecision | undefined, links: readonly PlaceLinkInput[]): void {
+  if (decision === "relocation") {
+    throw new Error("Relocation is no longer an identity basis (definition 0.1.6). Choose successor at a new site for a move to a different property, or same place for a building moved within its site.");
+  }
+  if (links.length > MAX_LINKED_SITES) throw new Error(`A decision links at most ${MAX_LINKED_SITES} places.`);
+  const rule = decision === undefined ? { required: [], allowed: [] } : PLACE_LINK_RULES[decision];
+  const allowed = new Set<PlaceLinkType>([...rule.required, ...rule.allowed, ...ANY_BASIS_PLACE_LINKS]);
+  const seen = new Set<string>();
+  for (const link of links) {
+    const ref = link.other_place_ref.trim();
+    const label = PLACE_LINK_LABELS[link.link_type];
+    if (ref.length === 0) throw new Error(`The place a "${label}" link names cannot be blank.`);
+    if (ref.length > MAX_LINKED_SITE_ID) throw new Error(`A linked place identifier must be ${MAX_LINKED_SITE_ID} characters or fewer.`);
+    if (/[\u0000-\u001f\u007f]/.test(ref)) throw new Error("A linked place identifier cannot contain control characters.");
+    if ((link.note ?? "").length > MAX_PLACE_LINK_NOTE) throw new Error(`A place link's note must be ${MAX_PLACE_LINK_NOTE} characters or fewer.`);
+    const key = `${link.link_type}|${ref}`;
+    if (seen.has(key)) throw new Error(`The "${label}" link to ${ref} is given twice.`);
+    seen.add(key);
+    if (!allowed.has(link.link_type)) {
+      const basis = decision === undefined ? "a decision without an identity basis" : BASIS_LABELS[decision] ?? decision;
+      throw new Error(`A "${label}" link does not fit ${basis}. Choose the identity basis that relates the two places, or remove the link.`);
+    }
+    const start = link.start === undefined ? undefined : placeLinkDateBounds(link.start);
+    const end = link.end === undefined ? undefined : placeLinkDateBounds(link.end);
+    const startLow = start?.lower ?? start?.upper;
+    const endHigh = end?.upper ?? end?.lower;
+    if (startLow !== undefined && endHigh !== undefined && startLow > endHigh) {
+      throw new Error(`The "${label}" link to ${ref} ends before it starts.`);
+    }
+  }
+  for (const type of rule.required) {
+    if (!links.some((link) => link.link_type === type)) {
+      const basis = BASIS_LABELS[decision as string] ?? String(decision);
+      throw new Error(capitalise(`${basis} needs a "${PLACE_LINK_LABELS[type]}" link naming the other place.`));
+    }
+  }
+}
+
+// the contract's signature
+export const assertPlaceLinksFn: AssertPlaceLinksFn = assertPlaceLinks;
+
+// the distinct references of a decision's place links, in first-seen order:
+// one place may carry two link types (a predecessor also linked by
+// location), so it is resolved once
+export function distinctPlaceLinkRefs(links: readonly PlaceLinkInput[]): string[] {
+  return [...new Set(links.map((link) => link.other_place_ref.trim()))];
+}

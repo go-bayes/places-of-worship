@@ -6,6 +6,12 @@ import {
   isValidPartialDate,
 } from "./limits.ts";
 import { DEFAULT_DATE_FLOOR_YEAR } from "./countryYears.ts";
+import {
+  LEGAL_STANDING_CODES,
+  LEGAL_STANDING_NOT_STATED,
+  MAX_OTHER_USE_LABEL,
+  SITE_STATE_CODES,
+} from "../model.ts";
 
 export type HistoricalClaimShape = {
   // definition 0.1.7 adds the dated-attribute kinds, which carry value_code
@@ -134,4 +140,113 @@ export function assertHistoricalClaim(
   if (earliest && latest && partialDateLower(earliest) > partialDateUpper(latest)) {
     throw new Error("The earliest supported date cannot be after the latest supported date.");
   }
+  assertClaimValueCode(claim.claim_kind, claim.value_code, claim.issuing_authority);
+}
+
+// definition 0.1.7: the dated-attribute kinds carry a coded value. legal
+// standing and site state take one of their codes; other use, the two
+// classifications and polity take a short label; a legal classification
+// names the authority that issued it. no other kind carries a value code.
+// these claims never feed the yearly derivation
+export const CODED_CLAIM_KINDS: readonly HistoricalClaimShape["claim_kind"][] = Object.freeze([
+  "legal_standing", "site_state", "other_use", "classification_local", "classification_legal", "polity",
+] as HistoricalClaimShape["claim_kind"][]);
+export const MIN_VALUE_LABEL = 2;
+
+const LEGAL_STANDING_TEXT = "established, tolerated, unregistered, prohibited or concealed";
+const SITE_STATE_TEXT = "standing, derelict, ruined, destroyed, abandoned or restored";
+
+export function assertClaimValueCode(
+  kind: HistoricalClaimShape["claim_kind"],
+  valueCode: string | undefined,
+  issuingAuthority: string | undefined,
+): void {
+  const code = valueCode?.trim() ?? "";
+  const authority = issuingAuthority?.trim() ?? "";
+  if (!CODED_CLAIM_KINDS.includes(kind)) {
+    if (code) throw new Error("A coded value applies only to legal standing, site state, other use, a classification or a polity.");
+    if (authority) throw new Error("An issuing authority applies only to a legal classification.");
+    return;
+  }
+  if (kind === "legal_standing") {
+    if (!(LEGAL_STANDING_CODES as readonly string[]).includes(code)) {
+      throw new Error(`Choose the legal standing: ${LEGAL_STANDING_TEXT}. Leave legal standing out when the source does not state it.`);
+    }
+  } else if (kind === "site_state") {
+    if (!(SITE_STATE_CODES as readonly string[]).includes(code)) {
+      throw new Error(`Choose the state of the site: ${SITE_STATE_TEXT}.`);
+    }
+  } else {
+    if (code.length < MIN_VALUE_LABEL) {
+      throw new Error(kind === "other_use" ? "Name the other use, such as museum, café or dwelling." : kind === "polity" ? "Name the polity." : "Name the classification.");
+    }
+    if (code.length > MAX_OTHER_USE_LABEL) {
+      throw new Error(`The value must be ${MAX_OTHER_USE_LABEL} characters or fewer.`);
+    }
+  }
+  if (kind === "classification_legal" && authority.length < 3) {
+    throw new Error("A legal classification names the authority that issued it.");
+  }
+  if (authority && kind !== "classification_legal" && kind !== "classification_local") {
+    throw new Error("An issuing authority applies only to a classification.");
+  }
+  assertMaxString("issuing authority", issuingAuthority, MEDIUM_TEXT_MAX);
+}
+
+// the span of days a claim supports: an open state runs on past its
+// reference date; a claim with one bound covers that bound alone
+export type DatedClaim = {
+  claim_kind: string;
+  claim_status?: string;
+  value_code?: string;
+  earliest_supported_date?: string;
+  latest_supported_date?: string;
+  continues_through_observation: boolean;
+};
+
+function claimSpan(claim: DatedClaim): { lower: string; upper: string } | undefined {
+  const earliest = claim.earliest_supported_date?.trim() ?? "";
+  const latest = claim.latest_supported_date?.trim() ?? "";
+  if (!earliest && !latest) return undefined;
+  const lower = partialDateLower(earliest || latest);
+  const upper = claim.continues_through_observation ? "9999-12-31" : partialDateUpper(latest || earliest);
+  return { lower, upper };
+}
+
+function claimCoversYear(claim: DatedClaim, year: number): boolean {
+  const span = claimSpan(claim);
+  if (span === undefined) return false;
+  return span.lower <= `${year}-12-31` && span.upper >= `${year}-01-01`;
+}
+
+function active(claim: DatedClaim): boolean {
+  return claim.claim_status === undefined || claim.claim_status === "submitted";
+}
+
+// a11: the legal standing in force in a year, or not_stated when no claim
+// covers it (definition line 26: the default is not stated). where two
+// claims cover the year, the one that starts later is in force
+export function legalStandingForYear(claims: readonly DatedClaim[], year: number): string {
+  const covering = claims
+    .filter((claim) => active(claim) && claim.claim_kind === "legal_standing" && claimCoversYear(claim, year))
+    .sort((a, b) => ((claimSpan(a) as { lower: string }).lower < (claimSpan(b) as { lower: string }).lower ? -1 : 1));
+  return covering.at(-1)?.value_code ?? LEGAL_STANDING_NOT_STATED;
+}
+
+// the review pane's warning: a site_state claim of destroyed or ruined, or
+// an other_use claim, covering a year marked in use. claims never change
+// the derivation; the reviewer decides
+export const CLAIM_IN_USE_WARNING = "A claim says the site was ruined, destroyed or in other use in a year marked in use.";
+
+export function claimsConflictingWithInUse(claims: readonly DatedClaim[], inUseYears: readonly number[]): { claim: DatedClaim; years: number[] }[] {
+  const out: { claim: DatedClaim; years: number[] }[] = [];
+  for (const claim of claims) {
+    if (!active(claim)) continue;
+    const conflicting = (claim.claim_kind === "site_state" && (claim.value_code === "destroyed" || claim.value_code === "ruined"))
+      || claim.claim_kind === "other_use";
+    if (!conflicting) continue;
+    const years = inUseYears.filter((year) => claimCoversYear(claim, year));
+    if (years.length > 0) out.push({ claim, years });
+  }
+  return out;
 }
