@@ -10,6 +10,17 @@ import { DEFAULT_DATE_FLOOR_YEAR } from "./countryYears.ts";
 import { isValidPartialDate } from "./limits.ts";
 import { assertLocationAssertion, type LocationAssertionInput } from "./locationAssertions.ts";
 import { canonicalJson, sha256 } from "./sha256.ts";
+import type {
+  CardKind,
+  Coverage,
+  DeriveLinkYearFn,
+  EstablishedBasis,
+  Occurrence,
+  RollUpPlaceYearFn,
+  SegmentClassFn,
+  SourceKind,
+  TemporalRelationFn,
+} from "./portalContracts.ts";
 
 export const OCCUPANCY_CONTRACT = "occupancy_v1";
 // v2 (pr-f): rule 11 intermittent_use reads use_frequency (ruling r-f1)
@@ -27,15 +38,19 @@ export function occupancyReferenceDate(parentEvidenceDate: string | undefined, r
 
 export type StartMode = "known" | "between" | "by" | "unknown";
 export type EndMode = "still_active" | "known" | "between" | "after" | "unknown";
-export type StartBasis = "founding_stated" | "reopening_stated" | "organisation_founded" | "building_dedication" | "first_seen_only" | "unknown";
-export type EndBasis = "closure_stated" | "last_seen_only" | "unknown";
+// arrival_stated and departure_stated are occupancy_v2 bases (definition
+// 0.1.7); the v1 checks below refuse them until the v2 rules land
+export type StartBasis = "founding_stated" | "reopening_stated" | "organisation_founded" | "building_dedication" | "first_seen_only" | "unknown" | "arrival_stated";
+export type EndBasis = "closure_stated" | "last_seen_only" | "unknown" | "departure_stated";
 // definition 0.1.6 (2026-09-22): "relocated" is a move to a distinct
 // property, which ends this place at its site and starts a new place with
 // its own identifier, linked here by successor_site_id; "moved_within_site"
 // is a building shifted within its own site or parcel, which stays the same
 // place and continues in the next period at the new position
 export type EndReason = "closed" | "relocated" | "moved_within_site" | "demolished" | "use_changed" | "desacralised" | "unknown";
-export type UseFrequency = "regular" | "monthly" | "several_times_a_year" | "annual" | "occasional" | "uncertain";
+// on_occasion_of_need and not_stated are occupancy_v2 frequencies (definition
+// 0.1.7); USE_FREQUENCIES below stays the v1 list
+export type UseFrequency = "regular" | "monthly" | "several_times_a_year" | "annual" | "occasional" | "uncertain" | "on_occasion_of_need" | "not_stated";
 // ruling r-f1: these frequencies count as in use for the census derivation;
 // annual, occasional, and uncertain derive uncertain (rule 11)
 export const IN_USE_FREQUENCIES: ReadonlySet<UseFrequency> = new Set<UseFrequency>(["regular", "monthly", "several_times_a_year"]);
@@ -44,7 +59,9 @@ export const IN_USE_FREQUENCIES: ReadonlySet<UseFrequency> = new Set<UseFrequenc
 // or occasional use; none when the frequency was not stated (an unstated
 // frequency asserts nothing — every pr-e and woodberry period is here) or
 // is uncertain (which derives an uncertain presence instead)
-export type UseLevel = "regular" | "intermittent";
+// definition 0.1.7 adds on_occasion_of_need and not_stated, which only the
+// v4 derivation gives
+export type UseLevel = "regular" | "intermittent" | "on_occasion_of_need" | "not_stated";
 export const INTERMITTENT_FREQUENCIES: ReadonlySet<UseFrequency> = new Set<UseFrequency>(["annual", "occasional"]);
 export function useLevelFor(frequency: UseFrequency | undefined): UseLevel | undefined {
   if (frequency === undefined) return undefined;
@@ -56,8 +73,19 @@ export const USE_FREQUENCIES: readonly UseFrequency[] = ["regular", "monthly", "
 export type DatePrecision = "day" | "month" | "year" | "bounded" | "unknown";
 export type LocationRelation = "same_as_task_point" | "distinct";
 
-export type OccupancySegmentInput = {
-  contract_version: "occupancy_v1";
+// occupancy_v2 period fields (convex/model.ts); absent on v1 segments
+export type OccupancyV2Fields = {
+  link_id?: string;
+  card_kind?: CardKind;
+  occurrence?: Occurrence;
+  established_basis?: EstablishedBasis[];
+  coverage?: Coverage;
+  source_kind?: SourceKind;
+};
+
+export type OccupancySegmentInput = OccupancyV2Fields & {
+  contract_version: "occupancy_v1" | "occupancy_v2";
+  second_source_reference?: string;
   segment_index: number;
   start_mode: StartMode;
   start_date?: string;
@@ -77,7 +105,7 @@ export type OccupancySegmentInput = {
   location?: LocationAssertionInput;
   confidence: "high" | "moderate" | "low" | "uncertain";
   confidence_basis: string;
-  source_basis: "inscription_or_document_observed" | "local_investigator_account" | "named_public_source" | "other";
+  source_basis: "inscription_or_document_observed" | "local_investigator_account" | "named_public_source" | "other" | "community_own_account";
   source_title: string;
   source_reference?: string;
   source_account: string;
@@ -85,8 +113,12 @@ export type OccupancySegmentInput = {
   privacy_flag: string;
 };
 
-// the stored, self-contained segment the derivation consumes
-export type OccupancySegment = {
+// the stored, self-contained segment the derivation consumes. the v2
+// fields, the contract version and the source reference are optional so
+// every v1 caller still builds one; derivation v4 reads them
+export type OccupancySegment = OccupancyV2Fields & {
+  contract_version?: "occupancy_v1" | "occupancy_v2";
+  source_reference?: string;
   occupancy_id: string;
   segment_index: number;
   start_mode: StartMode;
@@ -702,6 +734,8 @@ export const USE_FREQUENCY_TEXT: Record<UseFrequency, string> = {
   annual: "annual",
   occasional: "occasional or irregular",
   uncertain: "frequency uncertain",
+  on_occasion_of_need: "on occasion of need",
+  not_stated: "frequency not stated",
 };
 
 export const LOCATION_RULE_TEXT: Record<LocationRuleId, string> = {
@@ -709,4 +743,28 @@ export const LOCATION_RULE_TEXT: Record<LocationRuleId, string> = {
   transition_window: "the year falls between two periods' uncertainty windows",
   within_own_window: "the year falls inside this period's uncertainty window",
   imputed_from_nearest: "no dated period reaches the year; location carried from the nearest period",
+};
+
+// ---- derivation v4 (definition 0.1.7): signatures fixed here, bodies to
+// follow. the rule tables are in convex/lib/portalContracts.ts and the
+// implementation plan; nothing calls these yet ----
+
+// the claim class of a segment
+export const segmentClass: SegmentClassFn = () => {
+  throw new Error("segmentClass is not implemented yet");
+};
+
+// how a year relates to a segment whose bounds contain it, or null
+export const temporalRelation: TemporalRelationFn = () => {
+  throw new Error("temporalRelation is not implemented yet");
+};
+
+// one community-use link's status for one year
+export const deriveLinkYear: DeriveLinkYearFn = () => {
+  throw new Error("deriveLinkYear is not implemented yet");
+};
+
+// the place's status for one year from its links' statuses
+export const rollUpPlaceYear: RollUpPlaceYearFn = () => {
+  throw new Error("rollUpPlaceYear is not implemented yet");
 };

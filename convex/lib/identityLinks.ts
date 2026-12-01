@@ -1,4 +1,5 @@
 import type { QueryCtx } from "../_generated/server";
+import type { AssertPlaceLinksFn } from "./portalContracts.ts";
 
 // identity bases and their links (operational definition 0.1.6; jb,
 // 2026-10-19 on pr #205): a successor at a new site, an end and new
@@ -264,3 +265,15 @@ export async function resolveIdentityLinks(
   if (unmatched.length > 0 && !confirmUnmatched) throw new Error(unmatchedLinksMessage(unmatched));
   return resolved;
 }
+
+// review_v2 (definition 0.1.7): typed place links replace the two basis
+// lists above for v2 decisions. each basis requires or allows link types
+// (successor_at_new_site requires predecessor; end_and_new_foundation
+// requires by_location and allows predecessor; merge requires merged_into;
+// split requires split_from; uncertain requires possible_continuation;
+// same_site allows moved_from; any basis allows shares_precinct,
+// reuses_building and component_of). signature fixed here; the body
+// follows. nothing calls it yet
+export const assertPlaceLinks: AssertPlaceLinksFn = () => {
+  throw new Error("assertPlaceLinks is not implemented yet");
+};

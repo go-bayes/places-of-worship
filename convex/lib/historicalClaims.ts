@@ -8,7 +8,12 @@ import {
 import { DEFAULT_DATE_FLOOR_YEAR } from "./countryYears.ts";
 
 export type HistoricalClaimShape = {
-  claim_kind: "structure" | "worship_function" | "denomination_or_affiliation" | "leadership" | "shared_use" | "other";
+  // definition 0.1.7 adds the dated-attribute kinds, which carry value_code
+  // (and issuing_authority for classification_legal)
+  claim_kind: "structure" | "worship_function" | "denomination_or_affiliation" | "leadership" | "shared_use" | "other"
+    | "legal_standing" | "site_state" | "other_use" | "classification_local" | "classification_legal" | "polity";
+  value_code?: string;
+  issuing_authority?: string;
   claim_timing: "event" | "state";
   claim_text: string;
   earliest_supported_date?: string;
@@ -16,7 +21,7 @@ export type HistoricalClaimShape = {
   continues_through_observation: boolean;
   confidence: "high" | "moderate" | "low" | "uncertain";
   confidence_basis: string;
-  source_basis: "inscription_or_document_observed" | "local_investigator_account" | "named_public_source" | "other";
+  source_basis: "inscription_or_document_observed" | "local_investigator_account" | "named_public_source" | "other" | "community_own_account";
   source_title: string;
   source_reference?: string;
   source_account: string;

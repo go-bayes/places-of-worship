@@ -57,6 +57,10 @@ import {
   siteOccupancyDoc,
 } from "./lib/validators";
 import { derivedPresenceStatus, derivedUseLevel, functionChainInput, occupancySegmentInput } from "./model";
+import type { Infer } from "convex/values";
+
+type DerivedUseLevel = Infer<typeof derivedUseLevel>;
+type DerivedPresenceStatus = Infer<typeof derivedPresenceStatus>;
 
 const ACTIVE_HISTORY_STATUSES = new Set(["needs_review", "unresolved_note", "changes_requested"]);
 const DECISION_NOTE_MIN = 8;
@@ -182,9 +186,9 @@ function snapshotFunction(row: Doc<"derived_target_year_functions"> | null) {
 function useLevelsAfter(
   parent: Doc<"evidence_drafts">,
   year: number,
-  level: "regular" | "intermittent" | undefined,
-): Record<string, "regular" | "intermittent"> {
-  const next = { ...((parent.target_year_use_levels ?? {}) as Record<string, "regular" | "intermittent">) };
+  level: DerivedUseLevel | undefined,
+): Record<string, DerivedUseLevel> {
+  const next = { ...((parent.target_year_use_levels ?? {}) as Record<string, DerivedUseLevel>) };
   if (level === undefined) delete next[String(year)];
   else next[String(year)] = level;
   return next;
@@ -1010,7 +1014,7 @@ async function applyYearDecision(
   presence: Doc<"derived_target_year_states">,
   action: DecisionAction,
   note: string | undefined,
-  override: { status?: "present" | "absent" | "uncertain"; use_level?: "regular" | "intermittent"; latitude?: number; longitude?: number; uncertainty_radius_m?: number } | undefined,
+  override: { status?: DerivedPresenceStatus; use_level?: DerivedUseLevel; latitude?: number; longitude?: number; uncertainty_radius_m?: number } | undefined,
   now: number,
 ): Promise<string | null> {
   const year = presence.target_year;
