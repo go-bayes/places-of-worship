@@ -1,6 +1,7 @@
 import type { QueryCtx } from "../_generated/server";
 import { isValidPartialDate } from "./limits.ts";
 import { partialDateLower, partialDateUpper } from "./historicalClaims.ts";
+import { MINTED_SITE_ID_PATTERN } from "./portalContracts.ts";
 import type { AssertPlaceLinksFn, ChainDate, IdentityDecision, PlaceLinkInput, PlaceLinkType } from "./portalContracts.ts";
 
 // identity bases and their links (operational definition 0.1.6; jb,
@@ -49,6 +50,8 @@ type TaskIdentifiers = {
 //   osm:relation/123
 // - a candidate id, "candidate:" and a task id or a country, batch and row,
 //   as tasks.ts, rapidEntry.ts, batchImport.ts and the seed scripts mint it
+// - a registry site id minted at acceptance (placeRegistry.ts), "pow:" and
+//   26 base32 letters; it names one place where an osm point names two
 export const OSM_REFERENCE = /^osm:(node|way|relation)\/([1-9][0-9]*)$/;
 export const MAP_SITE_ID = /^([nwr])([1-9][0-9]*)$/;
 export const CANDIDATE_SITE_ID = /^candidate:[A-Za-z0-9][A-Za-z0-9._:#/-]*$/;
@@ -56,7 +59,7 @@ export const CANDIDATE_SITE_ID = /^candidate:[A-Za-z0-9][A-Za-z0-9._:#/-]*$/;
 const OSM_TYPE_BY_PREFIX: Record<string, string> = { n: "node", w: "way", r: "relation" };
 
 export function isPlaceIdentifier(id: string): boolean {
-  return MAP_SITE_ID.test(id) || OSM_REFERENCE.test(id) || CANDIDATE_SITE_ID.test(id);
+  return MAP_SITE_ID.test(id) || OSM_REFERENCE.test(id) || CANDIDATE_SITE_ID.test(id) || MINTED_SITE_ID_PATTERN.test(id);
 }
 
 // the osm object a map site id or an osm reference names: n123 and
@@ -219,6 +222,9 @@ export async function resolveIdentityLinks(
       canonical = id;
     } else if ((await db.query("tasks").withIndex("by_candidate_site", (q) => q.eq("candidate_site_id", id)).take(1)).length > 0) {
       canonical = id;
+    } else if (MINTED_SITE_ID_PATTERN.test(id) && (await db.query("places").withIndex("by_site_id", (q) => q.eq("site_id", id)).take(1)).length > 0) {
+      // a registry id names its place directly; no task carries it
+      canonical = id;
     } else {
       const holders = new Map<string, TaskIdentifiers>();
       // a lookup that fills its read is cut short, and a later task could
@@ -251,7 +257,7 @@ export async function resolveIdentityLinks(
         canonical = id;
         unmatched.push(id);
       } else {
-        throw new Error(`Linked place "${id}" is not a place identifier and no task carries it. Give a site identifier such as n123 or w456, an OpenStreetMap reference such as osm:node/123, a candidate identifier such as candidate:nz-candidate-1, or the task identifier or source record of a place in the portal.`);
+        throw new Error(`Linked place "${id}" is not a place identifier and no task carries it. Give a site identifier such as n123 or w456, an OpenStreetMap reference such as osm:node/123, a candidate identifier such as candidate:nz-candidate-1, a registry identifier such as pow:abcdefghijklmnopqrstuvwxyz, or the task identifier or source record of a place in the portal.`);
       }
     }
     if (ownPlaces.has(placeKey(canonical))) {

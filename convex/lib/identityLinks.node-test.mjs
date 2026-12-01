@@ -270,3 +270,25 @@ test("place links are bounded, printable and named once per type", () => {
   // one place may carry two types; it is resolved once
   assert.deepEqual(distinctPlaceLinkRefs([pl("by_location", " n1"), pl("predecessor", "n1 "), pl("shares_precinct", "n2")]), ["n1", "n2"]);
 });
+
+test("a registry id resolves to the place that holds it, and a minted id the registry lacks is unmatched", async () => {
+  const held = "pow:abcdefghijklmnopqrstuvwxyz";
+  const absent = "pow:zyxwvutsrqponmlkjihgfedcba";
+  const base = tasksDb(known);
+  const db = {
+    query(table) {
+      if (table !== "places") return base.query(table);
+      return {
+        withIndex(index, range) {
+          assert.equal(index, "by_site_id");
+          let value;
+          range({ eq(field, v) { assert.equal(field, "site_id"); value = v; return this; } });
+          return { async take(n) { return [{ site_id: held }].filter((row) => row.site_id === value).slice(0, n); } };
+        },
+      };
+    },
+  };
+  assert.deepEqual(await resolveIdentityLinks(db, thisTask, [held]), [held]);
+  await assert.rejects(resolveIdentityLinks(db, thisTask, [absent]), (error) => error.message.startsWith(UNMATCHED_LINK_PREFIX));
+  assert.deepEqual(await resolveIdentityLinks(db, thisTask, [absent], true), [absent]);
+});
