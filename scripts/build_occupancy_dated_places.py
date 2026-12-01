@@ -25,6 +25,14 @@ from two points.
 An accepted revision with accepted occupancy rows replaces its source task’s whole occupancy set.
 Supersession follows explicit source links through accepted revisions, including intermediate
 revisions that recorded no periods. A recording-free revision alone retires no occupancy set.
+
+Definition 0.1.7 separates whether worship took place from the period's dates. A card that records
+that worship did not take place (the site served other purposes) or that says nothing either way
+(the status is unknown) is not a period of worship. This builder draws periods, not years, and it
+never counts unknown as in use: such a card is left off the map and counted under
+not_worship_dropped. A year the derivation marks unknown is likewise not counted here; only
+recorded periods of worship are drawn. Cards entered before 0.1.7 (occupancy_v1) carry no
+occurrence and always record worship.
 """
 
 from __future__ import annotations
@@ -458,6 +466,17 @@ def combine_exports(exports: list[dict[str, Any]]) -> dict[str, Any]:
     return combined
 
 
+# definition 0.1.7: whether a period card records worship. a v2 card records occurrence;
+# did_not_take_place (other purposes only) and not_stated (unknown) are not worship and are
+# never drawn or counted. a v1 card has no occurrence and always records worship
+WORSHIP_OCCURRENCE = "took_place"
+
+
+def records_worship(row: dict[str, Any]) -> bool:
+    occurrence = row.get("occurrence")
+    return occurrence is None or occurrence == WORSHIP_OCCURRENCE
+
+
 # add one to a per-reason, per-country count of rows withheld from the map
 def count_dropped(dropped: dict[str, dict[str, int]] | None, reason: str, country: str) -> None:
     if dropped is not None:
@@ -500,6 +519,10 @@ def features_from_export(
             for _ in rows:
                 count_dropped(dropped, "superseded", country)
             continue
+        worship_rows = [row for row in rows if records_worship(row)]
+        for _ in range(len(rows) - len(worship_rows)):
+            count_dropped(dropped, "not_worship", country)
+        rows = worship_rows
         osm_features = osm_by_country.get(country, {})
         ruling = rulings.get(site_identifier(task))
         for row in rows:
@@ -589,6 +612,8 @@ def build_products(export_dirs: list[Path], regions_root: Path, dry_run: bool = 
             entry["location_uncertain_dropped"] = dropped["uncertain"][country]
         if dropped.get("superseded", {}).get(country):
             entry["superseded_by_revision_dropped"] = dropped["superseded"][country]
+        if dropped.get("not_worship", {}).get(country):
+            entry["not_worship_dropped"] = dropped["not_worship"][country]
         # the wiring rule (docs/development/temporal-place-layer.md): a product that gains
         # its first feature must be wired in the region config and the portal together
         if not before.get("features") and after["features"]:

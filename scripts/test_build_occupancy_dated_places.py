@@ -121,6 +121,28 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(summary["countries"]["NZ"]["transition_features"], 1)
         self.assertTrue(summary["countries"]["NZ"]["written"])
 
+    def test_v2_cards_that_record_no_worship_are_not_drawn_or_counted(self):
+        # definition 0.1.7: did_not_take_place (other purposes only) and not_stated (unknown)
+        # are not periods of worship; a took_place card and a v1 card are
+        rows = [json.loads(line) for line in (self.export / "site_occupancies.jsonl").read_text(encoding="utf-8").splitlines()]
+        v2 = {**BASE_ROW, "contract_version": "occupancy_v2", "start_mode": "known", "start_basis": "founding_stated", "end_mode": "known", "end_basis": "closure_stated", "location_relation": "same_as_task_point", "latitude": -41.29, "longitude": 174.78}
+        rows += [
+            {**v2, "occupancy_id": "w1", "segment_index": 3, "start_date": "1980", "end_date": "1985", "occurrence": "took_place"},
+            {**v2, "occupancy_id": "w2", "segment_index": 4, "start_date": "1986", "end_date": "1990", "occurrence": "did_not_take_place"},
+            {**v2, "occupancy_id": "w3", "segment_index": 5, "start_date": "1991", "end_date": "1995", "occurrence": "not_stated"},
+        ]
+        write_jsonl(self.export / "site_occupancies.jsonl", rows)
+        locations = [json.loads(line) for line in (self.export / "derived_year_locations.jsonl").read_text(encoding="utf-8").splitlines()]
+        locations += [{"occupancy_id": oid, "review_state": "reviewer_confirmed", "target_year": 2013} for oid in ("w1", "w2", "w3")]
+        write_jsonl(self.export / "derived_year_locations.jsonl", locations)
+        summary = builder.build_products([self.export], self.regions)
+        nz = json.loads((self.regions / "nz" / "data" / "dated_places.geojson").read_text(encoding="utf-8"))
+        drawn = {f["properties"].get("occupancy_id") for f in nz["features"] if f["properties"].get("kind") == "occupancy"}
+        self.assertEqual(drawn, {"o1", "o2", "w1"})
+        self.assertEqual(summary["countries"]["NZ"]["not_worship_dropped"], 2)
+        self.assertTrue(builder.records_worship({"contract_version": "occupancy_v1"}))
+        self.assertFalse(builder.records_worship({"occurrence": "not_stated"}))
+
     def test_occupancy_feature_properties(self):
         builder.build_products([self.export], self.regions)
         nz = json.loads((self.regions / "nz" / "data" / "dated_places.geojson").read_text(encoding="utf-8"))
