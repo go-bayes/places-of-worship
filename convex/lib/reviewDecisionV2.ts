@@ -26,10 +26,10 @@ export const CRITERION_REASON_TEXT: Readonly<Record<string, string>> = Object.fr
   held_once_only: "held once only",
   not_worship_addressee: "not addressed to beings beyond ordinary human agency",
   burial_and_commemoration_only: "burial and commemoration only",
-  single_household: "a single household",
-  no_named_community: "no community named",
+  single_household: "one household only",
+  no_named_community: "no named community",
   worship_for_one_person: "worship for one person",
-  other: "other reason",
+  other: "other",
 });
 
 export const REJECTION_KIND_TEXT: Readonly<Record<RejectionKind, string>> = Object.freeze({

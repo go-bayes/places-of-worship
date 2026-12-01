@@ -1229,6 +1229,34 @@
         .occupancy-scatter .os-point.approx { fill: var(--caution-soft); fill-opacity: 0.8; stroke: var(--caution-strong); stroke-width: 1.2; stroke-dasharray: 3 2; }
         .occupancy-scatter .os-label { font-size: 13px; font-weight: 600; fill: var(--ink); }
         .occupancy-scatter-legend { font-size: var(--fs-xs); }
+
+        /* definition 0.1.7 review form: identity findings per passage, typed
+           place links, criteria 1 to 3, the rejection kind and the rulings
+           cited; the year grid's unknown pill, link lanes, bridge button and
+           pending-rederivation chip */
+        .pill.unknown { background: var(--unknown-soft); color: var(--unknown); border: 1px dashed var(--unknown); }
+        .identity-coding-rule { display: block; margin-top: 4px; }
+        .identity-accounts summary, #rulingsCitedPicker summary { cursor: pointer; font-weight: 600; }
+        .passage-finding { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+        .passage-finding legend { font-weight: 600; padding: 0 4px; }
+        .finding-account { display: grid; gap: 4px; margin-bottom: 8px; }
+        .finding-account + .finding-account { border-top: 1px dashed var(--line); padding-top: 8px; }
+        .inline-check { display: flex; align-items: baseline; gap: 6px; font-weight: 400; }
+        .place-link-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 4px 10px; align-items: end; margin: 6px 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+        .criteria-assessment { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
+        .criteria-assessment legend { font-weight: 600; padding: 0 4px; }
+        .criterion-row { display: grid; gap: 4px; margin: 6px 0; }
+        .rulings-list { max-height: 240px; overflow: auto; display: grid; gap: 4px; margin-top: 6px; }
+        .link-lanes { margin: 10px 0; font-size: var(--fs-sm); }
+        .link-lane { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+        .link-lane-name { min-width: 12em; font-weight: 600; }
+        .link-lane-years { display: flex; flex-wrap: wrap; gap: 4px; }
+        .community-links { margin: 10px 0; font-size: var(--fs-sm); }
+        .community-link-row { padding: 6px 0; border-top: 1px solid var(--line); }
+        .community-link-row details { margin-top: 4px; }
+        .status-gloss { font-size: var(--fs-xs); }
+        .period-legal-standing { display: block; }
+        .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -1366,6 +1394,9 @@
     <script src="js/confidence-panel.js?v=20261001c"></script>
     <script src="js/location-assertion-contract.js?v=20260902a"></script>
     <script src="js/osm-history.js?v=20260902c"></script>
+    <script src="js/status-vocabulary.js?v=20261202a"></script>
+    <script src="js/ruling-register.generated.js?v=20261202a"></script>
+    <script src="js/historical-claim-contract.js?v=20261202a"></script>
     <script src="js/occupancy-review.js?v=20261019a"></script>
     <script src="js/review-snapshot-content.js?v=20261001c"></script>
     <script src="js/task-presentation.js?v=20261015c"></script>
