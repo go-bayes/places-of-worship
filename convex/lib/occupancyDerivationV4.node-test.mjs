@@ -478,3 +478,29 @@ test("every v4 rule has reviewer text", () => {
   }
   assert.doesNotMatch(Object.values(PRESENCE_RULE_TEXT).join(" "), /does not establish a place of worship in use/);
 });
+
+test("a bridge needs no evidence of a break: another community's stated closure inside the gap refuses it", () => {
+  const a1 = card({ card_kind: "attestation", ...known("1888"), start_basis: "first_seen_only", ...ends("1888", "last_seen_only"), source_reference: "archive:1888", coverage: undefined });
+  const a2 = card({ card_kind: "attestation", ...known("2016"), start_basis: "first_seen_only", ...ends("2016", "last_seen_only"), source_reference: "https://example.org/directory", coverage: undefined });
+  const b = card({ link_id: L.b, ...known("1900"), start_basis: "first_seen_only", ...ends("1950", "closure_stated", "closed") });
+  assert.deepEqual(bridgeableGaps(stored([a1, a2])).map((g) => [g.from_year, g.to_year]), [[1889, 2015]]);
+  assert.deepEqual(bridgeableGaps(stored([a1, a2, b])), []);
+  assert.deepEqual(brief(derivePresence(stored([a1, a2, b]), [1955, 2000])), ["1955:absent", "2000:absent"]);
+});
+
+test("a still-active record attests the year that holds its as-of date, whatever the date's precision", () => {
+  for (const asof of ["2024", "2024-06", "2024-12-30"]) {
+    const rows = derivePresence(stored([card({ ...known("1950"), start_basis: "founding_stated", ...open(asof) })]), [2023, 2024, 2025]);
+    assert.deepEqual(rows.map((r) => `${r.target_year}:${r.derived_status}:${r.rule_id}`), ["2023:present:inside_interval", "2024:present:inside_interval", "2025:unknown:beyond_active_anchor"], asof);
+  }
+});
+
+test("a link's segments are read in date order, whatever their index", () => {
+  const late = card({ ...known("1990"), start_basis: "first_seen_only", end_mode: "unknown", end_basis: "unknown" });
+  const early = card({ ...known("1900"), start_basis: "first_seen_only", ...ends("1950", "closure_stated", "closed") });
+  const outOfOrder = derivePresence(stored([late, early]), [1960, 1980]);
+  const inOrder = derivePresence(stored([early, late]), [1960, 1980]);
+  const linkStatus = (rows) => rows.map((r) => r.link_statuses.map((l) => `${l.link_status}/${l.rule_id}`).join(","));
+  assert.deepEqual(linkStatus(outOfOrder), linkStatus(inOrder));
+  assert.deepEqual(linkStatus(inOrder), ["not_in_use/after_stated_closure", "not_in_use/after_stated_closure"]);
+});

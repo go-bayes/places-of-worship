@@ -112,6 +112,18 @@ const V2_FIXTURES = {
   "worship shown, not established, with an unknown end": [
     v2({ establishedBasis: [], startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "unknown" }),
   ],
+  "another community's stated closure inside a gap: no bridge": [
+    v2({ cardKind: "attestation", startMode: "known", startDate: "1888", startBasis: "first_seen_only", sourceTitle: "Founding record", sourceReference: "archive:1888" }),
+    v2({ cardKind: "attestation", startMode: "known", startDate: "2016", startBasis: "first_seen_only", sourceTitle: "Directory", sourceReference: "https://example.org/directory" }),
+    v2({ linkId: B, startMode: "known", startDate: "1900", startBasis: "first_seen_only", endMode: "known", endDate: "1950", endBasis: "closure_stated", endReason: "closed" }),
+  ],
+  "still active as of a month: that year is in use": [
+    v2({ startMode: "known", startDate: "1950", startBasis: "founding_stated", endMode: "still_active", stillActiveAsof: "2016-06" }),
+  ],
+  "one community's cards out of date order": [
+    v2({ startMode: "known", startDate: "1990", startBasis: "first_seen_only", endMode: "unknown" }),
+    v2({ startMode: "known", startDate: "1900", startBasis: "first_seen_only", endMode: "known", endDate: "1950", endBasis: "closure_stated", endReason: "closed" }),
+  ],
 };
 const ALL_YEARS = [1864, 1880, 1888, 1900, 1920, 1925, 1929, 1950, 1952, 1957, 1960, 1962, 1965, 1970, 1980, 1989, 1990, 1995, 1999, 2009, 2012, 2014, 2016, 2018, 2020, 2023, 2026];
 

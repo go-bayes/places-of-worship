@@ -679,7 +679,9 @@
             if (s.cardKind) out.card_kind = s.cardKind;
             if (s.occurrence) out.occurrence = s.occurrence;
             if (s.occurrence === "took_place") out.established_basis = [...s.establishedBasis];
-            if (s.coverage && s.cardKind !== "attestation") out.coverage = s.coverage;
+            // coverage describes worship that took place; the server refuses
+            // it on any other card
+            if (s.coverage && s.cardKind !== "attestation" && s.occurrence === "took_place") out.coverage = s.coverage;
             if (s.sourceKind) out.source_kind = s.sourceKind;
             if (s.secondSourceReference) out.second_source_reference = s.secondSourceReference;
         }
@@ -828,7 +830,7 @@
         const b = segmentBounds(s);
         if (b.startLower !== undefined && yEnd < b.startLower) return "before";
         if (b.endUpper !== undefined && yStart > b.endUpper) return "after";
-        if (b.open && b.asof !== undefined && yEnd > b.asof) return "beyond_anchor";
+        if (b.open && b.asof !== undefined && yStart > b.asof) return "beyond_anchor";
         return null;
     }
 
@@ -837,14 +839,15 @@
         const yStart = `${year}-01-01`;
         const yEnd = `${year}-12-31`;
         const b = segmentBounds(s);
+        const endLower = b.open && b.asof !== undefined ? `${b.asof.slice(0, 4)}-12-31` : b.endLower;
         const y = String(year);
         if (s.startMode === "known" && s.startDate.slice(0, 4) === y) return "START_YEAR";
         if (s.endMode === "known" && s.endDate.slice(0, 4) === y) return "END_YEAR";
         if (b.startUpper !== undefined && yStart < b.startUpper && (b.startLower === undefined || yEnd >= b.startLower)) return "START_WINDOW";
         if (!b.open && b.endLower !== undefined && yEnd > b.endLower && (b.endUpper === undefined || yStart <= b.endUpper)) return "END_WINDOW";
-        if (b.startUpper === undefined && b.startLower === undefined && (b.endLower === undefined || yEnd <= b.endLower)) return "START_UNBOUNDED";
+        if (b.startUpper === undefined && b.startLower === undefined && (endLower === undefined || yEnd <= endLower)) return "START_UNBOUNDED";
         if (b.startUpper !== undefined && b.startUpper <= yStart && b.endLower === undefined && !b.open) return "END_UNBOUNDED";
-        if (b.startUpper !== undefined && b.startUpper <= yStart && b.endLower !== undefined && yEnd <= b.endLower) return "CORE";
+        if (b.startUpper !== undefined && b.startUpper <= yStart && endLower !== undefined && yEnd <= endLower) return "CORE";
         return null;
     }
 
@@ -931,11 +934,23 @@
             const upper = segmentReachUpper(other);
             if ((lower === undefined || lower <= gapUpper) && (upper === undefined || upper >= gapLower)) return null;
         }
+        for (let year = from; year <= to; year += 1) {
+            if (siteNotInUseEvidence(all, year) !== null) return null;
+        }
         return { link_id: linkId, from_year: from, to_year: to, gap_years: to - from + 1 };
     }
 
+    function startOrderKey(s) {
+        const b = segmentBounds(s);
+        return `${b.startLower ?? b.startUpper ?? "0000-00-00"}|${String(s.segmentIndex).padStart(6, "0")}`;
+    }
+
     function linkOrder(list) {
-        return list.filter(s => segmentClass(s) !== "OTHER").sort((a, b) => a.segmentIndex - b.segmentIndex);
+        return list.filter(s => segmentClass(s) !== "OTHER").sort((a, b) => {
+            const ka = startOrderKey(a);
+            const kb = startOrderKey(b);
+            return ka < kb ? -1 : ka > kb ? 1 : 0;
+        });
     }
 
     function groupByLink(cards) {

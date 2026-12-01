@@ -446,6 +446,9 @@ function assertV2Fields(s: OccupancySegmentInput): void {
   } else if (s.occurrence === "took_place" && s.coverage === undefined && spansMultipleYears(s)) {
     throw new Error("Say whether the source shows worship across all these years or at some time within them.");
   }
+  if (s.occurrence !== "took_place" && s.coverage !== undefined) {
+    throw new Error("Coverage says how worship spread across the years; leave it out of a card that records other use or a source silent on worship.");
+  }
   if (s.confidence === "uncertain") {
     throw new Error("Choose high, moderate or low confidence.");
   }
@@ -978,7 +981,9 @@ export function yearSide(segment: OccupancySegment, year: number): YearSide | nu
   const b = segmentBounds(segment);
   if (b.startLower !== undefined && yEnd < b.startLower) return "before";
   if (b.endUpper !== undefined && yStart > b.endUpper) return "after";
-  if (b.open && b.asof !== undefined && yEnd > b.asof) return "beyond_anchor";
+  // past the as-of date only once the whole year is: the year that holds
+  // the as-of date is attested by it, whatever the date's precision
+  if (b.open && b.asof !== undefined && yStart > b.asof) return "beyond_anchor";
   return null;
 }
 
@@ -989,15 +994,18 @@ export const temporalRelation: TemporalRelationFn = (segment, year) => {
   const yStart = `${year}-01-01`;
   const yEnd = `${year}-12-31`;
   const b = segmentBounds(segment);
+  // a still-active record reaches the end of the year that holds its as-of
+  // date, so "as of 2024-06" and "as of 2024" read the same
+  const endLower = b.open && b.asof !== undefined ? `${b.asof.slice(0, 4)}-12-31` : b.endLower;
   const y = String(year);
   // a known date (an "around" year is compiled to bounds, so never known)
   if (segment.start_mode === "known" && (segment.start_date ?? "").trim().slice(0, 4) === y) return "START_YEAR";
   if (segment.end_mode === "known" && (segment.end_date ?? "").trim().slice(0, 4) === y) return "END_YEAR";
   if (b.startUpper !== undefined && yStart < b.startUpper && (b.startLower === undefined || yEnd >= b.startLower)) return "START_WINDOW";
   if (!b.open && b.endLower !== undefined && yEnd > b.endLower && (b.endUpper === undefined || yStart <= b.endUpper)) return "END_WINDOW";
-  if (b.startUpper === undefined && b.startLower === undefined && (b.endLower === undefined || yEnd <= b.endLower)) return "START_UNBOUNDED";
+  if (b.startUpper === undefined && b.startLower === undefined && (endLower === undefined || yEnd <= endLower)) return "START_UNBOUNDED";
   if (b.startUpper !== undefined && b.startUpper <= yStart && b.endLower === undefined && !b.open) return "END_UNBOUNDED";
-  if (b.startUpper !== undefined && b.startUpper <= yStart && b.endLower !== undefined && yEnd <= b.endLower) return "CORE";
+  if (b.startUpper !== undefined && b.startUpper <= yStart && endLower !== undefined && yEnd <= endLower) return "CORE";
   return null;
 };
 
@@ -1115,13 +1123,31 @@ export function bridgeableGapBetween(
     const upper = segmentReachUpper(other);
     if ((lower === undefined || lower <= gapUpper) && (upper === undefined || upper >= gapLower)) return null;
   }
+  // no evidence of a break: a stated closure, founding or reopening on any
+  // link that makes a gap year not in use at the site refuses the bridge
+  for (let year = from; year <= to; year += 1) {
+    if (siteNotInUseEvidence(allSegments, year) !== null) return null;
+  }
   return { link_id: linkId, from_year: from, to_year: to, gap_years: to - from + 1 };
 }
 
+// the date order of a link's segments: the earliest start bound, then the
+// segment index (identityFindings orders passages the same way)
+function startOrderKey(segment: OccupancySegment): string {
+  const b = segmentBounds(segment);
+  return `${b.startLower ?? b.startUpper ?? "0000-00-00"}|${String(segment.segment_index).padStart(6, "0")}`;
+}
+
 // the segments of one link that the nearest-evidence rules order: every
-// segment except OTHER, which is site-level evidence only, by segment index
+// segment except OTHER, which is site-level evidence only, in date order
 function linkOrder(segments: readonly OccupancySegment[]): OccupancySegment[] {
-  return segments.filter((s) => segmentClass(s) !== "OTHER").sort((a, b) => a.segment_index - b.segment_index);
+  return segments
+    .filter((s) => segmentClass(s) !== "OTHER")
+    .sort((a, b) => {
+      const ka = startOrderKey(a);
+      const kb = startOrderKey(b);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    });
 }
 
 // every bridgeable gap of a set of segments, whatever the target years

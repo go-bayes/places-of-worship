@@ -317,15 +317,16 @@ export async function derivationInputs(
   staleBridges: Doc<"occupancy_bridges">[];
 }> {
   const segments = (await activeOccupancies(ctx, parentEvidenceDraftId)).map(segmentOf);
-  // links exist only for v2 periods, and a bridge can apply only where the
-  // periods leave a gap; a set with neither reads nothing more. a bridge
-  // whose gap has gone is marked stale the next time the record leaves any
-  // gap, and is never applied meanwhile
+  // links exist only for v2 periods. every active bridge is read: one that
+  // matches a gap the periods leave applies, and one that matches none
+  // (including when the periods leave no gap at all) is stale, marked so
+  // by the next re-derivation and never applied again, even if the same
+  // gap returns
   const links = segments.some((s) => s.link_id !== undefined) ? await linkRows(ctx, parentEvidenceDraftId) : [];
   const gaps = bridgeableGaps(segments);
   const bridges: ActiveBridge[] = [];
   const staleBridges: Doc<"occupancy_bridges">[] = [];
-  for (const row of gaps.length > 0 ? await bridgeRows(ctx, parentEvidenceDraftId) : []) {
+  for (const row of await bridgeRows(ctx, parentEvidenceDraftId)) {
     if (row.status !== "active") continue;
     const matches = gaps.some((g) => g.link_id === row.link_id && g.from_year === row.from_year && g.to_year === row.to_year);
     if (matches) bridges.push(asActiveBridge(row));
@@ -338,16 +339,37 @@ export async function derivationInputs(
 export function deriveForParent(
   inputs: { segments: OccupancySegment[]; links: Doc<"occupancy_links">[]; bridges: ActiveBridge[] },
   targetYears: readonly number[],
-): { presences: DerivedPresence[]; inputsHash: string; communitiesByYear: Map<number, number | null> } {
+): {
+  presences: DerivedPresence[];
+  inputsHash: string;
+  // the hash a year's rows carry: the periods and only the bridges whose
+  // years hold it, so recording a bridge resets no confirmation outside it
+  hashForYear: (year: number) => string;
+  communitiesByYear: Map<number, number | null>;
+} {
   const presences = derivePresence(inputs.segments, targetYears, { bridges: inputs.bridges, links: inputs.links });
+  const hashes = new Map<string, string>();
+  const hashForYear = (year: number) => {
+    const covering = inputs.bridges.filter((b) => b.from_year <= year && year <= b.to_year);
+    const key = covering.map((b) => `${b.link_id}|${b.from_year}|${b.to_year}`).sort().join(",");
+    let hash = hashes.get(key);
+    if (hash === undefined) {
+      hash = occupancyInputsHash(inputs.segments, { bridges: covering });
+      hashes.set(key, hash);
+    }
+    return hash;
+  };
   return {
     presences,
     inputsHash: occupancyInputsHash(inputs.segments, { bridges: inputs.bridges }),
+    hashForYear,
     communitiesByYear: new Map(presences.map((p) => [p.target_year, p.communities_in_use ?? null])),
   };
 }
 
 const CONFIRMED_STATES = new Set(["reviewer_confirmed", "reviewer_overridden"]);
+// the draft bases a reviewer's decision on a derived year writes
+const REVIEWER_SET_BASES: ReadonlySet<string> = new Set(["reviewer_confirmed_derivation", "reviewer_override", "bridged"]);
 
 // whether the v4 derivation would give a stored row something different:
 // its status, rule or level of use (an unstated level and none are the same)
@@ -419,7 +441,7 @@ export async function rederive(
   }
   const segments = inputs.segments;
   const targetYears = taskTargetYears(task);
-  const { presences, inputsHash } = deriveForParent(inputs, targetYears);
+  const { presences, hashForYear } = deriveForParent(inputs, targetYears);
   const locations = deriveLocations(segments, presences, targetYears);
   const v3Hash = segments.length > 0 ? occupancyInputsHashV3(segments) : "";
   const observed = (parent.target_year_statuses ?? {}) as Record<string, string>;
@@ -432,8 +454,12 @@ export async function rederive(
   const versionOnly = (row: Doc<"derived_target_year_states">) =>
     CONFIRMED_STATES.has(row.review_state) && v3Hash !== "" && row.inputs_hash === v3Hash && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION;
 
+  // years whose reviewer-confirmed or overridden row is reset here: the
+  // draft's reviewer-set status for the year no longer rests on a decision
+  const resetDecided: number[] = [];
   for (const presence of presences) {
     const year = presence.target_year;
+    const inputsHash = hashForYear(year);
     const observedStatus = observed[String(year)];
     const conflict = presenceConflicts(observedStatus, presence.derived_status);
     const existing = existingPresence.get(year) ?? null;
@@ -455,6 +481,7 @@ export async function rederive(
       continue;
     }
     if (conflict) conflicts.push(year);
+    if (existing !== null && CONFIRMED_STATES.has(existing.review_state)) resetDecided.push(year);
     const before = snapshotPresence(existing);
     const record = {
       derived_status: presence.derived_status,
@@ -547,6 +574,36 @@ export async function rederive(
       after: null,
       now,
     });
+  }
+  // a reset year whose draft status a reviewer set (a confirmation, an
+  // override or a bridge) leaves the draft: the year waits for a new
+  // decision, and the record never carries a bridged status whose bridge
+  // has gone stale. the contributor's own observed statuses stay
+  if (resetDecided.length > 0) {
+    const latest = (await ctx.db.get(parent._id)) ?? parent;
+    const basis = { ...((latest.target_year_basis ?? {}) as Record<string, string>) };
+    const statuses = { ...((latest.target_year_statuses ?? {}) as Record<string, string>) };
+    const gapYears = { ...((latest.target_year_gap_years ?? {}) as Record<string, number>) };
+    const useLevels = { ...((latest.target_year_use_levels ?? {}) as Record<string, string>) };
+    let changed = false;
+    for (const year of resetDecided) {
+      const key = String(year);
+      if (!REVIEWER_SET_BASES.has(basis[key] ?? "")) continue;
+      delete basis[key];
+      delete statuses[key];
+      delete gapYears[key];
+      delete useLevels[key];
+      changed = true;
+    }
+    if (changed) {
+      await ctx.db.patch(parent._id, {
+        target_year_basis: basis as Doc<"evidence_drafts">["target_year_basis"],
+        target_year_statuses: statuses as Doc<"evidence_drafts">["target_year_statuses"],
+        target_year_gap_years: gapYears,
+        target_year_use_levels: useLevels as Doc<"evidence_drafts">["target_year_use_levels"],
+        updated_at: now,
+      });
+    }
   }
   // a derived value that contradicts an observed one raises a check the
   // reviewer must settle; the engine never resolves it
@@ -1685,6 +1742,14 @@ export async function recordBridgeForParent(
   if (inputs.bridges.some((b) => b.link_id === gap.link_id && b.from_year === gap.from_year && b.to_year === gap.to_year)) {
     throw new Error("This gap is already bridged.");
   }
+  // a year held under an earlier derivation version would stay as it is,
+  // and the bridge would confirm nothing: the reviewer settles it first
+  const held = (await presenceRows(ctx, parent.evidence_draft_id)).filter((row) =>
+    row.target_year >= gap.from_year && row.target_year <= gap.to_year
+    && CONFIRMED_STATES.has(row.review_state) && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION);
+  if (held.length > 0) {
+    throw new Error(`${held.map((row) => row.target_year).sort((a, b) => a - b).join(", ")} ${held.length === 1 ? "was" : "were"} confirmed under the earlier rules. Confirm or override ${held.length === 1 ? "that year" : "those years"} under the current rules before bridging.`);
+  }
   await ctx.db.insert("occupancy_bridges", {
     parent_draft_id: parent.evidence_draft_id,
     task_id: task.task_id,
@@ -1794,6 +1859,12 @@ export const assignLinkCommunity = mutation({
     // the author of the periods, or a reviewer, may match a link
     if (parent.created_by !== user._id && !canReview(user.roles)) {
       throw new Error("Only the investigator who recorded these periods, or a reviewer, can match a community.");
+    }
+    // the count of communities in use is exported, so matching a link is a
+    // content write and obeys the lifecycle rule of every derivation
+    // decision: only a record not yet decided takes one
+    if (parent.draft_status !== "draft" && parent.draft_status !== "submitted" && parent.draft_status !== "unresolved_note") {
+      throw new Error("This evidence record is decided, superseded, or withdrawn and stays on record. Reopen the task and match the community on the current submission instead.");
     }
     const task = await getTaskOrThrow(ctx, parent.task_id);
     const now = Date.now();

@@ -209,3 +209,41 @@ test("conflict check: an observed uncertain against a derived unknown raises no 
   assert.deepEqual(result.conflicts, [2023]);
   assert.equal(db.tables.derived_target_year_states.find((r) => r.target_year === 2018).conflicts_observation, false);
 });
+
+test("recording a bridge keeps the confirmations and overrides of years outside its gap", async () => {
+  const p0 = v2("o:0", 0, { card_kind: "period", coverage: "throughout", start_mode: "known", start_date: "1888", start_basis: "founding_stated", end_mode: "known", end_date: "2014", end_basis: "last_seen_only", end_reason: "unknown" });
+  const p1 = v2("o:1", 1, { card_kind: "period", coverage: "throughout", start_mode: "known", start_date: "2020", start_basis: "first_seen_only", end_mode: "still_active", still_active_asof: "2024", end_basis: "unknown", source_title: "Directory", source_reference: "https://example.org/directory" });
+  const { db, ctx, draft, taskDoc } = await seededWorld([p0, p1], { occupancy_links: [linkRow] });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 2);
+  const byYear = (year) => db.tables.derived_target_year_states.find((r) => r.target_year === year);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, byYear(2013), "confirm", undefined, undefined, 3);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, byYear(2023), "override", "The parish moved its services.", { status: "uncertain" }, 4);
+  const result = await recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 2015, toYear: 2019, note: "Parish records show continuous services." }, 5);
+  assert.deepEqual(result.bridged_years, [2018]);
+  assert.deepEqual([2013, 2018, 2023].map((y) => `${y}:${byYear(y).review_state}:${byYear(y).rule_id}`), [
+    "2013:reviewer_confirmed:inside_interval", "2018:reviewer_confirmed:bridged", "2023:reviewer_overridden:inside_interval",
+  ]);
+  assert.deepEqual(draft.target_year_basis, { 2013: "reviewer_confirmed_derivation", 2018: "bridged", 2023: "reviewer_override" });
+});
+
+test("a bridge whose gap vanishes goes stale, is not applied when the gap returns, and leaves no bridged year on the draft", async () => {
+  const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [linkRow] });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 2);
+  await recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 1889, toYear: 2022, note: "Parish records show continuous services." }, 3);
+  assert.deepEqual(draft.target_year_basis, { 2013: "bridged", 2018: "bridged" });
+  const byYear = (year) => db.tables.derived_target_year_states.find((r) => r.target_year === year);
+  // the later record becomes a period from 1889: no gap is left
+  for (const r of db.tables.site_occupancies) r.claim_status = "superseded";
+  db.tables.site_occupancies.push({ _id: "site_occupancies:30", ...founding, occupancy_id: "o:6" }, { _id: "site_occupancies:31", ...later, occupancy_id: "o:7", card_kind: "period", coverage: "throughout", start_date: "1889", end_date: "2023" });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 6);
+  assert.equal(db.tables.occupancy_bridges[0].status, "stale");
+  assert.deepEqual(draft.target_year_basis, {});
+  assert.deepEqual(draft.target_year_statuses, {});
+  assert.deepEqual(draft.target_year_gap_years, {});
+  // the same gap returns: the stale bridge stays stale and unapplied
+  for (const r of db.tables.site_occupancies) r.claim_status = "superseded";
+  db.tables.site_occupancies.push({ _id: "site_occupancies:32", ...founding, occupancy_id: "o:8" }, { _id: "site_occupancies:33", ...later, occupancy_id: "o:9" });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 7);
+  assert.equal(db.tables.occupancy_bridges[0].status, "stale");
+  assert.deepEqual([byYear(2013).derived_status, byYear(2013).rule_id], ["unknown", "between_attestations"]);
+});
