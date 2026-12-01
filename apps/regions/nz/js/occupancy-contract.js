@@ -799,8 +799,8 @@
         return s.contractVersion === CONTRACT_VERSION_V2 && s.linkId ? s.linkId : LEGACY_LINK_KEY;
     }
 
-    function segmentClass(values) {
-        const s = values.contractVersion === undefined ? normalise(values) : values;
+    // s: a normalised card (the export below normalises a raw one)
+    function segmentClass(s) {
         if (s.contractVersion !== CONTRACT_VERSION_V2) return "EST";
         switch (s.occurrence) {
             case "took_place":
@@ -1473,7 +1473,7 @@
         provenanceFromParent,
         provenanceFromRow,
         segmentBounds,
-        segmentClass,
+        segmentClass: values => segmentClass(normalise(values)),
         segmentFromRow,
         spansMultipleYears,
         syncStillActive,

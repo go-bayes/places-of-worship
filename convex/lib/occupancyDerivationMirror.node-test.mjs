@@ -201,6 +201,12 @@ for (const [name, [cards, links]] of Object.entries(V2_SETS)) {
   });
 }
 
+test("segmentClass and temporalRelation read raw cards", () => {
+  assert.equal(mirror.segmentClass({ contractVersion: "occupancy_v2", occurrence: "took_place" }), "OCC");
+  assert.equal(mirror.segmentClass({ startMode: "known", startDate: "1950" }), "EST");
+  assert.equal(mirror.temporalRelation({ startMode: "known", startDate: "1950", endMode: "still_active", stillActiveAsof: "2024" }, 1950), "START_YEAR");
+});
+
 test("mintLinkId makes link ids the server accepts", () => {
   const ids = new Set(Array.from({ length: 50 }, () => mirror.mintLinkId()));
   assert.equal(ids.size, 50);
