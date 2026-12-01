@@ -10,7 +10,11 @@
 // this list are held equal by wideEvidenceFields.node-test.mjs. change all
 // three in one commit.
 
+// definition 0.1.7: site_id, the place registry's identifier and the unit
+// of every count, and map_ref, the osm or candidate ref the task was matched
+// to, lead the row. the exporter fills both; the portal leaves them blank
 export const WIDE_EVIDENCE_LEADING_FIELDS: readonly string[] = Object.freeze([
+  "site_id", "map_ref",
   "evidence_row_id", "collection_batch", "country_code", "area_hint",
   "source_dataset_id", "source_type", "provider", "source_title",
   "source_url_or_file", "source_record_id", "retrieval_date", "retrieved_by",
@@ -47,11 +51,17 @@ export const WIDE_EVIDENCE_LEADING_FIELDS: readonly string[] = Object.freeze([
 // level of use (r-f1', 2026-09-03), probability and evidence, then the
 // basis of the status and the confirmed derived location (occupancy lane,
 // 2026-09-02), then the confirmed denomination and its basis (pr-f,
-// 2026-09-03)
+// 2026-09-03), then (definition 0.1.7, all filled by the exporter) the
+// years a reviewer bridged, the derivation version behind the confirmed
+// status, its categorical confidence (high, moderate or low; never pooled
+// with calibrated scores), the legal standing (not_stated when no claim
+// says) and the number of communities in use. probability is deprecated
+// and kept for one release (decision d6)
 export const TARGET_YEAR_FIELD_SUFFIXES: readonly string[] = Object.freeze([
   "status", "use_level", "probability", "evidence",
   "basis", "latitude", "longitude", "uncertainty_radius_m", "location_basis",
   "denomination", "denomination_basis",
+  "gap_years", "derivation_version", "confidence_level", "legal_standing", "communities_in_use",
 ]);
 
 export const WIDE_EVIDENCE_TRAILING_FIELDS: readonly string[] = Object.freeze([
@@ -62,6 +72,8 @@ export const WIDE_EVIDENCE_TRAILING_FIELDS: readonly string[] = Object.freeze([
   // (jb 2026-09-07); blank on every row without a revision of a record
   "location_outcome", "original_latitude", "original_longitude",
   "accepted_latitude", "accepted_longitude",
+  // the definition text the accepting decision was made under (review_v2)
+  "definition_sha256",
 ]);
 
 export function targetYearFields(targetYears: readonly number[]): string[] {

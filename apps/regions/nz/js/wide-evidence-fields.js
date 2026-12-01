@@ -7,6 +7,7 @@
 // columns silently — it only blocks saving until the portal is reloaded.
 (function () {
     const LEADING = Object.freeze([
+        "site_id", "map_ref",
         "evidence_row_id", "collection_batch", "country_code", "area_hint",
         "source_dataset_id", "source_type", "provider", "source_title",
         "source_url_or_file", "source_record_id", "retrieval_date", "retrieved_by",
@@ -43,6 +44,7 @@
         "status", "use_level", "probability", "evidence",
         "basis", "latitude", "longitude", "uncertainty_radius_m", "location_basis",
         "denomination", "denomination_basis",
+        "gap_years", "derivation_version", "confidence_level", "legal_standing", "communities_in_use",
     ]);
     const TRAILING = Object.freeze([
         "quality_flag", "review_status",
@@ -50,6 +52,7 @@
         "reviewed_by", "reviewed_at", "review_note", "exclusion_reason",
         "location_outcome", "original_latitude", "original_longitude",
         "accepted_latitude", "accepted_longitude",
+        "definition_sha256",
     ]);
 
     function targetYearFields(targetYears) {

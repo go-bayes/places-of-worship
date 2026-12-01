@@ -1,13 +1,15 @@
-// Builds or checks the golden fixture bundle for pow-export-bundle.v1
+// Builds or checks the golden fixture bundle for pow-export-bundle.v2
 // (docs/development/frozen-exports.md): the real TypeScript freeze and
 // retrieval pipeline (convex/exports.ts's prepareFreeze/completeFreeze,
 // through the real freezeExportBatch and getExportBundle actions) is run
 // once, through the shared in-memory harness in
-// convex/testing/exportWorld.node-test.mjs, and the sixteen files
+// convex/testing/exportWorld.node-test.mjs, and the twenty files
 // getExportBundle serves are written byte for byte to
-// schemas/fixtures/pow-export-bundle.v1/. `pow export verify` (crates/pow-cli)
+// schemas/fixtures/pow-export-bundle.v2/. `pow export verify` (crates/pow-cli)
 // checks the same directory in Rust, so this fixture pins the two
-// languages' agreement on the contract.
+// languages' agreement on the contract. schemas/fixtures/pow-export-bundle.v1/
+// is the last v1 bundle this script wrote, kept unchanged so the readers'
+// v1 path stays tested.
 //
 //   node scripts/export_bundle_fixture.mjs --write
 //   node scripts/export_bundle_fixture.mjs --check
@@ -27,7 +29,7 @@ const { recordAcceptance } = await import("../convex/acceptances.ts");
 const { createExportBatch, freezeExportBatch, getExportBundle } = await import("../convex/exports.ts");
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const fixtureDir = path.join(repoRoot, "schemas/fixtures/pow-export-bundle.v1");
+const fixtureDir = path.join(repoRoot, "schemas/fixtures/pow-export-bundle.v2");
 
 // an invented occupancy segment; no real place or person. Spans every VU
 // target year (1989, 1999, 2009, 2020) so the derived per-year tables are
@@ -136,10 +138,14 @@ const FILE_NAMES = {
   derived_target_year_functions_jsonl: "derived_target_year_functions.jsonl",
   derived_target_year_states_jsonl: "derived_target_year_states.jsonl",
   derived_year_locations_jsonl: "derived_year_locations.jsonl",
+  community_use_links_jsonl: "community_use_links.jsonl",
   evidence_drafts_jsonl: "evidence_drafts.jsonl",
   evidence_head_changes_jsonl: "evidence_head_changes.jsonl",
   evidence_versions_jsonl: "evidence_versions.jsonl",
   historical_claims_jsonl: "historical_claims.jsonl",
+  place_links_jsonl: "place_links.jsonl",
+  place_registry_jsonl: "place_registry.jsonl",
+  place_year_states_jsonl: "place_year_states.jsonl",
   review_decisions_jsonl: "review_decisions.jsonl",
   review_snapshots_jsonl: "review_snapshots.jsonl",
   site_evidence_wide_csv: "site_evidence_wide.csv",

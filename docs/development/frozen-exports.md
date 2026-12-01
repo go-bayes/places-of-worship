@@ -50,7 +50,7 @@ The bundle carries sixteen files. Twelve existed before this change (`tasks.json
 
 ## Bundle contract `pow-export-bundle.v2` (definition 0.1.7)
 
-**Status:** contract fixed on 2026-12-02 for the portal's move to version 0.1.7 of the [operational definition](../operational-definition.md). The builder in `convex/exports.ts` follows this section; until it does, bundles are written as `pow-export-bundle.v1`. `pow-cli` and `scripts/materialise_convex_export.py` read both versions.
+**Status:** contract fixed on 2026-12-02 for the portal's move to version 0.1.7 of the [operational definition](../operational-definition.md). The builder in `convex/exports.ts` writes every new bundle as `pow-export-bundle.v2`. `pow export verify` and `scripts/materialise_convex_export.py` read both versions. The committed fixtures are `schemas/fixtures/pow-export-bundle.v2/`, which `scripts/export_bundle_fixture.mjs` regenerates, and `schemas/fixtures/pow-export-bundle.v1/`, the last v1 bundle, kept unchanged so the v1 reading path stays tested.
 
 Version 2 keeps every v1 file and rule above, sets `bundle_contract` to `pow-export-bundle.v2`, and adds the following.
 
@@ -60,8 +60,16 @@ Version 2 keeps every v1 file and rule above, sets `bundle_contract` to `pow-exp
   - `community_use_links.jsonl`: one row per community-use link, with its attributes, `community_id` and its status in each target year;
   - `place_links.jsonl`: one row per typed place link, read from this place to the other place;
   - `place_registry.jsonl`: one row per `site_id`, with its status, `replaced_by` and refs.
-- **Privacy.** Rows of tasks whose `privacy_flag` is not `clear` are left out of every new file.
+- **Privacy.** Rows of tasks whose `privacy_flag` is not `clear` are left out of every new file. A task counts as private when its authority draft, or any current period or claim on that draft, is not `clear`. A place whose row task is private is left out of all four files. Its wide row stays, and `pow-cli` refuses it as before.
 - **Wide CSV.** `site_evidence_wide.csv` gains `site_id`, `map_ref`, `definition_sha256` and per-year basis, gap years, derivation version, confidence level, legal standing and communities in use. `target_year_<y>_probability` stays for one release, documented as deprecated.
+  - `site_id` is the place registry's identifier and `map_ref` the OpenStreetMap or candidate ref the task was matched to. They differ when two places share one map point.
+  - `target_year_<y>_confidence_level` is categorical (`high`, `moderate` or `low`). It must not be pooled with calibrated registration scores.
+  - `target_year_<y>_legal_standing` is the value of the draft's legal-standing claim covering the year, or `not_stated` when no claim covers it.
+  - `target_year_<y>_derivation_version` and `target_year_<y>_communities_in_use` come from the confirmed or overridden derived year, and are blank otherwise.
+  - `definition_sha256` is the definition stamp of the accepting decision, blank for a decision recorded before review_v2.
+- **One row per task's current authority (X01).** The wide CSV writes only the draft that the task's current export authority names: the decision its latest accepted acceptance names, or the newest accepted decision when the task has no acceptance. A draft that an earlier, superseded acceptance named stays in `evidence_drafts.jsonl` and `review_decisions.jsonl` only. Reopening a task and accepting it again therefore never forks its row.
+- **Every accepted place (X11).** The authority draft always forms a row. A year with no status on the draft is written `not_assessed`, and a draft with no generated row (a rapid nomination) is given the columns its task and its own fields record.
+- **Manifest notes.** The manifest also carries `place_count_unit` (`site_id`) and four lists that explain which tasks the place files leave out: `unregistered_task_ids` (accepted before the registry, with no `site_id` until `places:backfillRegistry` runs), `private_task_ids`, `retired_place_task_ids`, and `places_with_several_tasks` (each place, its tasks, and the task whose row stands for it).
 
 The row shapes are the types `PlaceYearStateRow`, `CommunityUseLinkRow`, `PlaceLinkRow` and `PlaceRegistryRow` in `convex/lib/portalContracts.ts`.
 
@@ -71,10 +79,15 @@ Counts are recovered from place identifiers. The place registry's `site_id` is t
 
 - `place_year_states.jsonl` has exactly one row for each active `site_id` and each target year of the bundle's country. A year with no confirmed or overridden status is written `not_assessed`, so the file is a full grid of places by years.
 - Every place-level file has one row per `site_id`: `place_registry.jsonl`, and `site_evidence_wide.csv`, whose years sit in columns.
+- When several tasks in a bundle resolve to one active place, one task's row stands for the place in `place_year_states.jsonl`, `community_use_links.jsonl` and the wide CSV. It is the task whose decision is not `duplicate`, then the task with the latest acceptance, then the lowest task id. The other tasks stay in the history files and are listed under `places_with_several_tasks` in the manifest.
+- A task whose place is retired keeps its rows in the history files only. A task accepted before the registry existed has a wide row with a blank `site_id` and no place rows until the backfill registers it.
+- The one-row rules hold within a bundle. A place whose tasks fall into two batches appears in both. A study that pools batches counts distinct `site_id` values across them.
 - A retired `site_id` (merged or split) never appears in `place_year_states.jsonl`. Its years belong to the places that replace it, which `place_registry.jsonl` names in `replaced_by`.
 - The number of places with a status in a year is the number of distinct `site_id` values with that status in that year. It is not the number of rows in any other file, nor the number of OpenStreetMap objects, tasks, communities or community-use links. Two places can share one OpenStreetMap point (two chapels at one hospital), one place can carry several tasks, and one place can hold several communities.
 
-`assertPlaceYearGrid` and `assertOneRowPerPlace` in `convex/lib/portalContracts.ts` check these rules, and `countPlacesByYear` counts distinct `site_id` values. `convex/lib/portalContracts.node-test.mjs` shows, on a fixture of four places, five tasks, three OpenStreetMap objects and five communities, that counting distinct `site_id` values reproduces the place counts and that the other three counts differ from them.
+`assertPlaceYearGrid` and `assertOneRowPerPlace` in `convex/lib/portalContracts.ts` check these rules, and `countPlacesByYear` counts distinct `site_id` values. The builder runs both checks on every bundle and refuses to write one that breaks them. `pow export verify` repeats them for a v2 bundle, together with the privacy rule.
+
+Two tests show that counting distinct `site_id` values reproduces the place counts and that the counts of OpenStreetMap objects, tasks and communities differ from them. `convex/lib/portalContracts.node-test.mjs` checks the helpers on a fixture of four places, five tasks, three OpenStreetMap objects and five communities. The test "counting unit" in `convex/exports.node-test.mjs` runs the same numbers through acceptance, the place registry and a frozen bundle. It includes two chapels at one hospital point and a duplicate record of one place.
 
 ## Freezing
 
