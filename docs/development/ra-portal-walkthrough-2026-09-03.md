@@ -27,7 +27,7 @@ Finding 2 was reproduced in code: `applyTypedCoordinates` parsed the two coordin
 ## 4. Verification
 
 - `npx tsc --noEmit -p tsconfig.json` clean; `node --test convex/lib/*.node-test.mjs` 187 passing; ten portal `*.test.cjs` files passing, including the new `portal-walkthrough-dom.test.cjs`; `git diff --check` clean.
-- Chrome, simulated signed-in session on the worktree build: the add-mode sidebar at rest; pin mode with the address search directly under the control and the panels gone; the rapid form with the five options and their helpers; the button row and the collapsed periods block; the periods block open inside the form; the Kohekohe revise flow with the period cards and the chain block open before submission. Screenshots in `.private/screens-2026-09-03/walkthrough-01…06`.
+- Chrome, simulated signed-in session on the worktree build: the add-mode sidebar at rest; pin mode with the address search directly under the control and the panels gone; the rapid form with the five options and their helpers; the button row and the collapsed periods block; the periods block open inside the form; the Kohekohe revise flow with the period cards and the chain block open before submission. Screenshots are held in the project's private records.
 - Not verified: a live signed-in submission of a revision with periods (needs a Google session) — the plan and record helpers are exercised by the DOM test, and the server route is the one the post-submission pane has used since PR-B′.
 
 ## 4a. Review of PR #77 (same day), applied
