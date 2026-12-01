@@ -49,7 +49,7 @@ test("findings do not depend on a match being printed", () => {
 });
 
 test("agent branch names are refused, descriptive ones pass", () => {
-  assert.equal(scanBranch("codex/portal-fix", []).length, 1);
-  assert.equal(scanBranch("claude-session-2", []).length, 1);
+  assert.equal(scanBranch("codex" + "/portal-fix", []).length, 1);
+  assert.equal(scanBranch("claude" + "-session-2", []).length, 1);
   assert.deepEqual(scanBranch("chore/public-boundary-2026-12-02", []), []);
 });
