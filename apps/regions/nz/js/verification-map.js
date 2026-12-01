@@ -853,6 +853,31 @@ const LINK_ROW_FIELDS = {
 // the source fields typed once for a set of periods and written to every
 // card (the server checks them per segment)
 const SHARED_SOURCE_FIELDS = ["sourceKind", "secondSourceReference"];
+
+// a card's own source, when it rests on a different record from the
+// periods' source (a later directory entry, say): it replaces the shared
+// title and reference on that card only, so two cards can cite different
+// sources and a reviewer can bridge the years between them
+function cardOwnSource(segment) {
+    const title = String(segment?.cardSourceTitle || "").trim();
+    const reference = String(segment?.cardSourceReference || "").trim();
+    return { ...(title ? { sourceTitle: title } : {}), ...(reference ? { sourceReference: reference } : {}) };
+}
+
+// on reload, a card whose stored source differs from the set's first card
+// gets it back as its own source
+function restoreCardSources(segments, rows) {
+    const first = rows[0] || {};
+    const text = (value) => String(value || "").trim();
+    segments.forEach((segment, index) => {
+        const row = rows[index] || {};
+        if (text(row.source_title) !== text(first.source_title) || text(row.source_reference) !== text(first.source_reference)) {
+            segment.cardSourceTitle = text(row.source_title);
+            segment.cardSourceReference = text(row.source_reference);
+        }
+    });
+    return segments;
+}
 // a community-use link id: "link:" and 16 base32 characters (convex/model.ts
 // LINK_ID_PATTERN), minted by the client
 const LINK_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
@@ -9688,6 +9713,20 @@ class NzVerificationMap {
                         <select data-field="useFrequency"><option value=""${s.useFrequency ? "" : " selected"}>Choose one...</option>${selectOptionsHtml(frequencyOptions, s.useFrequency || "")}</select>
                     </label>
                 </div>
+                <details class="occupancy-block occupancy-card-source"${s.cardSourceTitle || s.cardSourceReference ? " open" : ""}>
+                    <summary>This card's own source (if it is a different record)</summary>
+                    <div class="copy-help">Use this when the card rests on another record than the periods' source, such as a later directory entry. Two cards with different sources let a reviewer bridge the years between them.</div>
+                    <div class="field-grid">
+                        <label>
+                            Source title
+                            <input data-field="cardSourceTitle" type="text" maxlength="500" value="${escapeHtml(s.cardSourceTitle || "")}">
+                        </label>
+                        <label>
+                            Source reference
+                            <input data-field="cardSourceReference" type="text" maxlength="2000" placeholder="URL, archive reference, or agreed file reference" value="${escapeHtml(s.cardSourceReference || "")}">
+                        </label>
+                    </div>
+                </details>
                 ${this.occupancyCommunityHtml(s, link)}
                 <div class="occupancy-block" data-block="location">
                     <div class="occupancy-block-title">Location</div>
@@ -10725,7 +10764,7 @@ class NzVerificationMap {
         // the latest parent's set is the active one
         const latestParent = mine.reduce((best, row) => (best === null || row.created_at > best.created_at ? row : best), null).parent_evidence_draft_id;
         const set = mine.filter(row => row.parent_evidence_draft_id === latestParent).sort((a, b) => a.segment_index - b.segment_index);
-        state.segments = applyLinkRows(set.map(row => window.PowOccupancy.segmentFromRow(row)), await this.occupancyLinkRows(latestParent, set));
+        state.segments = restoreCardSources(applyLinkRows(set.map(row => window.PowOccupancy.segmentFromRow(row)), await this.occupancyLinkRows(latestParent, set)), set);
         state.provenance = window.PowOccupancy.provenanceFromRow(set[0]);
         // pr-f: the chain recorded with that set comes back with it
         const storedChain = this.latestDraftsByTaskId.get(taskId)?.function_chain
@@ -10813,7 +10852,7 @@ class NzVerificationMap {
         if (read.problem) return `Periods: ${read.problem}`;
         const provenance = read.provenance;
         ensureLinkIds(state.segments);
-        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index })));
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnSource(segment), segmentIndex: index })));
         const links = occupancyLinksOf(segments);
         const reference = values.sourceDate || "";
         if (!reference) return "Add the source or capture date: the periods are anchored to it.";
@@ -10849,7 +10888,7 @@ class NzVerificationMap {
         if (!this.guidedPeriodsTouched(taskId)) return { clientSubmissionId: submissionId, segments: [] };
         const provenance = this.guidedPeriodsProvenance(taskId, values).provenance;
         ensureLinkIds(state.segments);
-        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index })));
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnSource(segment), segmentIndex: index })));
         const chain = this.guidedChainTouched(taskId) && window.PowFunctionChain ? window.PowFunctionChain.payload(this.chainWithDefaultStart(state.chain, state.segments)) : undefined;
         return {
             clientSubmissionId: submissionId,
@@ -11173,7 +11212,7 @@ class NzVerificationMap {
             ? { ...draft.provenance, uncertaintyNote: `${draft.provenance.uncertaintyNote || ""} ${draft.gapNote}`.trim() }
             : draft.provenance;
         ensureLinkIds(draft.segments);
-        const segments = v2Segments(draft.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index })));
+        const segments = v2Segments(draft.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnSource(segment), segmentIndex: index })));
         const links = occupancyLinksOf(segments);
         this.dateFloorTaskKey = context.taskId || null;
         const inputError = window.PowOccupancy.validateSet(segments, context.referenceDate, this.occupancyTaskPoint(context.taskId), links)

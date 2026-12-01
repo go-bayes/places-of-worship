@@ -143,6 +143,40 @@ test("two records of one community: recorded as v2, bridged by a reviewer, accep
   assert.equal(files.manifest.derivation_version, "occupancy_derivation_v4");
 });
 
+// two communities' gaps overlap in 2013: a nine-year gap on one link and a
+// five-year gap on the other. the reviewer bridges the five-year gap only;
+// the year carries that bridge's length, whichever link sorts first
+for (const [nine, five] of [["link:aaaaaaaaaaaaaaaa", "link:zzzzzzzzzzzzzzzz"], ["link:zzzzzzzzzzzzzzzz", "link:aaaaaaaaaaaaaaaa"]]) {
+  test(`overlapping gaps on two links: the bridged link's gap is applied and exported (${nine < five ? "nine-year link first" : "five-year link first"})`, async () => {
+    const w = await scene();
+    await w.addTask({ task_id: "task_1", matched_current_site_id: "n7101", osm_object_type: "node", matched_osm_id: "7101" });
+    const draftId = "task_1:draft";
+    await w.addDraft({ evidence_draft_id: draftId, task_id: "task_1", created_by: w.ra._id, source_date_or_capture_date: "2016-07" });
+    const on = (segment, linkId) => ({ ...segment, link_id: linkId });
+    await submitEvidenceDraftWithOccupancies._handler(w.as(w.ra), {
+      evidenceDraftId: draftId,
+      clientSubmissionId: submissionId(3),
+      segments: [
+        on(attestation(0, "2004", "Parish register"), nine),
+        on(attestation(1, "2008", "Hall booking sheet"), five),
+        on(attestation(2, "2014", "Diocesan directory"), nine),
+        on(attestation(3, "2014", "Council grant record"), five),
+      ],
+      links: [
+        { link_id: nine, community_label: "Morning congregation", grouping_basis: "same_body", organising_body_label: "The parish" },
+        { link_id: five, community_label: "Evening congregation", grouping_basis: "same_body", organising_body_label: "The parish" },
+      ],
+    });
+    const year = (y) => w.rows.derived_target_year_states.find((row) => row.parent_evidence_draft_id === draftId && row.target_year === y && row.review_state !== "superseded");
+    const gaps = year(2013).bridgeable_gaps.map((gap) => [gap.link_id, gap.gap_years]).sort();
+    assert.deepEqual(gaps, [[nine, 9], [five, 5]].sort());
+    await recordBridge._handler(w.as(w.reviewer), { parentDraftId: draftId, linkId: five, fromYear: 2009, toYear: 2013, note: "The evening congregation met weekly through these years." });
+    assert.deepEqual([year(2013).derived_status, year(2013).rule_id, year(2013).review_state], ["present", "bridged", "reviewer_confirmed"]);
+    assert.deepEqual(year(2013).bridgeable, { link_id: five, from_year: 2009, to_year: 2013, gap_years: 5 });
+    assert.deepEqual(w.row("evidence_drafts", "evidence_draft_id", draftId).target_year_gap_years, { 2013: 5 });
+  });
+}
+
 test("two places at one map point: the second is minted, and a reviewer links it by its registry id", async () => {
   const w = await scene();
   const at = (taskId) => ({ task_id: taskId, status: "needs_review", matched_current_site_id: "n7100", osm_object_type: "node", matched_osm_id: "7100" });

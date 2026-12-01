@@ -1,0 +1,110 @@
+// a bridge joins two records of one community that rest on different
+// sources. the contributor form gives each card its own source when it
+// differs from the periods' source, so the payload the form actually sends
+// carries two sources and the gap between them is bridgeable; a reload
+// brings each card's own source back
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const values = new Map();
+const localStorage = {
+  get length() { return values.size; },
+  getItem(key) { return values.has(key) ? values.get(key) : null; },
+  setItem(key, value) { values.set(key, String(value)); },
+  removeItem(key) { values.delete(key); },
+  key(index) { return [...values.keys()][index] ?? null; },
+};
+const sourceDate = { value: "2026-09" };
+const elements = new Map();
+const element = (id, extra = {}) => {
+  const item = { id, value: "", hidden: true, textContent: "", classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } }, ...extra };
+  elements.set(id, item);
+  return item;
+};
+const document = {
+  getElementById(id) { return id === "sourceDateInput" ? sourceDate : elements.get(id) || null; },
+};
+const window = {
+  __POW_TEST_NO_BOOTSTRAP__: true,
+  location: { search: "", pathname: "/apps/regions/nz/verification.html" },
+  localStorage,
+  sessionStorage: localStorage,
+  PowRapidEntry: { secureSubmissionId: () => "11111111-1111-4111-8111-111111111111", localIsoDate: () => "2026-09-09" },
+};
+const context = vm.createContext({
+  window, document, localStorage, sessionStorage: localStorage,
+  URLSearchParams, Map, Set, Date, Number, String, Boolean, Object, Array, Math, JSON, RegExp, Intl, console, setTimeout, clearTimeout,
+});
+for (const file of ["status-vocabulary.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
+  vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, { filename: file });
+}
+
+const app = Object.create(window.NzVerificationMap.prototype);
+app.backendUser = { _id: "user_1" };
+app.backend = { user: app.backendUser };
+app.guidedPeriodsByTaskId = new Map();
+app.occupancyTaskPoint = () => ({ latitude: -43.29, longitude: 172.53 });
+// the cards host and the chain block are present in the dom, so the form
+// reads them back; nothing in the chain block was typed
+element("guidedPeriodsCards", { querySelectorAll: () => [] });
+element("guidedFunctionChain", { querySelector: () => null, querySelectorAll: () => [] });
+
+const evidence = {
+  action: "confirmed_active",
+  assessmentConfidence: "0.9",
+  sourceType: "denominational_directory",
+  sourceTitle: "Parish history page",
+  sourceUrl: "https://example.org/parish-history",
+  sourceDate: "2026-09",
+  note: "A founding and a later directory entry.",
+  uncertaintyNote: "",
+  privacyFlag: "clear",
+};
+
+const state = app.guidedPeriodsState("task_bridge");
+state.provenance.confidence = "moderate";
+Object.assign(state.segments[0], { startDate: "1900", startBasis: "building_dedication", endMode: "known", endDate: "1910", endBasis: "last_record", coverage: "throughout" });
+state.segments.push({ ...state.segments[0], startDate: "1930", startBasis: "first_record", endMode: "still_active", stillActiveAsof: "2026-09", endDate: "", endBasis: "", coverage: "throughout" });
+
+// one shared source: the two cards cite the same record, so no bridge
+const shared = app.guidedPeriodsSubmission("task_bridge", evidence);
+assert.equal(shared.segments.length, 2);
+assert.equal(shared.segments[0].source_reference, shared.segments[1].source_reference);
+assert.equal(window.PowOccupancy.bridgeableGaps(state.segments.map(segment => ({ ...segment, sourceTitle: evidence.sourceTitle, sourceReference: evidence.sourceUrl }))).length, 0);
+
+// the later card names its own record: the payload carries both sources
+state.segments[1].cardSourceTitle = "Church directory, 1930";
+state.segments[1].cardSourceReference = "https://example.org/directory-1930";
+const submitted = app.guidedPeriodsSubmission("task_bridge", evidence);
+assert.equal(submitted.segments[0].source_reference, "https://example.org/parish-history");
+assert.equal(submitted.segments[1].source_reference, "https://example.org/directory-1930");
+assert.equal(submitted.segments[1].source_title, "Church directory, 1930");
+assert.ok(!JSON.stringify(submitted).includes("cardSource"), "the form's own field names are not sent");
+
+// the cards as the server reads them back from that payload
+const rows = submitted.segments.map((segment, index) => ({ ...segment, claim_status: "submitted", created_by: "user_1", created_at: index, parent_evidence_draft_id: "draft_1", task_id: "task_bridge" }));
+const fromRows = rows.map(row => window.PowOccupancy.segmentFromRow(row)).map((segment, index) => ({ ...segment, sourceTitle: rows[index].source_title, sourceReference: rows[index].source_reference }));
+const gaps = window.PowOccupancy.bridgeableGaps(fromRows);
+assert.equal(gaps.length, 1, "the gap between two differently sourced records is bridgeable");
+assert.deepEqual([gaps[0].from_year, gaps[0].to_year], [1911, 1929]);
+
+// a reload restores the later card's own source
+(async () => {
+  const reloaded = Object.create(window.NzVerificationMap.prototype);
+  reloaded.backendUser = { _id: "user_1" };
+  reloaded.backend = { listTaskOccupancies: async () => rows };
+  reloaded.guidedPeriodsByTaskId = new Map();
+  reloaded.latestDraftsByTaskId = new Map();
+  reloaded.occupancyLinkRows = async () => [];
+  reloaded.rerenderGuidedPeriods = () => {};
+  await reloaded.loadGuidedPeriodsFromRows("task_bridge");
+  const back = reloaded.guidedPeriodsState("task_bridge");
+  assert.equal(back.segments.length, 2);
+  assert.equal(back.segments[0].cardSourceReference, undefined);
+  assert.equal(back.segments[1].cardSourceReference, "https://example.org/directory-1930");
+  assert.equal(back.segments[1].cardSourceTitle, "Church directory, 1930");
+  assert.ok(reloaded.occupancyCardHtml(back.segments[1], 1, 2, back.segments).includes('value="https://example.org/directory-1930"'));
+  console.log("card source bridge: ok");
+})().catch(error => { console.error(error); process.exit(1); });

@@ -120,6 +120,12 @@ const V2_FIXTURES = {
   "still active as of a month: that year is in use": [
     v2({ startMode: "known", startDate: "1950", startBasis: "founding_stated", endMode: "still_active", stillActiveAsof: "2016-06" }),
   ],
+  "two communities' gaps overlap": [
+    v2({ cardKind: "attestation", startMode: "known", startDate: "2004", startBasis: "first_seen_only", sourceTitle: "Register", sourceReference: "archive:2004" }),
+    v2({ linkId: B, cardKind: "attestation", startMode: "known", startDate: "2008", startBasis: "first_seen_only", sourceTitle: "Booking sheet", sourceReference: "archive:2008" }),
+    v2({ cardKind: "attestation", startMode: "known", startDate: "2014", startBasis: "first_seen_only", sourceTitle: "Directory", sourceReference: "https://example.org/2014" }),
+    v2({ linkId: B, cardKind: "attestation", startMode: "known", startDate: "2014", startBasis: "first_seen_only", sourceTitle: "Grant record", sourceReference: "archive:grant-2014" }),
+  ],
   "one community's cards out of date order": [
     v2({ startMode: "known", startDate: "1990", startBasis: "first_seen_only", endMode: "unknown" }),
     v2({ startMode: "known", startDate: "1900", startBasis: "first_seen_only", endMode: "known", endDate: "1950", endBasis: "closure_stated", endReason: "closed" }),
@@ -162,6 +168,20 @@ for (const [name, cards] of [...Object.entries(FIXTURES), ...Object.entries(V2_F
     }
   });
 }
+
+test("overlapping gaps: both are offered, and a bridge on the later-sorting link sets the year's gap on both sides", () => {
+  const cards = V2_FIXTURES["two communities' gaps overlap"];
+  const segments = storedFromCards(cards);
+  const gaps = bridgeableGaps(segments);
+  const onB = gaps.filter((g) => g.link_id === B).map((g) => ({ ...g, status: "active" }));
+  const fromServer = derivePresence(segments, [2012], { links: LINKS, bridges: onB });
+  const fromMirror = mirror.derivePresence(cards, [2012], { links: LINKS, bridges: onB });
+  assert.equal(comparable(fromMirror, "mirror"), comparable(fromServer, "server"));
+  assert.equal(fromServer[0].rule_id, "bridged");
+  assert.deepEqual(fromServer[0].bridgeable, { link_id: B, from_year: 2009, to_year: 2013, gap_years: 5 });
+  assert.equal(fromServer[0].gap_years, 5);
+  assert.deepEqual(fromServer[0].bridgeable_gaps.map((g) => [g.link_id, g.gap_years]), [[A, 9], [B, 5]]);
+});
 
 test("every presence rule fires at least once across the fixtures", () => {
   const fired = new Set();

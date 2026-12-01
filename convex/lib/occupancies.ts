@@ -819,6 +819,7 @@ export type DerivedPresence = {
   link_statuses?: DerivedLinkStatusRow[];
   communities_in_use?: number | null;
   bridgeable?: Bridgeable;
+  bridgeable_gaps?: Bridgeable[];
   basis?: "bridged";
   gap_years?: number;
 };
@@ -1355,12 +1356,17 @@ export const rollUpPlaceYear: RollUpPlaceYearFn = (input) => {
   const inUse = links.filter((l) => l.link_status === "in_use");
   const uncertain = links.filter((l) => l.link_status === "uncertain");
   const communities_in_use = inUse.every((l) => namedLinks.has(l.link_id)) ? inUse.length : null;
-  const bridgeable = links.find((l) => l.bridgeable !== undefined)?.bridgeable;
+  // the gap a bridge applies to when a bridged link is in use (the one
+  // whose length the year carries), else the first eligible gap; every
+  // eligible gap, one per link, when there are several
+  const gaps = links.filter((l) => l.bridgeable !== undefined).map((l) => l.bridgeable as Bridgeable);
+  const bridgeable = inUse.find((l) => l.basis === "bridged" && l.bridgeable !== undefined)?.bridgeable ?? gaps[0];
   const base = {
     target_year: year,
     link_statuses: [...links],
     communities_in_use,
     ...(bridgeable !== undefined ? { bridgeable } : {}),
+    ...(gaps.length > 1 ? { bridgeable_gaps: gaps } : {}),
   };
   if (inUse.length > 0) {
     const use_level = bestLevel(inUse.map((l) => l.use_level));
@@ -1467,6 +1473,7 @@ export function derivePresence(
       link_statuses,
       communities_in_use: rolled.communities_in_use,
       ...(rolled.bridgeable !== undefined ? { bridgeable: rolled.bridgeable } : {}),
+      ...(rolled.bridgeable_gaps !== undefined ? { bridgeable_gaps: rolled.bridgeable_gaps } : {}),
       ...(rolled.basis !== undefined ? { basis: rolled.basis } : {}),
       ...(rolled.gap_years !== undefined ? { gap_years: rolled.gap_years } : {}),
     });

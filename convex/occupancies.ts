@@ -496,6 +496,7 @@ export async function rederive(
       link_statuses: presence.link_statuses ?? [],
       communities_in_use: presence.communities_in_use ?? null,
       bridgeable: presence.bridgeable,
+      bridgeable_gaps: presence.bridgeable_gaps,
       pending_rederivation: undefined,
       confirmed_definition_stamp: undefined,
       updated_at: now,

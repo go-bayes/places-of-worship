@@ -134,7 +134,11 @@ export type PlaceYearResult = {
   link_statuses: LinkYearResult[];
   // null when any link in use is unnamed (every v1 record)
   communities_in_use: number | null;
+  // the gap a bridge applies to when a bridged link makes the year present,
+  // else the first eligible gap; every eligible gap, one per link, when
+  // there are several, so the reviewer can choose which to bridge
   bridgeable?: Bridgeable;
+  bridgeable_gaps?: Bridgeable[];
 };
 export type RollUpPlaceYearInput = {
   year: number;

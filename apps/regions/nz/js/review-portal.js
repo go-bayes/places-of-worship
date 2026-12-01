@@ -1420,6 +1420,20 @@ function human(value) {
             </div>`;
     }
 
+    // the gaps a reviewer may bridge in a year: one per link when the
+    // derivation reports several, else the one it reports
+    function bridgeableGapsOf(presence) {
+        if (Array.isArray(presence?.bridgeable_gaps) && presence.bridgeable_gaps.length > 0) return presence.bridgeable_gaps;
+        return presence?.bridgeable ? [presence.bridgeable] : [];
+    }
+
+    // a community-use link named for a bridge button: the period numbers
+    // that carry it
+    function linkLabelOf(linkId, segments) {
+        const numbers = (segments || []).filter((row) => row.link_id === linkId).map((row) => row.segment_index + 1).sort((a, b) => a - b);
+        return numbers.length > 0 ? `periods ${numbers.join(", ")}` : "another community";
+    }
+
     function derivedYearRowHtml(presence, locations, segments, taskPoint, observedStatus, isAuthor, fn) {
         const occ = window.PowOccupancyReview;
         const status = occ.effectiveStatus(presence);
@@ -1463,12 +1477,12 @@ function human(value) {
                     ${occ.pendingRederivationText && presence.pending_rederivation ? `<span class="pill amber pending-rederivation" title="Confirm or override to take the newer derivation, or keep this status">${escapeHtml(occ.pendingRederivationText(presence))}</span>` : ""}
                 </div>
                 ${status === "unknown" || status === "uncertain" ? `<div class="muted status-gloss">${escapeHtml(occ.statusLabel ? occ.statusLabel(status) : status)}: ${escapeHtml(occ.statusGloss ? occ.statusGloss(status) : "")}.</div>` : ""}
-                ${presence.bridgeable && !isAuthor && occ.bridgeLabel ? `
+                ${!isAuthor && occ.bridgeLabel ? bridgeableGapsOf(presence).map((gap) => `
                     <div class="review-actions derived-year-actions">
-                        <button type="button" class="secondary" data-occ-action="bridge" data-link-id="${escapeHtml(presence.bridgeable.link_id)}" data-from-year="${presence.bridgeable.from_year}" data-to-year="${presence.bridgeable.to_year}">${escapeHtml(occ.bridgeLabel(presence.bridgeable))}</button>
-                        <span class="muted">No source covers ${presence.bridgeable.from_year}–${presence.bridgeable.to_year} between two records of one community. Bridge only if you judge worship continued.</span>
+                        <button type="button" class="secondary" data-occ-action="bridge" data-link-id="${escapeHtml(gap.link_id)}" data-from-year="${gap.from_year}" data-to-year="${gap.to_year}">${escapeHtml(occ.bridgeLabel(gap))}${bridgeableGapsOf(presence).length > 1 ? ` · ${escapeHtml(linkLabelOf(gap.link_id, segments))}` : ""}</button>
+                        <span class="muted">No source covers ${gap.from_year}–${gap.to_year} between two records of one community. Bridge only if you judge worship continued.</span>
                     </div>
-                ` : ""}
+                `).join("") : ""}
                 <div>Status: ${escapeHtml(rule)}.${status === "present" ? (presence.use_level ? ` Level of use: ${escapeHtml(occ.useLevelLabel ? occ.useLevelLabel(presence.use_level) : presence.use_level)}, confirmed with the status.` : " Level of use not stated: the period carries no frequency, so confirming writes none.") : ""}</div>
                 ${firings}
                 ${locationHtml}
@@ -1589,7 +1603,7 @@ function human(value) {
     const OVERRIDE_STATUS_OPTIONS = window.PowStatusVocabulary ? window.PowStatusVocabulary.options("TARGET_YEAR_STATUS", ["not_assessed"]) : [["present", "In use"], ["absent", "Not in use"], ["uncertain", "Uncertain"], ["unknown", "Unknown"]];
     const OVERRIDE_LEVEL_OPTIONS = window.PowStatusVocabulary ? window.PowStatusVocabulary.options("USE_LEVEL") : [["regular", "regular"], ["intermittent", "intermittent"], ["on_occasion_of_need", "on occasion of need"], ["not_stated", "frequency not stated"]];
 
-    function occupancyFormHtml(action, presence) {
+    function occupancyFormHtml(action, presence, button) {
         const occ = window.PowOccupancyReview;
         const id = (name) => `occ-${action}-${presence.target_year}-${name}`;
         const placeholder = action === "override"
@@ -1597,7 +1611,10 @@ function human(value) {
             : action === "bridge"
                 ? "Why worship continued between the two records."
                 : "Why this derived year should not be written.";
-        const bridge = action === "bridge" ? presence.bridgeable : null;
+        const chosen = button?.dataset?.linkId
+            ? bridgeableGapsOf(presence).find((gap) => gap.link_id === button.dataset.linkId && String(gap.from_year) === button.dataset.fromYear)
+            : undefined;
+        const bridge = action === "bridge" ? chosen || presence.bridgeable : null;
         const noteField = `
             <div class="wide">
                 ${bridge ? `<p class="muted">Bridging ${bridge.from_year}–${bridge.to_year} marks those years in use between two records of one community, from different sources, that no source covers. Bridge only if you judge worship continued.</p>` : ""}
@@ -1813,13 +1830,14 @@ function human(value) {
                         }
                         if (!formHost || !presence) return;
                         // one open form per row; clicking the same action again closes it
-                        if (formHost.dataset.open === action) {
+                        const openKey = action === "bridge" ? `bridge:${button.dataset.linkId}:${button.dataset.fromYear}` : action;
+                        if (formHost.dataset.open === openKey) {
                             formHost.innerHTML = "";
                             delete formHost.dataset.open;
                             return;
                         }
-                        formHost.dataset.open = action;
-                        formHost.innerHTML = occupancyFormHtml(action, presence);
+                        formHost.dataset.open = openKey;
+                        formHost.innerHTML = occupancyFormHtml(action, presence, button);
                         const form = formHost.querySelector("form");
                         form.querySelector("[data-occ-cancel]").addEventListener("click", () => {
                             formHost.innerHTML = "";

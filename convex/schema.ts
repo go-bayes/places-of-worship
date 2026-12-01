@@ -493,6 +493,8 @@ export default defineSchema({
     link_statuses: v.optional(v.array(derivedLinkStatus)),
     communities_in_use: v.optional(v.union(v.number(), v.null())),
     bridgeable: v.optional(derivedBridgeable),
+    // every eligible gap of the year, one per link, when there are several
+    bridgeable_gaps: v.optional(v.array(derivedBridgeable)),
     pending_rederivation: v.optional(pendingRederivation),
     confirmed_definition_stamp: v.optional(definitionStamp),
     created_at: v.number(),
