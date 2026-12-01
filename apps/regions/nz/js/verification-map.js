@@ -906,19 +906,25 @@ const REOPEN_REASON_MIN = 8;
 const WIDE_EVIDENCE_FIELDS = window.PowWideEvidenceFields
     ? window.PowWideEvidenceFields.fields(TARGET_YEARS.map(Number))
     : [];
-// the evidence draft's existence status keeps its three stored values; it
-// reads in the definition's words (present is in use, absent not in use)
-const EXISTENCE_STATUS_OPTIONS = VOCAB.options("TARGET_YEAR_STATUS", ["unknown", "not_assessed"]);
+// the evidence draft's existence status keeps its three stored values and
+// records whether the place physically exists, so it reads in existence
+// words (Exists, No longer exists, Uncertain), never in the yearly status
+// words: a standing church used as a cafe exists and is not in use. one
+// constant in status-vocabulary.js, so a ruling changes one table
+const EXISTENCE_STATUS_OPTIONS = VOCAB.EXISTENCE_STATUS
+    ? VOCAB.options("EXISTENCE_STATUS")
+    : [["present", "Exists"], ["absent", "No longer exists"], ["uncertain", "Uncertain"]];
 // the yearly statuses in the order the legend, filters and grid show them
 const TARGET_YEAR_STATUS_ORDER = ["present", "absent", "uncertain", "unknown", "not_assessed"];
 // a non-colour cue for each yearly status, so a pill or legend row reads
 // without its colour; aria-hidden, since the label carries the meaning
-const STATUS_GLYPHS = {
+// (status-vocabulary.js holds one table for both portals)
+const STATUS_GLYPHS = VOCAB.STATUS_GLYPH || {
     present: "●",
-    absent: "○",
+    absent: "✕",
     uncertain: "◐",
     unknown: "?",
-    not_assessed: "–",
+    not_assessed: "○",
 };
 const WORSHIP_USE_STATUS_OPTIONS = [
     ["confirmed_worship", "Confirmed worship"],
@@ -1641,16 +1647,37 @@ function readCardFields(card, segment) {
     normaliseDefinitionCard(segment);
 }
 
+// the fields a kind overwrites, kept aside on the segment so that trying
+// another kind and coming back restores what the contributor typed. the
+// stashes are not sent: the payload reads named fields only
+const PERIOD_STASH_FIELDS = ["startMode", "coverage", "endMode", "endDate", "endAround", "endNotEarlierThan", "endNotLaterThan", "startBasis", "endBasis", "endReason", "stillActiveAsof", "successorSiteId"];
+const WORSHIP_STASH_FIELDS = ["establishedBasis", "useFrequency", "coverage"];
+function stashFields(segment, key, fields) {
+    if (segment[key]) return;
+    segment[key] = Object.fromEntries(fields.map(field => [field, Array.isArray(segment[field]) ? [...segment[field]] : segment[field]]));
+}
+function restoreFields(segment, key) {
+    const kept = segment[key];
+    if (!kept) return;
+    Object.entries(kept).forEach(([field, value]) => { segment[field] = value; });
+    delete segment[key];
+}
+
 // keeps a card consistent with its kind. an attestation is one dated record:
 // its end repeats its date, and its bases say the record shows worship at
-// that date and nothing before or after
+// that date and nothing before or after. a period keeps its own values
+// while another kind is tried
 function normaliseDefinitionCard(segment) {
     const choice = cardChoiceOf(segment);
+    if (choice.card_kind !== "attestation") restoreFields(segment, "periodStash");
+    if (choice.occurrence === "took_place") restoreFields(segment, "worshipStash");
     if (choice.occurrence !== "took_place") {
+        stashFields(segment, "worshipStash", WORSHIP_STASH_FIELDS);
         segment.establishedBasis = [];
         segment.useFrequency = "";
     }
     if (choice.card_kind === "attestation") {
+        stashFields(segment, "periodStash", PERIOD_STASH_FIELDS);
         if (segment.startMode !== "known" && segment.startMode !== "between") segment.startMode = "known";
         segment.endMode = segment.startMode;
         segment.endDate = segment.startDate || "";

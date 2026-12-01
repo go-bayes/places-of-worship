@@ -127,7 +127,7 @@ const app = Object.create(window.NzVerificationMap.prototype);
     const columns = [...html.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map(match => match[1]);
     assert.deepEqual(columns, ["open case", "validated", "validated absent", "disputed"]);
     const rows = [...html.matchAll(/<th scope="row"><span class="status-glyph" aria-hidden="true">([^<]+)<\/span>([^<]+)<\/th>/g)].map(match => [match[1], match[2]]);
-    assert.deepEqual(rows, [["●", "In use"], ["○", "Not in use"], ["◐", "Uncertain"], ["?", "Unknown"], ["–", "Not assessed"]]);
+    assert.deepEqual(rows, [["●", "In use"], ["✕", "Not in use"], ["◐", "Uncertain"], ["?", "Unknown"], ["○", "Not assessed"]]);
     const cells = [...html.matchAll(/<span class="verification-marker legend-mark ([^"]+)" role="img" aria-label="([^"]+)">/g)];
     assert.equal(cells.length, 20);
     assert.deepEqual(cells[10].slice(1), ["legend-fill-uncertain vm-validated-absent", "Uncertain, validated absent"]);

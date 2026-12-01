@@ -19,6 +19,17 @@
         ["unknown", "Unknown", "no source covers this year"],
         ["not_assessed", "Not assessed", "not yet reviewed"],
     ]);
+    // the non-colour cue of each yearly status, the same on every screen: the
+    // hollow ring is not assessed, as the map's hollow marker is
+    const STATUS_GLYPH = Object.freeze({ present: "●", absent: "✕", uncertain: "◐", unknown: "?", not_assessed: "○" });
+    // the existence-status select records whether the place physically
+    // exists, not its worship use, so it keeps existence words
+    // (docs/ui-style-guide.md: "No building present" stores absent)
+    const EXISTENCE_STATUS = table([
+        ["present", "Exists"],
+        ["absent", "No longer exists"],
+        ["uncertain", "Uncertain"],
+    ]);
     // a link that is not in use does not make the place not in use
     const LINK_YEAR_STATUS = table([
         ["in_use", "In use"],
@@ -174,10 +185,10 @@
         ["system_test", "System test"],
     ]);
     const IDENTITY_RELATION = table([
-        ["continues", "Continues the earlier worship use"],
-        ["succeeds", "Succeeds to the earlier worship use"],
-        ["neither", "Neither continues nor succeeds"],
-        ["uncertain", "Uncertain"],
+        ["continues", "Continues the earlier worship use", "the same community, or its successor by organisation or descent"],
+        ["succeeds", "Succeeds to the earlier worship use", "the place passed to this community"],
+        ["neither", "Neither continues nor succeeds", "a new place of worship"],
+        ["uncertain", "Uncertain", "the evidence cannot settle it"],
     ]);
     const MANNER_OF_PASSAGE = table([
         ["gift", "Gift"],
@@ -236,6 +247,7 @@
         CONFIDENCE, CHANGE_CLASS, COMMUNITY_ROLE, PARTICIPATION_MODE, ASYNC_BASIS, GROUPING_BASIS,
         COMMUNITY_TYPE, CRITERION_FINDING, CRITERION_REASON, REJECTION_KIND, IDENTITY_RELATION,
         MANNER_OF_PASSAGE, NEITHER_REASON, PLACE_LINK_TYPE, LEGAL_STANDING, SITE_STATE, RULING_STATUS,
+        EXISTENCE_STATUS,
     });
 
     // the label of a stored value, or the value itself when the table has
@@ -260,6 +272,7 @@
         ...TABLES,
         CARD_CHOICE,
         ESTABLISHED_BASIS_NONE_HELP,
+        STATUS_GLYPH,
         TABLES,
         gloss,
         label,

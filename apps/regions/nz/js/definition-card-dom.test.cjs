@@ -84,7 +84,8 @@ function stubCard(fields, multi = [], choice = "period_of_worship") {
     const grid = fn("statusOptionsHtml")();
     deepEqual([...grid.matchAll(/<option value="(\w+)">([^<]+)<\/option>/g)].map(match => [match[1], match[2]]),
         [["not_assessed", "Not assessed"], ["present", "In use"], ["absent", "Not in use"], ["uncertain", "Uncertain"], ["unknown", "Unknown"]]);
-    deepEqual(fn("EXISTENCE_STATUS_OPTIONS"), [["present", "In use"], ["absent", "Not in use"], ["uncertain", "Uncertain"]]);
+    // existence is not worship use: the existence select keeps existence words
+    deepEqual(fn("EXISTENCE_STATUS_OPTIONS"), [["present", "Exists"], ["absent", "No longer exists"], ["uncertain", "Uncertain"]], "existence words");
     const page = fs.readFileSync(path.join(__dirname, "..", "verification.html"), "utf8");
     const filter = page.slice(page.indexOf('<select id="statusFilter">'), page.indexOf("</select>", page.indexOf('<select id="statusFilter">')));
     deepEqual([...filter.matchAll(/<option value="(\w+)">([^<]+)<\/option>/g)].map(match => match[2]),
@@ -170,6 +171,26 @@ function stubCard(fields, multi = [], choice = "period_of_worship") {
     assert.equal(other.occurrence, "did_not_take_place");
     deepEqual(other.establishedBasis, [], "a period with no worship carries no established basis");
     assert.equal(other.useFrequency, "", "nor a frequency");
+
+    // trying another kind and coming back restores the period's own values
+    const period = { startMode: "known", startDate: "1950", startBasis: "founding_stated", endMode: "known", endDate: "1990", endBasis: "closure_stated", endReason: "relocated", successorSiteId: "n77", useFrequency: "regular", coverage: [["throughout", true]] };
+    const tried = {};
+    fn("readCardFields")(stubCard(period, [["named_as_functioning", true]]), tried);
+    fn("readCardFields")(stubCard(period, [["named_as_functioning", true]], "record_of_worship"), tried);
+    assert.equal(tried.endDate, "1950", "a record repeats its date");
+    // the record card shows its own values; reading it back as a period
+    const asRecord = { startMode: "known", startDate: "1950", endMode: "known", endDate: "1950", startBasis: "first_seen_only", endBasis: "last_seen_only", endReason: "", useFrequency: "regular" };
+    fn("readCardFields")(stubCard(asRecord, [["named_as_functioning", true]], "other_purposes_only"), tried);
+    // the other-use card shows the period's dates again, with no worship fields
+    const asOther = { startMode: "known", startDate: "1950", endMode: tried.endMode, endDate: tried.endDate, startBasis: tried.startBasis, endBasis: tried.endBasis, endReason: tried.endReason, successorSiteId: tried.successorSiteId, useFrequency: "" };
+    fn("readCardFields")(stubCard(asOther, [], "period_of_worship"), tried);
+    deepEqual(
+        [tried.endDate, tried.startBasis, tried.endBasis, tried.endReason, tried.successorSiteId, tried.useFrequency, tried.coverage, tried.establishedBasis],
+        ["1990", "founding_stated", "closure_stated", "relocated", "n77", "regular", "throughout", ["named_as_functioning"]],
+        "the period's values return",
+    );
+    assert.equal(tried.periodStash, undefined);
+    assert.equal(tried.worshipStash, undefined);
 }
 
 // 5. community-use links: a new period continues its community, links keep
