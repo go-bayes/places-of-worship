@@ -22,7 +22,7 @@ export const UNCERTAIN_GROUPING_REFUSAL = "The contributor could not say whether
 
 // refuses acceptance while a link that an active period names has grouping
 // basis uncertain
-// decision D14's cut-over for review decisions: from the date in
+// the v1 cut-over for review decisions: from the date in
 // DECISION_DEFAULTS.refuse_v1_writes_from a review_v1 acceptance is
 // refused (a rejection or a request for more evidence still records)
 export function assertV1AcceptanceAllowed(

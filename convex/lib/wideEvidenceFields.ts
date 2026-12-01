@@ -91,8 +91,9 @@ export function wideEvidenceFields(targetYears: readonly number[]): string[] {
 }
 
 // the columns the frozen wide csv carries: the full list, without the
-// deprecated target_year_<y>_probability columns once decision D6's default
-// (keep them for one release) is turned off. the rows the portal sends keep
+// deprecated target_year_<y>_probability columns once
+// DECISION_DEFAULTS.keep_probability_column (keep them for one release)
+// is turned off. the rows the portal sends keep
 // the full list either way
 export function exportedWideEvidenceFields(
   targetYears: readonly number[],

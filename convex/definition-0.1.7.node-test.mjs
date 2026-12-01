@@ -191,7 +191,7 @@ for (const [nine, five] of [["link:aaaaaaaaaaaaaaaa", "link:zzzzzzzzzzzzzzzz"], 
   });
 }
 
-test("decision d14: new occupancy_v1 periods are refused only from the cut-over date", () => {
+test("refuse_v1_writes_from: new occupancy_v1 periods are refused only from the cut-over date", () => {
   const v1 = [{ contract_version: "occupancy_v1" }];
   const v2 = [{ contract_version: "occupancy_v2" }];
   const on = Date.UTC(2027, 1, 1, 9);
@@ -204,7 +204,7 @@ test("decision d14: new occupancy_v1 periods are refused only from the cut-over 
 // the cut-over is a frozen default, so each contributor route is checked to
 // apply it: the standalone periods route, the guided submission, and the
 // rapid and draft receipts. the bulk import and the seeds keep writing v1
-test("decision d14: every contributor route that records periods applies the v1 cut-over", async () => {
+test("refuse_v1_writes_from: every contributor route that records periods applies the v1 cut-over", async () => {
   const fs = await import("node:fs");
   const source = (name) => fs.readFileSync(new URL(name, import.meta.url), "utf8");
   const calls = (text) => (text.match(/assertV1WritesAccepted\(/g) ?? []).length;

@@ -115,13 +115,13 @@ test("decision defaults: the probability column, the v1 cut-over, each with its 
   const { v1WritesRefused } = await import("./definitionRules.ts");
   const { assertV1AcceptanceAllowed } = await import("./reviewDecisionV2.ts");
   const years = [2013, 2018];
-  // d6: kept by default; off, the frozen csv drops only the probability columns
+  // keep_probability_column: kept by default; off, the frozen csv drops only the probability columns
   assert.equal(DECISION_DEFAULTS.keep_probability_column, true);
   assert.deepEqual(exportedWideEvidenceFields(years), wideEvidenceFields(years));
   const without = exportedWideEvidenceFields(years, false);
   assert.ok(!without.some((field) => field.endsWith("_probability")));
   assert.deepEqual(without, wideEvidenceFields(years).filter((field) => !field.endsWith("_probability")));
-  // d14: no cut-over by default; with one, both sides of the date
+  // refuse_v1_writes_from: no cut-over by default; with one, both sides of the date
   assert.equal(DECISION_DEFAULTS.refuse_v1_writes_from, null);
   const before = Date.UTC(2027, 0, 31, 12);
   const on = Date.UTC(2027, 1, 1, 0, 30);

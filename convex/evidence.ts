@@ -1132,7 +1132,7 @@ export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx
     const referenceDate = occupancyReferenceDate(draft.source_date_or_capture_date, now);
     if (args.segments.length > 0) {
       assertOccupancySet(args.segments, referenceDate, taskPoint(task), dateFloorYear(task.country_code), args.links);
-      // the v1 cut-over (decision D14) holds on every contributor route
+      // the v1 cut-over (DECISION_DEFAULTS.refuse_v1_writes_from) holds on every contributor route
       assertV1WritesAccepted(args.segments, now);
       await intakeRateLimiter.limit(ctx, "occupancyPerUser", { key: user._id, throws: true });
       await intakeRateLimiter.limit(ctx, "occupancyGlobal", { throws: true });

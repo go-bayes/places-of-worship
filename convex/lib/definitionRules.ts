@@ -59,7 +59,7 @@ export const DECISION_DEFAULTS = Object.freeze({
   refuse_v1_writes_from: null as string | null,
 });
 
-// whether decision D14's cut-over has passed: from the date in
+// whether the v1 cut-over has passed: from the date in
 // refuse_v1_writes_from (null: never) new occupancy_v1 periods and new
 // review_v1 acceptances are refused. now is a time in ms
 export function v1WritesRefused(now: number, from: string | null = DECISION_DEFAULTS.refuse_v1_writes_from): boolean {

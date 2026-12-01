@@ -222,7 +222,7 @@ test("place registry: a duplicate that also records a shared precinct reuses the
   assert.deepEqual([plan.outcome, plan.site_id], ["reused", "n351"]);
 });
 
-test("decision d10: a new place takes its map ref as its site_id by default; with the default off it gets a minted id", async () => {
+test("grandfather_map_refs_as_site_id: a new place takes its map ref as its site_id by default; with the default off it gets a minted id", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 910));
   const task = w.row("tasks", "task_id", "task_1");

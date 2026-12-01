@@ -189,7 +189,7 @@ function siteEvidenceWideCsv(
   const targetYears = targetYearsOrEmpty(countryCode);
   const fields = wideEvidenceFields(targetYears);
   // the columns written: the deprecated probability columns stay while
-  // DECISION_DEFAULTS.keep_probability_column holds (decision D6)
+  // DECISION_DEFAULTS.keep_probability_column holds
   const headerFields = exportedWideEvidenceFields(targetYears);
   const rows: Record<string, unknown>[] = [];
   let fieldMismatchCount = 0;

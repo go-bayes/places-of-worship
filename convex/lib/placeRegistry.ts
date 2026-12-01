@@ -246,7 +246,7 @@ export async function planPlace(
   decision: RegistryDecision | null,
   placeLinks: readonly RegistryPlaceLink[],
   mode: PlanMode = "auto",
-  // decision D10's default: a new place takes its task's map ref as its
+  // DECISION_DEFAULTS.grandfather_map_refs_as_site_id: a new place takes its task's map ref as its
   // site_id when no place holds it; off, every new place gets a minted id
   grandfatherMapRefs: boolean = DECISION_DEFAULTS.grandfather_map_refs_as_site_id,
 ): Promise<PlacePlan> {
