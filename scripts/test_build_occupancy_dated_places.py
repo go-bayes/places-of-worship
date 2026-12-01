@@ -226,6 +226,48 @@ class BuildTests(unittest.TestCase):
         summary = builder.build_products([later, self.export], self.regions, dry_run=True)
         self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
 
+    def later_export(self, name: str, batch: str, frozen_at: int, registry: list[dict]) -> Path:
+        later = self.export.parent / name
+        later.mkdir()
+        write_jsonl(later / "tasks.jsonl", [])
+        write_jsonl(later / "site_occupancies.jsonl", [])
+        write_jsonl(later / "derived_year_locations.jsonl", [])
+        self.write_v2(later, batch, frozen_at, registry)
+        return later
+
+    def test_a_later_bundle_that_lists_a_place_stands_for_it_on_the_map(self):
+        place = {"site_id": "site-nz-1", "replaced_by": [], "status": "active"}
+        self.write_v2(self.export, "batch-7", 100, [{**place, "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}])
+        # a later bundle lists the place, active, through another task with no confirmed geometry
+        later = self.later_export("export-3", "batch-9", 300, [{**place, "refs": [{"ref": "nz-t9", "ref_kind": "task"}]}])
+        for order in ([self.export, later], [later, self.export]):
+            summary = builder.build_products(order, self.regions, dry_run=True)
+            self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
+            self.assertEqual(summary["countries"]["NZ"]["not_registered_dropped"], 2)
+
+    def test_two_bundles_frozen_at_one_moment_that_list_one_place_are_refused_in_any_order(self):
+        place = {"site_id": "site-nz-1", "replaced_by": [], "status": "active", "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}
+        self.write_v2(self.export, "batch-7", 100, [place])
+        twin = self.later_export("export-4", "batch-10", 100, [place])
+        latest = self.later_export("export-5", "batch-11", 200, [place])
+        for order in ([self.export, twin, latest], [latest, self.export, twin], [twin, latest, self.export]):
+            with self.assertRaisesRegex(ValueError, "both list site-nz-1"):
+                builder.build_products(order, self.regions, dry_run=True)
+
+    def test_a_v2_task_its_registry_does_not_list_rules_no_place(self):
+        tasks = {
+            "t1": {"task_id": "t1", "matched_current_site_id": "n1", "geometry": {"type": "Point", "coordinates": MOVED}, "source_context": {"issue_report": {"original_point": ORIGINAL}}},
+            "t2": {"task_id": "t2", "matched_current_site_id": "n1", "geometry": {"type": "Point", "coordinates": MOVED}, "source_context": {"issue_report": {"original_point": ORIGINAL}}},
+        }
+        decisions = [
+            {"task_id": "t1", "decision_status": "accepted_for_export", "location_outcome": "accept_moved_point", "created_at": 1},
+            {"task_id": "t2", "decision_status": "accepted_for_export", "location_outcome": "keep_original_point", "created_at": 2},
+        ]
+        # t1's place keeps its map ref as its site_id; t2 is a v2 task the registry does not list
+        ruled = builder.location_rulings(tasks, decisions, {"t1": "n1"}, {"t1", "t2"})
+        self.assertEqual(sorted(ruled), ["n1"])
+        self.assertEqual(ruled["n1"]["outcome"], "accept_moved_point")
+
     def test_location_rulings_of_two_places_at_one_point_are_kept_apart_by_registry_site_id(self):
         tasks = {
             "t1": {"task_id": "t1", "matched_current_site_id": "n1", "geometry": {"type": "Point", "coordinates": MOVED}, "source_context": {"issue_report": {"original_point": ORIGINAL}}},
