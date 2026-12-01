@@ -367,7 +367,6 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
     const v2 = args.decision.review_contract_version === "review_v2"
       ? await checkReviewV2(ctx, task, judgedDraft, args.decision)
       : undefined;
-    assertV1AcceptanceAllowed(v2 !== undefined, args.decision.decision_status, Date.now());
     const checkedLinks = v2 === undefined ? assertIdentityLinks(task, args.decision) : undefined;
     const linkedSiteIds = v2 !== undefined
       ? v2.linkedSiteIds
@@ -392,6 +391,7 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
     assertMaxJson("target-year affects", args.decision.target_year_affects, VALIDATION_SUMMARY_MAX);
 
     const now = Date.now();
+    assertV1AcceptanceAllowed(v2 !== undefined, args.decision.decision_status, now);
     const reviewDecisionId = `${args.taskId}:review:${now}:${user._id}`;
     const newTaskStatus = taskStatusForDecision(args.decision.decision_status);
     const reviewDecisionRecord = {
