@@ -4,13 +4,14 @@ import test from "node:test";
 import {
   assertOccupancySegment,
   assertOccupancySet,
-  combinePresence,
+  combinePresenceV3 as combinePresence,
   deriveLocations,
   derivePresence,
+  derivePresenceV3,
   gapYears,
   occupancyInputsHash,
   occupancyReferenceDate,
-  presenceForSegment,
+  presenceForSegmentV3 as presenceForSegment,
   segmentBounds,
   startPrecision,
   endPrecision,
@@ -75,8 +76,10 @@ test("the worked example: founded 1980, still going in 2010", () => {
     [1989, "present", "inside_interval"],
     [1999, "present", "inside_interval"],
     [2009, "present", "inside_interval"],
-    [2020, "uncertain", "beyond_active_anchor"],
+    // derivation v4: no source covers a year past the still-active date
+    [2020, "unknown", "beyond_active_anchor"],
   ]);
+  assert.equal(derivePresenceV3([stored("a")], [2020])[0].derived_status, "uncertain");
 });
 
 test("a stated founding licenses absence before it; a first record does not", () => {
@@ -137,7 +140,7 @@ test("a by-date start makes every earlier year uncertain", () => {
   assert.equal(presenceForSegment(by, 1999).rule_id, "inside_interval");
 });
 
-test("segments combine: present beats uncertain beats absent; no firing means no row", () => {
+test("a link's periods combine: present wins; years past the last record are unknown", () => {
   assert.equal(combinePresence(1999, []), null);
   const rows = derivePresence([
     stored("a", { end_mode: "known", end_date: "1990", end_basis: "closure_stated", end_reason: "moved_within_site", still_active_asof: undefined }),
@@ -147,8 +150,9 @@ test("segments combine: present beats uncertain beats absent; no firing means no
     [1989, "present"],
     [1999, "present"],
     [2009, "present"],
-    [2020, "uncertain"],
+    [2020, "unknown"],
   ]);
+  assert.deepEqual(derivePresence([], VU_YEARS), []);
 });
 
 test("a move within the site: the year's location follows the occupancy in force", () => {
@@ -161,8 +165,8 @@ test("a move within the site: the year's location follows the occupancy in force
   // 1999 is inside b's core (start window closes 1997-12-31)
   assert.deepEqual(byYear(1999).map((l) => [l.rule_id, l.occupancy_id]), [["occupancy_covers_year", "b"]]);
   assert.deepEqual(byYear(2009).map((l) => [l.rule_id, l.occupancy_id]), [["occupancy_covers_year", "b"]]);
-  // 2020 is beyond b's anchor: its own window, uncertain
-  assert.deepEqual(byYear(2020).map((l) => [l.rule_id, l.occupancy_id, l.location_status]), [["within_own_window", "b", "located_uncertain"]]);
+  // 2020 is beyond b's anchor: unknown under derivation v4, so no location
+  assert.deepEqual(byYear(2020), []);
 });
 
 test("a transition year lists both locations as one group", () => {
@@ -177,14 +181,21 @@ test("a transition year lists both locations as one group", () => {
 });
 
 test("l4 imputes from the nearest period, radius unchanged, gap recorded", () => {
-  // first seen 1995, still active 2010: 1989 is uncertain (before first record) with no segment reaching it
-  const a = stored("a", { start_date: "1995", start_basis: "first_seen_only", location_mode: "approximate_area", uncertainty_radius_m: 1000 });
-  const presences = derivePresence([a], [1989]);
-  assert.equal(presences[0].derived_status, "uncertain");
-  const locations = deriveLocations([a], presences, [1989]);
-  assert.deepEqual(locations.map((l) => [l.rule_id, l.location_status, l.gap_years, l.uncertainty_radius_m]), [["imputed_from_nearest", "imputed", 6, 1000]]);
-  assert.equal(gapYears(a, 1989), 6);
-  assert.equal(gapYears(a, 2020), 10);
+  // two records from different sources, 1980 to 1985 and 1995 to 2010, with
+  // the gap bridged: 1989 is present with no segment reaching it
+  const a = stored("a", { start_date: "1980", end_mode: "known", end_date: "1985", end_basis: "last_seen_only", end_reason: "unknown", still_active_asof: undefined, source_title: "Survey of 1985", location_mode: "approximate_area", uncertainty_radius_m: 1000 });
+  const b = stored("b", { segment_index: 1, start_date: "1995", start_basis: "first_seen_only", source_title: "Directory of 2010", location_mode: "approximate_area", uncertainty_radius_m: 1000 });
+  const bridges = [{ link_id: "v1", from_year: 1986, to_year: 1994, gap_years: 9, status: "active" }];
+  const presences = derivePresence([a, b], [1989], { bridges });
+  assert.deepEqual([presences[0].derived_status, presences[0].rule_id], ["present", "bridged"]);
+  const locations = deriveLocations([a, b], presences, [1989]);
+  assert.deepEqual(locations.map((l) => [l.rule_id, l.location_status, l.gap_years, l.uncertainty_radius_m]), [["imputed_from_nearest", "imputed", 4, 1000]]);
+  assert.equal(gapYears(b, 1989), 6);
+  assert.equal(gapYears(b, 2020), 10);
+  // an unknown year, before the first record, carries no location
+  const unknownYear = derivePresence([b], [1989]);
+  assert.equal(unknownYear[0].derived_status, "unknown");
+  assert.deepEqual(deriveLocations([b], unknownYear, [1989]), []);
 });
 
 test("absence yields no location rows", () => {
@@ -304,7 +315,9 @@ test("rule 11 (r-f1'): annual use is present at the intermittent level; only an 
   assert.deepEqual(presenceForSegment({ ...annual, use_frequency: "monthly" }, 2018), { occupancy_id: "a", rule_id: "inside_interval", status: "present", use_level: "regular" });
   // an unstated frequency asserts no level (the woodberry and pr-e periods)
   assert.deepEqual(presenceForSegment({ ...annual, use_frequency: undefined }, 2018), { occupancy_id: "a", rule_id: "inside_interval", status: "present", use_level: undefined });
-  assert.equal(derivePresence([{ ...annual, use_frequency: undefined }], [2018])[0].use_level, undefined);
+  // derivation v4 names the unstated level; v3 left it out
+  assert.equal(derivePresence([{ ...annual, use_frequency: undefined }], [2018])[0].use_level, "not_stated");
+  assert.equal(derivePresenceV3([{ ...annual, use_frequency: undefined }], [2018])[0].use_level, undefined);
   // a year covered by a regular and an intermittent period is regular
   const regular = { ...annual, occupancy_id: "b", use_frequency: "regular" };
   assert.equal(derivePresence([annual, regular], [2018])[0].use_level, "regular");
