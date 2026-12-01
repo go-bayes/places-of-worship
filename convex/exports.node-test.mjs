@@ -1791,6 +1791,13 @@ test("a stored batch whose files do not include the v2 place files is served wit
   row.frozen_files = row.frozen_files.map((entry) => (entry.filename !== "export_manifest.json" ? entry : {
     filename: entry.filename, content_type: entry.content_type, storage_id: storageId, sha256: manifestSha, byte_length: bytes.length,
   }));
+  // a manifest that reproduces its own hash but is not the one the batch
+  // froze is refused: the batch's pinned hash and contract are checked
+  await assert.rejects(getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id }), /but the batch froze sha256:/);
+  row.manifest_hash = objectHash(v1Manifest);
+  await assert.rejects(getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id }), /declares bundle contract pow-export-bundle\.v1, but the batch froze pow-export-bundle\.v2/);
+  // a batch frozen under v1 pins the v1 manifest and contract
+  row.bundle_contract = "pow-export-bundle.v1";
   const bundle = await getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
   for (const key of ["place_year_states_jsonl", "community_use_links_jsonl", "place_links_jsonl", "place_registry_jsonl"]) {
     assert.equal(Object.hasOwn(bundle.files, key), false, key);
@@ -1918,6 +1925,88 @@ test("pooling: a later bundle holding only a successor's second task, or only a 
     { frozen_at: survivor.manifest.frozen_at, place_year_states: survivor.placeYears, place_registry: survivor.registry },
   ]);
   assert.deepEqual([...new Set(merged.map((row) => row.site_id))], ["n351"]);
+});
+
+test("pooling: a chain of splits frozen only at its last successor retires every earlier place", async () => {
+  const { poolPlaceYearStates } = await import("./lib/placeExport.ts");
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_n501", 501));
+  await acceptTask(w, "task_n501", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const first = await frozenFiles(w, ["task_n501"]);
+  await w.addTask({ task_id: "task_n502", status: "in_progress", candidate_site_id: "candidate:task_n502" });
+  await acceptTask(w, "task_n502", { decision: { identity_decision: "split", linked_site_ids: ["n501"] }, draft: PRESENT_2018_2023 });
+  await w.addTask({ task_id: "task_n503", status: "in_progress", candidate_site_id: "candidate:task_n503" });
+  await acceptTask(w, "task_n503", { decision: { identity_decision: "split", linked_site_ids: ["candidate:task_n502"] }, draft: PRESENT_2018_2023 });
+  const last = await frozenFiles(w, ["task_n503"]);
+  assert.deepEqual(last.registry.map((row) => [row.site_id, row.status, row.replaced_by]), [
+    ["candidate:task_n502", "retired", ["candidate:task_n503"]],
+    ["candidate:task_n503", "active", []],
+    ["n501", "retired", ["candidate:task_n502"]],
+  ]);
+  const pooled = poolPlaceYearStates([
+    { frozen_at: first.manifest.frozen_at, place_year_states: first.placeYears, place_registry: first.registry },
+    { frozen_at: last.manifest.frozen_at, place_year_states: last.placeYears, place_registry: last.registry },
+  ]);
+  assert.deepEqual([...new Set(pooled.map((row) => row.site_id))], ["candidate:task_n503"]);
+});
+
+test("pooling: two bundles frozen at one moment that list one place are refused in any order", async () => {
+  const { poolPlaceYearStates } = await import("./lib/placeExport.ts");
+  const bundle = (frozenAt) => ({ frozen_at: frozenAt, place_year_states: [], place_registry: [{ site_id: "n1", status: "active" }] });
+  for (const times of [[1, 1, 2], [2, 1, 1], [1, 2, 1]]) {
+    assert.throws(() => poolPlaceYearStates(times.map(bundle)), /Two bundles frozen at 1 both list site_id n1/, String(times));
+  }
+  // one bundle read twice is one bundle
+  const once = bundle(1);
+  assert.deepEqual(poolPlaceYearStates([once, bundle(2)]), []);
+});
+
+test("privacy: a place outside the bundle whose task was reopened, or whose evidence changed since acceptance, is not named", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_from", 370));
+  await w.addTask(osmAt("task_to", 371));
+  await acceptTask(w, "task_from", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await acceptTask(w, "task_to", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const decision = w.row("review_decisions", "task_id", "task_from").review_decision_id;
+  await w.db.insert("place_links", { place_link_id: "pl_to", review_decision_id: decision, task_id: "task_from", from_ref: "n370", to_ref: "n371", link_type: "by_location", created_at: 1 });
+  // each freeze moves task_from to exported; it is put back so the next
+  // freeze can hold it again
+  const freezeFrom = async () => {
+    const files = await frozenFiles(w, ["task_from"]);
+    w.row("tasks", "task_id", "task_from").status = "pi_accepted";
+    return files;
+  };
+  const named = await freezeFrom();
+  assert.deepEqual(named.placeLinks.map((row) => [row.place_link_id, row.to_site_id]), [["pl_to", "n371"]]);
+  // the other end's evidence moved on after its acceptance
+  const draft = w.row("evidence_drafts", "evidence_draft_id", "task_to:draft");
+  const pinned = draft.evidence_version_hash;
+  draft.evidence_version_hash = "sha256:changed";
+  assert.ok(!JSON.stringify((await freezeFrom()).placeLinks).includes("n371"));
+  draft.evidence_version_hash = pinned;
+  assert.ok(JSON.stringify((await freezeFrom()).placeLinks).includes("n371"));
+  // the other end is reopened: its earlier acceptance no longer clears it
+  await reopenTask._handler(w.as(w.reviewer), { taskId: "task_to", reason: "Reopening to check the clearance." });
+  const reopened = await freezeFrom();
+  assert.ok(!JSON.stringify(reopened).includes("n371"));
+});
+
+test("privacy: the wide row's flag is the authority draft's, never an earlier generated row's", async () => {
+  const { wideEvidenceFields } = await import("./lib/wideEvidenceFields.ts");
+  const { targetYearsOrEmpty } = await import("./lib/countryYears.ts");
+  const fields = wideEvidenceFields(targetYearsOrEmpty("NZ"));
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_generated", 380));
+  await acceptTask(w, "task_generated", {
+    decision: { identity_decision: "same_site" },
+    draft: { ...PRESENT_2018_2023, privacy_flag: "restricted", generated_wide_row: { fields, row: { evidence_row_id: "rapid", privacy_flag: "clear" } } },
+  });
+  const files = await frozenFiles(w, ["task_generated"]);
+  assert.deepEqual(files.wide.map((row) => [row.site_id, row.privacy_flag]), [["n380", "restricted"]]);
+  assert.deepEqual(files.placeYears, []);
 });
 
 test("privacy: a clear place frozen without its link's other end names that end only when its evidence is cleared", async () => {

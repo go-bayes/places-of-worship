@@ -67,6 +67,15 @@ export function taskIsPrivate(input: Pick<TaskExportInput, "draft" | "occupancie
     || input.claims.some((row) => row.privacy_flag !== "clear");
 }
 
+// the clearance a task's wide row carries: the draft's own flag when it is
+// not clear, else the first current period or claim that is not clear,
+// else clear
+export function effectivePrivacyFlag(input: Pick<TaskExportInput, "draft" | "occupancies" | "claims">): string {
+  if (input.draft.privacy_flag !== "clear") return input.draft.privacy_flag ?? "";
+  const held = [...input.occupancies, ...input.claims].find((row) => row.privacy_flag !== "clear");
+  return held === undefined ? "clear" : held.privacy_flag ?? "restricted";
+}
+
 
 function settledState(input: TaskExportInput, year: number): Doc<"derived_target_year_states"> | undefined {
   return input.derived_states.find((row) =>
@@ -80,12 +89,12 @@ export function wideV2Columns(input: TaskExportInput, targetYears: readonly numb
     map_ref: input.map_ref ?? "",
     definition_sha256: input.decision.definition_stamp?.definition_sha256 ?? "",
   };
-  // the row's privacy flag is the task's effective clearance: a clear draft
-  // with a period or claim that is not clear is not clear, so the wide row
-  // and the place files agree, and pow-cli refuses the row
-  if (input.draft.privacy_flag === "clear" && taskIsPrivate(input)) {
-    out.privacy_flag = [...input.occupancies, ...input.claims].find((row) => row.privacy_flag !== "clear")?.privacy_flag ?? "restricted";
-  }
+  // the row's privacy flag is always the task's effective clearance, read
+  // from the authority draft and its current periods and claims, never from
+  // a row generated earlier: a clear draft with a period or claim that is
+  // not clear is not clear, so the wide row and the place files agree, and
+  // pow-cli refuses the row
+  out.privacy_flag = effectivePrivacyFlag(input);
   const gaps = (input.draft.target_year_gap_years ?? {}) as Record<string, number>;
   const confidence = (input.draft.target_year_confidence ?? {}) as Record<string, string>;
   for (const year of targetYears) {
@@ -360,14 +369,21 @@ export type PoolableBundle = {
 };
 export function poolPlaceYearStates(bundles: readonly PoolableBundle[]): PlaceYearStateRow[] {
   const latest = new Map<string, { bundle: number; frozenAt: number; status: string }>();
+  // every bundle that lists each place, by the moment it was frozen
+  const listedAt = new Map<string, Map<number, number>>();
   bundles.forEach((bundle, index) => {
     for (const row of bundle.place_registry) {
-      const known = latest.get(row.site_id);
-      // two bundles frozen at the same moment that both list a place leave
-      // no latest one: refused, so the counts never depend on input order
-      if (known !== undefined && known.bundle !== index && bundle.frozen_at === known.frozenAt) {
+      // two bundles frozen at the same moment that both list a place are
+      // refused, whichever moment it is and in whatever order the bundles
+      // come, so the counts never depend on input order
+      const times = listedAt.get(row.site_id) ?? new Map<number, number>();
+      const other = times.get(bundle.frozen_at);
+      if (other !== undefined && other !== index) {
         throw new Error(`Two bundles frozen at ${bundle.frozen_at} both list site_id ${row.site_id}; pool bundles with distinct frozen_at times.`);
       }
+      times.set(bundle.frozen_at, index);
+      listedAt.set(row.site_id, times);
+      const known = latest.get(row.site_id);
       if (known === undefined || bundle.frozen_at > known.frozenAt) {
         latest.set(row.site_id, { bundle: index, frozenAt: bundle.frozen_at, status: row.status });
       }

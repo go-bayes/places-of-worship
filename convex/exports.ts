@@ -387,6 +387,9 @@ function flattenFiles(filesByFilename: Record<string, BuiltFile>): Record<string
   return flat;
 }
 
+// the most places followed back through one place's retirements
+const MAX_RETIREMENT_STEPS = 256;
+
 // every row the bundle carries for a batch, gathered in the sorted,
 // de-duplicated task/decision/acceptance id order the manifest itself uses;
 // the per-task reads are the same indexed queries the pre-freeze bundle used,
@@ -525,14 +528,20 @@ async function collectBundleRows(
         ...(authority.identity_decision === "split" ? authority.linked_site_ids ?? [] : []),
       ];
       const sources: TaskPlace[] = [];
-      const addSource = async (source: Doc<"places"> | null, successorId: string): Promise<boolean> => {
-        if (source === null || source.status !== "retired" || !source.replaced_by.includes(successorId)) return false;
-        if (sources.some((known) => known.place.site_id === source.site_id)) return false;
+      // each retired place is listed once, and the places it replaced are
+      // followed back from it however it was found, so a chain of splits or
+      // merges retires every earlier place
+      const visited = new Set<string>();
+      const queue: [string, string][] = [];
+      const addSource = async (source: Doc<"places"> | null, successorId: string): Promise<void> => {
+        if (source === null || source.status !== "retired" || !source.replaced_by.includes(successorId)) return;
+        if (visited.has(source.site_id)) return;
+        visited.add(source.site_id);
         sources.push({
           place: source,
           refs: await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", source.site_id)).collect(),
         });
-        return true;
+        for (const earlier of source.replaces ?? []) queue.push([earlier, source.site_id]);
       };
       for (const ref of [...new Set(sourceRefs)].sort()) {
         await addSource(await splitSourcePlace(ctx, ref), ownPlace.place.site_id);
@@ -541,13 +550,15 @@ async function collectBundleRows(
       // decision retired it (a split, a merge into this place, a successor
       // reaccepted as the same place), followed back through earlier
       // retirements
-      const queue: [string, string][] = (ownPlace.place.replaces ?? []).map((id) => [id, ownPlace.place.site_id]);
-      for (let steps = 0; queue.length > 0 && steps < 64; steps += 1) {
-        const [sourceId, successorId] = queue.shift() as [string, string];
-        const source = await placeBySiteId(ctx, sourceId);
-        if (await addSource(source, successorId)) {
-          for (const earlier of source?.replaces ?? []) queue.push([earlier, sourceId]);
+      for (const id of ownPlace.place.replaces ?? []) queue.push([id, ownPlace.place.site_id]);
+      for (let steps = 0; queue.length > 0; steps += 1) {
+        // a lineage longer than this is refused rather than cut short, so
+        // no bundle lists part of a place's retirements
+        if (steps >= MAX_RETIREMENT_STEPS) {
+          throw new Error(`Task ${task.task_id}: the places retired into ${ownPlace.place.site_id} form a lineage longer than ${MAX_RETIREMENT_STEPS} steps; the bundle would not list every retirement.`);
         }
+        const [sourceId, successorId] = queue.shift() as [string, string];
+        await addSource(await placeBySiteId(ctx, sourceId), successorId);
       }
       sources.sort((a, b) => (a.place.site_id < b.place.site_id ? -1 : 1));
       if (sources.length > 0) retiredSources.set(task.task_id, sources);
@@ -605,14 +616,18 @@ async function collectBundleRows(
 }
 
 // whether a place outside a bundle may be named in its public rows: every
-// task registered under it has an accepted export authority whose draft,
-// current periods and current claims are all clear. a place with no such
-// task, or with any task not cleared, is not named
+// task registered under it is accepted or exported now, and its current
+// export authority still holds (the evidence version it pinned is the
+// draft's current one) with a draft, current periods and current claims
+// that are all clear. a place with no such task, or with any task reopened
+// or not cleared, is not named
 async function placeEvidenceCleared(ctx: any, siteId: string): Promise<boolean> {
   const refs: Doc<"place_refs">[] = await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", siteId)).collect();
   const taskIds = [...new Set(refs.filter((ref) => ref.ref_kind === "task").map((ref) => ref.ref))].sort();
   if (taskIds.length === 0) return false;
   for (const taskId of taskIds) {
+    const task = await taskByTaskId(ctx, taskId);
+    if (task === null || (task.status !== "pi_accepted" && task.status !== "exported")) return false;
     const decisions: Doc<"review_decisions">[] = await ctx.db.query("review_decisions").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
     const acceptances: Doc<"task_acceptances">[] = await ctx.db.query("task_acceptances").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
     const { authority } = exportAuthorityDecision(decisions, acceptances);
@@ -621,6 +636,7 @@ async function placeEvidenceCleared(ctx: any, siteId: string): Promise<boolean> 
     const drafts: Doc<"evidence_drafts">[] = await ctx.db.query("evidence_drafts").withIndex("by_task_status", (q: any) => q.eq("task_id", taskId)).collect();
     const draft = drafts.find((row) => row.evidence_draft_id === draftId);
     if (draft === undefined) return false;
+    if (authority.evidence_version_hash !== undefined && draft.evidence_version_hash !== authority.evidence_version_hash) return false;
     const current = <T extends { parent_evidence_draft_id: string; claim_status?: string }>(rows: T[]) =>
       rows.filter((row) => row.parent_evidence_draft_id === draftId && (row.claim_status === undefined || row.claim_status === "submitted"));
     const occupancies: Doc<"site_occupancies">[] = await ctx.db.query("site_occupancies").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
@@ -2233,6 +2249,20 @@ export const getExportBundle = action({
       if (typeof storedHash !== "string" || reproduced !== storedHash) {
         throw new Error(
           `Export batch ${args.exportBatchId}: export_manifest.json manifest_hash does not reproduce (stored ${String(storedHash)}, recomputed ${reproduced}).`,
+        );
+      }
+
+      // the manifest is the one this batch froze: its hash and contract are
+      // the batch's own pins, so a replaced manifest is refused even when it
+      // reproduces its own hash
+      if (batch.manifest_hash !== undefined && storedHash !== batch.manifest_hash) {
+        throw new Error(
+          `Export batch ${args.exportBatchId}: export_manifest.json carries manifest_hash ${storedHash}, but the batch froze ${batch.manifest_hash}.`,
+        );
+      }
+      if (batch.bundle_contract !== undefined && manifestRecord.bundle_contract !== batch.bundle_contract) {
+        throw new Error(
+          `Export batch ${args.exportBatchId}: export_manifest.json declares bundle contract ${String(manifestRecord.bundle_contract)}, but the batch froze ${batch.bundle_contract}.`,
         );
       }
 
