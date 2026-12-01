@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import copy
+import shutil
 import sys
 import tempfile
 import unittest
@@ -36,6 +37,18 @@ BASE_ROW = {
     "created_at": 1,
     "updated_at": 1,
 }
+
+
+# place_year_states rows for one place, one per target year, with the given statuses
+def grid_rows(site_id: str, task_id: str, statuses: dict[int, str], country: str = "NZ") -> list[dict]:
+    return [
+        {"site_id": site_id, "map_ref": site_id, "task_id": task_id, "country_code": country, "target_year": year, "status": status}
+        for year, status in sorted(statuses.items())
+    ]
+
+
+# the base export's nz place counted in the years its two accepted periods cover
+NZ_GRID = grid_rows("site-nz-1", "nz-t1", {1950: "present", 2013: "present"})
 
 
 class BoundsTests(unittest.TestCase):
@@ -185,18 +198,20 @@ class BuildTests(unittest.TestCase):
             {"site_id": "osm:node/1", "status": "active", "replaced_by": [], "refs": [{"ref": "nz-t1", "ref_kind": "task"}]},
             {"site_id": "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "active", "replaced_by": [], "refs": [{"ref": "nz-t2", "ref_kind": "task"}]},
         ])
+        write_jsonl(self.export / "place_year_states.jsonl", grid_rows("osm:node/1", "nz-t1", {2013: "present"}) + grid_rows("pow:aaaaaaaaaaaaaaaaaaaaaaaaaa", "nz-t2", {2013: "present"}))
         builder.build_products([self.export], self.regions)
         nz = json.loads((self.regions / "nz" / "data" / "dated_places.geojson").read_text(encoding="utf-8"))
         ids = sorted(f["properties"]["pow_site_id"] for f in nz["features"] if f["properties"].get("kind") == "occupancy")
         self.assertEqual(ids, ["osm:node/1", "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"])
 
-    def write_v2(self, export: Path, batch: str, frozen_at: int, registry: list[dict]) -> None:
+    def write_v2(self, export: Path, batch: str, frozen_at: int, registry: list[dict], grid: list[dict] | None = None) -> None:
         (export / "export_manifest.json").write_text(json.dumps({"export_batch_id": batch, "bundle_contract": "pow-export-bundle.v2", "frozen_at": frozen_at}), encoding="utf-8")
         write_jsonl(export / "place_registry.jsonl", registry)
+        write_jsonl(export / "place_year_states.jsonl", grid or [])
 
     def test_a_v2_place_the_registry_does_not_list_as_active_is_not_drawn(self):
         place = {"site_id": "site-nz-1", "replaced_by": [], "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}
-        self.write_v2(self.export, "batch-7", 100, [{**place, "status": "active"}])
+        self.write_v2(self.export, "batch-7", 100, [{**place, "status": "active"}], NZ_GRID)
         summary = builder.build_products([self.export], self.regions, dry_run=True)
         self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 2)
         # the registry lists the place as retired: its periods are not drawn
@@ -212,7 +227,7 @@ class BuildTests(unittest.TestCase):
 
     def test_pooled_v2_exports_drop_a_place_a_later_bundle_retires(self):
         place = {"site_id": "site-nz-1", "replaced_by": [], "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}
-        self.write_v2(self.export, "batch-7", 100, [{**place, "status": "active"}])
+        self.write_v2(self.export, "batch-7", 100, [{**place, "status": "active"}], NZ_GRID)
         later = self.export.parent / "export-2"
         later.mkdir()
         write_jsonl(later / "tasks.jsonl", [])
@@ -226,24 +241,27 @@ class BuildTests(unittest.TestCase):
         summary = builder.build_products([later, self.export], self.regions, dry_run=True)
         self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
 
-    def later_export(self, name: str, batch: str, frozen_at: int, registry: list[dict]) -> Path:
+    def later_export(self, name: str, batch: str, frozen_at: int, registry: list[dict], grid: list[dict] | None = None) -> Path:
         later = self.export.parent / name
         later.mkdir()
         write_jsonl(later / "tasks.jsonl", [])
         write_jsonl(later / "site_occupancies.jsonl", [])
         write_jsonl(later / "derived_year_locations.jsonl", [])
-        self.write_v2(later, batch, frozen_at, registry)
+        self.write_v2(later, batch, frozen_at, registry, grid)
         return later
 
     def test_a_later_bundle_that_lists_a_place_stands_for_it_on_the_map(self):
         place = {"site_id": "site-nz-1", "replaced_by": [], "status": "active"}
-        self.write_v2(self.export, "batch-7", 100, [{**place, "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}])
+        self.write_v2(self.export, "batch-7", 100, [{**place, "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}], NZ_GRID)
         # a later bundle lists the place, active, through another task with no confirmed geometry
-        later = self.later_export("export-3", "batch-9", 300, [{**place, "refs": [{"ref": "nz-t9", "ref_kind": "task"}]}])
+        later = self.later_export("export-3", "batch-9", 300, [{**place, "refs": [{"ref": "nz-t9", "ref_kind": "task"}]}], grid_rows("site-nz-1", "nz-t9", {1950: "present", 2013: "present"}))
         for order in ([self.export, later], [later, self.export]):
             summary = builder.build_products(order, self.regions, dry_run=True)
             self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
             self.assertEqual(summary["countries"]["NZ"]["not_registered_dropped"], 2)
+            # the later grid counts the place in two years, with no reviewed location to draw it at
+            self.assertEqual(summary["countries"]["NZ"]["counted_place_years"], 2)
+            self.assertEqual(summary["countries"]["NZ"]["counted_place_years_without_point"], 2)
 
     def test_two_bundles_frozen_at_one_moment_that_list_one_place_are_refused_in_any_order(self):
         place = {"site_id": "site-nz-1", "replaced_by": [], "status": "active", "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}
@@ -707,6 +725,165 @@ class LocationRulingTests(unittest.TestCase):
         data["tasks"]["nz-src"]["country_code"] = "VU"
         with self.assertRaisesRegex(ValueError, "different countries"):
             builder.combine_exports([data])
+
+
+FIXTURE = Path(__file__).resolve().parents[1] / "schemas" / "fixtures" / "pow-export-bundle.v2"
+FIXTURE_SITE = "osm:node/9000000001"
+
+
+def read_rows(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+# the site_ids of the points the map draws as alive in a year, by its predicate (point
+# geometry, start_year present and at most the year, end_year absent, null or at least the year)
+def alive_sites(features: list[dict], year: int) -> list[str]:
+    out = []
+    for feature in features:
+        props = feature["properties"]
+        start, end = props.get("start_year"), props.get("end_year")
+        if feature["geometry"]["type"] != "Point" or not isinstance(start, int) or start > year:
+            continue
+        if end is None or end >= year:
+            out.append(props.get("pow_site_id"))
+    return sorted(out)
+
+
+class FrozenGridTests(unittest.TestCase):
+    """The counted points of a v2 place follow the frozen place-year grid, one site_id per year."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.regions = root / "regions"
+        (self.regions / "vu" / "data").mkdir(parents=True)
+        self.product = self.regions / "vu" / "data" / "dated_places.geojson"
+        self.product.write_text(json.dumps({"type": "FeatureCollection", "features": []}), encoding="utf-8")
+        self.earlier = root / "earlier"
+        self.later = root / "later"
+        shutil.copytree(FIXTURE, self.earlier)
+        shutil.copytree(FIXTURE, self.later)
+        self.period = read_rows(FIXTURE / "site_occupancies.jsonl")[0]
+        self.location = read_rows(FIXTURE / "derived_year_locations.jsonl")[1]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def reviewed(self) -> list[dict]:
+        return [f for f in json.loads(self.product.read_text(encoding="utf-8"))["features"] if f["properties"].get("source") == "reviewed_occupancy"]
+
+    def set_grid(self, export: Path, statuses: dict[int, str], basis: dict[int, str] | None = None) -> None:
+        rows = read_rows(export / "place_year_states.jsonl")
+        for row in rows:
+            row["status"] = statuses[row["target_year"]]
+            row["basis"] = (basis or {}).get(row["target_year"], "source_observation") if row["status"] != "not_assessed" else None
+        write_jsonl(export / "place_year_states.jsonl", rows)
+
+    def set_periods(self, export: Path, periods: list[dict]) -> None:
+        write_jsonl(export / "site_occupancies.jsonl", periods)
+        write_jsonl(export / "derived_year_locations.jsonl", [{**self.location, "task_id": p["task_id"], "occupancy_id": p["occupancy_id"]} for p in periods])
+
+    def community_period(self, occupancy_id: str, link_id: str, segment: int, start: str, end: str, **extra) -> dict:
+        return {**self.period, "contract_version": "occupancy_v2", "occurrence": "took_place", "occupancy_id": occupancy_id, "link_id": link_id, "segment_index": segment, "start_date": start, "end_date": end, **extra}
+
+    def assert_counts_follow_grid(self, features: list[dict], grid: list[dict]) -> None:
+        # one site_id alive at most once in any year
+        for year in range(1950, 2040):
+            sites = alive_sites(features, year)
+            self.assertEqual(len(sites), len(set(sites)), year)
+        # in each target year, counting distinct site_id values on the map reproduces the grid
+        for year in sorted({row["target_year"] for row in grid}):
+            counted = sorted({row["site_id"] for row in grid if row["target_year"] == year and row["status"] == "present"})
+            self.assertEqual(alive_sites(features, year), counted, year)
+
+    def test_the_frozen_fixture_draws_its_place_only_in_the_years_its_grid_counts(self):
+        # the fixture's one period runs 1985-2020, and its grid counts the place in 1999 alone
+        builder.build_products([self.earlier], self.regions)
+        features = self.reviewed()
+        self.assert_counts_follow_grid(features, read_rows(FIXTURE / "place_year_states.jsonl"))
+        point = next(f["properties"] for f in features if f["properties"]["kind"] == "occupancy")
+        self.assertEqual((point["start_year"], point["end_year"], point["counted_years"]), (1990, 2008, [1999]))
+        # the clipped span carries no window bounds; the period keeps its own years as detail
+        self.assertNotIn("end_reason", point)
+        period = next(f["properties"] for f in features if f["properties"]["kind"] == "period")
+        self.assertEqual((period["period_start_year"], period["period_end_year"]), (1985, 2020))
+        self.assertNotIn("start_year", period)
+
+    def test_pooled_bundles_draw_one_point_per_counted_year_in_either_order(self):
+        # earlier bundle: two community periods at the one osm point, each 1985-2020, the place
+        # counted in every target year
+        self.set_periods(self.earlier, [
+            self.community_period("occ-a", "link:aaaaaaaaaaaaaaaa", 0, "1985", "2020-12"),
+            self.community_period("occ-b", "link:bbbbbbbbbbbbbbbb", 1, "1985", "2020-12"),
+        ])
+        self.set_grid(self.earlier, {1989: "present", 1999: "present", 2009: "present", 2020: "present"})
+        # later bundle: the communities' periods leave 1996-2002 uncovered and 1999 is bridged; a
+        # duplicate task registered to the same place records a period at another point
+        manifest = json.loads((self.later / "export_manifest.json").read_text(encoding="utf-8"))
+        manifest.update({"export_batch_id": "vu-later", "frozen_at": manifest["frozen_at"] + 1000})
+        (self.later / "export_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+        tasks = read_rows(self.later / "tasks.jsonl")
+        tasks.append({**tasks[0], "task_id": "task_2", "name": "Duplicate record"})
+        write_jsonl(self.later / "tasks.jsonl", tasks)
+        registry = read_rows(self.later / "place_registry.jsonl")
+        registry[0]["refs"].append({"ref": "task_2", "ref_kind": "task"})
+        write_jsonl(self.later / "place_registry.jsonl", registry)
+        self.set_periods(self.later, [
+            self.community_period("occ-a2", "link:aaaaaaaaaaaaaaaa", 0, "1985", "1995"),
+            self.community_period("occ-b2", "link:bbbbbbbbbbbbbbbb", 1, "2003", "2020-12"),
+            self.community_period("occ-dup", "link:cccccccccccccccc", 0, "1950", "2020-12", task_id="task_2", parent_evidence_draft_id="task_2:draft_a", location_relation="distinct", latitude=-41.0, longitude=174.0),
+        ])
+        self.set_grid(self.later, {1989: "present", 1999: "present", 2009: "present", 2020: "present"}, {1999: "bridge"})
+        outputs = []
+        for order in ([self.earlier, self.later], [self.later, self.earlier]):
+            summary = builder.build_products(order, self.regions)
+            features = self.reviewed()
+            outputs.append(features)
+            self.assert_counts_follow_grid(features, read_rows(self.later / "place_year_states.jsonl"))
+            # the bridged year has its point, at the place's location
+            self.assertEqual(alive_sites(features, 1999), [FIXTURE_SITE])
+            counted = [f for f in features if f["properties"]["kind"] == "occupancy"]
+            self.assertEqual(len(counted), 1)
+            self.assertEqual(counted[0]["geometry"]["coordinates"], [174.768, -41.282])
+            self.assertEqual(counted[0]["properties"]["counted_years"], [1989, 1999, 2009, 2020])
+            # only the later bundle's row task is drawn; the duplicate and the earlier periods are not
+            self.assertEqual({f["properties"]["export_batch_id"] for f in features}, {"vu-later"})
+            self.assertEqual({f["properties"]["task_id"] for f in features}, {"task_1"})
+            self.assertEqual(sorted(f["properties"]["occupancy_id"] for f in features if f["properties"]["kind"] == "period"), ["occ-a2", "occ-b2"])
+            self.assertEqual(summary["countries"]["VU"]["sibling_task_dropped"], 1)
+            self.assertEqual(summary["countries"]["VU"]["counted_place_years"], 4)
+        self.assertEqual(outputs[0], outputs[1])
+
+    def test_a_year_the_grid_does_not_count_splits_the_place_into_runs_that_never_overlap(self):
+        # two periods at two points of one site; the grid leaves 2009 uncounted between them
+        moved = {"location_relation": "distinct", "latitude": -41.3, "longitude": 174.7}
+        self.set_periods(self.earlier, [
+            self.community_period("occ-1", "link:aaaaaaaaaaaaaaaa", 0, "1985", "2005", end_reason="moved_within_site"),
+            self.community_period("occ-2", "link:aaaaaaaaaaaaaaaa", 1, "1990", "2020-12", **moved),
+        ])
+        self.set_grid(self.earlier, {1989: "present", 1999: "present", 2009: "absent", 2020: "present"})
+        builder.build_products([self.earlier], self.regions)
+        features = self.reviewed()
+        self.assert_counts_follow_grid(features, read_rows(self.earlier / "place_year_states.jsonl"))
+        spans = sorted((f["properties"]["start_year"], f["properties"]["end_year"]) for f in features if f["properties"]["kind"] == "occupancy")
+        # 1989 at the first point, 1999 at the second (the later-begun period covering it), 2020 at the second
+        self.assertEqual(spans, [(1985, 1989), (1990, 2008), (2010, 2020)])
+        self.assertEqual(len([f for f in features if f["properties"]["kind"] == "transition"]), 1)
+
+    def test_a_grid_that_breaks_the_counting_unit_is_refused(self):
+        rows = read_rows(self.earlier / "place_year_states.jsonl")
+        write_jsonl(self.earlier / "place_year_states.jsonl", rows + rows[:1])
+        with self.assertRaisesRegex(ValueError, "two rows for osm:node/9000000001 in 1989"):
+            builder.build_products([self.earlier], self.regions, dry_run=True)
+        write_jsonl(self.earlier / "place_year_states.jsonl", rows[:1] + [{**row, "task_id": "task_9"} for row in rows[1:]])
+        with self.assertRaisesRegex(ValueError, "more than one row task"):
+            builder.build_products([self.earlier], self.regions, dry_run=True)
+        write_jsonl(self.earlier / "place_year_states.jsonl", rows + [{**rows[0], "site_id": "osm:node/1"}])
+        with self.assertRaisesRegex(ValueError, "does not list as active"):
+            builder.build_products([self.earlier], self.regions, dry_run=True)
+        (self.earlier / "place_year_states.jsonl").unlink()
+        with self.assertRaisesRegex(FileNotFoundError, "lacks place_year_states.jsonl"):
+            builder.build_products([self.earlier], self.regions, dry_run=True)
 
 
 if __name__ == "__main__":

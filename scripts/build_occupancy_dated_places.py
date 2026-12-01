@@ -40,6 +40,18 @@ periods drawn (counted under not_cleared_dropped). A pow-export-bundle.v2 export
 task's place in place_registry.jsonl; its features carry that site_id, so two places that share
 one map point stay two places. A move is drawn between consecutive periods of one community-use
 link, never between two communities' periods.
+
+A v2 place is counted by its registry site_id, one row per site_id and target year in
+place_year_states.jsonl. The points drawn for it follow that grid, not its periods: for each target
+year the pooled grid marks present, the place has exactly one point, at the location of the row
+task's period that covers the year (or, for a bridged year no period covers, the nearest period),
+and in any other year it has none. Consecutive present years at one location form one point whose
+start_year and end_year never reach a target year the grid does not mark present, so one site_id is
+alive at most once in any year. Only the row task named by the grid, and the source records it
+revises, supply locations; another task registered to the same place draws nothing. Each period
+stays in the file as a "period" feature, which carries its own years as period_start_year and
+period_end_year and no start_year, so the map never draws it as a second point; transition lines
+remain as before.
 """
 
 from __future__ import annotations
@@ -482,6 +494,34 @@ def feature_site_id(row: dict[str, Any], task: dict[str, Any]) -> str:
     return str(registry) if registry else site_identifier(task)
 
 
+# pow-export-bundle.v2: the bundle's place-year grid by site_id. the grid is the unit of
+# counting, so a bundle that breaks it is refused: one row per site_id and target year, every
+# row for a place the registry lists as active, and one row task per place
+def place_year_grid(export_dir: Path, registry: list[dict[str, Any]], export_batch_id: str) -> dict[str, list[dict[str, Any]]]:
+    path = export_dir / "place_year_states.jsonl"
+    if not path.exists():
+        raise FileNotFoundError(f"{export_dir} is a v2 export and lacks place_year_states.jsonl")
+    active = {str(row["site_id"]) for row in registry if row.get("site_id") and row.get("status") == "active"}
+    grid: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    seen: set[tuple[str, int]] = set()
+    for row in read_jsonl(path):
+        site_id = row.get("site_id")
+        year = row.get("target_year")
+        if not isinstance(site_id, str) or not site_id or not isinstance(year, int):
+            raise ValueError(f"{path} has a row without a site_id and target year")
+        if (site_id, year) in seen:
+            raise ValueError(f"{path} has two rows for {site_id} in {year}")
+        seen.add((site_id, year))
+        if site_id not in active:
+            raise ValueError(f"{path} has rows for {site_id}, which its registry does not list as active")
+        grid[site_id].append({**row, "_export_batch_id": export_batch_id})
+    for site_id, rows in grid.items():
+        if len({str(row.get("task_id") or "") for row in rows}) != 1:
+            raise ValueError(f"{path} names more than one row task for {site_id}")
+        rows.sort(key=lambda row: row["target_year"])
+    return dict(grid)
+
+
 # Load one materialised export directory into the pieces the builder needs.
 def load_export(export_dir: Path) -> dict[str, Any]:
     missing = [name for name in REQUIRED_FILES if not (export_dir / name).exists()]
@@ -510,6 +550,7 @@ def load_export(export_dir: Path) -> dict[str, Any]:
     # list under an active place (a private place, a retired one, one not yet registered) is
     # not drawn. a v1 bundle has no registry and keeps its task map refs
     is_v2 = bundle_contract == V2_CONTRACT or (not bundle_contract and (export_dir / "place_registry.jsonl").exists())
+    place_years = place_year_grid(export_dir, registry, export_batch_id) if is_v2 else {}
     tagged = []
     for row in occupancies:
         tags: dict[str, Any] = {}
@@ -530,6 +571,8 @@ def load_export(export_dir: Path) -> dict[str, Any]:
         "v2_task_ids": set(tasks) if is_v2 else set(),
         "registry_status": {str(row["site_id"]): str(row.get("status") or "") for row in registry if row.get("site_id")},
         "registry_sites": registry_sites,
+        # the counted grid: each active place's place_year_states rows, by site_id
+        "place_years": place_years,
         "tasks": tasks,
         "occupancies": tagged,
         "derived_locations": read_jsonl(export_dir / "derived_year_locations.jsonl"),
@@ -580,7 +623,14 @@ def combine_exports(exports: list[dict[str, Any]]) -> dict[str, Any]:
                 pooled_status[site_id] = (stamp, batch, status)
     batch_registry = {export["export_batch_id"]: export.get("registry_sites", {}) for export in exports}
     v2_batches = {export["export_batch_id"] for export in exports if export.get("is_v2")}
-    combined: dict[str, Any] = {"export_batch_id": "", "tasks": {}, "registry_sites": {}, "v2_task_ids": set(), **{field: [] for field in fields}}
+    combined: dict[str, Any] = {"export_batch_id": "", "tasks": {}, "registry_sites": {}, "v2_task_ids": set(), "place_years": {}, **{field: [] for field in fields}}
+    # the pooled grid: each site_id's rows come from the bundle that stands for it, and only
+    # while that bundle lists it as active, as poolPlaceYearStates pools them
+    for export in exports:
+        for site_id, rows in export.get("place_years", {}).items():
+            winner = pooled_status.get(site_id)
+            if winner is not None and winner[1] == export["export_batch_id"] and winner[2] == "active":
+                combined["place_years"][site_id] = rows
     for task_id, (_, batch, snapshot) in sorted(snapshots.items()):
         combined["tasks"][task_id] = snapshot["task"]
         if batch in v2_batches:
@@ -648,6 +698,7 @@ def features_from_export(
     recording = {str(rows[0].get("task_id")) for rows in by_parent.values()}
     superseded = superseded_tasks(tasks, decisions, recording)
     out: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    place_rows: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for rows in by_parent.values():
         rows.sort(key=lambda r: (r.get("segment_index") or 0))
         task = tasks.get(rows[0].get("task_id"))
@@ -672,6 +723,12 @@ def features_from_export(
         for _ in range(len(rows) - len(worship_rows)):
             count_dropped(dropped, "not_worship", country)
         rows = worship_rows
+        # a v2 place's points follow its counted grid: its periods are gathered by site_id and
+        # drawn below, never one point per period
+        site_id = rows[0].get("_registry_site_id") if rows else None
+        if site_id:
+            place_rows[str(site_id)].extend(rows)
+            continue
         osm_features = osm_by_country.get(country, {})
         ruling = rulings.get(ruling_key(task, registry_sites))
         for row in rows:
@@ -692,7 +749,216 @@ def features_from_export(
                 line = transition_feature(first, second, task, first.get("_export_batch_id", export["export_batch_id"]), ruling)
                 if line:
                     out[country].append(line)
+    place_years = export.get("place_years", {})
+    for site_id in sorted(set(place_rows) - set(place_years)):
+        # an active place with no grid rows (its country has no target years) is not counted
+        for row in place_rows[site_id]:
+            task = tasks.get(row.get("task_id")) or {}
+            count_dropped(dropped, "not_in_grid", str(task.get("country_code") or "").upper())
+    for site_id in sorted(place_years):
+        grid = place_years[site_id]
+        row_task_id = str(grid[0].get("task_id") or "")
+        task = tasks.get(row_task_id) or {"task_id": row_task_id}
+        country = str(grid[0].get("country_code") or task.get("country_code") or "").upper()
+        if not country:
+            continue
+        # the row task and the source records it revises supply the place's locations; any
+        # other task registered to the place is detail of no point
+        lineage = {row_task_id, *(source_ancestors(row_task_id, export["tasks"]) if row_task_id in export["tasks"] else [])}
+        periods = []
+        for row in place_rows.get(site_id, []):
+            if str(row.get("task_id")) in lineage:
+                periods.append(row)
+            else:
+                count_dropped(dropped, "sibling_task", country)
+        periods.sort(key=lambda r: (str(r.get("task_id")), r.get("segment_index") or 0, str(r.get("occupancy_id"))))
+        out[country].extend(place_features(site_id, grid, periods, task, osm_by_country.get(country, {}), rulings.get(site_id), dropped, country))
     return out
+
+
+# the year span a period's point is alive for on the map; an undated start does not bound it
+# here, since the span only chooses where a counted year is drawn
+def period_covers(row: dict[str, Any], year: int) -> bool:
+    start, end = predicate_years(occupancy_bounds(row))
+    return (start is None or start <= year) and (end is None or end >= year)
+
+
+# the period that locates a counted year: the latest begun of those covering it, else for a
+# bridged year the latest that ended before it, else the earliest that begins after it.
+# returns the period and whether it covers the year
+def locating_period(periods: list[dict[str, Any]], year: int) -> tuple[dict[str, Any], bool] | None:
+    def start_of(row: dict[str, Any]) -> int:
+        start = predicate_years(occupancy_bounds(row))[0]
+        return start if start is not None else -(10 ** 9)
+
+    def tie(row: dict[str, Any]) -> tuple[int, str]:
+        return (row.get("segment_index") or 0, str(row.get("occupancy_id")))
+
+    covering = [row for row in periods if period_covers(row, year)]
+    if covering:
+        return (sorted(covering, key=lambda r: (-start_of(r), *tie(r)))[0], True)
+    def end_of(row: dict[str, Any]) -> int | None:
+        return predicate_years(occupancy_bounds(row))[1]
+
+    ended = [row for row in periods if (end_of(row) or year) < year]
+    if ended:
+        return (sorted(ended, key=lambda r: (-(end_of(r) or 0), -start_of(r), *tie(r)))[0], False)
+    later = sorted(periods, key=lambda r: (start_of(r), *tie(r)))
+    return (later[0], False) if later else None
+
+
+# The features of one v2 place: one counted point per run of consecutive target years the grid
+# marks present at one location, each period as a "period" detail feature that the map never
+# draws as a point, and the transition lines within each community-use link.
+def place_features(
+    site_id: str,
+    grid: list[dict[str, Any]],
+    periods: list[dict[str, Any]],
+    task: dict[str, Any],
+    osm_features: dict[str, dict[str, Any]],
+    ruling: dict[str, Any] | None,
+    dropped: dict[str, dict[str, int]] | None,
+    country: str,
+) -> list[dict[str, Any]]:
+    batch = str(grid[0].get("_export_batch_id") or "")
+    located: list[dict[str, Any]] = []
+    features: list[dict[str, Any]] = []
+    for row in periods:
+        if ruled_point(row, ruling) is None:
+            if ruling_applies(row, ruling):
+                count_dropped(dropped, "uncertain", country)
+            continue
+        located.append(row)
+        detail = occupancy_feature(row, task, row.get("_export_batch_id", batch), osm_features, ruling)
+        if detail is not None:
+            props = detail["properties"]
+            props["kind"] = "period"
+            props["period_start_year"] = props.pop("start_year")
+            props["period_end_year"] = props.pop("end_year")
+            features.append(detail)
+    years = [row["target_year"] for row in grid]
+    runs: list[dict[str, Any]] = []
+    for index, row in enumerate(grid):
+        if row.get("status") != "present":
+            continue
+        count_dropped(dropped, "place_years_present", country)
+        found = locating_period(located, row["target_year"])
+        if found is None:
+            count_dropped(dropped, "no_point", country)
+            continue
+        period, covered = found
+        point = ruled_point(period, ruling)
+        assert point is not None
+        key = (round(point[0], 6), round(point[1], 6))
+        if runs and runs[-1]["last"] == index - 1 and runs[-1]["key"] == key:
+            run = runs[-1]
+        else:
+            run = {"first": index, "key": key, "point": point, "start_period": (period, covered), "periods": [], "years": []}
+            runs.append(run)
+        run["last"] = index
+        run["end_period"] = (period, covered)
+        run["years"].append(row["target_year"])
+        if period not in run["periods"]:
+            run["periods"].append(period)
+    # each run reaches no target year the grid does not mark present, and ends before the
+    # next run starts, so the place is alive at most once in any year
+    for run in runs:
+        period, covered = run["start_period"]
+        first_year = years[run["first"]]
+        start = predicate_years(occupancy_bounds(period))[0] if covered else None
+        start = first_year if start is None else start
+        run["start"] = start if run["first"] == 0 else max(start, years[run["first"] - 1] + 1)
+        run["start_unclipped"] = covered and run["start"] == predicate_years(occupancy_bounds(period))[0]
+    for position, run in enumerate(runs):
+        period, covered = run["end_period"]
+        last_year = years[run["last"]]
+        own_end = predicate_years(occupancy_bounds(period))[1] if covered else last_year
+        following = runs[position + 1] if position + 1 < len(runs) else None
+        if run["last"] + 1 == len(years):
+            end = own_end
+        elif following is not None and following["first"] == run["last"] + 1:
+            end = following["start"] - 1
+        else:
+            end = years[run["last"] + 1] - 1 if own_end is None else min(own_end, years[run["last"] + 1] - 1)
+        run["end"] = end
+        run["end_unclipped"] = covered and end == own_end
+        features.append(counted_feature(site_id, run, task, batch, osm_features, ruling))
+    by_link: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in located:
+        by_link[str(row.get("link_id") or "")].append(row)
+    for link_rows in by_link.values():
+        for first, second in zip(link_rows, link_rows[1:]):
+            if first.get("end_reason") not in MOVE_END_REASONS:
+                continue
+            line = transition_feature(first, second, task, first.get("_export_batch_id", batch), ruling)
+            if line:
+                features.append(line)
+    return features
+
+
+# The one counted point of a run of present target years. Window bounds, the still-active date
+# and the end reason are carried only where the run's span is the period's own.
+def counted_feature(
+    site_id: str,
+    run: dict[str, Any],
+    task: dict[str, Any],
+    export_batch_id: str,
+    osm_features: dict[str, dict[str, Any]],
+    ruling: dict[str, Any] | None,
+) -> dict[str, Any]:
+    first_period = run["start_period"][0]
+    last_period = run["end_period"][0]
+    longitude, latitude = run["point"]
+    properties: dict[str, Any] = {
+        "kind": "occupancy",
+        "source": SOURCE_TAG,
+        "tier": "accepted",
+        "pow_site_id": site_id,
+        "task_id": task.get("task_id"),
+        "occupancy_id": first_period.get("occupancy_id"),
+        "occupancy_ids": [row.get("occupancy_id") for row in run["periods"]],
+        "segment_index": first_period.get("segment_index"),
+        "counted_years": run["years"],
+        "name": task.get("name") or "Unnamed place",
+        "start_year": run["start"],
+        "end_year": run["end"],
+        "location_mode": first_period.get("location_mode"),
+        "cos_lat": round(math.cos(math.radians(float(latitude))), 6),
+        "export_batch_id": export_batch_id,
+    }
+    properties.update(osm_attributes(task, osm_features))
+    if ruling is not None and ruling_applies(first_period, ruling):
+        properties["location_outcome"] = ruling["outcome"]
+        if ruling["task_id"] != first_period.get("task_id"):
+            properties["location_ruled_by_task_id"] = ruling["task_id"]
+    start_bounds = occupancy_bounds(first_period)
+    end_bounds = occupancy_bounds(last_period)
+    if run["start_unclipped"]:
+        for key in ("start_lower", "start_upper"):
+            if isinstance(start_bounds[key], int):
+                properties[key] = start_bounds[key]
+    if run["end_unclipped"]:
+        for key in ("end_lower", "end_upper"):
+            if isinstance(end_bounds[key], int):
+                properties[key] = end_bounds[key]
+        if end_bounds["end_unknown"]:
+            properties["end_unknown"] = True
+        if last_period.get("end_mode") == "still_active" and last_period.get("still_active_asof"):
+            properties["still_active_asof"] = str(last_period["still_active_asof"])
+        if last_period.get("end_reason"):
+            properties["end_reason"] = last_period["end_reason"]
+    radius = first_period.get("uncertainty_radius_m")
+    if isinstance(radius, (int, float)) and radius > 0:
+        properties["radius_m"] = radius
+    if task.get("matched_osm_id") is not None:
+        properties["osm_id"] = task.get("matched_osm_id")
+        if task.get("osm_object_type"):
+            properties["osm_type"] = task.get("osm_object_type")
+    return {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [round(float(longitude), 6), round(float(latitude), 6)]},
+        "properties": properties,
+    }
 
 
 # Read a country's current dated-places file; an absent file is an empty collection.
@@ -725,6 +991,9 @@ def merge_features(collection: dict[str, Any], reviewed: list[dict[str, Any]]) -
         str(f["properties"].get("pow_site_id")),
         f["properties"].get("segment_index") if f["properties"].get("segment_index") is not None else -1,
         str(f["properties"].get("from_occupancy_id") or ""),
+        str(f["properties"].get("kind") or ""),
+        f["properties"].get("start_year") if isinstance(f["properties"].get("start_year"), int) else -1,
+        str(f["properties"].get("occupancy_id") or ""),
     ))
     return {**collection, "type": "FeatureCollection", "features": kept + ordered}
 
@@ -756,9 +1025,10 @@ def build_products(export_dirs: list[Path], regions_root: Path, dry_run: bool = 
         after = merge_features(before, reviewed.get(country, []))
         points = sum(1 for f in reviewed.get(country, []) if f["properties"].get("kind") == "occupancy")
         lines = sum(1 for f in reviewed.get(country, []) if f["properties"].get("kind") == "transition")
+        periods = sum(1 for f in reviewed.get(country, []) if f["properties"].get("kind") == "period")
         entry = {
             "path": str(path.relative_to(REPO_ROOT)) if path.is_relative_to(REPO_ROOT) else str(path),
-            "osm_features": len(after["features"]) - points - lines,
+            "osm_features": len(after["features"]) - points - lines - periods,
             "occupancy_features": points,
             "transition_features": lines,
             "total_features": len(after["features"]),
@@ -773,6 +1043,19 @@ def build_products(export_dirs: list[Path], regions_root: Path, dry_run: bool = 
             entry["not_cleared_dropped"] = dropped["not_cleared"][country]
         if dropped.get("not_registered", {}).get(country):
             entry["not_registered_dropped"] = dropped["not_registered"][country]
+        # v2 places: the periods kept as detail, the present place-years of the pooled grid,
+        # those with no reviewed location to draw them at, and the periods of tasks other
+        # than a place's row task and the records it revises
+        if periods:
+            entry["period_features"] = periods
+        for key, name in (
+            ("place_years_present", "counted_place_years"),
+            ("no_point", "counted_place_years_without_point"),
+            ("sibling_task", "sibling_task_dropped"),
+            ("not_in_grid", "not_in_grid_dropped"),
+        ):
+            if dropped.get(key, {}).get(country):
+                entry[name] = dropped[key][country]
         # the wiring rule (docs/development/temporal-place-layer.md): a product that gains
         # its first feature must be wired in the region config and the portal together
         if not before.get("features") and after["features"]:
