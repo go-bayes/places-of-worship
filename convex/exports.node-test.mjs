@@ -30,7 +30,7 @@ const {
   EXPORT_BATCH_BYTE_BUDGET,
   EXPORT_BATCH_READ_BUDGET,
 } = await import("./exports.ts");
-const { BUNDLE_CODEC, gzipBundleFile, utf8Bytes, sha256Hex } = await import("./lib/bundleCodec.ts");
+const { BUNDLE_CODEC, gzipBundleFile, gunzipBundleFile, utf8Bytes, sha256Hex } = await import("./lib/bundleCodec.ts");
 const { reopenTask } = await import("./tasks.ts");
 const { objectHash } = await import("./lib/canonicalJson.ts");
 const { sha256 } = await import("./lib/sha256.ts");
@@ -1758,6 +1758,16 @@ test("privacy: a task whose evidence is not clear enters none of the v2 place fi
   assert.equal(files.wide.find((row) => row.site_id === "n41").privacy_flag, "restricted");
 });
 
+test("a stored v2 batch missing a member its manifest declares is refused, not certified", async () => {
+  const w = await freezableScene();
+  const storage = fakeStorage();
+  w.as(w.admin2);
+  await freezeExportBatch._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
+  const row = w.row("export_batches", "export_batch_id", w.batch.export_batch_id);
+  row.frozen_files = row.frozen_files.filter((entry) => entry.filename !== "place_registry.jsonl");
+  await assert.rejects(getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id }), /declares place_registry\.jsonl, which is not stored/);
+});
+
 test("a stored batch whose files do not include the v2 place files is served without them, not with empty files", async () => {
   const w = await freezableScene();
   const storage = fakeStorage();
@@ -1765,8 +1775,22 @@ test("a stored batch whose files do not include the v2 place files is served wit
   await freezeExportBatch._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
   const row = w.row("export_batches", "export_batch_id", w.batch.export_batch_id);
   const v2Files = new Set(["place_year_states.jsonl", "community_use_links.jsonl", "place_links.jsonl", "place_registry.jsonl"]);
-  // as a batch stored under pow-export-bundle.v1 holds them: no v2 files
+  // as a batch stored under pow-export-bundle.v1 holds them: no v2 files,
+  // and a manifest that declares none
   row.frozen_files = row.frozen_files.filter((entry) => !v2Files.has(entry.filename));
+  // with the v2 manifest still in place, the missing members are refused
+  await assert.rejects(getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id }), /which is not stored/);
+  const manifestEntry = row.frozen_files.find((entry) => entry.filename === "export_manifest.json");
+  const storedBytes = new Uint8Array(await (await storage.get(manifestEntry.storage_id)).arrayBuffer());
+  const plain = manifestEntry.encoding === "gzip" ? gunzipBundleFile(storedBytes) : storedBytes;
+  const { manifest_hash: _hash, ...v2Manifest } = JSON.parse(new TextDecoder().decode(plain));
+  const v1Manifest = { ...v2Manifest, bundle_contract: "pow-export-bundle.v1", files: v2Manifest.files.filter((file) => !v2Files.has(file.filename)) };
+  const bytes = utf8Bytes(JSON.stringify({ ...v1Manifest, manifest_hash: objectHash(v1Manifest) }));
+  const storageId = await storage.store(new Blob([bytes]));
+  const manifestSha = await sha256Hex(bytes);
+  row.frozen_files = row.frozen_files.map((entry) => (entry.filename !== "export_manifest.json" ? entry : {
+    filename: entry.filename, content_type: entry.content_type, storage_id: storageId, sha256: manifestSha, byte_length: bytes.length,
+  }));
   const bundle = await getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
   for (const key of ["place_year_states_jsonl", "community_use_links_jsonl", "place_links_jsonl", "place_registry_jsonl"]) {
     assert.equal(Object.hasOwn(bundle.files, key), false, key);
@@ -1851,6 +1875,70 @@ test("pooling: a split frozen in a later bundle without its source still retires
   assert.deepEqual([...countPlacesByYear(pooled, "present").entries()], [[2018, 1], [2023, 1]]);
 });
 
+test("pooling: a later bundle holding only a successor's second task, or only a merge's surviving place, still retires the source", async () => {
+  const { poolPlaceYearStates } = await import("./lib/placeExport.ts");
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  // a split, then a second task for the successor accepted as the same place
+  await w.addTask(osmAt("task_src", 340));
+  await acceptTask(w, "task_src", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const early = await frozenFiles(w, ["task_src"]);
+  await w.addTask({ task_id: "task_s1", status: "in_progress", candidate_site_id: "candidate:task_s1" });
+  await acceptTask(w, "task_s1", { decision: { identity_decision: "split", linked_site_ids: ["n340"] }, draft: PRESENT_2018_2023 });
+  await w.addTask({ task_id: "task_s2", status: "in_progress", candidate_site_id: "candidate:task_s2" });
+  await acceptTask(w, "task_s2", { decision: { identity_decision: "duplicate", linked_site_ids: ["task_s1"] }, draft: PRESENT_2018_2023 });
+  const late = await frozenFiles(w, ["task_s2"]);
+  assert.deepEqual(late.registry.map((row) => [row.site_id, row.status]), [["candidate:task_s1", "active"], ["n340", "retired"]]);
+  const pooled = poolPlaceYearStates([
+    { frozen_at: early.manifest.frozen_at, place_year_states: early.placeYears, place_registry: early.registry },
+    { frozen_at: late.manifest.frozen_at, place_year_states: late.placeYears, place_registry: late.registry },
+  ]);
+  assert.deepEqual([...new Set(pooled.map((row) => row.site_id))], ["candidate:task_s1"]);
+  // a merge: n350 is merged into n351, and a bundle holds only n351's task
+  await w.addTask(osmAt("task_m1", 350));
+  await w.addTask(osmAt("task_m2", 351));
+  await acceptTask(w, "task_m1", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await acceptTask(w, "task_m2", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const before = await frozenFiles(w, ["task_m1"]);
+  // n350's task is reopened and accepted again as merged into n351
+  await reopenTask._handler(w.as(w.reviewer), { taskId: "task_m1", reason: "Reopening to record the merge." });
+  await w.addDraft({ evidence_draft_id: "task_m1:draft_b", task_id: "task_m1", created_by: w.ra._id, ...PRESENT_2018_2023 });
+  await submitEvidenceDraft._handler(w.as(w.ra), { evidenceDraftId: "task_m1:draft_b" });
+  const snapshot = await getReviewSnapshot._handler(w.as(w.reviewer), { taskId: "task_m1", evidenceDraftId: "task_m1:draft_b" });
+  await recordReviewDecision._handler(w.as(w.reviewer), {
+    taskId: "task_m1",
+    decision: { evidence_draft_id: "task_m1:draft_b", decision_status: "accepted_for_export", decision_note: "The two records are one place.", identity_decision: "merge", linked_site_ids: ["n351"] },
+    snapshotHash: snapshot.snapshot_hash,
+  });
+  await recordAcceptance._handler(w.as(w.pi), { taskId: "task_m1", outcome: "accepted", note: "Ratifying the merge." });
+  const survivor = await frozenFiles(w, ["task_m2"]);
+  assert.deepEqual(survivor.registry.map((row) => [row.site_id, row.status, row.replaced_by]), [["n350", "retired", ["n351"]], ["n351", "active", []]]);
+  const merged = poolPlaceYearStates([
+    { frozen_at: before.manifest.frozen_at, place_year_states: before.placeYears, place_registry: before.registry },
+    { frozen_at: survivor.manifest.frozen_at, place_year_states: survivor.placeYears, place_registry: survivor.registry },
+  ]);
+  assert.deepEqual([...new Set(merged.map((row) => row.site_id))], ["n351"]);
+});
+
+test("privacy: a clear place frozen without its link's other end names that end only when its evidence is cleared", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_origin", 360));
+  await w.addTask(osmAt("task_hidden", 361));
+  await w.addTask(osmAt("task_open", 362));
+  await acceptTask(w, "task_origin", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await acceptTask(w, "task_hidden", { decision: { identity_decision: "same_site" }, draft: { ...PRESENT_2018_2023, privacy_flag: "restricted" } });
+  await acceptTask(w, "task_open", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const decision = w.row("review_decisions", "task_id", "task_origin").review_decision_id;
+  for (const [id, toRef] of [["pl_hidden", "n361"], ["pl_hidden_task", "task_hidden"], ["pl_open", "n362"], ["pl_map", "w999"], ["pl_candidate", "candidate:elsewhere"]]) {
+    await w.db.insert("place_links", { place_link_id: id, review_decision_id: decision, task_id: "task_origin", from_ref: "n360", to_ref: toRef, link_type: "by_location", created_at: 1 });
+  }
+  const files = await frozenFiles(w, ["task_origin"]);
+  assert.deepEqual(files.placeLinks.map((row) => [row.place_link_id, row.to_site_id]), [["pl_map", null], ["pl_open", "n362"]]);
+  assert.ok(!JSON.stringify(files).includes("n361"));
+  assert.ok(!JSON.stringify(files).includes("task_hidden"));
+});
+
 test("a merged place is retired: it is in the registry with its replacement, never in place_year_states or the wide csv", async () => {
   const w = await scene();
   w.pi = await w.addUser("pi-subject", ["pi"]);
@@ -1904,7 +1992,7 @@ test("the v2 wide columns: site_id, map_ref, categorical confidence, legal stand
   await w.db.insert("historical_claims", {
     historical_claim_id: "claim_1", task_id: "task_w", parent_evidence_draft_id: "task_w:draft", claim_status: "submitted",
     contract_version: "historical_claim_v1", created_by: w.ra._id, created_at: 1, updated_at: 1, claim_kind: "legal_standing",
-    claim_timing: "state", claim_text: "Registered as tolerated from 2015.", reference_date: "2015", reference_date_basis: "stated",
+    claim_timing: "state", claim_text: "Registered as tolerated from 2015.", reference_date: "2024-03-01", reference_date_basis: "stated",
     earliest_supported_date: "2015", continues_through_observation: true, confidence: "moderate", confidence_basis: "A register entry.",
     source_basis: "named_public_source", source_title: "A register", source_account: "The register lists the place as tolerated.",
     privacy_flag: "clear", intake_submission_key: "k1", value_code: "tolerated",

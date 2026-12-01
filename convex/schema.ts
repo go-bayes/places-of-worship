@@ -689,7 +689,8 @@ export default defineSchema({
     definition_stamp: definitionStamp,
     status: occupancyBridgeStatus,
   })
-    .index("by_parent", ["parent_draft_id"]),
+    .index("by_parent", ["parent_draft_id"])
+    .index("by_parent_status", ["parent_draft_id", "status"]),
 
   // the place registry (definition 0.1.7, line 107): site_id is the
   // place-of-worship identifier and the unit every count is taken over.
@@ -707,6 +708,9 @@ export default defineSchema({
     // joined by a same-place decision on that point
     minted_identity_decision: v.optional(v.string()),
     retired_by_acceptance_id: v.optional(v.string()),
+    // the places retired into this one (by a merge or a split), so an
+    // export holding only this place still records their retirement
+    replaces: v.optional(v.array(v.string())),
     created_at: v.number(),
   })
     .index("by_site_id", ["site_id"])

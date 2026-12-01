@@ -32,6 +32,7 @@ import { assertDecisionSnapshotConsistent } from "./reviews";
 import { authorityDraftIdsByTask, exportAuthorityDecision, wideRowFromRecord, wideTargetYearStatuses } from "./lib/exportEligibility";
 import {
   buildPlaceFiles,
+  taskIsPrivate,
   REJECTED_CANDIDATE_KINDS,
   rejectedCandidateRow,
   wideRowTaskIds,
@@ -40,7 +41,7 @@ import {
   type TaskExportInput,
   type TaskPlace,
 } from "./lib/placeExport";
-import { placeForTask, placeNamedBySiteId, placesForRef, splitSourcePlace } from "./lib/placeRegistry";
+import { placeBySiteId, placeForTask, placeNamedBySiteId, placesForRef, splitSourcePlace } from "./lib/placeRegistry";
 import { mapRefOf, registryRefsOf } from "./lib/placeRefs";
 import { assertOneRowPerPlace, assertPlaceYearGrid } from "./lib/portalContracts";
 import { DEFINITION_STAMP } from "./lib/rulingRegister.generated.ts";
@@ -524,15 +525,31 @@ async function collectBundleRows(
         ...(authority.identity_decision === "split" ? authority.linked_site_ids ?? [] : []),
       ];
       const sources: TaskPlace[] = [];
-      for (const ref of [...new Set(sourceRefs)].sort()) {
-        const source = await splitSourcePlace(ctx, ref);
-        if (source === null || source.status !== "retired" || !source.replaced_by.includes(ownPlace.place.site_id)) continue;
-        if (sources.some((known) => known.place.site_id === source.site_id)) continue;
+      const addSource = async (source: Doc<"places"> | null, successorId: string): Promise<boolean> => {
+        if (source === null || source.status !== "retired" || !source.replaced_by.includes(successorId)) return false;
+        if (sources.some((known) => known.place.site_id === source.site_id)) return false;
         sources.push({
           place: source,
           refs: await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", source.site_id)).collect(),
         });
+        return true;
+      };
+      for (const ref of [...new Set(sourceRefs)].sort()) {
+        await addSource(await splitSourcePlace(ctx, ref), ownPlace.place.site_id);
       }
+      // the registry's own record of what each place replaces, whatever
+      // decision retired it (a split, a merge into this place, a successor
+      // reaccepted as the same place), followed back through earlier
+      // retirements
+      const queue: [string, string][] = (ownPlace.place.replaces ?? []).map((id) => [id, ownPlace.place.site_id]);
+      for (let steps = 0; queue.length > 0 && steps < 64; steps += 1) {
+        const [sourceId, successorId] = queue.shift() as [string, string];
+        const source = await placeBySiteId(ctx, sourceId);
+        if (await addSource(source, successorId)) {
+          for (const earlier of source?.replaces ?? []) queue.push([earlier, sourceId]);
+        }
+      }
+      sources.sort((a, b) => (a.place.site_id < b.place.site_id ? -1 : 1));
       if (sources.length > 0) retiredSources.set(task.task_id, sources);
     }
     if (authority.evidence_draft_id !== undefined) {
@@ -540,6 +557,24 @@ async function collectBundleRows(
         ...(await ctx.db.query("occupancy_links").withIndex("by_parent", (q: any) => q.eq("parent_draft_id", authority.evidence_draft_id)).collect()),
       );
     }
+  }
+
+  // places a public row of this bundle would name although no task of the
+  // bundle carries them (a retired source, another successor, a link's
+  // other end): each is named only when its own evidence is cleared
+  const bundleSites = new Set([...taskPlaces.values()].filter((place): place is TaskPlace => place !== null).map((place) => place.place.site_id));
+  const externalCandidates = new Set<string>();
+  for (const place of taskPlaces.values()) for (const id of place?.place.replaced_by ?? []) externalCandidates.add(id);
+  for (const sources of retiredSources.values()) {
+    for (const source of sources) {
+      externalCandidates.add(source.place.site_id);
+      for (const id of source.place.replaced_by) externalCandidates.add(id);
+    }
+  }
+  for (const siteId of Object.values(toSiteIds)) if (siteId !== null) externalCandidates.add(siteId);
+  const externalClearSites = new Set<string>();
+  for (const siteId of [...externalCandidates].sort()) {
+    if (!bundleSites.has(siteId) && (await placeEvidenceCleared(ctx, siteId))) externalClearSites.add(siteId);
   }
 
   return {
@@ -565,7 +600,34 @@ async function collectBundleRows(
     occupancyLinks,
     toSiteIds,
     retiredSources,
+    externalClearSites,
   };
+}
+
+// whether a place outside a bundle may be named in its public rows: every
+// task registered under it has an accepted export authority whose draft,
+// current periods and current claims are all clear. a place with no such
+// task, or with any task not cleared, is not named
+async function placeEvidenceCleared(ctx: any, siteId: string): Promise<boolean> {
+  const refs: Doc<"place_refs">[] = await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", siteId)).collect();
+  const taskIds = [...new Set(refs.filter((ref) => ref.ref_kind === "task").map((ref) => ref.ref))].sort();
+  if (taskIds.length === 0) return false;
+  for (const taskId of taskIds) {
+    const decisions: Doc<"review_decisions">[] = await ctx.db.query("review_decisions").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
+    const acceptances: Doc<"task_acceptances">[] = await ctx.db.query("task_acceptances").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
+    const { authority } = exportAuthorityDecision(decisions, acceptances);
+    if (authority === null || authority.evidence_draft_id === undefined) return false;
+    const draftId = authority.evidence_draft_id;
+    const drafts: Doc<"evidence_drafts">[] = await ctx.db.query("evidence_drafts").withIndex("by_task_status", (q: any) => q.eq("task_id", taskId)).collect();
+    const draft = drafts.find((row) => row.evidence_draft_id === draftId);
+    if (draft === undefined) return false;
+    const current = <T extends { parent_evidence_draft_id: string; claim_status?: string }>(rows: T[]) =>
+      rows.filter((row) => row.parent_evidence_draft_id === draftId && (row.claim_status === undefined || row.claim_status === "submitted"));
+    const occupancies: Doc<"site_occupancies">[] = await ctx.db.query("site_occupancies").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
+    const claims: Doc<"historical_claims">[] = await ctx.db.query("historical_claims").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
+    if (taskIsPrivate({ draft, occupancies: current(occupancies), claims: current(claims) })) return false;
+  }
+  return true;
 }
 
 // builds the manifest object and every file's exact text, for a batch, at a
@@ -625,7 +687,7 @@ function bundleFileTexts(countryCode: string, rows: BundleRows) {
   });
   // the counting unit (frozen-exports.md): one row per active site_id and
   // target year, refused here rather than published if ever broken
-  const placeFiles = buildPlaceFiles(inputs, targetYears);
+  const placeFiles = buildPlaceFiles(inputs, targetYears, { externalClearSites: rows.externalClearSites });
   assertPlaceYearGrid(placeFiles.place_year_states, placeFiles.place_registry, targetYears);
   assertOneRowPerPlace(placeFiles.place_registry);
 
@@ -2058,6 +2120,34 @@ type ExportBundleResult = {
   disposition: ExportBundleDisposition;
 };
 
+// a frozen batch's stored members against its manifest's files[]: every
+// declared file is stored with the declared sha256 and byte length, and
+// nothing but the manifest itself is stored undeclared
+export function assertStoredMembersMatchManifest(
+  exportBatchId: string,
+  manifest: Record<string, unknown>,
+  stored: readonly { filename: string; sha256: string; byte_length: number }[],
+): void {
+  const declared = Array.isArray(manifest.files) ? (manifest.files as { filename?: unknown; sha256?: unknown; byte_length?: unknown }[]) : [];
+  const byName = new Map(stored.map((entry) => [entry.filename, entry]));
+  for (const file of declared) {
+    const name = typeof file.filename === "string" ? file.filename : "";
+    const entry = byName.get(name);
+    if (entry === undefined) {
+      throw new Error(`Export batch ${exportBatchId}: the manifest declares ${name || "a file with no name"}, which is not stored.`);
+    }
+    if (entry.sha256 !== file.sha256 || entry.byte_length !== file.byte_length) {
+      throw new Error(`Export batch ${exportBatchId}: stored file ${name} does not match the hash and length its manifest declares.`);
+    }
+  }
+  const names = new Set(declared.map((file) => file.filename));
+  for (const entry of stored) {
+    if (entry.filename !== "export_manifest.json" && !names.has(entry.filename)) {
+      throw new Error(`Export batch ${exportBatchId}: stored file ${entry.filename} is not declared in its manifest.`);
+    }
+  }
+}
+
 export const getExportBundle = action({
   args: { exportBatchId: v.string() },
   returns: v.object({
@@ -2145,6 +2235,11 @@ export const getExportBundle = action({
           `Export batch ${args.exportBatchId}: export_manifest.json manifest_hash does not reproduce (stored ${String(storedHash)}, recomputed ${reproduced}).`,
         );
       }
+
+      // the stored members are exactly the files the manifest declares,
+      // each with its declared hash and length: a missing or undeclared
+      // member is refused rather than certified
+      assertStoredMembersMatchManifest(args.exportBatchId, manifestRecord, batch.frozen_files);
 
       // a stored bundle is served as stored: a file its manifest does not
       // declare (the v2 place files of a v1 batch) is left out rather than

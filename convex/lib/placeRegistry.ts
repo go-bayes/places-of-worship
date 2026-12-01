@@ -400,6 +400,13 @@ export async function applyPlacePlan(
       replaced_by: replacedBy,
       retired_by_acceptance_id: place.retired_by_acceptance_id ?? acceptanceId,
     });
+    // each replacement records what it replaces, whatever decision retired it
+    for (const replacementId of replacements) {
+      const replacement = await placeBySiteId(ctx, replacementId);
+      if (replacement === null) continue;
+      const replaces = [...new Set([...(replacement.replaces ?? []), retiredId])].sort();
+      if (replaces.length !== (replacement.replaces ?? []).length) await ctx.db.patch(replacement._id, { replaces });
+    }
   };
   if (plan.retire_self_into.length > 0) await retire(placeId, plan.retire_self_into);
   for (const sourceId of plan.retire_into_self) await retire(sourceId, [placeId]);

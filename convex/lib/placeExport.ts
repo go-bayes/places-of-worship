@@ -24,7 +24,7 @@ import { legalStandingForYear } from "./historicalClaims";
 // a task's place in the registry, as the exporter read it: the place, its
 // refs, and the map ref the task itself carries
 export type TaskPlace = {
-  place: Pick<Doc<"places">, "site_id" | "status" | "replaced_by" | "minted_from_task_id" | "created_at">;
+  place: Pick<Doc<"places">, "site_id" | "status" | "replaced_by" | "minted_from_task_id" | "created_at"> & { replaces?: string[] };
   refs: Pick<Doc<"place_refs">, "ref" | "ref_kind">[];
 };
 
@@ -101,6 +101,11 @@ export function wideV2Columns(input: TaskExportInput, targetYears: readonly numb
   return out;
 }
 
+// an openstreetmap object ref, in either spelling: osm:node/1, or n1, w1, r1
+function isOsmRef(ref: string): boolean {
+  return /^osm:(node|way|relation)\/[1-9][0-9]*$/.test(ref) || /^[nwr][1-9][0-9]*$/.test(ref);
+}
+
 // which task's row stands for each active place in the bundle: a decision
 // other than duplicate first, then the latest acceptance, then the task id.
 // the other tasks of the place stay in the history files
@@ -160,7 +165,11 @@ export type PlaceFiles = {
 export function buildPlaceFiles(
   inputs: readonly TaskExportInput[],
   targetYears: readonly number[],
+  // places outside the bundle whose own evidence is cleared, so a public
+  // row may name them; any other place outside the bundle is never named
+  options: { externalClearSites?: ReadonlySet<string> } = {},
 ): PlaceFiles {
+  const externalClear = options.externalClearSites ?? new Set<string>();
   const rowTasks = rowTaskBySite(inputs);
   const sorted = [...inputs].sort((a, b) => (a.task.task_id < b.task.task_id ? -1 : 1));
   const privateIds = new Set(sorted.filter((input) => taskIsPrivate(input)).map((input) => input.task.task_id));
@@ -197,6 +206,9 @@ export function buildPlaceFiles(
     listedSites.add(siteId);
   }
   const withheldSites = new Set([...seenSites].filter((siteId) => !listedSites.has(siteId)));
+  // a place a public row may name: a listed place of this bundle, or a
+  // place outside it whose evidence is cleared
+  const nameable = (siteId: string) => listedSites.has(siteId) || (!seenSites.has(siteId) && externalClear.has(siteId));
   const registryRow = (place: TaskPlace["place"], refs: TaskPlace["refs"], known: PlaceRegistryRow | undefined): PlaceRegistryRow => {
     const publicRefs = publicRefsBySite.get(place.site_id) ?? new Set<string>();
     const mergedRefs = new Map((known?.refs ?? []).map((ref) => [ref.ref_kind + " " + ref.ref, ref]));
@@ -207,7 +219,7 @@ export function buildPlaceFiles(
     return {
       site_id: place.site_id,
       status: place.status,
-      replaced_by: place.replaced_by.filter((id) => !withheldSites.has(id)).sort(),
+      replaced_by: place.replaced_by.filter((id) => nameable(id)).sort(),
       refs: [...mergedRefs.values()].sort((a, b) => (a.ref_kind + a.ref < b.ref_kind + b.ref ? -1 : 1)),
       // the minting task is named only when it is a clear task of this
       // bundle
@@ -235,6 +247,7 @@ export function buildPlaceFiles(
     for (const source of input.retired_sources ?? []) {
       const sourceId = source.place.site_id;
       if (source.place.status !== "retired" || withheldSites.has(sourceId)) continue;
+      if (!seenSites.has(sourceId) && !externalClear.has(sourceId)) continue;
       registry.set(sourceId, registryRow(source.place, source.refs, registry.get(sourceId)));
     }
 
@@ -242,8 +255,13 @@ export function buildPlaceFiles(
       if (link.review_decision_id !== input.decision.review_decision_id) continue;
       // a link to a place left out for privacy, or one that names a private
       // task of this bundle, is left out with it
+      // the other end is a place a public row may name, or an
+      // openstreetmap object no registered place holds (public map data);
+      // any other ref (a task id or candidate id outside the bundle) is
+      // left out
       const toSiteId = input.to_site_ids[link.to_ref] ?? null;
-      if ((toSiteId !== null && withheldSites.has(toSiteId)) || privateIds.has(link.to_ref)) continue;
+      if (privateIds.has(link.to_ref)) continue;
+      if (toSiteId !== null ? !nameable(toSiteId) : !isOsmRef(link.to_ref)) continue;
       placeLinks.push({
         place_link_id: link.place_link_id,
         review_decision_id: link.review_decision_id,
@@ -345,7 +363,12 @@ export function poolPlaceYearStates(bundles: readonly PoolableBundle[]): PlaceYe
   bundles.forEach((bundle, index) => {
     for (const row of bundle.place_registry) {
       const known = latest.get(row.site_id);
-      if (known === undefined || bundle.frozen_at > known.frozenAt || (bundle.frozen_at === known.frozenAt && index > known.bundle)) {
+      // two bundles frozen at the same moment that both list a place leave
+      // no latest one: refused, so the counts never depend on input order
+      if (known !== undefined && known.bundle !== index && bundle.frozen_at === known.frozenAt) {
+        throw new Error(`Two bundles frozen at ${bundle.frozen_at} both list site_id ${row.site_id}; pool bundles with distinct frozen_at times.`);
+      }
+      if (known === undefined || bundle.frozen_at > known.frozenAt) {
         latest.set(row.site_id, { bundle: index, frozenAt: bundle.frozen_at, status: row.status });
       }
     }
