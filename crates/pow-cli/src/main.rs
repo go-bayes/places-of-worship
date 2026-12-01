@@ -1960,7 +1960,16 @@ fn build_worship_observation_event(
     if target_year_affects.is_empty() {
         bail!("target_year_affects would be empty");
     }
-    let matched_current_site_id = required_field(row, "matched_current_site_id")?;
+    // a pow-export-bundle.v2 wide row carries the place registry's site_id,
+    // the unit places are counted in: two places at one map point share a
+    // matched_current_site_id but not a site_id, and a candidate place has no
+    // map match at all. a row without one (v1, site observations) still
+    // needs its map match
+    let registry_site_id = optional_field(row, "site_id");
+    let matched_current_site_id = match registry_site_id {
+        Some(_) => optional_field(row, "matched_current_site_id"),
+        None => Some(required_field(row, "matched_current_site_id")?),
+    };
     if let Some(raw_denomination) = optional_field(row, "denomination_or_tradition_raw") {
         warnings.push(Diagnostic {
             record: Some(record_index),
@@ -2043,10 +2052,18 @@ fn build_worship_observation_event(
 
     let mut target = serde_json::Map::new();
     target.insert("target_type".to_owned(), Value::String("site".to_owned()));
-    target.insert(
-        "matched_current_site_id".to_owned(),
-        Value::String(matched_current_site_id.to_owned()),
-    );
+    if let Some(value) = registry_site_id {
+        target.insert(
+            "registry_site_id".to_owned(),
+            Value::String(value.to_owned()),
+        );
+    }
+    if let Some(value) = matched_current_site_id {
+        target.insert(
+            "matched_current_site_id".to_owned(),
+            Value::String(value.to_owned()),
+        );
+    }
     if let Some(value) = optional_field(row, "candidate_site_id") {
         target.insert(
             "candidate_site_id".to_owned(),
@@ -2779,6 +2796,23 @@ fn site_key_for_event(event: &Value) -> (String, Option<String>, Option<String>,
         .and_then(|t| t.get("matched_current_site_id"))
         .and_then(Value::as_str)
         .map(str::to_owned);
+    // the place registry's id groups a place's events: places that share a
+    // map point stay apart, and a candidate place is grouped by its place
+    let registry = target
+        .and_then(|t| t.get("registry_site_id"))
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    if let Some(value) = registry.as_ref() {
+        return (
+            format!("place:{value}"),
+            None,
+            matched,
+            target
+                .and_then(|t| t.get("candidate_site_id"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        );
+    }
     if let Some(value) = matched.as_ref() {
         return (
             format!("matched:{value}"),
@@ -5283,6 +5317,67 @@ mod tests {
             input_sha256: "a".repeat(64),
             staged_at: "2026-12-02T00:00:00Z".to_owned(),
         }
+    }
+
+    #[test]
+    fn v2_wide_rows_are_grouped_by_their_registry_site_id() {
+        let present = [("target_year_2023_status", "present")];
+        let mut chapel_a = wide_row(&present);
+        chapel_a.insert("site_id".to_owned(), json!("osm:node/1"));
+        chapel_a.insert("matched_current_site_id".to_owned(), json!("n1"));
+        let mut chapel_b = wide_row(&present);
+        chapel_b.insert(
+            "site_id".to_owned(),
+            json!("pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"),
+        );
+        chapel_b.insert("matched_current_site_id".to_owned(), json!("n1"));
+        let mut candidate = wide_row(&present);
+        candidate.remove("matched_current_site_id");
+        candidate.insert("site_id".to_owned(), json!("candidate:task_9"));
+        candidate.insert("candidate_site_id".to_owned(), json!("candidate:task_9"));
+        let mut events = Vec::new();
+        for (index, row) in [chapel_a, chapel_b, candidate].iter().enumerate() {
+            let mut warnings = Vec::new();
+            let event = propose_wide_evidence_event(
+                &test_batch(),
+                index + 1,
+                row,
+                "2026-12-02T00:00:00Z",
+                &mut warnings,
+            )
+            .expect("a v2 row proposes an event")
+            .expect("an assessed year");
+            events.push(event);
+        }
+        assert_eq!(events[0]["target"]["registry_site_id"], json!("osm:node/1"));
+        assert_eq!(events[2]["target"].get("matched_current_site_id"), None);
+        let keys: Vec<String> = events
+            .iter()
+            .map(|event| site_key_for_event(event).0)
+            .collect();
+        assert_eq!(
+            keys,
+            vec![
+                "place:osm:node/1".to_owned(),
+                "place:pow:aaaaaaaaaaaaaaaaaaaaaaaaaa".to_owned(),
+                "place:candidate:task_9".to_owned(),
+            ]
+        );
+        // a v1 row, with no site_id, is still keyed by its map match
+        let mut warnings = Vec::new();
+        let v1 = propose_wide_evidence_event(
+            &test_batch(),
+            4,
+            &wide_row(&present),
+            "2026-12-02T00:00:00Z",
+            &mut warnings,
+        )
+        .expect("a v1 row proposes an event")
+        .expect("an assessed year");
+        assert_eq!(site_key_for_event(&v1).0, "matched:n123");
+        let schema_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
+        validate_proposed_events(&events, &schema_dir)
+            .expect("v2 events validate against the change-event schema");
     }
 
     #[test]

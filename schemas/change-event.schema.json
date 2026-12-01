@@ -320,6 +320,11 @@
           "enum": ["site", "structure", "organisation", "proposal", "batch"]
         },
         "site_id": { "$ref": "#/$defs/Uuid" },
+        "registry_site_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The place registry's site_id (definition 0.1.7), carried from a pow-export-bundle.v2 wide row: the place-of-worship identifier and the unit places are counted in. Two places at one map point share a matched_current_site_id but not a registry_site_id."
+        },
         "matched_current_site_id": {
           "type": "string",
           "description": "Temporary reference to the current map/master candidate id while accepted site UUIDs are not yet available."

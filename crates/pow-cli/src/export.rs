@@ -650,6 +650,29 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
     // whether each task's authority draft is private (privacy_flag not
     // clear), for the v2 privacy check
     let mut task_private: BTreeMap<String, bool> = BTreeMap::new();
+    // the drafts with a current period or claim that is not clear: their
+    // task is private even when the draft itself is clear, as the exporter
+    // reads it (convex/lib/placeExport.ts, taskIsPrivate)
+    let mut uncleared_drafts: BTreeSet<String> = BTreeSet::new();
+    if is_v2 {
+        // parse failures in these files are reported by their own checks
+        let mut ignored = Vec::new();
+        for name in ["site_occupancies.jsonl", "historical_claims.jsonl"] {
+            for row in read_jsonl_objects(name, file_bytes.get(name), &mut ignored) {
+                let current = matches!(
+                    row.get("claim_status").and_then(Value::as_str),
+                    None | Some("submitted")
+                );
+                if current && row.get("privacy_flag").and_then(Value::as_str) != Some("clear") {
+                    if let Some(parent) =
+                        row.get("parent_evidence_draft_id").and_then(Value::as_str)
+                    {
+                        uncleared_drafts.insert(parent.to_owned());
+                    }
+                }
+            }
+        }
+    }
     for row in &acceptance_rows {
         if let Some(task_id) = row.get("task_id").and_then(Value::as_str) {
             acceptances_by_task.entry(task_id).or_default().push(row);
@@ -745,7 +768,8 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
             continue;
         };
         if let Some(draft_task) = draft.get("task_id").and_then(Value::as_str) {
-            let private = draft.get("privacy_flag").and_then(Value::as_str) != Some("clear");
+            let private = draft.get("privacy_flag").and_then(Value::as_str) != Some("clear")
+                || uncleared_drafts.contains(draft_id);
             task_private.insert(draft_task.to_owned(), private);
         }
         if draft.get("draft_status").and_then(Value::as_str) != Some("accepted_for_export") {
@@ -805,8 +829,10 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
 /// recovered from place identifiers, so place_registry.jsonl has one row
 /// per site_id, place_year_states.jsonl has exactly one row for each active
 /// site_id and each target year and none for a retired or unknown one, and
-/// site_evidence_wide.csv never holds two rows for one site_id. no row of a
-/// task whose authority draft is private enters a place file.
+/// site_evidence_wide.csv holds exactly one row for each active site_id and
+/// no row without a site_id. no row of a task whose evidence is private (its
+/// authority draft, or a current period or claim on it, is not clear)
+/// enters a place file, and no place file names such a task.
 fn verify_place_files(
     file_bytes: &BTreeMap<String, Vec<u8>>,
     listed: &BTreeSet<String>,
@@ -960,15 +986,53 @@ fn verify_place_files(
                 "a pow-export-bundle.v2 wide csv must carry a site_id column",
             ),
             Some(column) => {
+                let privacy_column = reader
+                    .headers()
+                    .ok()
+                    .and_then(|headers| headers.iter().position(|name| name == "privacy_flag"));
                 let mut seen = BTreeSet::new();
                 for record in reader.records().flatten() {
                     let site_id = record.get(column).unwrap_or_default();
-                    if !site_id.is_empty() && !seen.insert(site_id.to_owned()) {
+                    if site_id.is_empty() {
+                        push_error(
+                            errors,
+                            "counting",
+                            Some("site_evidence_wide.csv"),
+                            "a row carries no site_id",
+                        );
+                        continue;
+                    }
+                    if !seen.insert(site_id.to_owned()) {
                         push_error(
                             errors,
                             "counting",
                             Some("site_evidence_wide.csv"),
                             format!("site_id {site_id:?} has more than one row"),
+                        );
+                    }
+                    // a clear row stands for an active place of the registry;
+                    // a row that is not clear is refused by the privacy rule
+                    let clear = privacy_column
+                        .and_then(|index| record.get(index))
+                        .is_none_or(|flag| flag == "clear");
+                    if clear && !active.contains(site_id) {
+                        push_error(
+                            errors,
+                            "counting",
+                            Some("site_evidence_wide.csv"),
+                            format!(
+                                "site_id {site_id:?} has a clear row but is not an active place in place_registry.jsonl"
+                            ),
+                        );
+                    }
+                }
+                for site_id in &active {
+                    if !seen.contains(site_id) {
+                        push_error(
+                            errors,
+                            "counting",
+                            Some("site_evidence_wide.csv"),
+                            format!("active site_id {site_id:?} has no row"),
                         );
                     }
                 }
@@ -995,6 +1059,50 @@ fn verify_place_files(
                     ),
                 );
             }
+        }
+    }
+    // a registry row or a place link never names a private task: as a task
+    // ref, as the minting task, or as the other end of a link
+    let is_private = |task_id: &str| task_private.get(task_id) == Some(&true);
+    for row in &registry {
+        let site_id = row
+            .get("site_id")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let mut named: Vec<&str> = row
+            .get("refs")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|item| item.get("ref_kind").and_then(Value::as_str) == Some("task"))
+            .filter_map(|item| item.get("ref").and_then(Value::as_str))
+            .collect();
+        if let Some(minted) = row.get("minted_from_task_id").and_then(Value::as_str) {
+            named.push(minted);
+        }
+        for task_id in named.into_iter().filter(|task_id| is_private(task_id)) {
+            push_error(
+                errors,
+                "privacy",
+                Some("place_registry.jsonl"),
+                format!(
+                    "site_id {site_id:?} names task {task_id:?}, whose evidence is not cleared for publication"
+                ),
+            );
+        }
+    }
+    for row in &place_links {
+        if let Some(to_ref) = row.get("to_ref").and_then(Value::as_str)
+            && is_private(to_ref)
+        {
+            push_error(
+                errors,
+                "privacy",
+                Some("place_links.jsonl"),
+                format!(
+                    "a link names task {to_ref:?}, whose evidence is not cleared for publication"
+                ),
+            );
         }
     }
 }
@@ -1928,6 +2036,67 @@ mod tests {
         let report = verify_bundle(&dir).expect("verify");
         assert!(report.errors.iter().any(|error| error.check == "privacy"
             && error.file.as_deref() == Some("place_year_states.jsonl")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_task_with_a_restricted_period_on_a_clear_draft_is_private() {
+        let dir = resealed_v2_copy("v2-private-period", |dir| {
+            let path = dir.join("site_occupancies.jsonl");
+            let text = fs::read_to_string(&path).expect("read file");
+            assert!(text.contains("\"privacy_flag\":\"clear\""));
+            fs::write(
+                &path,
+                text.replace(
+                    "\"privacy_flag\":\"clear\"",
+                    "\"privacy_flag\":\"restricted\"",
+                ),
+            )
+            .expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "privacy"
+            && error.file.as_deref() == Some("place_year_states.jsonl")));
+        assert!(report.errors.iter().any(|error| error.check == "privacy"
+            && error.file.as_deref() == Some("place_registry.jsonl")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    // replaces the first data row's site_id cell in the wide csv
+    fn rewrite_wide_site_id(dir: &Path, site_id: &str) {
+        let path = dir.join("site_evidence_wide.csv");
+        let text = fs::read_to_string(&path).expect("read file");
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        let row = lines[1].clone();
+        let rest = row.split_once(',').expect("a site_id cell").1;
+        lines[1] = format!("{site_id},{rest}");
+        fs::write(&path, lines.join("\n") + "\n").expect("write file");
+    }
+
+    #[test]
+    fn a_v2_wide_row_without_a_site_id_is_detected() {
+        let dir = resealed_v2_copy("v2-wide-blank", |dir| rewrite_wide_site_id(dir, ""));
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.file.as_deref() == Some("site_evidence_wide.csv")
+            && error.message.contains("carries no site_id")));
+        // the active place then has no wide row
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.message.contains("has no row")
+            && error.file.as_deref() == Some("site_evidence_wide.csv")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_wide_row_for_a_place_the_registry_does_not_hold_is_detected() {
+        let dir = resealed_v2_copy("v2-wide-stray", |dir| {
+            rewrite_wide_site_id(dir, "osm:node/1")
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.message.contains("is not an active place")
+            && error.file.as_deref() == Some("site_evidence_wide.csv")));
         fs::remove_dir_all(&dir).ok();
     }
 
