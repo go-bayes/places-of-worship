@@ -10,6 +10,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { mapRefOf, refSpellings, registryRefsOf, type RegistryTask } from "./placeRefs";
 import type { PlaceRefKind, ResolvedPlace, ResolveOrMintPlaceFn } from "./portalContracts";
+import { DECISION_DEFAULTS } from "./definitionRules";
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 // a retired place's replacements are followed at most this many steps
@@ -245,6 +246,9 @@ export async function planPlace(
   decision: RegistryDecision | null,
   placeLinks: readonly RegistryPlaceLink[],
   mode: PlanMode = "auto",
+  // decision D10's default: a new place takes its task's map ref as its
+  // site_id when no place holds it; off, every new place gets a minted id
+  grandfatherMapRefs: boolean = DECISION_DEFAULTS.grandfather_map_refs_as_site_id,
 ): Promise<PlacePlan> {
   const refs = registryRefsOf(task);
   const basis = decision?.identity_decision;
@@ -298,7 +302,7 @@ export async function planPlace(
       siteId = reused;
     } else {
       const mapRef = mapRefOf(task);
-      let held = mapRef === null || (await placeNamedBySiteId(ctx, mapRef)) !== null;
+      let held = !grandfatherMapRefs || mapRef === null || (await placeNamedBySiteId(ctx, mapRef)) !== null;
       // a new place at a point another task carries does not take the
       // point's ref, which names the place that task is about
       if (!held && basis !== undefined && NEW_PLACE_BASES.includes(basis)) {

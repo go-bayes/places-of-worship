@@ -47,7 +47,7 @@ import { DEFINITION_STAMP } from "./lib/rulingRegister.generated.ts";
 import { OCCUPANCY_DERIVATION_VERSION } from "./lib/occupancies";
 import { targetYearsOrEmpty } from "./lib/countryYears";
 import { locationOutcomeColumns } from "./lib/locationOutcome";
-import { readGeneratedWideRow, wideEvidenceFields, wideEvidenceRowValues } from "./lib/wideEvidenceFields";
+import { exportedWideEvidenceFields, readGeneratedWideRow, wideEvidenceFields, wideEvidenceRowValues } from "./lib/wideEvidenceFields";
 import { exportBatchDoc, exportRunDoc, userDoc } from "./lib/validators";
 
 // frozen exports (docs/development/frozen-exports.md, D20 step two): freezing
@@ -187,6 +187,9 @@ function siteEvidenceWideCsv(
   // or divergent field list loses nothing and shifts nothing
   const targetYears = targetYearsOrEmpty(countryCode);
   const fields = wideEvidenceFields(targetYears);
+  // the columns written: the deprecated probability columns stay while
+  // DECISION_DEFAULTS.keep_probability_column holds (decision D6)
+  const headerFields = exportedWideEvidenceFields(targetYears);
   const rows: Record<string, unknown>[] = [];
   let fieldMismatchCount = 0;
 
@@ -234,14 +237,14 @@ function siteEvidenceWideCsv(
     return { csv: "", rowCount: 0, fieldCount: 0, fieldMismatchCount };
   }
 
-  const lines = [csvLine(fields)];
+  const lines = [csvLine(headerFields)];
   for (const row of rows) {
-    lines.push(csvLine(wideEvidenceRowValues(row, fields)));
+    lines.push(csvLine(wideEvidenceRowValues(row, headerFields)));
   }
   return {
     csv: `${lines.join("\n")}\n`,
     rowCount: rows.length,
-    fieldCount: fields.length,
+    fieldCount: headerFields.length,
     fieldMismatchCount,
   };
 }
@@ -856,7 +859,7 @@ function manifestIdBytes(ids: readonly string[]): number {
 // the csv header line the batch's site_evidence_wide.csv carries once,
 // whatever the number of rows
 function wideCsvHeaderBytes(countryCode: string): number {
-  return utf8Length(`${csvLine(wideEvidenceFields(targetYearsOrEmpty(countryCode)))}\n`);
+  return utf8Length(`${csvLine(exportedWideEvidenceFields(targetYearsOrEmpty(countryCode)))}\n`);
 }
 
 // the bytes one id adds to the batch row's lists: the id and its quotes and

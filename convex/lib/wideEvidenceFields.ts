@@ -9,6 +9,7 @@
 // (docs/templates/ra-historical-site-evidence/site_evidence_wide.csv) and
 // this list are held equal by wideEvidenceFields.node-test.mjs. change all
 // three in one commit.
+import { DECISION_DEFAULTS } from "./definitionRules.ts";
 
 // definition 0.1.7: site_id, the place registry's identifier and the unit
 // of every count, and map_ref, the osm or candidate ref the task was matched
@@ -87,6 +88,18 @@ export function wideEvidenceFields(targetYears: readonly number[]): string[] {
     ...targetYearFields(targetYears),
     ...WIDE_EVIDENCE_TRAILING_FIELDS,
   ];
+}
+
+// the columns the frozen wide csv carries: the full list, without the
+// deprecated target_year_<y>_probability columns once decision D6's default
+// (keep them for one release) is turned off. the rows the portal sends keep
+// the full list either way
+export function exportedWideEvidenceFields(
+  targetYears: readonly number[],
+  keepProbabilityColumn: boolean = DECISION_DEFAULTS.keep_probability_column,
+): string[] {
+  const fields = wideEvidenceFields(targetYears);
+  return keepProbabilityColumn ? fields : fields.filter((field) => !/^target_year_\d{4}_probability$/.test(field));
 }
 
 // the columns definition 0.1.7 added; the exporter fills them, so a row

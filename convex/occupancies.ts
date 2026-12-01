@@ -56,7 +56,7 @@ import {
   type OccupancySegment,
   type OccupancySegmentInput,
 } from "./lib/occupancies";
-import { currentDefinitionStamp, DECISION_DEFAULTS } from "./lib/definitionRules";
+import { currentDefinitionStamp, DECISION_DEFAULTS, v1WritesRefused } from "./lib/definitionRules";
 import type { ActiveBridge } from "./lib/portalContracts";
 import { intakeRateLimiter } from "./lib/rateLimits";
 import { assertRapidSubmissionId } from "./lib/rapidEntry";
@@ -1073,11 +1073,12 @@ export async function recordOccupancySet(
 // from the date in DECISION_DEFAULTS.refuse_v1_writes_from
 // (none yet) an ra's new periods must be occupancy_v2. the bulk import and
 // the seeds keep writing v1 until that cut-over is ruled
-export function assertV1WritesAccepted(segments: readonly OccupancySegmentInput[], now: number): void {
-  const from = DECISION_DEFAULTS.refuse_v1_writes_from;
-  if (from === null) return;
-  const today = new Date(now).toISOString().slice(0, 10);
-  if (today >= from && segments.some((s) => s.contract_version !== OCCUPANCY_CONTRACT_V2)) {
+export function assertV1WritesAccepted(
+  segments: readonly OccupancySegmentInput[],
+  now: number,
+  from: string | null = DECISION_DEFAULTS.refuse_v1_writes_from,
+): void {
+  if (v1WritesRefused(now, from) && segments.some((s) => s.contract_version !== OCCUPANCY_CONTRACT_V2)) {
     throw new Error("This portal version records periods in the old format, which is no longer accepted. Reload the portal and enter the periods again.");
   }
 }

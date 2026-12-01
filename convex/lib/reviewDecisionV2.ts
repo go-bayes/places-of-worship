@@ -9,6 +9,7 @@ import { MEDIUM_TEXT_MAX } from "./limits.ts";
 import { DEFINITION_STAMP, RULINGS } from "./rulingRegister.generated.ts";
 import type { DefinitionStamp, RulingEntry } from "./rulingRegister.generated.ts";
 import { sortedFindings } from "./identityFindings.ts";
+import { DECISION_DEFAULTS, v1WritesRefused } from "./definitionRules.ts";
 import type { CriteriaAssessment, IdentityFinding, PlaceLinkInput, PlaceLinkType, RejectionKind } from "./portalContracts.ts";
 
 export const MAX_RULINGS_CITED = 20;
@@ -21,6 +22,20 @@ export const UNCERTAIN_GROUPING_REFUSAL = "The contributor could not say whether
 
 // refuses acceptance while a link that an active period names has grouping
 // basis uncertain
+// decision D14's cut-over for review decisions: from the date in
+// DECISION_DEFAULTS.refuse_v1_writes_from a review_v1 acceptance is
+// refused (a rejection or a request for more evidence still records)
+export function assertV1AcceptanceAllowed(
+  isV2: boolean,
+  decisionStatus: string,
+  now: number,
+  from: string | null = DECISION_DEFAULTS.refuse_v1_writes_from,
+): void {
+  if (!isV2 && decisionStatus === "accepted_for_export" && v1WritesRefused(now, from)) {
+    throw new Error("This portal version records review decisions in the old format, which no longer accepts a place for export. Reload the portal and decide again.");
+  }
+}
+
 export function assertGroupingSettled(
   links: readonly { link_id: string; grouping_basis?: string }[],
   activeLinkIds: ReadonlySet<string>,

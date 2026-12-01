@@ -22,6 +22,7 @@ import {
   assertAcceptanceCriteria,
   assertCriteriaAssessment,
   assertGroupingSettled,
+  assertV1AcceptanceAllowed,
   assertRejection,
   assertRulingsCited,
   currentDefinitionStamp,
@@ -366,6 +367,7 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
     const v2 = args.decision.review_contract_version === "review_v2"
       ? await checkReviewV2(ctx, task, judgedDraft, args.decision)
       : undefined;
+    assertV1AcceptanceAllowed(v2 !== undefined, args.decision.decision_status, Date.now());
     const checkedLinks = v2 === undefined ? assertIdentityLinks(task, args.decision) : undefined;
     const linkedSiteIds = v2 !== undefined
       ? v2.linkedSiteIds

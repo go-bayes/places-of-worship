@@ -210,6 +210,20 @@ for (const order of [["task_2", "task_3"], ["task_3", "task_2"]]) {
   });
 }
 
+test("decision d10: a new place takes its map ref as its site_id by default; with the default off it gets a minted id", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_1", 910));
+  const task = w.row("tasks", "task_id", "task_1");
+  const kept = await planPlace(w.ctx, task, { review_decision_id: "d1", identity_decision: "same_site" }, []);
+  assert.deepEqual([kept.outcome, kept.site_id], ["grandfathered", "n910"]);
+  const minted = await planPlace(w.ctx, task, { review_decision_id: "d1", identity_decision: "same_site" }, [], "auto", false);
+  assert.deepEqual([minted.outcome, minted.site_id], ["minted", null]);
+  const resolved = await applyPlacePlan(w.ctx, task, minted, "acceptance-1", 1);
+  assert.match(resolved.site_id, MINTED_SITE_ID_PATTERN);
+  // the map ref is still one of the place's refs
+  assert.ok(refsOf(w, resolved.site_id).some((ref) => ref.endsWith(":n910")));
+});
+
 test("place registry: an id is never reused: a site_id already held is refused, and minting skips a held id", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 404));

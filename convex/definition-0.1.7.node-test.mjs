@@ -10,7 +10,7 @@ import test from "node:test";
 import { world, fakeStorage, actionCtx } from "./testing/exportWorld.node-test.mjs";
 
 const { submitEvidenceDraftWithOccupancies } = await import("./evidence.ts");
-const { recordBridge, listOccupancyLinks } = await import("./occupancies.ts");
+const { recordBridge, listOccupancyLinks, assertV1WritesAccepted } = await import("./occupancies.ts");
 const { recordReviewDecision, getReviewSnapshot, getRecordedReviewSnapshot, listIdentityPassagesForDraft } = await import("./reviews.ts");
 const { recordAcceptance } = await import("./acceptances.ts");
 const { createExportBatch, freezeExportBatch, getExportBundle, listRejectedCandidates } = await import("./exports.ts");
@@ -183,6 +183,16 @@ for (const [nine, five] of [["link:aaaaaaaaaaaaaaaa", "link:zzzzzzzzzzzzzzzz"], 
     assert.deepEqual(w.row("evidence_drafts", "evidence_draft_id", draftId).target_year_gap_years, { 2013: 5 });
   });
 }
+
+test("decision d14: new occupancy_v1 periods are refused only from the cut-over date", () => {
+  const v1 = [{ contract_version: "occupancy_v1" }];
+  const v2 = [{ contract_version: "occupancy_v2" }];
+  const on = Date.UTC(2027, 1, 1, 9);
+  assert.doesNotThrow(() => assertV1WritesAccepted(v1, on));
+  assert.doesNotThrow(() => assertV1WritesAccepted(v1, Date.UTC(2027, 0, 31, 9), "2027-02-01"));
+  assert.throws(() => assertV1WritesAccepted(v1, on, "2027-02-01"), /old format/);
+  assert.doesNotThrow(() => assertV1WritesAccepted(v2, on, "2027-02-01"));
+});
 
 test("a review snapshot of a draft with no community links or bridges keeps its earlier shape", async () => {
   const { sha256, canonicalJson } = await import("./lib/sha256.ts");
