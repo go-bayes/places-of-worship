@@ -17,6 +17,7 @@ import type {
 } from "./portalContracts";
 import type { UseLevel } from "./occupancies";
 import { wideTargetYearStatuses } from "./exportEligibility";
+import { MINTED_SITE_ID_PATTERN } from "./portalContracts";
 // the legal standing in a year is read with the dated-claim function the
 // review pane uses, so the export and the reviewer see the same standing
 import { legalStandingForYear } from "./historicalClaims";
@@ -26,6 +27,11 @@ import { legalStandingForYear } from "./historicalClaims";
 export type TaskPlace = {
   place: Pick<Doc<"places">, "site_id" | "status" | "replaced_by" | "minted_from_task_id" | "created_at"> & { replaces?: string[] };
   refs: Pick<Doc<"place_refs">, "ref" | "ref_kind">[];
+  // for a retired source read while following a lineage: whether a task
+  // registered under it was ever accepted with clear evidence, so its own
+  // site_id was public or could have been (siteIdPublicByForm settles the
+  // other ids without a read)
+  id_cleared?: boolean;
 };
 
 // one task's export inputs: its authority decision, acceptance and draft,
@@ -113,6 +119,14 @@ export function wideV2Columns(input: TaskExportInput, targetYears: readonly numb
 // an openstreetmap object ref, in either spelling: osm:node/1, or n1, w1, r1
 function isOsmRef(ref: string): boolean {
   return /^osm:(node|way|relation)\/[1-9][0-9]*$/.test(ref) || /^[nwr][1-9][0-9]*$/.test(ref);
+}
+
+// a site_id whose form makes it public whoever holds it: an openstreetmap
+// object (public map data), or a minted pow: id ("pow:" and 26 random base32
+// characters, which say nothing about any task). any other site_id was
+// taken from a task's candidate id or source record
+export function siteIdPublicByForm(siteId: string): boolean {
+  return isOsmRef(siteId) || MINTED_SITE_ID_PATTERN.test(siteId);
 }
 
 // which task's row stands for each active place in the bundle: a decision
@@ -218,13 +232,34 @@ export function buildPlaceFiles(
     seenSites.add(input.place.place.site_id);
     if (writesPlace(input)) listedSites.add(input.place.place.site_id);
   }
-  // the retired places listed beside a written place they were retired
-  // into (below): each is in the registry, so naming it as another retired
-  // place's successor discloses nothing more
+  // a retired place listed only for its retirement (beside a place of this
+  // bundle it was retired into) has its own site_id published only when
+  // that id is already public or cleared: an openstreetmap object or a
+  // minted pow: id, a place this bundle writes, a ref a clear task of this
+  // bundle carries, a cleared place outside the bundle, or the id of a place
+  // some task registered under it was once accepted with clear evidence.
+  // the candidate id or source record of a place no task ever cleared is
+  // never published, so its retirement is not listed (no bundle can have
+  // counted it)
+  const clearRefNames = new Set([...publicRefsBySite.values()].flatMap((keys) => [...keys].map((key) => key.slice(key.indexOf(" ") + 1))));
+  const retirementListed = (source: TaskPlace): boolean => {
+    const id = source.place.site_id;
+    return source.place.status === "retired" && (
+      siteIdPublicByForm(id)
+      || listedSites.has(id)
+      || clearRefNames.has(id)
+      || (!seenSites.has(id) && externalClear.has(id))
+      || source.id_cleared === true
+    );
+  };
+  // the retired places listed beside a place of this bundle they were
+  // retired into (below), whether that successor is written or withheld:
+  // each is in the registry, so naming it as another retired place's
+  // successor discloses nothing more
   const carriedRetired = new Set<string>();
   for (const input of sorted) {
-    if (!writesPlace(input)) continue;
-    for (const source of input.retired_sources ?? []) if (source.place.status === "retired") carriedRetired.add(source.place.site_id);
+    if (input.place === null) continue;
+    for (const source of input.retired_sources ?? []) if (retirementListed(source)) carriedRetired.add(source.place.site_id);
   }
   // a place a public row may name: a listed place of this bundle, or a
   // place outside it whose evidence is cleared
@@ -261,6 +296,25 @@ export function buildPlaceFiles(
     if (input.place.place.status === "active") sharing.set(siteId, [...(sharing.get(siteId) ?? []), input.task.task_id]);
   }
 
+  // a place retired into a place of this bundle is listed beside it when
+  // its own id may be published (retirementListed), so pooling drops it
+  // wherever an earlier bundle counted it. it is listed whether or not the
+  // successor is itself written: a restricted successor's identity stays
+  // withheld (it is not in the registry, and replaced_by leaves it out, so
+  // a source whose successors are all withheld is listed with replaced_by
+  // []), while the retirement of the public source is still carried. its
+  // site_id, its retired status and the nameable successors are not
+  // evidence; its refs and minting task follow the rules above, so a source
+  // whose evidence is not cleared is listed with no refs and no minting task
+  for (const input of sorted) {
+    if (input.place === null) continue;
+    for (const source of input.retired_sources ?? []) {
+      if (!retirementListed(source)) continue;
+      const sourceId = source.place.site_id;
+      registry.set(sourceId, registryRow(source.place, source.refs, registry.get(sourceId)));
+    }
+  }
+
   for (const input of sorted) {
     // a place whose row task is private is left out whole
     if (!writesPlace(input)) continue;
@@ -269,17 +323,6 @@ export function buildPlaceFiles(
     const rowTaskId = rowTasks.get(siteId);
 
     registry.set(siteId, registryRow(place, refs, registry.get(siteId)));
-    // a place retired into this one is listed beside it, whatever its own
-    // clearance, so pooling drops it wherever an earlier bundle counted it.
-    // its site_id, its retired status and the nameable successors are not
-    // evidence; its refs and minting task follow the rules above, so a
-    // source whose evidence is not cleared is listed with no refs and no
-    // minting task
-    for (const source of input.retired_sources ?? []) {
-      if (source.place.status !== "retired") continue;
-      const sourceId = source.place.site_id;
-      registry.set(sourceId, registryRow(source.place, source.refs, registry.get(sourceId)));
-    }
 
     for (const link of [...input.place_links].sort((a, b) => (a.place_link_id < b.place_link_id ? -1 : 1))) {
       if (link.review_decision_id !== input.decision.review_decision_id) continue;

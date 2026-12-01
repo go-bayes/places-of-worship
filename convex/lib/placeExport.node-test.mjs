@@ -126,3 +126,30 @@ test("a place retired into a written place is listed as retired even when only a
   assert.ok(!JSON.stringify(files.place_registry).includes("task_p"));
   assert.ok(!JSON.stringify(files.place_registry).includes("house-church-record-9"));
 });
+
+test("a retired source's own site_id is listed only when already public or once cleared, whether its successor is written or withheld", () => {
+  const retired = (siteId, extra = {}) => ({
+    place: { site_id: siteId, status: "retired", replaced_by: ["n1"], minted_from_task_id: "task_s", created_at: 1 },
+    refs: [],
+    ...extra,
+  });
+  const sources = [
+    retired("n9"),
+    retired("pow:abcdefghijklmnopqrstuvwxyz"),
+    retired("candidate:never_cleared"),
+    retired("candidate:once_cleared", { id_cleared: true }),
+    retired("house-church-record-9", { id_cleared: false }),
+  ];
+  for (const privacy of ["clear", "restricted"]) {
+    const files = buildPlaceFiles([{ ...input("task_a", { privacy }), retired_sources: sources }], YEARS);
+    assert.deepEqual(files.place_registry.filter((row) => row.status === "retired").map((row) => [row.site_id, row.replaced_by]), [
+      ["candidate:once_cleared", privacy === "clear" ? ["n1"] : []],
+      ["n9", privacy === "clear" ? ["n1"] : []],
+      ["pow:abcdefghijklmnopqrstuvwxyz", privacy === "clear" ? ["n1"] : []],
+    ], privacy);
+    const text = JSON.stringify(files);
+    assert.ok(!text.includes("never_cleared") && !text.includes("house-church-record-9"), privacy);
+    // a withheld successor is named nowhere
+    if (privacy === "restricted") assert.deepEqual(files.place_registry.filter((row) => row.status === "active"), []);
+  }
+});

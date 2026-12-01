@@ -5,7 +5,10 @@
 // or mints one. a task's own map ref with no place yet becomes the
 // site_id, so published ids stay stable; otherwise the id is "pow:" and 26
 // random base32 characters. nothing is deleted or reused: an accepted merge
-// or split retires a place and names the places that replace it.
+// or split retires a place and names the places that replace it. a lookup
+// that cannot be completed (a ref or replacement naming a place the
+// registry does not hold, or a cycle of replacements) refuses the
+// acceptance rather than minting.
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { mapRefOf, refSpellings, registryRefsOf, type RegistryTask } from "./placeRefs";
@@ -13,8 +16,6 @@ import type { PlaceRefKind, ResolvedPlace, ResolveOrMintPlaceFn } from "./portal
 import { DECISION_DEFAULTS } from "./definitionRules";
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
-// a retired place's replacements are followed at most this many steps
-const MAX_REPLACEMENT_STEPS = 16;
 const MINT_ATTEMPTS = 8;
 
 // a new site_id: "pow:" and 26 base32 characters (130 random bits)
@@ -65,33 +66,57 @@ export async function placesForRef(ctx: Reader, ref: string, kinds?: readonly Pl
   const places: Doc<"places">[] = [];
   for (const siteId of [...siteIds].sort()) {
     const place = await placeBySiteId(ctx, siteId);
-    if (place !== null) places.push(place);
+    // a ref naming a place the registry does not hold is an incomplete
+    // lookup: it is refused rather than read as naming nothing, so a place
+    // is never minted beside the one the ref names
+    if (place === null) throw new Error(`The ref ${ref} names the place ${siteId}, which is not in the place registry.`);
+    places.push(place);
   }
   return places;
 }
 
 // the active places a place stands for: itself when active, else the
-// active places its replacements lead to
+// active places its replacements lead to. the replacements are followed to
+// the end, however many steps, each place read once. a replacement missing
+// from the registry, a retired place naming no replacement, or a cycle of
+// replacements is refused, so a lookup that cannot be completed never reads
+// as naming no place (which would let an acceptance mint a second id for
+// the same place)
 export async function activePlacesFor(ctx: Reader, place: Doc<"places">): Promise<string[]> {
   const out = new Set<string>();
-  const seen = new Set<string>();
-  let frontier = [place];
-  for (let step = 0; step < MAX_REPLACEMENT_STEPS && frontier.length > 0; step += 1) {
-    const next: Doc<"places">[] = [];
-    for (const current of frontier) {
-      if (seen.has(current.site_id)) continue;
-      seen.add(current.site_id);
-      if (current.status === "active") {
-        out.add(current.site_id);
-        continue;
+  // depth-first: "open" while a place's replacements are being followed,
+  // "done" once all of them are; meeting an open place again is a cycle
+  const state = new Map<string, "open" | "done">();
+  const stack: { place: Doc<"places">; next: number }[] = [];
+  const enter = (current: Doc<"places">): void => {
+    state.set(current.site_id, "open");
+    stack.push({ place: current, next: 0 });
+  };
+  enter(place);
+  while (stack.length > 0) {
+    const top = stack[stack.length - 1];
+    const current = top.place;
+    if (current.status === "active") {
+      out.add(current.site_id);
+    } else if (current.replaced_by.length === 0) {
+      throw new Error(`The retired place ${current.site_id} names no place that replaces it; the registry cannot say which place it now stands for.`);
+    } else if (top.next < current.replaced_by.length) {
+      const id = current.replaced_by[top.next];
+      top.next += 1;
+      const seen = state.get(id);
+      if (seen === "open") throw new Error(`The replacements of ${place.site_id} form a cycle through ${id}; the registry cannot say which place it now stands for.`);
+      if (seen === "done") continue;
+      const replacement = await placeBySiteId(ctx, id);
+      if (replacement === null) {
+        throw new Error(`The place ${id}, which replaces ${current.site_id}, is not in the place registry; the registry cannot say which place ${place.site_id} now stands for.`);
       }
-      for (const id of current.replaced_by) {
-        const replacement = await placeBySiteId(ctx, id);
-        if (replacement !== null) next.push(replacement);
-      }
+      enter(replacement);
+      continue;
     }
-    frontier = next;
+    state.set(current.site_id, "done");
+    stack.pop();
   }
+  if (out.size === 0) throw new Error(`The replacements of ${place.site_id} lead to no active place.`);
   return [...out].sort();
 }
 

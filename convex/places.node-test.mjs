@@ -356,3 +356,55 @@ test("backfillRegistry: a reviewed collision may join the place its map ref alre
   assert.equal(w.rows.places.length, 1);
   assert.ok(refsOf(w, "n22").includes("task:task_d"));
 });
+
+// forward resolution (a same-site or duplicate decision naming a retired
+// place) follows replacements to the end, and an incomplete lookup is
+// refused rather than read as naming no place, so it never mints
+test("place registry: after more than sixteen successive splits, a same-site task on the original map ref joins the surviving place and mints nothing", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_0", 900));
+  await accept(w, "task_0", { identity_decision: "same_site" });
+  let previous = "n900";
+  for (let index = 1; index <= 20; index += 1) {
+    await w.addTask({ task_id: `task_${index}`, status: "in_progress", candidate_site_id: `candidate:task_${index}` });
+    await accept(w, `task_${index}`, { identity_decision: "split", linked_site_ids: [previous] });
+    previous = `candidate:task_${index}`;
+  }
+  const before = w.rows.places.length;
+  await w.addTask(osmTask("task_late", 900));
+  const result = await accept(w, "task_late", { identity_decision: "same_site" });
+  assert.equal(result.site_id, "candidate:task_20");
+  assert.equal(w.rows.places.length, before);
+  assert.deepEqual(w.rows.places.filter((row) => row.status === "active").map((row) => row.site_id), ["candidate:task_20"]);
+  // a duplicate naming the original place also resolves to the survivor
+  await w.addTask({ task_id: "task_dup", status: "in_progress", candidate_site_id: "candidate:task_dup" });
+  assert.equal((await accept(w, "task_dup", { identity_decision: "duplicate", linked_site_ids: ["n900"] })).site_id, "candidate:task_20");
+  assert.equal(w.rows.places.length, before);
+});
+
+test("place registry: a lineage with a missing replacement, a retired place naming none, or a cycle refuses the acceptance and mints nothing", async () => {
+  const cases = [
+    ["missing", [["n910", ["pow:missingmissingmissingmiss"]]], /is not in the place registry/],
+    ["empty", [["n910", []]], /names no place that replaces it/],
+    ["cycle", [["n910", ["pow:loopaloopaloopaloopaloopa"]], ["pow:loopaloopaloopaloopaloopa", ["n910"]]], /form a cycle/],
+  ];
+  for (const [label, rows, message] of cases) {
+    const w = await people();
+    for (const [siteId, replacedBy] of rows) {
+      await w.db.insert("places", { site_id: siteId, status: "retired", replaced_by: replacedBy, minted_from_task_id: "task_gone", minted_acceptance_id: "acceptance_gone", created_at: 1 });
+    }
+    await w.db.insert("place_refs", { site_id: "n910", ref: "n910", ref_kind: "osm", created_at: 1 });
+    const before = w.rows.places.length;
+    await w.addTask(osmTask("task_late", 910));
+    await assert.rejects(accept(w, "task_late", { identity_decision: "same_site" }), message, label);
+    assert.equal(w.rows.places.length, before, label);
+  }
+});
+
+test("place registry: a ref naming a place the registry does not hold is refused rather than read as naming none", async () => {
+  const w = await people();
+  await w.db.insert("place_refs", { site_id: "pow:ghostghostghostghostghostg", ref: "n920", ref_kind: "osm", created_at: 1 });
+  await w.addTask(osmTask("task_late", 920));
+  await assert.rejects(accept(w, "task_late", { identity_decision: "same_site" }), /which is not in the place registry/);
+  assert.equal(w.rows.places.length, 0);
+});

@@ -2179,8 +2179,12 @@ test("pooling: a lineage of more than 256 retired places is followed to its end,
   w.pi = await w.addUser("pi-subject", ["pi"]);
   await w.addTask(osmAt("task_tip", 700));
   await acceptTask(w, "task_tip", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
-  // chain[i] was replaced by chain[i + 1], and the last by n700
-  const chain = Array.from({ length: 300 }, (_, index) => `pow:chain${String(index).padStart(4, "0")}`);
+  // chain[i] was replaced by chain[i + 1], and the last by n700. each is a
+  // minted pow: id ("pow:" and 26 base32 characters), whose form makes it
+  // public, so its retirement is listed with no clearance read
+  const base32 = "abcdefghijklmnopqrstuvwxyz234567";
+  const minted = (index) => `pow:chain${base32[(index >> 5) & 31]}${base32[index & 31]}`.padEnd(30, "q");
+  const chain = Array.from({ length: 300 }, (_, index) => minted(index));
   for (const [index, siteId] of chain.entries()) {
     await w.db.insert("places", {
       site_id: siteId, status: "retired", replaced_by: [chain[index + 1] ?? "n700"], minted_from_task_id: `task_gone_${index}`,
@@ -2191,9 +2195,105 @@ test("pooling: a lineage of more than 256 retired places is followed to its end,
   w.row("places", "site_id", "n700").replaces = [chain.at(-1), chain[10]];
   const files = await frozenFiles(w, ["task_tip"]);
   assert.equal(files.registry.length, chain.length + 1);
-  assert.deepEqual(files.registry.filter((row) => row.status === "retired").map((row) => row.site_id), chain);
+  assert.deepEqual(files.registry.filter((row) => row.status === "retired").map((row) => row.site_id), [...chain].sort());
   assert.deepEqual(files.registry.find((row) => row.site_id === chain[10]).replaced_by, [chain[11]]);
 });
+
+const poolOf = async (list) => {
+  const { poolPlaceYearStates } = await import("./lib/placeExport.ts");
+  return poolPlaceYearStates(list.map((files) => ({ frozen_at: files.manifest.frozen_at, place_year_states: files.placeYears, place_registry: files.registry })));
+};
+const countedSites = (rows) => [...new Set(rows.map((row) => row.site_id))];
+
+test("pooling: a lineage of 257 splits accepted in the ordinary way freezes in one batch holding only its last successor, and retires every earlier place", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("chain0", 960));
+  await acceptTask(w, "chain0", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const root = await frozenFiles(w, ["chain0"]);
+  let previous = "n960";
+  let middle = null;
+  for (let index = 1; index <= 257; index += 1) {
+    const taskId = `chain${index}`;
+    await w.addTask({ task_id: taskId, status: "in_progress", candidate_site_id: `candidate:${taskId}` });
+    await acceptTask(w, taskId, { decision: { identity_decision: "split", linked_site_ids: [previous] }, draft: PRESENT_2018_2023 });
+    previous = `candidate:${taskId}`;
+    if (index === 100) middle = await frozenFiles(w, [taskId]);
+  }
+  const tip = await frozenFiles(w, ["chain257"]);
+  const batch = w.rows.export_batches.at(-1);
+  assert.ok(batch.estimated_index_ranges <= EXPORT_BATCH_READ_BUDGET.index_ranges, String(batch.estimated_index_ranges));
+  assert.equal(tip.registry.length, 258);
+  assert.deepEqual(tip.registry.filter((row) => row.status === "active").map((row) => row.site_id), ["candidate:chain257"]);
+  assert.equal(tip.registry.find((row) => row.site_id === "n960").replaced_by[0], "candidate:chain1");
+  assert.deepEqual(tip.registry.find((row) => row.site_id === "candidate:chain100").replaced_by, ["candidate:chain101"]);
+  for (const order of [[root, middle, tip], [tip, middle, root], [middle, tip, root]]) {
+    assert.deepEqual(countedSites(await poolOf(order)), ["candidate:chain257"]);
+  }
+});
+
+test("pooling: a restricted split successor frozen alone still retires its public source, and its own identity stays withheld", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_src", 801));
+  await acceptTask(w, "task_src", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const first = await frozenFiles(w, ["task_src"]);
+  assert.deepEqual(countedSites(first.placeYears), ["n801"]);
+  await w.addTask({ task_id: "task_hidden_succ", status: "in_progress", candidate_site_id: "candidate:task_hidden_succ" });
+  await acceptTask(w, "task_hidden_succ", { decision: { identity_decision: "split", linked_site_ids: ["n801"] }, draft: { ...PRESENT_2018_2023, privacy_flag: "restricted" } });
+  const later = await frozenFiles(w, ["task_hidden_succ"]);
+  // the source's retirement is carried; replaced_by is empty because its
+  // only successor is withheld
+  assert.deepEqual(later.registry.map((row) => [row.site_id, row.status, row.replaced_by, row.refs, row.minted_from_task_id]), [["n801", "retired", [], [], null]]);
+  assert.deepEqual(later.placeYears, []);
+  assert.ok(!JSON.stringify([later.registry, later.placeLinks, later.placeYears, later.useLinks]).includes("task_hidden_succ"));
+  for (const order of [[first, later], [later, first]]) assert.deepEqual(countedSites(await poolOf(order)), []);
+});
+
+test("pooling: a candidate source once cleared is still retired beside a restricted successor after its own task is reopened", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask({ task_id: "task_cs", status: "in_progress", candidate_site_id: "candidate:task_cs" });
+  await acceptTask(w, "task_cs", { decision: { identity_decision: "new_candidate" }, draft: PRESENT_2018_2023 });
+  const first = await frozenFiles(w, ["task_cs"]);
+  assert.deepEqual(countedSites(first.placeYears), ["candidate:task_cs"]);
+  await w.addTask({ task_id: "task_rs", status: "in_progress", candidate_site_id: "candidate:task_rs" });
+  await acceptTask(w, "task_rs", { decision: { identity_decision: "split", linked_site_ids: ["candidate:task_cs"] }, draft: { ...PRESENT_2018_2023, privacy_flag: "restricted" } });
+  await reopenTask._handler(w.as(w.reviewer), { taskId: "task_cs", reason: "Reopening to check the source record." });
+  const later = await frozenFiles(w, ["task_rs"]);
+  assert.deepEqual(later.registry.map((row) => [row.site_id, row.status, row.replaced_by, row.refs, row.minted_from_task_id]), [["candidate:task_cs", "retired", [], [], null]]);
+  assert.ok(!JSON.stringify([later.registry, later.placeLinks, later.placeYears]).includes("task_rs"));
+  for (const order of [[first, later], [later, first]]) assert.deepEqual(countedSites(await poolOf(order)), []);
+});
+
+test("privacy: the candidate id of a source no task ever cleared is never published beside its clear successor", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  // a public root, split into a restricted candidate, split in turn into a
+  // clear candidate
+  await w.addTask(osmAt("task_root", 802));
+  await acceptTask(w, "task_root", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const rootFiles = await frozenFiles(w, ["task_root"]);
+  await w.addTask({ task_id: "hidden_source", status: "in_progress", candidate_site_id: "candidate:hidden_source" });
+  await acceptTask(w, "hidden_source", { decision: { identity_decision: "split", linked_site_ids: ["n802"] }, draft: { ...PRESENT_2018_2023, privacy_flag: "restricted" } });
+  const hiddenFiles = await frozenFiles(w, ["hidden_source"]);
+  assert.deepEqual(hiddenFiles.registry.map((row) => [row.site_id, row.status, row.replaced_by]), [["n802", "retired", []]]);
+  await w.addTask({ task_id: "task_open", status: "in_progress", candidate_site_id: "candidate:task_open" });
+  await acceptTask(w, "task_open", { decision: { identity_decision: "split", linked_site_ids: ["candidate:hidden_source"] }, draft: PRESENT_2018_2023 });
+  const openFiles = await frozenFiles(w, ["task_open"]);
+  // the restricted middle is withheld, so the root's successor is too
+  assert.deepEqual(openFiles.registry.map((row) => [row.site_id, row.status, row.replaced_by]), [
+    ["candidate:task_open", "active", []],
+    ["n802", "retired", []],
+  ]);
+  for (const files of [hiddenFiles, openFiles]) {
+    assert.ok(!JSON.stringify([files.registry, files.placeLinks, files.placeYears, files.useLinks]).includes("hidden_source"));
+  }
+  for (const order of [[rootFiles, hiddenFiles, openFiles], [openFiles, hiddenFiles, rootFiles]]) {
+    assert.deepEqual(countedSites(await poolOf(order)), ["candidate:task_open"]);
+  }
+});
+
 
 test("privacy: a link naming a restricted task outside the bundle exports the cleared place it resolves to, never that task's refs", async () => {
   const w = await scene();

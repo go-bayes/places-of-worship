@@ -32,6 +32,7 @@ import { assertDecisionSnapshotConsistent } from "./reviews";
 import { authorityDraftIdsByTask, exportAuthorityDecision, wideRowFromRecord, wideTargetYearStatuses } from "./lib/exportEligibility";
 import {
   buildPlaceFiles,
+  siteIdPublicByForm,
   taskIsPrivate,
   REJECTED_CANDIDATE_KINDS,
   rejectedCandidateRow,
@@ -489,15 +490,25 @@ async function collectBundleRows(
   const occupancyLinks: Doc<"occupancy_links">[] = [];
   const toSiteIds: Record<string, string | null> = {};
   const retiredSources = new Map<string, TaskPlace[]>();
-  // each place read while following retirements, with its refs, read once
-  // per bundle however many tasks' lineages reach it
+  // each place read while following retirements, read once per bundle
+  // however many tasks' lineages reach it. a retired source is listed only
+  // for its retirement, so its refs are not read (a registry row lists only
+  // refs a clear task of the bundle carries, which that task's own row
+  // supplies). whether its own site_id may be published is settled by its
+  // form where it can be (an openstreetmap object or a minted pow: id), and
+  // only otherwise by reading whether a task registered under it was ever
+  // cleared
   const lineagePlaces = new Map<string, TaskPlace | null>();
   const lineagePlace = async (siteId: string): Promise<TaskPlace | null> => {
     if (lineagePlaces.has(siteId)) return lineagePlaces.get(siteId) ?? null;
     const place = await placeBySiteId(ctx, siteId);
     const read: TaskPlace | null = place === null
       ? null
-      : { place, refs: await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", place.site_id)).collect() };
+      : {
+        place,
+        refs: [],
+        ...(place.status === "retired" && !siteIdPublicByForm(place.site_id) ? { id_cleared: await placeIdEverCleared(ctx, place) } : {}),
+      };
     lineagePlaces.set(siteId, read);
     return read;
   };
@@ -543,7 +554,8 @@ async function collectBundleRows(
       // lineage, however long: each step reads one place and its refs, a
       // place already listed is never read or queued again, and a lineage
       // too large for one transaction's reads fails the freeze rather than
-      // listing part of it
+      // listing part of it. a place the registry names as replaced but does
+      // not hold is refused for the same reason
       const visited = new Set<string>();
       const queue: [string, string][] = [];
       let head = 0;
@@ -570,7 +582,11 @@ async function collectBundleRows(
         const [sourceId, successorId] = queue[head];
         head += 1;
         if (visited.has(sourceId)) continue;
-        addSource(await lineagePlace(sourceId), successorId);
+        const source = await lineagePlace(sourceId);
+        if (source === null) {
+          throw new Error(`The place ${successorId} replaces ${sourceId}, which is not in the place registry; the bundle cannot record that place's retirement.`);
+        }
+        addSource(source, successorId);
       }
       sources.sort((a, b) => (a.place.site_id < b.place.site_id ? -1 : 1));
       if (sources.length > 0) retiredSources.set(task.task_id, sources);
@@ -588,10 +604,14 @@ async function collectBundleRows(
   const bundleSites = new Set([...taskPlaces.values()].filter((place): place is TaskPlace => place !== null).map((place) => place.place.site_id));
   const externalCandidates = new Set<string>();
   for (const place of taskPlaces.values()) for (const id of place?.place.replaced_by ?? []) externalCandidates.add(id);
+  // a retired source is listed for its retirement alone (its own id is
+  // settled above, without a clearance read), and a successor that is
+  // itself a listed source needs none either: only a successor outside the
+  // lineage (another place split from the same source, say) is read
+  const lineageIds = new Set([...retiredSources.values()].flatMap((sources) => sources.map((source) => source.place.site_id)));
   for (const sources of retiredSources.values()) {
     for (const source of sources) {
-      externalCandidates.add(source.place.site_id);
-      for (const id of source.place.replaced_by) externalCandidates.add(id);
+      for (const id of source.place.replaced_by) if (!lineageIds.has(id)) externalCandidates.add(id);
     }
   }
   for (const siteId of Object.values(toSiteIds)) if (siteId !== null) externalCandidates.add(siteId);
@@ -658,6 +678,58 @@ async function placeEvidenceCleared(ctx: any, siteId: string): Promise<boolean> 
     if (taskIsPrivate({ draft, occupancies: current(occupancies), claims: current(claims) })) return false;
   }
   return true;
+}
+
+// whether a retired place's own site_id may be published beside a
+// successor, when its form does not settle it (a candidate id or a source
+// record): some task registered under the place was accepted, at any time,
+// with an authority draft whose draft, periods and claims were all clear.
+// its id was then public, or could have been, so listing its retirement
+// discloses nothing new. the id of a place no task ever cleared is never
+// published. the minting task, whose map ref the id usually is, is read
+// first (four or five index ranges); the place's other tasks only when it
+// was never cleared
+async function placeIdEverCleared(ctx: any, place: Pick<Doc<"places">, "site_id" | "minted_from_task_id">): Promise<boolean> {
+  if (await taskEverCleared(ctx, place.minted_from_task_id)) return true;
+  const refs: Doc<"place_refs">[] = await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", place.site_id)).collect();
+  const taskIds = [...new Set(refs.filter((ref) => ref.ref_kind === "task" && ref.ref !== place.minted_from_task_id).map((ref) => ref.ref))].sort();
+  for (const taskId of taskIds) if (await taskEverCleared(ctx, taskId)) return true;
+  return false;
+}
+
+// whether a task was ever accepted with an authority draft whose draft,
+// current periods and current claims were all clear
+async function taskEverCleared(ctx: any, taskId: string): Promise<boolean> {
+  const acceptances: Doc<"task_acceptances">[] = await ctx.db.query("task_acceptances").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
+  const accepted = acceptances.filter((row) => row.outcome === "accepted");
+  const draftIds = new Set(accepted.map((row) => row.evidence_draft_id).filter((id): id is string => id !== undefined));
+  // an acceptance that does not record its draft, or a task accepted
+  // before acceptances were recorded, is read through its decisions
+  if (accepted.length === 0 || accepted.some((row) => row.evidence_draft_id === undefined)) {
+    const decisions: Doc<"review_decisions">[] = await ctx.db.query("review_decisions").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
+    if (accepted.length === 0) {
+      const legacy = exportAuthorityDecision(decisions, acceptances).authority?.evidence_draft_id;
+      if (legacy !== undefined) draftIds.add(legacy);
+    }
+    for (const row of accepted) {
+      if (row.evidence_draft_id !== undefined) continue;
+      const draftId = decisions.find((decision) => decision.review_decision_id === row.review_decision_id && decision.decision_status === "accepted_for_export")?.evidence_draft_id;
+      if (draftId !== undefined) draftIds.add(draftId);
+    }
+  }
+  if (draftIds.size === 0) return false;
+  const drafts: Doc<"evidence_drafts">[] = await ctx.db.query("evidence_drafts").withIndex("by_task_status", (q: any) => q.eq("task_id", taskId)).collect();
+  const clearDrafts = [...draftIds].sort()
+    .map((draftId) => drafts.find((row) => row.evidence_draft_id === draftId))
+    .filter((draft): draft is Doc<"evidence_drafts"> => draft !== undefined && draft.privacy_flag === "clear");
+  if (clearDrafts.length === 0) return false;
+  const occupancies: Doc<"site_occupancies">[] = await ctx.db.query("site_occupancies").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
+  const claims: Doc<"historical_claims">[] = await ctx.db.query("historical_claims").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
+  return clearDrafts.some((draft) => {
+    const current = <T extends { parent_evidence_draft_id: string; claim_status?: string }>(rows: T[]) =>
+      rows.filter((row) => row.parent_evidence_draft_id === draft.evidence_draft_id && (row.claim_status === undefined || row.claim_status === "submitted"));
+    return !taskIsPrivate({ draft, occupancies: current(occupancies), claims: current(claims) });
+  });
 }
 
 // builds the manifest object and every file's exact text, for a batch, at a
