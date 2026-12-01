@@ -1,0 +1,190 @@
+// definition 0.1.7 end to end, on the shared in-memory harness: periods
+// recorded by the ra form's route, a reviewer's bridge, a review_v2
+// decision, pi acceptance into the place registry and a frozen v2 bundle.
+// each step belongs to a different part of the change, so this file checks
+// that they meet: the bridged year reaches place_year_states with its basis
+// and gap, the definition stamp is on the decision, the confirmation and
+// the manifest, and a minted registry id can be linked by a reviewer
+import assert from "node:assert/strict";
+import test from "node:test";
+import { world, fakeStorage, actionCtx } from "./testing/exportWorld.node-test.mjs";
+
+const { submitEvidenceDraftWithOccupancies } = await import("./evidence.ts");
+const { recordBridge, listOccupancyLinks } = await import("./occupancies.ts");
+const { recordReviewDecision, getReviewSnapshot, listIdentityPassagesForDraft } = await import("./reviews.ts");
+const { recordAcceptance } = await import("./acceptances.ts");
+const { createExportBatch, freezeExportBatch, getExportBundle, listRejectedCandidates } = await import("./exports.ts");
+const { DEFINITION_STAMP } = await import("./lib/rulingRegister.generated.ts");
+const { MINTED_SITE_ID_PATTERN, countPlacesByYear } = await import("./lib/portalContracts.ts");
+
+const LINK = "link:mmmmmmmmmmmmmmmm";
+const submissionId = (n) => `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`;
+const met = { finding: "met" };
+const allMet = { c1: met, c2: met, c3: met };
+
+// one dated record of worship, as the form sends it
+const attestation = (index, date, source) => ({
+  contract_version: "occupancy_v2",
+  segment_index: index,
+  link_id: LINK,
+  card_kind: "attestation",
+  occurrence: "took_place",
+  established_basis: ["named_as_functioning"],
+  start_mode: "known",
+  start_date: date,
+  start_basis: "first_seen_only",
+  end_mode: "known",
+  end_date: date,
+  end_basis: "last_seen_only",
+  end_reason: "unknown",
+  location_relation: "same_as_task_point",
+  confidence: "moderate",
+  confidence_basis: "The record names the church as functioning in that year.",
+  source_basis: "named_public_source",
+  source_title: source,
+  source_reference: `https://example.org/${index}`,
+  source_account: "An invented record that names this church as functioning.",
+  privacy_flag: "clear",
+});
+
+async function scene() {
+  const w = world();
+  w.ra = await w.addUser("ra-subject", ["ra"]);
+  w.reviewer = await w.addUser("reviewer-subject", ["reviewer"]);
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  w.admin = await w.addUser("admin-subject", ["admin"]);
+  return w;
+}
+
+async function frozen(w, taskIds) {
+  const batch = await createExportBatch._handler(w.as(w.admin), { countryCode: "NZ", taskIds });
+  const storage = fakeStorage();
+  await freezeExportBatch._handler(actionCtx(w, storage), { exportBatchId: batch.export_batch_id });
+  const bundle = await getExportBundle._handler(actionCtx(w, storage), { exportBatchId: batch.export_batch_id });
+  const lines = (text) => text.split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  const csv = bundle.files.site_evidence_wide_csv.split("\n").filter(Boolean).map((line) => line.split(","));
+  return {
+    manifest: bundle.export_manifest,
+    placeYears: lines(bundle.files.place_year_states_jsonl),
+    registry: lines(bundle.files.place_registry_jsonl),
+    useLinks: lines(bundle.files.community_use_links_jsonl),
+    placeLinks: lines(bundle.files.place_links_jsonl),
+    wide: csv.slice(1).map((row) => Object.fromEntries(csv[0].map((name, i) => [name, row[i]]))),
+  };
+}
+
+test("two records of one community: recorded as v2, bridged by a reviewer, accepted and exported with the gap", async () => {
+  const w = await scene();
+  await w.addTask({ task_id: "task_1", matched_current_site_id: "n7001", osm_object_type: "node", matched_osm_id: "7001" });
+  const draftId = "task_1:draft";
+  await w.addDraft({ evidence_draft_id: draftId, task_id: "task_1", created_by: w.ra._id, source_date_or_capture_date: "2016-07" });
+
+  // the ra form's guided route: two cards, one community, different sources
+  await submitEvidenceDraftWithOccupancies._handler(w.as(w.ra), {
+    evidenceDraftId: draftId,
+    clientSubmissionId: submissionId(1),
+    segments: [attestation(0, "1888", "Founding record"), attestation(1, "2016", "Diocesan directory")],
+    links: [{ link_id: LINK, community_label: "St Mark's congregation" }],
+  });
+  const year = (y) => w.rows.derived_target_year_states.find((row) => row.parent_evidence_draft_id === draftId && row.target_year === y && row.review_state !== "superseded");
+  assert.deepEqual([year(2013).derived_status, year(2013).rule_id], ["unknown", "between_attestations"]);
+  assert.deepEqual(year(2013).bridgeable, { link_id: LINK, from_year: 1889, to_year: 2015, gap_years: 127 });
+  assert.equal(year(2018).derived_status, "unknown");
+  assert.equal(year(2013).communities_in_use, 0);
+  const links = await listOccupancyLinks._handler(w.as(w.ra), { parentDraftId: draftId });
+  assert.deepEqual(links.map((link) => [link.link_id, link.community_label]), [[LINK, "St Mark's congregation"]]);
+
+  // the reviewer bridges the gap: the year is in use, bridged and confirmed
+  await recordBridge._handler(w.as(w.reviewer), { parentDraftId: draftId, linkId: LINK, fromYear: 1889, toYear: 2015, note: "The parish ran without a break; the diocese lists it in each decade." });
+  assert.deepEqual([year(2013).derived_status, year(2013).review_state], ["present", "reviewer_confirmed"]);
+  assert.deepEqual(year(2013).confirmed_definition_stamp, { ...DEFINITION_STAMP });
+  assert.equal(year(2013).communities_in_use, 1);
+  assert.deepEqual(w.row("evidence_drafts", "evidence_draft_id", draftId).target_year_gap_years, { 2013: 127 });
+
+  // review_v2: the gap is a passage; the reviewer finds the parish continues
+  const passages = await listIdentityPassagesForDraft._handler(w.as(w.reviewer), { taskId: "task_1", evidenceDraftId: draftId });
+  assert.equal(passages.length, 1);
+  const snapshot = await getReviewSnapshot._handler(w.as(w.reviewer), { taskId: "task_1", evidenceDraftId: draftId });
+  await recordReviewDecision._handler(w.as(w.reviewer), {
+    taskId: "task_1",
+    snapshotHash: snapshot.snapshot_hash,
+    decision: {
+      evidence_draft_id: draftId,
+      review_contract_version: "review_v2",
+      decision_status: "accepted_for_export",
+      decision_note: "Both records checked against the diocesan series.",
+      identity_decision: "same_site",
+      criteria_assessment: allMet,
+      identity_findings: [{ passage_key: passages[0].passage_key, passage_date: passages[0].passage_date, relation: "continues", rejected_reading: "A new congregation founded the church again in 2016.", account_source: "Diocesan directory", competing: false }],
+    },
+  });
+  const decision = w.row("review_decisions", "task_id", "task_1");
+  assert.equal(decision.decision_hash_version, 2);
+  assert.deepEqual(decision.definition_stamp, { ...DEFINITION_STAMP });
+
+  // pi acceptance registers the place under its map ref
+  const accepted = await recordAcceptance._handler(w.as(w.pi), { taskId: "task_1", outcome: "accepted", note: "Ratifying the reviewer's decision." });
+  assert.equal(accepted.site_id, "n7001");
+
+  const files = await frozen(w, ["task_1"]);
+  const row2013 = files.placeYears.find((row) => row.target_year === 2013);
+  assert.equal(row2013.site_id, "n7001");
+  assert.equal(row2013.status, "present");
+  assert.equal(row2013.basis, "bridged");
+  assert.equal(row2013.gap_years, 127);
+  assert.equal(row2013.derivation_version, "occupancy_derivation_v4");
+  assert.deepEqual(row2013.definition_stamp, { ...DEFINITION_STAMP });
+  assert.equal(files.placeYears.length, 3);
+  assert.deepEqual([...countPlacesByYear(files.placeYears, "present").entries()], [[2013, 1]]);
+  assert.equal(files.wide[0].site_id, "n7001");
+  assert.equal(files.wide[0].target_year_2013_gap_years, "127");
+  assert.deepEqual(files.useLinks.map((row) => [row.site_id, row.link_id]), [["n7001", LINK]]);
+  assert.deepEqual(files.manifest.definition_stamp, { ...DEFINITION_STAMP });
+  assert.equal(files.manifest.derivation_version, "occupancy_derivation_v4");
+});
+
+test("two places at one map point: the second is minted, and a reviewer links it by its registry id", async () => {
+  const w = await scene();
+  const at = (taskId) => ({ task_id: taskId, status: "needs_review", matched_current_site_id: "n7100", osm_object_type: "node", matched_osm_id: "7100" });
+  for (const taskId of ["task_a", "task_b", "task_c"]) {
+    await w.addTask(at(taskId));
+    await w.addDraft({ evidence_draft_id: `${taskId}:draft`, task_id: taskId, created_by: w.ra._id, draft_status: "submitted", target_year_statuses: { 2013: "present", 2018: "present", 2023: "present" } });
+  }
+  const decide = async (taskId, decision) => {
+    const evidenceDraftId = `${taskId}:draft`;
+    const snapshot = await getReviewSnapshot._handler(w.as(w.reviewer), { taskId, evidenceDraftId });
+    await recordReviewDecision._handler(w.as(w.reviewer), {
+      taskId,
+      snapshotHash: snapshot.snapshot_hash,
+      decision: { evidence_draft_id: evidenceDraftId, review_contract_version: "review_v2", decision_status: "accepted_for_export", decision_note: "Checked the hospital's chapel records.", criteria_assessment: allMet, ...decision },
+    });
+    return await recordAcceptance._handler(w.as(w.pi), { taskId, outcome: "accepted", note: "Ratifying the reviewer's decision." });
+  };
+  const first = await decide("task_a", { identity_decision: "same_site" });
+  const second = await decide("task_b", { identity_decision: "new_candidate" });
+  assert.equal(first.site_id, "n7100");
+  assert.match(second.site_id, MINTED_SITE_ID_PATTERN);
+  // the map ref names two places, so a link must name one by its registry id
+  const third = await decide("task_c", { identity_decision: "merge", place_links: [{ link_type: "merged_into", other_place_ref: second.site_id }] });
+  const files = await frozen(w, ["task_a", "task_b", "task_c"]);
+  const retired = files.registry.find((row) => row.status === "retired");
+  assert.equal(retired?.site_id, third.site_id);
+  assert.deepEqual(retired?.replaced_by, [second.site_id]);
+  assert.deepEqual(files.placeLinks.map((row) => [row.link_type, row.to_site_id ?? row.to_ref]), [["merged_into", second.site_id]]);
+  // two active places at one point, each counted once
+  assert.equal(new Set(files.placeYears.map((row) => row.site_id)).size, 2);
+  assert.deepEqual([...countPlacesByYear(files.placeYears, "present").entries()], [[2013, 2], [2018, 2], [2023, 2]]);
+});
+
+test("a rejection by kind on review_v2 is listed for curators", async () => {
+  const w = await scene();
+  w.curator = await w.addUser("curator-subject", ["curator"]);
+  await w.addTask({ task_id: "task_r", status: "needs_review", candidate_site_id: "candidate:task_r" });
+  await w.addDraft({ evidence_draft_id: "task_r:draft", task_id: "task_r", created_by: w.ra._id, draft_status: "submitted" });
+  await recordReviewDecision._handler(w.as(w.reviewer), {
+    taskId: "task_r",
+    decision: { evidence_draft_id: "task_r:draft", review_contract_version: "review_v2", decision_status: "rejected", rejection_kind: "civic_observance", decision_note: "An Anzac service at the cenotaph, not a place of worship." },
+  });
+  const { page } = await listRejectedCandidates._handler(w.as(w.curator), { countryCode: "NZ", cursor: null });
+  assert.deepEqual(page.map((row) => [row.task_id, row.rejection_kind]), [["task_r", "civic_observance"]]);
+});

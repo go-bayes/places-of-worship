@@ -46,9 +46,12 @@ export async function placeBySiteId(ctx: Reader, siteId: string): Promise<Doc<"p
   return await ctx.db.query("places").withIndex("by_site_id", (q) => q.eq("site_id", siteId)).first();
 }
 
-// every place a ref names, under any of its spellings, sorted by site_id
+// every place a ref names, under any of its spellings, sorted by site_id. a
+// ref that is itself a registry site_id (a minted pow: id, which no task
+// carries) names that place, unless the lookup is limited to ref kinds
 export async function placesForRef(ctx: Reader, ref: string, kinds?: readonly PlaceRefKind[]): Promise<Doc<"places">[]> {
   const siteIds = new Set<string>();
+  if (kinds === undefined && (await placeBySiteId(ctx, ref)) !== null) siteIds.add(ref);
   for (const spelling of refSpellings(ref)) {
     const rows = await ctx.db.query("place_refs").withIndex("by_ref", (q) => q.eq("ref", spelling)).collect();
     for (const row of rows) {
