@@ -925,7 +925,7 @@
     }
 
     function sourceKey(s) {
-        const reference = s.sourceReference.toLowerCase();
+        const reference = normalisedReference(s.sourceReference);
         if (reference !== "") return `ref:${reference}`;
         return `title:${s.sourceTitle.toLowerCase()}`;
     }

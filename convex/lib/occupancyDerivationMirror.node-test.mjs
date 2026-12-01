@@ -104,6 +104,10 @@ const V2_FIXTURES = {
     v2({ cardKind: "attestation", startMode: "known", startDate: "1888", startBasis: "founding_stated", sourceTitle: "Founding record", sourceReference: "archive:founding-1888" }),
     v2({ cardKind: "attestation", startMode: "known", startDate: "2016", startBasis: "first_seen_only", sourceTitle: "Directory", sourceReference: "https://example.org/directory" }),
   ],
+  "one record cited with and without a trailing slash": [
+    v2({ cardKind: "attestation", startMode: "known", startDate: "2009", startBasis: "first_seen_only", sourceTitle: "Register", sourceReference: "https://example.org/register" }),
+    v2({ cardKind: "attestation", startMode: "known", startDate: "2019", startBasis: "first_seen_only", sourceTitle: "Register", sourceReference: "https://example.org/register/" }),
+  ],
   "a silent card and a reopening after a last sighting": [
     v2({ startMode: "known", startDate: "1900", startBasis: "first_seen_only", endMode: "known", endDate: "1950", endBasis: "last_seen_only", endReason: "unknown", useFrequency: "on_occasion_of_need" }),
     v2({ occurrence: "not_stated", startMode: "known", startDate: "1955", startBasis: "first_seen_only", endMode: "known", endDate: "1958", endBasis: "last_seen_only", endReason: "unknown" }),
@@ -239,6 +243,13 @@ test("segmentClass and temporalRelation read raw cards", () => {
   assert.equal(mirror.segmentClass({ contractVersion: "occupancy_v2", occurrence: "took_place" }), "OCC");
   assert.equal(mirror.segmentClass({ startMode: "known", startDate: "1950" }), "EST");
   assert.equal(mirror.temporalRelation({ startMode: "known", startDate: "1950", endMode: "still_active", stillActiveAsof: "2024" }, 1950), "START_YEAR");
+});
+
+test("one record cited twice, the second time with a trailing slash, leaves no bridgeable gap on either side", () => {
+  const cards = V2_FIXTURES["one record cited with and without a trailing slash"];
+  const year = mirror.derivePresence(cards, [2013])[0];
+  assert.equal(year.bridgeable, undefined);
+  assert.deepEqual(year.bridgeable_gaps ?? [], []);
 });
 
 test("mintLinkId makes link ids the server accepts", () => {

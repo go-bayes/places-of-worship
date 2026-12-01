@@ -7549,11 +7549,11 @@ class NzVerificationMap {
             taskId,
             context,
             submissionId: window.PowRapidEntry.secureSubmissionId(),
-            segments: applyLinkRows(mine.map(row => {
+            segments: restoreCardSources(applyLinkRows(mine.map(row => {
                 const segment = window.PowOccupancy.segmentFromRow(row);
                 segment.locationSummary = segment.location ? this.occupancyLocationSummary(segment.location) : "";
                 return segment;
-            }), await this.occupancyLinkRows(draft.evidence_draft_id, mine)),
+            }), await this.occupancyLinkRows(draft.evidence_draft_id, mine)), mine),
             provenance: window.PowOccupancy.provenanceFromRow(mine[0]),
         };
         this.renderOccupancyEntry(context, {
@@ -12854,7 +12854,7 @@ class NzVerificationMap {
         const prov = this.guidedPeriodsProvenance(periodsKey, this.rapidValuesForPeriods(values));
         if (prov.problem) return { problem: prov.problem };
         ensureLinkIds(state.segments);
-        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...prov.provenance, segmentIndex: index })));
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...prov.provenance, ...cardOwnSource(segment), segmentIndex: index })));
         const links = occupancyLinksOf(segments);
         const setError = window.PowOccupancy.validateSet(segments, referenceDate, this.occupancyTaskPoint(periodsKey), links)
             || definitionCardProblem(segments);

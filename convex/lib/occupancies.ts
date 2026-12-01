@@ -1104,7 +1104,9 @@ const STATUS_RANK: Record<LinkYearStatus, number> = { in_use: 3, uncertain: 2, n
 
 // the source a segment cites, for the different-sources test of a bridge
 function sourceKey(segment: OccupancySegment): string {
-  const reference = (segment.source_reference ?? "").trim().toLowerCase();
+  // compared as the second-source check compares references, so one record
+  // cited with and without a trailing slash is one source
+  const reference = normalisedReference(segment.source_reference);
   if (reference !== "") return `ref:${reference}`;
   return `title:${(segment.source_title ?? "").trim().toLowerCase()}`;
 }

@@ -106,5 +106,44 @@ assert.deepEqual([gaps[0].from_year, gaps[0].to_year], [1911, 1929]);
   assert.equal(back.segments[1].cardSourceReference, "https://example.org/directory-1930");
   assert.equal(back.segments[1].cardSourceTitle, "Church directory, 1930");
   assert.ok(reloaded.occupancyCardHtml(back.segments[1], 1, 2, back.segments).includes('value="https://example.org/directory-1930"'));
+
+  // the rapid route sends each card's own source too
+  const rapid = Object.create(window.NzVerificationMap.prototype);
+  rapid.guidedPeriodsByTaskId = new Map();
+  rapid.occupancyTaskPoint = () => ({ latitude: -43.29, longitude: 172.53 });
+  rapid.guidedPeriodsTouched = () => true;
+  rapid.readGuidedPeriods = () => {};
+  rapid.guidedChainTouched = () => false;
+  rapid.persistGuidedPeriods = () => {};
+  rapid.rapidValuesForPeriods = (values) => values;
+  const guidedProvenance = app.guidedPeriodsProvenance("task_bridge", evidence);
+  assert.ok(!guidedProvenance.problem);
+  rapid.guidedPeriodsProvenance = () => guidedProvenance;
+  const rapidState = rapid.guidedPeriodsState("rapid_bridge");
+  rapidState.segments = state.segments.map((segment) => ({ ...segment }));
+  Object.assign(rapidState.segments[0], { startBasis: "founding_stated", endBasis: "last_seen_only", endReason: "unknown" });
+  Object.assign(rapidState.segments[1], { startBasis: "first_seen_only", endBasis: "unknown" });
+  rapidState.provenance = { ...state.provenance };
+  const plan = rapid.rapidPeriodsPlan("rapid_bridge", { observedOn: "2026-09" });
+  assert.equal(plan.problem, undefined, plan.problem);
+  // the plan holds the cards as the form keeps them; the payload goes later
+  const twoSources = JSON.stringify(["https://example.org/parish-history", "https://example.org/directory-1930"]);
+  assert.equal(JSON.stringify(plan.segments.map((segment) => segment.sourceReference)), twoSources);
+  assert.equal(JSON.stringify(plan.segments.map((segment) => window.PowOccupancy.payload(segment).source_reference)), twoSources);
+
+  // reopening a recorded place's periods from its site card restores each
+  // card's own source, so saving again keeps the two sources apart
+  const reopened = Object.create(window.NzVerificationMap.prototype);
+  reopened.backendUser = { _id: "user_1" };
+  reopened.backend = { listTaskOccupancies: async () => rows };
+  reopened.latestDraftsByTaskId = new Map([["task_bridge", { evidence_draft_id: "draft_1" }]]);
+  reopened.taskCanAddOccupancy = () => true;
+  reopened.latestDraftForTask = () => ({ evidence_draft_id: "draft_1", source_date_or_capture_date: "2026-09" });
+  reopened.occupancyLinkRows = async () => [];
+  reopened.occupancyLocationSummary = () => "";
+  reopened.renderOccupancyEntry = () => {};
+  await reopened.openOccupancyFromRecord({ task_id: "task_bridge", name: "St Luke's" });
+  assert.equal(reopened.occupancyDraft.segments[0].cardSourceReference, undefined);
+  assert.equal(reopened.occupancyDraft.segments[1].cardSourceReference, "https://example.org/directory-1930");
   console.log("card source bridge: ok");
 })().catch(error => { console.error(error); process.exit(1); });
