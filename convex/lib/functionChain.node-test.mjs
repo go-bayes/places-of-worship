@@ -140,7 +140,8 @@ test("kohekohe fictional continuation derives present regular, then present inte
   assert.equal(derivePresence(monthly, [2018])[0].use_level, "regular");
   // an uncertain frequency is the only case that leaves the year uncertain
   const unsure = segments.map((s) => (s.segment_index === 1 ? { ...s, use_frequency: "uncertain" } : s));
-  assert.deepEqual(derivePresence(unsure, [2018]).map((r) => `${r.derived_status}:${r.rule_id}:${r.use_level}`), ["uncertain:intermittent_use:undefined"]);
+  // derivation v4 keeps the v3 status of a legacy uncertain frequency under its own rule
+  assert.deepEqual(derivePresence(unsure, [2018]).map((r) => `${r.derived_status}:${r.rule_id}:${r.use_level}`), ["uncertain:legacy_uncertain_frequency:undefined"]);
 });
 
 test("the chain must agree with the periods it closes and splits", () => {
@@ -189,4 +190,17 @@ test("chain date bounds and the inputs hash", () => {
   assert.equal(a, b, "trailing space does not change the derivation");
   const c = functionChainInputsHash({ ...KOHEKOHE, start: { ...KOHEKOHE.start, label: "Anglican" } });
   assert.notEqual(a, c);
+});
+
+test("occupancy_v2 (plan section 4.7): no new shared use beside two named links, and the v2 frequency list", () => {
+  const shared = { ...KOHEKOHE, changes: [{ change: "shared_use_began", label: "Methodist", date: known("1920") }] };
+  assert.doesNotThrow(() => assertFunctionChain(shared, REF));
+  assert.doesNotThrow(() => assertFunctionChain(shared, REF, undefined, { occupancyContract: "occupancy_v2", namedLinkCount: 1 }));
+  assert.throws(() => assertFunctionChain(shared, REF, undefined, { occupancyContract: "occupancy_v2", namedLinkCount: 2 }), /its own community here instead/);
+  const need = { ...KOHEKOHE, changes: [{ change: "use_became_intermittent", use_frequency: "on_occasion_of_need", date: known("1990") }] };
+  assert.throws(() => assertFunctionChain(need, REF), /annual, occasional, or uncertain/);
+  assert.doesNotThrow(() => assertFunctionChain(need, REF, undefined, { occupancyContract: "occupancy_v2" }));
+  const unsure = { ...KOHEKOHE, changes: [{ change: "use_became_intermittent", use_frequency: "uncertain", date: known("1990") }] };
+  assert.doesNotThrow(() => assertFunctionChain(unsure, REF));
+  assert.throws(() => assertFunctionChain(unsure, REF, undefined, { occupancyContract: "occupancy_v2" }), /on occasion of need, or not stated/);
 });
