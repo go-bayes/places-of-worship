@@ -2813,25 +2813,27 @@ fn site_key_for_event(event: &Value) -> SiteKey {
     let site_id = field("site_id");
     let matched = field("matched_current_site_id");
     let candidate = field("candidate_site_id");
-    // the place registry's id groups a place's events: places that share a
-    // map point stay apart, and a candidate place is grouped by its place
+    // the place registry's id groups a place's events whenever an event
+    // carries one, with or without a master site uuid: places that share a
+    // map point stay apart, a candidate place is grouped by its place, and
+    // one place is never counted under two keys. the master uuid is kept
     let registry = field("registry_site_id");
+    if let Some(value) = registry.as_ref() {
+        return (
+            format!("place:{value}"),
+            site_id,
+            matched,
+            candidate,
+            Some(value.clone()),
+        );
+    }
     if let Some(value) = site_id.as_ref() {
         return (
             format!("site:{value}"),
             Some(value.clone()),
             matched,
             candidate,
-            registry,
-        );
-    }
-    if let Some(value) = registry.as_ref() {
-        return (
-            format!("place:{value}"),
             None,
-            matched,
-            candidate,
-            Some(value.clone()),
         );
     }
     if let Some(value) = matched.as_ref() {
@@ -4639,8 +4641,21 @@ fn validate_csv_row(
 ) {
     let values: BTreeMap<&str, &str> = headers.iter().zip(row.iter()).collect();
 
+    // a row carrying a registry site_id comes from a frozen portal export:
+    // the bundle's acceptance rows are its review record and the portal
+    // names no source dataset, so those two working-sheet fields are not
+    // asked of it (its clearance is still checked in validate_review_flags)
+    let frozen_export_row = values
+        .get("site_id")
+        .is_some_and(|value| !value.trim().is_empty());
     if let Some(template) = template {
         for field in template.required_fields {
+            if frozen_export_row
+                && template.filename == "site_evidence_wide.csv"
+                && matches!(*field, "source_dataset_id" | "review_status")
+            {
+                continue;
+            }
             if values
                 .get(field)
                 .is_none_or(|value| value.trim().is_empty())
@@ -5543,6 +5558,124 @@ mod tests {
             .expect("the bridged year")["gap_years"]
             .clone();
         assert_eq!(gap, json!(12));
+    }
+
+    #[test]
+    fn one_registry_place_is_one_changeset_with_or_without_a_master_site_uuid() {
+        let event = |id: &str, target: Value| {
+            json!({
+                "event_id": id,
+                "event_type": "site_evidence_recorded",
+                "recorded_at": "2026-12-02T00:00:00Z",
+                "target": target,
+                "payload": {}
+            })
+        };
+        let proposed: Vec<ProposedEvent> = [
+            event(
+                "e1",
+                json!({"site_id": "uuid-1", "registry_site_id": "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"}),
+            ),
+            event(
+                "e2",
+                json!({"registry_site_id": "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"}),
+            ),
+            event("e3", json!({"site_id": "uuid-2"})),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, event)| ProposedEvent {
+            record_index: index + 1,
+            event,
+        })
+        .collect();
+        let changesets = serde_json::to_value(build_site_changesets(&proposed)).expect("json");
+        let rows: Vec<(Value, Value, Value, Value)> = changesets
+            .as_array()
+            .expect("changesets")
+            .iter()
+            .map(|changeset| {
+                (
+                    changeset["site_key"].clone(),
+                    changeset["registry_site_id"].clone(),
+                    changeset["site_id"].clone(),
+                    changeset["event_count"].clone(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                (
+                    json!("place:pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"),
+                    json!("pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"),
+                    json!("uuid-1"),
+                    json!(2)
+                ),
+                (json!("site:uuid-2"), Value::Null, json!("uuid-2"), json!(1)),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_shipped_frozen_v2_wide_csv_validates_and_stages() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let input = repo_root.join("schemas/fixtures/pow-export-bundle.v2/site_evidence_wide.csv");
+        let template_dir = repo_root.join("docs/templates/ra-historical-site-evidence");
+        let summary = validate_csv(&input, &template_dir).expect("validate");
+        assert_eq!(summary.records_checked, 1);
+        assert!(summary.errors.is_empty(), "{:#?}", summary.errors);
+        let db = std::env::temp_dir().join(format!(
+            "pow-stage-frozen-{}.sqlite",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        let outcome = stage(StageArgs {
+            input,
+            db: db.clone(),
+            schema_dir: repo_root.join("schemas"),
+            template_dir,
+            format: InputFormat::Auto,
+            report: ReportFormat::Text,
+        })
+        .expect("stage");
+        let _ = fs::remove_file(&db);
+        match outcome {
+            StageOutcome::Staged(summary) => assert_eq!(summary.records_stored, 1),
+            StageOutcome::Rejected(summary) => panic!("refused: {:#?}", summary.errors),
+        }
+        // a working-sheet row without a site_id still needs both fields
+        let headers: Vec<String> = csv::Reader::from_path(
+            repo_root.join("docs/templates/ra-historical-site-evidence/site_evidence_wide.csv"),
+        )
+        .expect("open template")
+        .headers()
+        .expect("headers")
+        .iter()
+        .map(str::to_owned)
+        .collect();
+        let working = validate_wide(
+            "working",
+            &headers,
+            &[
+                ("evidence_row_id", "row-1"),
+                ("country_code", "NZ"),
+                ("source_type", "denominational_directory"),
+                ("privacy_flag", "clear"),
+                ("licence_flag", "clear"),
+            ],
+        );
+        let missing: Vec<&str> = working
+            .errors
+            .iter()
+            .filter_map(|issue| issue.field.as_deref())
+            .collect();
+        assert!(
+            missing.contains(&"source_dataset_id") && missing.contains(&"review_status"),
+            "{missing:?}"
+        );
     }
 
     #[test]
