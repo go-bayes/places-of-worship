@@ -351,16 +351,17 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
     // tab on the old portal keeps working
     assertNoV2FieldsOnV1(args.decision);
     // an unsettled grouping waits for the reviewer, under either contract
+    // the submitted periods are read first and only their links are
+    // checked, so links a resubmission left behind never crowd out a current
+    // one
     if (args.decision.decision_status === "accepted_for_export" && judgedDraft !== null) {
       const draftId = judgedDraft.evidence_draft_id;
-      const links = await ctx.db.query("occupancy_links").withIndex("by_parent", (q) => q.eq("parent_draft_id", draftId)).take(41);
-      if (links.some((link) => link.grouping_basis === "uncertain")) {
-        const segments = await ctx.db
-          .query("site_occupancies")
-          .withIndex("by_parent_status_and_segment", (q) => q.eq("parent_evidence_draft_id", draftId).eq("claim_status", "submitted"))
-          .take(41);
-        assertGroupingSettled(links, new Set(segments.map((segment) => segment.link_id).filter((id): id is string => typeof id === "string")));
-      }
+      const segments = await ctx.db
+        .query("site_occupancies")
+        .withIndex("by_parent_status_and_segment", (q) => q.eq("parent_evidence_draft_id", draftId).eq("claim_status", "submitted"))
+        .take(41);
+      const links = await currentLinkRows(ctx, draftId, segments);
+      assertGroupingSettled(links, new Set(links.map((link) => link.link_id)));
     }
     const v2 = args.decision.review_contract_version === "review_v2"
       ? await checkReviewV2(ctx, task, judgedDraft, args.decision)
@@ -552,6 +553,26 @@ function taskPlaceRef(task: Doc<"tasks">): string {
   return task.matched_current_site_id?.trim() || task.candidate_site_id?.trim() || task.task_id;
 }
 
+// the link rows of the links the given periods name, one indexed read per
+// distinct link id (a period set has at most 20 periods), so a draft's
+// older, unused links never hide a current one
+async function currentLinkRows(
+  ctx: MutationCtx | QueryCtx,
+  draftId: string,
+  segments: readonly { link_id?: string }[],
+): Promise<Doc<"occupancy_links">[]> {
+  const ids = [...new Set(segments.map((segment) => segment.link_id).filter((id): id is string => typeof id === "string" && id !== ""))].sort();
+  const rows: Doc<"occupancy_links">[] = [];
+  for (const linkId of ids) {
+    const row = await ctx.db
+      .query("occupancy_links")
+      .withIndex("by_parent_link", (q) => q.eq("parent_draft_id", draftId).eq("link_id", linkId))
+      .first();
+    if (row !== null) rows.push(row);
+  }
+  return rows;
+}
+
 // the submitted periods, community-use links and function chain of the
 // draft under review: what the identity passages are read from
 async function passageInputs(ctx: MutationCtx | QueryCtx, draft: Doc<"evidence_drafts"> | null) {
@@ -564,10 +585,7 @@ async function passageInputs(ctx: MutationCtx | QueryCtx, draft: Doc<"evidence_d
   if (segments.length > 20) {
     throw new Error("This evidence record has more than 20 active periods. Ask JB to repair the duplicate active set before deciding.");
   }
-  const links = await ctx.db
-    .query("occupancy_links")
-    .withIndex("by_parent", (q) => q.eq("parent_draft_id", draftId))
-    .take(21);
+  const links = await currentLinkRows(ctx, draftId, segments);
   return { segments: segments as PassageSegmentRow[], links, chain: draft.function_chain };
 }
 

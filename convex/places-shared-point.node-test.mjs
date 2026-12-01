@@ -170,6 +170,26 @@ test("grouping not settled: acceptance waits while a community's one-body questi
   assert.equal(w.rows.places.length, 0);
 });
 
+test("grouping not settled: a current uncertain link is found after many older links a resubmission left on the draft", async () => {
+  const w = await scene();
+  const A = L("a"), B = L("b");
+  const draftId = await record(w, "task_rooms", [card(A, { ...from("1990", "first_seen_only"), ...still() }), card(B, { ...from("2005", "arrival_stated"), ...still() })],
+    [{ link_id: A, community_label: "Ground-floor chapel" }, { link_id: B, community_label: "Upstairs hall", grouping_basis: "uncertain" }], osm("task_rooms", 4710));
+  // 41 settled links from earlier submissions that no current period names,
+  // held ahead of the current links in the draft's index
+  for (let i = 0; i < 41; i += 1) {
+    await w.db.insert("occupancy_links", { parent_draft_id: draftId, task_id: "task_rooms", link_id: "link:old" + String(i).padStart(12, "0"), community_label: "Earlier community", grouping_basis: "same_body", created_at: 1, updated_at: 1 });
+  }
+  const rows = w.rows.occupancy_links;
+  const current = rows.filter((row) => row.parent_draft_id === draftId && (row.link_id === A || row.link_id === B));
+  for (const row of current) rows.splice(rows.indexOf(row), 1);
+  rows.push(...current);
+  const p = await passages(w, "task_rooms");
+  const findings = p.map((passage) => ({ passage_key: passage.passage_key, passage_date: passage.passage_date, relation: "continues", rejected_reading: "The hall began a new place upstairs.", account_source: "Building records", competing: false }));
+  await assert.rejects(decide(w, "task_rooms", { identity_decision: "same_site", identity_findings: findings }), (error) => error.message === UNCERTAIN_GROUPING_REFUSAL);
+  assert.equal(w.rows.places.length, 0);
+});
+
 // the registry's data-safety rules, on legacy rows and live acceptances
 async function people() {
   const w = world();
