@@ -171,5 +171,56 @@ assert.deepEqual([gaps[0].from_year, gaps[0].to_year], [1911, 1929]);
   assert.ok(!JSON.stringify(resent).includes("cardProvenance"), "the form's own field names are not sent");
   mixed.guidedPeriodsState("task_mixed").provenance.privacyFlag = "restricted";
   assert.equal(JSON.stringify(mixed.guidedPeriodsSubmission("task_mixed", evidence).segments.map((segment) => segment.privacy_flag)), JSON.stringify(["restricted", "restricted"]));
+
+  // a reloaded set whose cards carry different clearance keeps each card's
+  // stored flag when the contributor saves it without touching the shared
+  // clearance control, whichever card comes first; changing that control
+  // applies the new choice as a floor to every card
+  const reloadFlags = async (taskKey, flags) => {
+    const flagRows = rows.map((row, index) => ({ ...row, privacy_flag: flags[index] }));
+    const form = Object.create(window.NzVerificationMap.prototype);
+    form.backendUser = { _id: "user_1" };
+    form.backend = { listTaskOccupancies: async () => flagRows };
+    form.guidedPeriodsByTaskId = new Map();
+    form.latestDraftsByTaskId = new Map();
+    form.occupancyLinkRows = async () => [];
+    form.rerenderGuidedPeriods = () => {};
+    form.persistGuidedPeriods = () => {};
+    form.guidedPeriodsTouched = () => true;
+    form.guidedChainTouched = () => false;
+    await form.loadGuidedPeriodsFromRows(taskKey);
+    return form;
+  };
+  const flagsSent = (form, taskKey) => JSON.stringify(form.guidedPeriodsSubmission(taskKey, evidence).segments.map((segment) => segment.privacy_flag));
+  for (const flags of [["restricted", "clear"], ["clear", "restricted"], ["needs_review", "clear"], ["clear", "needs_review"]]) {
+    const form = await reloadFlags("task_flags", flags);
+    assert.equal(flagsSent(form, "task_flags"), JSON.stringify(flags), `an untouched shared clearance keeps ${flags.join(", ")}`);
+    assert.ok(!JSON.stringify(form.guidedPeriodsSubmission("task_flags", evidence)).includes("loadedSharedPrivacyFlag"), "the form's own field names are not sent");
+  }
+  const lowered = await reloadFlags("task_lowered", ["restricted", "clear"]);
+  lowered.guidedPeriodsState("task_lowered").provenance.privacyFlag = "needs_review";
+  assert.equal(flagsSent(lowered, "task_lowered"), JSON.stringify(["needs_review", "needs_review"]));
+  const cleared = await reloadFlags("task_cleared", ["restricted", "clear"]);
+  cleared.guidedPeriodsState("task_cleared").provenance.privacyFlag = "clear";
+  assert.equal(flagsSent(cleared, "task_cleared"), JSON.stringify(["clear", "clear"]));
+  const raised = await reloadFlags("task_raised", ["clear", "needs_review"]);
+  raised.guidedPeriodsState("task_raised").provenance.privacyFlag = "restricted";
+  assert.equal(flagsSent(raised, "task_raised"), JSON.stringify(["restricted", "restricted"]));
+
+  // the site-card route keeps each card's stored flag the same way
+  const flagRows = rows.map((row, index) => ({ ...row, privacy_flag: ["restricted", "clear"][index] }));
+  const siteCard = Object.create(window.NzVerificationMap.prototype);
+  siteCard.backendUser = { _id: "user_1" };
+  siteCard.backend = { listTaskOccupancies: async () => flagRows };
+  siteCard.latestDraftsByTaskId = new Map([["task_bridge", { evidence_draft_id: "draft_1" }]]);
+  siteCard.taskCanAddOccupancy = () => true;
+  siteCard.latestDraftForTask = () => ({ evidence_draft_id: "draft_1", source_date_or_capture_date: "2026-09" });
+  siteCard.occupancyLinkRows = async () => [];
+  siteCard.occupancyLocationSummary = () => "";
+  siteCard.renderOccupancyEntry = () => {};
+  await siteCard.openOccupancyFromRecord({ task_id: "task_bridge", name: "St Luke's" });
+  const draft = siteCard.occupancyDraft;
+  const restored = draft.segments.map((segment) => ({ ...segment, ...draft.provenance, ...vm.runInContext("cardOwnProvenance", context)(segment, draft.provenance) }).privacyFlag);
+  assert.equal(JSON.stringify(restored), JSON.stringify(["restricted", "clear"]));
   console.log("card source bridge: ok");
 })().catch(error => { console.error(error); process.exit(1); });

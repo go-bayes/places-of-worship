@@ -891,7 +891,9 @@ function cardOwnSource(segment) {
 // different values on different cards: on reload a card whose stored values
 // differ from the first card's keeps them as its own, so saving the set
 // again does not copy the first card's clearance, basis, account or
-// confidence onto it
+// confidence onto it. a card whose stored clearance differs also keeps the
+// shared clearance it was loaded under, so saving tells a shared control
+// the contributor left alone from one they changed
 const CARD_PROVENANCE_FIELDS = ["confidence", "confidenceBasis", "sourceBasis", "sourceAccount", "uncertaintyNote", "privacyFlag"];
 const PRIVACY_FLAG_RANK = { clear: 0, needs_review: 1, restricted: 2 };
 const privacyRank = (flag) => PRIVACY_FLAG_RANK[flag] ?? PRIVACY_FLAG_RANK.restricted;
@@ -904,6 +906,7 @@ function restoreCardProvenance(segments, rows) {
         for (const field of CARD_PROVENANCE_FIELDS) {
             if (own[field] !== first[field]) differs[field] = own[field];
         }
+        if (Object.hasOwn(differs, "privacyFlag")) differs.loadedSharedPrivacyFlag = first.privacyFlag;
         if (Object.keys(differs).length > 0) segment.cardProvenance = differs;
         else delete segment.cardProvenance;
     });
@@ -911,8 +914,10 @@ function restoreCardProvenance(segments, rows) {
 }
 
 // a card's own stored provenance, laid over the set's shared values when the
-// set is saved. a card never becomes less restricted than the shared choice:
-// a contributor who restricts the set restricts every card
+// set is saved. a card keeps its stored clearance while the shared control
+// still holds the value it was loaded with; once the contributor changes
+// that control, a card never stays less restricted than the new choice: a
+// contributor who restricts the set restricts every card
 function cardOwnProvenance(segment, shared) {
     const own = segment?.cardProvenance;
     if (!own || typeof own !== "object") return {};
@@ -920,7 +925,8 @@ function cardOwnProvenance(segment, shared) {
     for (const field of CARD_PROVENANCE_FIELDS) {
         if (Object.hasOwn(own, field)) out[field] = own[field];
     }
-    if (out.privacyFlag !== undefined && privacyRank(shared?.privacyFlag) > privacyRank(out.privacyFlag)) {
+    const sharedUnchanged = Object.hasOwn(own, "loadedSharedPrivacyFlag") && shared?.privacyFlag === own.loadedSharedPrivacyFlag;
+    if (out.privacyFlag !== undefined && !sharedUnchanged && privacyRank(shared?.privacyFlag) > privacyRank(out.privacyFlag)) {
         out.privacyFlag = shared.privacyFlag;
     }
     return out;

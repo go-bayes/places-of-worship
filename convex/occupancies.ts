@@ -395,9 +395,63 @@ const CONFIRMED_STATES = new Set(["reviewer_confirmed", "reviewer_overridden"]);
 // the draft bases a reviewer's decision on a derived year writes
 const REVIEWER_SET_BASES: ReadonlySet<string> = new Set(["reviewer_confirmed_derivation", "reviewer_override", "bridged"]);
 
+// a contributor's own reading of one census year: the status, its basis
+// (absent means source_observation), and any gap and level of use recorded
+// with it
+type ObservedYear = { status: string; basis?: string; gap_years?: number; use_level?: string };
+
+// the contributor's own reading of each given year beneath a reviewer's
+// decision. a confirmation, override or bridge writes over the draft's
+// status for the year, so the observation is kept only in the draft's
+// recorded evidence versions: walking back from the newest, the first
+// version whose year is not reviewer-set holds it, and a year absent there
+// was not observed. a year with no such version maps to null
+async function observedYearsBeneathDecisions(
+  ctx: QueryCtx | MutationCtx,
+  evidenceDraftId: string,
+  years: readonly number[],
+): Promise<Map<string, ObservedYear | null>> {
+  const found = new Map<string, ObservedYear | null>();
+  if (years.length === 0) return found;
+  const versions = (await ctx.db
+    .query("evidence_versions")
+    .withIndex("by_draft_version", (q) => q.eq("evidence_draft_id", evidenceDraftId))
+    .collect()).sort((a, b) => b.version_index - a.version_index);
+  const pending = new Set(years.map(String));
+  for (const version of versions) {
+    if (pending.size === 0) break;
+    let evidence: Record<string, unknown> = {};
+    try {
+      const envelope = JSON.parse(version.envelope_json) as { payload?: { evidence?: Record<string, unknown> } };
+      evidence = envelope.payload?.evidence ?? {};
+    } catch {
+      continue;
+    }
+    const read = <T>(field: string) => (evidence[field] ?? {}) as Record<string, T>;
+    const statuses = read<string>("target_year_statuses");
+    const basis = read<string>("target_year_basis");
+    const gapYears = read<number>("target_year_gap_years");
+    const useLevels = read<string>("target_year_use_levels");
+    for (const key of [...pending]) {
+      if (REVIEWER_SET_BASES.has(basis[key] ?? "")) continue;
+      pending.delete(key);
+      const status = statuses[key];
+      found.set(key, typeof status !== "string" ? null : {
+        status,
+        ...(typeof basis[key] === "string" ? { basis: basis[key] } : {}),
+        ...(typeof gapYears[key] === "number" ? { gap_years: gapYears[key] } : {}),
+        ...(typeof useLevels[key] === "string" ? { use_level: useLevels[key] } : {}),
+      });
+    }
+  }
+  for (const key of pending) found.set(key, null);
+  return found;
+}
+
 // takes the given years' reviewer-set status, basis, gap and level of use
-// off the draft; a status the contributor observed (any other basis) stays.
-// returns whether the draft changed
+// off the draft and puts back the contributor's own reading of the year
+// where one was recorded before the decision; a status the contributor
+// observed (any other basis) stays. returns whether the draft changed
 async function clearReviewerSetYears(
   ctx: MutationCtx,
   parent: Doc<"evidence_drafts">,
@@ -409,14 +463,22 @@ async function clearReviewerSetYears(
   const statuses = { ...((latest.target_year_statuses ?? {}) as Record<string, string>) };
   const gapYears = { ...((latest.target_year_gap_years ?? {}) as Record<string, number>) };
   const useLevels = { ...((latest.target_year_use_levels ?? {}) as Record<string, string>) };
+  const decided = years.filter((year) => REVIEWER_SET_BASES.has(basis[String(year)] ?? ""));
+  const observed = await observedYearsBeneathDecisions(ctx, latest.evidence_draft_id, decided);
   let changed = false;
-  for (const year of years) {
+  for (const year of decided) {
     const key = String(year);
-    if (!REVIEWER_SET_BASES.has(basis[key] ?? "")) continue;
     delete basis[key];
     delete statuses[key];
     delete gapYears[key];
     delete useLevels[key];
+    const own = observed.get(key) ?? null;
+    if (own !== null) {
+      statuses[key] = own.status;
+      if (own.basis !== undefined) basis[key] = own.basis;
+      if (own.gap_years !== undefined) gapYears[key] = own.gap_years;
+      if (own.use_level !== undefined) useLevels[key] = own.use_level;
+    }
     changed = true;
   }
   if (changed) {
@@ -550,6 +612,15 @@ export async function rederive(
   const locations = deriveLocations(segments, presences, targetYears);
   const v3Hash = segments.length > 0 ? occupancyInputsHashV3(segments) : "";
   const observed = contributorObservedStatuses(parent);
+  // a year a reviewer decided keeps the contributor's own reading beneath
+  // the decision; resetting the year puts that reading back, so the reset
+  // year's conflict is read against it
+  const decidedYears = Object.entries((parent.target_year_basis ?? {}) as Record<string, string>)
+    .filter(([, basis]) => REVIEWER_SET_BASES.has(basis))
+    .map(([year]) => Number(year));
+  for (const [key, own] of await observedYearsBeneathDecisions(ctx, parent.evidence_draft_id, decidedYears)) {
+    if (own !== null) observed[key] = own.status;
+  }
 
   const existingPresence = new Map((await presenceRows(ctx, parent.evidence_draft_id)).map((row) => [row.target_year, row]));
   const existingLocations = await locationRows(ctx, parent.evidence_draft_id);
