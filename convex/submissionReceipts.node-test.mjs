@@ -50,6 +50,7 @@ function world() {
     sources: [],
     task_batches: [],
     task_acceptances: [],
+    places: [], place_refs: [], place_links: [], occupancy_links: [], occupancy_bridges: [], communities: [],
     export_batches: [],
     review_snapshots: [],
   };

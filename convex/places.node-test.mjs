@@ -1,0 +1,295 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { world, draftContent } from "./testing/exportWorld.node-test.mjs";
+
+// the place registry (definition 0.1.7, plan section 5.3; acceptance test
+// T20): site_id is minted at pi acceptance, an existing map ref is kept as
+// the site_id, two places can share one osm point, a merge or split retires
+// a place and names its replacements, and nothing is deleted or reused
+
+const { submitEvidenceDraft } = await import("./evidence.ts");
+const { recordReviewDecision, getReviewSnapshot } = await import("./reviews.ts");
+const { recordAcceptance } = await import("./acceptances.ts");
+const { reopenTask } = await import("./tasks.ts");
+const { backfillRegistry } = await import("./places.ts");
+const { mintSiteId, applyPlacePlan, planPlace } = await import("./lib/placeRegistry.ts");
+const { mapRefOf, registryRefsOf, refSpellings } = await import("./lib/placeRefs.ts");
+const { MINTED_SITE_ID_PATTERN } = await import("./lib/portalContracts.ts");
+
+async function people() {
+  const w = world();
+  w.ra = await w.addUser("ra-subject", ["ra"]);
+  w.reviewer = await w.addUser("reviewer-subject", ["reviewer"]);
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  return w;
+}
+
+// an osm-matched task, in the form the nz map gives it
+function osmTask(taskId, osmId, extra = {}) {
+  return {
+    task_id: taskId,
+    status: "in_progress",
+    matched_current_site_id: `n${osmId}`,
+    osm_object_type: "node",
+    matched_osm_id: String(osmId),
+    ...extra,
+  };
+}
+
+let draftCounter = 0;
+async function accept(w, taskId, decision = {}, { draftId } = {}) {
+  const evidenceDraftId = draftId ?? `${taskId}:draft_${++draftCounter}`;
+  if (w.row("evidence_drafts", "evidence_draft_id", evidenceDraftId) === null) {
+    await w.addDraft({ evidence_draft_id: evidenceDraftId, task_id: taskId, created_by: w.ra._id });
+  }
+  await submitEvidenceDraft._handler(w.as(w.ra), { evidenceDraftId });
+  const snapshot = await getReviewSnapshot._handler(w.as(w.reviewer), { taskId, evidenceDraftId });
+  await recordReviewDecision._handler(w.as(w.reviewer), {
+    taskId,
+    decision: {
+      evidence_draft_id: evidenceDraftId,
+      decision_status: "accepted_for_export",
+      decision_note: "Checked the directory entry in full.",
+      ...decision,
+    },
+    snapshotHash: snapshot.snapshot_hash,
+  });
+  return await recordAcceptance._handler(w.as(w.pi), { taskId, outcome: "accepted", note: "Ratifying the reviewer's decision." });
+}
+
+const place = (w, siteId) => w.row("places", "site_id", siteId);
+const refsOf = (w, siteId) => w.rows.place_refs.filter((row) => row.site_id === siteId).map((row) => `${row.ref_kind}:${row.ref}`).sort();
+
+test("T20: an accepted task with a map ref keeps that ref as its site_id, with its refs and the acceptance stamped", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_1", 101));
+  const result = await accept(w, "task_1", { identity_decision: "same_site" });
+  assert.equal(result.site_id, "n101");
+  const row = place(w, "n101");
+  assert.equal(row.status, "active");
+  assert.deepEqual(row.replaced_by, []);
+  assert.equal(row.minted_from_task_id, "task_1");
+  assert.equal(row.minted_acceptance_id, result.acceptance_id);
+  assert.deepEqual(refsOf(w, "n101"), ["osm:n101", "osm:osm:node/101", "task:task_1"]);
+  const acceptance = w.row("task_acceptances", "acceptance_id", result.acceptance_id);
+  assert.equal(acceptance.site_registry_id, "n101");
+});
+
+test("T20: a task with no map ref is minted a pow: id at acceptance; a return mints nothing", async () => {
+  const w = await people();
+  await w.addTask({ task_id: "task_1", status: "in_progress" });
+  const result = await accept(w, "task_1");
+  assert.match(result.site_id, MINTED_SITE_ID_PATTERN);
+  assert.equal(w.rows.places.length, 1);
+
+  await w.addTask({ task_id: "task_2", status: "in_progress" });
+  const draftId = "task_2:draft_x";
+  await w.addDraft({ evidence_draft_id: draftId, task_id: "task_2", created_by: w.ra._id });
+  await submitEvidenceDraft._handler(w.as(w.ra), { evidenceDraftId: draftId });
+  const snapshot = await getReviewSnapshot._handler(w.as(w.reviewer), { taskId: "task_2", evidenceDraftId: draftId });
+  await recordReviewDecision._handler(w.as(w.reviewer), {
+    taskId: "task_2",
+    decision: { evidence_draft_id: draftId, decision_status: "accepted_for_export", decision_note: "Checked the directory entry in full." },
+    snapshotHash: snapshot.snapshot_hash,
+  });
+  const returned = await recordAcceptance._handler(w.as(w.pi), { taskId: "task_2", outcome: "returned", note: "Please check the date again." });
+  assert.equal(returned.site_id, undefined);
+  assert.equal(w.rows.places.length, 1);
+});
+
+test("T20: two places at one osm point coexist; a same-site task or a duplicate naming the shared point is then refused, and a duplicate naming a place one place holds joins it", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_1", 500));
+  await w.addTask(osmTask("task_2", 500));
+  await w.addTask(osmTask("task_3", 500));
+  await w.addTask(osmTask("task_4", 777));
+  await w.addTask(osmTask("task_5", 778));
+  await w.addTask(osmTask("task_6", 900));
+  const first = await accept(w, "task_1", { identity_decision: "same_site" });
+  assert.equal(first.site_id, "n500");
+  // a second chapel at the same hospital point is a new place
+  const second = await accept(w, "task_2", { identity_decision: "new_candidate" });
+  assert.match(second.site_id, MINTED_SITE_ID_PATTERN);
+  assert.equal(place(w, second.site_id).status, "active");
+  assert.deepEqual(
+    w.rows.place_refs.filter((row) => row.ref === "n500").map((row) => row.site_id).sort(),
+    [second.site_id, "n500"].sort(),
+  );
+  // the point now names two places: a same-site decision cannot choose
+  await assert.rejects(accept(w, "task_3", { identity_decision: "same_site" }), /names two places/);
+  // nor can a duplicate that links to the point
+  await assert.rejects(
+    accept(w, "task_4", { identity_decision: "duplicate", linked_site_ids: ["n500"] }),
+    /This reference names two places; choose one in the link\./,
+  );
+  // a duplicate that names the first place's task resolves to it
+  await accept(w, "task_6", { identity_decision: "same_site" });
+  const dup = await accept(w, "task_5", { identity_decision: "duplicate", linked_site_ids: ["task_6"] });
+  assert.equal(dup.site_id, "n900");
+  assert.ok(refsOf(w, "n900").includes("task:task_5"));
+  assert.equal(w.rows.places.length, 3);
+});
+
+test("T20: reopening and re-accepting keeps the task's site_id", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_1", 202));
+  const first = await accept(w, "task_1", { identity_decision: "same_site" });
+  await reopenTask._handler(w.as(w.reviewer), { taskId: "task_1", reason: "Reopening to add a corrected record." });
+  const again = await accept(w, "task_1", { identity_decision: "same_site" });
+  assert.equal(again.site_id, first.site_id);
+  assert.equal(w.rows.places.length, 1);
+  assert.equal(w.rows.place_refs.filter((row) => row.ref === "task_1").length, 1);
+});
+
+test("T20: an accepted merge retires the task's place, naming the place it was merged into; nothing is deleted", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_1", 700));
+  await w.addTask(osmTask("task_2", 800));
+  await accept(w, "task_1", { identity_decision: "same_site" });
+  const merged = await accept(w, "task_2", { identity_decision: "merge", linked_site_ids: ["n700"] });
+  assert.equal(merged.site_id, "n800");
+  const retired = place(w, "n800");
+  assert.equal(retired.status, "retired");
+  assert.deepEqual(retired.replaced_by, ["n700"]);
+  assert.equal(retired.retired_by_acceptance_id, merged.acceptance_id);
+  assert.equal(place(w, "n700").status, "active");
+  assert.equal(w.rows.places.length, 2);
+});
+
+test("T20: a merge into a place the registry does not hold is refused", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_2", 800));
+  await assert.rejects(
+    accept(w, "task_2", { identity_decision: "merge", linked_site_ids: ["n999"], confirm_unmatched_links: true }),
+    /not in the place registry yet/,
+  );
+  assert.equal(w.rows.places.length, 0);
+});
+
+test("T20: a typed split_from link retires the source, which then points to the new place", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_1", 300));
+  await w.addTask({ task_id: "task_2", status: "in_progress", candidate_site_id: "candidate:task_2" });
+  await accept(w, "task_1", { identity_decision: "same_site" });
+  const t2 = w.row("tasks", "task_id", "task_2");
+  const plan = await planPlace(w.ctx, t2, { review_decision_id: "d2", identity_decision: "split" }, [{ link_type: "split_from", to_ref: "n300" }]);
+  assert.deepEqual(plan.retire_into_self, ["n300"]);
+  assert.equal(plan.outcome, "grandfathered");
+  assert.equal(plan.site_id, "candidate:task_2");
+  const resolved = await applyPlacePlan(w.ctx, t2, plan, "acceptance-x", 1);
+  assert.equal(resolved.site_id, "candidate:task_2");
+  assert.equal(place(w, "n300").status, "retired");
+  assert.deepEqual(place(w, "n300").replaced_by, ["candidate:task_2"]);
+  assert.equal(place(w, "candidate:task_2").status, "active");
+});
+
+test("T20: an id is never reused: a site_id already held is refused, and minting skips a held id", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_1", 404));
+  await accept(w, "task_1", { identity_decision: "same_site" });
+  const t1 = w.row("tasks", "task_id", "task_1");
+  await assert.rejects(
+    applyPlacePlan(w.ctx, { ...t1, task_id: "task_9" }, { outcome: "grandfathered", site_id: "n404", refs: [], retire_self_into: [], retire_into_self: [] }, "a", 1),
+    /already in the place registry/,
+  );
+  const id = mintSiteId((bytes) => bytes.fill(1));
+  assert.equal(id, "pow:" + "b".repeat(26));
+  assert.match(mintSiteId(), MINTED_SITE_ID_PATTERN);
+});
+
+test("T20: refs: the map ref, both osm spellings and every task id", () => {
+  assert.equal(mapRefOf({ task_id: "t", matched_current_site_id: " n5 " }), "n5");
+  assert.equal(mapRefOf({ task_id: "t", candidate_site_id: "candidate:t" }), "candidate:t");
+  assert.equal(mapRefOf({ task_id: "t", osm_object_type: "way", matched_osm_id: "9" }), "osm:way/9");
+  assert.equal(mapRefOf({ task_id: "t", source_record_id: "rec-1" }), null);
+  assert.deepEqual(refSpellings("w12"), ["w12", "osm:way/12"]);
+  assert.deepEqual(refSpellings("osm:relation/3"), ["osm:relation/3", "r3"]);
+  assert.deepEqual(
+    registryRefsOf({ task_id: "t", matched_current_site_id: "osm:node/5", osm_object_type: "node", matched_osm_id: "5", source_record_id: "rec-1" }),
+    [{ ref: "t", ref_kind: "task" }, { ref: "osm:node/5", ref_kind: "osm" }, { ref: "rec-1", ref_kind: "source_record" }],
+  );
+});
+
+// accepted before the registry existed: an accepted decision and acceptance,
+// written straight to the tables, and no place
+async function legacyAccepted(w, task, decision = {}) {
+  await w.addTask({ ...task, status: "pi_accepted" });
+  const decisionId = `${task.task_id}:review:legacy`;
+  await w.db.insert("review_decisions", {
+    review_decision_id: decisionId,
+    task_id: task.task_id,
+    evidence_draft_id: `${task.task_id}:draft`,
+    reviewer_user_id: w.reviewer._id,
+    decision_status: "accepted_for_export",
+    decision_note: "Checked before the registry.",
+    created_at: 10,
+    updated_at: 10,
+    ...decision,
+  });
+  await w.db.insert("task_acceptances", {
+    acceptance_id: `${task.task_id}:acceptance:legacy`,
+    task_id: task.task_id,
+    review_decision_id: decisionId,
+    pi_user_id: w.pi._id,
+    outcome: "accepted",
+    note: "Ratified before the registry.",
+    self_decided: false,
+    created_at: 11,
+  });
+}
+
+test("backfillRegistry: a dry run writes nothing and reports collisions; a write run registers the rest; a reviewed collision is written; a rerun finds every task registered", async () => {
+  const w = await people();
+  await legacyAccepted(w, osmTask("task_a", 11));
+  await legacyAccepted(w, { task_id: "task_b" });
+  await legacyAccepted(w, osmTask("task_c", 22));
+  await legacyAccepted(w, osmTask("task_d", 22));
+
+  const dry = await backfillRegistry._handler(w.ctx, { dryRun: true, cursor: null });
+  assert.equal(dry.is_done, true);
+  assert.deepEqual(dry.counts, { already_registered: 0, reused: 0, minted: 1, grandfathered: 1, collision: 2, refused: 0 });
+  const byTask = Object.fromEntries(dry.tasks.map((row) => [row.task_id, row]));
+  assert.equal(byTask.task_a.site_id, "n11");
+  assert.deepEqual(byTask.task_c.other_task_ids, ["task_d"]);
+  assert.equal(w.rows.places.length, 0);
+  assert.equal(w.rows.place_refs.length, 0);
+
+  const wet = await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: null, pageSize: 2 });
+  assert.equal(wet.is_done, false);
+  const rest = await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: wet.continue_cursor, pageSize: 2 });
+  assert.equal(rest.is_done, true);
+  assert.equal(w.rows.places.length, 2);
+  assert.equal(w.row("task_acceptances", "task_id", "task_a").site_registry_id, "n11");
+  assert.match(w.row("task_acceptances", "task_id", "task_b").site_registry_id, MINTED_SITE_ID_PATTERN);
+  assert.equal(w.row("task_acceptances", "task_id", "task_c").site_registry_id, undefined);
+
+  // after review: task_c and task_d are two places at one point
+  const reviewed = await backfillRegistry._handler(w.ctx, {
+    dryRun: false,
+    cursor: null,
+    collisionResolutions: [{ task_id: "task_c", resolve: "own_place" }, { task_id: "task_d", resolve: "own_place" }],
+  });
+  assert.equal(reviewed.counts.already_registered, 2);
+  assert.equal(reviewed.counts.grandfathered, 1);
+  assert.equal(reviewed.counts.minted, 1);
+  assert.equal(place(w, "n22").minted_from_task_id, "task_c");
+  assert.equal(w.rows.places.length, 4);
+
+  const again = await backfillRegistry._handler(w.ctx, { dryRun: true, cursor: null });
+  assert.equal(again.counts.already_registered, 4);
+});
+
+test("backfillRegistry: a reviewed collision may join the place its map ref already names", async () => {
+  const w = await people();
+  await legacyAccepted(w, osmTask("task_c", 22), { identity_decision: "same_site" });
+  await legacyAccepted(w, osmTask("task_d", 22), { identity_decision: "new_candidate" });
+  const first = await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: null });
+  // the same-site task's own map ref is free, so it is grandfathered; the
+  // other waits as a collision
+  assert.equal(first.counts.collision, 2);
+  await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: null, collisionResolutions: [{ task_id: "task_c", resolve: "own_place" }] });
+  const joined = await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: null, collisionResolutions: [{ task_id: "task_d", resolve: "join_map_ref_place" }] });
+  assert.equal(joined.counts.reused, 1);
+  assert.equal(w.rows.places.length, 1);
+  assert.ok(refsOf(w, "n22").includes("task:task_d"));
+});

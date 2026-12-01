@@ -13,6 +13,7 @@ import {
   taskStatusForAcceptance,
 } from "./lib/acceptance";
 import { assertDecisionSnapshotConsistent } from "./reviews";
+import { registerPlaceForDecision } from "./lib/placeRegistry";
 
 // the pi acceptance layer (jb rulings r-p1..r-p5, 2026-09-04; brief
 // docs/development/pi-acceptance-layer-brief-2026-09-04.md): a reviewer's
@@ -36,6 +37,7 @@ const acceptanceDoc = v.object({
   legacy: v.optional(v.boolean()),
   created_at: v.number(),
   acceptance_hash: v.optional(v.string()),
+  site_registry_id: v.optional(v.string()),
 });
 
 async function getTaskOrThrow(ctx: any, taskId: string): Promise<Doc<"tasks">> {
@@ -70,6 +72,8 @@ export const recordAcceptance = mutation({
     task_id: v.string(),
     task_status: taskStatus,
     self_decided: v.boolean(),
+    // the place registry's site_id for the task, on an accepted outcome
+    site_id: v.optional(v.string()),
   }),
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, ["pi"]);
@@ -140,7 +144,18 @@ export const recordAcceptance = mutation({
     // the hash covers every stored field but itself; recomputing it from
     // the row must reproduce it, as for review decisions
     const acceptanceHash = sha256(canonicalJson({ ...record, pi_user_id: String(record.pi_user_id) }));
-    await ctx.db.insert("task_acceptances", { ...record, acceptance_hash: acceptanceHash });
+    // the place registry (definition 0.1.7, plan section 5.3): an accepted
+    // task resolves to its place, or one is minted, before the row is
+    // written; the site_id rides on the row outside acceptance_hash. a merge
+    // or split the decision records retires the place it replaces
+    const place = args.outcome === "accepted"
+      ? await registerPlaceForDecision(ctx, task, ratified, acceptanceId, now)
+      : null;
+    await ctx.db.insert("task_acceptances", {
+      ...record,
+      acceptance_hash: acceptanceHash,
+      ...(place !== null ? { site_registry_id: place.site_id } : {}),
+    });
 
     const newStatus = taskStatusForAcceptance(args.outcome);
     await ctx.db.patch(task._id, {
@@ -162,7 +177,13 @@ export const recordAcceptance = mutation({
       reviewDecisionId: ratified.review_decision_id,
       acceptanceId,
     });
-    return { acceptance_id: acceptanceId, task_id: args.taskId, task_status: newStatus, self_decided: selfDecided };
+    return {
+      acceptance_id: acceptanceId,
+      task_id: args.taskId,
+      task_status: newStatus,
+      self_decided: selfDecided,
+      ...(place !== null ? { site_id: place.site_id } : {}),
+    };
   },
 });
 

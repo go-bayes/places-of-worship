@@ -68,6 +68,11 @@ async function buildBundleFiles() {
     country_code: "VU",
     status: "in_progress",
     target_years: [1989, 1999, 2009, 2020],
+    // an invented map ref, so the place registry keeps it as the site_id
+    // and the fixture is the same on every run (a minted id is random)
+    matched_current_site_id: "osm:node/9000000001",
+    osm_object_type: "node",
+    matched_osm_id: "9000000001",
   });
   await w.addDraft({
     evidence_draft_id: "task_1:draft_a",
