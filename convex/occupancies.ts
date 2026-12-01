@@ -167,7 +167,7 @@ export function segmentOf(row: Doc<"site_occupancies">): OccupancySegment {
   };
 }
 
-async function activeOccupancies(ctx: QueryCtx | MutationCtx, parentEvidenceDraftId: string): Promise<Doc<"site_occupancies">[]> {
+export async function activeOccupancies(ctx: QueryCtx | MutationCtx, parentEvidenceDraftId: string): Promise<Doc<"site_occupancies">[]> {
   const rows = await ctx.db
     .query("site_occupancies")
     .withIndex("by_parent_status_and_segment", (q) =>
@@ -394,6 +394,42 @@ export function deriveForParent(
 const CONFIRMED_STATES = new Set(["reviewer_confirmed", "reviewer_overridden"]);
 // the draft bases a reviewer's decision on a derived year writes
 const REVIEWER_SET_BASES: ReadonlySet<string> = new Set(["reviewer_confirmed_derivation", "reviewer_override", "bridged"]);
+
+// takes the given years' reviewer-set status, basis, gap and level of use
+// off the draft; a status the contributor observed (any other basis) stays.
+// returns whether the draft changed
+async function clearReviewerSetYears(
+  ctx: MutationCtx,
+  parent: Doc<"evidence_drafts">,
+  years: readonly number[],
+  now: number,
+): Promise<boolean> {
+  const latest = (await ctx.db.get(parent._id)) ?? parent;
+  const basis = { ...((latest.target_year_basis ?? {}) as Record<string, string>) };
+  const statuses = { ...((latest.target_year_statuses ?? {}) as Record<string, string>) };
+  const gapYears = { ...((latest.target_year_gap_years ?? {}) as Record<string, number>) };
+  const useLevels = { ...((latest.target_year_use_levels ?? {}) as Record<string, string>) };
+  let changed = false;
+  for (const year of years) {
+    const key = String(year);
+    if (!REVIEWER_SET_BASES.has(basis[key] ?? "")) continue;
+    delete basis[key];
+    delete statuses[key];
+    delete gapYears[key];
+    delete useLevels[key];
+    changed = true;
+  }
+  if (changed) {
+    await ctx.db.patch(parent._id, {
+      target_year_basis: basis as Doc<"evidence_drafts">["target_year_basis"],
+      target_year_statuses: statuses as Doc<"evidence_drafts">["target_year_statuses"],
+      target_year_gap_years: gapYears,
+      target_year_use_levels: useLevels as Doc<"evidence_drafts">["target_year_use_levels"],
+      updated_at: now,
+    });
+  }
+  return changed;
+}
 
 // the statuses the contributor observed: the draft's year statuses less
 // those a reviewer's decision wrote (their basis says so). only these can
@@ -631,30 +667,7 @@ export async function rederive(
   // decision, and the record never carries a bridged status whose bridge
   // has gone stale. the contributor's own observed statuses stay
   if (resetDecided.length > 0) {
-    const latest = (await ctx.db.get(parent._id)) ?? parent;
-    const basis = { ...((latest.target_year_basis ?? {}) as Record<string, string>) };
-    const statuses = { ...((latest.target_year_statuses ?? {}) as Record<string, string>) };
-    const gapYears = { ...((latest.target_year_gap_years ?? {}) as Record<string, number>) };
-    const useLevels = { ...((latest.target_year_use_levels ?? {}) as Record<string, string>) };
-    let changed = false;
-    for (const year of resetDecided) {
-      const key = String(year);
-      if (!REVIEWER_SET_BASES.has(basis[key] ?? "")) continue;
-      delete basis[key];
-      delete statuses[key];
-      delete gapYears[key];
-      delete useLevels[key];
-      changed = true;
-    }
-    if (changed) {
-      await ctx.db.patch(parent._id, {
-        target_year_basis: basis as Doc<"evidence_drafts">["target_year_basis"],
-        target_year_statuses: statuses as Doc<"evidence_drafts">["target_year_statuses"],
-        target_year_gap_years: gapYears,
-        target_year_use_levels: useLevels as Doc<"evidence_drafts">["target_year_use_levels"],
-        updated_at: now,
-      });
-    }
+    await clearReviewerSetYears(ctx, parent, resetDecided, now);
   }
   // a derived value that contradicts an observed one raises a check the
   // reviewer must settle; the engine never resolves it
@@ -1199,10 +1212,10 @@ export const listTaskOccupancies = query({
   },
 });
 
-// the community-use links of one evidence record's periods, so the form can
-// restore each link's attributes onto its first card. an investigator reads
-// only the links of evidence they submitted
-const MAX_OCCUPANCY_LINKS_READ = 100;
+// the community-use links of one evidence record's current periods, read by
+// the link ids those periods name, so the form can restore each link's
+// attributes onto its first card however many earlier revisions left links
+// behind. an investigator reads only the links of evidence they submitted
 export const listOccupancyLinks = query({
   args: { parentDraftId: v.string() },
   returns: v.array(occupancyLinkDoc),
@@ -1213,10 +1226,7 @@ export const listOccupancyLinks = query({
     if (parent.created_by !== user._id && !canReview(user.roles)) {
       throw new Error("Only the investigator who submitted this evidence, or a reviewer, can read its community links.");
     }
-    return await ctx.db
-      .query("occupancy_links")
-      .withIndex("by_parent", (q) => q.eq("parent_draft_id", args.parentDraftId))
-      .take(MAX_OCCUPANCY_LINKS_READ);
+    return await linksNamedBy(ctx, args.parentDraftId, await activeOccupancies(ctx, args.parentDraftId));
   },
 });
 
@@ -1421,23 +1431,27 @@ export async function applyYearDecision(
     return next;
   };
   const actorRole = chooseActorRole(user, ["reviewer", "curator", "admin"]);
-  const yearLocations = (await locationRows(ctx, parent.evidence_draft_id)).filter(
+  const currentYearLocations = async () => (await locationRows(ctx, parent.evidence_draft_id)).filter(
     (row) => row.target_year === year && row.review_state !== "superseded",
   );
+  let yearLocations = await currentYearLocations();
   const before = { presence: snapshotPresence(presence), locations: snapshotLocations(yearLocations) };
   let written: string | null = null;
-  if (action === "confirm" && presence.pending_rederivation !== undefined) {
-    // confirming a year that waits on a newer derivation takes that
-    // derivation: its status, rule, level, version and hash, and the
-    // year's locations derived with it
+  if (action !== "reject" && presence.pending_rederivation !== undefined) {
+    // confirming or overriding a year that waits on a newer derivation
+    // takes that derivation first: its status, rule, level, version and
+    // hash, and the year's locations derived with it. an override then
+    // applies the reviewer's changes on top, so no decided year stays under
+    // the earlier derivation
     const inputs = await derivationInputs(ctx, parent.evidence_draft_id);
     const targetYears = taskTargetYears(task);
     const { presences, hashForYear } = deriveForParent(inputs, targetYears);
     const fresh = presences.find((p) => p.target_year === year);
     if (fresh === undefined) {
-      throw new Error(`The newer derivation gives no ${year} state; override this year with a note or reject it.`);
+      throw new Error(`The newer derivation gives no ${year} state; reject this year, or re-derive the record before deciding it.`);
     }
-    if (presenceConflicts(contributorObservedStatuses(parent)[String(year)], fresh.derived_status)) {
+    const conflict = presenceConflicts(contributorObservedStatuses(parent)[String(year)], fresh.derived_status);
+    if (action === "confirm" && conflict) {
       throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
     }
     const inputsHash = hashForYear(year);
@@ -1448,7 +1462,7 @@ export async function applyYearDecision(
       segment_rules: fresh.segment_rules,
       derivation_version: OCCUPANCY_DERIVATION_VERSION,
       inputs_hash: inputsHash,
-      conflicts_observation: false,
+      conflicts_observation: conflict,
       link_statuses: fresh.link_statuses ?? [],
       communities_in_use: fresh.communities_in_use ?? null,
       bridgeable: fresh.bridgeable,
@@ -1460,16 +1474,15 @@ export async function applyYearDecision(
     }
     const freshLocations = deriveLocations(inputs.segments, presences, targetYears).filter((l) => l.target_year === year);
     await insertYearLocations(ctx, task, parent, year, freshLocations, inputsHash, "reviewer_confirmed", now);
-    presence = { ...presence, ...refreshed };
+    presence = { ...presence, ...refreshed, pending_rederivation: undefined };
+    yearLocations = await currentYearLocations();
   } else if (action === "confirm" && presence.conflicts_observation) {
     throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
   }
   if (action === "confirm") {
     await ctx.db.patch(presence._id, { review_state: "reviewer_confirmed", override_status: undefined, ...settled, updated_at: now });
-    if (presence.pending_rederivation === undefined) {
-      for (const row of yearLocations) {
-        await ctx.db.patch(row._id, { review_state: "reviewer_confirmed", updated_at: now });
-      }
+    for (const row of yearLocations) {
+      if (row.review_state !== "reviewer_confirmed") await ctx.db.patch(row._id, { review_state: "reviewer_confirmed", updated_at: now });
     }
     written = presence.derived_status;
     // a year a reviewer bridged keeps that basis and its gap
@@ -1519,6 +1532,10 @@ export async function applyYearDecision(
     for (const row of yearLocations) {
       await ctx.db.patch(row._id, { review_state: "reviewer_rejected", updated_at: now });
     }
+    // a status an earlier confirmation, override or bridge wrote for the
+    // year no longer rests on a decision: it leaves the draft with its
+    // basis, gap and level, and the contributor's own observation stays
+    await clearReviewerSetYears(ctx, parent, [year], now);
   }
   const afterPresence = await ctx.db.get(presence._id);
   const afterLocations = (await locationRows(ctx, parent.evidence_draft_id)).filter(
@@ -1691,11 +1708,17 @@ export const decideDerivedYear = mutation({
       throw new Error(`No derived state exists for ${args.targetYear} on this evidence record.`);
     }
     const now = Date.now();
+    const yearFields = (row: Doc<"evidence_drafts"> | null) => JSON.stringify([
+      row?.target_year_statuses ?? {}, row?.target_year_basis ?? {}, row?.target_year_gap_years ?? {}, row?.target_year_use_levels ?? {},
+    ]);
+    const draftBefore = yearFields(await ctx.db.get(parent._id));
     const written = await applyYearDecision(ctx, user, task, parent, presence, args.action, note, args.override, now);
     // a confirmation or override writes onto the submitted row, so the
     // reviewer's write is a child version of the contributor's submission;
-    // a rejection leaves the row unchanged and records no version
-    const version = args.action === "reject"
+    // a rejection records one only when it took an earlier reviewer-set
+    // status off the row
+    const draftChanged = yearFields(await ctx.db.get(parent._id)) !== draftBefore;
+    const version = args.action === "reject" && !draftChanged
       ? { created: false, object_hash: parent.evidence_version_hash ?? "" }
       : await recordEvidenceVersion(ctx, { draftRowId: parent._id, actor: user, kind: "reviewer_derivation_decision", now });
     await appendTaskEvent(ctx, {

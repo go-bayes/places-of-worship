@@ -184,6 +184,22 @@ test("a gap whose derived unknown a reviewer confirmed can still be bridged: the
   assert.deepEqual([draft.target_year_statuses["2018"], draft.target_year_basis["2018"], draft.target_year_gap_years["2018"]], ["present", "bridged", 134]);
 });
 
+test("rejecting a year takes an earlier reviewer-set status off the draft and leaves the contributor's own", async () => {
+  const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [linkRow] });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 2);
+  const byYear = (year) => db.tables.derived_target_year_states.find((r) => r.target_year === year);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, byYear(2018), "override", "The parish records say otherwise.", { status: "uncertain" }, 3);
+  assert.deepEqual([draft.target_year_statuses["2018"], draft.target_year_basis["2018"]], ["uncertain", "reviewer_override"]);
+  // the contributor's own reading of 2013 is not a reviewer's
+  draft.target_year_statuses = { ...draft.target_year_statuses, 2013: "present" };
+  draft.target_year_basis = { ...draft.target_year_basis, 2013: "observed" };
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, byYear(2018), "reject", "Neither reading holds.", undefined, 4);
+  assert.equal(byYear(2018).review_state, "reviewer_rejected");
+  assert.deepEqual([draft.target_year_statuses["2018"], draft.target_year_basis["2018"], draft.target_year_use_levels?.["2018"]], [undefined, undefined, undefined]);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, byYear(2013), "reject", "Not this reading either.", undefined, 5);
+  assert.deepEqual([draft.target_year_statuses["2013"], draft.target_year_basis["2013"]], ["present", "observed"]);
+});
+
 test("a decided year the derivation no longer gives leaves the draft with its basis and gap", async () => {
   const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [linkRow] });
   await rederive(ctx, taskDoc, draft, ra._id, "ra", 2);

@@ -12,6 +12,7 @@ import type { QueryCtx } from "./_generated/server";
 import { communityType } from "./model";
 import { requireUser } from "./lib/auth";
 import { MEDIUM_TEXT_MAX } from "./lib/limits";
+import { activeOccupancies, linksNamedBy } from "./occupancies";
 
 export const MAX_COMMUNITY_NAME = 200;
 export const MAX_COMMUNITY_ALIASES = 10;
@@ -189,10 +190,8 @@ export const listDraftCommunityLinks = query({
   })),
   handler: async (ctx, args) => {
     await requireUser(ctx, ["reviewer", "curator", "admin"]);
-    const links = await ctx.db
-      .query("occupancy_links")
-      .withIndex("by_parent", (q) => q.eq("parent_draft_id", args.parentDraftId))
-      .take(21);
+    // the links the current periods name, never earlier revisions' links
+    const links = await linksNamedBy(ctx, args.parentDraftId, await activeOccupancies(ctx, args.parentDraftId));
     const out = [];
     for (const link of links) {
       if (link.task_id !== args.taskId) throw new Error("This evidence record belongs to another task.");

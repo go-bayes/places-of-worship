@@ -93,6 +93,13 @@ test("two records of one community: recorded as v2, bridged by a reviewer, accep
   assert.equal(year(2013).communities_in_use, 0);
   const links = await listOccupancyLinks._handler(w.as(w.ra), { parentDraftId: draftId });
   assert.deepEqual(links.map((link) => [link.link_id, link.community_label]), [[LINK, "St Mark's congregation"]]);
+  // links earlier revisions left behind, ahead of it in the index, never
+  // crowd the current link out of the form's reload
+  const stale = Array.from({ length: 120 }, (_, i) => ({ parent_draft_id: draftId, task_id: "task_1", link_id: `link:stale${String(i).padStart(11, "0")}`, community_label: "Earlier" }));
+  w.rows.occupancy_links.unshift(...stale);
+  const reloaded = await listOccupancyLinks._handler(w.as(w.ra), { parentDraftId: draftId });
+  assert.deepEqual(reloaded.map((link) => link.link_id), [LINK]);
+  w.rows.occupancy_links.splice(0, stale.length);
 
   // the reviewer bridges the gap: the year is in use, bridged and confirmed
   await recordBridge._handler(w.as(w.reviewer), { parentDraftId: draftId, linkId: LINK, fromYear: 1889, toYear: 2015, note: "The parish ran without a break; the diocese lists it in each decade." });

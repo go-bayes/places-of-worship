@@ -96,13 +96,22 @@ test("only review roles record or search communities", async () => {
   await assert.rejects(searchCommunities._handler(ctx, { search: "Rāhiri" }), /does not permit/);
 });
 
-test("the review pane lists each link of a draft with its matched community", async () => {
+test("the review pane lists each link the draft's current periods name, with its matched community, however many earlier links it has", async () => {
   const ctx = world();
   const community = await recordCommunity._handler(ctx, { taskId: "task_1", communityType: "congregation", name: "Cathedral congregation" });
+  // links an earlier revision left behind come first in the index
+  for (let i = 0; i < 30; i += 1) {
+    ctx.rows.occupancy_links.push({ parent_draft_id: "d1", task_id: "task_1", link_id: `link:old${String(i).padStart(12, "0")}`, community_label: "Earlier" });
+  }
   ctx.rows.occupancy_links.push(
     { parent_draft_id: "d1", task_id: "task_1", link_id: "link:bbbbbbbbbbbbbbbb", community_label: "Cathedral", community_id: community.community_id },
     { parent_draft_id: "d1", task_id: "task_1", link_id: "link:aaaaaaaaaaaaaaaa", community_label: "St John's" },
   );
+  ctx.rows.site_occupancies = [
+    { parent_evidence_draft_id: "d1", claim_status: "submitted", segment_index: 0, link_id: "link:aaaaaaaaaaaaaaaa" },
+    { parent_evidence_draft_id: "d1", claim_status: "submitted", segment_index: 1, link_id: "link:bbbbbbbbbbbbbbbb" },
+    { parent_evidence_draft_id: "d1", claim_status: "superseded", segment_index: 0, link_id: "link:old000000000000" },
+  ];
   const listed = await listDraftCommunityLinks._handler(ctx, { taskId: "task_1", parentDraftId: "d1" });
   assert.deepEqual(listed.map((row) => [row.link_id, row.community?.name ?? null]), [["link:aaaaaaaaaaaaaaaa", null], ["link:bbbbbbbbbbbbbbbb", "Cathedral congregation"]]);
   await assert.rejects(listDraftCommunityLinks._handler(ctx, { taskId: "task_2", parentDraftId: "d1" }), /another task/);
