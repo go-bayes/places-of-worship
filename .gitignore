@@ -5,6 +5,9 @@
 database/backups/
 database/dumps/
 
+# agent instructions are kept in the project's private records, not in the public repository
+/AGENTS.md
+
 # Environment and Configuration
 .env
 .env.local

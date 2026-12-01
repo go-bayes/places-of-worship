@@ -48,7 +48,6 @@
       }
     ],
     "files": [
-      { "path": "AGENTS.md", "scope": ["**"] },
       { "path": "docs/development/evidence-versions.md", "scope": ["convex/**", "crates/**"] },
       { "path": "docs/development/frozen-exports.md", "scope": ["convex/exports.ts", "crates/**", "scripts/*export*"] }
     ],

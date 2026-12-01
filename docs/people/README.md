@@ -28,8 +28,17 @@ facts set the policy:
   panels, process narrative and informal remarks). Public documents record
   the decision and its public reasons; where they need to point at private
   material they say "the project's private records" without naming it.
-  `node scripts/check_public_boundary.mjs` checks tracked files, and CI
-  runs it on every pull request with the commit messages and branch name.
+  Code that writes public records (manifests, reports, area summaries)
+  must not read the host name, the user name or the home directory, and
+  reduces local paths to placeholders before writing.
+  `node scripts/check_public_boundary.mjs` checks tracked files. CI runs
+  it on every pull request, with the commit messages, the files the pull
+  request introduces and its branch name, using the committed built-in
+  patterns; maintainers also run it locally before pushing, with the
+  project-specific patterns (`--help` gives the usage). A new or changed
+  binary file (image, PDF, font, fixture) is reviewed for visible content
+  and metadata, then listed in `scripts/public-boundary-reviewed-binaries.txt`;
+  the check prints unlisted ones for review.
 
 ## Audience directories
 
@@ -41,8 +50,7 @@ facts set the policy:
   collaborator.
 - `docs/people/rw/` — Robert Woodberry, historical mission-station
   data collaborator and reviewer.
-- Engineering and agents: `docs/development/`, `docs/playbooks/`,
-  `AGENTS.md` (public, generic contribution rules only).
+- Engineering: `docs/development/`, `docs/playbooks/`.
 - `docs/people/research-tier-onboarding.md` — how team members join the
   private research tier; membership is JB's grant.
 

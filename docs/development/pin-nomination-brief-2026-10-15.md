@@ -18,7 +18,7 @@ The third piece is the portal's own nomination flow. `enterPinMode` opens an ent
 
 ## 3. The design
 
-The design adds a third hand-off mode, `nominate`, beside `revise` and `report_issue`. The public map builds the link; the portal opens its existing nomination flow at the linked point. All entry, proximity checking and review stay in the portal, as AGENTS.md requires: a nomination is a provisional claim, and the public map writes nothing.
+The design adds a third hand-off mode, `nominate`, beside `revise` and `report_issue`. The public map builds the link; the portal opens its existing nomination flow at the linked point. All entry, proximity checking and review stay in the portal, as the project's rules require: a nomination is a provisional claim, and the public map writes nothing.
 
 ### 3.1 The pin card on the public map
 
