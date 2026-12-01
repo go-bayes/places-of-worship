@@ -110,3 +110,19 @@ test("the wide legal standing is the dated standing the review pane reads: a cha
   assert.equal(open.target_year_2013_legal_standing, "tolerated");
   assert.equal(open.target_year_2018_legal_standing, "not_stated");
 });
+
+test("a place retired into a written place is listed as retired even when only a private task carries it, without its refs, minting task or an unnamed successor", () => {
+  const source = {
+    place: { site_id: "n9", status: "retired", replaced_by: ["n1", "n8"], minted_from_task_id: "task_p", created_at: 1 },
+    refs: [{ ref: "task_p", ref_kind: "task" }, { ref: "house-church-record-9", ref_kind: "source_record" }],
+  };
+  const successor = { ...input("task_a"), retired_sources: [source] };
+  const hidden = { ...input("task_p", { siteId: "n9", privacy: "restricted", refs: source.refs, ownRefs: source.refs }), place: source };
+  const files = buildPlaceFiles([successor, hidden], YEARS);
+  assert.deepEqual(files.place_registry.map((row) => [row.site_id, row.status, row.replaced_by, row.refs, row.minted_from_task_id]), [
+    ["n1", "active", [], [{ ref: "task_a", ref_kind: "task" }], "task_a"],
+    ["n9", "retired", ["n1"], [], null],
+  ]);
+  assert.ok(!JSON.stringify(files.place_registry).includes("task_p"));
+  assert.ok(!JSON.stringify(files.place_registry).includes("house-church-record-9"));
+});

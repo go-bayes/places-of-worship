@@ -2149,3 +2149,130 @@ test("rejected candidates: listRejectedCandidates lists criteria, civic and comp
   assert.equal(home.latitude, null);
   assert.equal(home.longitude, null);
 });
+
+test("pooling: a split frozen after its source's task was reopened still retires the source, by its site_id, status and successor alone", async () => {
+  const { poolPlaceYearStates } = await import("./lib/placeExport.ts");
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_n601", 601));
+  await acceptTask(w, "task_n601", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const first = await frozenFiles(w, ["task_n601"]);
+  await w.addTask({ task_id: "task_succ", status: "in_progress", candidate_site_id: "candidate:task_succ" });
+  await acceptTask(w, "task_succ", { decision: { identity_decision: "split", linked_site_ids: ["n601"] }, draft: PRESENT_2018_2023 });
+  // the source's task is reopened, so its evidence is no longer cleared;
+  // its place stays retired
+  await reopenTask._handler(w.as(w.reviewer), { taskId: "task_n601", reason: "Reopening to check the source record." });
+  const later = await frozenFiles(w, ["task_succ"]);
+  const source = later.registry.find((row) => row.site_id === "n601");
+  // the retirement is carried without any of the source's refs or tasks
+  assert.deepEqual(source, { site_id: "n601", status: "retired", replaced_by: ["candidate:task_succ"], refs: [], minted_from_task_id: null, created_at: source?.created_at });
+  assert.ok(!JSON.stringify(later.registry).includes("task_n601"));
+  assert.ok(!JSON.stringify(later.placeLinks).includes("task_n601"));
+  for (const order of [[first, later], [later, first]]) {
+    const pooled = poolPlaceYearStates(order.map((files) => ({ frozen_at: files.manifest.frozen_at, place_year_states: files.placeYears, place_registry: files.registry })));
+    assert.deepEqual([...new Set(pooled.map((row) => row.site_id))], ["candidate:task_succ"]);
+  }
+});
+
+test("pooling: a lineage of more than 256 retired places is followed to its end, and a place reached twice is listed once", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_tip", 700));
+  await acceptTask(w, "task_tip", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  // chain[i] was replaced by chain[i + 1], and the last by n700
+  const chain = Array.from({ length: 300 }, (_, index) => `pow:chain${String(index).padStart(4, "0")}`);
+  for (const [index, siteId] of chain.entries()) {
+    await w.db.insert("places", {
+      site_id: siteId, status: "retired", replaced_by: [chain[index + 1] ?? "n700"], minted_from_task_id: `task_gone_${index}`,
+      minted_acceptance_id: `acceptance_gone_${index}`, replaces: index === 0 ? [] : [chain[index - 1]], created_at: 1,
+    });
+  }
+  // the tip also names an earlier place directly, so one place is reached twice
+  w.row("places", "site_id", "n700").replaces = [chain.at(-1), chain[10]];
+  const files = await frozenFiles(w, ["task_tip"]);
+  assert.equal(files.registry.length, chain.length + 1);
+  assert.deepEqual(files.registry.filter((row) => row.status === "retired").map((row) => row.site_id), chain);
+  assert.deepEqual(files.registry.find((row) => row.site_id === chain[10]).replaced_by, [chain[11]]);
+});
+
+test("privacy: a link naming a restricted task outside the bundle exports the cleared place it resolves to, never that task's refs", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_origin", 400));
+  await w.addTask(osmAt("task_sib", 401));
+  await w.addTask({ task_id: "task_hidden", status: "in_progress", candidate_site_id: "candidate:task_hidden" });
+  await acceptTask(w, "task_origin", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await acceptTask(w, "task_sib", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await acceptTask(w, "task_hidden", { decision: { identity_decision: "duplicate", linked_site_ids: ["n401"] }, draft: { ...PRESENT_2018_2023, privacy_flag: "restricted" } });
+  const siteOf = Object.fromEntries(w.rows.place_refs.filter((row) => row.ref_kind === "task").map((row) => [row.ref, row.site_id]));
+  assert.equal(siteOf.task_hidden, "n401");
+  const decision = w.row("review_decisions", "task_id", "task_origin").review_decision_id;
+  for (const [id, toRef] of [["pl_task", "task_hidden"], ["pl_candidate", "candidate:task_hidden"], ["pl_site", "n401"], ["pl_sib", "task_sib"]]) {
+    await w.db.insert("place_links", { place_link_id: id, review_decision_id: decision, task_id: "task_origin", from_ref: "n400", to_ref: toRef, link_type: "by_location", created_at: 1 });
+  }
+  const files = await frozenFiles(w, ["task_origin", "task_sib"]);
+  assert.deepEqual(files.placeLinks.map((row) => [row.place_link_id, row.to_ref, row.to_site_id]), [
+    ["pl_candidate", "n401", "n401"],
+    ["pl_sib", "task_sib", "n401"],
+    ["pl_site", "n401", "n401"],
+    ["pl_task", "n401", "n401"],
+  ]);
+  assert.ok(!JSON.stringify(files).includes("task_hidden"));
+});
+
+test("privacy: a place outside the bundle whose authority draft is withdrawn is not named, though its evidence pin still holds", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_from", 470));
+  await w.addTask(osmAt("task_to", 471));
+  await acceptTask(w, "task_from", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await acceptTask(w, "task_to", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const decision = w.row("review_decisions", "task_id", "task_from").review_decision_id;
+  await w.db.insert("place_links", { place_link_id: "pl_to", review_decision_id: decision, task_id: "task_from", from_ref: "n470", to_ref: "n471", link_type: "by_location", created_at: 1 });
+  const freezeFrom = async () => {
+    const files = await frozenFiles(w, ["task_from"]);
+    w.row("tasks", "task_id", "task_from").status = "pi_accepted";
+    return files;
+  };
+  assert.deepEqual((await freezeFrom()).placeLinks.map((row) => row.to_site_id), ["n471"]);
+  const draft = w.row("evidence_drafts", "evidence_draft_id", "task_to:draft");
+  assert.equal(draft.draft_status, "accepted_for_export");
+  for (const status of ["withdrawn", "superseded", "submitted", "rejected"]) {
+    draft.draft_status = status;
+    assert.ok(!JSON.stringify(await freezeFrom()).includes("n471"), status);
+  }
+  draft.draft_status = "accepted_for_export";
+  assert.deepEqual((await freezeFrom()).placeLinks.map((row) => row.to_site_id), ["n471"]);
+});
+
+test("retrieval refuses a stored v2 batch missing a member its contract requires, even when its manifest and pins agree", async () => {
+  const w = await freezableScene();
+  const storage = fakeStorage();
+  w.as(w.admin2);
+  await freezeExportBatch._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
+  const row = w.row("export_batches", "export_batch_id", w.batch.export_batch_id);
+  const original = row.frozen_files.map((entry) => ({ ...entry }));
+  const manifestEntry = row.frozen_files.find((entry) => entry.filename === "export_manifest.json");
+  const plain = gunzipBundleFile(new Uint8Array(await (await storage.get(manifestEntry.storage_id)).arrayBuffer()));
+  const { manifest_hash: _hash, ...manifest } = JSON.parse(new TextDecoder().decode(plain));
+  // a manifest rewritten without place_registry.jsonl, stored and pinned as
+  // the batch's own, beside a storage list that also lacks it
+  const store = async (body) => {
+    const bytes = utf8Bytes(JSON.stringify({ ...body, manifest_hash: objectHash(body) }));
+    const storageId = await storage.store(new Blob([bytes]));
+    row.manifest_hash = objectHash(body);
+    return { filename: "export_manifest.json", content_type: manifestEntry.content_type, storage_id: storageId, sha256: await sha256Hex(bytes), byte_length: bytes.length };
+  };
+  const without = { ...manifest, files: manifest.files.filter((file) => file.filename !== "place_registry.jsonl") };
+  const replaced = await store(without);
+  row.frozen_files = original.filter((entry) => entry.filename !== "place_registry.jsonl").map((entry) => (entry.filename === "export_manifest.json" ? replaced : entry));
+  await assert.rejects(getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id }), /pow-export-bundle\.v2 requires place_registry\.jsonl/);
+  // a member stored twice is refused too
+  const doubled = await store(manifest);
+  row.frozen_files = [...original.map((entry) => (entry.filename === "export_manifest.json" ? doubled : entry)), original.find((entry) => entry.filename === "tasks.jsonl")];
+  await assert.rejects(getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id }), /tasks\.jsonl is stored 2 times; pow-export-bundle\.v2 holds it once/);
+  // the complete batch is served and verified
+  row.frozen_files = original.map((entry) => (entry.filename === "export_manifest.json" ? doubled : entry));
+  const served = await getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
+  assert.equal(served.disposition.verified, true);
+});

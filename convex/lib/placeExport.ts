@@ -200,24 +200,42 @@ export function buildPlaceFiles(
     for (const ref of input.own_refs) keys.add(ref.ref_kind + " " + ref.ref);
     publicRefsBySite.set(siteId, keys);
   }
-  // the places of this bundle that are left out for privacy: a place whose
-  // row task is private, or that only private tasks carry. no public row
-  // names them, as a replacement or as the other end of a link
+  // the places of this bundle whose rows are written: a clear task's place,
+  // unless it is an active place whose row task is private
+  const writesPlace = (input: TaskExportInput): input is TaskExportInput & { place: TaskPlace } => {
+    if (input.place === null || privateIds.has(input.task.task_id)) return false;
+    const rowTaskId = rowTasks.get(input.place.place.site_id);
+    return !(input.place.place.status === "active" && rowTaskId !== undefined && privateIds.has(rowTaskId));
+  };
+  // the places of this bundle left out for privacy (a place whose row task
+  // is private, or that only private tasks carry) are never named as a
+  // successor or as the other end of a link. a retired one is still listed
+  // as retired, with no refs, when a written place replaced it (below)
   const listedSites = new Set<string>();
   const seenSites = new Set<string>();
   for (const input of sorted) {
     if (input.place === null) continue;
-    const { site_id: siteId, status } = input.place.place;
-    seenSites.add(siteId);
-    if (privateIds.has(input.task.task_id)) continue;
-    const rowTaskId = rowTasks.get(siteId);
-    if (status === "active" && rowTaskId !== undefined && privateIds.has(rowTaskId)) continue;
-    listedSites.add(siteId);
+    seenSites.add(input.place.place.site_id);
+    if (writesPlace(input)) listedSites.add(input.place.place.site_id);
   }
-  const withheldSites = new Set([...seenSites].filter((siteId) => !listedSites.has(siteId)));
+  // the retired places listed beside a written place they were retired
+  // into (below): each is in the registry, so naming it as another retired
+  // place's successor discloses nothing more
+  const carriedRetired = new Set<string>();
+  for (const input of sorted) {
+    if (!writesPlace(input)) continue;
+    for (const source of input.retired_sources ?? []) if (source.place.status === "retired") carriedRetired.add(source.place.site_id);
+  }
   // a place a public row may name: a listed place of this bundle, or a
   // place outside it whose evidence is cleared
   const nameable = (siteId: string) => listedSites.has(siteId) || (!seenSites.has(siteId) && externalClear.has(siteId));
+  // whether a ref that resolves to a nameable place may itself be written
+  const publicRefNamesBySite = new Map([...publicRefsBySite.entries()].map(([id, keys]) => [id, new Set([...keys].map((key) => key.slice(key.indexOf(" ") + 1)))]));
+  const refCleared = (ref: string, siteId: string) =>
+    ref === siteId
+    || isOsmRef(ref)
+    || (publicRefNamesBySite.get(siteId)?.has(ref) ?? false)
+    || (!seenSites.has(siteId) && externalClear.has(siteId));
   const registryRow = (place: TaskPlace["place"], refs: TaskPlace["refs"], known: PlaceRegistryRow | undefined): PlaceRegistryRow => {
     const publicRefs = publicRefsBySite.get(place.site_id) ?? new Set<string>();
     const mergedRefs = new Map((known?.refs ?? []).map((ref) => [ref.ref_kind + " " + ref.ref, ref]));
@@ -228,7 +246,7 @@ export function buildPlaceFiles(
     return {
       site_id: place.site_id,
       status: place.status,
-      replaced_by: place.replaced_by.filter((id) => nameable(id)).sort(),
+      replaced_by: place.replaced_by.filter((id) => nameable(id) || carriedRetired.has(id)).sort(),
       refs: [...mergedRefs.values()].sort((a, b) => (a.ref_kind + a.ref < b.ref_kind + b.ref ? -1 : 1)),
       // the minting task is named only when it is a clear task of this
       // bundle
@@ -244,19 +262,22 @@ export function buildPlaceFiles(
   }
 
   for (const input of sorted) {
-    if (input.place === null || privateIds.has(input.task.task_id)) continue;
+    // a place whose row task is private is left out whole
+    if (!writesPlace(input)) continue;
     const { place, refs } = input.place;
     const siteId = place.site_id;
-    // a place whose row task is private is left out whole
     const rowTaskId = rowTasks.get(siteId);
-    if (place.status === "active" && rowTaskId !== undefined && privateIds.has(rowTaskId)) continue;
 
     registry.set(siteId, registryRow(place, refs, registry.get(siteId)));
-    // a source this place replaced by a split, retired, is listed beside it
+    // a place retired into this one is listed beside it, whatever its own
+    // clearance, so pooling drops it wherever an earlier bundle counted it.
+    // its site_id, its retired status and the nameable successors are not
+    // evidence; its refs and minting task follow the rules above, so a
+    // source whose evidence is not cleared is listed with no refs and no
+    // minting task
     for (const source of input.retired_sources ?? []) {
+      if (source.place.status !== "retired") continue;
       const sourceId = source.place.site_id;
-      if (source.place.status !== "retired" || withheldSites.has(sourceId)) continue;
-      if (!seenSites.has(sourceId) && !externalClear.has(sourceId)) continue;
       registry.set(sourceId, registryRow(source.place, source.refs, registry.get(sourceId)));
     }
 
@@ -277,7 +298,13 @@ export function buildPlaceFiles(
         task_id: input.task.task_id,
         from_site_id: siteId,
         from_ref: link.from_ref,
-        to_ref: link.to_ref,
+        // the ref as recorded is written only when that ref is itself
+        // cleared: the place's own site_id, an openstreetmap object, a ref
+        // a clear task of this bundle carries for that place, or any ref of
+        // a cleared place outside the bundle. otherwise (a restricted
+        // sibling's task id or candidate id, say) the link names the place
+        // the ref resolves to by its site_id
+        to_ref: toSiteId === null || refCleared(link.to_ref, toSiteId) ? link.to_ref : toSiteId,
         to_site_id: toSiteId,
         link_type: link.link_type,
         start: link.start ?? null,

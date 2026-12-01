@@ -387,9 +387,6 @@ function flattenFiles(filesByFilename: Record<string, BuiltFile>): Record<string
   return flat;
 }
 
-// the most places followed back through one place's retirements
-const MAX_RETIREMENT_STEPS = 256;
-
 // every row the bundle carries for a batch, gathered in the sorted,
 // de-duplicated task/decision/acceptance id order the manifest itself uses;
 // the per-task reads are the same indexed queries the pre-freeze bundle used,
@@ -492,6 +489,18 @@ async function collectBundleRows(
   const occupancyLinks: Doc<"occupancy_links">[] = [];
   const toSiteIds: Record<string, string | null> = {};
   const retiredSources = new Map<string, TaskPlace[]>();
+  // each place read while following retirements, with its refs, read once
+  // per bundle however many tasks' lineages reach it
+  const lineagePlaces = new Map<string, TaskPlace | null>();
+  const lineagePlace = async (siteId: string): Promise<TaskPlace | null> => {
+    if (lineagePlaces.has(siteId)) return lineagePlaces.get(siteId) ?? null;
+    const place = await placeBySiteId(ctx, siteId);
+    const read: TaskPlace | null = place === null
+      ? null
+      : { place, refs: await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", place.site_id)).collect() };
+    lineagePlaces.set(siteId, read);
+    return read;
+  };
   for (const task of tasks) {
     const place = await placeForTask(ctx, task.task_id);
     taskPlaces.set(
@@ -530,35 +539,38 @@ async function collectBundleRows(
       const sources: TaskPlace[] = [];
       // each retired place is listed once, and the places it replaced are
       // followed back from it however it was found, so a chain of splits or
-      // merges retires every earlier place
+      // merges retires every earlier place. the walk runs to the end of the
+      // lineage, however long: each step reads one place and its refs, a
+      // place already listed is never read or queued again, and a lineage
+      // too large for one transaction's reads fails the freeze rather than
+      // listing part of it
       const visited = new Set<string>();
       const queue: [string, string][] = [];
-      const addSource = async (source: Doc<"places"> | null, successorId: string): Promise<void> => {
-        if (source === null || source.status !== "retired" || !source.replaced_by.includes(successorId)) return;
-        if (visited.has(source.site_id)) return;
-        visited.add(source.site_id);
-        sources.push({
-          place: source,
-          refs: await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", source.site_id)).collect(),
-        });
-        for (const earlier of source.replaces ?? []) queue.push([earlier, source.site_id]);
+      let head = 0;
+      const enqueue = (sourceId: string, successorId: string): void => {
+        if (!visited.has(sourceId)) queue.push([sourceId, successorId]);
+      };
+      const addSource = (source: TaskPlace | null, successorId: string): void => {
+        if (source === null || source.place.status !== "retired" || !source.place.replaced_by.includes(successorId)) return;
+        if (visited.has(source.place.site_id)) return;
+        visited.add(source.place.site_id);
+        sources.push(source);
+        for (const earlier of source.place.replaces ?? []) enqueue(earlier, source.place.site_id);
       };
       for (const ref of [...new Set(sourceRefs)].sort()) {
-        await addSource(await splitSourcePlace(ctx, ref), ownPlace.place.site_id);
+        const named = await splitSourcePlace(ctx, ref);
+        addSource(named === null ? null : await lineagePlace(named.site_id), ownPlace.place.site_id);
       }
       // the registry's own record of what each place replaces, whatever
       // decision retired it (a split, a merge into this place, a successor
       // reaccepted as the same place), followed back through earlier
       // retirements
-      for (const id of ownPlace.place.replaces ?? []) queue.push([id, ownPlace.place.site_id]);
-      for (let steps = 0; queue.length > 0; steps += 1) {
-        // a lineage longer than this is refused rather than cut short, so
-        // no bundle lists part of a place's retirements
-        if (steps >= MAX_RETIREMENT_STEPS) {
-          throw new Error(`Task ${task.task_id}: the places retired into ${ownPlace.place.site_id} form a lineage longer than ${MAX_RETIREMENT_STEPS} steps; the bundle would not list every retirement.`);
-        }
-        const [sourceId, successorId] = queue.shift() as [string, string];
-        await addSource(await placeBySiteId(ctx, sourceId), successorId);
+      for (const id of ownPlace.place.replaces ?? []) enqueue(id, ownPlace.place.site_id);
+      while (head < queue.length) {
+        const [sourceId, successorId] = queue[head];
+        head += 1;
+        if (visited.has(sourceId)) continue;
+        addSource(await lineagePlace(sourceId), successorId);
       }
       sources.sort((a, b) => (a.place.site_id < b.place.site_id ? -1 : 1));
       if (sources.length > 0) retiredSources.set(task.task_id, sources);
@@ -635,7 +647,9 @@ async function placeEvidenceCleared(ctx: any, siteId: string): Promise<boolean> 
     const draftId = authority.evidence_draft_id;
     const drafts: Doc<"evidence_drafts">[] = await ctx.db.query("evidence_drafts").withIndex("by_task_status", (q: any) => q.eq("task_id", taskId)).collect();
     const draft = drafts.find((row) => row.evidence_draft_id === draftId);
-    if (draft === undefined) return false;
+    // the draft is still the accepted record: a draft since withdrawn,
+    // superseded or sent back for review does not clear the place
+    if (draft === undefined || draft.draft_status !== "accepted_for_export") return false;
     if (authority.evidence_version_hash !== undefined && draft.evidence_version_hash !== authority.evidence_version_hash) return false;
     const current = <T extends { parent_evidence_draft_id: string; claim_status?: string }>(rows: T[]) =>
       rows.filter((row) => row.parent_evidence_draft_id === draftId && (row.claim_status === undefined || row.claim_status === "submitted"));
@@ -2164,6 +2178,53 @@ export function assertStoredMembersMatchManifest(
   }
 }
 
+// the members a stored bundle must hold under the contract it was frozen
+// under: the manifest and every content file that contract names, each
+// once. null for a contract this reader does not know
+export function requiredBundleMembers(contract: unknown): string[] | null {
+  const content = Object.keys(FILE_CONTENT_TYPES);
+  if (contract === "pow-export-bundle.v1") return ["export_manifest.json", ...content.filter((name) => !V2_PLACE_FILENAMES.has(name))].sort();
+  if (contract === "pow-export-bundle.v2") return ["export_manifest.json", ...content].sort();
+  return null;
+}
+
+// a frozen batch's manifest and stored members against the contract it
+// pins: every member the contract requires is declared (the manifest
+// itself aside) and stored exactly once, and nothing else is declared or
+// stored, so a manifest and storage list that agree in leaving a member out
+// are refused rather than certified
+export function assertContractMembers(
+  exportBatchId: string,
+  contract: unknown,
+  manifest: Record<string, unknown>,
+  stored: readonly { filename: string }[],
+): void {
+  const required = requiredBundleMembers(contract);
+  if (required === null) {
+    throw new Error(`Export batch ${exportBatchId}: bundle contract ${String(contract)} is not one this reader verifies.`);
+  }
+  const declared = (Array.isArray(manifest.files) ? (manifest.files as { filename?: unknown }[]) : []).map((file) => String(file.filename));
+  const tally = (names: readonly string[]) => {
+    const counts = new Map<string, number>();
+    for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+    return counts;
+  };
+  const lists: [string, Map<string, number>, readonly string[]][] = [
+    ["declared in its manifest", tally(declared), required.filter((name) => name !== "export_manifest.json")],
+    ["stored", tally(stored.map((entry) => entry.filename)), required],
+  ];
+  for (const [where, counts, expected] of lists) {
+    for (const name of expected) {
+      const count = counts.get(name) ?? 0;
+      if (count === 0) throw new Error(`Export batch ${exportBatchId}: ${String(contract)} requires ${name}, which is not ${where}.`);
+      if (count > 1) throw new Error(`Export batch ${exportBatchId}: ${name} is ${where} ${count} times; ${String(contract)} holds it once.`);
+    }
+    for (const name of [...counts.keys()].sort()) {
+      if (!expected.includes(name)) throw new Error(`Export batch ${exportBatchId}: ${name} is ${where}, but ${String(contract)} has no such member.`);
+    }
+  }
+}
+
 export const getExportBundle = action({
   args: { exportBatchId: v.string() },
   returns: v.object({
@@ -2270,6 +2331,11 @@ export const getExportBundle = action({
       // each with its declared hash and length: a missing or undeclared
       // member is refused rather than certified
       assertStoredMembersMatchManifest(args.exportBatchId, manifestRecord, batch.frozen_files);
+
+      // and they hold exactly the members the pinned contract requires,
+      // each once, so a manifest and storage list that agree in leaving a
+      // member out are refused too
+      assertContractMembers(args.exportBatchId, batch.bundle_contract ?? manifestRecord.bundle_contract, manifestRecord, batch.frozen_files);
 
       // a stored bundle is served as stored: a file its manifest does not
       // declare (the v2 place files of a v1 batch) is left out rather than
