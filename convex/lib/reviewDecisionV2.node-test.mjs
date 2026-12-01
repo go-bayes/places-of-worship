@@ -88,6 +88,20 @@ test("the version 2 envelope sorts its set-like arrays, so input order does not 
   assert.ok(!canonicalJson(one).includes("rejection_kind"));
 });
 
+test("the version 2 envelope binds the place a duplicate names: changing only the target changes the hash", () => {
+  const base = {
+    v1Fields: { task_id: "t", decision_status: "accepted_for_export", identity_decision: "duplicate" },
+    identityFindings: undefined, placeLinks: [], criteriaAssessment: criteria(), rejectionKind: undefined, rulingsCited: undefined,
+    definitionSha256: "abc", reviewSnapshotHash: undefined,
+  };
+  const one = canonicalJson(decisionHashV2Envelope({ ...base, linkedSiteIds: ["n1"] }));
+  const two = canonicalJson(decisionHashV2Envelope({ ...base, linkedSiteIds: ["n2"] }));
+  assert.notEqual(one, two);
+  assert.equal(canonicalJson(decisionHashV2Envelope({ ...base, linkedSiteIds: ["n2", "n1"] })), canonicalJson(decisionHashV2Envelope({ ...base, linkedSiteIds: ["n1", "n2"] })));
+  // no target: the key drops out, as before
+  assert.equal(canonicalJson(decisionHashV2Envelope({ ...base, linkedSiteIds: undefined })), canonicalJson(decisionHashV2Envelope(base)));
+});
+
 // a frozen vector: two competing findings, unsorted place links and cited
 // rulings. any change to the envelope, to sortedFindings or to
 // sortedPlaceLinks changes this hash and must come with a new hash version

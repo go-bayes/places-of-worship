@@ -40,7 +40,7 @@ import {
   type TaskExportInput,
   type TaskPlace,
 } from "./lib/placeExport";
-import { placeForTask, placeNamedBySiteId, placesForRef } from "./lib/placeRegistry";
+import { placeForTask, placeNamedBySiteId, placesForRef, splitSourcePlace } from "./lib/placeRegistry";
 import { mapRefOf, registryRefsOf } from "./lib/placeRefs";
 import { assertOneRowPerPlace, assertPlaceYearGrid } from "./lib/portalContracts";
 import { DEFINITION_STAMP } from "./lib/rulingRegister.generated.ts";
@@ -277,6 +277,8 @@ const FILE_CONTENT_TYPES: Record<string, string> = {
   "place_registry.jsonl": "application/x-ndjson",
 };
 
+const V2_PLACE_FILENAMES: ReadonlySet<string> = new Set(["place_year_states.jsonl", "community_use_links.jsonl", "place_links.jsonl", "place_registry.jsonl"]);
+
 const FILE_KEYS: Record<string, string> = {
   "export_manifest.json": "export_manifest_json",
   "tasks.jsonl": "tasks_jsonl",
@@ -482,6 +484,7 @@ async function collectBundleRows(
   const placeLinks: Doc<"place_links">[] = [];
   const occupancyLinks: Doc<"occupancy_links">[] = [];
   const toSiteIds: Record<string, string | null> = {};
+  const retiredSources = new Map<string, TaskPlace[]>();
   for (const task of tasks) {
     const place = await placeForTask(ctx, task.task_id);
     taskPlaces.set(
@@ -507,6 +510,27 @@ async function collectBundleRows(
       const bySiteId = await placeNamedBySiteId(ctx, link.to_ref);
       const named = bySiteId !== null ? [bySiteId] : await placesForRef(ctx, link.to_ref);
       toSiteIds[link.to_ref] = named.length === 1 ? named[0].site_id : null;
+    }
+    // the places this task's place replaced by a split (a typed split_from
+    // link, or a v1 split's linked places), read so the bundle records the
+    // source's retirement even when the source's own task is not in it
+    const ownPlace = taskPlaces.get(task.task_id);
+    if (ownPlace !== null && ownPlace !== undefined) {
+      const sourceRefs = [
+        ...links.filter((link) => link.link_type === "split_from").map((link) => link.to_ref),
+        ...(authority.identity_decision === "split" ? authority.linked_site_ids ?? [] : []),
+      ];
+      const sources: TaskPlace[] = [];
+      for (const ref of [...new Set(sourceRefs)].sort()) {
+        const source = await splitSourcePlace(ctx, ref);
+        if (source === null || source.status !== "retired" || !source.replaced_by.includes(ownPlace.place.site_id)) continue;
+        if (sources.some((known) => known.place.site_id === source.site_id)) continue;
+        sources.push({
+          place: source,
+          refs: await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", source.site_id)).collect(),
+        });
+      }
+      if (sources.length > 0) retiredSources.set(task.task_id, sources);
     }
     if (authority.evidence_draft_id !== undefined) {
       occupancyLinks.push(
@@ -537,6 +561,7 @@ async function collectBundleRows(
     placeLinks,
     occupancyLinks,
     toSiteIds,
+    retiredSources,
   };
 }
 
@@ -582,6 +607,7 @@ function taskExportInputs(rows: BundleRows): TaskExportInput[] {
       place_links: rows.placeLinks.filter((row) => row.task_id === task.task_id),
       to_site_ids: rows.toSiteIds,
       own_refs: registryRefsOf(task),
+      retired_sources: rows.retiredSources.get(task.task_id) ?? [],
     });
   }
   return inputs;
@@ -657,6 +683,14 @@ async function buildBundle(
 }> {
   const rows = await collectBundleRows(ctx, batch);
   const { wide, fileTexts, recordCounts, placeFiles } = bundleFileTexts(batch.country_code, rows);
+  // the counting unit: a frozen bundle never holds a row with no site_id.
+  // a task accepted before the registry is registered by the backfill
+  // first; a draft preview still shows it, listed in unregistered_task_ids
+  if (includeHash && placeFiles.unregistered_task_ids.length > 0) {
+    throw new Error(
+      `Export batch ${batch.export_batch_id}: ${placeFiles.unregistered_task_ids.join(", ")} ${placeFiles.unregistered_task_ids.length === 1 ? "has" : "have"} no place in the registry, so ${placeFiles.unregistered_task_ids.length === 1 ? "its row" : "their rows"} would carry no site_id. Run places:backfillRegistry, then freeze again.`,
+    );
+  }
 
   const filesManifest = Object.keys(fileTexts)
     .sort()
@@ -1988,11 +2022,12 @@ const exportBundleFiles = v.object({
   evidence_head_changes_jsonl: v.string(),
   task_acceptances_jsonl: v.string(),
   review_snapshots_jsonl: v.string(),
-  // pow-export-bundle.v2; empty for a batch frozen under v1
-  place_year_states_jsonl: v.string(),
-  community_use_links_jsonl: v.string(),
-  place_links_jsonl: v.string(),
-  place_registry_jsonl: v.string(),
+  // pow-export-bundle.v2; absent for a batch stored under v1, whose
+  // manifest does not declare them
+  place_year_states_jsonl: v.optional(v.string()),
+  community_use_links_jsonl: v.optional(v.string()),
+  place_links_jsonl: v.optional(v.string()),
+  place_registry_jsonl: v.optional(v.string()),
 });
 
 // getExportBundle: an action returning the manifest, the sixteen files as
@@ -2108,8 +2143,12 @@ export const getExportBundle = action({
         );
       }
 
+      // a stored bundle is served as stored: a file its manifest does not
+      // declare (the v2 place files of a v1 batch) is left out rather than
+      // served empty, so materialising it adds no undeclared file
       const flat: Record<string, string> = {};
       for (const [filename, key] of Object.entries(FILE_KEYS)) {
+        if (V2_PLACE_FILENAMES.has(filename) && filesByFilename[filename] === undefined) continue;
         flat[key] = filesByFilename[filename] ?? "";
       }
 

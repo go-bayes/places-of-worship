@@ -21,7 +21,7 @@ registerHooks({
   },
 });
 
-const { buildPlaceFiles, poolPlaceYearStates } = await import("./placeExport.ts");
+const { buildPlaceFiles, poolPlaceYearStates, wideV2Columns } = await import("./placeExport.ts");
 const { countPlacesByYear } = await import("./portalContracts.ts");
 
 const YEARS = [2013, 2018];
@@ -81,4 +81,20 @@ test("pooling bundles keeps, for each site_id, the rows of the bundle frozen las
     { frozen_at: 30, ...retired },
   ]);
   assert.deepEqual([...new Set(withRetirement.map((row) => row.site_id))], ["n1"]);
+});
+
+test("the wide legal standing is the dated standing the review pane reads: a change within a year, and a claim with one known bound", () => {
+  const claim = (id, code, earliest, latest) => ({
+    historical_claim_id: id, claim_kind: "legal_standing", claim_status: "submitted", value_code: code, claim_timing: "state",
+    earliest_supported_date: earliest, latest_supported_date: latest, continues_through_observation: false, privacy_flag: "clear",
+  });
+  const base = input("task_a");
+  // tolerated from january, prohibited from november of the same year
+  const within = wideV2Columns({ ...base, claims: [claim("c1", "tolerated", "2018-01-10", "2018-12-31"), claim("c2", "prohibited", "2018-11-02", "2018-12-31")] }, YEARS);
+  assert.equal(within.target_year_2018_legal_standing, "prohibited");
+  assert.equal(within.target_year_2013_legal_standing, "not_stated");
+  // a claim with only its latest date covers that year alone
+  const onlyLatest = wideV2Columns({ ...base, claims: [claim("c3", "registered", undefined, "2013")] }, YEARS);
+  assert.equal(onlyLatest.target_year_2013_legal_standing, "registered");
+  assert.equal(onlyLatest.target_year_2018_legal_standing, "not_stated");
 });

@@ -107,6 +107,19 @@ class MaterialiseContractTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "place_year_states.jsonl"):
                 materialiser.materialise(bundle, Path(tmp) / "bundle")
 
+    def test_a_v1_bundle_served_with_empty_v2_keys_writes_only_its_declared_files(self) -> None:
+        bundle = action_bundle_from_directory(FIXTURE_ROOT / "pow-export-bundle.v1")
+        for key in ("place_year_states_jsonl", "community_use_links_jsonl", "place_links_jsonl", "place_registry_jsonl"):
+            bundle["files"][key] = ""
+        declared = {entry["filename"] for entry in bundle["export_manifest"]["files"]}
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "bundle"
+            summary = materialiser.materialise(bundle, out)
+            written = {path.name for path in out.iterdir()} - {"SHA256SUMS"}
+            self.assertEqual(written, declared | {"export_manifest.json"})
+            self.assertFalse((out / "place_registry.jsonl").exists())
+            self.assertEqual({entry["filename"] for entry in summary["files"]}, declared | {"export_manifest.json"})
+
     def test_an_unknown_bundle_contract_is_refused(self) -> None:
         bundle = action_bundle_from_directory(FIXTURE_ROOT / "pow-export-bundle.v2")
         manifest = json.loads(bundle["files"]["export_manifest_json"])

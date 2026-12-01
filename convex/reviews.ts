@@ -464,6 +464,7 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
         rulingsCited: v2.rulingsCited,
         definitionSha256: v2.definitionStamp.definition_sha256,
         reviewSnapshotHash: args.snapshotHash,
+        linkedSiteIds: v2.linkedSiteIds,
       })
       : args.snapshotHash === undefined ? hashInput : {
         schema_version: "review-decision.v1",

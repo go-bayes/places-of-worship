@@ -209,6 +209,10 @@ export function decisionHashV2Envelope(args: {
   rulingsCited: readonly string[] | undefined;
   definitionSha256: string;
   reviewSnapshotHash: string | undefined;
+  // the place ids the decision's links resolve to (stored as
+  // linked_site_ids), a duplicate's target among them; bound so a different
+  // target gives a different hash
+  linkedSiteIds?: readonly string[] | undefined;
 }): Record<string, unknown> {
   return {
     schema_version: REVIEW_DECISION_V2_SCHEMA,
@@ -217,6 +221,7 @@ export function decisionHashV2Envelope(args: {
       review_contract_version: "review_v2",
       identity_findings: args.identityFindings === undefined ? undefined : sortedFindings(args.identityFindings),
       place_links: sortedPlaceLinks(args.placeLinks),
+      linked_site_ids: args.linkedSiteIds === undefined || args.linkedSiteIds.length === 0 ? undefined : [...new Set(args.linkedSiteIds)].sort(),
       criteria_assessment: args.criteriaAssessment,
       rejection_kind: args.rejectionKind,
       rulings_cited: args.rulingsCited === undefined ? undefined : [...args.rulingsCited].sort(),

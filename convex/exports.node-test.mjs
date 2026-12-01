@@ -1669,11 +1669,19 @@ test("counting unit: distinct site_id values reproduce the place counts, unlike 
   await acceptTask(w, "task_e", { decision: { identity_decision: "duplicate", linked_site_ids: ["task_c"] }, draft: PRESENT_2018_2023 });
   await acceptTask(w, "task_d", { draft: { target_year_statuses: { "2023": "present" } } });
 
-  // five communities: two at A, one at B, two at C
+  // five community-use links: two at A, one at B, two at C. they belong
+  // to three registered communities: one worships at A and at B, another
+  // at A and at C, and a third at C only
+  const communityOf = {
+    "link:a1": "community:aaaaaaaaaaaaaaaa", "link:b1": "community:aaaaaaaaaaaaaaaa",
+    "link:a2": "community:bbbbbbbbbbbbbbbb", "link:c2": "community:bbbbbbbbbbbbbbbb",
+    "link:c1": "community:cccccccccccccccc",
+  };
   for (const [draftId, linkIds] of [["task_a:draft", ["link:a1", "link:a2"]], ["task_b:draft", ["link:b1"]], ["task_c:draft", ["link:c1", "link:c2"]]]) {
     for (const linkId of linkIds) {
       await w.db.insert("occupancy_links", {
-        parent_draft_id: draftId, task_id: draftId.split(":")[0], link_id: linkId, community_label: `Community ${linkId}`, created_at: 1, updated_at: 1,
+        parent_draft_id: draftId, task_id: draftId.split(":")[0], link_id: linkId, community_label: `Community ${linkId}`,
+        community_id: communityOf[linkId], created_at: 1, updated_at: 1,
       });
       // a current period names each link; a link no period names is not
       // exported
@@ -1703,13 +1711,19 @@ test("counting unit: distinct site_id values reproduce the place counts, unlike 
   // the other units give other numbers
   const tasksPresent2023 = taskIds.filter((taskId) => w.row("evidence_drafts", "task_id", taskId).target_year_statuses["2023"] === "present").length;
   const osmObjects = new Set(taskIds.map((taskId) => w.row("tasks", "task_id", taskId).matched_osm_id).filter(Boolean)).size;
-  const communities = new Set(files.useLinks.map((row) => row.link_id)).size;
+  const useLinks = new Set(files.useLinks.map((row) => row.link_id)).size;
+  const communities = new Set(files.useLinks.map((row) => row.community_id)).size;
+  assert.ok(files.useLinks.every((row) => typeof row.community_id === "string"));
   assert.equal(tasksPresent2023, 5);
   assert.equal(osmObjects, 3);
-  assert.equal(communities, 5);
-  assert.notEqual(placeCounts.get(2023), tasksPresent2023);
-  assert.notEqual(placeCounts.get(2023), osmObjects);
-  assert.notEqual(placeCounts.get(2023), communities);
+  assert.equal(useLinks, 5);
+  assert.equal(communities, 3);
+  // each unit is counted on its own and none reproduces the place count
+  for (const other of [tasksPresent2023, osmObjects, useLinks, communities]) assert.notEqual(placeCounts.get(2023), other);
+  // a community at two places is one community and two places
+  const placesOf = (communityId) => new Set(files.useLinks.filter((row) => row.community_id === communityId).map((row) => row.site_id)).size;
+  assert.equal(placesOf("community:aaaaaaaaaaaaaaaa"), 2);
+  assert.equal(placesOf("community:bbbbbbbbbbbbbbbb"), 2);
   // community rows name their place; they are never a count of places
   assert.deepEqual([...new Set(files.useLinks.map((row) => row.site_id))].length, 3);
 
@@ -1744,6 +1758,99 @@ test("privacy: a task whose evidence is not clear enters none of the v2 place fi
   assert.equal(files.wide.find((row) => row.site_id === "n41").privacy_flag, "restricted");
 });
 
+test("a stored batch whose files do not include the v2 place files is served without them, not with empty files", async () => {
+  const w = await freezableScene();
+  const storage = fakeStorage();
+  w.as(w.admin2);
+  await freezeExportBatch._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
+  const row = w.row("export_batches", "export_batch_id", w.batch.export_batch_id);
+  const v2Files = new Set(["place_year_states.jsonl", "community_use_links.jsonl", "place_links.jsonl", "place_registry.jsonl"]);
+  // as a batch stored under pow-export-bundle.v1 holds them: no v2 files
+  row.frozen_files = row.frozen_files.filter((entry) => !v2Files.has(entry.filename));
+  const bundle = await getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
+  for (const key of ["place_year_states_jsonl", "community_use_links_jsonl", "place_links_jsonl", "place_registry_jsonl"]) {
+    assert.equal(Object.hasOwn(bundle.files, key), false, key);
+  }
+  assert.equal(typeof bundle.files.tasks_jsonl, "string");
+});
+
+test("privacy: a clear place names no private minting task, and a link to a place left out for privacy is left out", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_private", 43));
+  await w.addTask(osmAt("task_clear", 43));
+  await w.addTask(osmAt("task_restricted", 44));
+  await w.addTask(osmAt("task_linker", 45));
+  // the private task mints n43; a clear task of the same place stands for it
+  await acceptTask(w, "task_private", { decision: { identity_decision: "same_site" }, draft: { ...PRESENT_2018_2023, privacy_flag: "restricted" } });
+  await acceptTask(w, "task_clear", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await acceptTask(w, "task_restricted", { decision: { identity_decision: "same_site" }, draft: { ...PRESENT_2018_2023, privacy_flag: "restricted" } });
+  await acceptTask(w, "task_linker", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const decisionOf = (taskId) => w.row("review_decisions", "task_id", taskId).review_decision_id;
+  for (const [id, toRef] of [["pl_place", "n44"], ["pl_task", "task_restricted"], ["pl_open", "n43"]]) {
+    await w.db.insert("place_links", { place_link_id: id, review_decision_id: decisionOf("task_linker"), task_id: "task_linker", from_ref: "n45", to_ref: toRef, link_type: "by_location", created_at: 1 });
+  }
+  const files = await frozenFiles(w, ["task_private", "task_clear", "task_restricted", "task_linker"]);
+  const n43 = files.registry.find((row) => row.site_id === "n43");
+  assert.equal(n43.minted_from_task_id, null);
+  assert.ok(!JSON.stringify(n43).includes("task_private"));
+  assert.equal(files.registry.find((row) => row.site_id === "n45").minted_from_task_id, "task_linker");
+  assert.deepEqual(files.registry.map((row) => row.site_id), ["n43", "n45"]);
+  // only the link to the clear place stays
+  assert.deepEqual(files.placeLinks.map((row) => [row.place_link_id, row.to_site_id]), [["pl_open", "n43"]]);
+  const text = JSON.stringify([files.registry, files.placeLinks, files.placeYears, files.useLinks]);
+  assert.ok(!text.includes("task_restricted") && !text.includes("n44") && !text.includes("task_private"));
+});
+
+test("privacy: a clear draft with a restricted period or claim has a wide row that is not clear, and no place rows", async () => {
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_period", 46));
+  await w.addTask(osmAt("task_claim", 47));
+  await acceptTask(w, "task_period", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await acceptTask(w, "task_claim", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  await w.db.insert("site_occupancies", {
+    occupancy_id: "task_period:draft:0", task_id: "task_period", parent_evidence_draft_id: "task_period:draft",
+    claim_status: "submitted", privacy_flag: "restricted", segment_index: 0, created_at: 1,
+  });
+  await w.db.insert("historical_claims", {
+    historical_claim_id: "claim_private", task_id: "task_claim", parent_evidence_draft_id: "task_claim:draft", claim_status: "submitted",
+    contract_version: "historical_claim_v1", created_by: w.ra._id, created_at: 1, updated_at: 1, claim_kind: "other",
+    claim_timing: "state", claim_text: "A note from a closed file.", reference_date: "2015", reference_date_basis: "stated",
+    confidence: "moderate", confidence_basis: "A file entry.", privacy_flag: "restricted",
+  });
+  const files = await frozenFiles(w, ["task_period", "task_claim"]);
+  assert.deepEqual(files.wide.map((row) => [row.site_id, row.privacy_flag]).sort(), [["n46", "restricted"], ["n47", "restricted"]]);
+  assert.deepEqual(files.placeYears, []);
+  assert.deepEqual(files.registry, []);
+  assert.deepEqual(files.manifest.private_task_ids, ["task_claim", "task_period"]);
+});
+
+test("pooling: a split frozen in a later bundle without its source still retires the source, so pooled counts hold one place per site_id", async () => {
+  const { poolPlaceYearStates } = await import("./lib/placeExport.ts");
+  const { countPlacesByYear } = await import("./lib/portalContracts.ts");
+  const w = await scene();
+  w.pi = await w.addUser("pi-subject", ["pi"]);
+  await w.addTask(osmAt("task_source", 300));
+  await w.addTask({ task_id: "task_succ", status: "in_progress", candidate_site_id: "candidate:task_succ" });
+  await acceptTask(w, "task_source", { decision: { identity_decision: "same_site" }, draft: PRESENT_2018_2023 });
+  const early = await frozenFiles(w, ["task_source"]);
+  assert.deepEqual(early.registry.map((row) => [row.site_id, row.status]), [["n300", "active"]]);
+  await acceptTask(w, "task_succ", { decision: { identity_decision: "split", linked_site_ids: ["n300"] }, draft: PRESENT_2018_2023 });
+  const late = await frozenFiles(w, ["task_succ"]);
+  assert.deepEqual(late.registry.map((row) => [row.site_id, row.status, row.replaced_by, row.refs]), [
+    ["candidate:task_succ", "active", [], [{ ref: "candidate:task_succ", ref_kind: "candidate" }, { ref: "task_succ", ref_kind: "task" }]],
+    ["n300", "retired", ["candidate:task_succ"], []],
+  ]);
+  assert.equal(late.registry.find((row) => row.site_id === "n300").minted_from_task_id, null);
+  const pooled = poolPlaceYearStates([
+    { frozen_at: early.manifest.frozen_at, place_year_states: early.placeYears, place_registry: early.registry },
+    { frozen_at: late.manifest.frozen_at, place_year_states: late.placeYears, place_registry: late.registry },
+  ]);
+  assert.deepEqual([...new Set(pooled.map((row) => row.site_id))], ["candidate:task_succ"]);
+  assert.deepEqual([...countPlacesByYear(pooled, "present").entries()], [[2018, 1], [2023, 1]]);
+});
+
 test("a merged place is retired: it is in the registry with its replacement, never in place_year_states or the wide csv", async () => {
   const w = await scene();
   w.pi = await w.addUser("pi-subject", ["pi"]);
@@ -1760,19 +1867,30 @@ test("a merged place is retired: it is in the registry with its replacement, nev
   assert.deepEqual(files.manifest.retired_place_task_ids, ["task_n"]);
 });
 
-test("a task accepted before the registry has its wide row with a blank site_id and no place rows until the backfill", async () => {
+test("a task accepted before the registry is refused at freeze, so no frozen row lacks a site_id; after the backfill it freezes with its place", async () => {
+  const { backfillRegistry } = await import("./places.ts");
   const w = await scene({ task: { matched_current_site_id: "n61", osm_object_type: "node", matched_osm_id: "61" } });
   const pi = await w.addUser("pi-subject", ["pi"]);
   await reviewAndAccept(w, { pi });
   // as before the registry existed
   w.rows.places.length = 0;
   w.rows.place_refs.length = 0;
+  const batch = await createExportBatch._handler(w.as(w.admin), { countryCode: "NZ", taskIds: ["task_1"] });
+  const storage = fakeStorage();
+  await assert.rejects(
+    freezeExportBatch._handler(actionCtx(w, storage), { exportBatchId: batch.export_batch_id }),
+    /task_1 has no place in the registry.*Run places:backfillRegistry/,
+  );
+  assert.equal(w.row("export_batches", "export_batch_id", batch.export_batch_id).status, "draft");
+  assert.equal(storage._blobCount(), 0);
+
+  await backfillRegistry._handler(w.ctx, { dryRun: false, cursor: null });
   const files = await frozenFiles(w, ["task_1"]);
   assert.equal(files.wide.length, 1);
-  assert.equal(files.wide[0].site_id, "");
-  assert.equal(files.wide[0].map_ref, "n61");
-  assert.deepEqual(files.placeYears, []);
-  assert.deepEqual(files.manifest.unregistered_task_ids, ["task_1"]);
+  assert.equal(files.wide[0].site_id, "n61");
+  assert.ok(files.wide.every((row) => row.site_id !== ""));
+  assert.deepEqual([...new Set(files.placeYears.map((row) => row.site_id))], ["n61"]);
+  assert.deepEqual(files.manifest.unregistered_task_ids, []);
 });
 
 test("the v2 wide columns: site_id, map_ref, categorical confidence, legal standing not_stated by default, and the definition stamp of a v2 decision", async () => {

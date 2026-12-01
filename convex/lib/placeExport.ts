@@ -17,6 +17,9 @@ import type {
 } from "./portalContracts";
 import type { UseLevel } from "./occupancies";
 import { wideTargetYearStatuses } from "./exportEligibility";
+// the legal standing in a year is read with the dated-claim function the
+// review pane uses, so the export and the reviewer see the same standing
+import { legalStandingForYear } from "./historicalClaims";
 
 // a task's place in the registry, as the exporter read it: the place, its
 // refs, and the map ref the task itself carries
@@ -45,6 +48,10 @@ export type TaskExportInput = {
   // candidate id and source record): the only refs a public registry row
   // may list
   own_refs: Pick<Doc<"place_refs">, "ref" | "ref_kind">[];
+  // the places this task's place replaced by a split, as read: the retired
+  // source enters the registry file beside its successor, so a bundle that
+  // holds only the successor still records the source's retirement
+  retired_sources?: TaskPlace[];
 };
 
 const SETTLED = new Set(["reviewer_confirmed", "reviewer_overridden"]);
@@ -60,28 +67,6 @@ export function taskIsPrivate(input: Pick<TaskExportInput, "draft" | "occupancie
     || input.claims.some((row) => row.privacy_flag !== "clear");
 }
 
-function yearOf(date: string | undefined): number | undefined {
-  const match = /^(-?\d{1,4})/.exec(date ?? "");
-  return match === null ? undefined : Number(match[1]);
-}
-
-// the legal standing in a year, from the draft's submitted
-// legal_standing claims that cover it (the latest-starting one wins); the
-// definition's default is not_stated
-export function legalStandingForYear(claims: readonly Doc<"historical_claims">[], year: number): string {
-  let best: { start: number; code: string } | undefined;
-  for (const claim of claims) {
-    if (claim.claim_kind !== "legal_standing" || claim.claim_status !== "submitted" || claim.value_code === undefined) continue;
-    const start = yearOf(claim.earliest_supported_date) ?? yearOf(claim.reference_date);
-    if (start === undefined || start > year) continue;
-    const end = claim.continues_through_observation
-      ? Number.POSITIVE_INFINITY
-      : yearOf(claim.latest_supported_date) ?? (claim.claim_timing === "state" ? Number.POSITIVE_INFINITY : yearOf(claim.reference_date) ?? start);
-    if (end < year) continue;
-    if (best === undefined || start > best.start || (start === best.start && claim.value_code > best.code)) best = { start, code: claim.value_code };
-  }
-  return best?.code ?? "not_stated";
-}
 
 function settledState(input: TaskExportInput, year: number): Doc<"derived_target_year_states"> | undefined {
   return input.derived_states.find((row) =>
@@ -95,6 +80,12 @@ export function wideV2Columns(input: TaskExportInput, targetYears: readonly numb
     map_ref: input.map_ref ?? "",
     definition_sha256: input.decision.definition_stamp?.definition_sha256 ?? "",
   };
+  // the row's privacy flag is the task's effective clearance: a clear draft
+  // with a period or claim that is not clear is not clear, so the wide row
+  // and the place files agree, and pow-cli refuses the row
+  if (input.draft.privacy_flag === "clear" && taskIsPrivate(input)) {
+    out.privacy_flag = [...input.occupancies, ...input.claims].find((row) => row.privacy_flag !== "clear")?.privacy_flag ?? "restricted";
+  }
   const gaps = (input.draft.target_year_gap_years ?? {}) as Record<string, number>;
   const confidence = (input.draft.target_year_confidence ?? {}) as Record<string, string>;
   for (const year of targetYears) {
@@ -173,18 +164,57 @@ export function buildPlaceFiles(
   const rowTasks = rowTaskBySite(inputs);
   const sorted = [...inputs].sort((a, b) => (a.task.task_id < b.task.task_id ? -1 : 1));
   const privateIds = new Set(sorted.filter((input) => taskIsPrivate(input)).map((input) => input.task.task_id));
+  const clearIds = new Set(sorted.filter((input) => !privateIds.has(input.task.task_id)).map((input) => input.task.task_id));
   const placeYearStates: PlaceYearStateRow[] = [];
   const communityUseLinks: CommunityUseLinkRow[] = [];
   const placeLinks: PlaceLinkRow[] = [];
   const registry = new Map<string, PlaceRegistryRow>();
   const sharing = new Map<string, string[]>();
-  // a registry row lists only refs a clear task of this bundle carries, so
-  // a private sibling's task id or source record never reaches a public file
-  const publicRefs = new Set<string>();
+  // a registry row lists only refs that a clear task of this bundle,
+  // registered under that same place, carries, so a private sibling's task
+  // id or source record never reaches a public file, and one place never
+  // lists another place's refs
+  const publicRefsBySite = new Map<string, Set<string>>();
   for (const input of sorted) {
-    if (privateIds.has(input.task.task_id)) continue;
-    for (const ref of input.own_refs) publicRefs.add(ref.ref_kind + " " + ref.ref);
+    if (privateIds.has(input.task.task_id) || input.place === null) continue;
+    const siteId = input.place.place.site_id;
+    const keys = publicRefsBySite.get(siteId) ?? new Set<string>();
+    for (const ref of input.own_refs) keys.add(ref.ref_kind + " " + ref.ref);
+    publicRefsBySite.set(siteId, keys);
   }
+  // the places of this bundle that are left out for privacy: a place whose
+  // row task is private, or that only private tasks carry. no public row
+  // names them, as a replacement or as the other end of a link
+  const listedSites = new Set<string>();
+  const seenSites = new Set<string>();
+  for (const input of sorted) {
+    if (input.place === null) continue;
+    const { site_id: siteId, status } = input.place.place;
+    seenSites.add(siteId);
+    if (privateIds.has(input.task.task_id)) continue;
+    const rowTaskId = rowTasks.get(siteId);
+    if (status === "active" && rowTaskId !== undefined && privateIds.has(rowTaskId)) continue;
+    listedSites.add(siteId);
+  }
+  const withheldSites = new Set([...seenSites].filter((siteId) => !listedSites.has(siteId)));
+  const registryRow = (place: TaskPlace["place"], refs: TaskPlace["refs"], known: PlaceRegistryRow | undefined): PlaceRegistryRow => {
+    const publicRefs = publicRefsBySite.get(place.site_id) ?? new Set<string>();
+    const mergedRefs = new Map((known?.refs ?? []).map((ref) => [ref.ref_kind + " " + ref.ref, ref]));
+    for (const ref of refs) {
+      const key = ref.ref_kind + " " + ref.ref;
+      if (publicRefs.has(key)) mergedRefs.set(key, { ref: ref.ref, ref_kind: ref.ref_kind });
+    }
+    return {
+      site_id: place.site_id,
+      status: place.status,
+      replaced_by: place.replaced_by.filter((id) => !withheldSites.has(id)).sort(),
+      refs: [...mergedRefs.values()].sort((a, b) => (a.ref_kind + a.ref < b.ref_kind + b.ref ? -1 : 1)),
+      // the minting task is named only when it is a clear task of this
+      // bundle
+      minted_from_task_id: clearIds.has(place.minted_from_task_id) ? place.minted_from_task_id : null,
+      created_at: place.created_at,
+    };
+  };
 
   for (const input of sorted) {
     if (input.place === null) continue;
@@ -200,23 +230,20 @@ export function buildPlaceFiles(
     const rowTaskId = rowTasks.get(siteId);
     if (place.status === "active" && rowTaskId !== undefined && privateIds.has(rowTaskId)) continue;
 
-    const known = registry.get(siteId);
-    const mergedRefs = new Map((known?.refs ?? []).map((ref) => [ref.ref_kind + " " + ref.ref, ref]));
-    for (const ref of refs) {
-      const key = ref.ref_kind + " " + ref.ref;
-      if (publicRefs.has(key)) mergedRefs.set(key, { ref: ref.ref, ref_kind: ref.ref_kind });
+    registry.set(siteId, registryRow(place, refs, registry.get(siteId)));
+    // a source this place replaced by a split, retired, is listed beside it
+    for (const source of input.retired_sources ?? []) {
+      const sourceId = source.place.site_id;
+      if (source.place.status !== "retired" || withheldSites.has(sourceId)) continue;
+      registry.set(sourceId, registryRow(source.place, source.refs, registry.get(sourceId)));
     }
-    registry.set(siteId, {
-      site_id: siteId,
-      status: place.status,
-      replaced_by: [...place.replaced_by].sort(),
-      refs: [...mergedRefs.values()].sort((a, b) => (a.ref_kind + a.ref < b.ref_kind + b.ref ? -1 : 1)),
-      minted_from_task_id: place.minted_from_task_id,
-      created_at: place.created_at,
-    });
 
     for (const link of [...input.place_links].sort((a, b) => (a.place_link_id < b.place_link_id ? -1 : 1))) {
       if (link.review_decision_id !== input.decision.review_decision_id) continue;
+      // a link to a place left out for privacy, or one that names a private
+      // task of this bundle, is left out with it
+      const toSiteId = input.to_site_ids[link.to_ref] ?? null;
+      if ((toSiteId !== null && withheldSites.has(toSiteId)) || privateIds.has(link.to_ref)) continue;
       placeLinks.push({
         place_link_id: link.place_link_id,
         review_decision_id: link.review_decision_id,
@@ -224,7 +251,7 @@ export function buildPlaceFiles(
         from_site_id: siteId,
         from_ref: link.from_ref,
         to_ref: link.to_ref,
-        to_site_id: input.to_site_ids[link.to_ref] ?? null,
+        to_site_id: toSiteId,
         link_type: link.link_type,
         start: link.start ?? null,
         end: link.end ?? null,

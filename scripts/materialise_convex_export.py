@@ -93,6 +93,26 @@ def bundle_files(bundle: dict[str, Any]) -> dict[str, str]:
     return selected
 
 
+# The filenames a frozen manifest declares, or None for a bundle with no
+# frozen manifest (a draft preview).
+def frozen_declared_files(bundle: dict[str, Any]) -> set[str] | None:
+    files = bundle.get("files")
+    verbatim = files.get("export_manifest_json") if isinstance(files, dict) else None
+    if not isinstance(verbatim, str):
+        return None
+    try:
+        manifest = json.loads(verbatim)
+    except ValueError:
+        return None
+    if not isinstance(manifest, dict) or not manifest.get("manifest_hash"):
+        return None
+    return {
+        entry["filename"]
+        for entry in manifest.get("files", [])
+        if isinstance(entry, dict) and isinstance(entry.get("filename"), str)
+    }
+
+
 # Keys present in the bundle's file block (for reporting absent optional files).
 def contents_keys(bundle: dict[str, Any]) -> set[str]:
     files = bundle.get("files")
@@ -183,6 +203,13 @@ def verify_against_manifest(manifest: dict[str, Any], file_entries: list[dict[st
 def materialise(bundle: dict[str, Any], destination: Path) -> dict[str, Any]:
     destination.mkdir(parents=True, exist_ok=True)
     contents = bundle_files(bundle)
+    # a frozen manifest names the files the bundle holds: an optional file it
+    # does not declare (the v2 place files beside a v1 batch) is not written,
+    # so the directory never holds a file its manifest does not list
+    declared = frozen_declared_files(bundle)
+    if declared is not None:
+        optional = set(OPTIONAL_FILE_KEYS.values())
+        contents = {name: text for name, text in contents.items() if name in declared or name not in optional}
     file_entries: list[dict[str, Any]] = []
 
     for filename, text in contents.items():

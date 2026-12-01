@@ -135,6 +135,14 @@ async function oneSplitSource(ctx: Reader, ref: string): Promise<string> {
   return only.site_id;
 }
 
+// the place a split source ref names, or null when it names none or
+// several (for the exporter, which lists a retired source beside its
+// successor)
+export async function splitSourcePlace(ctx: Reader, ref: string): Promise<Doc<"places"> | null> {
+  const named = await placesForLinkedRef(ctx, ref);
+  return named.length === 1 ? named[0] : null;
+}
+
 // the one active place a linked ref names; refuses a ref that names none
 // or several
 async function oneActivePlace(ctx: Reader, ref: string): Promise<string> {

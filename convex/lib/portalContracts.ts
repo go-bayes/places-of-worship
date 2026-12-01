@@ -251,7 +251,8 @@ export type PlaceRegistryRow = {
   status: PlaceStatus;
   replaced_by: string[];
   refs: { ref: string; ref_kind: PlaceRefKind }[];
-  minted_from_task_id: string;
+  // null unless the minting task is a clear task of the bundle
+  minted_from_task_id: string | null;
   created_at: number;
 };
 
