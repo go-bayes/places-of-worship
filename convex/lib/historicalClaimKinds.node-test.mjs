@@ -51,7 +51,7 @@ const CASES = [
   ["worship_function", undefined, "Diocese"],
 ];
 
-test("t16: a bad code is refused, and the portal refuses the same values with the same words", () => {
+test("a bad code is refused, and the portal refuses the same values with the same words", () => {
   for (const [kind, code, authority] of CASES) {
     assert.equal(mirror.claimValueCodeProblem(kind, code, authority), server(kind, code, authority), `${kind} ${code} ${authority}`);
   }
@@ -72,7 +72,7 @@ const claim = (extra) => ({
   source_reference: "archive ref 12", source_account: "The edict tolerates the chapel.", privacy_flag: "clear", ...extra,
 });
 
-test("t16: legal standing reads not_stated by default, and a tolerated claim gives tolerated", () => {
+test("legal standing reads not_stated by default, and a tolerated claim gives tolerated", () => {
   const claims = [claim({}), claim({ value_code: "established", earliest_supported_date: "1880", latest_supported_date: "", continues_through_observation: true })];
   for (const [year, expected] of [[1840, "not_stated"], [1860, "tolerated"], [1885, "established"], [2020, "established"]]) {
     assert.equal(legalStandingForYear(claims, year), expected, String(year));
@@ -94,7 +94,7 @@ test("the in-use warning names claims of ruin, destruction or other use covering
   assert.equal(mirror.CLAIM_IN_USE_WARNING, CLAIM_IN_USE_WARNING);
 });
 
-test("t12: a community's own account is an accepted source basis", () => {
+test("a community's own account is an accepted source basis", () => {
   assert.ok(historicalClaimSourceBasis.members.map((member) => member.value).includes("community_own_account"));
   assert.doesNotThrow(() => assertHistoricalClaim(claim({ claim_kind: "worship_function", value_code: undefined, source_basis: "community_own_account" }), "2024"));
   assert.throws(() => assertHistoricalClaim(claim({ value_code: "banned" }), "2024"), /Choose the legal standing/);

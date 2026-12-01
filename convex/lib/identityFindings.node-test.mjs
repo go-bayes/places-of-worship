@@ -41,7 +41,7 @@ test("a record with no passage needs no finding", () => {
   assert.doesNotThrow(() => check([], undefined));
 });
 
-test("t1: two overlapping communities make no passage", () => {
+test("two overlapping communities make no passage", () => {
   const segments = [
     seg({ link: LINK_P, start: "1888", startBasis: "founding_stated", end: "1975", endBasis: "departure_stated" }),
     seg({ link: LINK_S, start: "1960", end: "1990", endBasis: "closure_stated" }),
@@ -49,7 +49,7 @@ test("t1: two overlapping communities make no passage", () => {
   assert.deepEqual(listIdentityPassages(segments, [], undefined), []);
 });
 
-test("t10: a desacralisation and a stated reopening make one resumption", () => {
+test("a desacralisation and a stated reopening make one resumption", () => {
   const segments = [
     seg({ id: "a", start: "1900", startBasis: "founding_stated", end: "2001", endBasis: "closure_stated", endReason: "desacralised" }),
     seg({ id: "b", start: "2004", startBasis: "reopening_stated" }),
@@ -75,7 +75,7 @@ test("a stated closure and reopening in adjacent years is a resumption; contiguo
   assert.deepEqual(listIdentityPassages(contiguous, [], undefined), []);
 });
 
-test("t9: two attestations of one community with years between are a resumption the reviewer answers", () => {
+test("two attestations of one community with years between are a resumption the reviewer answers", () => {
   const segments = [
     seg({ link: LINK_P, start: "1888", end: "1888", startBasis: "founding_stated" }),
     seg({ link: LINK_P, start: "2016", end: "2016" }),
@@ -85,7 +85,7 @@ test("t9: two attestations of one community with years between are a resumption 
   assert.equal(passages[0].passage_key, `resumption|2016|${LINK_P}`);
 });
 
-test("t2, latimer: the reopening after the earthquake is one resumption, and the cathedral's arrival is not a second", () => {
+test("latimer: the reopening after the earthquake is one resumption, and the cathedral's arrival is not a second", () => {
   const segments = [
     seg({ link: LINK_P, start: "1865", startBasis: "founding_stated", end: "2011-02", endBasis: "closure_stated" }),
     seg({ link: LINK_P, start: "2013-08", startBasis: "reopening_stated", end: "2018", endBasis: "departure_stated" }),
@@ -169,7 +169,7 @@ test("each relation carries what it needs", () => {
   assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "19x0" } })]), /YYYY/);
 });
 
-test("t13: competing accounts are several findings on one passage, each competing and from its own source", () => {
+test("competing accounts are several findings on one passage, each competing and from its own source", () => {
   const passage = { passage_key: "community_change|a|b", kind: "community_change", passage_date: { mode: "known", date: "1949-12" }, link_ids: [], occupancy_ids: [] };
   const sale = finding(passage, { relation: "succeeds", manner_of_passage: "sale", account_source: "Deed register", competing: true });
   const seizure = finding(passage, { relation: "succeeds", manner_of_passage: "seizure", account_source: "Community account", competing: true });
@@ -181,7 +181,7 @@ test("t13: competing accounts are several findings on one passage, each competin
   assert.deepEqual(sortedFindings([sale, seizure]).map((f) => f.account_source), ["Community account", "Deed register"]);
 });
 
-test("t11: resumed worship found neither or uncertain is refused at acceptance with the remedy", () => {
+test("resumed worship found neither or uncertain is refused at acceptance with the remedy", () => {
   const segments = [seg({ start: "1900", end: "1950", endBasis: "closure_stated" }), seg({ start: "1980", startBasis: "reopening_stated" })];
   const passages = listIdentityPassages(segments, [], undefined);
   const neither = finding(passages[0], { relation: "neither", neither_reason: "inactive_site_taken_without_consent" });

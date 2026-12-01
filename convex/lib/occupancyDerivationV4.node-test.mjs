@@ -1,6 +1,6 @@
 // derivation v4 (definition 0.1.7):
 // the acceptance tests built from the worked examples that fall to the
-// derivation (t1 to t10, t14, t18, t21), the relation-by-class table, the
+// derivation, the relation-by-class table, the
 // v1 differential against the frozen v3 rules, invariance, the conflict
 // check and the golden v3 hashes the migration guard relies on
 import assert from "node:assert/strict";
@@ -74,7 +74,7 @@ function stored(cards) {
 const pick = (rows, year) => rows.find((r) => r.target_year === year);
 const brief = (rows) => rows.map((r) => `${r.target_year}:${r.derived_status}`);
 
-test("t1 (line 33): a place is in use when any community's link is", () => {
+test("line 33: a place is in use when any community's link is", () => {
   const p = card({ link_id: L.a, ...known("1888"), start_basis: "founding_stated", ...ends("1975", "departure_stated"), use_frequency: "regular" });
   const s = (endBasis) => card({ link_id: L.b, ...known("1960"), start_basis: "first_seen_only", ...ends("1990", endBasis, endBasis === "closure_stated" ? "closed" : "unknown"), use_frequency: "monthly" });
   const links = [{ link_id: L.a, community_label: "Presbyterian parish" }, { link_id: L.b, community_label: "Samoan congregation", grouping_basis: "same_body", organising_body_label: "The parish" }];
@@ -92,7 +92,7 @@ test("t1 (line 33): a place is in use when any community's link is", () => {
   assert.throws(() => assertOccupancySet(index([pClosed, s("last_seen_only")]), REF, PIN, 1600, links), /another community's period continues/);
 });
 
-test("t2 (latimer): a closure, a reopening and an arriving community", () => {
+test("latimer: a closure, a reopening and an arriving community", () => {
   const links = [
     { link_id: L.a, community_label: "St John's parish" },
     { link_id: L.b, community_label: "Cathedral congregation", grouping_basis: "same_body", organising_body_label: "The diocese" },
@@ -113,7 +113,7 @@ test("t2 (latimer): a closure, a reopening and an arriving community", () => {
   assert.deepEqual(brief(derivePresence(stored(square), [2012, 2018, 2023])), ["2012:absent", "2018:absent", "2023:absent"]);
 });
 
-test("t3: a closure stops counting once later worship is recorded", () => {
+test("a closure stops counting once later worship is recorded", () => {
   const cards = [
     card({ ...known("1900"), start_basis: "founding_stated", ...ends("1975", "closure_stated", "closed") }),
     card({ ...known("1990"), start_basis: "first_seen_only", ...ends("2010", "last_seen_only") }),
@@ -127,7 +127,7 @@ test("t3: a closure stops counting once later worship is recorded", () => {
   assert.deepEqual(brief(derivePresence(stored(reseen), [1980, 2013])), ["1980:absent", "2013:unknown"]);
 });
 
-test("t4: a joining community does not close earlier years", () => {
+test("a joining community does not close earlier years", () => {
   const joining = [card({ ...known("1960"), start_basis: "arrival_stated", ...open("2024") })];
   assert.deepEqual(brief(derivePresence(stored(joining), [1950])), ["1950:unknown"]);
   assert.deepEqual(brief(derivePresence(stored(joining), [1950], { rules: ON })), ["1950:unknown"]);
@@ -136,7 +136,7 @@ test("t4: a joining community does not close earlier years", () => {
   assert.deepEqual(brief(derivePresence(stored(founded), [1950], { rules: ON })), ["1950:absent"]);
 });
 
-test("t5 (decade rule): coverage decides the boundary and inner years", () => {
+test("decade rule: coverage decides the boundary and inner years", () => {
   const decade = (coverage) => [card({ ...known("1920"), start_basis: "first_seen_only", ...ends("1929", "last_seen_only"), use_frequency: "annual", coverage })];
   const throughout = derivePresence(stored(decade("throughout")), [1920, 1921, 1926, 1929]);
   assert.deepEqual(throughout.map((r) => `${r.target_year}:${r.derived_status}:${r.use_level}`), ["1920:present:intermittent", "1921:present:intermittent", "1926:present:intermittent", "1929:present:intermittent"]);
@@ -145,7 +145,7 @@ test("t5 (decade rule): coverage decides the boundary and inner years", () => {
   assert.ok(within.every((r) => r.rule_id === "somewhere_within"));
 });
 
-test("t6: known boundary years of established worship are in use", () => {
+test("known boundary years of established worship are in use", () => {
   const cards = [card({ ...known("1950"), start_basis: "founding_stated", ...ends("2000", "closure_stated", "closed") })];
   const rows = derivePresence(stored(cards), [1949, 1950, 2000, 2001]);
   assert.deepEqual(brief(rows), ["1949:absent", "1950:present", "2000:present", "2001:absent"]);
@@ -154,7 +154,7 @@ test("t6: known boundary years of established worship are in use", () => {
   assert.deepEqual(brief(derivePresence(stored(around), [1950])), ["1950:uncertain"]);
 });
 
-test("t7: one dated rite without established practice is uncertain", () => {
+test("one dated rite without established practice is uncertain", () => {
   const rite = (basis) => [card({ card_kind: "attestation", coverage: undefined, established_basis: basis, ...known("1888-05-01"), start_basis: "first_seen_only", ...ends("1888-05-01", "last_seen_only") })];
   const occ = derivePresence(stored(rite([])), [1888]);
   assert.deepEqual(occ.map((r) => `${r.derived_status}:${r.rule_id}`), ["uncertain:occurrence_without_establishment"]);
@@ -163,7 +163,7 @@ test("t7: one dated rite without established practice is uncertain", () => {
   assert.doesNotThrow(() => assertOccupancySet(index(rite([])), REF, PIN));
 });
 
-test("t8 (cafe): a site used only for other purposes is not in use", () => {
+test("cafe: a site used only for other purposes is not in use", () => {
   const cards = [
     card({ ...known("1900"), start_basis: "founding_stated", ...ends("1990", "closure_stated", "use_changed") }),
     card({ occurrence: "did_not_take_place", established_basis: [], coverage: undefined, ...known("1990"), start_basis: "first_seen_only", ...open("2024") }),
@@ -177,7 +177,7 @@ test("t8 (cafe): a site used only for other purposes is not in use", () => {
 const founding1888 = card({ card_kind: "attestation", coverage: undefined, ...known("1888"), start_basis: "founding_stated", ...ends("1888", "last_seen_only"), source_title: "Founding record", source_reference: "archive:founding-1888" });
 const directory2016 = card({ card_kind: "attestation", coverage: undefined, ...known("2016"), start_basis: "first_seen_only", ...ends("2016", "last_seen_only"), source_title: "Church directory", source_reference: "https://example.org/directory-2016" });
 
-test("t9: two records of one community leave a gap a reviewer may bridge", () => {
+test("two records of one community leave a gap a reviewer may bridge", () => {
   const segments = stored([founding1888, directory2016]);
   const gap = { link_id: L.a, from_year: 1889, to_year: 2015, gap_years: 127 };
   assert.deepEqual(bridgeableGaps(segments), [gap]);
@@ -210,7 +210,7 @@ test("t9: two records of one community leave a gap a reviewer may bridge", () =>
   assert.notEqual(occupancyInputsHash(segments, { bridges: [bridge] }), occupancyInputsHash(segments));
 });
 
-test("t10: years between a stated closure and a stated reopening are not in use", () => {
+test("years between a stated closure and a stated reopening are not in use", () => {
   const cards = [
     card({ ...known("1900"), start_basis: "founding_stated", ...ends("2001", "closure_stated", "desacralised") }),
     card({ ...known("2004"), start_basis: "reopening_stated", ...open("2024") }),
@@ -218,12 +218,12 @@ test("t10: years between a stated closure and a stated reopening are not in use"
   assert.deepEqual(brief(derivePresence(stored(cards), [2002, 2003, 2005])), ["2002:absent", "2003:absent", "2005:present"]);
 });
 
-test("t12: a community's own account is an accepted source basis", () => {
+test("a community's own account is an accepted source basis", () => {
   const cards = [card({ source_basis: "community_own_account", ...known("1950"), start_basis: "founding_stated", ...open("2024") })];
   assert.doesNotThrow(() => assertOccupancySet(index(cards), REF, PIN));
 });
 
-test("t14: two communities at one place", () => {
+test("two communities at one place", () => {
   const first = card({ link_id: L.a, ...known("1950"), start_basis: "founding_stated", ...open("2024") });
   const second = card({ link_id: L.b, ...known("1980"), start_basis: "arrival_stated", ...open("2024") });
   const linkB = { link_id: L.b, community_label: "Tongan congregation", grouping_basis: "same_body", organising_body_label: "The parish" };
@@ -244,7 +244,7 @@ test("t14: two communities at one place", () => {
   assert.deepEqual(locations.map((l) => `${l.rule_id}:${l.location_status}`), ["occupancy_covers_year:located"]);
 });
 
-test("t18: the proposed switch reads site evidence before an uncertain link and changes the hash", () => {
+test("the proposed switch reads site evidence before an uncertain link and changes the hash", () => {
   const cards = [
     card({ link_id: L.a, established_basis: [], ...known("1950"), start_basis: "first_seen_only", ...ends("1970", "last_seen_only") }),
     card({ link_id: L.b, occurrence: "did_not_take_place", established_basis: [], coverage: undefined, ...known("1960"), start_basis: "first_seen_only", ...ends("1980", "last_seen_only") }),
@@ -255,7 +255,7 @@ test("t18: the proposed switch reads site evidence before an uncertain link and 
   assert.notEqual(occupancyInputsHash(segments, { rules: ON }), occupancyInputsHash(segments));
 });
 
-test("t21: confidence rules on v2, and v1 unchanged", () => {
+test("confidence rules on v2, and v1 unchanged", () => {
   const base = { ...known("1950"), start_basis: "founding_stated", ...open("2024") };
   assert.throws(() => assertOccupancySet(index([card({ ...base, source_kind: "osm_record", confidence: "high" })]), REF, PIN), /second, independent source/);
   assert.throws(() => assertOccupancySet(index([card({ ...base, source_kind: "osm_record", confidence: "moderate" })]), REF, PIN), /OpenStreetMap record alone/);

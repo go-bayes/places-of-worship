@@ -55,13 +55,13 @@ async function decide(ctx, decision, { snapshot = true } = {}) {
   });
 }
 
-// t10: desacralised in 2001, reopened in 2004 by a group that bought it
+// desacralised in 2001, reopened in 2004 by a group that bought it
 const desacralised = [
   period({ occupancy_id: "a", segment_index: 0, start_date: "1900", start_basis: "founding_stated", end_mode: "known", end_date: "2001", end_basis: "closure_stated", end_reason: "desacralised" }),
   period({ occupancy_id: "b", segment_index: 1, start_date: "2004", start_basis: "reopening_stated" }),
 ];
 
-test("t10: a sale with a rejected reading is accepted, stamped and hashed as version 2", async () => {
+test("a sale with a rejected reading is accepted, stamped and hashed as version 2", async () => {
   const ctx = world({ periods: desacralised });
   const passages = await listIdentityPassagesForDraft._handler(ctx, { taskId: "task_1", evidenceDraftId: "draft_1" });
   assert.equal(passages.length, 1);
@@ -100,7 +100,7 @@ test("v1 payloads keep working, and v2 fields without the envelope are refused",
   assert.equal(rejected.rows.review_decisions[0].decision_hash_version, undefined);
 });
 
-test("t11: resumed worship found uncertain is refused at acceptance; rejected or returned with the remedy", async () => {
+test("resumed worship found uncertain is refused at acceptance; rejected or returned with the remedy", async () => {
   const ctx = world({ periods: desacralised });
   const [passage] = await listIdentityPassagesForDraft._handler(ctx, { taskId: "task_1", evidenceDraftId: "draft_1" });
   const finding = { passage_key: passage.passage_key, passage_date: passage.passage_date, relation: "uncertain", evidence_to_settle: "Parish registers for 2001 to 2004.", rejected_reading: "The returning group continues the parish.", account_source: "Local history", competing: false };
@@ -117,7 +117,7 @@ test("t11: resumed worship found uncertain is refused at acceptance; rejected or
   assert.equal(ctx.task.status, "changes_requested");
 });
 
-test("t11: on the new task, an uncertain decision with a possible continuation is accepted", async () => {
+test("on the new task, an uncertain decision with a possible continuation is accepted", async () => {
   const ctx = world({ periods: [period({ occupancy_id: "b", segment_index: 0, start_date: "2004", start_basis: "reopening_stated" })], extraTasks: [{ _id: "old_row", task_id: "task_old", matched_current_site_id: "n200" }] });
   await assert.rejects(decide(ctx, { decision_status: "accepted_for_export", identity_decision: "uncertain", criteria_assessment: allMet }), /"possible continuation" link/);
   await decide(ctx, { decision_status: "accepted_for_export", identity_decision: "uncertain", criteria_assessment: allMet, place_links: [{ link_type: "possible_continuation", other_place_ref: "task_old", note: "Registers would settle it." }] });
@@ -128,7 +128,7 @@ test("t11: on the new task, an uncertain decision with a possible continuation i
   ]);
 });
 
-test("t13: two competing findings on one passage are stored and covered by the hash", async () => {
+test("two competing findings on one passage are stored and covered by the hash", async () => {
   const link = (id) => ({ link_id: id });
   const periods = [
     period({ occupancy_id: "a", segment_index: 0, link_id: "link:aaaaaaaaaaaaaaaa", contract_version: "occupancy_v2", occurrence: "took_place", start_date: "1900", end_mode: "known", end_date: "1949-12", end_basis: "departure_stated" }),
@@ -155,7 +155,7 @@ test("t13: two competing findings on one passage are stored and covered by the h
   await assert.rejects(decide(third, { decision_status: "accepted_for_export", identity_decision: "new_candidate", criteria_assessment: allMet, identity_findings: findings }), (error) => error.message === CONTINUING_WORSHIP_REFUSAL);
 });
 
-test("t14 and t2: a shared precinct and a moved_from link are recorded with same place", async () => {
+test("a shared precinct and a moved_from link are recorded with same place", async () => {
   const ctx = world({ periods: [period({ occupancy_id: "c", segment_index: 0, start_date: "2013-08", start_basis: "arrival_stated" })], extraTasks: [{ _id: "sq", task_id: "task_square", matched_current_site_id: "w300" }, { _id: "sib", task_id: "task_sibling", candidate_site_id: "candidate:nz-sib" }] });
   const placeLinks = [
     { link_type: "moved_from", other_place_ref: "task_square", start: { mode: "known", date: "2013-08" } },
@@ -169,7 +169,7 @@ test("t14 and t2: a shared precinct and a moved_from link are recorded with same
   assert.deepEqual(ctx.rows.place_links.map((row) => [row.link_type, row.to_ref]), [["moved_from", "w300"], ["shares_precinct", "candidate:nz-sib"]]);
 });
 
-test("t15: acceptance with a criterion not met is refused, and a rejection needs its kind", async () => {
+test("acceptance with a criterion not met is refused, and a rejection needs its kind", async () => {
   const ctx = world();
   const graduation = { c1: met, c2: { finding: "not_met", reason: "not_worship_addressee" }, c3: met };
   await assert.rejects(decide(ctx, { decision_status: "accepted_for_export", identity_decision: "new_candidate", criteria_assessment: graduation }), /cannot be accepted/);
@@ -183,7 +183,7 @@ test("t15: acceptance with a criterion not met is refused, and a rejection needs
   assert.equal(stored.review_snapshot_hash, undefined);
 });
 
-test("t15: the anzac service is rejected as a civic observance, the system-test button as a system test", async () => {
+test("the anzac service is rejected as a civic observance, the system-test button as a system test", async () => {
   for (const kind of ["civic_observance", "system_test", "data_problem"]) {
     const ctx = world();
     await decide(ctx, { decision_status: "rejected", rejection_kind: kind }, { snapshot: false });
@@ -191,7 +191,7 @@ test("t15: the anzac service is rejected as a civic observance, the system-test 
   }
 });
 
-test("t19: an unknown ruling id is refused before writing; a proposed one is kept", async () => {
+test("an unknown ruling id is refused before writing; a proposed one is kept", async () => {
   const ctx = world();
   await assert.rejects(decide(ctx, { decision_status: "deferred", rulings_cited: ["R-1999-01-01-01"] }, { snapshot: false }), /Unknown ruling/);
   assert.equal(ctx.rows.review_decisions.length, 0);

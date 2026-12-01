@@ -215,7 +215,7 @@ console.log("occupancy-review tests passed");
     assert.equal(v4.statusDetail("present", { use_level: "intermittent", communities_in_use: null }), "In use · intermittent");
     assert.equal(v4.statusDetail("present", { use_level: "regular", communities_in_use: 2 }), "In use · regular · 2 communities");
     assert.equal(v4.statusDetail("unknown", { communities_in_use: 0 }), "Unknown");
-    // t1's place: two lanes, ordered by first year in use
+    // two communities at one place: two lanes, ordered by first year in use
     const rows = [
         { target_year: 1970, link_statuses: [{ link_id: "link:s", link_status: "in_use", rule_id: "inside_interval" }, { link_id: "link:p", link_status: "in_use", rule_id: "inside_interval" }] },
         { target_year: 1950, link_statuses: [{ link_id: "link:p", link_status: "in_use", rule_id: "inside_interval" }, { link_id: "link:s", link_status: "unknown", rule_id: "before_first_record" }] },

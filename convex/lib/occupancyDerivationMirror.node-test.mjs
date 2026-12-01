@@ -81,26 +81,26 @@ const LINKS = [
   { link_id: B, community_label: "Second congregation", grouping_basis: "same_body", organising_body_label: "The parish" },
 ];
 const V2_FIXTURES = {
-  "t1: two communities, a departure and a last sighting": [
+  "two communities, a departure and a last sighting": [
     v2({ startMode: "known", startDate: "1888", startBasis: "founding_stated", endMode: "known", endDate: "1975", endBasis: "departure_stated", endReason: "unknown", useFrequency: "regular" }),
     v2({ linkId: B, startMode: "known", startDate: "1960", startBasis: "first_seen_only", endMode: "known", endDate: "1990", endBasis: "last_seen_only", endReason: "unknown", useFrequency: "monthly" }),
   ],
-  "t2: latimer, a closure, a reopening and an arrival": [
+  "latimer, a closure, a reopening and an arrival": [
     v2({ startMode: "known", startDate: "1865", startBasis: "founding_stated", endMode: "known", endDate: "2011-02", endBasis: "closure_stated", endReason: "closed" }),
     v2({ startMode: "known", startDate: "2013-08", startBasis: "reopening_stated", endMode: "known", endDate: "2018", endBasis: "departure_stated", endReason: "unknown" }),
     v2({ linkId: B, startMode: "known", startDate: "2013-08", startBasis: "arrival_stated", endMode: "still_active", stillActiveAsof: "2024" }),
   ],
-  "t5: worship somewhere within a decade": [
+  "worship somewhere within a decade": [
     v2({ coverage: "somewhere_within", startMode: "known", startDate: "1920", startBasis: "first_seen_only", endMode: "known", endDate: "1929", endBasis: "last_seen_only", endReason: "unknown", useFrequency: "annual" }),
   ],
-  "t7: one dated rite, not shown established": [
+  "one dated rite, not shown established": [
     v2({ cardKind: "attestation", establishedBasis: [], startMode: "known", startDate: "1888-05-01", startBasis: "first_seen_only" }),
   ],
-  "t8: worship, then other purposes only": [
+  "worship, then other purposes only": [
     v2({ startMode: "known", startDate: "1900", startBasis: "founding_stated", endMode: "known", endDate: "1990", endBasis: "closure_stated", endReason: "use_changed" }),
     v2({ occurrence: "did_not_take_place", startMode: "known", startDate: "1990", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" }),
   ],
-  "t9: two records from different sources": [
+  "two records from different sources": [
     v2({ cardKind: "attestation", startMode: "known", startDate: "1888", startBasis: "founding_stated", sourceTitle: "Founding record", sourceReference: "archive:founding-1888" }),
     v2({ cardKind: "attestation", startMode: "known", startDate: "2016", startBasis: "first_seen_only", sourceTitle: "Directory", sourceReference: "https://example.org/directory" }),
   ],
@@ -179,7 +179,7 @@ test("every presence rule fires at least once across the fixtures", () => {
 
 // the v2 validation mirror refuses what the server refuses
 const V2_SETS = {
-  "accepted: two communities at one point": [V2_FIXTURES["t2: latimer, a closure, a reopening and an arrival"], LINKS],
+  "accepted: two communities at one point": [V2_FIXTURES["latimer, a closure, a reopening and an arrival"], LINKS],
   "refused: closure while another community continues": [[
     v2({ startMode: "known", startDate: "1888", startBasis: "founding_stated", endMode: "known", endDate: "1975", endBasis: "closure_stated", endReason: "closed" }),
     v2({ linkId: B, startMode: "known", startDate: "1960", startBasis: "first_seen_only", endMode: "known", endDate: "1990", endBasis: "last_seen_only", endReason: "unknown" }),
@@ -192,13 +192,13 @@ const V2_SETS = {
     v2({ startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" }),
     v2({ linkId: B, startMode: "known", startDate: "1960", startBasis: "arrival_stated", endMode: "still_active", stillActiveAsof: "2024", sameAsPin: false, location: { contract_version: "location_assertion_v1", mode: "building_identified", basis: "map_placement", latitude: PIN.latitude + 0.0036, longitude: PIN.longitude, confidence: "high", contributor_confirmed: true } }),
   ], LINKS],
-  "refused: a second community with no grouping basis": [V2_FIXTURES["t1: two communities, a departure and a last sighting"], [{ link_id: B, community_label: "Second" }]],
+  "refused: a second community with no grouping basis": [V2_FIXTURES["two communities, a departure and a last sighting"], [{ link_id: B, community_label: "Second" }]],
   "refused: no coverage on a multi-year period": [[v2({ coverage: "", startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" })], []],
   "refused: an osm record alone above low": [[v2({ sourceKind: "osm_record", startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" })], []],
   "refused: high without a second source": [[v2({ confidence: "high", startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" })], []],
-  "refused: separately without why it counts": [V2_FIXTURES["t5: worship somewhere within a decade"], [{ link_id: A, participation_mode: "separately" }]],
-  "accepted: one dated rite": [V2_FIXTURES["t7: one dated rite, not shown established"], []],
-  "accepted: other purposes after worship": [V2_FIXTURES["t8: worship, then other purposes only"], []],
+  "refused: separately without why it counts": [V2_FIXTURES["worship somewhere within a decade"], [{ link_id: A, participation_mode: "separately" }]],
+  "accepted: one dated rite": [V2_FIXTURES["one dated rite, not shown established"], []],
+  "accepted: other purposes after worship": [V2_FIXTURES["worship, then other purposes only"], []],
 };
 
 for (const [name, [cards, links]] of Object.entries(V2_SETS)) {
@@ -226,7 +226,7 @@ test("mintLinkId makes link ids the server accepts", () => {
 });
 
 test("a v2 card round-trips through payload and segmentFromRow", () => {
-  const card = V2_FIXTURES["t9: two records from different sources"][0];
+  const card = V2_FIXTURES["two records from different sources"][0];
   const p = mirror.payload(card);
   assert.equal(p.contract_version, "occupancy_v2");
   assert.equal(p.end_date, "1888");

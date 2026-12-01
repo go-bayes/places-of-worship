@@ -262,7 +262,7 @@ test("shares a precinct, reuses a building and part of fit any basis, with dates
       assert.doesNotThrow(() => assertPlaceLinks(basis, [...required, pl(type)]), `${basis} ${type}`);
     }
   }
-  // t14: the gate's "no" answer: two places, the reviewer links them as sharing a precinct from a date
+  // the gate's "no" answer: two places, the reviewer links them as sharing a precinct from a date
   assert.doesNotThrow(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "candidate:nz-2", { start: { mode: "known", date: "1998" } })]));
   assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "2001" }, end: { mode: "known", date: "1999" } })]), /ends before it starts/);
   assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "19x9" } })]), /YYYY/);

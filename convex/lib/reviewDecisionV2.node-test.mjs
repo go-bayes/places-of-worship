@@ -27,13 +27,13 @@ test("a criterion not met names its reason; a reason belongs to its criterion", 
   assert.doesNotThrow(() => assertCriteriaAssessment(criteria({ finding: "not_met", reason: "other", reason_note: "The point lies at sea." })));
 });
 
-test("t15: acceptance needs an assessment with no criterion not met; uncertain is accepted", () => {
+test("acceptance needs an assessment with no criterion not met; uncertain is accepted", () => {
   assert.throws(() => assertAcceptanceCriteria(undefined), /Assess criteria 1 to 3/);
   assert.throws(() => assertAcceptanceCriteria(criteria(met, { finding: "not_met", reason: "not_worship_addressee" })), /does not meet criterion 2 cannot be accepted/);
   assert.doesNotThrow(() => assertAcceptanceCriteria(criteria(met, { finding: "uncertain" })));
 });
 
-test("t15: a rejection names its kind, and each kind carries what it needs", () => {
+test("a rejection names its kind, and each kind carries what it needs", () => {
   const base = { decisionStatus: "rejected", criteria: undefined, placeLinks: [] };
   assert.throws(() => assertRejection({ ...base, rejectionKind: undefined }), /Choose why the record is rejected/);
   assert.throws(() => assertRejection({ ...base, rejectionKind: "criteria_not_met" }), /at least one criterion marked not met/);
@@ -54,7 +54,7 @@ test("the criteria pill names the criterion and the reason, and the caveat says 
   assert.match(CRITERIA_REJECTION_CAVEAT, /does not judge whether the site is sacred/);
 });
 
-test("t19: cited rulings must be in the register; proposed ids are kept and reported", () => {
+test("cited rulings must be in the register; proposed ids are kept and reported", () => {
   const ruled = RULINGS.find((entry) => entry.status === "ruled").ruling_id;
   const proposed = RULINGS.find((entry) => entry.status === "proposed").ruling_id;
   assert.deepEqual(assertRulingsCited([proposed, ruled]), [proposed, ruled].sort());
@@ -65,7 +65,7 @@ test("t19: cited rulings must be in the register; proposed ids are kept and repo
   assert.equal(assertRulingsCited([]), undefined);
 });
 
-test("t19: the definition stamp is the register's", () => {
+test("the definition stamp is the register's", () => {
   assert.deepEqual(currentDefinitionStamp(), { ...DEFINITION_STAMP });
   assert.equal(currentDefinitionStamp().definition_version, "0.1.7");
 });

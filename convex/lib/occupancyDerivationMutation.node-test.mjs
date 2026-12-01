@@ -1,5 +1,5 @@
 // the v4 derivation's write paths under node, on an in-memory database:
-// the migration guard (t17), reviewer bridges (t9), matching a community
+// the migration guard, reviewer bridges, matching a community
 // (invariance of statuses), and the conflict rule for uncertain against
 // unknown
 import assert from "node:assert/strict";
@@ -79,7 +79,7 @@ async function seededWorld(occupancyRows, extra = {}) {
   return { db, ctx, draft, taskDoc: db.tables.tasks[0] };
 }
 
-test("t17: a version-only change keeps confirmed years and records what v4 would derive; an ra edit resets", async () => {
+test("a version-only change keeps confirmed years and records what v4 would derive; an ra edit resets", async () => {
   const v1 = row("o:0", { contract_version: "occupancy_v1", segment_index: 0, start_mode: "known", start_date: "1888", start_basis: "founding_stated", end_mode: "still_active", still_active_asof: "2016-05", end_basis: "unknown" });
   const segments = [occupancies.segmentOf(v1)];
   const v3Hash = lib.occupancyInputsHashV3(segments);
@@ -142,7 +142,7 @@ const linkRow = { parent_draft_id: "draft_1", task_id: "task_1", link_id: LINK, 
 // a gap that holds target years: 2013 and 2018 fall between 1888 and 2023
 const later = v2("o:1", 1, { start_mode: "known", start_date: "2023", start_basis: "first_seen_only", end_mode: "known", end_date: "2023", end_basis: "last_seen_only", end_reason: "unknown", source_title: "Directory", source_reference: "https://example.org/directory" });
 
-test("t9: a reviewer bridges a gap; the bridge survives a resubmission and goes stale when a record moves", async () => {
+test("a reviewer bridges a gap; the bridge survives a resubmission and goes stale when a record moves", async () => {
   const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [linkRow] });
   await rederive(ctx, taskDoc, draft, ra._id, "ra", 2);
   const byYear = (year) => db.tables.derived_target_year_states.find((r) => r.target_year === year);
