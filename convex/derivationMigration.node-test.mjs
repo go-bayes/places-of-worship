@@ -154,6 +154,27 @@ test("rederiveUnconfirmed re-derives only undecided parents and marks the rest",
   assert.deepEqual(db.tables.evidence_drafts[1].target_year_statuses, { 2013: "present" });
 });
 
+test("confirming a year that waits on the v4 result takes that result: status, rule, version, hash and locations", async () => {
+  const { applyYearDecision } = await import("./occupancies.ts");
+  const db = world();
+  await rederiveUnconfirmed._handler({ db }, { dryRun: false, cursor: null, actorUserId: "users:curator" });
+  const row = db.tables.derived_target_year_states.find((r) => r.parent_evidence_draft_id === "draft_2" && r.target_year === 2018);
+  assert.equal(row.pending_rederivation.derived_status, "unknown");
+  const reviewer = { _id: "users:reviewer", roles: ["reviewer"] };
+  const task = db.tables.tasks.find((t) => t.task_id === "task_2");
+  const parent = db.tables.evidence_drafts.find((d) => d.evidence_draft_id === "draft_2");
+  const written = await applyYearDecision({ db }, reviewer, task, parent, row, "confirm", undefined, undefined, 5000);
+  assert.equal(written, "unknown");
+  const after = db.tables.derived_target_year_states.find((r) => r._id === row._id);
+  assert.deepEqual([after.derived_status, after.rule_id, after.derivation_version, after.review_state, after.pending_rederivation], ["unknown", "beyond_active_anchor", "occupancy_derivation_v4", "reviewer_confirmed", undefined]);
+  assert.notEqual(after.inputs_hash, lib.occupancyInputsHashV3([db.tables.site_occupancies.find((o) => o.occupancy_id === "o2")]));
+  assert.equal(parent.target_year_statuses["2018"], "unknown");
+  assert.equal(parent.target_year_basis["2018"], "reviewer_confirmed_derivation");
+  // the year's locations follow the confirmed v4 result
+  const live = db.tables.derived_year_locations?.filter((l) => l.parent_evidence_draft_id === "draft_2" && l.target_year === 2018 && l.review_state !== "superseded") ?? [];
+  assert.ok(live.every((l) => l.derivation_version === "occupancy_derivation_v4" && l.inputs_hash === after.inputs_hash && l.review_state === "reviewer_confirmed"));
+});
+
 test("rederiveUnconfirmed leaves a reviewed task's accepted draft and a superseded draft alone", async () => {
   const o1 = occupancy("o1", "draft_r", { ...anchored, use_frequency: "uncertain" });
   const o2 = occupancy("o2", "draft_s", { ...anchored, use_frequency: "uncertain" });

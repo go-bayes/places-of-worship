@@ -208,6 +208,32 @@ test("on review_v2 the untyped list is kept for a duplicate only", async () => {
   assert.equal(ctx.rows.place_links.length, 0);
 });
 
+// the production path: the stored hash reproduces from the stored row with
+// the version 2 envelope, binding the resolved places only for a duplicate
+test("only a duplicate's hash binds the places its links resolve to; a typed-link decision keeps its version 2 bytes", async () => {
+  const { decisionHashV2Envelope } = await import("./lib/reviewDecisionV2.ts");
+  const V1_KEYS = ["review_decision_id", "task_id", "evidence_draft_id", "reviewer_user_id", "decision_status", "decision_note", "accepted_action", "identity_decision", "location_outcome", "target_year_affects", "required_follow_up", "agent_review_id", "agent_review_agreement", "created_at", "updated_at"];
+  const rehash = (stored, placeLinks, linkedSiteIds) => {
+    const v1Fields = Object.fromEntries(V1_KEYS.map((key) => [key, key === "reviewer_user_id" ? String(stored[key]) : stored[key]]));
+    return sha256(canonicalJson(decisionHashV2Envelope({
+      v1Fields, identityFindings: stored.identity_findings, placeLinks, criteriaAssessment: stored.criteria_assessment, rejectionKind: stored.rejection_kind,
+      rulingsCited: stored.rulings_cited, definitionSha256: stored.definition_stamp.definition_sha256, reviewSnapshotHash: stored.review_snapshot_hash, linkedSiteIds,
+    })));
+  };
+  const typed = world();
+  await decide(typed, { decision_status: "rejected", rejection_kind: "component_of_other_place", place_links: [{ link_type: "component_of", other_place_ref: "w987654" }], confirm_unmatched_links: true }, { snapshot: false });
+  const typedRow = typed.rows.review_decisions[0];
+  const hashedLinks = typed.rows.place_links.map((row) => ({ link_type: row.link_type, to_ref: row.to_ref }));
+  assert.deepEqual(typedRow.linked_site_ids, ["w987654"]);
+  assert.equal(typedRow.decision_hash, rehash(typedRow, hashedLinks, undefined));
+  assert.notEqual(typedRow.decision_hash, rehash(typedRow, hashedLinks, typedRow.linked_site_ids));
+  const dup = world({ extraTasks: [{ _id: "dup", task_id: "task_dup", matched_current_site_id: "n555" }] });
+  await decide(dup, { decision_status: "duplicate_task", identity_decision: "duplicate", linked_site_ids: ["task_dup"] }, { snapshot: false });
+  const dupRow = dup.rows.review_decisions[0];
+  assert.equal(dupRow.decision_hash, rehash(dupRow, [], ["n555"]));
+  assert.notEqual(dupRow.decision_hash, rehash(dupRow, [], ["n556"]));
+});
+
 test("a place link no task carries is held back once, then kept on confirmation", async () => {
   const ctx = world();
   const links = [{ link_type: "component_of", other_place_ref: "w987654" }];

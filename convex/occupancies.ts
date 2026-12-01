@@ -282,18 +282,42 @@ async function appendDerivedEvent(
   });
 }
 
-async function linkRows(ctx: QueryCtx | MutationCtx, parentEvidenceDraftId: string): Promise<Doc<"occupancy_links">[]> {
-  return await ctx.db
-    .query("occupancy_links")
-    .withIndex("by_parent", (q) => q.eq("parent_draft_id", parentEvidenceDraftId))
-    .take(41);
+// the link rows of the links the given periods name, one indexed read per
+// distinct link id (a set has at most 20 periods), so links a resubmission
+// left behind never crowd out a current one
+export async function linksNamedBy(
+  ctx: QueryCtx | MutationCtx,
+  parentEvidenceDraftId: string,
+  segments: readonly { link_id?: string }[],
+): Promise<Doc<"occupancy_links">[]> {
+  const ids = [...new Set(segments.map((s) => s.link_id).filter((id): id is string => typeof id === "string" && id !== ""))].sort();
+  const rows: Doc<"occupancy_links">[] = [];
+  for (const linkId of ids) {
+    const row = await ctx.db
+      .query("occupancy_links")
+      .withIndex("by_parent_link", (q) => q.eq("parent_draft_id", parentEvidenceDraftId).eq("link_id", linkId))
+      .first();
+    if (row !== null) rows.push(row);
+  }
+  return rows;
 }
 
-async function bridgeRows(ctx: QueryCtx | MutationCtx, parentEvidenceDraftId: string): Promise<Doc<"occupancy_bridges">[]> {
+// the active bridges of a parent, read by status, so stale bridges from
+// earlier revisions never hide one
+async function activeBridgeRows(ctx: QueryCtx | MutationCtx, parentEvidenceDraftId: string): Promise<Doc<"occupancy_bridges">[]> {
+  return await ctx.db
+    .query("occupancy_bridges")
+    .withIndex("by_parent_status", (q) => q.eq("parent_draft_id", parentEvidenceDraftId).eq("status", "active"))
+    .collect();
+}
+
+// every bridge of a parent, active or stale, for display and the review
+// snapshot
+async function allBridgeRows(ctx: QueryCtx | MutationCtx, parentEvidenceDraftId: string): Promise<Doc<"occupancy_bridges">[]> {
   return await ctx.db
     .query("occupancy_bridges")
     .withIndex("by_parent", (q) => q.eq("parent_draft_id", parentEvidenceDraftId))
-    .take(201);
+    .collect();
 }
 
 const asActiveBridge = (row: Doc<"occupancy_bridges">): ActiveBridge => ({
@@ -322,11 +346,11 @@ export async function derivationInputs(
   // (including when the periods leave no gap at all) is stale, marked so
   // by the next re-derivation and never applied again, even if the same
   // gap returns
-  const links = segments.some((s) => s.link_id !== undefined) ? await linkRows(ctx, parentEvidenceDraftId) : [];
+  const links = await linksNamedBy(ctx, parentEvidenceDraftId, segments);
   const gaps = bridgeableGaps(segments);
   const bridges: ActiveBridge[] = [];
   const staleBridges: Doc<"occupancy_bridges">[] = [];
-  for (const row of await bridgeRows(ctx, parentEvidenceDraftId)) {
+  for (const row of await activeBridgeRows(ctx, parentEvidenceDraftId)) {
     if (row.status !== "active") continue;
     const matches = gaps.some((g) => g.link_id === row.link_id && g.from_year === row.from_year && g.to_year === row.to_year);
     if (matches) bridges.push(asActiveBridge(row));
@@ -370,6 +394,15 @@ export function deriveForParent(
 const CONFIRMED_STATES = new Set(["reviewer_confirmed", "reviewer_overridden"]);
 // the draft bases a reviewer's decision on a derived year writes
 const REVIEWER_SET_BASES: ReadonlySet<string> = new Set(["reviewer_confirmed_derivation", "reviewer_override", "bridged"]);
+
+// the statuses the contributor observed: the draft's year statuses less
+// those a reviewer's decision wrote (their basis says so). only these can
+// conflict with a derivation; a reviewer's own confirmation never does
+export function contributorObservedStatuses(parent: Pick<Doc<"evidence_drafts">, "target_year_statuses" | "target_year_basis">): Record<string, string> {
+  const statuses = (parent.target_year_statuses ?? {}) as Record<string, string>;
+  const basis = (parent.target_year_basis ?? {}) as Record<string, string>;
+  return Object.fromEntries(Object.entries(statuses).filter(([year]) => !REVIEWER_SET_BASES.has(basis[year] ?? "")));
+}
 
 // whether the v4 derivation would give a stored row something different:
 // its status, rule or level of use (an unstated level and none are the same)
@@ -420,6 +453,42 @@ export async function markPendingRederivation(
   return marked;
 }
 
+// inserts a year's derived location rows under the given hash and state
+async function insertYearLocations(
+  ctx: MutationCtx,
+  task: Doc<"tasks">,
+  parent: Doc<"evidence_drafts">,
+  year: number,
+  yearLocations: ReturnType<typeof deriveLocations>,
+  inputsHash: string,
+  reviewState: "derived_unconfirmed" | "reviewer_confirmed",
+  now: number,
+): Promise<void> {
+  for (const location of yearLocations) {
+    await ctx.db.insert("derived_year_locations", {
+      derived_location_id: `${parent.evidence_draft_id}:location:${year}:${location.occupancy_id}`,
+      task_id: task.task_id,
+      parent_evidence_draft_id: parent.evidence_draft_id,
+      target_year: year,
+      occupancy_id: location.occupancy_id,
+      location_status: location.location_status,
+      rule_id: location.rule_id,
+      latitude: location.latitude,
+      longitude: location.longitude,
+      location_mode: location.location_mode,
+      location_basis: location.location_basis,
+      ...(location.uncertainty_radius_m !== undefined ? { uncertainty_radius_m: location.uncertainty_radius_m } : {}),
+      ...(location.gap_years !== undefined ? { gap_years: location.gap_years } : {}),
+      ...(location.transition_group !== undefined ? { transition_group: location.transition_group } : {}),
+      derivation_version: OCCUPANCY_DERIVATION_VERSION,
+      inputs_hash: inputsHash,
+      review_state: reviewState,
+      created_at: now,
+      updated_at: now,
+    });
+  }
+}
+
 // re-runs both derivations for a parent draft and reconciles the stored
 // derived rows: unchanged rows keep their review state, changed rows go
 // back to derived_unconfirmed with an invalidated event, rows no rule
@@ -444,7 +513,7 @@ export async function rederive(
   const { presences, hashForYear } = deriveForParent(inputs, targetYears);
   const locations = deriveLocations(segments, presences, targetYears);
   const v3Hash = segments.length > 0 ? occupancyInputsHashV3(segments) : "";
-  const observed = (parent.target_year_statuses ?? {}) as Record<string, string>;
+  const observed = contributorObservedStatuses(parent);
 
   const existingPresence = new Map((await presenceRows(ctx, parent.evidence_draft_id)).map((row) => [row.target_year, row]));
   const existingLocations = await locationRows(ctx, parent.evidence_draft_id);
@@ -519,29 +588,7 @@ export async function rederive(
     for (const old of existingLocations.filter((l) => l.target_year === year && l.review_state !== "superseded")) {
       await ctx.db.patch(old._id, { review_state: "superseded", updated_at: now });
     }
-    for (const location of yearLocations) {
-      await ctx.db.insert("derived_year_locations", {
-        derived_location_id: `${parent.evidence_draft_id}:location:${year}:${location.occupancy_id}`,
-        task_id: task.task_id,
-        parent_evidence_draft_id: parent.evidence_draft_id,
-        target_year: year,
-        occupancy_id: location.occupancy_id,
-        location_status: location.location_status,
-        rule_id: location.rule_id,
-        latitude: location.latitude,
-        longitude: location.longitude,
-        location_mode: location.location_mode,
-        location_basis: location.location_basis,
-        ...(location.uncertainty_radius_m !== undefined ? { uncertainty_radius_m: location.uncertainty_radius_m } : {}),
-        ...(location.gap_years !== undefined ? { gap_years: location.gap_years } : {}),
-        ...(location.transition_group !== undefined ? { transition_group: location.transition_group } : {}),
-        derivation_version: OCCUPANCY_DERIVATION_VERSION,
-        inputs_hash: inputsHash,
-        review_state: "derived_unconfirmed",
-        created_at: now,
-        updated_at: now,
-      });
-    }
+    await insertYearLocations(ctx, task, parent, year, yearLocations, inputsHash, "derived_unconfirmed", now);
     await appendDerivedEvent(ctx, {
       taskId: task.task_id,
       parentEvidenceDraftId: parent.evidence_draft_id,
@@ -560,6 +607,9 @@ export async function rederive(
   // years no rule produces any more
   for (const [year, row] of existingPresence) {
     if (derivedYears.has(year) || row.review_state === "superseded") continue;
+    // a decided year the derivation no longer gives takes its reviewer-set
+    // status, gap and level off the draft with it
+    if (CONFIRMED_STATES.has(row.review_state)) resetDecided.push(year);
     await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
     for (const old of existingLocations.filter((l) => l.target_year === year && l.review_state !== "superseded")) {
       await ctx.db.patch(old._id, { review_state: "superseded", updated_at: now });
@@ -1209,8 +1259,8 @@ export const listDerivedStates = query({
     const links: Doc<"occupancy_links">[] = [];
     const bridges: Doc<"occupancy_bridges">[] = [];
     for (const parentId of parents) {
-      links.push(...(await linkRows(ctx, parentId)));
-      bridges.push(...(await bridgeRows(ctx, parentId)));
+      links.push(...(await linksNamedBy(ctx, parentId, await activeOccupancies(ctx, parentId))));
+      bridges.push(...(await allBridgeRows(ctx, parentId)));
     }
     return { presence, locations, functions, events, links, bridges };
   },
@@ -1376,13 +1426,50 @@ export async function applyYearDecision(
   );
   const before = { presence: snapshotPresence(presence), locations: snapshotLocations(yearLocations) };
   let written: string | null = null;
-  if (action === "confirm") {
-    if (presence.conflicts_observation) {
+  if (action === "confirm" && presence.pending_rederivation !== undefined) {
+    // confirming a year that waits on a newer derivation takes that
+    // derivation: its status, rule, level, version and hash, and the
+    // year's locations derived with it
+    const inputs = await derivationInputs(ctx, parent.evidence_draft_id);
+    const targetYears = taskTargetYears(task);
+    const { presences, hashForYear } = deriveForParent(inputs, targetYears);
+    const fresh = presences.find((p) => p.target_year === year);
+    if (fresh === undefined) {
+      throw new Error(`The newer derivation gives no ${year} state; override this year with a note or reject it.`);
+    }
+    if (presenceConflicts(contributorObservedStatuses(parent)[String(year)], fresh.derived_status)) {
       throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
     }
-    await ctx.db.patch(presence._id, { review_state: "reviewer_confirmed", override_status: undefined, ...settled, updated_at: now });
+    const inputsHash = hashForYear(year);
+    const refreshed = {
+      derived_status: fresh.derived_status,
+      rule_id: fresh.rule_id,
+      use_level: fresh.use_level,
+      segment_rules: fresh.segment_rules,
+      derivation_version: OCCUPANCY_DERIVATION_VERSION,
+      inputs_hash: inputsHash,
+      conflicts_observation: false,
+      link_statuses: fresh.link_statuses ?? [],
+      communities_in_use: fresh.communities_in_use ?? null,
+      bridgeable: fresh.bridgeable,
+      bridgeable_gaps: fresh.bridgeable_gaps,
+    };
+    await ctx.db.patch(presence._id, refreshed);
     for (const row of yearLocations) {
-      await ctx.db.patch(row._id, { review_state: "reviewer_confirmed", updated_at: now });
+      await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
+    }
+    const freshLocations = deriveLocations(inputs.segments, presences, targetYears).filter((l) => l.target_year === year);
+    await insertYearLocations(ctx, task, parent, year, freshLocations, inputsHash, "reviewer_confirmed", now);
+    presence = { ...presence, ...refreshed };
+  } else if (action === "confirm" && presence.conflicts_observation) {
+    throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
+  }
+  if (action === "confirm") {
+    await ctx.db.patch(presence._id, { review_state: "reviewer_confirmed", override_status: undefined, ...settled, updated_at: now });
+    if (presence.pending_rederivation === undefined) {
+      for (const row of yearLocations) {
+        await ctx.db.patch(row._id, { review_state: "reviewer_confirmed", updated_at: now });
+      }
     }
     written = presence.derived_status;
     // a year a reviewer bridged keeps that basis and its gap
@@ -1824,8 +1911,9 @@ export async function assignLinkCommunityForParent(
     .withIndex("by_community_id", (q) => q.eq("community_id", args.communityId))
     .first();
   if (community === null) throw new Error("No community has that id. Add it to the communities registry first.");
-  const links = await linkRows(ctx, parent.evidence_draft_id);
-  const segments = (await activeOccupancies(ctx, parent.evidence_draft_id)).map(segmentOf).filter((s) => segmentClass(s) !== "OTHER");
+  const active = await activeOccupancies(ctx, parent.evidence_draft_id);
+  const links = await linksNamedBy(ctx, parent.evidence_draft_id, active);
+  const segments = active.map(segmentOf).filter((s) => segmentClass(s) !== "OTHER");
   const own = segments.filter((s) => s.link_id === args.linkId).map((s) => segmentBounds(s));
   for (const other of links) {
     if (other.link_id === args.linkId || other.community_id !== args.communityId) continue;

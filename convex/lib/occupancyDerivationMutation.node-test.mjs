@@ -172,6 +172,47 @@ test("a reviewer bridges a gap; the bridge survives a resubmission and goes stal
   assert.deepEqual([byYear(2013).derived_status, byYear(2013).rule_id], ["unknown", "between_attestations"]);
 });
 
+test("a gap whose derived unknown a reviewer confirmed can still be bridged: the confirmation is not an observation", async () => {
+  const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [linkRow] });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 2);
+  const byYear = (year) => db.tables.derived_target_year_states.find((r) => r.target_year === year);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, byYear(2018), "confirm", undefined, undefined, 3);
+  assert.deepEqual([draft.target_year_statuses["2018"], draft.target_year_basis["2018"]], ["unknown", "reviewer_confirmed_derivation"]);
+  const result = await recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 1889, toYear: 2022, note: "Parish records show continuous services." }, 4);
+  assert.deepEqual(result.bridged_years, [2013, 2018]);
+  assert.deepEqual([byYear(2018).review_state, byYear(2018).derived_status, byYear(2018).conflicts_observation], ["reviewer_confirmed", "present", false]);
+  assert.deepEqual([draft.target_year_statuses["2018"], draft.target_year_basis["2018"], draft.target_year_gap_years["2018"]], ["present", "bridged", 134]);
+});
+
+test("a decided year the derivation no longer gives leaves the draft with its basis and gap", async () => {
+  const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [linkRow] });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 2);
+  await recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 1889, toYear: 2022, note: "Parish records show continuous services." }, 3);
+  assert.deepEqual(draft.target_year_basis, { 2013: "bridged", 2018: "bridged" });
+  // every period is withdrawn: no year is derived any more
+  for (const r of db.tables.site_occupancies) r.claim_status = "superseded";
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 4);
+  assert.ok(db.tables.derived_target_year_states.every((r) => r.review_state === "superseded"));
+  assert.deepEqual([draft.target_year_statuses, draft.target_year_basis, draft.target_year_gap_years], [{}, {}, {}]);
+});
+
+test("links and bridges left by earlier revisions never hide the current link or an active bridge", async () => {
+  const oldLinks = Array.from({ length: 45 }, (_, i) => ({ ...linkRow, link_id: `link:old${String(i).padStart(12, "a")}` }));
+  const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [...oldLinks, linkRow] });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 2);
+  const byYear = (year) => db.tables.derived_target_year_states.find((r) => r.target_year === year);
+  assert.deepEqual(byYear(2013).link_statuses.map((l) => l.link_id), [LINK]);
+  await recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 1889, toYear: 2022, note: "Parish records show continuous services." }, 3);
+  // 210 stale bridges from earlier revisions, read before the active one
+  const active = db.tables.occupancy_bridges[0];
+  db.tables.occupancy_bridges.unshift(...Array.from({ length: 210 }, (_, i) => ({ ...active, _id: `occupancy_bridges:stale${i}`, from_year: 1000 + i, to_year: 1001 + i, status: "stale" })));
+  for (const r of db.tables.site_occupancies) r.claim_status = "superseded";
+  db.tables.site_occupancies.push({ _id: "site_occupancies:40", ...founding, occupancy_id: "o:40" }, { _id: "site_occupancies:41", ...later, occupancy_id: "o:41" });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 4);
+  assert.equal(active.status, "active");
+  assert.deepEqual([byYear(2013).derived_status, byYear(2013).rule_id], ["present", "bridged"]);
+});
+
 test("a bridge is refused across a stated closure", async () => {
   const closed = { ...founding, end_basis: "closure_stated", end_reason: "closed" };
   const { ctx, draft, taskDoc } = await seededWorld([closed, later], { occupancy_links: [linkRow] });

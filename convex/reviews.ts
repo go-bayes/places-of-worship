@@ -467,7 +467,10 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
         rulingsCited: v2.rulingsCited,
         definitionSha256: v2.definitionStamp.definition_sha256,
         reviewSnapshotHash: args.snapshotHash,
-        linkedSiteIds: v2.linkedSiteIds,
+        // only a duplicate's target is bound: it names the place the
+        // evidence joins, which neither the v1 fields nor the typed links
+        // carry. other decisions keep the version 2 bytes they had
+        linkedSiteIds: args.decision.identity_decision === "duplicate" ? v2.linkedSiteIds : undefined,
       })
       : args.snapshotHash === undefined ? hashInput : {
         schema_version: "review-decision.v1",
@@ -731,8 +734,11 @@ async function reviewSnapshot(ctx: MutationCtx | QueryCtx, taskId: string, evide
   // bridge covers, even one that covers no target year). each key is added
   // only when the draft has rows, so a snapshot of a draft with none keeps
   // its historical hash input
-  const occupancyLinks = await ctx.db.query("occupancy_links").withIndex("by_parent", (q: any) => q.eq("parent_draft_id", evidenceDraftId)).take(201);
-  const occupancyBridges = await ctx.db.query("occupancy_bridges").withIndex("by_parent", (q: any) => q.eq("parent_draft_id", evidenceDraftId)).take(201);
+  // the links the draft's current periods name, each read by its id, and
+  // every bridge of the draft, so no history hides what was reviewed
+  const currentPeriods = occupancies.filter((row: Doc<"site_occupancies">) => row.parent_evidence_draft_id === evidenceDraftId && row.claim_status === "submitted");
+  const occupancyLinks = await currentLinkRows(ctx, evidenceDraftId, currentPeriods);
+  const occupancyBridges = await ctx.db.query("occupancy_bridges").withIndex("by_parent", (q: any) => q.eq("parent_draft_id", evidenceDraftId)).collect();
   const base = {
     task, draft, review_decisions: decisions, task_events: taskEvents, agent_reviews: agentReviews, historical_claims: historicalClaims, site_occupancies: occupancies, derived_target_year_states: targetYearStates, derived_year_locations: yearLocations, derived_target_year_functions: targetYearFunctions, derived_state_events: derivedEvents,
     ...(occupancyLinks.length > 0 ? { occupancy_links: occupancyLinks } : {}),
