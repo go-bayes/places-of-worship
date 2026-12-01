@@ -56,6 +56,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_REGIONS_ROOT = REPO_ROOT / "apps" / "regions"
 SOURCE_TAG = "reviewed_occupancy"
 REQUIRED_FILES = ("tasks.jsonl", "site_occupancies.jsonl", "derived_year_locations.jsonl")
+V2_CONTRACT = "pow-export-bundle.v2"
 LOCATION_OUTCOMES = ("accept_moved_point", "keep_original_point", "uncertain")
 # two points closer than this are the same pin (about a decimetre)
 SAME_POINT_DEGREES = 1e-6
@@ -208,13 +209,24 @@ def same_point(a: tuple[float, float] | None, b: tuple[float, float] | None) -> 
     return abs(a[0] - b[0]) <= SAME_POINT_DEGREES and abs(a[1] - b[1]) <= SAME_POINT_DEGREES
 
 
+# The key a location ruling is held under: the task's registry site_id when the export names
+# one, else its map ref.
+def ruling_key(task: dict[str, Any], registry_sites: dict[str, str]) -> str:
+    return registry_sites.get(str(task.get("task_id"))) or site_identifier(task)
+
+
 # The location ruling in force for each site: the latest accepting decision that carries a
 # location_outcome, from a revision task that holds the record's original point. Mirrors
 # acceptedPoint in convex/lib/locationOutcome.ts: the moved pin under accept_moved_point, the
 # original under keep_original_point, and no point at all under uncertain.
-def location_rulings(tasks: dict[str, dict[str, Any]], decisions: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def location_rulings(
+    tasks: dict[str, dict[str, Any]],
+    decisions: list[dict[str, Any]],
+    registry_sites: dict[str, str] | None = None,
+) -> dict[str, dict[str, Any]]:
     rulings: dict[str, dict[str, Any]] = {}
     tasks = resolved_tasks(tasks)
+    registry_sites = registry_sites or {}
     for decision in sorted(decisions, key=lambda d: (d.get("created_at") or 0, str(d.get("review_decision_id") or ""), str(d.get("task_id") or ""))):
         outcome = decision.get("location_outcome")
         if decision.get("decision_status") != "accepted_for_export" or outcome not in LOCATION_OUTCOMES:
@@ -235,7 +247,9 @@ def location_rulings(tasks: dict[str, dict[str, Any]], decisions: list[dict[str,
             "task_id": task.get("task_id"),
             "created_at": decision.get("created_at") or 0,
         }
-        site_id = site_identifier(task)
+        # a v2 place is ruled by its registry site_id, so two places at one map point keep
+        # their own rulings; a v1 task is ruled by its map ref
+        site_id = ruling_key(task, registry_sites)
         current = rulings.get(site_id)
         pins = [original, moved]
         if current is not None:
@@ -470,19 +484,26 @@ def load_export(export_dir: Path) -> dict[str, Any]:
     manifest_path = export_dir / "export_manifest.json"
     export_batch_id = export_dir.name
     exported_at = 0
+    bundle_contract = ""
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if isinstance(manifest, dict) and manifest.get("export_batch_id"):
             export_batch_id = str(manifest["export_batch_id"])
         if isinstance(manifest, dict):
             exported_at = manifest.get("frozen_at") or manifest.get("created_at") or 0
+            bundle_contract = str(manifest.get("bundle_contract") or "")
     occupancies = read_jsonl(export_dir / "site_occupancies.jsonl")
     uncleared = uncleared_drafts(
         read_jsonl(export_dir / "evidence_drafts.jsonl"),
         occupancies,
         read_jsonl(export_dir / "historical_claims.jsonl"),
     )
-    registry_sites = registry_site_by_task(read_jsonl(export_dir / "place_registry.jsonl"))
+    registry = read_jsonl(export_dir / "place_registry.jsonl")
+    registry_sites = registry_site_by_task(registry)
+    # a v2 bundle names its places in the registry: a period whose task the registry does not
+    # list under an active place (a private place, a retired one, one not yet registered) is
+    # not drawn. a v1 bundle has no registry and keeps its task map refs
+    is_v2 = bundle_contract == V2_CONTRACT or (not bundle_contract and (export_dir / "place_registry.jsonl").exists())
     tagged = []
     for row in occupancies:
         tags: dict[str, Any] = {}
@@ -490,10 +511,14 @@ def load_export(export_dir: Path) -> dict[str, Any]:
             tags["_not_cleared"] = True
         if registry_sites.get(str(row.get("task_id"))):
             tags["_registry_site_id"] = registry_sites[str(row.get("task_id"))]
+        elif is_v2:
+            tags["_not_registered"] = True
         tagged.append({**row, **tags} if tags else row)
     return {
         "export_batch_id": export_batch_id,
         "exported_at": exported_at,
+        "registry_status": {str(row["site_id"]): str(row.get("status") or "") for row in registry if row.get("site_id")},
+        "registry_sites": registry_sites,
         "tasks": {row["task_id"]: row for row in read_jsonl(export_dir / "tasks.jsonl") if row.get("task_id")},
         "occupancies": tagged,
         "derived_locations": read_jsonl(export_dir / "derived_year_locations.jsonl"),
@@ -525,11 +550,34 @@ def combine_exports(exports: list[dict[str, Any]]) -> dict[str, Any]:
                 raise ValueError(f"Conflicting export snapshots for {task_id} need distinct export timestamps")
             if current is None or (stamp, batch) > current[:2]:
                 snapshots[task_id] = (stamp, batch, snapshot)
-    combined: dict[str, Any] = {"export_batch_id": "", "tasks": {}, **{field: [] for field in fields}}
+    # pooling (frozen-exports.md): each site_id takes its status from the latest bundle whose
+    # registry lists it, so a place a later bundle retires is not drawn from an earlier one
+    pooled_status: dict[str, tuple[Any, str, str]] = {}
+    for export in exports:
+        stamp = export.get("exported_at", 0)
+        for site_id, status in export.get("registry_status", {}).items():
+            known = pooled_status.get(site_id)
+            if known is not None and known[0] == stamp and known[1] != export["export_batch_id"] and known[2] != status:
+                raise ValueError(f"Two exports frozen at {stamp} disagree about {site_id}; pool exports with distinct timestamps")
+            if known is None or (stamp, export["export_batch_id"]) > known[:2]:
+                pooled_status[site_id] = (stamp, export["export_batch_id"], status)
+    batch_registry = {export["export_batch_id"]: export.get("registry_sites", {}) for export in exports}
+    combined: dict[str, Any] = {"export_batch_id": "", "tasks": {}, "registry_sites": {}, **{field: [] for field in fields}}
     for task_id, (_, batch, snapshot) in sorted(snapshots.items()):
         combined["tasks"][task_id] = snapshot["task"]
+        site_id = batch_registry.get(batch, {}).get(task_id)
+        retired = site_id is not None and pooled_status.get(site_id, (0, "", "active"))[2] != "active"
+        if site_id is not None and not retired:
+            combined["registry_sites"][task_id] = site_id
         for field in fields:
-            combined[field].extend({**row, "_export_batch_id": batch} if field == "occupancies" else row for row in snapshot[field])
+            if field != "occupancies":
+                combined[field].extend(snapshot[field])
+                continue
+            for row in snapshot[field]:
+                tagged = {**row, "_export_batch_id": batch}
+                if retired:
+                    tagged["_not_registered"] = True
+                combined[field].append(tagged)
     combined["tasks"] = resolved_tasks(combined["tasks"])
     return combined
 
@@ -566,7 +614,8 @@ def features_from_export(
         if row.get("review_state") == "reviewer_confirmed" and row.get("occupancy_id")
     }
     decisions = export.get("review_decisions", [])
-    rulings = location_rulings(tasks, decisions)
+    registry_sites = export.get("registry_sites", {})
+    rulings = location_rulings(tasks, decisions, registry_sites)
     by_parent: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for row in export["occupancies"]:
         if row.get("claim_status") != "submitted" or row.get("occupancy_id") not in accepted:
@@ -591,12 +640,16 @@ def features_from_export(
         for _ in range(len(rows) - len(cleared_rows)):
             count_dropped(dropped, "not_cleared", country)
         rows = cleared_rows
+        registered_rows = [row for row in rows if not row.get("_not_registered")]
+        for _ in range(len(rows) - len(registered_rows)):
+            count_dropped(dropped, "not_registered", country)
+        rows = registered_rows
         worship_rows = [row for row in rows if records_worship(row)]
         for _ in range(len(rows) - len(worship_rows)):
             count_dropped(dropped, "not_worship", country)
         rows = worship_rows
         osm_features = osm_by_country.get(country, {})
-        ruling = rulings.get(site_identifier(task))
+        ruling = rulings.get(ruling_key(task, registry_sites))
         for row in rows:
             feature = occupancy_feature(row, task, row.get("_export_batch_id", export["export_batch_id"]), osm_features, ruling)
             if feature:
@@ -694,6 +747,8 @@ def build_products(export_dirs: list[Path], regions_root: Path, dry_run: bool = 
             entry["not_worship_dropped"] = dropped["not_worship"][country]
         if dropped.get("not_cleared", {}).get(country):
             entry["not_cleared_dropped"] = dropped["not_cleared"][country]
+        if dropped.get("not_registered", {}).get(country):
+            entry["not_registered_dropped"] = dropped["not_registered"][country]
         # the wiring rule (docs/development/temporal-place-layer.md): a product that gains
         # its first feature must be wired in the region config and the portal together
         if not before.get("features") and after["features"]:

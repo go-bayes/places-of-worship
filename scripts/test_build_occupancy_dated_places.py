@@ -190,6 +190,57 @@ class BuildTests(unittest.TestCase):
         ids = sorted(f["properties"]["pow_site_id"] for f in nz["features"] if f["properties"].get("kind") == "occupancy")
         self.assertEqual(ids, ["osm:node/1", "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"])
 
+    def write_v2(self, export: Path, batch: str, frozen_at: int, registry: list[dict]) -> None:
+        (export / "export_manifest.json").write_text(json.dumps({"export_batch_id": batch, "bundle_contract": "pow-export-bundle.v2", "frozen_at": frozen_at}), encoding="utf-8")
+        write_jsonl(export / "place_registry.jsonl", registry)
+
+    def test_a_v2_place_the_registry_does_not_list_as_active_is_not_drawn(self):
+        place = {"site_id": "site-nz-1", "replaced_by": [], "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}
+        self.write_v2(self.export, "batch-7", 100, [{**place, "status": "active"}])
+        summary = builder.build_products([self.export], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 2)
+        # the registry lists the place as retired: its periods are not drawn
+        self.write_v2(self.export, "batch-7", 100, [{**place, "status": "retired", "replaced_by": ["site-nz-2"]}])
+        summary = builder.build_products([self.export], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
+        self.assertEqual(summary["countries"]["NZ"]["transition_features"], 0)
+        self.assertEqual(summary["countries"]["NZ"]["not_registered_dropped"], 2)
+        # a v2 bundle whose registry omits the task altogether (a private place) draws nothing for it
+        self.write_v2(self.export, "batch-7", 100, [])
+        summary = builder.build_products([self.export], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
+
+    def test_pooled_v2_exports_drop_a_place_a_later_bundle_retires(self):
+        place = {"site_id": "site-nz-1", "replaced_by": [], "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}
+        self.write_v2(self.export, "batch-7", 100, [{**place, "status": "active"}])
+        later = self.export.parent / "export-2"
+        later.mkdir()
+        write_jsonl(later / "tasks.jsonl", [])
+        write_jsonl(later / "site_occupancies.jsonl", [])
+        write_jsonl(later / "derived_year_locations.jsonl", [])
+        self.write_v2(later, "batch-8", 200, [{**place, "status": "retired", "replaced_by": ["pow:bbbbbbbbbbbbbbbbbbbbbbbbbb"], "refs": []}])
+        summary = builder.build_products([self.export, later], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
+        self.assertEqual(summary["countries"]["NZ"]["not_registered_dropped"], 2)
+        # in either order
+        summary = builder.build_products([later, self.export], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
+
+    def test_location_rulings_of_two_places_at_one_point_are_kept_apart_by_registry_site_id(self):
+        tasks = {
+            "t1": {"task_id": "t1", "matched_current_site_id": "n1", "geometry": {"type": "Point", "coordinates": MOVED}, "source_context": {"issue_report": {"original_point": ORIGINAL}}},
+            "t2": {"task_id": "t2", "matched_current_site_id": "n1", "geometry": {"type": "Point", "coordinates": MOVED}, "source_context": {"issue_report": {"original_point": ORIGINAL}}},
+        }
+        decisions = [
+            {"task_id": "t1", "decision_status": "accepted_for_export", "location_outcome": "accept_moved_point", "created_at": 1},
+            {"task_id": "t2", "decision_status": "accepted_for_export", "location_outcome": "keep_original_point", "created_at": 2},
+        ]
+        # by map ref, the later ruling governs both places
+        self.assertEqual(sorted(builder.location_rulings(tasks, decisions)), ["n1"])
+        ruled = builder.location_rulings(tasks, decisions, {"t1": "osm:node/1", "t2": "pow:cccccccccccccccccccccccccc"})
+        self.assertEqual(ruled["osm:node/1"]["outcome"], "accept_moved_point")
+        self.assertEqual(ruled["pow:cccccccccccccccccccccccccc"]["outcome"], "keep_original_point")
+
     def test_a_move_is_drawn_within_one_community_never_across_two(self):
         v2 = {**BASE_ROW, "contract_version": "occupancy_v2", "occurrence": "took_place", "start_mode": "known", "start_basis": "founding_stated", "end_mode": "known", "end_basis": "closure_stated"}
         here = {"location_relation": "same_as_task_point", "latitude": -41.29, "longitude": 174.78}
