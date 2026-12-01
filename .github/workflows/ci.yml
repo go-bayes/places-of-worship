@@ -89,6 +89,7 @@ jobs:
           node apps/regions/nz/js/basemap-and-drafts.test.cjs
           node apps/regions/nz/js/chain-default-and-gap-unsure.test.cjs
           node apps/regions/nz/js/card-source-bridge.test.cjs
+          node apps/regions/nz/js/historical-claim-form.test.cjs
           node apps/shared/region-resolve.test.cjs
       - name: dated-places builder tests
         run: python3 -m unittest scripts/test_build_occupancy_dated_places.py

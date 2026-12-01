@@ -772,8 +772,30 @@ const HISTORICAL_CLAIM_KIND_LABELS = {
     denomination_or_affiliation: "Denomination or affiliation",
     leadership: "Leadership",
     shared_use: "Shared or concurrent worship use",
+    // definition 0.1.7: dated attributes with a coded value
+    // (assertClaimValueCode in convex/lib/historicalClaims.ts)
+    legal_standing: "Legal standing",
+    site_state: "State of the site",
+    other_use: "Other use of the site",
+    classification_local: "Local classification",
+    classification_legal: "Legal classification",
+    polity: "Polity",
     other: "Other history",
 };
+// the coded values a claim kind takes, as a list to choose from or as text
+const HISTORICAL_CLAIM_VALUE_PROMPTS = {
+    legal_standing: "Legal standing the source states",
+    site_state: "State of the site",
+    other_use: "The other use (such as museum, café or dwelling)",
+    classification_local: "The classification",
+    classification_legal: "The classification",
+    polity: "The polity",
+};
+const HISTORICAL_CLAIM_CODE_LISTS = () => ({
+    legal_standing: window.PowHistoricalClaim?.LEGAL_STANDING_CODES || [],
+    site_state: window.PowHistoricalClaim?.SITE_STATE_CODES || [],
+});
+const HISTORICAL_CLAIM_AUTHORITY_KINDS = ["classification_local", "classification_legal"];
 const HISTORICAL_CLAIM_TIMING_LABELS = {
     event: "Event",
     state: "State over an interval",
@@ -9311,6 +9333,15 @@ class NzVerificationMap {
                             ${Object.entries(HISTORICAL_CLAIM_KIND_LABELS).map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}
                         </select>
                     </label>
+                    <label id="historicalValueCodeRow" hidden>
+                        <span id="historicalValueCodePrompt">Value</span>
+                        <select id="historicalValueCodeSelect"></select>
+                        <input id="historicalValueCodeText" type="text" maxlength="120" autocomplete="off">
+                    </label>
+                    <label id="historicalIssuingAuthorityRow" hidden>
+                        Issuing authority (required for a legal classification)
+                        <input id="historicalIssuingAuthority" type="text" maxlength="500" autocomplete="off">
+                    </label>
                     <label>
                         Is this an event or a state?
                         <select id="historicalClaimTiming">
@@ -9401,6 +9432,7 @@ class NzVerificationMap {
     historicalClaimValues() {
         return {
             claimKind: document.getElementById("historicalClaimKind")?.value || "",
+            ...this.historicalClaimCodedValues(document.getElementById("historicalClaimKind")?.value || ""),
             claimTiming: document.getElementById("historicalClaimTiming")?.value || "",
             claimText: document.getElementById("historicalClaimText")?.value || "",
             earliestSupportedDate: document.getElementById("historicalEarliestDate")?.value || "",
@@ -9415,6 +9447,42 @@ class NzVerificationMap {
             uncertaintyNote: document.getElementById("historicalUncertainty")?.value || "",
             privacyFlag: document.getElementById("historicalPrivacyFlag")?.value || "",
         };
+    }
+
+    // the coded value and issuing authority of a claim kind that takes them:
+    // a code chosen from the list (legal standing, site state) or typed
+    // (other use, classifications, polity); empty for any other kind
+    historicalClaimCodedValues(kind) {
+        if (!HISTORICAL_CLAIM_VALUE_PROMPTS[kind]) return {};
+        const listed = HISTORICAL_CLAIM_CODE_LISTS()[kind];
+        const valueCode = listed
+            ? document.getElementById("historicalValueCodeSelect")?.value || ""
+            : document.getElementById("historicalValueCodeText")?.value || "";
+        const issuingAuthority = HISTORICAL_CLAIM_AUTHORITY_KINDS.includes(kind) ? document.getElementById("historicalIssuingAuthority")?.value || "" : "";
+        return { valueCode, ...(issuingAuthority ? { issuingAuthority } : {}) };
+    }
+
+    // shows the value and authority fields the chosen claim kind takes
+    updateHistoricalKindControls() {
+        const kind = document.getElementById("historicalClaimKind")?.value || "";
+        const prompt = HISTORICAL_CLAIM_VALUE_PROMPTS[kind];
+        const row = document.getElementById("historicalValueCodeRow");
+        const select = document.getElementById("historicalValueCodeSelect");
+        const textField = document.getElementById("historicalValueCodeText");
+        const listed = HISTORICAL_CLAIM_CODE_LISTS()[kind];
+        if (row) row.hidden = !prompt;
+        const promptEl = document.getElementById("historicalValueCodePrompt");
+        if (promptEl) promptEl.textContent = prompt || "Value";
+        if (select) {
+            select.hidden = !listed;
+            if (listed && select.dataset.kind !== kind) {
+                select.innerHTML = `<option value="">Choose one...</option>${listed.map((code) => `<option value="${escapeHtml(code)}">${escapeHtml(code.replace(/_/g, " "))}</option>`).join("")}`;
+                select.dataset.kind = kind;
+            }
+        }
+        if (textField) textField.hidden = Boolean(listed) || !prompt;
+        const authority = document.getElementById("historicalIssuingAuthorityRow");
+        if (authority) authority.hidden = !HISTORICAL_CLAIM_AUTHORITY_KINDS.includes(kind);
     }
 
     // keeps open-state controls consistent with the selected temporal object.
@@ -9445,6 +9513,8 @@ class NzVerificationMap {
         const markDirty = () => this.markFormDirty(`history-${context.taskId}`);
         form?.addEventListener("input", markDirty);
         form?.addEventListener("change", markDirty);
+        document.getElementById("historicalClaimKind")?.addEventListener("change", () => this.updateHistoricalKindControls());
+        this.updateHistoricalKindControls();
         document.getElementById("historicalClaimTiming")?.addEventListener("change", () => this.updateHistoricalTimingControls());
         document.getElementById("historicalContinues")?.addEventListener("change", () => this.updateHistoricalTimingControls());
         this.updateHistoricalTimingControls();
