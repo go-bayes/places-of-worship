@@ -1,11 +1,13 @@
-# public information boundary check.
+# public information boundary check, with the committed built-in patterns only.
 #
-# runs on pull_request_target so that it can read the PUBLIC_BOUNDARY_PATTERNS secret, and for
-# that reason it never executes or checks out code from the pull request: the scanner comes from
-# the base branch (trusted/), and the commits to scan are fetched quietly into an empty
-# repository (subject/) and read as git objects, without a checkout, so neither branch names
-# nor commit subjects reach the log. the log shows fixed text and counts only. the job fails while
-# the secret is unset. it blocks a merge only if main requires this check (branch protection).
+# no secret is read here: project-specific patterns stay out of public CI, and maintainers run them
+# locally before pushing (node scripts/check_public_boundary.mjs --help). the job runs on
+# pull_request_target so that the scanner comes from the base branch (trusted/), not from the pull
+# request, and it never executes or checks out pull-request code: the commits to scan are fetched
+# quietly into an empty repository (subject/) and read as git objects, so neither branch names nor
+# commit subjects reach the log. the log names where a finding is and which built-in rule fired,
+# never the matched text. opaque files missing from the base branch's review list are printed as an
+# advisory. the job blocks a merge only if main requires this check (branch protection).
 name: public boundary
 
 on:
@@ -46,8 +48,7 @@ jobs:
       - name: public information boundary
         working-directory: subject
         env:
-          PUBLIC_BOUNDARY_PATTERNS: ${{ secrets.PUBLIC_BOUNDARY_PATTERNS }}
           TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        # --ci prints fixed text and counts only; on a pull request the branch name is read from the
-        # event file. a push scans the pushed range's messages (all of history for a new branch)
-        run: node ../trusted/scripts/check_public_boundary.mjs --ci --require-private --rev "$TARGET_SHA" --commits "$RANGE" --branch-from-event
+        # the tip tree, then the commit messages, paths and blobs introduced in the range (all of history
+        # for a new branch); on a pull request the branch name is read from the event file
+        run: node ../trusted/scripts/check_public_boundary.mjs --ci --rev "$TARGET_SHA" --commits "$RANGE" --branch-from-event --reviewed-list ../trusted/scripts/public-boundary-reviewed-binaries.txt

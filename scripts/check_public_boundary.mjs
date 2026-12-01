@@ -1,30 +1,23 @@
 #!/usr/bin/env node
 // public information boundary check.
 //
-// scans every tracked text file (contents and path), and optionally a range of
-// commit messages and a branch name, for private information that must not
-// reach this public repository: absolute home paths, home-relative paths,
-// cloud bucket URLs, email addresses outside the allow-list and private key
-// headers. project-specific patterns (machine names, private repository and
-// bucket names, and the like) come from the PUBLIC_BOUNDARY_PATTERNS
-// environment variable, one regular expression per line, because a committed
-// list would itself disclose them. lines that are blank or start with # are
-// skipped; a leading (?i) makes a pattern case-insensitive.
+// scans every tracked text file (contents and path), and optionally the blobs, paths and commit
+// messages introduced in a range and a branch name, for private information that must not reach
+// this public repository: absolute home paths, home-relative paths, cloud bucket URLs, email
+// addresses outside the allow-list and private key headers.
 //
-// local findings name the file, line and rule; --show adds the matched text. in CI, --ci
-// reduces the output to fixed text and counts, so a public log reveals nothing about what matched.
+// two uses:
+//   public CI runs the committed built-in patterns only (--ci). It reads no secret, and its log
+//   names where a finding is and which built-in rule fired, never the matched text.
+//   maintainers run the same scan locally before pushing, adding the project-specific patterns
+//   (machine names, private repository and bucket names, and the like) from a file kept outside
+//   the repository, because a committed list would itself disclose them. The file is named by the
+//   PUBLIC_BOUNDARY_PATTERNS_FILE environment variable or --patterns-file. node scripts/check_public_boundary.mjs --help
+//   prints the usage.
 //
-// usage:
-//   node scripts/check_public_boundary.mjs [--show] [--ci] [--require-private] [--rev <commit>] [--commits <range>] [--branch <name>]
-// --ci prints a fixed summary with counts only (no paths, lines, matches or rule names), for public logs.
-// opaque files (binary blobs, submodule links) must be listed in scripts/public-boundary-reviewed-binaries.txt
-// by object id and path after a person has reviewed them; their embedded text is scanned as well.
-// --require-private fails when PUBLIC_BOUNDARY_PATTERNS is empty (CI passes it).
-// --branch-from-event reads the pull request's branch name from GITHUB_EVENT_PATH.
-// --rev <commit> scans that commit's blobs directly instead of the working tree (CI).
-// the script scans the repository of the current working directory, so CI can run a
-// trusted copy of it against a pull request's tree as data.
-//   node scripts/check_public_boundary.mjs --patterns-file <file>   (local use, outside the repository)
+// opaque files (binary blobs, Git LFS pointers, submodule links) cannot be checked by pattern. The
+// scan lists those whose object id and path are not in scripts/public-boundary-reviewed-binaries.txt,
+// for a person to review; the list is advisory and does not fail the check.
 
 import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync, readlinkSync } from "node:fs";
@@ -118,8 +111,9 @@ function git(args, cwd, input) {
   return execFileSync("git", args, { cwd, input, maxBuffer: 2 ** 31 - 1, stdio: ["pipe", "pipe", "ignore"] });
 }
 
-// opaque files (binary blobs and submodule links) cannot be read as text, so each one must be listed,
-// by path and object id, in this file once a person has reviewed it; a changed or new one fails
+// opaque files (binary blobs, Git LFS pointers and submodule links) cannot be checked by pattern, so a
+// person reviews each one and lists it here by object id and path; a new or changed one is printed for
+// review (advisory: it does not fail the check)
 export const REVIEWED_LIST = "scripts/public-boundary-reviewed-binaries.txt";
 
 export function readReviewed(text) {
@@ -164,22 +158,44 @@ function listEntries(root, rev) {
   });
 }
 
-function scanEntries(root, entries, contents, rules, reviewed) {
+const UTF8 = new TextDecoder("utf-8", { fatal: true });
+const LFS_POINTER = /^version https:\/\/git-lfs\.github\.com\/spec\/v1\r?\n/;
+
+// what a blob is, conservatively: text only if it decodes as UTF-8 and holds no NUL byte. A Git LFS
+// pointer is text, but its payload lives outside git and is not scanned, so it goes to review too.
+// null content is a submodule link.
+export function classify(buf) {
+  if (buf === null) return "submodule link";
+  if (buf.includes(0)) return "binary";
+  let text;
+  try {
+    text = UTF8.decode(buf);
+  } catch {
+    return "binary"; // not UTF-8: an unrecognised format, for review
+  }
+  return LFS_POINTER.test(text) ? "Git LFS pointer" : "text";
+}
+
+// scan entries {oid, path, mode} with their contents; returns pattern findings, and opaque entries
+// not on the review list as advisory review items
+function scanEntries(entries, contents, rules, reviewed, area) {
   const findings = [];
+  const review = [];
   entries.forEach((entry, index) => {
     const file = index + 1;
-    for (const f of scanText(entry.path, rules, entry.path)) findings.push({ ...f, area: "tree", file, part: "path", path: entry.path });
-    const buf = contents[index];
-    const opaque = buf === null || buf.subarray(0, 8000).includes(0);
-    if (opaque && !reviewed.has(entry.oid + " " + entry.path)) {
-      findings.push({ area: "tree", file, part: "content", line: 0, rule: "opaque file not reviewed", match: entry.oid, path: entry.path });
+    if (!entry.skipPath) {
+      for (const f of scanText(entry.path, rules, entry.path)) findings.push({ ...f, area, file, part: "path", path: entry.path, oid: entry.oid });
     }
-    // an opaque file passes only by review of its exact object, so its bytes are not pattern-matched
-    // (random bytes would raise false matches); text files are scanned in full
-    if (opaque) return;
-    for (const f of scanText(buf.toString("utf8"), rules, entry.path)) findings.push({ ...f, area: "tree", file, part: "content", path: entry.path });
+    if (entry.skipContent) return;
+    const buf = contents[index];
+    const kind = classify(buf);
+    if (kind !== "text" && !reviewed.has(entry.oid + " " + entry.path)) review.push({ area, file, kind, oid: entry.oid, path: entry.path });
+    // binary bytes are not pattern-matched (random bytes would raise false matches); an LFS pointer's own text is
+    if (kind === "text" || kind === "Git LFS pointer") {
+      for (const f of scanText(buf.toString("utf8"), rules, entry.path)) findings.push({ ...f, area, file, part: "content", path: entry.path, oid: entry.oid });
+    }
   });
-  return findings;
+  return { findings, review };
 }
 
 // the working tree as tracked by the index (local use); symlinks are scanned as their target text
@@ -197,11 +213,11 @@ export function scanRepository(root, rules, reviewed) {
   // a working-tree edit to an opaque file changes its object id; hash those few so the review list applies
   entries.forEach((entry, i) => {
     const buf = contents[i];
-    if (buf && buf.subarray(0, 8000).includes(0)) {
-      entry.oid = git(["hash-object", "--stdin"], root, buf).toString("utf8").trim();
-    }
+    if (buf && classify(buf) !== "text") entry.oid = git(["hash-object", "--stdin"], root, buf).toString("utf8").trim();
   });
-  return scanEntries(root, entries, contents, rules, reviewed);
+  // the range scan skips these paths; their contents were read from the working tree, which may differ
+  // from any committed blob, so no blob counts as scanned
+  return { ...scanEntries(entries, contents, rules, reviewed, "tree"), entries: entries.map((e) => ({ path: e.path, oid: null })) };
 }
 
 // a commit's tree read as git objects, without a checkout: nothing is followed or executed (CI)
@@ -209,9 +225,46 @@ export function scanRevision(root, rev, rules, reviewed) {
   const entries = listEntries(root, rev);
   const blobs = entries.filter((e) => e.mode !== "160000");
   const read = readObjects(root, blobs.map((e) => e.oid));
-  const byOid = new Map(blobs.map((e, i) => [e, read[i]]));
-  const contents = entries.map((e) => (e.mode === "160000" ? null : byOid.get(e)));
-  return scanEntries(root, entries, contents, rules, reviewed);
+  const byEntry = new Map(blobs.map((e, i) => [e, read[i]]));
+  const contents = entries.map((e) => (e.mode === "160000" ? null : byEntry.get(e)));
+  return { ...scanEntries(entries, contents, rules, reviewed, "tree"), entries };
+}
+
+// the key under which a blob's content scan is shared: the object id, and whether its path exempts
+// email addresses, since that is the only way a path changes what a content scan finds
+const contentKey = (oid, path) => String(oid) + (EMAIL_EXEMPT_PATHS.some((re) => re.test(path)) ? " exempt" : "");
+
+// every path and blob introduced by a commit in the range, read from each commit's diff against its
+// parents (merges included), so a file added and removed again within the range is still checked.
+// Paths already in the scanned tree, blobs already scanned, and blobs that were in git before the
+// range are skipped; each remaining path and object is scanned once.
+export function scanRange(root, range, rules, reviewed, scanned = []) {
+  const raw = git(["log", "-m", "--no-renames", "--raw", "-z", "--no-abbrev", "--format=", "--diff-filter=d", range], root);
+  const tokens = raw.toString("utf8").split("\0");
+  const changes = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const m = /^\n*:(\d{6}) (\d{6}) ([0-9a-f]{40,64}) ([0-9a-f]{40,64}) [A-Z]\d*$/.exec(tokens[i]);
+    if (!m) continue;
+    changes.push({ mode: m[2], oid: m[4], path: tokens[i + 1] });
+    i += 1;
+  }
+  const introduced = new Set(git(["rev-list", "--objects", "--no-object-names", range], root).toString("utf8").split("\n"));
+  const seenPaths = new Set(scanned.map((e) => e.path));
+  const seenContent = new Set(scanned.map((e) => contentKey(e.oid, e.path)));
+  const entries = [];
+  for (const c of changes) {
+    const skipPath = seenPaths.has(c.path);
+    seenPaths.add(c.path);
+    const key = contentKey(c.oid, c.path);
+    const skipContent = seenContent.has(key) || (c.mode !== "160000" && !introduced.has(c.oid));
+    seenContent.add(key);
+    if (!skipPath || !skipContent) entries.push({ ...c, skipPath, skipContent });
+  }
+  const toRead = entries.filter((e) => !e.skipContent && e.mode !== "160000");
+  const read = readObjects(root, toRead.map((e) => e.oid));
+  const byEntry = new Map(toRead.map((e, i) => [e, read[i]]));
+  const contents = entries.map((e) => (e.mode === "160000" ? null : byEntry.get(e) ?? Buffer.alloc(0)));
+  return scanEntries(entries, contents, rules, reviewed, "range");
 }
 
 // each commit message read from its own commit object, so no separator inside a message can hide text
@@ -234,28 +287,67 @@ export function scanBranch(name, rules) {
   return findings;
 }
 
-// local diagnostics: one line per finding, with control characters escaped so a crafted path or
-// branch name cannot add lines; --show adds the matched text
-export function describe(f, show) {
+// one line per finding, with control characters escaped so a crafted path or branch name cannot add
+// lines. The matched text is shown only with --show, never in CI. A path that itself matched is named
+// by its position (tree) or object id (range) where hidden is set, so CI does not print it.
+export function describe(f, { show = false, hidden = new Set() } = {}) {
   const quote = (s) => JSON.stringify(String(s));
+  const name = (x) => {
+    if (!hidden.has(x.path)) return quote(x.path);
+    return x.area === "tree" ? "tracked file #" + x.file : "object " + x.oid;
+  };
   let where;
-  if (f.area === "tree") where = f.part === "path" ? `path of ${quote(f.path)}` : `${quote(f.path)} line ${f.line}`;
-  else if (f.area === "commit messages") where = `commit ${f.commit.slice(0, 12)} message line ${f.line}`;
+  if (f.area === "tree" || f.area === "range") {
+    const prefix = f.area === "range" ? "introduced in the range, " : "";
+    where = prefix + (f.part === "path" ? "path of " + name(f) : name(f) + " line " + f.line);
+  } else if (f.area === "commit messages") where = "commit " + f.commit.slice(0, 12) + " message line " + f.line;
   else where = "branch name";
-  return `${where}: ${f.rule}${show ? " " + quote(f.match) : ""}`;
+  return where + ": " + f.rule + (show ? " " + quote(f.match) : "");
 }
 
-// public CI output: fixed text and counts only, never a path, a line, a match or which rule fired
-export function summarise(findings) {
-  const count = (area) => findings.filter((f) => f.area === area).length;
-  return `public boundary: ${findings.length} finding(s) (tracked files ${count("tree")}, commit messages ${count("commit messages")}, branch name ${count("branch name")}). Run node scripts/check_public_boundary.mjs locally with the private patterns to see them.`;
+export function describeReview(r, hidden = new Set()) {
+  const where = hidden.has(r.path) ? (r.area === "tree" ? "tracked file #" + r.file : "an object introduced in the range") : JSON.stringify(r.path);
+  return "  " + r.oid + " " + where + " (" + r.kind + (r.area === "range" ? ", introduced in the range" : "") + ")";
 }
+
+export const USAGE = `usage: node scripts/check_public_boundary.mjs [options]
+
+Scans the tracked files of the repository in the current directory for private information.
+Exit status: 0 clean, 1 findings, 2 the scan could not run.
+
+  --patterns-file <file>   add project-specific patterns from <file>, one regular expression per
+                           line (blank lines and lines starting with # are skipped; a leading (?i)
+                           makes a pattern case-insensitive). PUBLIC_BOUNDARY_PATTERNS_FILE names
+                           the same file through the environment. Keep the file outside the
+                           repository: a committed list would disclose what it protects.
+  --require-private        fail when no project-specific pattern is loaded (for a pre-push hook)
+  --show                   print the matched text (local use only)
+  --rev <commit>           scan that commit's tree as git objects instead of the working tree
+  --commits <range>        also scan the commit messages, paths and blobs introduced in <range>
+  --branch <name>          also check a branch name
+  --branch-from-event      read the pull request's branch name from GITHUB_EVENT_PATH (CI)
+  --reviewed-list <file>   read the opaque-file review list from <file> instead of the scanned tree
+  --ci                     public CI: built-in patterns only (project-specific patterns are refused),
+                           and the log never shows a matched text or a path that matched
+  --help                   print this text
+
+Before pushing, a maintainer can run, for example:
+  PUBLIC_BOUNDARY_PATTERNS_FILE=/path/to/patterns.txt \
+    node scripts/check_public_boundary.mjs --require-private --commits origin/main..HEAD --branch "$(git branch --show-current)"
+
+Opaque files (binary blobs, Git LFS pointers, submodule links) that are not listed by object id and
+path in scripts/public-boundary-reviewed-binaries.txt are printed for review. The list is advisory:
+it does not change the exit status.
+`;
 
 function main(argv) {
-  const args = { show: false, ci: false, commits: null, branch: null, patternsFile: null, requirePrivate: false, branchFromEvent: false, rev: null };
+  const args = { show: false, ci: false, commits: null, branch: null, patternsFile: null, requirePrivate: false, branchFromEvent: false, rev: null, reviewedList: null };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
-    if (a === "--show") args.show = true;
+    if (a === "--help" || a === "-h") {
+      console.log(USAGE);
+      return 0;
+    } else if (a === "--show") args.show = true;
     else if (a === "--ci") args.ci = true;
     else if (a === "--commits") args.commits = argv[++i];
     else if (a === "--branch") args.branch = argv[++i];
@@ -263,44 +355,67 @@ function main(argv) {
     else if (a === "--require-private") args.requirePrivate = true;
     else if (a === "--branch-from-event") args.branchFromEvent = true;
     else if (a === "--rev") args.rev = argv[++i];
+    else if (a === "--reviewed-list") args.reviewedList = argv[++i];
     else {
-      console.error("unknown argument");
+      console.error("unknown argument; see --help");
       return 2;
     }
+  }
+  const patternsFile = args.patternsFile || process.env.PUBLIC_BOUNDARY_PATTERNS_FILE || null;
+  if (args.ci && (patternsFile || args.requirePrivate)) {
+    console.error("--ci runs the built-in patterns only; project-specific patterns belong to the local scan");
+    return 2;
   }
   if (args.ci) args.show = false;
   const root = git(["rev-parse", "--show-toplevel"], process.cwd()).toString("utf8").trim();
-  let raw = process.env.PUBLIC_BOUNDARY_PATTERNS || "";
-  if (args.patternsFile) raw += "\n" + readFileSync(args.patternsFile, "utf8");
-  let privateRules;
-  try {
-    privateRules = parsePatterns(raw);
-  } catch {
-    // the message would quote the pattern, which is private
-    console.error("a private pattern is not a valid regular expression");
-    return 2;
+  let privateRules = [];
+  if (patternsFile) {
+    let raw;
+    try {
+      raw = readFileSync(patternsFile, "utf8");
+    } catch {
+      console.error("the patterns file could not be read");
+      return 2;
+    }
+    try {
+      privateRules = parsePatterns(raw);
+    } catch {
+      // the message would quote the pattern, which is private
+      console.error("a project-specific pattern is not a valid regular expression");
+      return 2;
+    }
   }
   if (!privateRules.length) {
     if (args.requirePrivate) {
-      console.error("PUBLIC_BOUNDARY_PATTERNS is not set: the private patterns are required here (--require-private)");
+      console.error("no project-specific patterns loaded: set PUBLIC_BOUNDARY_PATTERNS_FILE or pass --patterns-file (--require-private)");
       return 2;
     }
-    console.log("warning: PUBLIC_BOUNDARY_PATTERNS is not set; only the built-in patterns are checked");
+    if (!args.ci) console.log("note: only the built-in patterns are checked; see --help for the project-specific patterns");
   }
   const rules = [...BUILT_IN, ...privateRules];
   let reviewedText = "";
   try {
-    reviewedText = args.rev
-      ? git(["show", `${args.rev}:${REVIEWED_LIST}`], root).toString("utf8")
-      : readFileSync(root + "/" + REVIEWED_LIST, "utf8");
+    reviewedText = args.reviewedList
+      ? readFileSync(args.reviewedList, "utf8")
+      : args.rev
+        ? git(["show", args.rev + ":" + REVIEWED_LIST], root).toString("utf8")
+        : readFileSync(root + "/" + REVIEWED_LIST, "utf8");
   } catch {
     reviewedText = "";
   }
   const reviewed = readReviewed(reviewedText);
   let findings;
+  let review;
   try {
-    findings = args.rev ? scanRevision(root, args.rev, rules, reviewed) : scanRepository(root, rules, reviewed);
-    if (args.commits) findings.push(...scanCommits(root, args.commits, rules));
+    const tip = args.rev ? scanRevision(root, args.rev, rules, reviewed) : scanRepository(root, rules, reviewed);
+    findings = tip.findings;
+    review = tip.review;
+    if (args.commits) {
+      findings.push(...scanCommits(root, args.commits, rules));
+      const range = scanRange(root, args.commits, rules, reviewed, tip.entries);
+      findings.push(...range.findings);
+      review.push(...range.review);
+    }
   } catch {
     console.error("public boundary: the repository could not be read");
     return 2;
@@ -311,12 +426,15 @@ function main(argv) {
     args.branch = event.pull_request?.head?.ref || null;
   }
   if (args.branch) findings.push(...scanBranch(args.branch, rules));
+  // in CI, a path that itself matched is never printed, in a finding or in the review list
+  const hidden = args.ci ? new Set(findings.filter((f) => f.part === "path").map((f) => f.path)) : new Set();
+  if (review.length) {
+    console.log("review (advisory): " + review.length + " opaque file(s) not in " + REVIEWED_LIST + "; check each for visible content and metadata, then list it there:");
+    for (const r of review) console.log(describeReview(r, hidden));
+  }
   if (findings.length) {
-    if (args.ci) console.error(summarise(findings));
-    else {
-      for (const f of findings) console.log(describe(f, args.show));
-      console.error(`public boundary: ${findings.length} finding(s); see AGENTS.md, Public Information Boundary`);
-    }
+    for (const f of findings) console.log(describe(f, { show: args.show, hidden }));
+    console.error("public boundary: " + findings.length + " finding(s); see docs/people/README.md");
     return 1;
   }
   console.log("public boundary: clean");

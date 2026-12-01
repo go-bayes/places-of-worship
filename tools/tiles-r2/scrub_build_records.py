@@ -13,8 +13,9 @@ the public repository, so this script rewrites them to neutral placeholders:
 The build scripts no longer write either form (build_tiles_v2._cache_uri and
 _public_paths), so this script is a repair for records made before that change.
 Host names are not listed here, because the list would itself disclose them: the
-leak check adds the patterns in the PUBLIC_BOUNDARY_PATTERNS environment variable
-(one regular expression per line), which the project keeps out of the repository.
+leak check adds the patterns in the file named by the PUBLIC_BOUNDARY_PATTERNS_FILE
+environment variable (one regular expression per line), which the project keeps out of
+the repository.
 
 Digests, counts and manifest ids are untouched: a manifest id hashes the archive
 digests and the build parameters, not the file locations. Run from the repository
@@ -53,9 +54,10 @@ RULES = [
 
 
 def boundary_patterns(env=None):
-    """The private patterns from PUBLIC_BOUNDARY_PATTERNS: one regular expression per line; blank lines and
-    lines starting with # are skipped; a leading (?i) makes a pattern case-insensitive."""
-    raw = (os.environ if env is None else env).get("PUBLIC_BOUNDARY_PATTERNS", "")
+    """The private patterns from the file named by PUBLIC_BOUNDARY_PATTERNS_FILE: one regular expression per
+    line; blank lines and lines starting with # are skipped; a leading (?i) makes a pattern case-insensitive."""
+    path = (os.environ if env is None else env).get("PUBLIC_BOUNDARY_PATTERNS_FILE", "")
+    raw = Path(path).read_text(encoding="utf-8") if path else ""
     out = []
     for line in raw.splitlines():
         line = line.strip()

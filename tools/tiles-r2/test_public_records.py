@@ -3,8 +3,9 @@ manifests, validation reports, the README, the build scripts and the
 changelog name locations by placeholder (build-cache, <work>, <archive>),
 and the build scripts write them that way in the first place.
 
-Host names are not written here: set PUBLIC_BOUNDARY_PATTERNS (one regular
-expression per line, kept outside the repository) to check for them too."""
+Host names are not written here: set PUBLIC_BOUNDARY_PATTERNS_FILE to a file of
+patterns (one regular expression per line, kept outside the repository) to check
+for them too."""
 import json
 import sys
 import tempfile
