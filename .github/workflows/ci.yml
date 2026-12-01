@@ -29,7 +29,7 @@ jobs:
           node scripts/osm_confidence_judgments.mjs --check
           node scripts/stamp_csp.mjs --check
       - name: test evidence submission contract
-        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs
+        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs scripts/check_public_boundary.node-test.mjs
       - name: typecheck workbench
         working-directory: apps/workbench
         run: |
@@ -109,6 +109,31 @@ jobs:
       - name: labs tests
         # quoted so node expands the glob; the shell's ** stops one level down
         run: node --test 'apps/labs/**/*.node-test.mjs'
+
+  public-boundary:
+    # tracked files, and on a pull request its commit messages and branch name, against the
+    # built-in patterns and the private ones held in the PUBLIC_BOUNDARY_PATTERNS secret.
+    # findings name file and line only, so the public log does not repeat them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: public information boundary
+        env:
+          PUBLIC_BOUNDARY_PATTERNS: ${{ secrets.PUBLIC_BOUNDARY_PATTERNS }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ -n "$HEAD_SHA" ]; then
+            node scripts/check_public_boundary.mjs --commits "$BASE_SHA..$HEAD_SHA" --branch "$HEAD_REF"
+          else
+            node scripts/check_public_boundary.mjs
+          fi
 
   rust:
     runs-on: ubuntu-latest

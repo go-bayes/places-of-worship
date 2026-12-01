@@ -62,7 +62,7 @@ class BuildWritesPlaceholdersTest(unittest.TestCase):
     def test_public_paths_replaces_roots_and_reduces_other_paths(self):
         work = "/Users/someone/tiles-build/work"
         out = tiles._public_paths(
-            {"cmd": [f"tippecanoe -o {work}/tmp/a.mbtiles /home/operator/in.ndjson ~/cache/b.json"],
+            {"cmd": [f"tippecanoe -o {work}/tmp/a.mbtiles /home/operator/in.ndjson " "~" "/cache/b.json"],
              "url": "https://example.org/home/page/", "n": 3},
             [(work, "<work>")])
         self.assertEqual(out["cmd"], ["tippecanoe -o <work>/tmp/a.mbtiles <local>/in.ndjson <local>/b.json"])

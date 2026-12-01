@@ -69,7 +69,7 @@ def boundary_patterns(env=None):
 
 
 _GENERIC = re.compile(r"/Users/[A-Za-z]|\b[A-Za-z0-9][A-Za-z0-9-]*:(?:/Users/|/home/|~/)"
-                      r"|~/tiles-|\$\{HOME\}/tiles-")
+                      r"|[~]/tiles-|\$\{HOME\}/tiles-")
 
 
 class _Leak:
