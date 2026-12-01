@@ -655,7 +655,9 @@ const ENTRY_COUNTRY_WORLD_MANIFEST = "../../shared/data/world-outlines.json";
 const REGISTRY_REGIONS = [...COUNTRY_REGISTRY.values()]
     .filter(entry => Array.isArray(entry.bbox) && entry.bbox.length === 4)
     .map(entry => ({ code: String(entry.code || "").toLowerCase(), name: entry.name || "", boxes: [entry.bbox] }));
-// F1: the contracts validate dates against this country's floor (date-floor.js)
+// F1: the contracts validate dates against a country's floor (date-floor.js).
+// this is the page's floor, in force until the portal binds the live one
+// (bindDateFloor), which follows the country the open form records
 window.POW_DATE_FLOOR_YEAR = window.PowDateFloor ? window.PowDateFloor.yearFor(COUNTRY_CONFIG.countryCode) : 1600;
 const TARGET_YEARS = COUNTRY_CONFIG.targetYears;
 const DEFAULT_TARGET_YEAR = COUNTRY_CONFIG.defaultTargetYear || TARGET_YEARS[TARGET_YEARS.length - 1] || "";
@@ -701,9 +703,8 @@ function deepLinkContextFromParams(params) {
     const longitude = Number.parseFloat(params.get("lng") || "");
     const osmId = (params.get("osm_id") || "").trim();
     const osmTypeRaw = (params.get("osm_type") || "").trim().toLowerCase();
-    const osmType = osmId
-        ? (["node", "way", "relation"].includes(osmTypeRaw) ? osmTypeRaw : "node")
-        : undefined;
+    const type = osmTypeRaw || "node";
+    const osmType = osmId && ["node", "way", "relation"].includes(type) ? type : undefined;
     return {
         mode,
         name: (params.get("name") || "").trim(),
@@ -714,6 +715,7 @@ function deepLinkContextFromParams(params) {
         siteId: (params.get("site_id") || "").trim() || undefined,
         osmId: osmId || undefined,
         osmType,
+        hasTypedOsmKey: Boolean(osmId && osmTypeRaw),
     };
 }
 const ASSIGNMENT_SESSION_SEGMENT = ASSIGNMENT_BATCH_ID
@@ -1406,6 +1408,21 @@ function statusLabel(status) {
     return "Not assessed";
 }
 
+// the theme control's phone copy, first in the map data panel so it shows
+// when the panel opens on a short map (proposed 2026-11-20): the header
+// carries it on a wider screen. theme.js marks the pressed choice when it
+// binds the panel
+function themeChoiceHtml(id) {
+    return `<div class="map-data-theme">
+                    <span class="map-data-theme-label" id="${id}Label">Theme</span>
+                    <div class="theme-control" role="group" aria-labelledby="${id}Label">
+                        <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+                        <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+                        <button type="button" data-theme-choice="auto" aria-pressed="false">Auto</button>
+                    </div>
+                </div>`;
+}
+
 // marker fill = target-year status, in the page's own tokens; not assessed
 // is hollow (createIcon), so it has no fill here. uncertain has its own
 // indigo mark (jb 2026-11-03, ui item 8), not the caution amber of the
@@ -1936,7 +1953,7 @@ function assignmentQuickstartHtml() {
             <ol>
                 <li>Sign in with Google at the top of this panel.</li>
                 <li>Work down the assigned ${COUNTRY_CONFIG.countryName} task list in order. Stop at a natural stopping point and tell JB where you stopped.</li>
-                <li>Open Street View or Google Maps to look around the site, and use the OSM object only as context. Record the imagery capture date if Street View is your evidence.</li>
+                <li>Use Street View or Google Maps as a reality check on a place that an independent source, such as OpenStreetMap, already records. Treat the OSM record as context for identity, not proof of current use. Do not add a place from Street View alone. Record the imagery capture date if you cite Street View.</li>
                 <li>Record ${TARGET_YEARS.length ? `${targetYearAndListText()} status` : "the current status"}, confidence, source title, source URL or file reference, and any useful lifecycle date.</li>
             </ol>
         `;
@@ -1945,7 +1962,7 @@ function assignmentQuickstartHtml() {
         <ol>
             <li>Sign in with Google at the top of this panel.</li>
             <li>Work down the assigned task list in order. Stop at a natural stopping point and tell JB where you stopped.</li>
-            <li>Open Street View or Google Maps to look around the site, and use the OSM object only as context. Record the imagery capture date if Street View is your evidence.</li>
+            <li>Use Street View or Google Maps as a reality check on a place that an independent source, such as OpenStreetMap, already records. Treat the OSM record as context for identity, not proof of current use. Do not add a place from Street View alone. Record the imagery capture date if you cite Street View.</li>
             <li>Record 2013, 2018, and 2023 status, confidence, source title, source URL or file reference, and any useful lifecycle date.</li>
         </ol>
     `;
@@ -1953,6 +1970,10 @@ function assignmentQuickstartHtml() {
 
 class NzVerificationMap {
     constructor() {
+        // the task whose form is open, for the date floor (dateFloorCountryCode)
+        this.dateFloorTaskKey = null;
+        this.taskCountryById = new Map();
+        this.bindDateFloor();
         this.map = null;
         this.markerLayer = null;
         this.tasks = [];
@@ -2927,7 +2948,10 @@ class NzVerificationMap {
         // the layer's container is made anew each time a basemap swap puts
         // it back, so the filter class is set again on each add
         this.streetsLayer.on("add", () => this.syncStreetsTheme());
-        window.addEventListener?.("pow-theme-change", () => this.syncStreetsTheme());
+        window.addEventListener?.("pow-theme-change", () => {
+            this.syncStreetsTheme();
+            this.syncMarkEdges();
+        });
         if (SATELLITE_TILE_URL) {
             // imagery so the pin can be steered onto the real building;
             // maptiler serves z20 (upsampled where no aerial exists)
@@ -3680,6 +3704,7 @@ class NzVerificationMap {
                     <button type="button" class="legend-fold" aria-expanded="true" aria-controls="portalMapData">Map data <span class="legend-caret" aria-hidden="true">▾</span></button>
                 </div>
                 <div id="portalMapData" class="legend-body">
+                ${themeChoiceHtml("portalMapTheme")}
                 ${this.mapDataLegendHtml(source)}
                 ${source !== "none" ? `
                 <button type="button" id="portalPointsToggle" class="points-toggle" aria-pressed="${this.pointsMode === "off" ? "false" : "true"}">${this.pointsMode === "off" ? "Show points" : "Hide points"}</button>` : ""}
@@ -3693,6 +3718,10 @@ class NzVerificationMap {
             div.querySelector("#portalPointsToggle")?.addEventListener("click", () => {
                 this.setPointsMode(this.pointsMode === "off" ? "all" : "off");
             });
+            // the phone's theme control (the header has no room for it
+            // under 700 px): bound here, since the panel is built after
+            // theme.js wires the page
+            window.PowTheme?.bind?.(div);
             this.mapDataMovable = this.makeControlMovable(div, div.querySelector(".legend-grip"));
             this.mapDataPanel = div;
             div.querySelector(".legend-fold")?.addEventListener("click", () => {
@@ -3943,7 +3972,12 @@ class NzVerificationMap {
             // full tier draws every place, a neighbour's dot with its own
             // portal named in the popup
             const ownIso = this.ownIsoCode();
-            this.tileDotLayers = UNVALIDATED_PLACES.createLayers(L, { countryCode: ownIso === "ZZ" ? "" : ownIso });
+            // on the light streets map each dot takes a dark outer edge
+            // (proposed 2026-11-20); syncMarkEdges redraws when that changes
+            this.tileDotLayers = UNVALIDATED_PLACES.createLayers(L, {
+                countryCode: ownIso === "ZZ" ? "" : ownIso,
+                edged: () => this.markEdgesWanted(),
+            });
             if (!this.tileDotLayers) return;
             // vectorgrid's own hit-testing never fires here (see the module),
             // so the map's click is hit-tested against the rendered dots
@@ -4253,6 +4287,47 @@ class NzVerificationMap {
     // photo fix's, else the page's
     entryCountry() {
         return this.pinCountry || this.quickPhoto?.country || this.pageCountry();
+    }
+
+    // a task this session created or submitted against, with the country it
+    // was recorded in: the task list may not hold the task yet when its
+    // history or periods pane opens
+    noteTaskCountry(taskId, countryCode) {
+        if (!taskId || !countryCode) return;
+        if (!this.taskCountryById) this.taskCountryById = new Map();
+        this.taskCountryById.set(taskId, String(countryCode).toUpperCase());
+    }
+
+    taskCountryCode(taskId) {
+        if (!taskId) return "";
+        const selected = this.selectedTask?.properties;
+        if (selected?.task_id === taskId && selected.country_code) return selected.country_code;
+        return this.featureForTaskId(taskId)?.properties?.country_code || this.taskCountryById?.get(taskId) || "";
+    }
+
+    // the country whose date floor governs the open form, which is the
+    // country the server validates against. for a task's form (guided
+    // periods, the history pane, the periods pane, a period's pin) that is
+    // the task's own country, which can differ from the page's; for a new
+    // entry it is the country the entry records. each form names its task
+    // in dateFloorTaskKey when it opens and again before it validates
+    dateFloorCountryCode() {
+        const key = this.occupancyPinContext?.context?.taskId || this.dateFloorTaskKey;
+        if (key === RAPID_PIN_PERIODS_KEY) return this.entryCountry().code;
+        const taskCountry = key
+            ? this.taskCountryCode(key)
+            : this.selectedTask?.properties?.country_code;
+        return taskCountry || this.entryCountry().code;
+    }
+
+    // F1: the contracts read window.POW_DATE_FLOOR_YEAR each time they
+    // validate, so the floor is computed on read and cannot go stale when
+    // a pin crosses a border or another task opens
+    bindDateFloor() {
+        Object.defineProperty(window, "POW_DATE_FLOOR_YEAR", {
+            configurable: true,
+            get: () => (window.PowDateFloor ? window.PowDateFloor.yearFor(this.dateFloorCountryCode()) : 1600),
+        });
     }
 
     notePinCountry(latlng) {
@@ -4588,6 +4663,7 @@ class NzVerificationMap {
                     portal_version: "rapid-current-v1-multicountry",
                 },
             });
+            this.noteTaskCountry(result.task_id, entryCountry.code);
             // synthesise the backend-task shape locally so the entry is on
             // the map and in the list before the batch queries catch up
             const manualTask = {
@@ -4729,6 +4805,7 @@ class NzVerificationMap {
             siteId: undefined,
             osmId: osmId || undefined,
             osmType: osmId ? (osmTypeRaw || "node") : undefined,
+            hasTypedOsmKey: Boolean(osmId && osmTypeRaw),
         };
         if (this.map && typeof this.map.closePopup === "function") this.map.closePopup();
         this.renderBackendPanel();
@@ -4757,6 +4834,27 @@ class NzVerificationMap {
         return this.datedLoadPromise;
     }
 
+    // the light streets map: the page is light and the basemap is not
+    // imagery. there every map mark takes a dark outer edge (proposed
+    // 2026-11-20): the dom markers through theme.css, the canvas dots here
+    markEdgesWanted() {
+        if (UNVALIDATED_PLACES?.edgeWanted) return UNVALIDATED_PLACES.edgeWanted(this.map);
+        return document.documentElement?.getAttribute?.("data-theme-effective") === "light"
+            && !this.map?.getContainer?.()?.classList?.contains("basemap-imagery");
+    }
+
+    // redraws the dots when the edge test changes its answer; returns
+    // whether it rebuilt the fallback dots, so a caller about to rebuild
+    // them does not do it twice
+    syncMarkEdges() {
+        const on = Boolean(this.markEdgesWanted());
+        if (on === this.markEdgesOn) return false;
+        this.markEdgesOn = on;
+        if (this.tileDotLayers) UNVALIDATED_PLACES?.redraw?.(this.map, this.tileDotLayers);
+        this.syncContextDots();
+        return true;
+    }
+
     // context dots for the current mode; period mirrors the data maps'
     // DATED filter: start_year present and <= year, end_year absent, null,
     // or >= year (open-ended places carry an explicit null end_year)
@@ -4775,9 +4873,14 @@ class NzVerificationMap {
             const coords = feature.geometry?.coordinates || [];
             if (coords.length < 2) return;
             const latlng = [coords[1], coords[0]];
+            const edged = this.markEdgesWanted();
             this.contextDotLayer.addLayer(L.circleMarker(latlng, {
                 radius: 7.5,
-                stroke: false,
+                // the halo's dark outer edge on the light streets map
+                stroke: edged,
+                color: UNVALIDATED_PLACES?.EDGE || "#17202a",
+                weight: 1,
+                opacity: 1,
                 fillColor: CONTEXT_DOT_HALO,
                 fillOpacity: 0.9,
                 interactive: false,
@@ -4818,29 +4921,26 @@ class NzVerificationMap {
         });
     }
 
-    // matches a dated context feature to a loaded portal task: first by OSM
-    // id (against loaded task features, then backend tasks), then by exact
-    // 5 dp coordinate. Returns the task props (carrying task_id) or null.
-    matchContextTask(feature) {
+    // match typed osm keys by type and id in both task stores. untyped
+    // records can fall back to an id or exact 5 dp coordinates.
+    matchContextTask(feature, { hasTypedOsmKey = Boolean(feature.properties?.osm_type) } = {}) {
         const props = feature.properties || {};
         const osmId = props.osm_id !== undefined && props.osm_id !== null ? String(props.osm_id) : "";
-        const osmType = props.osm_type ? String(props.osm_type) : "";
         const coords = feature.geometry?.coordinates || [];
         if (osmId) {
-            // ids alone collide across osm object types (node/123 vs way/123),
-            // so require the type to agree whenever both sides carry one
+            const sameObject = (id, type) => String(id ?? "") === osmId
+                && (!hasTypedOsmKey || (props.osm_type && type === props.osm_type));
             const byFeature = this.tasks.find(f => {
                 const p = f.properties || {};
-                if (String(p.osm_id || "") !== osmId) return false;
-                const t = p.osm_type ? String(p.osm_type) : "";
-                return !osmType || !t || t === osmType;
+                return sameObject(p.osm_id, p.osm_type);
             });
             if (byFeature) return byFeature.properties;
             for (const task of this.backendTasksById.values()) {
-                if (String(task.matched_osm_id || "") === osmId) {
+                if (sameObject(task.matched_osm_id, task.osm_object_type)) {
                     return featureFromBackendTask(task).properties;
                 }
             }
+            if (hasTypedOsmKey) return null;
         }
         if (coords.length >= 2) {
             const key = `${Number(coords[1]).toFixed(5)},${Number(coords[0]).toFixed(5)}`;
@@ -5529,7 +5629,9 @@ class NzVerificationMap {
             // imagery needs haloed markers: the css rings and the canvas
             // context dots switch treatment on this class (jb 2026-09-02)
             this.map.getContainer().classList.toggle("basemap-imagery", next !== "streets");
-            this.syncContextDots();
+            // one rebuild of the fallback dots: syncMarkEdges makes it when
+            // the edge changes, and this line otherwise
+            if (!this.syncMarkEdges()) this.syncContextDots();
         }
         document.querySelectorAll(".basemap-toggle button").forEach(button => {
             button.setAttribute("aria-pressed", button.dataset.basemap === this.basemap ? "true" : "false");
@@ -6427,6 +6529,7 @@ class NzVerificationMap {
     }
 
     renderInitialDetail() {
+        this.dateFloorTaskKey = null;
         this.setEntryOpen(false);
         const panel = document.getElementById("detailPanel");
         if (!panel) return;
@@ -6875,7 +6978,7 @@ class NzVerificationMap {
             properties: { name: link.name, osm_type: link.osmType, osm_id: link.osmId },
             geometry: link.hasCoords ? { type: "Point", coordinates: [link.longitude, link.latitude] } : null,
         };
-        const matched = this.matchContextTask(feature);
+        const matched = this.matchContextTask(feature, { hasTypedOsmKey: link.hasTypedOsmKey });
         if (matched?.task_id) {
             this.issueFormOpenTaskId = matched.task_id;
             this.selectTaskById(matched.task_id, { focusDetail: true });
@@ -7313,6 +7416,7 @@ class NzVerificationMap {
     }
 
     renderDetail(feature) {
+        this.dateFloorTaskKey = null;
         const props = { ...(feature.properties || {}) };
         const coordinates = feature.geometry?.coordinates || [];
         const locationAssertion = props.initial_location_assertion
@@ -7363,7 +7467,7 @@ class NzVerificationMap {
             <div class="detail-section">
                 <h3>1. Open source links</h3>
                 <div class="copy-help">
-                    Use OSM to identify why this case was flagged. Use Street View or other non-OSM sources to check what is visible, and record the imagery capture date when Google shows one.
+                    Use OSM to identify why this case was flagged. Use Street View, or another non-OSM source, as a reality check on what the record says, and record the imagery capture date when Google shows one.
                 </div>
                 <div class="link-grid">
                     ${this.linkHtml("Street View", props.street_view_url, "source-link-primary")}
@@ -7913,7 +8017,7 @@ class NzVerificationMap {
                     <div class="link-grid" id="${prefix}SourceLinksGrid"></div>
                 </div>
                 <div class="source-quick-fill" id="${prefix}SourceQuickFill">
-                    <span class="label-help">Checked a usual source? Fill it in one click:</span>
+                    <span class="label-help">Checked a usual source? Fill it in one click. Street View is a reality check on a place that another source records; do not add a place from Street View alone.</span>
                     <button type="button" class="tertiary" id="${prefix}QuickFillOsm" title="Cite the OpenStreetMap record (or the map at this point) as your named source">OpenStreetMap record</button>
                     <button type="button" class="tertiary" id="${prefix}QuickFillStreetView" title="Cite Google Street View imagery at this point as your named source">Google Street View</button>
                 </div>
@@ -8664,6 +8768,8 @@ class NzVerificationMap {
                     portal_version: "rapid-current-v1-multicountry",
                 },
             });
+            // a later history or periods pane for this task takes its floor
+            if (!options.props?.task_id) this.noteTaskCountry(result.task_id, entryCountry.code);
             this.clearFormDirty();
             if (options.draftKey) this.clearRapidDraft(options.draftKey);
             const periodsOutcome = await this.recordRapidPeriods(periodsPlan, result, options.periodsKey);
@@ -8932,6 +9038,7 @@ class NzVerificationMap {
         this.setEntryOpen(true);
         const panel = document.getElementById("detailPanel");
         if (!panel || !context || !window.PowHistoricalClaim) return;
+        this.dateFloorTaskKey = context.taskId || null;
         panel.innerHTML = this.historicalClaimFormHtml(context, options);
         const form = document.getElementById("historicalClaimForm");
         const markDirty = () => this.markFormDirty(`history-${context.taskId}`);
@@ -8973,6 +9080,7 @@ class NzVerificationMap {
             return;
         }
         const values = this.historicalClaimValues();
+        this.dateFloorTaskKey = context.taskId || null;
         const inputError = window.PowHistoricalClaim.validateHistoricalClaim(values, context.referenceDate);
         if (inputError) {
             if (status) status.textContent = inputError;
@@ -9800,6 +9908,7 @@ class NzVerificationMap {
         const taskId = props?.task_id;
         const block = document.getElementById("guidedPeriods");
         if (!taskId || !block || !window.PowOccupancy) return;
+        this.dateFloorTaskKey = taskId;
         const state = this.guidedPeriodsState(taskId);
         const rapidKey = taskId === RAPID_PIN_PERIODS_KEY;
         const sync = event => {
@@ -9986,6 +10095,7 @@ class NzVerificationMap {
     // a duplicate claim stands in)
     guidedPeriodsError(taskId, values) {
         if (!window.PowOccupancy) return "";
+        this.dateFloorTaskKey = taskId || null;
         this.readGuidedPeriods(taskId);
         const state = this.guidedPeriodsState(taskId);
         const gridAssessed = Object.values(values.targetYearStatuses || {}).some(status => status && status !== "not_assessed");
@@ -10045,6 +10155,7 @@ class NzVerificationMap {
     renderOccupancyEntry(context, options = {}) {
         const panel = document.getElementById("detailPanel");
         if (!panel || !context || !window.PowOccupancy) return;
+        this.dateFloorTaskKey = context.taskId || null;
         this.setEntryOpen(true);
         const restoring = Boolean(options.restore) && this.occupancyDraft?.taskId === context.taskId;
         if (!restoring) {
@@ -10334,6 +10445,7 @@ class NzVerificationMap {
             ? { ...draft.provenance, uncertaintyNote: `${draft.provenance.uncertaintyNote || ""} ${draft.gapNote}`.trim() }
             : draft.provenance;
         const segments = draft.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index }));
+        this.dateFloorTaskKey = context.taskId || null;
         const inputError = window.PowOccupancy.validateSet(segments, context.referenceDate, this.occupancyTaskPoint(context.taskId));
         if (inputError) {
             if (status) status.textContent = inputError;
@@ -10603,7 +10715,7 @@ class NzVerificationMap {
                         <input id="sourceUrlInput" type="text" placeholder="https:// link, Street View link, archive, or agreed storage path">
                     </label>
                     <div class="source-url-actions">
-                        <button id="useStreetViewUrlButton" type="button" class="tertiary" title="Fill the URL field with the Google Street View link if street-level imagery is your evidence">Use Street View URL</button>
+                        <button id="useStreetViewUrlButton" type="button" class="tertiary" title="Fill the URL field with the Google Street View link if you are citing Street View as your check">Use Street View URL</button>
                         <button id="useOsmUrlButton" type="button" class="tertiary" title="Fill the URL field with the OSM record link if your evidence is the OSM record itself">Use OSM URL</button>
                     </div>
                 </div>
@@ -11893,6 +12005,7 @@ class NzVerificationMap {
     // { problem } when they cannot go, else the payload to record
     rapidPeriodsPlan(periodsKey, values) {
         if (!periodsKey || !window.PowOccupancy || !this.guidedPeriodsTouched(periodsKey)) return null;
+        this.dateFloorTaskKey = periodsKey;
         this.readGuidedPeriods(periodsKey);
         const state = this.guidedPeriodsState(periodsKey);
         const referenceDate = values.observedOn || state.referenceDate || "";
@@ -12400,6 +12513,7 @@ class NzVerificationMap {
                 location_mode: confirmed.locationMode,
             },
         });
+        this.noteTaskCountry(result.task_id, entryCountry.code);
         return { task_id: result.task_id, name, deduped: Boolean(result.deduped) };
     }
 
@@ -12410,6 +12524,7 @@ class NzVerificationMap {
         // a new entry starts from a clean slate: the previously selected task
         // is released and the sidebar narrows to the entry (jb 2026-09-03)
         this.selectedTask = null;
+        this.dateFloorTaskKey = null;
         this.issueFormOpenTaskId = null;
         this.pinSearchRows = [];
         this.setEntryOpen(true);
@@ -13269,6 +13384,7 @@ class NzVerificationMap {
 
     exitPinMode() {
         this.disarmHoldRelease?.();
+        this.dateFloorTaskKey = null;
         if (this.formDirtyTaskId === "rapid-pin" || this.formDirtyTaskId === "location-pin") {
             this.clearFormDirty();
         }
