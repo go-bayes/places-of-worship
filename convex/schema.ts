@@ -493,6 +493,8 @@ export default defineSchema({
     link_statuses: v.optional(v.array(derivedLinkStatus)),
     communities_in_use: v.optional(v.union(v.number(), v.null())),
     bridgeable: v.optional(derivedBridgeable),
+    // every eligible gap of the year, one per link, when there are several
+    bridgeable_gaps: v.optional(v.array(derivedBridgeable)),
     pending_rederivation: v.optional(pendingRederivation),
     confirmed_definition_stamp: v.optional(definitionStamp),
     created_at: v.number(),
@@ -687,7 +689,8 @@ export default defineSchema({
     definition_stamp: definitionStamp,
     status: occupancyBridgeStatus,
   })
-    .index("by_parent", ["parent_draft_id"]),
+    .index("by_parent", ["parent_draft_id"])
+    .index("by_parent_status", ["parent_draft_id", "status"]),
 
   // the place registry (definition 0.1.7, line 107): site_id is the
   // place-of-worship identifier and the unit every count is taken over.
@@ -700,7 +703,14 @@ export default defineSchema({
     replaced_by: v.array(v.string()),
     minted_from_task_id: v.string(),
     minted_acceptance_id: v.string(),
+    // the identity basis of the decision the place was registered under:
+    // a place another task registered as new at a shared point is not
+    // joined by a same-place decision on that point
+    minted_identity_decision: v.optional(v.string()),
     retired_by_acceptance_id: v.optional(v.string()),
+    // the places retired into this one (by a merge or a split), so an
+    // export holding only this place still records their retirement
+    replaces: v.optional(v.array(v.string())),
     created_at: v.number(),
   })
     .index("by_site_id", ["site_id"])
@@ -730,6 +740,16 @@ export default defineSchema({
   })
     .index("by_community_id", ["community_id"])
     .searchIndex("search_name", { searchField: "name" }),
+
+  // each community's name and aliases, normalised (communities.ts,
+  // normaliseCommunityName), so an exact name or alias is found by an index
+  // whatever the community's age; written with the community
+  community_name_keys: defineTable({
+    name_key: v.string(),
+    community_type: communityType,
+    community_id: v.string(),
+  })
+    .index("by_key_and_type", ["name_key", "community_type"]),
 
   // typed, dated links between places written by an accepted review_v2
   // decision. every link reads from from_ref to to_ref (schemas/README.md)
