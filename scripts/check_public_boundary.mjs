@@ -16,7 +16,8 @@
 // locally.
 //
 // usage:
-//   node scripts/check_public_boundary.mjs [--show] [--commits <range>] [--branch <name>]
+//   node scripts/check_public_boundary.mjs [--show] [--require-private] [--commits <range>] [--branch <name>]
+// --require-private fails when PUBLIC_BOUNDARY_PATTERNS is empty (CI passes it).
 //   node scripts/check_public_boundary.mjs --patterns-file <file>   (local use, outside the repository)
 
 import { execFileSync } from "node:child_process";
@@ -113,8 +114,12 @@ function git(args, cwd) {
 export function scanRepository(root, rules) {
   const findings = [];
   const files = git(["ls-files", "-z"], root).split("\0").filter(Boolean);
-  for (const path of files) {
-    for (const f of scanText(path, rules, path)) findings.push({ ...f, where: `path of ${path}` });
+  for (const [index, tracked] of files.entries()) {
+    const path = tracked;
+    // a path that itself matches is named by its position in git ls-files, so the log does not repeat it
+    const pathFindings = scanText(path, rules, path);
+    const label = pathFindings.length ? `tracked file #${index + 1} (git ls-files order)` : path;
+    for (const f of pathFindings) findings.push({ ...f, where: `path of ${label}`, match: path });
     let buf;
     try {
       buf = readFileSync(`${root}/${path}`);
@@ -122,7 +127,7 @@ export function scanRepository(root, rules) {
       continue; // a tracked file deleted in the working tree, or a submodule
     }
     if (buf.subarray(0, 8000).includes(0)) continue; // binary
-    for (const f of scanText(buf.toString("utf8"), rules, path)) findings.push({ ...f, where: `${path}:${f.line}` });
+    for (const f of scanText(buf.toString("utf8"), rules, path)) findings.push({ ...f, where: `${label}:${f.line}` });
   }
   return findings;
 }
@@ -147,13 +152,14 @@ export function scanBranch(name, rules) {
 }
 
 function main(argv) {
-  const args = { show: false, commits: null, branch: null, patternsFile: null };
+  const args = { show: false, commits: null, branch: null, patternsFile: null, requirePrivate: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--show") args.show = true;
     else if (a === "--commits") args.commits = argv[++i];
     else if (a === "--branch") args.branch = argv[++i];
     else if (a === "--patterns-file") args.patternsFile = argv[++i];
+    else if (a === "--require-private") args.requirePrivate = true;
     else {
       console.error(`unknown argument: ${a}`);
       return 2;
@@ -171,6 +177,10 @@ function main(argv) {
     return 2;
   }
   if (!privateRules.length) {
+    if (args.requirePrivate) {
+      console.error("PUBLIC_BOUNDARY_PATTERNS is not set: the private patterns are required here (--require-private)");
+      return 2;
+    }
     console.log("::warning::PUBLIC_BOUNDARY_PATTERNS is not set; only the built-in patterns are checked");
   }
   const rules = [...BUILT_IN, ...privateRules];
