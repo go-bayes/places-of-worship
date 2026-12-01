@@ -11,8 +11,8 @@ import {
   type PlanMode,
 } from "./lib/placeRegistry";
 
-// the place registry backfill (plan sections 5.3 and 7; decision d7: a
-// write run needs written authority). it registers every accepted task
+// the place registry backfill (definition 0.1.7; a write run on
+// production needs written authority). it registers every accepted task
 // accepted before the registry existed, one page at a time, by the rules
 // recordAcceptance applies. a task whose map ref another accepted task
 // shares is a collision: the run reports it and writes it only once a

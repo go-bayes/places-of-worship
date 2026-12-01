@@ -1531,10 +1531,10 @@ test("round 2, 2: starting or resuming a chain takes the run's lease in the same
 });
 
 
-// x01 (definition 0.1.7, line 53: no forks): a task accepted, reopened and
+// no forks (definition 0.1.7, line 53): a task accepted, reopened and
 // accepted again on a corrected draft writes one wide row, from the draft
 // the latest acceptance names; the earlier draft stays in the history files
-test("X01: reopen and re-accept writes one wide row, from the draft the current acceptance names", async () => {
+test("no forks: reopen and re-accept writes one wide row, from the draft the current acceptance names", async () => {
   const { wideEvidenceFields } = await import("./lib/wideEvidenceFields.ts");
   const { targetYearsOrEmpty } = await import("./lib/countryYears.ts");
   const years = targetYearsOrEmpty("NZ");
@@ -1575,10 +1575,10 @@ test("X01: reopen and re-accept writes one wide row, from the draft the current 
 });
 
 
-// x11 (definition 0.1.7): a place accepted from a rapid nomination with no
+// every accepted place (definition 0.1.7): a place accepted from a rapid nomination with no
 // period cards is in the wide product, every year not_assessed, rather than
 // left out of the study counts
-test("X11: a rapid nomination with no periods exports a wide row with not_assessed years", async () => {
+test("every accepted place: a rapid nomination with no periods exports a wide row with not_assessed years", async () => {
   const w = await scene({
     draft: {
       source_type: "field_observation",
@@ -1607,8 +1607,8 @@ test("X11: a rapid nomination with no periods exports a wide row with not_assess
 });
 
 
-// the counting unit (Joseph's requirement for definition 0.1.7; plan
-// section 6.3): counts are recovered from place identifiers. every file
+// the counting unit (definition 0.1.7; docs/development/frozen-exports.md,
+// "Counting unit"): counts are recovered from place identifiers. every file
 // that feeds counts has one row per site_id per year, and counting distinct
 // site_id values reproduces the number of places, which differs from the
 // number of osm objects, tasks and communities
@@ -1799,11 +1799,11 @@ test("the v2 wide columns: site_id, map_ref, categorical confidence, legal stand
 });
 
 
-// plan section 6.5 and acceptance test T15 (listing part): rejected
+// rejected candidates (definition 0.1.7): rejected
 // candidates of the three kinds are listed for a curator, newest decision
 // only, by country; a data problem is not a candidate, and a private
 // record's point is withheld
-test("T15: listRejectedCandidates lists criteria, civic and component rejections for a curator, newest decision only, without private points", async () => {
+test("rejected candidates: listRejectedCandidates lists criteria, civic and component rejections for a curator, newest decision only, without private points", async () => {
   const { listRejectedCandidates } = await import("./exports.ts");
   const w = await scene();
   const curator = await w.addUser("curator-subject", ["curator"]);

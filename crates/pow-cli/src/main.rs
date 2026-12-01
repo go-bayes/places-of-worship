@@ -1917,7 +1917,7 @@ fn propose_wide_evidence_event(
         ));
     }
     if target_year_affects.is_empty() {
-        // an accepted place with no assessed year (x11) stays in the staged
+        // an accepted place with no assessed year stays in the staged
         // rows; it simply has no observation to propose
         warnings.push(Diagnostic {
             record: Some(record_index),
@@ -5264,7 +5264,7 @@ mod tests {
         let _ = fs::remove_file(db);
     }
 
-    // definition 0.1.7 (plan section 6.4): the wide row's years come from its
+    // definition 0.1.7: the wide row's years come from its
     // own headers, unknown and not_assessed years propose nothing, a row with
     // no assessed year is kept with a warning, and the basis passes through
     fn wide_row(fields: &[(&str, &str)]) -> serde_json::Map<String, Value> {

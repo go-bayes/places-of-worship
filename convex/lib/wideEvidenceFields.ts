@@ -56,7 +56,7 @@ export const WIDE_EVIDENCE_LEADING_FIELDS: readonly string[] = Object.freeze([
 // status, its categorical confidence (high, moderate or low; never pooled
 // with calibrated scores), the legal standing (not_stated when no claim
 // says) and the number of communities in use. probability is deprecated
-// and kept for one release (decision d6)
+// and kept for one release
 export const TARGET_YEAR_FIELD_SUFFIXES: readonly string[] = Object.freeze([
   "status", "use_level", "probability", "evidence",
   "basis", "latitude", "longitude", "uncertainty_radius_m", "location_basis",

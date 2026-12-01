@@ -1,7 +1,6 @@
-// pow-export-bundle.v2 (docs/development/frozen-exports.md; plan sections
-// 6.2 and 6.3): the place-level rows of a bundle, built from rows the
-// exporter has already read. pure, so the counting rules are tested
-// without a database. the place registry's site_id is the unit of every
+// pow-export-bundle.v2 (docs/development/frozen-exports.md): the
+// place-level rows of a bundle, built from rows the exporter has already
+// read. pure, so the counting rules are tested without a database. the place registry's site_id is the unit of every
 // count: each active place has one wide row and one row per target year in
 // place_year_states.jsonl, however many tasks, osm objects or communities
 // it carries.
@@ -46,7 +45,7 @@ export type TaskExportInput = {
 
 const SETTLED = new Set(["reviewer_confirmed", "reviewer_overridden"]);
 
-// e16: the categorical confidence of a year, in the definition's words
+// the categorical confidence of a year, in the definition's words
 const CONFIDENCE_LEVEL: Record<string, "high" | "moderate" | "low"> = { high: "high", medium: "moderate", moderate: "moderate", low: "low" };
 
 // a task is private when its draft, or any period on it, is not clear:
@@ -62,7 +61,7 @@ function yearOf(date: string | undefined): number | undefined {
   return match === null ? undefined : Number(match[1]);
 }
 
-// a11: the legal standing in a year, from the draft's submitted
+// the legal standing in a year, from the draft's submitted
 // legal_standing claims that cover it (the latest-starting one wins); the
 // definition's default is not_stated
 export function legalStandingForYear(claims: readonly Doc<"historical_claims">[], year: number): string {
@@ -288,7 +287,7 @@ export function buildPlaceFiles(
   };
 }
 
-// plan section 6.5: the rejections a curator may list and download. a
+// definition 0.1.7: the rejections a curator may list and download. a
 // rejection as a data problem or a system test is not a candidate place
 export const REJECTED_CANDIDATE_KINDS: readonly string[] = Object.freeze([
   "criteria_not_met",

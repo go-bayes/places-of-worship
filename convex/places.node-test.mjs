@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { world, draftContent } from "./testing/exportWorld.node-test.mjs";
 
-// the place registry (definition 0.1.7, plan section 5.3; acceptance test
-// T20): site_id is minted at pi acceptance, an existing map ref is kept as
+// the place registry (definition 0.1.7): site_id is minted at pi acceptance, an existing map ref is kept as
 // the site_id, two places can share one osm point, a merge or split retires
 // a place and names its replacements, and nothing is deleted or reused
 
@@ -60,7 +59,7 @@ async function accept(w, taskId, decision = {}, { draftId } = {}) {
 const place = (w, siteId) => w.row("places", "site_id", siteId);
 const refsOf = (w, siteId) => w.rows.place_refs.filter((row) => row.site_id === siteId).map((row) => `${row.ref_kind}:${row.ref}`).sort();
 
-test("T20: an accepted task with a map ref keeps that ref as its site_id, with its refs and the acceptance stamped", async () => {
+test("place registry: an accepted task with a map ref keeps that ref as its site_id, with its refs and the acceptance stamped", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 101));
   const result = await accept(w, "task_1", { identity_decision: "same_site" });
@@ -75,7 +74,7 @@ test("T20: an accepted task with a map ref keeps that ref as its site_id, with i
   assert.equal(acceptance.site_registry_id, "n101");
 });
 
-test("T20: a task with no map ref is minted a pow: id at acceptance; a return mints nothing", async () => {
+test("place registry: a task with no map ref is minted a pow: id at acceptance; a return mints nothing", async () => {
   const w = await people();
   await w.addTask({ task_id: "task_1", status: "in_progress" });
   const result = await accept(w, "task_1");
@@ -97,7 +96,7 @@ test("T20: a task with no map ref is minted a pow: id at acceptance; a return mi
   assert.equal(w.rows.places.length, 1);
 });
 
-test("T20: two places at one osm point coexist; a same-site task or a duplicate naming the shared point is then refused, and a duplicate naming a place one place holds joins it", async () => {
+test("place registry: two places at one osm point coexist; a same-site task or a duplicate naming the shared point is then refused, and a duplicate naming a place one place holds joins it", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 500));
   await w.addTask(osmTask("task_2", 500));
@@ -130,7 +129,7 @@ test("T20: two places at one osm point coexist; a same-site task or a duplicate 
   assert.equal(w.rows.places.length, 3);
 });
 
-test("T20: reopening and re-accepting keeps the task's site_id", async () => {
+test("place registry: reopening and re-accepting keeps the task's site_id", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 202));
   const first = await accept(w, "task_1", { identity_decision: "same_site" });
@@ -141,7 +140,7 @@ test("T20: reopening and re-accepting keeps the task's site_id", async () => {
   assert.equal(w.rows.place_refs.filter((row) => row.ref === "task_1").length, 1);
 });
 
-test("T20: an accepted merge retires the task's place, naming the place it was merged into; nothing is deleted", async () => {
+test("place registry: an accepted merge retires the task's place, naming the place it was merged into; nothing is deleted", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 700));
   await w.addTask(osmTask("task_2", 800));
@@ -156,7 +155,7 @@ test("T20: an accepted merge retires the task's place, naming the place it was m
   assert.equal(w.rows.places.length, 2);
 });
 
-test("T20: a merge into a place the registry does not hold is refused", async () => {
+test("place registry: a merge into a place the registry does not hold is refused", async () => {
   const w = await people();
   await w.addTask(osmTask("task_2", 800));
   await assert.rejects(
@@ -166,7 +165,7 @@ test("T20: a merge into a place the registry does not hold is refused", async ()
   assert.equal(w.rows.places.length, 0);
 });
 
-test("T20: a typed split_from link retires the source, which then points to the new place", async () => {
+test("place registry: a typed split_from link retires the source, which then points to the new place", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 300));
   await w.addTask({ task_id: "task_2", status: "in_progress", candidate_site_id: "candidate:task_2" });
@@ -183,7 +182,7 @@ test("T20: a typed split_from link retires the source, which then points to the 
   assert.equal(place(w, "candidate:task_2").status, "active");
 });
 
-test("T20: an id is never reused: a site_id already held is refused, and minting skips a held id", async () => {
+test("place registry: an id is never reused: a site_id already held is refused, and minting skips a held id", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 404));
   await accept(w, "task_1", { identity_decision: "same_site" });
@@ -197,7 +196,7 @@ test("T20: an id is never reused: a site_id already held is refused, and minting
   assert.match(mintSiteId(), MINTED_SITE_ID_PATTERN);
 });
 
-test("T20: refs: the map ref, both osm spellings and every task id", () => {
+test("place registry: refs: the map ref, both osm spellings and every task id", () => {
   assert.equal(mapRefOf({ task_id: "t", matched_current_site_id: " n5 " }), "n5");
   assert.equal(mapRefOf({ task_id: "t", candidate_site_id: "candidate:t" }), "candidate:t");
   assert.equal(mapRefOf({ task_id: "t", osm_object_type: "way", matched_osm_id: "9" }), "osm:way/9");

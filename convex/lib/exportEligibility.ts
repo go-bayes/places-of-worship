@@ -1,4 +1,4 @@
-// x11 (definition 0.1.7, lines 31 and 215): every accepted place is in the
+// every accepted place (definition 0.1.7, lines 31 and 215): every accepted place is in the
 // wide product. the draft of a task's current export authority always forms
 // a row; a year no evidence assessed is written not_assessed, never dropped.
 // a draft with no generated row (a rapid nomination) is given one from the
@@ -129,7 +129,7 @@ export function exportAuthorityDecision<D extends AuthorityDecisionFields>(
   return { authorityId, authority, acceptedAcceptances };
 }
 
-// x01 (definition 0.1.7, line 53: no forks): the one draft per task whose
+// no forks (definition 0.1.7, line 53): the one draft per task whose
 // rows the wide csv writes, the draft of the task's current export
 // authority. earlier accepted drafts stay in the history files only
 export function authorityDraftIdsByTask(

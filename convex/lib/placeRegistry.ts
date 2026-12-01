@@ -128,7 +128,7 @@ async function reusablePlace(ctx: Reader, refs: readonly string[]): Promise<stri
 const SAME_PLACE_BASES: readonly string[] = ["same_site", "conversion"];
 
 // works out, without writing, how an accepted decision on a task registers
-// its place (plan section 5.3):
+// its place:
 // 1. a task already registered keeps its place;
 // 2. a duplicate reuses the one active place its links name; a same-site
 //    or conversion decision reuses the one active place its own map ref

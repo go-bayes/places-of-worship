@@ -32,7 +32,7 @@ function osmRefOf(task: RegistryTask): string | undefined {
 
 // the task's own map ref: the map site id it was matched to, else its
 // candidate id, else its osm object. this is the ref a place minted from the
-// task keeps as its site_id when no place holds it yet (decision d10), and
+// task keeps as its site_id when no place holds it yet, and
 // the wide csv's map_ref column. null when the task carries none
 export function mapRefOf(task: RegistryTask): string | null {
   return trimmed(task.matched_current_site_id) ?? trimmed(task.candidate_site_id) ?? osmRefOf(task) ?? null;

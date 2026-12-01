@@ -120,7 +120,7 @@ function overlayTargetYears(
   targetYears: readonly number[],
   draftLocations: Doc<"derived_year_locations">[],
 ): Record<string, unknown> {
-  // x11: a year with no status on the draft is written not_assessed
+  // every accepted place: a year with no status on the draft is written not_assessed
   const statuses = wideTargetYearStatuses(draft.target_year_statuses as Record<string, unknown> | undefined, targetYears);
   const bases = (draft.target_year_basis ?? {}) as Record<string, string>;
   // pr-f: the confirmed or overridden denomination per year, never a proposal
@@ -177,7 +177,7 @@ function siteEvidenceWideCsv(
   // the v2 columns of each
   v2?: { rowTaskIds: ReadonlySet<string>; columns: ReadonlyMap<string, Record<string, unknown>> },
 ): { csv: string; rowCount: number; fieldCount: number; fieldMismatchCount: number } {
-  // x01 (no forks): one row per task, from the draft its current export
+  // no forks (definition 0.1.7): one row per task, from the draft its current export
   // authority names; a draft an earlier, superseded acceptance named stays
   // in evidence_drafts.jsonl and review_decisions.jsonl only
   const authorityDraftIds = authorityDraftIdsByTask(reviewDecisions, taskAcceptances);
@@ -197,7 +197,7 @@ function siteEvidenceWideCsv(
     if (v2 !== undefined && !v2.rowTaskIds.has(draft.task_id)) {
       continue;
     }
-    // x11: the authority draft always forms a row. a draft with no
+    // every accepted place: the authority draft always forms a row. a draft with no
     // generated row (a rapid nomination), or an unreadable one, is given
     // the columns its task and its own fields record
     let generated;
@@ -938,7 +938,7 @@ function batchWouldExceed(
   return null;
 }
 
-// plan section 6.5 (definition 0.1.7): rejected candidates a curator may
+// definition 0.1.7: rejected candidates a curator may
 // list and download as jsonl: rejections as not meeting the criteria, as a
 // civic observance, or as a component of another place. a rejection counts
 // only while it is the newest decision on its task. these rows stay out of

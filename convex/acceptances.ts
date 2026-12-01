@@ -144,7 +144,7 @@ export const recordAcceptance = mutation({
     // the hash covers every stored field but itself; recomputing it from
     // the row must reproduce it, as for review decisions
     const acceptanceHash = sha256(canonicalJson({ ...record, pi_user_id: String(record.pi_user_id) }));
-    // the place registry (definition 0.1.7, plan section 5.3): an accepted
+    // the place registry (definition 0.1.7): an accepted
     // task resolves to its place, or one is minted, before the row is
     // written; the site_id rides on the row outside acceptance_hash. a merge
     // or split the decision records retires the place it replaces
