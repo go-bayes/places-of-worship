@@ -1,6 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUILT_IN, allowedEmail, parsePatterns, scanBranch, scanText } from "./check_public_boundary.mjs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  BUILT_IN, allowedEmail, describe, parsePatterns, readReviewed, scanBranch, scanCommits, scanRepository,
+  scanRevision, scanText, summarise,
+} from "./check_public_boundary.mjs";
+
+function repo() {
+  const dir = mkdtempSync(join(tmpdir(), "boundary-"));
+  const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+  git("init", "--quiet");
+  git("config", "user.email", "test" + "@" + "example.org");
+  git("config", "user.name", "test");
+  return { dir, git };
+}
 
 // fixture strings are assembled from parts so this file does not trip the check itself
 const home = "/" + "Users" + "/";
@@ -52,4 +68,42 @@ test("agent branch names are refused, descriptive ones pass", () => {
   assert.equal(scanBranch("codex" + "/portal-fix", []).length, 1);
   assert.equal(scanBranch("claude" + "-session-2", []).length, 1);
   assert.deepEqual(scanBranch("chore/public-boundary-2026-12-02", []), []);
+});
+
+test("commit messages are read whole, whatever separators they contain", () => {
+  const { dir, git } = repo();
+  writeFileSync(join(dir, "a.txt"), "plain\n");
+  git("add", "a.txt");
+  // a unit separator and a record separator inside the message must not hide what follows them
+  git("commit", "--quiet", "-m", "subject\n\nbody \x1f\x1e then " + "secret" + "-host here");
+  const found = scanCommits(dir, "HEAD", parsePatterns("secret-host"));
+  assert.equal(found.length, 1);
+  assert.equal(found[0].area, "commit messages");
+});
+
+test("opaque files fail until their exact object is reviewed; submodule-free trees scan every path", () => {
+  const { dir, git } = repo();
+  writeFileSync(join(dir, "pic.bin"), Buffer.from([0, 1, 2, 3, 0, 255]));
+  writeFileSync(join(dir, "notes.md"), "fine\n");
+  git("add", ".");
+  git("commit", "--quiet", "-m", "add");
+  const oid = git("rev-parse", "HEAD:pic.bin").trim();
+  let found = scanRevision(dir, "HEAD", BUILT_IN, readReviewed(""));
+  assert.deepEqual(found.map((f) => f.rule), ["opaque file not reviewed"]);
+  found = scanRevision(dir, "HEAD", BUILT_IN, readReviewed("# reviewed\n" + oid + " pic.bin\n"));
+  assert.deepEqual(found, []);
+  // the working-tree scan agrees, and a changed binary needs a fresh review
+  assert.deepEqual(scanRepository(dir, BUILT_IN, readReviewed(oid + " pic.bin")), []);
+  writeFileSync(join(dir, "pic.bin"), Buffer.from([0, 9, 9, 9]));
+  assert.equal(scanRepository(dir, BUILT_IN, readReviewed(oid + " pic.bin")).length, 1);
+});
+
+test("ci output is fixed text and counts; local output escapes control characters", () => {
+  const f = { area: "tree", part: "content", path: "evil\n::error::x", line: 3, rule: "private pattern on line 2", match: "m" };
+  const summary = summarise([f, { area: "branch name", line: 1, rule: "agent branch name", match: "b" }]);
+  assert.match(summary, /^public boundary: 2 finding\(s\) \(tracked files 1, commit messages 0, branch name 1\)/);
+  for (const leaked of ["evil", "pattern on line", "agent branch", "line 3"]) assert.ok(!summary.includes(leaked));
+  const local = describe(f, false);
+  assert.ok(!local.includes("\n"));
+  assert.ok(!local.includes(" \"m\""));
 });

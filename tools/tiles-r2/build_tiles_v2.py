@@ -1166,19 +1166,18 @@ _LOCAL_PATH = re.compile(r"(?:(?<![\w.\-/>])/(?:Users|home|private|var|tmp|Volum
 
 
 def _root_forms(roots):
-    """Each root's absolute forms and, when it has more than one component, the relative form it was
-    given in, longest first, so the most specific root wins."""
+    """Each root's absolute forms (as given and with symlinks resolved), longest first, so the most
+    specific root wins. Relative forms are never matched in text: "tools/tiles-r2" or "work" would
+    also match public references and ordinary words; relative command arguments are handled by
+    _public_args, which compares them in absolute form."""
     forms = set()
     for root, placeholder in roots:
         if not root:
             continue
-        given = str(Path(str(root)).expanduser())
-        absolute = os.path.abspath(given)
-        for form in (given, absolute, str(Path(absolute).resolve())):
+        absolute = os.path.abspath(str(Path(str(root)).expanduser()))
+        for form in (absolute, str(Path(absolute).resolve())):
             form = form.rstrip("/")
-            # a bare relative name such as "work" would also match ordinary words, so it is left to the
-            # absolute forms
-            if form and (form.startswith("/") or "/" in form) and form not in (".", ".."):
+            if form:
                 forms.add((form, placeholder))
     return sorted(forms, key=lambda f: -len(f[0]))
 
@@ -1394,7 +1393,11 @@ def cmd_manifest(a):
         "downstream_status": "staged",
     }
     roots = [(work, "<work>"), (Path(str(ex["source"]["path"])).parent, "<source-dir>")]
-    manifest, rep = _public_paths(manifest, roots), _public_paths(rep, roots)
+    # redact only the fields that can carry local paths (file notes with their commands, the validation
+    # block and report); identifiers, the pipeline block and the source citation are left as written
+    manifest["durable_files"] = _public_paths(manifest["durable_files"], roots)
+    manifest["validation"] = _public_paths(manifest["validation"], roots)
+    rep = _public_paths(rep, roots)
     schema_path = Path(a.schema) if a.schema else Path(__file__).resolve().parents[2] / "schemas/data-manifest.schema.json"
     schema = json.loads(schema_path.read_text())
     jsonschema.validate(manifest, schema)

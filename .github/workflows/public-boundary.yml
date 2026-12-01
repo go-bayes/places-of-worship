@@ -4,8 +4,8 @@
 # that reason it never executes or checks out code from the pull request: the scanner comes from
 # the base branch (trusted/), and the commits to scan are fetched quietly into an empty
 # repository (subject/) and read as git objects, without a checkout, so neither branch names
-# nor commit subjects reach the log. findings name file and line only. the job fails while the
-# secret is unset.
+# nor commit subjects reach the log. the log shows fixed text and counts only. the job fails while
+# the secret is unset. it blocks a merge only if main requires this check (branch protection).
 name: public boundary
 
 on:
@@ -32,19 +32,22 @@ jobs:
         env:
           REPO_URL: https://github.com/${{ github.repository }}
           TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # the pull request's base, or on a push the commit main pointed at before it
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           git init --quiet subject
-          git -C subject fetch --quiet --no-tags "$REPO_URL" "$TARGET_SHA" $BASE_SHA
+          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            git -C subject fetch --quiet --no-tags "$REPO_URL" "$TARGET_SHA" "$BASE_SHA" > /dev/null 2>&1 || { echo "fetch failed"; exit 1; }
+            echo "RANGE=$BASE_SHA..$TARGET_SHA" >> "$GITHUB_ENV"
+          else
+            git -C subject fetch --quiet --no-tags "$REPO_URL" "$TARGET_SHA" > /dev/null 2>&1 || { echo "fetch failed"; exit 1; }
+            echo "RANGE=$TARGET_SHA" >> "$GITHUB_ENV"
+          fi
       - name: public information boundary
         working-directory: subject
         env:
           PUBLIC_BOUNDARY_PATTERNS: ${{ secrets.PUBLIC_BOUNDARY_PATTERNS }}
           TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if [ -n "$BASE_SHA" ]; then
-            node ../trusted/scripts/check_public_boundary.mjs --require-private --rev "$TARGET_SHA" --commits "$BASE_SHA..$TARGET_SHA" --branch-from-event
-          else
-            node ../trusted/scripts/check_public_boundary.mjs --require-private --rev "$TARGET_SHA"
-          fi
+        # --ci prints fixed text and counts only; on a pull request the branch name is read from the
+        # event file. a push scans the pushed range's messages (all of history for a new branch)
+        run: node ../trusted/scripts/check_public_boundary.mjs --ci --require-private --rev "$TARGET_SHA" --commits "$RANGE" --branch-from-event

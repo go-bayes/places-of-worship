@@ -11,12 +11,14 @@
 // list would itself disclose them. lines that are blank or start with # are
 // skipped; a leading (?i) makes a pattern case-insensitive.
 //
-// findings name the file and line and the rule, never the matched text, so a
-// public CI log does not repeat what it found. pass --show to print the match
-// locally.
+// local findings name the file, line and rule; --show adds the matched text. in CI, --ci
+// reduces the output to fixed text and counts, so a public log reveals nothing about what matched.
 //
 // usage:
-//   node scripts/check_public_boundary.mjs [--show] [--require-private] [--commits <range>] [--branch <name>]
+//   node scripts/check_public_boundary.mjs [--show] [--ci] [--require-private] [--rev <commit>] [--commits <range>] [--branch <name>]
+// --ci prints a fixed summary with counts only (no paths, lines, matches or rule names), for public logs.
+// opaque files (binary blobs, submodule links) must be listed in scripts/public-boundary-reviewed-binaries.txt
+// by object id and path after a person has reviewed them; their embedded text is scanned as well.
 // --require-private fails when PUBLIC_BOUNDARY_PATTERNS is empty (CI passes it).
 // --branch-from-event reads the pull request's branch name from GITHUB_EVENT_PATH.
 // --rev <commit> scans that commit's blobs directly instead of the working tree (CI).
@@ -111,87 +113,150 @@ export function scanText(text, rules, path = null) {
   return findings;
 }
 
-function git(args, cwd) {
-  return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 30 });
+function git(args, cwd, input) {
+  // git's own messages can quote paths or refs, so they are not passed through to the log
+  return execFileSync("git", args, { cwd, input, maxBuffer: 2 ** 31 - 1, stdio: ["pipe", "pipe", "ignore"] });
 }
 
-export function scanRepository(root, rules) {
-  const findings = [];
-  const files = git(["ls-files", "-z"], root).split("\0").filter(Boolean);
-  for (const [index, tracked] of files.entries()) {
-    const path = tracked;
-    // a path that itself matches is named by its position in git ls-files, so the log does not repeat it
-    const pathFindings = scanText(path, rules, path);
-    const label = pathFindings.length ? `tracked file #${index + 1} (git ls-files order)` : path;
-    for (const f of pathFindings) findings.push({ ...f, where: `path of ${label}`, match: path });
-    let buf;
-    try {
-      const full = `${root}/${path}`;
-      // a symlink is scanned as its target text and never followed
-      buf = lstatSync(full).isSymbolicLink() ? Buffer.from(readlinkSync(full)) : readFileSync(full);
-    } catch {
-      continue; // a tracked file deleted in the working tree, or a submodule
-    }
-    if (buf.subarray(0, 8000).includes(0)) continue; // binary
-    for (const f of scanText(buf.toString("utf8"), rules, path)) findings.push({ ...f, where: `${label}:${f.line}` });
+// opaque files (binary blobs and submodule links) cannot be read as text, so each one must be listed,
+// by path and object id, in this file once a person has reviewed it; a changed or new one fails
+export const REVIEWED_LIST = "scripts/public-boundary-reviewed-binaries.txt";
+
+export function readReviewed(text) {
+  const out = new Set();
+  for (const line of (text || "").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const space = trimmed.indexOf(" ");
+    out.add(trimmed.slice(0, space) + " " + trimmed.slice(space + 1).trim());
   }
-  return findings;
+  return out;
 }
 
-// scan the blobs of a commit directly, without a checkout: symlinks are scanned as their target
-// text, and nothing in the tree is followed or executed
-export function scanRevision(root, rev, rules) {
-  const findings = [];
-  const entries = execFileSync("git", ["ls-tree", "-r", "-z", "--full-tree", rev], { cwd: root, maxBuffer: 1 << 30 })
-    .toString("utf8").split("\0").filter(Boolean)
-    .map((line) => {
-      const tab = line.indexOf("\t");
-      const [mode, type, oid] = line.slice(0, tab).split(" ");
-      return { mode, type, oid, path: line.slice(tab + 1) };
-    })
-    .filter((e) => e.type === "blob");
-  const batch = execFileSync("git", ["cat-file", "--batch"], {
-    cwd: root, input: entries.map((e) => e.oid).join("\n") + "\n", maxBuffer: 2 ** 31 - 1,
-  });
+// read many objects with one cat-file process; each record is framed by its declared size
+function readObjects(root, oids) {
+  if (!oids.length) return [];
+  const batch = git(["cat-file", "--batch"], root, oids.join("\n") + "\n");
+  const out = [];
   let offset = 0;
-  entries.forEach((entry, index) => {
+  for (let i = 0; i < oids.length; i += 1) {
     const nl = batch.indexOf(10, offset);
-    const size = Number(batch.subarray(offset, nl).toString("utf8").split(" ")[2]);
-    const buf = batch.subarray(nl + 1, nl + 1 + size);
+    const header = batch.subarray(offset, nl).toString("utf8").split(" ");
+    if (header[1] === "missing") throw new Error("object missing");
+    const size = Number(header[2]);
+    out.push(batch.subarray(nl + 1, nl + 1 + size));
     offset = nl + 1 + size + 1;
-    const pathFindings = scanText(entry.path, rules, entry.path);
-    const label = pathFindings.length ? `tracked file #${index + 1} (git ls-tree order)` : entry.path;
-    for (const f of pathFindings) findings.push({ ...f, where: `path of ${label}`, match: entry.path });
-    if (buf.subarray(0, 8000).includes(0)) return; // binary
-    for (const f of scanText(buf.toString("utf8"), rules, entry.path)) findings.push({ ...f, where: `${label}:${f.line}` });
+  }
+  return out;
+}
+
+// every entry of a tree (git ls-tree) or of the index (git ls-files -s): mode, object id, path
+function listEntries(root, rev) {
+  const raw = rev
+    ? git(["ls-tree", "-r", "-z", "--full-tree", rev], root).toString("utf8")
+    : git(["ls-files", "-s", "-z"], root).toString("utf8");
+  return raw.split("\0").filter(Boolean).map((line) => {
+    const tab = line.indexOf("\t");
+    const fields = line.slice(0, tab).split(" ");
+    // ls-tree: mode type oid; ls-files -s: mode oid stage
+    const oid = rev ? fields[2] : fields[1];
+    return { mode: fields[0], oid, path: line.slice(tab + 1) };
+  });
+}
+
+function scanEntries(root, entries, contents, rules, reviewed) {
+  const findings = [];
+  entries.forEach((entry, index) => {
+    const file = index + 1;
+    for (const f of scanText(entry.path, rules, entry.path)) findings.push({ ...f, area: "tree", file, part: "path", path: entry.path });
+    const buf = contents[index];
+    const opaque = buf === null || buf.subarray(0, 8000).includes(0);
+    if (opaque && !reviewed.has(entry.oid + " " + entry.path)) {
+      findings.push({ area: "tree", file, part: "content", line: 0, rule: "opaque file not reviewed", match: entry.oid, path: entry.path });
+    }
+    // an opaque file passes only by review of its exact object, so its bytes are not pattern-matched
+    // (random bytes would raise false matches); text files are scanned in full
+    if (opaque) return;
+    for (const f of scanText(buf.toString("utf8"), rules, entry.path)) findings.push({ ...f, area: "tree", file, part: "content", path: entry.path });
   });
   return findings;
 }
 
-export function scanCommits(root, range, rules) {
-  const findings = [];
-  const out = git(["log", "--format=%H%x1f%B%x1e", range], root);
-  for (const record of out.split("\x1e")) {
-    const [sha, message] = record.replace(/^\s+/, "").split("\x1f");
-    if (!sha || message === undefined) continue;
-    for (const f of scanText(message, rules)) {
-      findings.push({ ...f, where: `commit ${sha.slice(0, 12)} message line ${f.line}` });
+// the working tree as tracked by the index (local use); symlinks are scanned as their target text
+export function scanRepository(root, rules, reviewed) {
+  const entries = listEntries(root, null);
+  const contents = entries.map((entry) => {
+    if (entry.mode === "160000") return null; // submodule link
+    const full = root + "/" + entry.path;
+    try {
+      return lstatSync(full).isSymbolicLink() ? Buffer.from(readlinkSync(full)) : readFileSync(full);
+    } catch {
+      return Buffer.alloc(0); // deleted in the working tree
     }
-  }
+  });
+  // a working-tree edit to an opaque file changes its object id; hash those few so the review list applies
+  entries.forEach((entry, i) => {
+    const buf = contents[i];
+    if (buf && buf.subarray(0, 8000).includes(0)) {
+      entry.oid = git(["hash-object", "--stdin"], root, buf).toString("utf8").trim();
+    }
+  });
+  return scanEntries(root, entries, contents, rules, reviewed);
+}
+
+// a commit's tree read as git objects, without a checkout: nothing is followed or executed (CI)
+export function scanRevision(root, rev, rules, reviewed) {
+  const entries = listEntries(root, rev);
+  const blobs = entries.filter((e) => e.mode !== "160000");
+  const read = readObjects(root, blobs.map((e) => e.oid));
+  const byOid = new Map(blobs.map((e, i) => [e, read[i]]));
+  const contents = entries.map((e) => (e.mode === "160000" ? null : byOid.get(e)));
+  return scanEntries(root, entries, contents, rules, reviewed);
+}
+
+// each commit message read from its own commit object, so no separator inside a message can hide text
+export function scanCommits(root, range, rules) {
+  const shas = git(["rev-list", range], root).toString("utf8").split("\n").filter(Boolean);
+  const objects = readObjects(root, shas);
+  const findings = [];
+  shas.forEach((sha, i) => {
+    const body = objects[i];
+    const split = body.indexOf("\n\n");
+    const message = split < 0 ? "" : body.subarray(split + 2).toString("utf8");
+    for (const f of scanText(message, rules)) findings.push({ ...f, area: "commit messages", commit: sha });
+  });
   return findings;
 }
 
 export function scanBranch(name, rules) {
-  const findings = scanText(name, rules).map((f) => ({ ...f, where: "branch name" }));
-  if (AGENT_BRANCH.test(name)) findings.push({ where: "branch name", rule: "agent branch name", match: name });
+  const findings = scanText(name, rules).map((f) => ({ ...f, area: "branch name" }));
+  if (AGENT_BRANCH.test(name)) findings.push({ area: "branch name", line: 1, rule: "agent branch name", match: name });
   return findings;
 }
 
+// local diagnostics: one line per finding, with control characters escaped so a crafted path or
+// branch name cannot add lines; --show adds the matched text
+export function describe(f, show) {
+  const quote = (s) => JSON.stringify(String(s));
+  let where;
+  if (f.area === "tree") where = f.part === "path" ? `path of ${quote(f.path)}` : `${quote(f.path)} line ${f.line}`;
+  else if (f.area === "commit messages") where = `commit ${f.commit.slice(0, 12)} message line ${f.line}`;
+  else where = "branch name";
+  return `${where}: ${f.rule}${show ? " " + quote(f.match) : ""}`;
+}
+
+// public CI output: fixed text and counts only, never a path, a line, a match or which rule fired
+export function summarise(findings) {
+  const count = (area) => findings.filter((f) => f.area === area).length;
+  return `public boundary: ${findings.length} finding(s) (tracked files ${count("tree")}, commit messages ${count("commit messages")}, branch name ${count("branch name")}). Run node scripts/check_public_boundary.mjs locally with the private patterns to see them.`;
+}
+
 function main(argv) {
-  const args = { show: false, commits: null, branch: null, patternsFile: null, requirePrivate: false, branchFromEvent: false, rev: null };
+  const args = { show: false, ci: false, commits: null, branch: null, patternsFile: null, requirePrivate: false, branchFromEvent: false, rev: null };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--show") args.show = true;
+    else if (a === "--ci") args.ci = true;
     else if (a === "--commits") args.commits = argv[++i];
     else if (a === "--branch") args.branch = argv[++i];
     else if (a === "--patterns-file") args.patternsFile = argv[++i];
@@ -199,11 +264,12 @@ function main(argv) {
     else if (a === "--branch-from-event") args.branchFromEvent = true;
     else if (a === "--rev") args.rev = argv[++i];
     else {
-      console.error(`unknown argument: ${a}`);
+      console.error("unknown argument");
       return 2;
     }
   }
-  const root = git(["rev-parse", "--show-toplevel"], process.cwd()).trim();
+  if (args.ci) args.show = false;
+  const root = git(["rev-parse", "--show-toplevel"], process.cwd()).toString("utf8").trim();
   let raw = process.env.PUBLIC_BOUNDARY_PATTERNS || "";
   if (args.patternsFile) raw += "\n" + readFileSync(args.patternsFile, "utf8");
   let privateRules;
@@ -219,25 +285,41 @@ function main(argv) {
       console.error("PUBLIC_BOUNDARY_PATTERNS is not set: the private patterns are required here (--require-private)");
       return 2;
     }
-    console.log("::warning::PUBLIC_BOUNDARY_PATTERNS is not set; only the built-in patterns are checked");
+    console.log("warning: PUBLIC_BOUNDARY_PATTERNS is not set; only the built-in patterns are checked");
   }
   const rules = [...BUILT_IN, ...privateRules];
-  const findings = args.rev ? scanRevision(root, args.rev, rules) : scanRepository(root, rules);
-  if (args.commits) findings.push(...scanCommits(root, args.commits, rules));
+  let reviewedText = "";
+  try {
+    reviewedText = args.rev
+      ? git(["show", `${args.rev}:${REVIEWED_LIST}`], root).toString("utf8")
+      : readFileSync(root + "/" + REVIEWED_LIST, "utf8");
+  } catch {
+    reviewedText = "";
+  }
+  const reviewed = readReviewed(reviewedText);
+  let findings;
+  try {
+    findings = args.rev ? scanRevision(root, args.rev, rules, reviewed) : scanRepository(root, rules, reviewed);
+    if (args.commits) findings.push(...scanCommits(root, args.commits, rules));
+  } catch {
+    console.error("public boundary: the repository could not be read");
+    return 2;
+  }
   if (args.branchFromEvent && process.env.GITHUB_EVENT_PATH) {
     // read inside the script, so the branch name never passes through a logged step environment
     const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
     args.branch = event.pull_request?.head?.ref || null;
   }
   if (args.branch) findings.push(...scanBranch(args.branch, rules));
-  for (const f of findings) {
-    console.log(`${f.where}: ${f.rule}${args.show ? " (" + f.match + ")" : ""}`);
-  }
   if (findings.length) {
-    console.error(`public boundary: ${findings.length} finding(s); see AGENTS.md, Public Information Boundary`);
+    if (args.ci) console.error(summarise(findings));
+    else {
+      for (const f of findings) console.log(describe(f, args.show));
+      console.error(`public boundary: ${findings.length} finding(s); see AGENTS.md, Public Information Boundary`);
+    }
     return 1;
   }
-  console.log(`public boundary: clean (${rules.length} patterns, ${privateRules.length} private)`);
+  console.log("public boundary: clean");
   return 0;
 }
 

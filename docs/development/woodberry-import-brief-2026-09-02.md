@@ -48,7 +48,8 @@ Period shapes: 21 known–known, 64 known–after, 1 between–after, 1 unknown�
 Convex before static: deploy the branch's `convex/` to the target deployment before merging. Then, from the repo root with that deployment selected:
 
 ```
-POW_PRIVATE_DATA_DIR=<private data directory> uv run --with openpyxl python scripts/build_vu_woodberry_import.py
+export POW_PRIVATE_DATA_DIR="/path/to/private/data"   # the private research tier's data directory
+uv run --with openpyxl python scripts/build_vu_woodberry_import.py
 npx convex run batchImport:adminImportOccupancyBatch "$(cat "$POW_PRIVATE_DATA_DIR/derived/vu_woodberry_import/run-catholic-01.json")"
 npx convex run batchImport:adminImportOccupancyBatch "$(cat "$POW_PRIVATE_DATA_DIR/derived/vu_woodberry_import/run-protestant-01.json")"
 ```

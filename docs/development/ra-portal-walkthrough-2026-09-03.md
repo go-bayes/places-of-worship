@@ -1,14 +1,14 @@
 # RA portal walkthrough, 2026-09-03: JB's five findings and their fixes
 
-Status: BUILT 2026-09-03 on `feat/portal-walkthrough-2026-09-03` (PR "RA portal: entry focus, move-pin fix, use guidance, and dates on revise"). JB walked the NZ portal on religionmap.org, signed in, on assignment batch `nz-temporal-ra-workpack-001`, the first pass after PR-E, PR-G, the Contribute entry, and PR-F went live. Ruling R-F1′ of the same day is built in the same change (section 7). Convex deploys before the static merge.
+Status: BUILT 2026-09-03 on `feat/portal-walkthrough-2026-09-03` (PR "RA portal: entry focus, move-pin fix, use guidance, and dates on revise"). JB walked the NZ portal on religionmap.org, signed in, on an assigned batch, the first pass after PR-E, PR-G, the Contribute entry, and PR-F went live. Ruling R-F1′ of the same day is built in the same change (section 7). Convex deploys before the static merge.
 
-## 1. JB's findings, verbatim
+## 1. JB's findings
 
-1. "The drop pin option should have the address option right below it. Instead, the portal shows my other work just below it, which is confusing: Goes to human review — not straight to the public map. To revise a place already recorded, click its amber dot on the map and press "Revise this place". My work 1 item · 0 need attention South City C3 - Eastside submitted, waiting for review · nz-temporal-ra-workpack-001-row-028 Finding: No building present · Google Street View View Record a place by confirming its building location and what you can establish about its current worship use. Each observation is time-stamped and sent to human review; it does not update the public map directly. Can you ask agents to streamline this? Generally when I am entering or revising data I don't want to see my task list "Assigned batch: nz-temporal-ra-workpack-001 Signed in as JB. 5 available tasks; 1 item in My work.""
-2. "When I search by address and click move pin, the pin does not move, and I remain on my previous tasklist item."
-3. "For the options we need guidance about what it means for a place to be "used for worship" e.g. "This place exists and is used for worship at least once per year" and we need an option for "used to exist in the past but no longer exists"."
-4. "Difference between "Cancel" and "Disguard this entry" is unclear."
-5. "I found no boxes for entering dates on any machine (for the kohekohe church). So it seems there is work to do."
+1. The drop-pin option should be followed directly by the address option. Instead the portal showed the contributor's own work list, with an assigned row and its review status, beneath it, which made entry confusing. While entering or revising data, the task list should stay out of view.
+2. After an address search, *Move pin* did not move the pin, and the portal stayed on the previous task.
+3. The use options need guidance on what "used for worship" means (for example, used for worship at least once a year), and an option for a place that existed in the past but no longer exists.
+4. The difference between *Cancel* and *Discard this entry* was unclear.
+5. No date boxes appeared when revising a church, so date entry was missing.
 
 ## 2. What was reproduced
 

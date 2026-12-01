@@ -233,8 +233,8 @@ and in the region catalog. Consent-gated or grammar-specific data
 Pilot 1 — Woodberry collection (proves Family 2):
 1. Private records: quarantine the four xlsx
    with `sources.csv` (SHA-256, permission text) per
-   `docs/playbooks/guy-vu-spreadsheets.md`; profile in
-   `research/countries/vu/woodberry-data-profile.md` (date columns,
+   `docs/playbooks/guy-vu-spreadsheets.md`; profile in the project's
+   private records (date columns,
    georeference source, atlas licences, station↔missionary join).
 2. places-of-worship: `schemas/collection.v1.schema.json`; fixtures from
    the Anglican feed and Bob's data; `schemas/README.md`.

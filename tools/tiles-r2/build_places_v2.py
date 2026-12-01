@@ -953,7 +953,11 @@ def cmd_manifest(a):
         "downstream_status": "staged"}
     roots = [(work, "<work>"), (a.extract_work, "<extract-work>"), (Path(str(a.source)).parent, "<source-dir>"),
              (Path(str(ex["source"]["path"])).parent, "<source-dir>"), (Path(str(a.slim)).parent, "<slim-dir>")]
-    manifest, rep, meas = _public_paths(manifest, roots), _public_paths(rep, roots), _public_paths(meas, roots)
+    # redact only the fields that can carry local paths; identifiers, the pipeline block and the source
+    # citation are left as written
+    manifest["durable_files"] = _public_paths(manifest["durable_files"], roots)
+    manifest["validation"] = _public_paths(manifest["validation"], roots)
+    rep, meas = _public_paths(rep, roots), _public_paths(meas, roots)
     schema_path = Path(a.schema) if a.schema else Path(__file__).resolve().parents[2] / "schemas/data-manifest.schema.json"
     jsonschema.validate(manifest, json.loads(schema_path.read_text()))
     dest = Path(a.manifest_dir)

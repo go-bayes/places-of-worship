@@ -95,9 +95,13 @@ class BuildWritesPlaceholdersTest(unittest.TestCase):
         args = ["tippecanoe", "-o", "../builds/work/out/a.pmtiles", "--temporary-directory", "../builds/work/tmp"]
         self.assertEqual(tiles._public_args(args, [(Path("../builds/work"), "<work>")]),
                          ["tippecanoe", "-o", "<work>/out/a.pmtiles", "--temporary-directory", "<work>/tmp"])
-        text = "tile-join -o ../builds/work/out/a.pmtiles ../builds/work/z0.pmtiles"
-        self.assertEqual(tiles._public_paths(text, [(Path("../builds/work"), "<work>")]),
-                         "tile-join -o <work>/out/a.pmtiles <work>/z0.pmtiles")
+
+    def test_relative_roots_never_rewrite_public_references(self):
+        # a --work of tools/tiles-r2 must leave repository references and URLs alone
+        roots = [(Path("tools/tiles-r2"), "<work>"), (Path("/srv/build/work"), "<work>")]
+        refs = ["tools/tiles-r2/build_tiles_v2.py", "../../../schemas/data-manifest.schema.json",
+                "https://example.org/srv/build/work/page", "see tools/tiles-r2/manifests/x.md"]
+        self.assertEqual(tiles._public_paths(refs, roots), refs)
 
     def test_tiles_v2_manifest_carries_no_host_or_path(self):
         with tempfile.TemporaryDirectory() as tmp:
