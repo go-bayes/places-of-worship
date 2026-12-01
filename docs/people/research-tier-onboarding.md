@@ -8,17 +8,19 @@ membership itself is JB's grant.
 
 ## What you get
 
-- **`pow-research` (GitHub, private)**: session handover notes under
-  `handover/` (read the newest dated file first), R analysis workflows,
+- **The private research repository (GitHub)**: R analysis workflows,
   harmonised-dataset builders, small derived tables, and manifest
-  pointers to bucket objects.
-- **`gs://pow-research-data/` (GCS, private)**: the data itself, under
-  two prefixes — `raw_sources/` (source-of-record files as retrieved)
-  and `research_datasets/` (harmonised, analysis-ready tables).
+  pointers to bucket objects. Its README names its own entry points.
+- **The private data bucket (Google Cloud Storage)**: the data itself,
+  under two prefixes — `raw_sources/` (source-of-record files as
+  retrieved) and `research_datasets/` (harmonised, analysis-ready tables).
+
+JB sends the repository and bucket names with the invitation; they are
+kept out of this public repository.
 
 ## The steps
 
-1. JB invites you to the `go-bayes/pow-research` repository and grants
+1. JB invites you to the private research repository and grants
    bucket access under your own Google account (the same identity you
    use for the project's task portals). Every data access is an
    identifiable person; there are no shared keys.
