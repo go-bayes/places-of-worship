@@ -1,51 +1,47 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isWideEvidenceExportEligible } from "./exportEligibility.ts";
+import { wideRowFromRecord, wideTargetYearStatuses } from "./exportEligibility.ts";
 
-test("a present-day field observation with no assessed target year remains JSONL-only", () => {
-  assert.equal(isWideEvidenceExportEligible({
+// x11 (definition 0.1.7): every accepted place forms a wide row, and a year
+// no evidence assessed is written not_assessed rather than dropping the row
+test("X11: a year with no status, or an empty one, is written not_assessed; assessed years keep their status", () => {
+  assert.deepEqual(
+    wideTargetYearStatuses({ "2013": "present", "2018": "" }, [2013, 2018, 2023]),
+    { "2013": "present", "2018": "not_assessed", "2023": "not_assessed" },
+  );
+  assert.deepEqual(wideTargetYearStatuses(undefined, [2023]), { "2023": "not_assessed" });
+  assert.deepEqual(wideTargetYearStatuses({ "2023": "unknown" }, [2023]), { "2023": "unknown" });
+});
+
+test("X11: a draft with no generated row is given the columns its task and its own fields record, and nothing else", () => {
+  const row = wideRowFromRecord(
+    {
+      task_id: "t1",
+      country_code: "NZ",
+      name: "Test chapel",
+      geometry: { type: "Point", coordinates: [174.5, -41.25] },
+      matched_osm_id: "123",
+      osm_object_type: "node",
+      matched_current_site_id: "n123",
+    },
+    { evidence_draft_id: "t1:rapid", source_type: "field_observation", privacy_flag: "clear", locality_raw: "Island Bay" },
+  );
+  assert.deepEqual(row, {
+    evidence_row_id: "t1:rapid",
+    country_code: "NZ",
     source_type: "field_observation",
-    target_year_statuses: { "2013": "not_assessed", "2018": "not_assessed", "2023": "not_assessed" },
-  }), false);
+    name_raw: "Test chapel",
+    locality_raw: "Island Bay",
+    latitude: -41.25,
+    longitude: 174.5,
+    matched_osm_id: "123",
+    osm_object_type: "node",
+    matched_current_site_id: "n123",
+    privacy_flag: "clear",
+  });
+  // a task with no point gives no coordinates, never a guessed one
+  assert.equal(wideRowFromRecord({ task_id: "t2", country_code: "NZ", name: "x", geometry: null }, { evidence_draft_id: "d" }).latitude, undefined);
 });
-
-test("a field observation may form a wide row when its capture year is a target year", () => {
-  assert.equal(isWideEvidenceExportEligible({
-    source_type: "field_observation",
-    target_year_statuses: { "2023": "present" },
-  }), true);
-});
-
-test("raw-label denomination evidence with no assessed target year remains JSONL-only", () => {
-  assert.equal(isWideEvidenceExportEligible({
-    action: "denomination_or_shared_use",
-    source_type: "other",
-    target_year_statuses: { "2023": "not_assessed" },
-  }), false);
-});
-
-test("denomination evidence may form a wide row when independent evidence assesses a target year", () => {
-  assert.equal(isWideEvidenceExportEligible({
-    action: "denomination_or_shared_use",
-    source_type: "other",
-    target_year_statuses: { "2023": "present" },
-  }), true);
-});
-
-test("no source forms a wide row without an assessed target year", () => {
-  assert.equal(isWideEvidenceExportEligible({
-    source_type: "street_imagery",
-    target_year_statuses: { "2023": "not_assessed" },
-  }), false);
-});
-
-test("a non-field source forms a wide row when it assesses a target year", () => {
-  assert.equal(isWideEvidenceExportEligible({
-    source_type: "street_imagery",
-    target_year_statuses: { "2023": "uncertain" },
-  }), true);
-});
-
 
 const { exportAuthorityDecision, authorityDraftIdsByTask } = await import("./exportEligibility.ts");
 const decision = (id, task, draft, at, status = "accepted_for_export") => ({ review_decision_id: id, task_id: task, evidence_draft_id: draft, decision_status: status, created_at: at });

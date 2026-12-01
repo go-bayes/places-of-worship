@@ -1573,3 +1573,35 @@ test("X01: reopen and re-accept writes one wide row, from the draft the current 
   assert.deepEqual(draftIds.sort(), ["task_1:draft_a", "task_1:draft_b"]);
   assert.equal(bundle.files.review_decisions_jsonl.split("\n").filter(Boolean).length, 2);
 });
+
+
+// x11 (definition 0.1.7): a place accepted from a rapid nomination with no
+// period cards is in the wide product, every year not_assessed, rather than
+// left out of the study counts
+test("X11: a rapid nomination with no periods exports a wide row with not_assessed years", async () => {
+  const w = await scene({
+    draft: {
+      source_type: "field_observation",
+      target_year_statuses: { "2013": "not_assessed", "2018": "not_assessed", "2023": "not_assessed" },
+    },
+    task: { matched_osm_id: "4242", osm_object_type: "node", matched_current_site_id: "n4242" },
+  });
+  const pi = await w.addUser("pi-subject", ["pi"]);
+  await reviewAndAccept(w, { pi });
+  const batch = await createExportBatch._handler(w.as(w.admin), { countryCode: "NZ", taskIds: ["task_1"] });
+  const storage = fakeStorage();
+  await freezeExportBatch._handler(actionCtx(w, storage), { exportBatchId: batch.export_batch_id });
+  const bundle = await getExportBundle._handler(actionCtx(w, storage), { exportBatchId: batch.export_batch_id });
+  const lines = bundle.files.site_evidence_wide_csv.split("\n").filter(Boolean);
+  assert.equal(lines.length, 2, "one header and one row");
+  const header = lines[0].split(",");
+  const row = lines[1].split(",");
+  const cell = (name) => row[header.indexOf(name)];
+  assert.equal(cell("evidence_row_id"), "task_1:draft_a");
+  assert.equal(cell("matched_current_site_id"), "n4242");
+  assert.equal(cell("name_raw"), "Test place of worship");
+  for (const year of [2013, 2018, 2023]) {
+    assert.equal(cell(`target_year_${year}_status`), "not_assessed");
+    assert.equal(cell(`target_year_${year}_basis`), "");
+  }
+});

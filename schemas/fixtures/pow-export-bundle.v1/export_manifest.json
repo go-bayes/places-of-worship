@@ -102,11 +102,11 @@
     {
       "filename": "site_evidence_wide.csv",
       "content_type": "text/csv",
-      "record_count": 0,
-      "field_count": 0,
+      "record_count": 1,
+      "field_count": 141,
       "field_list_mismatch_count": 0,
-      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "byte_length": 0
+      "sha256": "2234f6c1596ff8f6b07c56b1860e2f051948985411e717a5581208d1c053e4b3",
+      "byte_length": 3614
     },
     {
       "filename": "site_occupancies.jsonl",
@@ -137,5 +137,5 @@
       "byte_length": 448
     }
   ],
-  "manifest_hash": "sha256:2049357269d1401587ea80f7bb630362060a5cd475762cab480238a181acb1df"
+  "manifest_hash": "sha256:5b2db918d03769c534a06729c44b3ac22fb373d18994f6c7926a819485de561b"
 }

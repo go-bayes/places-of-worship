@@ -29,7 +29,7 @@ import { assertMaxString, TASK_REASON_MAX } from "./lib/limits";
 import { objectHash, withoutUndefined } from "./lib/canonicalJson";
 import { sha256 } from "./lib/sha256";
 import { assertDecisionSnapshotConsistent } from "./reviews";
-import { authorityDraftIdsByTask, exportAuthorityDecision, isWideEvidenceExportEligible } from "./lib/exportEligibility";
+import { authorityDraftIdsByTask, exportAuthorityDecision, wideRowFromRecord, wideTargetYearStatuses } from "./lib/exportEligibility";
 import { targetYearsOrEmpty } from "./lib/countryYears";
 import { locationOutcomeColumns } from "./lib/locationOutcome";
 import { readGeneratedWideRow, wideEvidenceFields, wideEvidenceRowValues } from "./lib/wideEvidenceFields";
@@ -105,7 +105,8 @@ function overlayTargetYears(
   targetYears: readonly number[],
   draftLocations: Doc<"derived_year_locations">[],
 ): Record<string, unknown> {
-  const statuses = (draft.target_year_statuses ?? {}) as Record<string, string>;
+  // x11: a year with no status on the draft is written not_assessed
+  const statuses = wideTargetYearStatuses(draft.target_year_statuses as Record<string, unknown> | undefined, targetYears);
   const bases = (draft.target_year_basis ?? {}) as Record<string, string>;
   // pr-f: the confirmed or overridden denomination per year, never a proposal
   const denominations = (draft.target_year_denominations ?? {}) as Record<string, string>;
@@ -116,8 +117,8 @@ function overlayTargetYears(
   for (const year of targetYears) {
     const key = String(year);
     const status = statuses[key];
-    if (status !== undefined) out[`target_year_${year}_status`] = status;
-    if (status !== undefined && status !== "not_assessed") {
+    out[`target_year_${year}_status`] = status;
+    if (status !== "not_assessed") {
       out[`target_year_${year}_basis`] = bases[key] ?? "source_observation";
     }
     if (useLevels[key] !== undefined) out[`target_year_${year}_use_level`] = useLevels[key];
@@ -175,28 +176,28 @@ function siteEvidenceWideCsv(
     if (authorityDraftIds.get(draft.task_id) !== draft.evidence_draft_id) {
       continue;
     }
-    if (!isWideEvidenceExportEligible(draft)) {
-      continue;
-    }
+    // x11: the authority draft always forms a row. a draft with no
+    // generated row (a rapid nomination), or an unreadable one, is given
+    // the columns its task and its own fields record
     let generated;
     try {
       generated = readGeneratedWideRow(draft.generated_wide_row);
     } catch {
       generated = undefined;
     }
-    if (generated === undefined) {
-      continue;
+    if (generated !== undefined) {
+      const sameFields = generated.fields.length === fields.length
+        && generated.fields.every((field, index) => field === fields[index]);
+      if (!sameFields) {
+        fieldMismatchCount += 1;
+      }
     }
-    const sameFields = generated.fields.length === fields.length
-      && generated.fields.every((field, index) => field === fields[index]);
-    if (!sameFields) {
-      fieldMismatchCount += 1;
-    }
+    const baseRow = generated?.row ?? wideRowFromRecord(tasksByTaskId.get(draft.task_id), draft);
     // the reviewer's ruling on a moved pin rides beside the row's own point
     const ruling = acceptingDecisionForDraft(reviewDecisions, draft.evidence_draft_id);
     rows.push({
       ...overlayTargetYears(
-        generated.row,
+        baseRow,
         draft,
         targetYears,
         derivedLocations.filter((l) => l.parent_evidence_draft_id === draft.evidence_draft_id),
