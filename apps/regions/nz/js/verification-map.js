@@ -843,6 +843,13 @@ const LINK_FIELDS = [
     "communityLabel", "communityRole", "participationMode", "asyncBasis", "spaceLabel",
     "organisingBodyLabel", "worshipFormLabel", "traditionLabel", "groupingBasis", "groupingNote",
 ];
+// the link attributes as occupancy_links rows spell them
+const LINK_ROW_FIELDS = {
+    communityLabel: "community_label", communityRole: "community_role", participationMode: "participation_mode",
+    asyncBasis: "async_basis", spaceLabel: "space_label", organisingBodyLabel: "organising_body_label",
+    worshipFormLabel: "worship_form_label", traditionLabel: "tradition_label", groupingBasis: "grouping_basis",
+    groupingNote: "grouping_note",
+};
 // the source fields typed once for a set of periods and written to every
 // card (the server checks them per segment)
 const SHARED_SOURCE_FIELDS = ["sourceKind", "secondSourceReference"];
@@ -1518,6 +1525,59 @@ function propagateLinkFields(segments) {
             else segment[field] = head[field];
         });
     });
+}
+
+// definition 0.1.7: the form asks the occupancy_v2 questions, so every set
+// it sends is occupancy_v2. a card loaded from a v1 row goes as v2 too: a
+// period of worship unless the contributor chose another kind
+function v2Segments(segments) {
+    return (segments || []).map(segment => {
+        const choice = cardChoiceOf(segment);
+        return { ...segment, contractVersion: "occupancy_v2", cardKind: choice.card_kind, occurrence: choice.occurrence };
+    });
+}
+
+// one community-use link per link id, in card order, carrying the
+// attributes typed on the link's first card
+function occupancyLinksOf(segments) {
+    const seen = new Set();
+    const links = [];
+    (segments || []).forEach(segment => {
+        if (!segment.linkId || seen.has(segment.linkId)) return;
+        seen.add(segment.linkId);
+        const values = { linkId: segment.linkId };
+        LINK_FIELDS.forEach(field => {
+            if (segment[field] !== undefined) values[field] = segment[field];
+        });
+        links.push(window.PowOccupancy.linkPayload(values));
+    });
+    return links;
+}
+
+// what the function chain's check needs of the periods beside it, as
+// functionChainContextFor in convex/lib/occupancies.ts
+function chainContextOf(segments, links) {
+    const used = new Set((segments || []).map(segment => segment.linkId).filter(Boolean));
+    const named = (links || []).filter(link => used.has(link.link_id) && String(link.community_label || link.community_id || "").trim());
+    return { occupancyContract: "occupancy_v2", namedLinkCount: named.length };
+}
+
+// restores each link's stored attributes onto its first card, and from
+// there to the link's other cards
+function applyLinkRows(segments, rows) {
+    const byId = new Map((rows || []).map(row => [row.link_id, row]));
+    const done = new Set();
+    (segments || []).forEach(segment => {
+        if (!segment.linkId || done.has(segment.linkId) || !byId.has(segment.linkId)) return;
+        done.add(segment.linkId);
+        const row = byId.get(segment.linkId);
+        LINK_FIELDS.forEach(field => {
+            const value = row[LINK_ROW_FIELDS[field]];
+            if (value !== undefined && value !== null && value !== "") segment[field] = value;
+        });
+    });
+    propagateLinkFields(segments);
+    return segments;
 }
 
 // the community names already on this record, for the card's datalist
@@ -7406,11 +7466,11 @@ class NzVerificationMap {
             taskId,
             context,
             submissionId: window.PowRapidEntry.secureSubmissionId(),
-            segments: mine.map(row => {
+            segments: applyLinkRows(mine.map(row => {
                 const segment = window.PowOccupancy.segmentFromRow(row);
                 segment.locationSummary = segment.location ? this.occupancyLocationSummary(segment.location) : "";
                 return segment;
-            }),
+            }), await this.occupancyLinkRows(draft.evidence_draft_id, mine)),
             provenance: window.PowOccupancy.provenanceFromRow(mine[0]),
         };
         this.renderOccupancyEntry(context, {
@@ -10159,21 +10219,25 @@ class NzVerificationMap {
             preview.classList.remove("periods-preview-conflict");
             return;
         }
-        const derived = window.PowOccupancy.derivePresence(state.segments, TARGET_YEARS.map(Number));
+        ensureLinkIds(state.segments);
+        const cards = v2Segments(state.segments);
+        const links = occupancyLinksOf(cards);
+        const derived = window.PowOccupancy.derivePresence(cards, TARGET_YEARS.map(Number), { links });
         const described = window.PowOccupancy.describePresence(derived, TARGET_YEARS, observed || {});
+        const advisory = (window.PowOccupancy.advisories?.(cards) || []).map(text => ` ${text}`).join("");
         // pr-f: the denomination per year rides beside the presence when the
         // chain is complete enough to derive from
         let chainSentence = "";
         if (state.chain && window.PowFunctionChain?.chainTouched(state.chain)) {
             const chain = this.chainWithDefaultStart(state.chain, state.segments);
-            const problem = window.PowFunctionChain.validateChain(chain, state.referenceDate || "");
+            const problem = window.PowFunctionChain.validateChain(chain, state.referenceDate || "", chainContextOf(cards, links));
             chainSentence = problem
                 ? ` Chain: ${problem}`
                 : ` ${window.PowFunctionChain.describeFunctions(window.PowFunctionChain.deriveFunctions(chain, TARGET_YEARS.map(Number)), TARGET_YEARS)}`;
         }
         preview.textContent = described.conflicts.length
-            ? `${described.sentence} Conflict — ${described.conflicts.join("; ")}. Fix one of them before submitting.${chainSentence}`
-            : `${described.sentence}${chainSentence} A reviewer confirms each year.`;
+            ? `${described.sentence} Conflict — ${described.conflicts.join("; ")}. Fix one of them before submitting.${chainSentence}${advisory}`
+            : `${described.sentence}${chainSentence}${advisory} A reviewer confirms each year.`;
         preview.classList.toggle("periods-preview-conflict", described.conflicts.length > 0);
     }
 
@@ -10598,6 +10662,20 @@ class NzVerificationMap {
         this.updateGuidedPeriodsPreview(taskId);
     }
 
+    // the stored community-use links of a v2 set, or none: a v1 set has no
+    // links, and a failed read leaves the cards without their attributes
+    // rather than blocking the reload
+    async occupancyLinkRows(parentDraftId, rows) {
+        if (!parentDraftId || !this.backend?.listOccupancyLinks) return [];
+        if (!(rows || []).some(row => row.contract_version === "occupancy_v2")) return [];
+        try {
+            const links = await this.backend.listOccupancyLinks({ parentDraftId });
+            return Array.isArray(links) ? links : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
     async loadGuidedPeriodsFromRows(taskId) {
         const rows = await this.backend.listTaskOccupancies({ taskId });
         const state = this.guidedPeriodsState(taskId);
@@ -10607,7 +10685,7 @@ class NzVerificationMap {
         // the latest parent's set is the active one
         const latestParent = mine.reduce((best, row) => (best === null || row.created_at > best.created_at ? row : best), null).parent_evidence_draft_id;
         const set = mine.filter(row => row.parent_evidence_draft_id === latestParent).sort((a, b) => a.segment_index - b.segment_index);
-        state.segments = set.map(row => window.PowOccupancy.segmentFromRow(row));
+        state.segments = applyLinkRows(set.map(row => window.PowOccupancy.segmentFromRow(row)), await this.occupancyLinkRows(latestParent, set));
         state.provenance = window.PowOccupancy.provenanceFromRow(set[0]);
         // pr-f: the chain recorded with that set comes back with it
         const storedChain = this.latestDraftsByTaskId.get(taskId)?.function_chain
@@ -10695,10 +10773,11 @@ class NzVerificationMap {
         if (read.problem) return `Periods: ${read.problem}`;
         const provenance = read.provenance;
         ensureLinkIds(state.segments);
-        const segments = state.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index }));
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index })));
+        const links = occupancyLinksOf(segments);
         const reference = values.sourceDate || "";
         if (!reference) return "Add the source or capture date: the periods are anchored to it.";
-        const error = window.PowOccupancy.validateSet(segments, reference, this.occupancyTaskPoint(taskId));
+        const error = window.PowOccupancy.validateSet(segments, reference, this.occupancyTaskPoint(taskId), links);
         if (error && state.sameSource && /source|confidence/i.test(error)) {
             return `Periods rest on this evidence's source: ${error.replace(/^Period \d+: /, "").replace(/\.$/, "")} in the source fields below, or untick "same source" and fill the periods' own source block.`;
         }
@@ -10706,10 +10785,10 @@ class NzVerificationMap {
         const definitionProblem = definitionCardProblem(segments);
         if (definitionProblem) return `Periods: ${definitionProblem}`;
         const observed = values.targetYearStatuses || {};
-        const described = window.PowOccupancy.describePresence(window.PowOccupancy.derivePresence(state.segments, TARGET_YEARS.map(Number)), TARGET_YEARS, observed);
+        const described = window.PowOccupancy.describePresence(window.PowOccupancy.derivePresence(segments, TARGET_YEARS.map(Number), { links }), TARGET_YEARS, observed);
         if (described.conflicts.length) return `Periods: ${described.conflicts[0]}. Fix one of them before submitting.`;
         if (this.guidedChainTouched(taskId) && window.PowFunctionChain) {
-            const chainProblem = window.PowFunctionChain.validateChain(this.chainWithDefaultStart(state.chain, state.segments), reference);
+            const chainProblem = window.PowFunctionChain.validateChain(this.chainWithDefaultStart(state.chain, state.segments), reference, chainContextOf(segments, links));
             if (chainProblem) return `Chain: ${chainProblem}`;
         }
         if (gridAssessed && !(values.yearGridReason || "").trim()) {
@@ -10730,11 +10809,12 @@ class NzVerificationMap {
         if (!this.guidedPeriodsTouched(taskId)) return { clientSubmissionId: submissionId, segments: [] };
         const provenance = this.guidedPeriodsProvenance(taskId, values).provenance;
         ensureLinkIds(state.segments);
-        const segments = state.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index }));
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index })));
         const chain = this.guidedChainTouched(taskId) && window.PowFunctionChain ? window.PowFunctionChain.payload(this.chainWithDefaultStart(state.chain, state.segments)) : undefined;
         return {
             clientSubmissionId: submissionId,
             segments: segments.map(segment => window.PowOccupancy.payload(segment)),
+            links: occupancyLinksOf(segments),
             ...(chain ? { chain } : {}),
         };
     }
@@ -11053,9 +11133,10 @@ class NzVerificationMap {
             ? { ...draft.provenance, uncertaintyNote: `${draft.provenance.uncertaintyNote || ""} ${draft.gapNote}`.trim() }
             : draft.provenance;
         ensureLinkIds(draft.segments);
-        const segments = draft.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index }));
+        const segments = v2Segments(draft.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index })));
+        const links = occupancyLinksOf(segments);
         this.dateFloorTaskKey = context.taskId || null;
-        const inputError = window.PowOccupancy.validateSet(segments, context.referenceDate, this.occupancyTaskPoint(context.taskId))
+        const inputError = window.PowOccupancy.validateSet(segments, context.referenceDate, this.occupancyTaskPoint(context.taskId), links)
             || definitionCardProblem(segments);
         if (inputError) {
             if (status) status.textContent = inputError;
@@ -11064,7 +11145,7 @@ class NzVerificationMap {
         const chainTouched = draft.chain && window.PowFunctionChain?.chainTouched(draft.chain);
         const chainToSend = chainTouched ? this.chainWithDefaultStart(draft.chain, draft.segments) : null;
         if (chainTouched) {
-            const chainProblem = window.PowFunctionChain.validateChain(chainToSend, context.referenceDate);
+            const chainProblem = window.PowFunctionChain.validateChain(chainToSend, context.referenceDate, chainContextOf(segments, links));
             if (chainProblem) {
                 if (status) status.textContent = `Chain: ${chainProblem}`;
                 return;
@@ -11078,6 +11159,7 @@ class NzVerificationMap {
                 taskId: context.taskId,
                 parentEvidenceDraftId: context.parentEvidenceDraftId,
                 segments: segments.map(values => window.PowOccupancy.payload(values)),
+                links,
                 ...(chainTouched ? { chain: window.PowFunctionChain.payload(chainToSend) } : {}),
                 clientContext: { portal_version: "occupancy-v2" },
             });
@@ -12446,6 +12528,7 @@ class NzVerificationMap {
                     note: values.note || undefined,
                     clientSubmissionId: guidedSubmission.clientSubmissionId,
                     segments: guidedSubmission.segments,
+                    ...(guidedSubmission.links?.length ? { links: guidedSubmission.links } : {}),
                     ...(guidedSubmission.chain ? { chain: guidedSubmission.chain } : {}),
                     clientContext: { ...clientContext, portal_version: "assigned-periods-atomic-v2" },
                 });
@@ -12622,14 +12705,15 @@ class NzVerificationMap {
         const prov = this.guidedPeriodsProvenance(periodsKey, this.rapidValuesForPeriods(values));
         if (prov.problem) return { problem: prov.problem };
         ensureLinkIds(state.segments);
-        const segments = state.segments.map((segment, index) => ({ ...segment, ...prov.provenance, segmentIndex: index }));
-        const setError = window.PowOccupancy.validateSet(segments, referenceDate, this.occupancyTaskPoint(periodsKey))
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...prov.provenance, segmentIndex: index })));
+        const links = occupancyLinksOf(segments);
+        const setError = window.PowOccupancy.validateSet(segments, referenceDate, this.occupancyTaskPoint(periodsKey), links)
             || definitionCardProblem(segments);
         if (setError) return { problem: setError };
         const chainTouched = this.guidedChainTouched(periodsKey);
         const chainToSend = chainTouched && window.PowFunctionChain ? this.chainWithDefaultStart(state.chain, state.segments) : null;
         if (chainToSend) {
-            const chainProblem = window.PowFunctionChain.validateChain(chainToSend, referenceDate);
+            const chainProblem = window.PowFunctionChain.validateChain(chainToSend, referenceDate, chainContextOf(segments, links));
             if (chainProblem) return { problem: `Chain: ${chainProblem}` };
         }
         state.submissionId = state.submissionId || window.PowRapidEntry.secureSubmissionId();
@@ -12637,6 +12721,7 @@ class NzVerificationMap {
         return {
             submissionId: state.submissionId,
             segments,
+            links,
             chain: chainToSend ? window.PowFunctionChain.payload(chainToSend) : undefined,
             count: segments.length,
             state,
@@ -12671,6 +12756,7 @@ class NzVerificationMap {
                 taskId: result.task_id,
                 parentEvidenceDraftId: result.evidence_draft_id,
                 segments: plan.segments.map(values => window.PowOccupancy.payload(values)),
+                links: plan.links,
                 ...(plan.chain ? { chain: plan.chain } : {}),
                 clientContext: { portal_version: "occupancy-v2-with-observation" },
             });
