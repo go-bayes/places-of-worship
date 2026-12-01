@@ -96,7 +96,7 @@ Contribution rules for people and coding agents who change this repository. The 
 
 - Never commit private infrastructure or internal deliberation: machine or host names, network addresses, absolute local paths (`/Users/<name>/`, `/home/<name>/`, `~/`), private repository names and paths, private bucket names, account identifiers, credentials, agent instructions, agent branch names, handover notes, execution logs, or review commentary. Where a public document needs to refer to private material, write "the project's private records" without naming it.
 - Code that writes public records (manifests, reports, area summaries) must not read the host name, the user name or the home directory, and must reduce local paths to placeholders before writing.
-- `node scripts/check_public_boundary.mjs` scans the tracked files for these patterns; CI runs it on every pull request, together with the commit messages and the branch name.
+- `node scripts/check_public_boundary.mjs` scans the tracked files for these patterns; CI runs it on every pull request, together with the commit messages and the branch name. A new or changed binary file (image, PDF, font, fixture) must be reviewed for visible content and metadata, then listed in `scripts/public-boundary-reviewed-binaries.txt`.
 
 ## Branches And Pull Requests
 
