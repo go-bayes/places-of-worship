@@ -33,6 +33,13 @@ never counts unknown as in use: such a card is left off the map and counted unde
 not_worship_dropped. A year the derivation marks unknown is likewise not counted here; only
 recorded periods of worship are drawn. Cards entered before 0.1.7 (occupancy_v1) carry no
 occurrence and always record worship.
+
+The map is public, so a period is drawn only when its evidence is cleared for publication: a
+draft whose own privacy flag, or a current period or claim on it, is not clear has none of its
+periods drawn (counted under not_cleared_dropped). A pow-export-bundle.v2 export names each
+task's place in place_registry.jsonl; its features carry that site_id, so two places that share
+one map point stay two places. A move is drawn between consecutive periods of one community-use
+link, never between two communities' periods.
 """
 
 from __future__ import annotations
@@ -309,7 +316,7 @@ def occupancy_feature(
         "kind": "occupancy",
         "source": SOURCE_TAG,
         "tier": "accepted",
-        "pow_site_id": site_identifier(task),
+        "pow_site_id": feature_site_id(row, task),
         "task_id": row.get("task_id"),
         "occupancy_id": row.get("occupancy_id"),
         "segment_index": row.get("segment_index"),
@@ -397,7 +404,7 @@ def transition_feature(
         "properties": {
             "kind": "transition",
             "source": SOURCE_TAG,
-            "pow_site_id": site_identifier(task),
+            "pow_site_id": feature_site_id(first, task),
             "task_id": first.get("task_id"),
             "from_occupancy_id": first.get("occupancy_id"),
             "to_occupancy_id": second.get("occupancy_id"),
@@ -407,6 +414,52 @@ def transition_feature(
             "export_batch_id": export_batch_id,
         },
     }
+
+
+# A row is current when it carries no claim status or is submitted.
+def is_current(row: dict[str, Any]) -> bool:
+    return row.get("claim_status") in (None, "submitted")
+
+
+# The evidence drafts whose evidence is not cleared for publication: the draft itself, or a
+# current period or claim on it, carries a privacy flag other than clear (the exporter's
+# taskIsPrivate). Rows with no privacy flag predate the field and are read as clear. None of
+# these drafts' periods is drawn on the public map.
+def uncleared_drafts(
+    drafts: list[dict[str, Any]],
+    occupancies: list[dict[str, Any]],
+    claims: list[dict[str, Any]],
+) -> set[str]:
+    out = {
+        str(row.get("evidence_draft_id"))
+        for row in drafts
+        if row.get("privacy_flag", "clear") != "clear"
+    }
+    for row in [*occupancies, *claims]:
+        if is_current(row) and row.get("privacy_flag", "clear") != "clear":
+            out.add(str(row.get("parent_evidence_draft_id")))
+    return out
+
+
+# pow-export-bundle.v2: each task's place in the registry, from the task refs of the active
+# places in place_registry.jsonl. a v1 export has no registry, and its features keep the
+# task's map ref.
+def registry_site_by_task(registry: list[dict[str, Any]]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for row in registry:
+        if row.get("status") != "active" or not row.get("site_id"):
+            continue
+        for ref in row.get("refs") or []:
+            if isinstance(ref, dict) and ref.get("ref_kind") == "task" and ref.get("ref"):
+                out[str(ref["ref"])] = str(row["site_id"])
+    return out
+
+
+# The public identifier a feature carries: the place registry's site_id when the export
+# names one, else the task's map ref.
+def feature_site_id(row: dict[str, Any], task: dict[str, Any]) -> str:
+    registry = row.get("_registry_site_id")
+    return str(registry) if registry else site_identifier(task)
 
 
 # Load one materialised export directory into the pieces the builder needs.
@@ -423,11 +476,26 @@ def load_export(export_dir: Path) -> dict[str, Any]:
             export_batch_id = str(manifest["export_batch_id"])
         if isinstance(manifest, dict):
             exported_at = manifest.get("frozen_at") or manifest.get("created_at") or 0
+    occupancies = read_jsonl(export_dir / "site_occupancies.jsonl")
+    uncleared = uncleared_drafts(
+        read_jsonl(export_dir / "evidence_drafts.jsonl"),
+        occupancies,
+        read_jsonl(export_dir / "historical_claims.jsonl"),
+    )
+    registry_sites = registry_site_by_task(read_jsonl(export_dir / "place_registry.jsonl"))
+    tagged = []
+    for row in occupancies:
+        tags: dict[str, Any] = {}
+        if str(row.get("parent_evidence_draft_id")) in uncleared:
+            tags["_not_cleared"] = True
+        if registry_sites.get(str(row.get("task_id"))):
+            tags["_registry_site_id"] = registry_sites[str(row.get("task_id"))]
+        tagged.append({**row, **tags} if tags else row)
     return {
         "export_batch_id": export_batch_id,
         "exported_at": exported_at,
         "tasks": {row["task_id"]: row for row in read_jsonl(export_dir / "tasks.jsonl") if row.get("task_id")},
-        "occupancies": read_jsonl(export_dir / "site_occupancies.jsonl"),
+        "occupancies": tagged,
         "derived_locations": read_jsonl(export_dir / "derived_year_locations.jsonl"),
         # optional: an export made before location rulings existed carries no decisions file
         "review_decisions": read_jsonl(export_dir / "review_decisions.jsonl"),
@@ -519,6 +587,10 @@ def features_from_export(
             for _ in rows:
                 count_dropped(dropped, "superseded", country)
             continue
+        cleared_rows = [row for row in rows if not row.get("_not_cleared")]
+        for _ in range(len(rows) - len(cleared_rows)):
+            count_dropped(dropped, "not_cleared", country)
+        rows = cleared_rows
         worship_rows = [row for row in rows if records_worship(row)]
         for _ in range(len(rows) - len(worship_rows)):
             count_dropped(dropped, "not_worship", country)
@@ -531,12 +603,18 @@ def features_from_export(
                 out[country].append(feature)
             elif ruling_applies(row, ruling) and ruling["accepted"] is None:
                 count_dropped(dropped, "uncertain", country)
-        for first, second in zip(rows, rows[1:]):
-            if first.get("end_reason") not in MOVE_END_REASONS:
-                continue
-            line = transition_feature(first, second, task, first.get("_export_batch_id", export["export_batch_id"]), ruling)
-            if line:
-                out[country].append(line)
+        # a move joins consecutive periods of one community: v2 periods are paired within
+        # their community-use link, never across two communities; v1 periods have no link
+        by_link: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for row in rows:
+            by_link[str(row.get("link_id") or "")].append(row)
+        for link_rows in by_link.values():
+            for first, second in zip(link_rows, link_rows[1:]):
+                if first.get("end_reason") not in MOVE_END_REASONS:
+                    continue
+                line = transition_feature(first, second, task, first.get("_export_batch_id", export["export_batch_id"]), ruling)
+                if line:
+                    out[country].append(line)
     return out
 
 
@@ -614,6 +692,8 @@ def build_products(export_dirs: list[Path], regions_root: Path, dry_run: bool = 
             entry["superseded_by_revision_dropped"] = dropped["superseded"][country]
         if dropped.get("not_worship", {}).get(country):
             entry["not_worship_dropped"] = dropped["not_worship"][country]
+        if dropped.get("not_cleared", {}).get(country):
+            entry["not_cleared_dropped"] = dropped["not_cleared"][country]
         # the wiring rule (docs/development/temporal-place-layer.md): a product that gains
         # its first feature must be wired in the region config and the portal together
         if not before.get("features") and after["features"]:

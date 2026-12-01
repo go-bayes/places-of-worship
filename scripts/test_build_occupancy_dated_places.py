@@ -143,6 +143,69 @@ class BuildTests(unittest.TestCase):
         self.assertTrue(builder.records_worship({"contract_version": "occupancy_v1"}))
         self.assertFalse(builder.records_worship({"occurrence": "not_stated"}))
 
+    def test_rows_not_cleared_for_publication_are_not_drawn(self):
+        # a restricted period, a restricted draft, and a restricted claim each keep their draft's
+        # periods off the public map
+        rows = [json.loads(line) for line in (self.export / "site_occupancies.jsonl").read_text(encoding="utf-8").splitlines()]
+        rows = [{**row, "privacy_flag": "restricted"} if row["occupancy_id"] == "o2" else row for row in rows]
+        write_jsonl(self.export / "site_occupancies.jsonl", rows)
+        summary = builder.build_products([self.export], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
+        self.assertEqual(summary["countries"]["NZ"]["transition_features"], 0)
+        # the draft's two accepted periods (o3 is unconfirmed and never drawn)
+        self.assertEqual(summary["countries"]["NZ"]["not_cleared_dropped"], 2)
+        # vu: its one period is confirmed and drawn while its evidence is clear
+        locations = [json.loads(line) for line in (self.export / "derived_year_locations.jsonl").read_text(encoding="utf-8").splitlines()]
+        write_jsonl(self.export / "derived_year_locations.jsonl", [{**row, "review_state": "reviewer_confirmed"} if row["occupancy_id"] == "v1" else row for row in locations])
+        summary = builder.build_products([self.export], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["VU"]["occupancy_features"], 1)
+        # its draft restricted
+        write_jsonl(self.export / "evidence_drafts.jsonl", [{"evidence_draft_id": "ed9", "privacy_flag": "restricted"}])
+        summary = builder.build_products([self.export], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["VU"]["occupancy_features"], 0)
+        # a claim on the vu draft alone
+        write_jsonl(self.export / "evidence_drafts.jsonl", [{"evidence_draft_id": "ed9", "privacy_flag": "clear"}])
+        write_jsonl(self.export / "historical_claims.jsonl", [{"parent_evidence_draft_id": "ed9", "claim_status": "submitted", "privacy_flag": "restricted"}])
+        summary = builder.build_products([self.export], self.regions, dry_run=True)
+        self.assertEqual(summary["countries"]["VU"]["occupancy_features"], 0)
+        self.assertEqual(summary["countries"]["VU"]["not_cleared_dropped"], 1)
+
+    def test_v2_features_carry_the_registry_site_id_so_places_at_one_point_stay_apart(self):
+        write_jsonl(self.export / "tasks.jsonl", [
+            {"task_id": "nz-t1", "country_code": "NZ", "name": "Chapel A", "matched_current_site_id": "n1"},
+            {"task_id": "nz-t2", "country_code": "NZ", "name": "Chapel B", "matched_current_site_id": "n1"},
+        ])
+        period = {**BASE_ROW, "segment_index": 0, "start_mode": "known", "start_date": "1950", "start_basis": "founding_stated", "end_mode": "still_active", "end_basis": "unknown", "still_active_asof": "2020-01-01", "location_relation": "same_as_task_point", "latitude": -41.29, "longitude": 174.78}
+        write_jsonl(self.export / "site_occupancies.jsonl", [
+            {**period, "occupancy_id": "a1"},
+            {**period, "task_id": "nz-t2", "parent_evidence_draft_id": "ed2", "occupancy_id": "b1"},
+        ])
+        write_jsonl(self.export / "derived_year_locations.jsonl", [{"occupancy_id": oid, "review_state": "reviewer_confirmed", "target_year": 2013} for oid in ("a1", "b1")])
+        write_jsonl(self.export / "place_registry.jsonl", [
+            {"site_id": "osm:node/1", "status": "active", "replaced_by": [], "refs": [{"ref": "nz-t1", "ref_kind": "task"}]},
+            {"site_id": "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa", "status": "active", "replaced_by": [], "refs": [{"ref": "nz-t2", "ref_kind": "task"}]},
+        ])
+        builder.build_products([self.export], self.regions)
+        nz = json.loads((self.regions / "nz" / "data" / "dated_places.geojson").read_text(encoding="utf-8"))
+        ids = sorted(f["properties"]["pow_site_id"] for f in nz["features"] if f["properties"].get("kind") == "occupancy")
+        self.assertEqual(ids, ["osm:node/1", "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"])
+
+    def test_a_move_is_drawn_within_one_community_never_across_two(self):
+        v2 = {**BASE_ROW, "contract_version": "occupancy_v2", "occurrence": "took_place", "start_mode": "known", "start_basis": "founding_stated", "end_mode": "known", "end_basis": "closure_stated"}
+        here = {"location_relation": "same_as_task_point", "latitude": -41.29, "longitude": 174.78}
+        there = {"location_relation": "distinct", "latitude": -41.20, "longitude": 174.70, "location_mode": "building_identified", "location_basis": "map_placement"}
+        # community a moves within its site; community b's period sits between a's two
+        write_jsonl(self.export / "site_occupancies.jsonl", [
+            {**v2, **here, "occupancy_id": "a1", "link_id": "link:aaaaaaaaaaaaaaaa", "segment_index": 0, "start_date": "1900", "end_date": "1950", "end_reason": "moved_within_site"},
+            {**v2, **there, "occupancy_id": "b1", "link_id": "link:bbbbbbbbbbbbbbbb", "segment_index": 1, "start_date": "1951", "end_date": "1960"},
+            {**v2, **here, "occupancy_id": "a2", "link_id": "link:aaaaaaaaaaaaaaaa", "segment_index": 2, "start_date": "1951", "end_date": "1990", "latitude": -41.291},
+        ])
+        write_jsonl(self.export / "derived_year_locations.jsonl", [{"occupancy_id": oid, "review_state": "reviewer_confirmed", "target_year": 1950} for oid in ("a1", "b1", "a2")])
+        builder.build_products([self.export], self.regions)
+        nz = json.loads((self.regions / "nz" / "data" / "dated_places.geojson").read_text(encoding="utf-8"))
+        lines = [f["properties"] for f in nz["features"] if f["properties"].get("kind") == "transition"]
+        self.assertEqual([(p["from_occupancy_id"], p["to_occupancy_id"]) for p in lines], [("a1", "a2")])
+
     def test_occupancy_feature_properties(self):
         builder.build_products([self.export], self.regions)
         nz = json.loads((self.regions / "nz" / "data" / "dated_places.geojson").read_text(encoding="utf-8"))
