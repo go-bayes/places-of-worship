@@ -55,7 +55,7 @@ import {
   type OccupancySegment,
   type OccupancySegmentInput,
 } from "./lib/occupancies";
-import { currentDefinitionStamp } from "./lib/definitionRules";
+import { currentDefinitionStamp, DECISION_DEFAULTS } from "./lib/definitionRules";
 import type { ActiveBridge } from "./lib/portalContracts";
 import { intakeRateLimiter } from "./lib/rateLimits";
 import { assertRapidSubmissionId } from "./lib/rapidEntry";
@@ -1017,6 +1017,18 @@ export async function recordOccupancySet(
   return { occupancyIds, derived };
 }
 
+// decision d14: from the date in DECISION_DEFAULTS.refuse_v1_writes_from
+// (none yet) an ra's new periods must be occupancy_v2. the bulk import and
+// the seeds keep writing v1 until that cut-over is ruled
+export function assertV1WritesAccepted(segments: readonly OccupancySegmentInput[], now: number): void {
+  const from = DECISION_DEFAULTS.refuse_v1_writes_from;
+  if (from === null) return;
+  const today = new Date(now).toISOString().slice(0, 10);
+  if (today >= from && segments.some((s) => s.contract_version !== OCCUPANCY_CONTRACT_V2)) {
+    throw new Error("This portal version records periods in the old format, which is no longer accepted. Reload the portal and enter the periods again.");
+  }
+}
+
 // the set's community-use links become rows keyed by (parent, link_id).
 // a resubmission updates a link's attributes and keeps its community_id; a
 // link the new set no longer names stays on record
@@ -1187,6 +1199,7 @@ export async function submitOccupanciesHandler(ctx: MutationCtx, args: typeof su
     const referenceDate = occupancyReferenceDate(parent.source_date_or_capture_date, now);
     const point = taskPoint(task);
     assertOccupancySet(args.segments, referenceDate, point, dateFloorYear(task.country_code), args.links);
+    assertV1WritesAccepted(args.segments, now);
 
     await intakeRateLimiter.limit(ctx, "occupancyPerUser", { key: user._id, throws: true });
     await intakeRateLimiter.limit(ctx, "occupancyGlobal", { throws: true });
