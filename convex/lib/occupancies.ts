@@ -1375,6 +1375,21 @@ export function namedLinkIds(links: DeriveOptions["links"]): Set<string> {
     .map((l) => l.link_id));
 }
 
+// what the function chain's check needs to know of the periods beside it:
+// their contract, and how many named community links they use. a second
+// named community on v2 is a link, not a shared-use change
+export function functionChainContextFor(
+  segments: readonly Pick<OccupancySegmentInput, "contract_version" | "link_id">[],
+  links: DeriveOptions["links"],
+): { occupancyContract: "occupancy_v1" | "occupancy_v2"; namedLinkCount: number } {
+  const v2 = segments.some((s) => s.contract_version === OCCUPANCY_CONTRACT_V2);
+  const linkIds = new Set(segments.map((s) => s.link_id).filter((id): id is string => id !== undefined));
+  return {
+    occupancyContract: v2 ? OCCUPANCY_CONTRACT_V2 : "occupancy_v1",
+    namedLinkCount: [...namedLinkIds(links)].filter((id) => linkIds.has(id)).length,
+  };
+}
+
 // derivation v4 for every target year. a year with no segment at all is
 // left out (it stays not_assessed)
 export function derivePresence(

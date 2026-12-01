@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { evidenceDraftInput, functionChainInput, occupancySegmentInput, taskBatchInput, taskInput } from "./model";
+import { evidenceDraftInput, functionChainInput, occupancyLinkInput, occupancySegmentInput, taskBatchInput, taskInput } from "./model";
 import { assertOwnsOrCanReview, canReview, chooseActorRole, requireUser } from "./lib/auth";
 import {
   MEDIUM_TEXT_MAX,
@@ -19,7 +19,7 @@ import { assertNotRapidContract, isRapidCurrentDraft } from "./lib/rapidEntry";
 import { evidenceIntakeRefusal, isDecidedTaskStatus } from "./lib/intakeGate";
 import { dateFloorYear, targetYearsOrEmpty } from "./lib/countryYears";
 import { assignedTaskPeriodProblem } from "./lib/assignedTaskPeriods";
-import { assertOccupancySet, occupancyReferenceDate } from "./lib/occupancies";
+import { assertOccupancySet, functionChainContextFor, occupancyReferenceDate } from "./lib/occupancies";
 import { assertChainAgreesWithPeriods, assertFunctionChain } from "./lib/functionChain";
 import { intakeRateLimiter } from "./lib/rateLimits";
 import { assertRapidSubmissionId } from "./lib/rapidEntry";
@@ -1049,6 +1049,8 @@ export const submitEvidenceDraftWithOccupanciesArgs = v.object({
     segments: v.array(occupancySegmentInput),
     // pr-f: the function chain recorded under the period cards
     chain: v.optional(functionChainInput),
+    // definition 0.1.7: the community-use links of occupancy_v2 periods
+    links: v.optional(v.array(occupancyLinkInput)),
     clientContext: v.optional(guidedSubmissionClientContext),
   });
 
@@ -1129,7 +1131,7 @@ export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx
     const now = Date.now();
     const referenceDate = occupancyReferenceDate(draft.source_date_or_capture_date, now);
     if (args.segments.length > 0) {
-      assertOccupancySet(args.segments, referenceDate, taskPoint(task), dateFloorYear(task.country_code));
+      assertOccupancySet(args.segments, referenceDate, taskPoint(task), dateFloorYear(task.country_code), args.links);
       await intakeRateLimiter.limit(ctx, "occupancyPerUser", { key: user._id, throws: true });
       await intakeRateLimiter.limit(ctx, "occupancyGlobal", { throws: true });
     }
@@ -1139,7 +1141,7 @@ export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx
       if (args.segments.length === 0) {
         throw new Error("The function chain rests on the periods' source; record at least one period with it.");
       }
-      assertFunctionChain(args.chain, referenceDate, dateFloorYear(task.country_code));
+      assertFunctionChain(args.chain, referenceDate, dateFloorYear(task.country_code), functionChainContextFor(args.segments, args.links));
       assertChainAgreesWithPeriods(args.chain, args.segments);
     }
     const actorRole = chooseActorRole(user, ["ra", "reviewer", "curator", "admin"]);
@@ -1153,6 +1155,7 @@ export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx
       submissionKey,
       submissionToken: args.clientSubmissionId,
       segments: args.segments,
+      links: args.links,
       now,
       clientContext: args.clientContext,
       eventTaskStatus: "needs_review",
@@ -1169,6 +1172,7 @@ export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx
         submissionToken: args.clientSubmissionId,
         chain: args.chain,
         segments: args.segments,
+        links: args.links,
         referenceDate,
         now,
       });

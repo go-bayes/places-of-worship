@@ -39,6 +39,7 @@ import {
   derivePresence,
   endPrecision,
   namedLinkIds,
+  functionChainContextFor,
   OCCUPANCY_CONTRACT_V2,
   OCCUPANCY_DERIVATION_VERSION,
   occupancyInputsHash,
@@ -733,13 +734,7 @@ export async function recordFunctionChain(
   const { task, parent, user, actorRole, chain, now } = args;
   // plan section 4.7: on v2 the communities are links, so a second named
   // community is a link, not a shared-use change
-  const v2 = args.segments.some((s) => s.contract_version === OCCUPANCY_CONTRACT_V2);
-  const linkIds = new Set(args.segments.map((s) => s.link_id).filter((id): id is string => id !== undefined));
-  const namedLinkCount = [...namedLinkIds(args.links)].filter((id) => linkIds.has(id)).length;
-  assertFunctionChain(chain, args.referenceDate, dateFloorYear(task.country_code), {
-    occupancyContract: v2 ? "occupancy_v2" : "occupancy_v1",
-    namedLinkCount,
-  });
+  assertFunctionChain(chain, args.referenceDate, dateFloorYear(task.country_code), functionChainContextFor(args.segments, args.links));
   if (args.segments.length === 0) {
     throw new Error("The function chain rests on the periods' source; record at least one period with it.");
   }
@@ -1092,6 +1087,27 @@ export const listTaskOccupancies = query({
     if (canReview(user.roles)) return rows;
     assertOwnsOrCanReview(user._id, user.roles, task.assigned_to);
     return rows.filter((row) => row.created_by === user._id);
+  },
+});
+
+// the community-use links of one evidence record's periods, so the form can
+// restore each link's attributes onto its first card. an investigator reads
+// only the links of evidence they submitted
+const MAX_OCCUPANCY_LINKS_READ = 100;
+export const listOccupancyLinks = query({
+  args: { parentDraftId: v.string() },
+  returns: v.array(occupancyLinkDoc),
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
+    assertMaxString("parent evidence draft id", args.parentDraftId, MEDIUM_TEXT_MAX);
+    const parent = await getParentEvidenceOrThrow(ctx, args.parentDraftId);
+    if (parent.created_by !== user._id && !canReview(user.roles)) {
+      throw new Error("Only the investigator who submitted this evidence, or a reviewer, can read its community links.");
+    }
+    return await ctx.db
+      .query("occupancy_links")
+      .withIndex("by_parent", (q) => q.eq("parent_draft_id", args.parentDraftId))
+      .take(MAX_OCCUPANCY_LINKS_READ);
   },
 });
 

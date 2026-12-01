@@ -1833,3 +1833,46 @@ test("malformed fresh context, source descriptors and periods precede candidate 
     assert.deepEqual(w.ctx.charges, charges);
   }
 });
+
+// definition 0.1.7: the guided receipt route carries the community-use
+// links of occupancy_v2 periods to the set check and the stored links
+const linkA = "link:aaaaaaaaaaaaaaaa";
+const linkB = "link:bbbbbbbbbbbbbbbb";
+const v2Segment = (index, linkId, start) => segment(index, {
+  contract_version: "occupancy_v2",
+  link_id: linkId,
+  start_date: start,
+  card_kind: "period",
+  occurrence: "took_place",
+  established_basis: ["named_as_functioning"],
+  coverage: "throughout",
+  confidence: "moderate",
+});
+const twoCommunities = () => [v2Segment(0, linkA, "2000"), v2Segment(1, linkB, "2005")];
+const twoLinks = [
+  { link_id: linkA, community_label: "First congregation" },
+  { link_id: linkB, community_label: "Second congregation", grouping_basis: "same_room" },
+];
+
+test("the guided receipt route checks and stores the links of v2 periods", async () => {
+  const refused = await scene();
+  await assert.rejects(
+    invoke(refused, api.submitEvidenceDraftWithOccupanciesV1, guided(70, { segments: twoCommunities() })),
+    /further community belongs to this place/,
+  );
+  const w = await scene();
+  await invoke(w, api.submitEvidenceDraftWithOccupanciesV1, guided(71, { segments: twoCommunities(), links: twoLinks }));
+  assert.deepEqual(w.rows.occupancy_links.map((row) => row.link_id).sort(), [linkA, linkB]);
+  assert.equal(w.rows.site_occupancies.filter((row) => row.contract_version === "occupancy_v2").length, 2);
+});
+
+test("the portal's guided route checks and stores the links of v2 periods", async () => {
+  const refused = await scene();
+  await assert.rejects(
+    invoke(refused, oldEvidence.submitEvidenceDraftWithOccupancies, { evidenceDraftId: "task_1:draft_a", clientSubmissionId: submissionId(72), segments: twoCommunities() }),
+    /further community belongs to this place/,
+  );
+  const w = await scene();
+  await invoke(w, oldEvidence.submitEvidenceDraftWithOccupancies, { evidenceDraftId: "task_1:draft_a", clientSubmissionId: submissionId(73), segments: twoCommunities(), links: twoLinks });
+  assert.deepEqual(w.rows.occupancy_links.map((row) => row.link_id).sort(), [linkA, linkB]);
+});
