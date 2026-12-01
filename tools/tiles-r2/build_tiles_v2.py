@@ -1148,6 +1148,50 @@ def _cmd_text(c):
     return "; ".join(c) if isinstance(c, list) else c
 
 
+def _cache_uri(path):
+    """A build output's location for the public record: its file name in the build cache.
+    Never the host name or the absolute path of the machine that built it."""
+    return f"build-cache:{Path(str(path)).name}"
+
+
+def _uri_name(uri):
+    """The file name a durable_files uri points at, for build-cache:, r2:// and older forms alike,
+    so the manifest identity does not depend on how a location is written."""
+    return uri.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+
+
+# an absolute local path not inside a URL: the home, temporary and volume roots, ~/ and drive letters
+_LOCAL_PATH = re.compile(r"(?:(?<![\w.\-/>])/(?:Users|home|private|var|tmp|Volumes|mnt|root|opt|srv)/|(?<![\w.])~/|(?<![\w])[A-Za-z]:\\)"
+                         r"[^\s\"'<>;,()]*")
+
+
+def _public_paths(value, roots=()):
+    """Return value (a string, or lists and dicts of them) with each local root replaced by its placeholder
+    and any other absolute local path reduced to <local>/<file name>, so public records never carry a
+    machine's directory layout."""
+    forms = sorted({(form.rstrip("/"), placeholder)
+                    for root, placeholder in roots if root
+                    for form in (str(Path(str(root))), str(Path(str(root)).expanduser().resolve()))},
+                   key=lambda f: -len(f[0]))
+
+    def clean(s):
+        for form, placeholder in forms:
+            if form and form != "/":
+                s = s.replace(form, placeholder)
+        return _LOCAL_PATH.sub(lambda m: "<local>/" + re.split(r"[/\\]", m.group(0).rstrip("/\\"))[-1], s)
+
+    def walk(v):
+        if isinstance(v, str):
+            return clean(v)
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        if isinstance(v, dict):
+            return {(clean(k) if isinstance(k, str) else k): walk(x) for k, x in v.items()}
+        return v
+
+    return walk(value)
+
+
 def _public_metadata(meta):
     """The source's mbtiles metadata without attribute-value samples.
 
@@ -1236,7 +1280,7 @@ def cmd_manifest(a):
                 if is_ov else
                 f"RA dots for one country, z3-7, every point kept; command: {_cmd_text(info['commands'][p.name])}")
         files.append({
-            "uri": f"green:{p.resolve()}", "storage_provider": "other",
+            "uri": _cache_uri(p), "storage_provider": "other",
             "format": "pmtiles", "bytes": p.stat().st_size, "sha256": _sha256(p),
             "feature_count": feats if feats is not None else stats["total"] if is_ov else None,
             "privacy": "public", "licence_status": "needs_review",
@@ -1256,7 +1300,7 @@ def cmd_manifest(a):
     # identity: the output digests and the build parameters, so a different overview, a different routing
     # mode or different flags cannot share a version
     ident = hashlib.sha256(json.dumps(
-        {"files": sorted((f["uri"].rsplit("/", 1)[-1], f["sha256"]) for f in files),
+        {"files": sorted((_uri_name(f["uri"]), f["sha256"]) for f in files),
          "params": {k: v for k, v in params.items() if k != "overview_uniform_calibration"}},
         sort_keys=True).encode()).hexdigest()
     version_id = f"tiles-v2-{SNAPSHOT}:{ident[:16]}"
@@ -1284,7 +1328,7 @@ def cmd_manifest(a):
         "source": {
             "provider": "places.mbtiles, the live places tileset built 2026-07-22 (all_places.ndjson, no longer retained)",
             "licence": None,
-            "local_cache_hint": f"green:{ex['source']['path']}",
+            "local_cache_hint": _cache_uri(ex["source"]["path"]),
             "citation": (f"sha256 {ex['source']['sha256']}, {ex['source']['bytes']} bytes; "
                          f"mbtiles metadata (attribute-value samples omitted): "
                          f"{json.dumps(_public_metadata(ex['source']['metadata']), ensure_ascii=False)}; "
@@ -1314,6 +1358,8 @@ def cmd_manifest(a):
         },
         "downstream_status": "staged",
     }
+    roots = [(work, "<work>"), (Path(str(ex["source"]["path"])).parent, "<source-dir>")]
+    manifest, rep = _public_paths(manifest, roots), _public_paths(rep, roots)
     schema_path = Path(a.schema) if a.schema else Path(__file__).resolve().parents[2] / "schemas/data-manifest.schema.json"
     schema = json.loads(schema_path.read_text())
     jsonschema.validate(manifest, schema)
@@ -1323,7 +1369,7 @@ def cmd_manifest(a):
     (dest / f"tiles-v2-{tag}.manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     (dest / f"validation-report-tiles-v2-{tag}.json").write_text(json.dumps(rep, indent=2, ensure_ascii=False) + "\n")
     (dest / f"input-stats-tiles-v2-{tag}.json").write_text(
-        json.dumps({**stats, "extract": _public_extract(ex)}, indent=2, ensure_ascii=False) + "\n")
+        json.dumps(_public_paths({**stats, "extract": _public_extract(ex)}, roots), indent=2, ensure_ascii=False) + "\n")
     print(f"manifest: wrote {dest} (version {version_id})", flush=True)
 
 
@@ -1334,7 +1380,7 @@ def cmd_record_uploads(a):
     path = Path(a.manifest)
     manifest = json.loads(path.read_text())
     uploads = json.loads(Path(a.uploads).read_text())
-    by_name = {f["uri"].rsplit("/", 1)[-1]: f for f in manifest["durable_files"] if f["uri"].startswith("green:")}
+    by_name = {_uri_name(f["uri"]): f for f in manifest["durable_files"] if f["uri"].startswith("build-cache:")}
     added = []
     for u in uploads:
         src = by_name[u["key"]]

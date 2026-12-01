@@ -2,23 +2,27 @@
 """Scrub build-machine identities and private paths from the public tile records.
 
 The 2026-10-07 manifests, validation reports, changelog entries and build scripts
-recorded the build machine's name and the absolute paths of its work directories
-(`green:/Users/...`, `~/tiles-build-...`). The public information boundary keeps
-machine identities and storage layouts out of the public repository, so this script
-rewrites them to neutral placeholders:
+recorded the build machine's name and the absolute paths of its work directories.
+The public information boundary keeps machine identities and storage layouts out of
+the public repository, so this script rewrites them to neutral placeholders:
 
-  green:<path>/<name>.pmtiles        -> build-cache:<name>.pmtiles
-  <private work directory>/...       -> <work>/...
-  <private archive directory>/...    -> <archive>/...
-  "on green" / "from green"          -> "on the build machine" / "from the build machine"
+  <host>:<absolute path>/<name>.pmtiles  -> build-cache:<name>.pmtiles
+  <private work directory>/...           -> <work>/...
+  <private archive directory>/...        -> <archive>/...
+
+The build scripts no longer write either form (build_tiles_v2._cache_uri and
+_public_paths), so this script is a repair for records made before that change.
+Host names are not listed here, because the list would itself disclose them: the
+leak check adds the patterns in the PUBLIC_BOUNDARY_PATTERNS environment variable
+(one regular expression per line), which the project keeps out of the repository.
 
 Digests, counts and manifest ids are untouched: a manifest id hashes the archive
 digests and the build parameters, not the file locations. Run from the repository
-root; `--check` only reports what remains. The private handover keeps the real
-locations.
+root; `--check` only reports what remains.
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -33,21 +37,56 @@ TARGETS = [
     "tools/tiles-r2/run_places_v2.sh",
     *sorted(str(p.relative_to(REPO)) for p in (REPO / "tools/tiles-r2/manifests").glob("*")),
 ]
+HOME = r"(?:/Users/[^/\s\"']+|/home/[^/\s\"']+|~)"
 # order matters: the specific archive and work-directory shapes first, the bare prefixes last
 RULES = [
-    (re.compile(r"green:(?:/Users/[^/\s\"']+|~)/[A-Za-z0-9._/-]*/([A-Za-z0-9._-]+\.(?:pmtiles|mbtiles|ndjson|json))"), r"build-cache:\1"),
-    (re.compile(r"(?:/Users/[^/\s\"']+|~)/tiles-archive-2026-07/tiles-migration/"), "<archive>/"),
-    (re.compile(r"(?:/Users/[^/\s\"']+|~)/tiles-build-2026-10-07/work-fallback/"), "<work-fallback>/"),
-    (re.compile(r"(?:/Users/[^/\s\"']+|~)/tiles-build-2026-10-07/places-v2/?"), "<work-places>/"),
-    (re.compile(r"(?:/Users/[^/\s\"']+|~)/tiles-build-2026-10-07/v3/work/?"), "<work>/"),
-    (re.compile(r"(?:/Users/[^/\s\"']+|~)/tiles-build-2026-10-07/work/?"), "<work>/"),
-    (re.compile(r"(?:/Users/[^/\s\"']+|~)/tiles-build-2026-10-07/?"), "<work>/"),
-    (re.compile(r"\bon green\b"), "on the build machine"),
-    (re.compile(r"\bfrom green\b"), "from the build machine"),
-    (re.compile(r"\(green\)"), "(the build machine)"),
+    (re.compile(r"\b[A-Za-z0-9][A-Za-z0-9-]*:" + HOME + r"/[A-Za-z0-9._/-]*/([A-Za-z0-9._-]+\.(?:pmtiles|mbtiles|ndjson|json))"),
+     r"build-cache:\1"),
+    (re.compile(HOME + r"/tiles-archive-[0-9-]+/tiles-migration/"), "<archive>/"),
+    (re.compile(HOME + r"/tiles-build-[0-9-]+/work-fallback/"), "<work-fallback>/"),
+    (re.compile(HOME + r"/tiles-build-[0-9-]+/places-v2/?"), "<work-places>/"),
+    (re.compile(HOME + r"/tiles-build-[0-9-]+/v3/work/?"), "<work>/"),
+    (re.compile(HOME + r"/tiles-build-[0-9-]+/work/?"), "<work>/"),
+    (re.compile(HOME + r"/tiles-build-[0-9-]+/?"), "<work>/"),
     (re.compile(r"<work>//"), "<work>/"),
 ]
-LEAK = re.compile(r"/Users/[A-Za-z]|green:/|green:~|~/tiles-|\bon green\b|\bfrom green\b")
+
+
+def boundary_patterns(env=None):
+    """The private patterns from PUBLIC_BOUNDARY_PATTERNS: one regular expression per line; blank lines and
+    lines starting with # are skipped; a leading (?i) makes a pattern case-insensitive."""
+    raw = (os.environ if env is None else env).get("PUBLIC_BOUNDARY_PATTERNS", "")
+    out = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        flags = 0
+        if line.startswith("(?i)"):
+            line, flags = line[4:], re.I
+        out.append(re.compile(line, flags))
+    return out
+
+
+_GENERIC = re.compile(r"/Users/[A-Za-z]|\b[A-Za-z0-9][A-Za-z0-9-]*:(?:/Users/|/home/|~/)"
+                      r"|~/tiles-|\$\{HOME\}/tiles-")
+
+
+class _Leak:
+    """The generic private-path pattern plus the private patterns from the environment, read once."""
+
+    def __init__(self):
+        self.patterns = [_GENERIC, *boundary_patterns()]
+
+    def search(self, text):
+        for pattern in self.patterns:
+            m = pattern.search(text)
+            if m:
+                return m
+        return None
+
+
+LEAK = _Leak()
 
 
 def scrub(text):
@@ -70,9 +109,9 @@ def main():
             print(f"scrubbed {rel}")
         for i, line in enumerate(after.splitlines(), 1):
             if LEAK.search(line):
-                leaks.append(f"{rel}:{i}: {line.strip()[:120]}")
+                leaks.append(f"{rel}:{i}")
     if leaks:
-        print("remaining private strings:", file=sys.stderr)
+        print("remaining private strings (lines only; edit them by hand):", file=sys.stderr)
         for leak in leaks:
             print(" ", leak, file=sys.stderr)
         sys.exit(1)

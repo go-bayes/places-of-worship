@@ -1,9 +1,20 @@
 """the public tile records carry no build-machine identity or private path:
 manifests, validation reports, the README, the build scripts and the
-changelog name locations by placeholder (build-cache, <work>, <archive>)"""
-import re
+changelog name locations by placeholder (build-cache, <work>, <archive>),
+and the build scripts write them that way in the first place.
+
+Host names are not written here: set PUBLIC_BOUNDARY_PATTERNS (one regular
+expression per line, kept outside the repository) to check for them too."""
+import json
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_tiles_v2 as tiles  # noqa: E402
+from scrub_build_records import LEAK  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 RECORDS = [
@@ -15,7 +26,6 @@ RECORDS = [
 ]
 # the scrub script and this test name the patterns they look for
 EXEMPT = {REPO / "tools/tiles-r2/scrub_build_records.py", Path(__file__).resolve()}
-PRIVATE = re.compile(r"/Users/[A-Za-z]|green:/|green:~|~/tiles-|\$\{HOME\}/tiles-|suit green|\bon green\b|\bfrom green\b")
 
 
 class PublicRecordsTest(unittest.TestCase):
@@ -25,17 +35,87 @@ class PublicRecordsTest(unittest.TestCase):
             if path in EXEMPT or not path.is_file():
                 continue
             for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-                if PRIVATE.search(line):
+                if LEAK.search(line):
                     leaks.append(f"{path.relative_to(REPO)}:{i}")
         self.assertEqual(leaks, [], "run tools/tiles-r2/scrub_build_records.py")
 
     def test_manifest_uris_are_placeholders_or_r2(self):
-        import json
         for path in sorted((REPO / "tools/tiles-r2/manifests").glob("*.manifest.json")):
             doc = json.loads(path.read_text(encoding="utf-8"))
             for f in doc.get("durable_files", []):
                 uri = f.get("uri", "")
                 self.assertTrue(uri.startswith(("build-cache:", "r2://pow-tiles/")), f"{path.name}: {uri}")
+
+
+class BuildWritesPlaceholdersTest(unittest.TestCase):
+    """the build scripts never write a host name or an absolute local path into a record"""
+
+    def test_cache_uri_is_the_file_name_only(self):
+        self.assertEqual(tiles._cache_uri(Path("/Users/someone/build/out/a.pmtiles")), "build-cache:a.pmtiles")
+        self.assertEqual(tiles._cache_uri("/home/operator/b.mbtiles"), "build-cache:b.mbtiles")
+
+    def test_uri_name_keeps_the_manifest_identity(self):
+        # the identity hashes the file name, so the placeholder form gives the same id as the older forms
+        for uri in ("build-cache:a.pmtiles", "r2://pow-tiles/a.pmtiles", "buildhost:/Users/someone/w/out/a.pmtiles"):
+            self.assertEqual(tiles._uri_name(uri), "a.pmtiles")
+
+    def test_public_paths_replaces_roots_and_reduces_other_paths(self):
+        work = "/Users/someone/tiles-build/work"
+        out = tiles._public_paths(
+            {"cmd": [f"tippecanoe -o {work}/tmp/a.mbtiles /home/operator/in.ndjson ~/cache/b.json"],
+             "url": "https://example.org/home/page/", "n": 3},
+            [(work, "<work>")])
+        self.assertEqual(out["cmd"], ["tippecanoe -o <work>/tmp/a.mbtiles <local>/in.ndjson <local>/b.json"])
+        self.assertEqual(out["url"], "https://example.org/home/page/")
+        self.assertEqual(out["n"], 3)
+
+    def test_tiles_v2_manifest_carries_no_host_or_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp) / "work"
+            (work / "out").mkdir(parents=True)
+            src = Path(tmp) / "source" / "places.mbtiles"
+            src.parent.mkdir()
+            src.write_bytes(b"source")
+            ov = work / "out" / f"places-overview-v2-{tiles.SNAPSHOT}.pmtiles"
+            ra = work / "out" / f"ra-dots-nz-{tiles.SNAPSHOT}.pmtiles"
+            ov.write_bytes(b"overview")
+            ra.write_bytes(b"ra dots")
+            (work / "input-stats.json").write_text(json.dumps({
+                "total": 2, "country_routing": "country_code", "name_en_features": 0,
+                "name_en_note": "none", "no_valid_country_code_count": 0}))
+            (work / "extract-report.json").write_text(json.dumps({
+                "zoom": 14, "source": {"path": str(src), "sha256": "0" * 64, "bytes": 6, "metadata": {"name": "places"}},
+                "features_in_tile_proper": 2, "edge_points_added": 0, "unique": 2, "features_without_osm_key": 0,
+                "osm_keys_occurring_more_than_once": 0}))
+            (work / "build-info.json").write_text(json.dumps({
+                "tippecanoe": "tippecanoe v2.79.0",
+                "commands": {ov.name: [f"tile-join -o {ov} {work}/overview-parts/z0.pmtiles"],
+                             ra.name: f"tippecanoe -o {ra} --temporary-directory {work}/tmp/nz {work}/country-ndjson/nz.ndjson"}}))
+            (work / "validation-report.json").write_text(json.dumps({
+                "status": "passed", "ra_dots": [{"file": ra.name, "expected": 1}],
+                "ra_dots_summary": {"points_expected": 1}, "warnings": [f"checked {work}/out"], "criteria_not_met": []}))
+            dest = Path(tmp) / "manifests"
+            tiles.cmd_manifest(SimpleNamespace(
+                work=str(work), audit_zoom=None, supersedes=None, created_by="test", git_commit=None,
+                schema=None, manifest_dir=str(dest)))
+            written = sorted(dest.iterdir())
+            self.assertEqual(len(written), 3)
+            for path in written:
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn(tmp, text, path.name)
+                self.assertNotIn(str(Path(tmp).resolve()), text, path.name)
+                for i, line in enumerate(text.splitlines(), 1):
+                    self.assertIsNone(LEAK.search(line), f"{path.name}:{i}")
+            manifest = json.loads(next(p for p in written if p.name.endswith(".manifest.json")).read_text())
+            self.assertEqual(sorted(f["uri"] for f in manifest["durable_files"]),
+                             [f"build-cache:{ov.name}", f"build-cache:{ra.name}"])
+            self.assertEqual(manifest["source"]["local_cache_hint"], "build-cache:places.mbtiles")
+
+    def test_build_scripts_do_not_read_host_or_home(self):
+        for name in ("build_tiles_v2.py", "build_places_v2.py", "build_tiles_grid.py"):
+            text = (REPO / "tools/tiles-r2" / name).read_text(encoding="utf-8")
+            for needle in ("gethostname", "getpass", "Path.home", "platform.node", ".resolve()}"):
+                self.assertNotIn(needle, text, f"{name} uses {needle}")
 
 
 if __name__ == "__main__":
