@@ -46,7 +46,7 @@ Each historical claim enters human review as provisional evidence. It does not c
 
 ## What is the unit of analysis?
 
-The scientific object is the worship-function state at a mappable site at a specified time. The `site_id` identifies the physical place; buildings, organisations, congregations, source records, and observations are distinct objects linked to it.
+The scientific object is the worship-function state of a place of worship at a specified time. Three things are kept apart. The `site_id` identifies the place of worship, not the ground; the name is historical. The physical site is the place's location, a spatial attribute with its own precision and history. The place's dated states, such as in use, inactive, or a site ruined or repurposed, are attributes recorded over time. One site can therefore hold successive places of worship with different identifiers, as when worship resumes there under a community that neither continues nor succeeds to the earlier use. Buildings, organisations, congregations, source records, and observations are distinct objects linked to the place of worship.
 
 ## What counts as a place of worship?
 
@@ -56,7 +56,7 @@ Candidate collection is broader than accepted classification. An OSM tag, direct
 
 ## How should shared rooms and worship complexes be counted?
 
-The proposed direction treats a shared multi-faith prayer room as a PoW and distinct hospital chapels as distinct PoWs. A coherent worship complex can include several buildings, rooms, or altars. The boundary of a coherent complex needs further operational examples. See the [public discussion of counting places and coherent worship complexes](docs/development/pow-counting-and-complexes-discussion-2026-09-22.md) for the examples, persistent identifiers through inactivity, and open questions. Version 0.1.6 of the operational definition (2026-09-22) adopted the discussion's rule for shared rooms and replacement venues; the boundary of a coherent complex and the implemented counting rules remain follow-up work. Version 0.1.7 withdraws the term *coherent worship complex*: worship spaces form one place of worship when one body organises the worship in all of them within one precinct, and the definition's worked examples apply that rule.
+Separate worship spaces are separate places of worship only when separate bodies organise their worship. A hospital's Catholic chapel and its Muslim prayer room are two places when, for example, the parish organises the chapel's worship and a Muslim association the prayer room's; one chaplaincy organising worship in both rooms makes them one place. Where a source locates both rooms only to the hospital, the two places may share one mapped point. A room shared by several communities, at the same hours or at different ones, is one place with several community attributes. More generally, worship spaces form one place of worship when one body organises the worship in all of them within one precinct; version 0.1.7 of the [operational definition](docs/operational-definition.md#worked-examples) states that rule and withdraws the term *coherent worship complex*. The [public discussion of counting places and coherent worship complexes](docs/development/pow-counting-and-complexes-discussion-2026-09-22.md) records the earlier examples and open questions as they stood on 2026-09-22.
 
 ## Can a vehicle be a place of worship?
 
