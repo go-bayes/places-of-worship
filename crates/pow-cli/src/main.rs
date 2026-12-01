@@ -1812,13 +1812,11 @@ fn propose_record_events(
             warnings,
         )?])
     } else if row.contains_key("evidence_row_id") {
-        Ok(vec![propose_wide_evidence_event(
-            batch,
-            record.record_index,
-            row,
-            recorded_at,
-            warnings,
-        )?])
+        Ok(
+            propose_wide_evidence_event(batch, record.record_index, row, recorded_at, warnings)?
+                .into_iter()
+                .collect(),
+        )
     } else {
         bail!(
             "unsupported staged CSV template; pow propose v1 supports site_observations.csv and site_evidence_wide.csv"
@@ -1845,6 +1843,7 @@ fn propose_site_observation_event(
         worship_use_status,
         confidence,
         optional_field(row, "evidence_summary"),
+        "source_observation",
     )];
 
     build_worship_observation_event(
@@ -1861,22 +1860,52 @@ fn propose_site_observation_event(
     )
 }
 
+// the target years a wide row carries, read from its
+// target_year_<yyyy>_status columns (each country has its own waves), in
+// ascending order
+fn wide_row_target_years(row: &serde_json::Map<String, Value>) -> Vec<String> {
+    let mut years: Vec<String> = row
+        .keys()
+        .filter_map(|key| {
+            key.strip_prefix("target_year_")
+                .and_then(|rest| rest.strip_suffix("_status"))
+                .filter(|year| year.len() == 4 && year.chars().all(|ch| ch.is_ascii_digit()))
+                .map(str::to_owned)
+        })
+        .collect();
+    years.sort();
+    years.dedup();
+    years
+}
+
+// statuses that assert nothing about worship in a year: no event is
+// proposed for them (definition 0.1.7: unknown is not evidence either way)
+fn is_unasserted_status(status: &str) -> bool {
+    status.is_empty() || status == "not_assessed" || status == "unknown"
+}
+
 fn propose_wide_evidence_event(
     batch: &StagedBatch,
     record_index: usize,
     row: &serde_json::Map<String, Value>,
     recorded_at: &str,
     warnings: &mut Vec<Diagnostic>,
-) -> Result<Value> {
+) -> Result<Option<Value>> {
     let mut target_year_affects = Vec::new();
-    for year in ["2013", "2018", "2023"] {
+    for year in wide_row_target_years(row) {
         let status_field = format!("target_year_{year}_status");
         let status = optional_field(row, &status_field).unwrap_or_default();
-        if status.is_empty() || status == "not_assessed" {
+        if is_unasserted_status(status) {
             continue;
         }
         let probability_field = format!("target_year_{year}_probability");
         let evidence_field = format!("target_year_{year}_evidence");
+        // the portal's basis passes through, so a bridged year is never
+        // relabelled as an observation
+        let basis_field = format!("target_year_{year}_basis");
+        let basis = optional_field(row, &basis_field)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("source_observation");
         let target_date = format!("{year}-09-01");
         target_year_affects.push(target_year_affect(
             &target_date,
@@ -1884,10 +1913,19 @@ fn propose_wide_evidence_event(
             optional_field(row, "worship_use_status"),
             optional_probability(row, &probability_field)?,
             optional_field(row, &evidence_field),
+            basis,
         ));
     }
     if target_year_affects.is_empty() {
-        bail!("target_year_affects would be empty; enter at least one assessed target-year status");
+        // an accepted place with no assessed year (x11) stays in the staged
+        // rows; it simply has no observation to propose
+        warnings.push(Diagnostic {
+            record: Some(record_index),
+            field: None,
+            path: None,
+            message: "no target year carries an assessed status (every year is not_assessed or unknown); no worship observation is proposed for this row".to_owned(),
+        });
+        return Ok(None);
     }
 
     build_worship_observation_event(
@@ -1903,6 +1941,7 @@ fn propose_wide_evidence_event(
         },
         warnings,
     )
+    .map(Some)
 }
 
 fn build_worship_observation_event(
@@ -2067,6 +2106,7 @@ fn target_year_affect(
     worship_use_status: Option<&str>,
     confidence: Option<f64>,
     note: Option<&str>,
+    basis: &str,
 ) -> Value {
     let mut object = serde_json::Map::new();
     object.insert(
@@ -2086,10 +2126,7 @@ fn target_year_affect(
     if let Some(value) = confidence.and_then(serde_json::Number::from_f64) {
         object.insert("confidence".to_owned(), Value::Number(value));
     }
-    object.insert(
-        "basis".to_owned(),
-        Value::String("source_observation".to_owned()),
-    );
+    object.insert("basis".to_owned(), Value::String(basis.to_owned()));
     if let Some(value) = note {
         object.insert("note".to_owned(), Value::String(value.to_owned()));
     }
@@ -5225,6 +5262,135 @@ mod tests {
         assert_eq!(record_count, 1);
 
         let _ = fs::remove_file(db);
+    }
+
+    // definition 0.1.7 (plan section 6.4): the wide row's years come from its
+    // own headers, unknown and not_assessed years propose nothing, a row with
+    // no assessed year is kept with a warning, and the basis passes through
+    fn wide_row(fields: &[(&str, &str)]) -> serde_json::Map<String, Value> {
+        let mut row = serde_json::Map::new();
+        row.insert("evidence_row_id".to_owned(), json!("row-1"));
+        row.insert("matched_current_site_id".to_owned(), json!("n123"));
+        for (key, value) in fields {
+            row.insert((*key).to_owned(), json!(value));
+        }
+        row
+    }
+
+    fn test_batch() -> StagedBatch {
+        StagedBatch {
+            batch_id: "batch-wide-001".to_owned(),
+            input_sha256: "a".repeat(64),
+            staged_at: "2026-12-02T00:00:00Z".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_wide_row_with_every_year_not_assessed_proposes_nothing_and_warns() {
+        let row = wide_row(&[
+            ("target_year_2013_status", "not_assessed"),
+            ("target_year_2018_status", "not_assessed"),
+            ("target_year_2023_status", "not_assessed"),
+        ]);
+        let mut warnings = Vec::new();
+        let event = propose_wide_evidence_event(
+            &test_batch(),
+            1,
+            &row,
+            "2026-12-02T00:00:00Z",
+            &mut warnings,
+        )
+        .expect("no error for an unassessed row");
+        assert!(event.is_none());
+        assert_eq!(warnings.len(), 1);
+        assert!(
+            warnings[0]
+                .message
+                .contains("no target year carries an assessed status")
+        );
+    }
+
+    #[test]
+    fn a_wide_row_reads_its_own_years_skips_unknown_and_keeps_a_bridged_basis() {
+        let row = wide_row(&[
+            ("target_year_1989_status", "unknown"),
+            ("target_year_1999_status", "present"),
+            ("target_year_1999_basis", "bridged"),
+            ("target_year_2009_status", "not_assessed"),
+            ("target_year_2020_status", "absent"),
+            ("target_year_2020_basis", "reviewer_confirmed_derivation"),
+        ]);
+        let mut warnings = Vec::new();
+        let event = propose_wide_evidence_event(
+            &test_batch(),
+            1,
+            &row,
+            "2026-12-02T00:00:00Z",
+            &mut warnings,
+        )
+        .expect("propose")
+        .expect("an event");
+        let affects = event
+            .pointer("/payload/target_year_affects")
+            .and_then(Value::as_array)
+            .expect("target_year_affects");
+        let years: Vec<&str> = affects
+            .iter()
+            .filter_map(|a| a["target_year"].as_str())
+            .collect();
+        assert_eq!(years, ["1999-09-01", "2020-09-01"]);
+        assert_eq!(affects[0]["basis"], json!("bridged"));
+        assert_eq!(affects[1]["basis"], json!("reviewer_confirmed_derivation"));
+        let schema_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
+        validate_proposed_events(&[event], &schema_dir)
+            .expect("the event validates against the change-event schema");
+    }
+
+    #[test]
+    fn a_wide_row_with_no_basis_keeps_source_observation() {
+        let row = wide_row(&[("target_year_2023_status", "present")]);
+        let mut warnings = Vec::new();
+        let event = propose_wide_evidence_event(
+            &test_batch(),
+            1,
+            &row,
+            "2026-12-02T00:00:00Z",
+            &mut warnings,
+        )
+        .expect("propose")
+        .expect("an event");
+        assert_eq!(
+            event.pointer("/payload/target_year_affects/0/basis"),
+            Some(&json!("source_observation"))
+        );
+    }
+
+    #[test]
+    fn an_accepted_row_that_is_not_cleared_for_privacy_is_refused() {
+        for flag in ["restricted", "needs_review"] {
+            let values: BTreeMap<&str, &str> = BTreeMap::from([
+                ("review_status", "accepted"),
+                ("privacy_flag", flag),
+                ("licence_flag", "clear"),
+            ]);
+            let mut summary = ValidationSummary::new(Path::new("rows.csv"), "csv");
+            validate_review_flags(&values, 1, &mut summary);
+            assert!(
+                summary
+                    .errors
+                    .iter()
+                    .any(|error| error.field.as_deref() == Some("privacy_flag")),
+                "privacy_flag={flag} must be refused on an accepted row"
+            );
+        }
+        let cleared: BTreeMap<&str, &str> = BTreeMap::from([
+            ("review_status", "accepted"),
+            ("privacy_flag", "clear"),
+            ("licence_flag", "clear"),
+        ]);
+        let mut summary = ValidationSummary::new(Path::new("rows.csv"), "csv");
+        validate_review_flags(&cleared, 1, &mut summary);
+        assert!(summary.errors.is_empty());
     }
 
     #[test]
