@@ -886,6 +886,46 @@ function cardOwnSource(segment) {
     return { ...(title ? { sourceTitle: title } : {}), ...(reference ? { sourceReference: reference } : {}) };
 }
 
+// the provenance typed once for a set of periods, other than its source
+// title and reference. a set recorded elsewhere (an import, say) can carry
+// different values on different cards: on reload a card whose stored values
+// differ from the first card's keeps them as its own, so saving the set
+// again does not copy the first card's clearance, basis, account or
+// confidence onto it
+const CARD_PROVENANCE_FIELDS = ["confidence", "confidenceBasis", "sourceBasis", "sourceAccount", "uncertaintyNote", "privacyFlag"];
+const PRIVACY_FLAG_RANK = { clear: 0, needs_review: 1, restricted: 2 };
+const privacyRank = (flag) => PRIVACY_FLAG_RANK[flag] ?? PRIVACY_FLAG_RANK.restricted;
+
+function restoreCardProvenance(segments, rows) {
+    const first = window.PowOccupancy.provenanceFromRow(rows[0]);
+    segments.forEach((segment, index) => {
+        const own = window.PowOccupancy.provenanceFromRow(rows[index]);
+        const differs = {};
+        for (const field of CARD_PROVENANCE_FIELDS) {
+            if (own[field] !== first[field]) differs[field] = own[field];
+        }
+        if (Object.keys(differs).length > 0) segment.cardProvenance = differs;
+        else delete segment.cardProvenance;
+    });
+    return segments;
+}
+
+// a card's own stored provenance, laid over the set's shared values when the
+// set is saved. a card never becomes less restricted than the shared choice:
+// a contributor who restricts the set restricts every card
+function cardOwnProvenance(segment, shared) {
+    const own = segment?.cardProvenance;
+    if (!own || typeof own !== "object") return {};
+    const out = {};
+    for (const field of CARD_PROVENANCE_FIELDS) {
+        if (Object.hasOwn(own, field)) out[field] = own[field];
+    }
+    if (out.privacyFlag !== undefined && privacyRank(shared?.privacyFlag) > privacyRank(out.privacyFlag)) {
+        out.privacyFlag = shared.privacyFlag;
+    }
+    return out;
+}
+
 // on reload, a card whose stored source differs from the set's first card
 // gets it back as its own source
 function restoreCardSources(segments, rows) {
@@ -7549,11 +7589,11 @@ class NzVerificationMap {
             taskId,
             context,
             submissionId: window.PowRapidEntry.secureSubmissionId(),
-            segments: restoreCardSources(applyLinkRows(mine.map(row => {
+            segments: restoreCardProvenance(restoreCardSources(applyLinkRows(mine.map(row => {
                 const segment = window.PowOccupancy.segmentFromRow(row);
                 segment.locationSummary = segment.location ? this.occupancyLocationSummary(segment.location) : "";
                 return segment;
-            }), await this.occupancyLinkRows(draft.evidence_draft_id, mine)), mine),
+            }), await this.occupancyLinkRows(draft.evidence_draft_id, mine)), mine), mine),
             provenance: window.PowOccupancy.provenanceFromRow(mine[0]),
         };
         this.renderOccupancyEntry(context, {
@@ -10834,7 +10874,7 @@ class NzVerificationMap {
         // the latest parent's set is the active one
         const latestParent = mine.reduce((best, row) => (best === null || row.created_at > best.created_at ? row : best), null).parent_evidence_draft_id;
         const set = mine.filter(row => row.parent_evidence_draft_id === latestParent).sort((a, b) => a.segment_index - b.segment_index);
-        state.segments = restoreCardSources(applyLinkRows(set.map(row => window.PowOccupancy.segmentFromRow(row)), await this.occupancyLinkRows(latestParent, set)), set);
+        state.segments = restoreCardProvenance(restoreCardSources(applyLinkRows(set.map(row => window.PowOccupancy.segmentFromRow(row)), await this.occupancyLinkRows(latestParent, set)), set), set);
         state.provenance = window.PowOccupancy.provenanceFromRow(set[0]);
         // pr-f: the chain recorded with that set comes back with it
         const storedChain = this.latestDraftsByTaskId.get(taskId)?.function_chain
@@ -10922,7 +10962,7 @@ class NzVerificationMap {
         if (read.problem) return `Periods: ${read.problem}`;
         const provenance = read.provenance;
         ensureLinkIds(state.segments);
-        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnSource(segment), segmentIndex: index })));
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnProvenance(segment, provenance), ...cardOwnSource(segment), segmentIndex: index })));
         const links = occupancyLinksOf(segments);
         const reference = values.sourceDate || "";
         if (!reference) return "Add the source or capture date: the periods are anchored to it.";
@@ -10958,7 +10998,7 @@ class NzVerificationMap {
         if (!this.guidedPeriodsTouched(taskId)) return { clientSubmissionId: submissionId, segments: [] };
         const provenance = this.guidedPeriodsProvenance(taskId, values).provenance;
         ensureLinkIds(state.segments);
-        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnSource(segment), segmentIndex: index })));
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnProvenance(segment, provenance), ...cardOwnSource(segment), segmentIndex: index })));
         const chain = this.guidedChainTouched(taskId) && window.PowFunctionChain ? window.PowFunctionChain.payload(this.chainWithDefaultStart(state.chain, state.segments)) : undefined;
         return {
             clientSubmissionId: submissionId,
@@ -11282,7 +11322,7 @@ class NzVerificationMap {
             ? { ...draft.provenance, uncertaintyNote: `${draft.provenance.uncertaintyNote || ""} ${draft.gapNote}`.trim() }
             : draft.provenance;
         ensureLinkIds(draft.segments);
-        const segments = v2Segments(draft.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnSource(segment), segmentIndex: index })));
+        const segments = v2Segments(draft.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnProvenance(segment, provenance), ...cardOwnSource(segment), segmentIndex: index })));
         const links = occupancyLinksOf(segments);
         this.dateFloorTaskKey = context.taskId || null;
         const inputError = window.PowOccupancy.validateSet(segments, context.referenceDate, this.occupancyTaskPoint(context.taskId), links)
@@ -12854,7 +12894,7 @@ class NzVerificationMap {
         const prov = this.guidedPeriodsProvenance(periodsKey, this.rapidValuesForPeriods(values));
         if (prov.problem) return { problem: prov.problem };
         ensureLinkIds(state.segments);
-        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...prov.provenance, ...cardOwnSource(segment), segmentIndex: index })));
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...prov.provenance, ...cardOwnProvenance(segment, prov.provenance), ...cardOwnSource(segment), segmentIndex: index })));
         const links = occupancyLinksOf(segments);
         const setError = window.PowOccupancy.validateSet(segments, referenceDate, this.occupancyTaskPoint(periodsKey), links)
             || definitionCardProblem(segments);

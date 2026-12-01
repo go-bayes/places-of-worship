@@ -145,5 +145,31 @@ assert.deepEqual([gaps[0].from_year, gaps[0].to_year], [1911, 1929]);
   await reopened.openOccupancyFromRecord({ task_id: "task_bridge", name: "St Luke's" });
   assert.equal(reopened.occupancyDraft.segments[0].cardSourceReference, undefined);
   assert.equal(reopened.occupancyDraft.segments[1].cardSourceReference, "https://example.org/directory-1930");
+
+  // a set whose cards carry different clearance, accounts and confidence
+  // (recorded elsewhere, an import say) keeps each card's own values when it
+  // is reloaded and saved again; restricting the set restricts every card
+  const mixedRows = rows.map((row, index) => (index === 1
+    ? { ...row, privacy_flag: "restricted", source_account: "A closed parish file.", confidence: "low" }
+    : { ...row, privacy_flag: "clear" }));
+  const mixed = Object.create(window.NzVerificationMap.prototype);
+  mixed.backendUser = { _id: "user_1" };
+  mixed.backend = { listTaskOccupancies: async () => mixedRows };
+  mixed.guidedPeriodsByTaskId = new Map();
+  mixed.latestDraftsByTaskId = new Map();
+  mixed.occupancyLinkRows = async () => [];
+  mixed.rerenderGuidedPeriods = () => {};
+  mixed.persistGuidedPeriods = () => {};
+  mixed.guidedPeriodsTouched = () => true;
+  mixed.guidedChainTouched = () => false;
+  await mixed.loadGuidedPeriodsFromRows("task_mixed");
+  const resent = mixed.guidedPeriodsSubmission("task_mixed", evidence);
+  assert.equal(JSON.stringify(resent.segments.map((segment) => [segment.privacy_flag, segment.source_account, segment.confidence])), JSON.stringify([
+    ["clear", mixedRows[0].source_account, mixedRows[0].confidence],
+    ["restricted", "A closed parish file.", "low"],
+  ]));
+  assert.ok(!JSON.stringify(resent).includes("cardProvenance"), "the form's own field names are not sent");
+  mixed.guidedPeriodsState("task_mixed").provenance.privacyFlag = "restricted";
+  assert.equal(JSON.stringify(mixed.guidedPeriodsSubmission("task_mixed", evidence).segments.map((segment) => segment.privacy_flag)), JSON.stringify(["restricted", "restricted"]));
   console.log("card source bridge: ok");
 })().catch(error => { console.error(error); process.exit(1); });
