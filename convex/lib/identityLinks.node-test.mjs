@@ -226,3 +226,47 @@ test("resolution reads only through the five task indexes", async () => {
   await resolveIdentityLinks(db, thisTask, ["osm:node/100"]);
   assert.deepEqual(db.reads, ["by_matched_site", "by_candidate_site", "by_osm", "by_task_id", "by_source_record_id"]);
 });
+
+// review_v2: typed place links (definition 0.1.7)
+import { assertPlaceLinks, distinctPlaceLinkRefs, PLACE_LINK_RULES, ANY_BASIS_PLACE_LINKS } from "./identityLinks.ts";
+
+const pl = (link_type, other_place_ref = "n77", extra = {}) => ({ link_type, other_place_ref, ...extra });
+
+test("each basis requires its link type and refuses the types it does not allow", () => {
+  assert.throws(() => assertPlaceLinks("successor_at_new_site", []), /A successor at a new site needs a "predecessor" link/);
+  assert.doesNotThrow(() => assertPlaceLinks("successor_at_new_site", [pl("predecessor")]));
+  assert.throws(() => assertPlaceLinks("end_and_new_foundation", [pl("predecessor")]), /"linked by location" link/);
+  assert.doesNotThrow(() => assertPlaceLinks("end_and_new_foundation", [pl("by_location"), pl("predecessor")]));
+  assert.throws(() => assertPlaceLinks("merge", []), /"merged into"/);
+  assert.throws(() => assertPlaceLinks("split", []), /"split from"/);
+  assert.throws(() => assertPlaceLinks("uncertain", []), /"possible continuation"/);
+  assert.doesNotThrow(() => assertPlaceLinks("same_site", [pl("moved_from")]));
+  assert.doesNotThrow(() => assertPlaceLinks("same_site", []));
+  assert.throws(() => assertPlaceLinks("new_candidate", [pl("predecessor")]), /does not fit a new place/);
+  assert.throws(() => assertPlaceLinks("same_site", [pl("possible_continuation")]), /does not fit same place/);
+  assert.throws(() => assertPlaceLinks("relocation", []), /no longer an identity basis/);
+});
+
+test("shares a precinct, reuses a building and part of fit any basis, with dates", () => {
+  for (const basis of [...Object.keys(PLACE_LINK_RULES), undefined]) {
+    for (const type of ANY_BASIS_PLACE_LINKS) {
+      const required = basis === undefined ? [] : PLACE_LINK_RULES[basis].required.map((t) => pl(t, "n5"));
+      assert.doesNotThrow(() => assertPlaceLinks(basis, [...required, pl(type)]), `${basis} ${type}`);
+    }
+  }
+  // t14: the gate's "no" answer: two places, the reviewer links them as sharing a precinct from a date
+  assert.doesNotThrow(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "candidate:nz-2", { start: { mode: "known", date: "1998" } })]));
+  assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "2001" }, end: { mode: "known", date: "1999" } })]), /ends before it starts/);
+  assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "19x9" } })]), /YYYY/);
+});
+
+test("place links are bounded, printable and named once per type", () => {
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "  ")]), /cannot be blank/);
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "x".repeat(201))]), /200 characters/);
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "n" + String.fromCharCode(7))]), /control characters/);
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "n1"), pl("merged_into", " n1 ")]), /given twice/);
+  assert.throws(() => assertPlaceLinks("merge", Array.from({ length: 11 }, (_, i) => pl("merged_into", `n${i + 1}`))), /at most 10/);
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "n1", { note: "x".repeat(2049) })]), /note/);
+  // one place may carry two types; it is resolved once
+  assert.deepEqual(distinctPlaceLinkRefs([pl("by_location", " n1"), pl("predecessor", "n1 "), pl("shares_precinct", "n2")]), ["n1", "n2"]);
+});
