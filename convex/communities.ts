@@ -76,12 +76,32 @@ function present(row: Doc<"communities">) {
   return { community_id: row.community_id, community_type: row.community_type, name: row.name, aliases: row.aliases };
 }
 
+// the communities whose name or an alias is exactly this one, after
+// normalisation, read through the key index (of one type, or of any)
+async function communitiesWithExactName(ctx: QueryCtx, name: string, type?: Doc<"communities">["community_type"]): Promise<Doc<"communities">[]> {
+  const key = normaliseCommunityName(name);
+  if (key === "") return [];
+  const rows = await ctx.db
+    .query("community_name_keys")
+    .withIndex("by_key_and_type", (q) => (type === undefined ? q.eq("name_key", key) : q.eq("name_key", key).eq("community_type", type)))
+    .take(26);
+  const out: Doc<"communities">[] = [];
+  for (const id of [...new Set(rows.map((row) => row.community_id))]) {
+    const community = await ctx.db.query("communities").withIndex("by_community_id", (q) => q.eq("community_id", id)).first();
+    if (community !== null) out.push(community);
+  }
+  return out;
+}
+
 async function findCommunities(ctx: QueryCtx, search: string, limit: number): Promise<Doc<"communities">[]> {
+  // an exact name or alias first, whatever the community's age; then the
+  // name search; then the alias scan over the newest communities
+  const exact = await communitiesWithExactName(ctx, search);
   const byName = await ctx.db
     .query("communities")
     .withSearchIndex("search_name", (q) => q.search("name", search))
     .take(limit);
-  const found = new Map(byName.map((row) => [row.community_id, row]));
+  const found = new Map([...exact, ...byName].map((row) => [row.community_id, row]));
   if (found.size < limit) {
     const recent = await ctx.db.query("communities").order("desc").take(ALIAS_SCAN_LIMIT);
     for (const row of recent) {
@@ -124,12 +144,11 @@ export const recordCommunity = mutation({
     const task = await ctx.db.query("tasks").withIndex("by_task_id", (q) => q.eq("task_id", args.taskId)).unique();
     if (task === null) throw new Error(`Task not found: ${args.taskId}`);
     const { name, aliases } = checkCommunityNames(args.name, args.aliases);
-    const key = normaliseCommunityName(name);
-    for (const row of await findCommunities(ctx, name, 25)) {
-      if (row.community_type !== args.communityType) continue;
-      if ([row.name, ...row.aliases].some((existing) => normaliseCommunityName(existing) === key)) {
-        throw new Error(`"${row.name}" is already registered as this type of community. Match it instead of recording it again.`);
-      }
+    // a community of this type whose name or alias is exactly the new
+    // name, found through the key index however old it is
+    const [existing] = await communitiesWithExactName(ctx, name, args.communityType);
+    if (existing !== undefined) {
+      throw new Error(`"${existing.name}" is already registered as this type of community. Match it instead of recording it again.`);
     }
     let communityId = mintCommunityId();
     // convex has no unique index; a collision of 80 random bits is checked anyway
@@ -146,6 +165,9 @@ export const recordCommunity = mutation({
       created_at: Date.now(),
     };
     await ctx.db.insert("communities", row);
+    for (const key of [...new Set([name, ...aliases].map(normaliseCommunityName))]) {
+      await ctx.db.insert("community_name_keys", { name_key: key, community_type: args.communityType, community_id: communityId });
+    }
     return present(row as Doc<"communities">);
   },
 });

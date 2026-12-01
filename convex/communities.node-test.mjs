@@ -75,6 +75,21 @@ test("a reviewer records a community, finds it by name or alias, and is refused 
   await assert.rejects(recordCommunity._handler(ctx, { taskId: "task_9", communityType: "kin_group", name: "Ngāti Rāhiri" }), /Task not found/);
 });
 
+test("an alias older than the alias scan is still found exactly and still refuses a second community", async () => {
+  const { ALIAS_SCAN_LIMIT } = await import("./communities.ts");
+  const ctx = world();
+  const old = await recordCommunity._handler(ctx, { taskId: "task_1", communityType: "congregation", name: "Tongan Methodist congregation", aliases: ["Siasi Uesiliana"] });
+  // newer communities push it past the scan window
+  for (let i = 0; i < ALIAS_SCAN_LIMIT + 5; i += 1) {
+    await recordCommunity._handler(ctx, { taskId: "task_1", communityType: "congregation", name: `Later congregation ${i}` });
+  }
+  assert.ok(ctx.rows.communities.length > ALIAS_SCAN_LIMIT);
+  assert.deepEqual((await searchCommunities._handler(ctx, { search: "siasi uesiliana" })).map((row) => row.community_id), [old.community_id]);
+  await assert.rejects(recordCommunity._handler(ctx, { taskId: "task_1", communityType: "congregation", name: "Siasi  Uesiliana" }), /"Tongan Methodist congregation" is already registered/);
+  // the key index holds the name and each alias once
+  assert.deepEqual(ctx.rows.community_name_keys.filter((row) => row.community_id === old.community_id).map((row) => row.name_key).sort(), ["siasi uesiliana", "tongan methodist congregation"]);
+});
+
 test("only review roles record or search communities", async () => {
   const ctx = world(["ra"]);
   await assert.rejects(recordCommunity._handler(ctx, { taskId: "task_1", communityType: "kin_group", name: "Ngāti Rāhiri" }), /does not permit/);

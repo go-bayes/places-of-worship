@@ -737,6 +737,16 @@ export default defineSchema({
     .index("by_community_id", ["community_id"])
     .searchIndex("search_name", { searchField: "name" }),
 
+  // each community's name and aliases, normalised (communities.ts,
+  // normaliseCommunityName), so an exact name or alias is found by an index
+  // whatever the community's age; written with the community
+  community_name_keys: defineTable({
+    name_key: v.string(),
+    community_type: communityType,
+    community_id: v.string(),
+  })
+    .index("by_key_and_type", ["name_key", "community_type"]),
+
   // typed, dated links between places written by an accepted review_v2
   // decision. every link reads from from_ref to to_ref (schemas/README.md)
   place_links: defineTable({
