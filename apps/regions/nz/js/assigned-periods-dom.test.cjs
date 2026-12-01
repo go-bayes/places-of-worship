@@ -105,7 +105,7 @@ if (gapPrompt.hidden) {
   throw new Error("A complete first period did not reveal the gap question.");
 }
 app.updatePeriodsPreview("guided", state, {});
-if (!preview.textContent.includes("2013 present") || !preview.textContent.includes("A reviewer confirms each year.")) {
+if (!preview.textContent.includes("2013 in use") || !preview.textContent.includes("A reviewer confirms each year.")) {
   throw new Error("The actual form class did not render the derived census-year preview.");
 }
 
@@ -141,7 +141,7 @@ if (
 state.segments[1].establishedBasis = ["named_as_functioning"];
 state.segments[1].coverage = "throughout";
 app.updatePeriodsPreview("guided", state, {});
-if (!preview.textContent.includes("2013 uncertain") || !preview.textContent.includes("2018 present") || !preview.textContent.includes("2023 present")) {
+if (!preview.textContent.includes("2013 uncertain") || !preview.textContent.includes("2018 in use") || !preview.textContent.includes("2023 in use")) {
   throw new Error("The bounded Not sure interaction did not render the exact worked derivation.");
 }
 
@@ -254,7 +254,7 @@ if (!applied || chainState.segments.length !== 2 || chainState.segments[0].endRe
 }
 const chainPreview = element("guidedPeriodsPreview", { hidden: false });
 app.updatePeriodsPreview("guided", chainState, {});
-if (!chainPreview.textContent.includes("2013 present (") || !chainPreview.textContent.includes("2018 present, intermittent (inside the period, annual use)") || !chainPreview.textContent.includes("2023 present, intermittent")
+if (!chainPreview.textContent.includes("2013 in use (") || !chainPreview.textContent.includes("2018 in use, intermittent (inside the period, annual use)") || !chainPreview.textContent.includes("2023 in use, intermittent")
   || !chainPreview.textContent.includes("Denomination: 2013 Presbyterian (inside the recorded state); 2018 not assessed; 2023 not assessed.")) {
   throw new Error(`The preview did not name the kohekohe states and denominations: ${chainPreview.textContent}`);
 }

@@ -289,14 +289,15 @@ test("worked case: still in use as of the evidence date, not today", () => {
 test("describePresence names years, rules, and conflicts", () => {
   const derived = mirror.derivePresence(FIXTURES["gap: demolished then rebuilt (absent, absent, present)"], [2013, 2018, 2023]);
   const out = mirror.describePresence(derived, [2013, 2018, 2023], { 2013: "present", 2018: "not_assessed" });
-  assert.match(out.sentence, /^From your periods: 2013 absent \(after the stated closure\); 2018 absent \(after the stated closure\); 2023 present \(inside the period\)\.$/);
-  assert.deepEqual(out.conflicts, ["2013: your status present differs from the periods (absent)"]);
+  assert.match(out.sentence, /^From your periods: 2013 not in use \(after the stated closure\); 2018 not in use \(after the stated closure\); 2023 in use \(inside the period\)\.$/);
+  assert.deepEqual(out.conflicts, ["2013: your status, in use, differs from the periods (not in use)"]);
   const none = mirror.describePresence([], [2013], {});
   assert.equal(none.sentence, "From your periods: 2013 not assessed.");
-  // unknown reads in full, and uncertain against unknown is no conflict
+  // unknown names its rule once, and uncertain against unknown is no conflict
   const anchor = mirror.derivePresence([{ startMode: "known", startDate: "1905", startBasis: "founding_stated", endMode: "still_active", stillActiveAsof: "2016-05" }], [2018]);
   const unknown = mirror.describePresence(anchor, [2018], { 2018: "uncertain" });
-  assert.match(unknown.sentence, /2018 unknown \(no source covers it\)/);
+  assert.match(unknown.sentence, /2018 unknown \([a-z]/);
+  assert.doesNotMatch(unknown.sentence, /\) \(/, "one bracket per year");
   assert.deepEqual(unknown.conflicts, []);
 });
 
@@ -328,7 +329,7 @@ test("worked case (pr-f, kohekohe fictional continuation, r-f1'): desacralised 2
     "2023:present:inside_interval:intermittent",
   ]);
   const { sentence } = mirror.describePresence(rows, NZ, {});
-  assert.ok(sentence.includes("2018 present, intermittent (inside the period, annual use)"), sentence);
+  assert.ok(sentence.includes("2018 in use, intermittent (inside the period, annual use)"), sentence);
   assert.deepEqual(statuses(FIXTURES["uncertain frequency of use (rule 11, r-f1')"]), [
     "2013:unknown:before_first_record",
     "2018:uncertain:legacy_uncertain_frequency",

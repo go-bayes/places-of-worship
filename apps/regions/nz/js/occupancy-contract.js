@@ -777,9 +777,14 @@
         bridged: "bridged by a reviewer between two records",
     };
     const LEGACY_LINK_KEY = "v1";
-    // the preview's words for a status; unknown reads in full so it is not
-    // mistaken for uncertain
-    const STATUS_WORDS = { present: "present", absent: "absent", uncertain: "uncertain", unknown: "unknown (no source covers it)" };
+    // the preview's words for a status: the label table's, lower-cased in
+    // running text (in use, not in use); the rule in brackets says why
+    const STATUS_WORDS_FALLBACK = { present: "in use", absent: "not in use", uncertain: "uncertain", unknown: "unknown", not_assessed: "not assessed" };
+    function statusWord(status) {
+        const vocab = window.PowStatusVocabulary;
+        const label = vocab ? vocab.label("TARGET_YEAR_STATUS", status) : STATUS_WORDS_FALLBACK[status];
+        return label && label !== String(status) ? label.toLowerCase() : (STATUS_WORDS_FALLBACK[status] || String(status || ""));
+    }
     const USE_LEVEL_ORDER = ["regular", "intermittent", "on_occasion_of_need", "not_stated"];
     const STATUS_RANK = { in_use: 3, uncertain: 2, not_in_use: 1, unknown: 0 };
     const NOT_IN_USE_END_BASES = new Set(["closure_stated", "departure_stated"]);
@@ -1213,8 +1218,8 @@
         return !(soft.has(observed) && soft.has(derived));
     }
 
-    // the preview strip's sentence: "From your periods: 2013 present (inside
-    // the period); 2018 absent (after the stated closure)." years no rule
+    // the preview strip's sentence: "From your periods: 2013 in use (inside
+    // the period); 2018 not in use (after the stated closure)." years no rule
     // reaches are named as not assessed; observed statuses that differ are
     // returned as conflicts so the form can show them before submission
     function describePresence(derived, targetYears, observed) {
@@ -1234,11 +1239,11 @@
                 : null;
             const level = intermittent ? ", intermittent" : d.use_level === "on_occasion_of_need" ? ", on occasion of need" : "";
             const why = intermittent && USE_LEVEL_WORDS[intermittent.use_frequency] ? `, ${USE_LEVEL_WORDS[intermittent.use_frequency]}` : "";
-            const status = STATUS_WORDS[d.derived_status] || d.derived_status;
+            const status = statusWord(d.derived_status);
             parts.push(`${year} ${status}${level} (${PRESENCE_RULE_WORDS[d.rule_id] || d.rule_id}${why})`);
             const seen = observed ? observed[String(year)] : undefined;
             if (presenceConflicts(seen, d.derived_status)) {
-                conflicts.push(`${year}: your status ${seen} differs from the periods (${d.derived_status})`);
+                conflicts.push(`${year}: your status, ${statusWord(seen)}, differs from the periods (${statusWord(d.derived_status)})`);
             }
         }
         return { sentence: parts.length ? `From your periods: ${parts.join("; ")}.` : "", conflicts };
