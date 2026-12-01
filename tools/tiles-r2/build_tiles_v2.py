@@ -1226,25 +1226,86 @@ def _public_paths(value, roots=()):
     return walk(value)
 
 
+# mbtiles metadata that may enter a public record: structural fields only. name, description,
+# attribution and generator_options are free text (generator_options is the command line, which can
+# carry local paths), so they are dropped with every field not listed here
+_PUBLIC_META_FIELDS = ("format", "type", "version", "scheme", "minzoom", "maxzoom", "bounds",
+                       "antimeridian_adjusted_bounds", "center")
+_PUBLIC_VECTOR_LAYER_FIELDS = ("id", "minzoom", "maxzoom", "fields")
+_PUBLIC_TILESTATS_LAYER_FIELDS = ("layer", "count", "geometry", "attributeCount")
+_PUBLIC_ATTRIBUTE_FIELDS = ("attribute", "count", "type", "min", "max")
+_GENERATOR = re.compile(r"^[A-Za-z][\w.-]* v?\d[\w.-]*$")
+
+
+def _pick(d, keys):
+    return {k: d[k] for k in keys if isinstance(d, dict) and k in d}
+
+
 def _public_metadata(meta):
-    """The source's mbtiles metadata without attribute-value samples.
+    """The source's mbtiles metadata reduced to an allowlist of structural fields.
 
     tippecanoe writes up to 100 sample values per attribute into the tilestats (phone numbers,
-    raw tags, addresses, websites). The public record keeps the layer definition (field types) and
-    the aggregate tilestats (counts, attribute names and types) and drops every value."""
-    out = dict(meta)
-    raw = out.get("json")
-    if isinstance(raw, str):
-        try:
-            doc = json.loads(raw)
-        except ValueError:
-            doc = None
-        if doc is not None:
-            for layer in (doc.get("tilestats") or {}).get("layers", []):
-                for attr in layer.get("attributes", []):
-                    attr.pop("values", None)
-            out["json"] = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
+    raw tags, addresses, websites), and other fields hold free text. The public record keeps the
+    layer definitions (field types), the aggregate tilestats (counts, attribute names and types,
+    numeric ranges), the bounds and zooms, the generator's name and version, and tippecanoe's
+    numeric decisions; it drops every attribute value and every field not listed."""
+    out = {k: meta[k] for k in _PUBLIC_META_FIELDS if k in meta}
+    if isinstance(meta.get("generator"), str) and _GENERATOR.match(meta["generator"]):
+        out["generator"] = meta["generator"]
+    try:
+        decisions = json.loads(meta.get("tippecanoe_decisions") or "null")
+    except ValueError:
+        decisions = None
+    if isinstance(decisions, dict):
+        numeric = {k: v for k, v in decisions.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+        out["tippecanoe_decisions"] = json.dumps(numeric, separators=(",", ":"))
+    raw = meta.get("json")
+    try:
+        doc = json.loads(raw) if isinstance(raw, str) else None
+    except ValueError:
+        doc = None
+    if isinstance(doc, dict):
+        public = {}
+        if isinstance(doc.get("vector_layers"), list):
+            public["vector_layers"] = [_pick(layer, _PUBLIC_VECTOR_LAYER_FIELDS) for layer in doc["vector_layers"]]
+        ts = doc.get("tilestats")
+        if isinstance(ts, dict):
+            layers = []
+            for layer in ts.get("layers") or []:
+                kept = _pick(layer, _PUBLIC_TILESTATS_LAYER_FIELDS)
+                if isinstance(layer, dict) and isinstance(layer.get("attributes"), list):
+                    kept["attributes"] = [
+                        {k: v for k, v in _pick(attr, _PUBLIC_ATTRIBUTE_FIELDS).items()
+                         if k not in ("min", "max") or (isinstance(v, (int, float)) and not isinstance(v, bool))}
+                        for attr in layer["attributes"]]
+                layers.append(kept)
+            public["tilestats"] = {**_pick(ts, ("layerCount",)), "layers": layers}
+        out["json"] = json.dumps(public, ensure_ascii=False, separators=(",", ":"))
     return out
+
+
+def _output_commands(name):
+    """The commands that built one output, regenerated from the build's flags with placeholder paths.
+
+    The manifest does not copy commands from build-info.json: an older build-info.json holds them
+    flattened to text, in which a relative path cannot be told apart and redacted. The regenerated
+    text is the form current builds record."""
+    tmp, parts, out = "<work>/tmp", "<work>/overview-parts", "<work>/out"
+    if name.startswith("places-overview"):
+        cmds = [["tippecanoe", "-Z2", "-z5", *OVERVIEW_PART_FLAGS, "--force", "--temporary-directory", tmp,
+                 "-o", f"{parts}/z2-5.pmtiles", "<work>/slim.ndjson"]]
+        for zoom in (0, 1):
+            cmds.append(["tippecanoe", *overview_uniform_flags(zoom), "--force", "--temporary-directory", tmp,
+                         "-o", f"{parts}/z{zoom}.pmtiles", f"{parts}/z{zoom}-sample.ndjson"])
+        cmds.append(["tile-join", "-pk", "-f", "-o", f"{out}/{name}",
+                     f"{parts}/z0.pmtiles", f"{parts}/z1.pmtiles", f"{parts}/z2-5.pmtiles"])
+        return "; ".join(" ".join(c) for c in cmds)
+    m = re.fullmatch(rf"ra-dots-([A-Za-z]{{2}})-{SNAPSHOT}\.pmtiles", name)
+    if not m:
+        raise ValueError(f"no command recorded for {name}")
+    cc = m.group(1)
+    return " ".join(["tippecanoe", *RA_FLAGS, "--force", "--temporary-directory", f"{tmp}/{cc}",
+                     "-o", f"{out}/{name}", f"<work>/country-ndjson/{cc}.ndjson"])
 
 
 def _public_extract(ex):
@@ -1306,13 +1367,16 @@ def cmd_manifest(a):
     ra_counts = {r["file"]: r["expected"] for r in rep["ra_dots"]}
     files = []
     for p in sorted(out.glob("*.pmtiles")):
+        if p.name not in info["commands"]:
+            print(f"manifest: build-info.json records no build of {p.name}", file=sys.stderr)
+            sys.exit(6)
         is_ov = p.name.startswith("places-overview")
         feats = None if is_ov else ra_counts.get(p.name)
         note = (f"public overview tier, z0-5, layer {OVERVIEW_LAYER}, fraction-preserving sample "
                 f"(z2-5 tippecanoe {' '.join(OVERVIEW_PART_FLAGS)}; z0 and z1 religion-stratified uniform samples); "
-                f"commands: {_cmd_text(info['commands'][p.name])}"
+                f"commands: {_output_commands(p.name)}"
                 if is_ov else
-                f"RA dots for one country, z3-7, every point kept; command: {_cmd_text(info['commands'][p.name])}")
+                f"RA dots for one country, z3-7, every point kept; command: {_output_commands(p.name)}")
         files.append({
             "uri": _cache_uri(p), "storage_provider": "other",
             "format": "pmtiles", "bytes": p.stat().st_size, "sha256": _sha256(p),

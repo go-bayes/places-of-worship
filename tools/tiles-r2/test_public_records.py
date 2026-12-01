@@ -119,13 +119,16 @@ class BuildWritesPlaceholdersTest(unittest.TestCase):
                 "total": 2, "country_routing": "country_code", "name_en_features": 0,
                 "name_en_note": "none", "no_valid_country_code_count": 0}))
             (work / "extract-report.json").write_text(json.dumps({
-                "zoom": 14, "source": {"path": str(src), "sha256": "0" * 64, "bytes": 6, "metadata": {"name": "places"}},
+                "zoom": 14, "source": {"path": str(src), "sha256": "0" * 64, "bytes": 6, "metadata": {
+                    "name": "places", "description": "private-notes", "format": "pbf",
+                    "generator_options": f"tippecanoe -o {src} ../private-scratch/all.ndjson"}},
                 "features_in_tile_proper": 2, "edge_points_added": 0, "unique": 2, "features_without_osm_key": 0,
                 "osm_keys_occurring_more_than_once": 0}))
             (work / "build-info.json").write_text(json.dumps({
                 "tippecanoe": "tippecanoe v2.79.0",
+                # an older build-info.json: commands flattened to text, with a relative private path
                 "commands": {ov.name: [f"tile-join -o {ov} {work}/overview-parts/z0.pmtiles"],
-                             ra.name: f"tippecanoe -o {ra} --temporary-directory {work}/tmp/nz {work}/country-ndjson/nz.ndjson"}}))
+                             ra.name: f"tippecanoe -o {ra} --temporary-directory ../private-scratch/tmp/nz {work}/country-ndjson/nz.ndjson"}}))
             (work / "validation-report.json").write_text(json.dumps({
                 "status": "passed", "ra_dots": [{"file": ra.name, "expected": 1}],
                 "ra_dots_summary": {"points_expected": 1}, "warnings": [f"checked {work}/out"], "criteria_not_met": []}))
@@ -145,6 +148,41 @@ class BuildWritesPlaceholdersTest(unittest.TestCase):
             self.assertEqual(sorted(f["uri"] for f in manifest["durable_files"]),
                              [f"build-cache:{ov.name}", f"build-cache:{ra.name}"])
             self.assertEqual(manifest["source"]["local_cache_hint"], "build-cache:places.mbtiles")
+            for path in written:
+                text = path.read_text(encoding="utf-8")
+                self.assertNotIn("private-scratch", text, path.name)
+                self.assertNotIn("private-notes", text, path.name)
+            self.assertIn('\\"format\\": \\"pbf\\"', json.dumps(manifest["source"]["citation"]))
+
+    def test_regenerated_commands_match_the_committed_manifest(self):
+        # the manifest regenerates each output's commands; for the committed build they read as recorded
+        doc = json.loads((REPO / "tools/tiles-r2/manifests/tiles-v2-20260722-0ce3c532af1e.manifest.json").read_text())
+        for f in doc["durable_files"]:
+            name = tiles._uri_name(f["uri"])
+            self.assertIn(tiles._output_commands(name) + " ", f["notes"], name)
+
+    def test_regenerated_places_commands_match_the_committed_manifest(self):
+        import build_places_v2 as places
+        doc = json.loads((REPO / "tools/tiles-r2/manifests/places-v2-20260722.manifest.json").read_text())
+        cmds = places._build_commands(SimpleNamespace(snapshot="20260722"))
+        notes = doc["durable_files"][0]["notes"]
+        for key in ("z6", "z7", "copy", "convert"):
+            self.assertIn(cmds[key], notes, key)
+
+    def test_metadata_keeps_only_allowlisted_fields(self):
+        meta = {"name": "x", "description": "x", "attribution": "x", "custom": "x", "format": "pbf", "minzoom": "0",
+                "generator": "tippecanoe v2.79.0", "generator_options": "tippecanoe -o ../private-scratch/a.mbtiles",
+                "tippecanoe_decisions": '{"basezoom":18,"note":"x"}',
+                "json": json.dumps({"vector_layers": [{"id": "places", "description": "x", "fields": {"a": "String"}}],
+                                    "extra": "x", "tilestats": {"layerCount": 1, "layers": [{"layer": "places", "count": 1,
+                                    "attributes": [{"attribute": "a", "count": 1, "type": "string", "values": ["x"],
+                                                    "min": "x"}]}]}})}
+        out = tiles._public_metadata(meta)
+        self.assertEqual(sorted(out), ["format", "generator", "json", "minzoom", "tippecanoe_decisions"])
+        self.assertEqual(out["tippecanoe_decisions"], '{"basezoom":18}')
+        self.assertNotIn('"x"', out["json"])
+        self.assertEqual(tiles._public_metadata(out), out)
+        self.assertNotIn("generator", tiles._public_metadata({"generator": "tool /private/path"}))
 
     def test_build_scripts_do_not_read_host_or_home(self):
         for name in ("build_tiles_v2.py", "build_places_v2.py", "build_tiles_grid.py"):

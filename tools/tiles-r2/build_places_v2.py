@@ -40,7 +40,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_tiles_v2 import _cache_uri, _cmd_text, _public_metadata, _public_paths, _run, _sha256  # noqa: E402
+from build_tiles_v2 import _cache_uri, _public_metadata, _public_paths, _run, _sha256  # noqa: E402
 
 SNAPSHOT = "20260722"
 LAYER = "places"
@@ -69,6 +69,17 @@ VIEWPORT = (1440, 900)  # css pixels, for the tiles under a country page
 
 def name(a):
     return f"places-v2-{a.snapshot}"
+
+
+def _build_commands(a):
+    """The build's commands as public text, from its flags and placeholder paths. The build records these
+    in build-info.json, and the manifest regenerates them rather than copying build-info.json, whose older
+    copies may hold commands flattened to text with paths that cannot be redacted."""
+    return {
+        "z6": " ".join(["tippecanoe", *TIPPECANOE_FLAGS, "-o", "<work>/parts/z6-7.mbtiles", "<slim.ndjson>"]) + " (only z6 is kept)",
+        "z7": " ".join(["tippecanoe", *SAMPLE_FLAGS, "-o", "<work>/parts/z7.mbtiles", "<z7-sample.ndjson>"]),
+        "copy": f"sqlite insert into tiles select ... from places.mbtiles.tiles where zoom_level >= {COPY_FROM_ZOOM} (read-only attach)",
+        "convert": f"pmtiles convert {name(a)}.mbtiles {name(a)}.pmtiles"}
 
 
 def _tile_of(lon, lat, z):
@@ -236,7 +247,6 @@ def cmd_build(a):
     if not settled:
         print("build: the z7 fraction did not settle", file=sys.stderr)
         sys.exit(4)
-    cmd7_text = " ".join(["tippecanoe", *SAMPLE_FLAGS, "-o", "<work>/parts/z7.mbtiles", "<z7-sample.ndjson>"])
 
     merged = out / f"{name(a)}.mbtiles"
     partial = out / f"{name(a)}.mbtiles.partial"
@@ -303,11 +313,7 @@ def cmd_build(a):
         sys.exit(rc)
     (work / "build-info.json").write_text(json.dumps({
         "tippecanoe": tippecanoe_version, "pmtiles_cli": pm_version,
-        "commands": {
-            "z6": " ".join(["tippecanoe", *TIPPECANOE_FLAGS, "-o", "<work>/parts/z6-7.mbtiles", "<slim.ndjson>"]) + " (only z6 is kept)",
-            "z7": cmd7_text,
-            "copy": f"sqlite insert into tiles select ... from places.mbtiles.tiles where zoom_level >= {COPY_FROM_ZOOM} (read-only attach)",
-            "convert": f"pmtiles convert {merged.name} {pm.name}"},
+        "commands": _build_commands(a),
         "z7_briefed_flags_discarded": {"max_tile_bytes": briefed_z7[0], "tiles": briefed_z7[1], "total_bytes": briefed_z7[2]},
         "z7_calibration": {"seed": SAMPLE_SEED, "attempts": trace, "target_bytes": list(SAMPLE_TARGET_BYTES)},
         "thin_tiles_inserted": n_thin, "copied_tiles_inserted": n_copy,
@@ -890,6 +896,7 @@ def cmd_manifest(a):
         print(f"manifest: the validation report says {rep['status']}; no manifest is written", file=sys.stderr)
         sys.exit(6)
     pm = out / f"{name(a)}.pmtiles"
+    cmds = _build_commands(a)
     # the report must describe these files: recompute the digests it recorded and refuse on any difference
     current = {"archive_sha256": _sha256(pm), "source_sha256": _sha256(Path(a.source)), "slim_sha256": _sha256(Path(a.slim))}
     bad = binding_mismatches(rep.get("inputs"), current)
@@ -914,7 +921,7 @@ def cmd_manifest(a):
         "sha256": current["archive_sha256"], "feature_count": None, "privacy": "public", "licence_status": "needs_review",
         "notes": ("public places tier, z6-18, layer places. z6-7 are a fraction-preserving sample of the 2,072,349 input places, "
                   "six attributes, capped at 500,000 bytes per tile; z8-18 are byte-identical to the live places tileset. "
-                  f"commands: {_cmd_text(info['commands']['z6'])}; {_cmd_text(info['commands']['z7'])} (seeded religion-stratified sample, fraction in the parameters);{info['commands']['copy']}; {info['commands']['convert']}. "
+                  f"commands: {cmds['z6']}; {cmds['z7']} (seeded religion-stratified sample, fraction in the parameters);{cmds['copy']}; {cmds['convert']}. "
                   "Location is a machine-local build output on the build machine, a cache and not a durable store; the durable copy is the R2 object, once uploaded and recorded.")}]
     ident = hashlib.sha256(json.dumps({"files": [(pm.name, files[0]["sha256"])], "params": params}, sort_keys=True).encode()).hexdigest()
     manifest = {
