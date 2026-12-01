@@ -23,7 +23,7 @@ import { assertOccupancySet, functionChainContextFor, occupancyReferenceDate } f
 import { assertChainAgreesWithPeriods, assertFunctionChain } from "./lib/functionChain";
 import { intakeRateLimiter } from "./lib/rateLimits";
 import { assertRapidSubmissionId } from "./lib/rapidEntry";
-import { recordFunctionChain, recordOccupancySet, taskPoint } from "./occupancies";
+import { assertV1WritesAccepted, recordFunctionChain, recordOccupancySet, taskPoint } from "./occupancies";
 import { assertWideEvidenceRowFields } from "./lib/wideEvidenceFields";
 import { resolveCitedSource } from "./lib/sources";
 import { appendTaskEvent } from "./lib/taskEvents";
@@ -1132,6 +1132,8 @@ export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx
     const referenceDate = occupancyReferenceDate(draft.source_date_or_capture_date, now);
     if (args.segments.length > 0) {
       assertOccupancySet(args.segments, referenceDate, taskPoint(task), dateFloorYear(task.country_code), args.links);
+      // the v1 cut-over (decision D14) holds on every contributor route
+      assertV1WritesAccepted(args.segments, now);
       await intakeRateLimiter.limit(ctx, "occupancyPerUser", { key: user._id, throws: true });
       await intakeRateLimiter.limit(ctx, "occupancyGlobal", { throws: true });
     }

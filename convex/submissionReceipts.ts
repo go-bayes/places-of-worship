@@ -46,7 +46,7 @@ import {
   revisionIntent,
 } from "./model";
 import { submitCurrentObservationArgs, submitCurrentObservationHandler } from "./rapidEntry";
-import { submitOccupanciesArgs, submitOccupanciesHandler, taskPoint, taskTargetYears } from "./occupancies";
+import { assertV1WritesAccepted, submitOccupanciesArgs, submitOccupanciesHandler, taskPoint, taskTargetYears } from "./occupancies";
 import { submitHistoricalClaimArgs, submitHistoricalClaimHandler } from "./historicalClaims";
 import { createSourceArgs, createSourceHandler } from "./sources";
 import {
@@ -507,6 +507,7 @@ async function assertFreshRapidObservation(
       ? taskPoint(await taskById(ctx, args.taskId))
       : (args.candidate ?? args.taskCreation)!;
     assertOccupancySet(args.segments, reference, point, dateFloorYear(args.countryCode!), args.links);
+    assertV1WritesAccepted(args.segments, Date.now());
     if (args.chain !== undefined) {
       assertFunctionChain(args.chain, reference, dateFloorYear(args.countryCode!), functionChainContextFor(args.segments, args.links));
       assertChainAgreesWithPeriods(args.chain, args.segments);
@@ -758,6 +759,7 @@ function assertDraftPeriods(
   if (segments.length) {
     const point = taskPoint(task);
     assertOccupancySet(segments, reference, point, dateFloorYear(task.country_code), links);
+    assertV1WritesAccepted(segments, Date.now());
     const rows = segments.map((segment) => ({
       ...segment,
       occupancy_id: String(segment.segment_index),

@@ -505,8 +505,8 @@ export type OccupancyLinkAttributes = {
 };
 
 // a period after a move to a different property, placed at the new
-// property. the destination may already be a place of worship (plan, 8.4);
-// the wording says nothing about which of the destination cases applies
+// property. the destination may already be a place of worship, or a new
+// one; the wording says nothing about which of the destination cases applies
 export const RELOCATION_ELSEWHERE_REFUSAL = "A move to a different property ends this period: the identifier stays with this site, and a later period in this record stays at this site. Record worship at the destination on that place's own record. The destination may already be a place of worship; name it as the linked place if so. Choose \"moved within its site\" for a move inside the area the place used before.";
 
 // metres between two points (haversine, mean earth radius)

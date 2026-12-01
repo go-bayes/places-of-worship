@@ -194,6 +194,19 @@ test("decision d14: new occupancy_v1 periods are refused only from the cut-over 
   assert.doesNotThrow(() => assertV1WritesAccepted(v2, on, "2027-02-01"));
 });
 
+// the cut-over is a frozen default, so each contributor route is checked to
+// apply it: the standalone periods route, the guided submission, and the
+// rapid and draft receipts. the bulk import and the seeds keep writing v1
+test("decision d14: every contributor route that records periods applies the v1 cut-over", async () => {
+  const fs = await import("node:fs");
+  const source = (name) => fs.readFileSync(new URL(name, import.meta.url), "utf8");
+  const calls = (text) => (text.match(/assertV1WritesAccepted\(/g) ?? []).length;
+  assert.equal(calls(source("./occupancies.ts")) >= 2, true, "standalone route");
+  assert.equal(calls(source("./evidence.ts")), 1, "guided submission");
+  assert.equal(calls(source("./submissionReceipts.ts")), 2, "rapid and draft receipts");
+  assert.equal(calls(source("./batchImport.ts")), 0, "bulk import keeps v1");
+});
+
 test("a review snapshot of a draft with no community links or bridges keeps its earlier shape", async () => {
   const { sha256, canonicalJson } = await import("./lib/sha256.ts");
   const w = await scene();
