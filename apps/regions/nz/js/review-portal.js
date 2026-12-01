@@ -391,7 +391,7 @@ function human(value) {
                     .map(([year, status]) => `
                         <div>${escapeHtml(year)}</div>
                         <div>
-                            <span class="pill ${status === "present" ? "green" : status === "uncertain" ? "amber" : ""}">${escapeHtml(status)}</span>
+                            <span class="pill ${status === "present" ? "green" : status === "uncertain" ? "amber" : status === "unknown" ? "unknown" : ""}" title="${escapeHtml(window.PowStatusVocabulary?.gloss("TARGET_YEAR_STATUS", status) || "")}">${escapeHtml(window.PowStatusVocabulary ? window.PowStatusVocabulary.label("TARGET_YEAR_STATUS", status) : status)}</span>
                             ${confidence?.[year] ? `<span class="pill">${escapeHtml(confidence[year])} confidence</span>` : ""}
                             ${evidence?.[year] ? `<p>${escapeHtml(evidence[year])}</p>` : ""}
                         </div>
@@ -775,9 +775,14 @@ function human(value) {
                 ${review ? `
                     <div class="status">
                         Last review decision: <strong>${escapeHtml(decisionLabel(review.decision_status))}</strong>
+                        ${review.rejection_kind ? `<br><span class="state-pill tone-broken">${escapeHtml(rejectionPillText(review.rejection_kind, review.criteria_assessment))}</span>${review.rejection_kind === "criteria_not_met" ? `<br><span class="muted">${escapeHtml(CRITERIA_REJECTION_CAVEAT)}</span>` : ""}` : ""}
                         ${review.location_outcome ? `<br>Location ruling: ${escapeHtml(locationOutcomeLabel(review.location_outcome))}` : ""}
                         ${review.identity_decision ? `<br>Identity: ${escapeHtml(identityLabel(review.identity_decision))}` : ""}
                         ${Array.isArray(review.linked_site_ids) && review.linked_site_ids.length > 0 ? `<br>Linked place: ${review.linked_site_ids.map((id) => escapeHtml(id)).join(", ")}` : ""}
+                        ${Array.isArray(review.rulings_cited) && review.rulings_cited.length > 0 ? `<br>Rulings cited: ${review.rulings_cited.map((id) => {
+                            const ruling = (window.PowRulingRegister?.RULINGS || []).find((entry) => entry.ruling_id === id);
+                            return `${escapeHtml(id)}${ruling?.status === "proposed" ? ` <span class="badge-proposed" title="Proposed on ${escapeHtml(ruling.date)}; not yet ruled">Proposed rule</span>` : ""}`;
+                        }).join(", ")}` : ""}
                         ${review.decision_note ? `<br>${escapeHtml(review.decision_note)}` : ""}
                     </div>
                 ` : ""}

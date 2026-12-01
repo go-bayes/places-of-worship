@@ -198,6 +198,17 @@ assert.match(linkedDetail, /<br>Identity: successor at a new site/);
 assert.match(linkedDetail, /<br>Linked place: nz-a, &lt;b&gt;x&lt;\/b&gt;/);
 assert.equal(portal.identityLabel("relocation"), "relocation (before definition 0.1.6)");
 
+// b34: a criteria rejection shows its pill and caveat; a proposed ruling cited carries the badge
+portal.state.selected = {
+    task: { task_id: "t-rej", name: "Hall", status: "reviewed", task_type: "verify", priority: "high" },
+    latestReview: { decision_status: "rejected", rejection_kind: "criteria_not_met", criteria_assessment: { c1: { finding: "met" }, c2: { finding: "not_met", reason: "held_once_only" }, c3: { finding: "met" } }, rulings_cited: ["R-2026-12-02-02", "R-2026-12-02-10"], decision_note: "A graduation hall." },
+};
+portal.renderDetail();
+const rejectedDetail = elements.get("detailPanel").innerHTML;
+assert.match(rejectedDetail, /Does not meet the project(?:'|&#39;|&#039;)s criteria \(criterion 2: held once only\)/);
+assert.match(rejectedDetail, /It does not judge whether the site is sacred/);
+assert.match(rejectedDetail, /R-2026-12-02-02 <span class="badge-proposed"[^>]*>Proposed rule<\/span>, R-2026-12-02-10\s*<br>/);
+
 // a task that cannot be decided offers no chooser menu and disables the two buttons
 const closed = portal.decisionForm(row("t9", "exported").task, null);
 assert.doesNotMatch(closed, /More outcomes/);

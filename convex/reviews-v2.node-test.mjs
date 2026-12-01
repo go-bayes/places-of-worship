@@ -5,7 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
-const { recordReviewDecision, getReviewSnapshot, listIdentityPassagesForDraft } = await import("./reviews.ts");
+const { recordReviewDecision, batchRecordReviewDecisions, getReviewSnapshot, listIdentityPassagesForDraft } = await import("./reviews.ts");
 const { canonicalJson, sha256 } = await import("./lib/sha256.ts");
 const { C07_REFUSAL, A19_REFUSAL } = await import("./lib/identityFindings.ts");
 const { DEFINITION_STAMP, RULINGS } = await import("./lib/rulingRegister.generated.ts");
@@ -214,4 +214,18 @@ test("a place link no task carries is held back once, then kept on confirmation"
   await assert.rejects(decide(ctx, { decision_status: "rejected", rejection_kind: "component_of_other_place", place_links: links }, { snapshot: false }), /Unmatched linked place/);
   await decide(ctx, { decision_status: "rejected", rejection_kind: "component_of_other_place", place_links: links, confirm_unmatched_links: true }, { snapshot: false });
   assert.equal(ctx.rows.place_links[0].to_ref, "w987654");
+});
+
+test("the batch route takes review_v2 items under the same rules, and v1 items as before", async () => {
+  const ctx = world();
+  const inspected = await getReviewSnapshot._handler(ctx, { taskId: "task_1", evidenceDraftId: "draft_1" });
+  const item = (decision) => ({ task_id: "task_1", evidence_draft_id: "draft_1", snapshot_hash: inspected.snapshot_hash, decision: { evidence_draft_id: "draft_1", decision_status: "accepted_for_export", decision_note: "Checked the dossier and its sources.", ...decision } });
+  await assert.rejects(batchRecordReviewDecisions._handler(ctx, { items: [item({ review_contract_version: "review_v2", identity_decision: "new_candidate" })] }), /Assess criteria 1 to 3/);
+  assert.equal(ctx.rows.review_decisions.length, 0);
+  await batchRecordReviewDecisions._handler(ctx, { items: [item({ review_contract_version: "review_v2", identity_decision: "new_candidate", criteria_assessment: allMet })] });
+  assert.equal(ctx.rows.review_decisions[0].decision_hash_version, 2);
+  const old = world();
+  const oldSnapshot = await getReviewSnapshot._handler(old, { taskId: "task_1", evidenceDraftId: "draft_1" });
+  await batchRecordReviewDecisions._handler(old, { items: [{ task_id: "task_1", evidence_draft_id: "draft_1", snapshot_hash: oldSnapshot.snapshot_hash, decision: { evidence_draft_id: "draft_1", decision_status: "accepted_for_export", decision_note: "Checked the dossier and its sources." } }] });
+  assert.equal(old.rows.review_decisions[0].decision_hash_version, 1);
 });
