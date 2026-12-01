@@ -139,7 +139,7 @@ missing deployment environment variable before hosted settings are available.
 Run `npx convex dev --once` after changing the provider configuration. That
 pushes to the deployment named in `.env.local` (`dev:pastel-goshawk-398`),
 which is the deployment the live portals use. `npx convex deploy` targets the
-separate prod deployment (`valiant-octopus-914`), which is empty by design
+separate prod deployment (name kept in the project's private records), which is empty by design
 pending the dev-to-prod cutover ruling; pushing there changes nothing the
 portals see.
 

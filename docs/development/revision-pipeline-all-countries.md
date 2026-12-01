@@ -103,7 +103,7 @@ pipeline and the Points: period layer.
 ## Phase R5 — deployment governance (PI ruling required before scale)
 
 Correction from the R1 build (2026-07-10): a prod deployment already
-exists (`prod:valiant-octopus-914`) with an empty users table by design;
+exists (the production deployment) with an empty users table by design;
 the portals and all data live on the dev deployment
 (`pastel-goshawk-398`). The ruling is therefore a CUTOVER question, not a
 creation question. Before tranche-two seeding or any additional RA beyond
