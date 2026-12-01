@@ -183,6 +183,33 @@ test("place registry: a typed split_from link retires the source, which then poi
   assert.equal(place(w, "candidate:task_2").status, "active");
 });
 
+// a place split into two successors: each successor is added to the
+// source, which stays retired; neither successor retires the other
+for (const order of [["task_2", "task_3"], ["task_3", "task_2"]]) {
+  test(`place registry: two splits from one place leave both successors active (${order.join(" then ")})`, async () => {
+    const w = await people();
+    await w.addTask(osmTask("task_1", 300));
+    await w.addTask({ task_id: "task_2", status: "in_progress", candidate_site_id: "candidate:task_2" });
+    await w.addTask({ task_id: "task_3", status: "in_progress", candidate_site_id: "candidate:task_3" });
+    await accept(w, "task_1", { identity_decision: "same_site" });
+    for (const taskId of order) {
+      const task = w.row("tasks", "task_id", taskId);
+      const plan = await planPlace(w.ctx, task, { review_decision_id: `d_${taskId}`, identity_decision: "split" }, [{ link_type: "split_from", to_ref: "n300" }]);
+      assert.deepEqual(plan.retire_into_self, ["n300"]);
+      await applyPlacePlan(w.ctx, task, plan, `acceptance_${taskId}`, 1);
+    }
+    assert.equal(place(w, "n300").status, "retired");
+    assert.deepEqual(place(w, "n300").replaced_by, ["candidate:task_2", "candidate:task_3"]);
+    assert.equal(place(w, "n300").retired_by_acceptance_id, `acceptance_${order[0]}`);
+    assert.equal(place(w, "candidate:task_2").status, "active");
+    assert.equal(place(w, "candidate:task_3").status, "active");
+    assert.deepEqual(place(w, "candidate:task_2").replaced_by, []);
+    assert.deepEqual(place(w, "candidate:task_3").replaced_by, []);
+    // two active places, so two places are counted
+    assert.equal(w.rows.places.filter((row) => row.status === "active").length, 2);
+  });
+}
+
 test("place registry: an id is never reused: a site_id already held is refused, and minting skips a held id", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 404));

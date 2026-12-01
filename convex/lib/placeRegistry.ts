@@ -121,6 +121,20 @@ async function placesForLinkedRef(ctx: Reader, ref: string): Promise<Doc<"places
   return named !== null ? [named] : await placesForRef(ctx, ref);
 }
 
+// the place a split_from link or a v1 split names as its source: the named
+// place itself, active or already retired by an earlier split, so a second
+// successor is added to the same source rather than retiring the first
+// successor. refuses a ref that names none or several
+async function oneSplitSource(ctx: Reader, ref: string): Promise<string> {
+  const named = await placesForLinkedRef(ctx, ref);
+  if (named.length > 1) throw new Error("This reference names two places; choose one in the link.");
+  const [only] = named;
+  if (only === undefined) {
+    throw new Error(`The linked place ${ref} is not in the place registry yet; accept that place first, or run the registry backfill.`);
+  }
+  return only.site_id;
+}
+
 // the one active place a linked ref names; refuses a ref that names none
 // or several
 async function oneActivePlace(ctx: Reader, ref: string): Promise<string> {
@@ -292,15 +306,15 @@ export async function planPlace(
   const typed = placeLinks.filter((link) => link.link_type === "merged_into" || link.link_type === "split_from");
   if (typed.length > 0) {
     for (const link of typed) {
-      const target = await oneActivePlace(ctx, link.to_ref);
-      (link.link_type === "merged_into" ? retireSelfInto : retireIntoSelf).push(target);
+      if (link.link_type === "merged_into") retireSelfInto.push(await oneActivePlace(ctx, link.to_ref));
+      else retireIntoSelf.push(await oneSplitSource(ctx, link.to_ref));
     }
   } else if (basis === "merge") {
     for (const ref of decision?.linked_site_ids ?? []) retireSelfInto.push(await oneActivePlace(ctx, ref));
   } else if (basis === "split") {
     // a v1 split names the place it split from, which is retired and
     // replaced by this task's place, as a typed split_from link does
-    for (const ref of decision?.linked_site_ids ?? []) retireIntoSelf.push(await oneActivePlace(ctx, ref));
+    for (const ref of decision?.linked_site_ids ?? []) retireIntoSelf.push(await oneSplitSource(ctx, ref));
   }
   const unique = (ids: string[]) => [...new Set(ids)].sort();
   const plan: PlacePlan = {
