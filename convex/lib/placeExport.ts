@@ -35,12 +35,16 @@ export type TaskExportInput = {
   acceptance_created_at: number | null;
   draft: Doc<"evidence_drafts">;
   derived_states: Doc<"derived_target_year_states">[];
-  occupancies: Pick<Doc<"site_occupancies">, "privacy_flag">[];
+  occupancies: Pick<Doc<"site_occupancies">, "privacy_flag" | "link_id">[];
   claims: Doc<"historical_claims">[];
   occupancy_links: Doc<"occupancy_links">[];
   place_links: Doc<"place_links">[];
   // to_ref of each place link, resolved to the one place it names
   to_site_ids: Record<string, string | null>;
+  // the refs the task itself carries (its task id, map site id, osm object,
+  // candidate id and source record): the only refs a public registry row
+  // may list
+  own_refs: Pick<Doc<"place_refs">, "ref" | "ref_kind">[];
 };
 
 const SETTLED = new Set(["reviewer_confirmed", "reviewer_overridden"]);
@@ -174,6 +178,13 @@ export function buildPlaceFiles(
   const placeLinks: PlaceLinkRow[] = [];
   const registry = new Map<string, PlaceRegistryRow>();
   const sharing = new Map<string, string[]>();
+  // a registry row lists only refs a clear task of this bundle carries, so
+  // a private sibling's task id or source record never reaches a public file
+  const publicRefs = new Set<string>();
+  for (const input of sorted) {
+    if (privateIds.has(input.task.task_id)) continue;
+    for (const ref of input.own_refs) publicRefs.add(ref.ref_kind + " " + ref.ref);
+  }
 
   for (const input of sorted) {
     if (input.place === null) continue;
@@ -191,7 +202,10 @@ export function buildPlaceFiles(
 
     const known = registry.get(siteId);
     const mergedRefs = new Map((known?.refs ?? []).map((ref) => [ref.ref_kind + " " + ref.ref, ref]));
-    for (const ref of refs) mergedRefs.set(ref.ref_kind + " " + ref.ref, { ref: ref.ref, ref_kind: ref.ref_kind });
+    for (const ref of refs) {
+      const key = ref.ref_kind + " " + ref.ref;
+      if (publicRefs.has(key)) mergedRefs.set(key, { ref: ref.ref, ref_kind: ref.ref_kind });
+    }
     registry.set(siteId, {
       site_id: siteId,
       status: place.status,
@@ -250,8 +264,11 @@ export function buildPlaceFiles(
         definition_stamp: (settled?.confirmed_definition_stamp as DefinitionStampValue | undefined) ?? null,
       });
     }
+    // a link no current period names stays on record but is not exported:
+    // it would add a community the record no longer shows
+    const namedLinks = new Set(input.occupancies.map((row) => row.link_id).filter((id): id is string => typeof id === "string"));
     for (const link of [...input.occupancy_links].sort((a, b) => (a.link_id < b.link_id ? -1 : 1))) {
-      if (link.parent_draft_id !== input.draft.evidence_draft_id) continue;
+      if (link.parent_draft_id !== input.draft.evidence_draft_id || !namedLinks.has(link.link_id)) continue;
       communityUseLinks.push({
         site_id: siteId,
         task_id: input.task.task_id,
@@ -285,6 +302,35 @@ export function buildPlaceFiles(
       .map(([siteId, ids]) => ({ site_id: siteId, task_ids: ids, row_task_id: rowTasks.get(siteId) as string }))
       .sort((a, b) => (a.site_id < b.site_id ? -1 : 1)),
   };
+}
+
+// pooling bundles (frozen-exports.md, counting unit): for each site_id, the
+// bundle frozen last whose registry lists it stands for the place. a place
+// that bundle lists as retired drops out; otherwise that bundle's rows for
+// it are kept, so the pooled rows hold one row per site_id and year again
+export type PoolableBundle = {
+  frozen_at: number;
+  place_year_states: readonly PlaceYearStateRow[];
+  place_registry: readonly Pick<PlaceRegistryRow, "site_id" | "status">[];
+};
+export function poolPlaceYearStates(bundles: readonly PoolableBundle[]): PlaceYearStateRow[] {
+  const latest = new Map<string, { bundle: number; frozenAt: number; status: string }>();
+  bundles.forEach((bundle, index) => {
+    for (const row of bundle.place_registry) {
+      const known = latest.get(row.site_id);
+      if (known === undefined || bundle.frozen_at > known.frozenAt || (bundle.frozen_at === known.frozenAt && index > known.bundle)) {
+        latest.set(row.site_id, { bundle: index, frozenAt: bundle.frozen_at, status: row.status });
+      }
+    }
+  });
+  const out: PlaceYearStateRow[] = [];
+  bundles.forEach((bundle, index) => {
+    for (const row of bundle.place_year_states) {
+      const chosen = latest.get(row.site_id);
+      if (chosen !== undefined && chosen.bundle === index && chosen.status === "active") out.push(row);
+    }
+  });
+  return out.sort((a, b) => (a.site_id < b.site_id ? -1 : a.site_id > b.site_id ? 1 : a.target_year - b.target_year));
 }
 
 // definition 0.1.7: the rejections a curator may list and download. a

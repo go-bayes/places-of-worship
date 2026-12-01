@@ -1675,6 +1675,12 @@ test("counting unit: distinct site_id values reproduce the place counts, unlike 
       await w.db.insert("occupancy_links", {
         parent_draft_id: draftId, task_id: draftId.split(":")[0], link_id: linkId, community_label: `Community ${linkId}`, created_at: 1, updated_at: 1,
       });
+      // a current period names each link; a link no period names is not
+      // exported
+      await w.db.insert("site_occupancies", {
+        occupancy_id: `${draftId}:${linkId}`, task_id: draftId.split(":")[0], parent_evidence_draft_id: draftId, link_id: linkId,
+        claim_status: "submitted", privacy_flag: "clear", segment_index: 0, created_at: 1,
+      });
     }
   }
 

@@ -1,0 +1,84 @@
+// the place files of a v2 bundle, built from rows already read: the
+// registry lists only refs a clear task of the bundle carries, a community
+// link no current period names is not exported, and pooling bundles keeps
+// one row per site_id and year
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+// the convex sources import without extensions
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+      for (const extension of [".js", ".ts"]) {
+        const candidate = new URL(`${specifier}${extension}`, context.parentURL);
+        if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const { buildPlaceFiles, poolPlaceYearStates } = await import("./placeExport.ts");
+const { countPlacesByYear } = await import("./portalContracts.ts");
+
+const YEARS = [2013, 2018];
+function input(taskId, { siteId = "n1", privacy = "clear", refs, ownRefs, links = [], periods = [], statuses = { 2013: "present", 2018: "present" }, acceptedAt = 1 } = {}) {
+  return {
+    task: { task_id: taskId, country_code: "NZ" },
+    map_ref: "n1",
+    place: {
+      place: { site_id: siteId, status: "active", replaced_by: [], minted_from_task_id: "task_a", created_at: 1 },
+      refs: refs ?? [{ ref: taskId, ref_kind: "task" }],
+    },
+    decision: { review_decision_id: taskId + ":review", identity_decision: "same_site", created_at: acceptedAt },
+    acceptance_created_at: acceptedAt,
+    draft: { evidence_draft_id: taskId + ":draft", privacy_flag: privacy, target_year_statuses: statuses },
+    derived_states: [],
+    occupancies: periods.map((linkId) => ({ privacy_flag: privacy, link_id: linkId })),
+    claims: [],
+    occupancy_links: links.map((linkId) => ({ parent_draft_id: taskId + ":draft", link_id: linkId, community_label: linkId })),
+    place_links: [],
+    to_site_ids: {},
+    own_refs: ownRefs ?? [{ ref: taskId, ref_kind: "task" }],
+  };
+}
+
+test("a registry row names no private or absent sibling's refs", () => {
+  const placeRefs = [
+    { ref: "task_a", ref_kind: "task" },
+    { ref: "task_p", ref_kind: "task" },
+    { ref: "task_out", ref_kind: "task" },
+    { ref: "n1", ref_kind: "osm" },
+    { ref: "house-church-record-77", ref_kind: "source_record" },
+  ];
+  const clear = input("task_a", { refs: placeRefs, ownRefs: [{ ref: "task_a", ref_kind: "task" }, { ref: "n1", ref_kind: "osm" }], acceptedAt: 2 });
+  const hidden = input("task_p", { privacy: "private", refs: placeRefs, ownRefs: [{ ref: "task_p", ref_kind: "task" }, { ref: "house-church-record-77", ref_kind: "source_record" }], acceptedAt: 1 });
+  const files = buildPlaceFiles([clear, hidden], YEARS);
+  assert.deepEqual(files.place_registry.map((row) => row.refs), [[{ ref: "n1", ref_kind: "osm" }, { ref: "task_a", ref_kind: "task" }]]);
+});
+
+test("a community link no current period names is left out of community_use_links", () => {
+  const files = buildPlaceFiles([input("task_a", { links: ["link:a", "link:old"], periods: ["link:a"] })], YEARS);
+  assert.deepEqual(files.community_use_links.map((row) => row.link_id), ["link:a"]);
+});
+
+test("pooling bundles keeps, for each site_id, the rows of the bundle frozen last, and drops a place it lists as retired", () => {
+  const early = buildPlaceFiles([input("task_a", { siteId: "n1" }), input("task_b", { siteId: "n2" })], YEARS);
+  const late = buildPlaceFiles([input("task_c", { siteId: "n1", statuses: { 2013: "absent", 2018: "present" } })], YEARS);
+  const retired = { place_year_states: [], place_registry: [{ site_id: "n2", status: "retired" }] };
+  const pooled = poolPlaceYearStates([
+    { frozen_at: 10, place_year_states: early.place_year_states, place_registry: early.place_registry },
+    { frozen_at: 20, place_year_states: late.place_year_states, place_registry: late.place_registry },
+  ]);
+  // one row per site_id and year, the later bundle's status for n1
+  assert.deepEqual(pooled.map((row) => [row.site_id, row.target_year, row.status]), [["n1", 2013, "absent"], ["n1", 2018, "present"], ["n2", 2013, "present"], ["n2", 2018, "present"]]);
+  assert.deepEqual([...countPlacesByYear(pooled, "present").entries()], [[2013, 1], [2018, 2]]);
+  const withRetirement = poolPlaceYearStates([
+    { frozen_at: 10, place_year_states: early.place_year_states, place_registry: early.place_registry },
+    { frozen_at: 30, ...retired },
+  ]);
+  assert.deepEqual([...new Set(withRetirement.map((row) => row.site_id))], ["n1"]);
+});

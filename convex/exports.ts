@@ -40,8 +40,8 @@ import {
   type TaskExportInput,
   type TaskPlace,
 } from "./lib/placeExport";
-import { placeForTask, placesForRef } from "./lib/placeRegistry";
-import { mapRefOf } from "./lib/placeRefs";
+import { placeForTask, placeNamedBySiteId, placesForRef } from "./lib/placeRegistry";
+import { mapRefOf, registryRefsOf } from "./lib/placeRefs";
 import { assertOneRowPerPlace, assertPlaceYearGrid } from "./lib/portalContracts";
 import { DEFINITION_STAMP } from "./lib/rulingRegister.generated.ts";
 import { OCCUPANCY_DERIVATION_VERSION } from "./lib/occupancies";
@@ -502,7 +502,10 @@ async function collectBundleRows(
     placeLinks.push(...links);
     for (const link of links) {
       if (Object.hasOwn(toSiteIds, link.to_ref)) continue;
-      const named = await placesForRef(ctx, link.to_ref);
+      // a registry site_id names its own place, even where another place
+      // shares its osm point; any other ref names the one place holding it
+      const bySiteId = await placeNamedBySiteId(ctx, link.to_ref);
+      const named = bySiteId !== null ? [bySiteId] : await placesForRef(ctx, link.to_ref);
       toSiteIds[link.to_ref] = named.length === 1 ? named[0].site_id : null;
     }
     if (authority.evidence_draft_id !== undefined) {
@@ -578,6 +581,7 @@ function taskExportInputs(rows: BundleRows): TaskExportInput[] {
       occupancy_links: rows.occupancyLinks.filter((row) => row.parent_draft_id === draft.evidence_draft_id),
       place_links: rows.placeLinks.filter((row) => row.task_id === task.task_id),
       to_site_ids: rows.toSiteIds,
+      own_refs: registryRefsOf(task),
     });
   }
   return inputs;
