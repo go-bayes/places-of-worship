@@ -1844,6 +1844,7 @@ fn propose_site_observation_event(
         confidence,
         optional_field(row, "evidence_summary"),
         "source_observation",
+        None,
     )];
 
     build_worship_observation_event(
@@ -1907,6 +1908,14 @@ fn propose_wide_evidence_event(
             .filter(|value| !value.is_empty())
             .unwrap_or("source_observation");
         let target_date = format!("{year}-09-01");
+        // the gap a bridged year spans passes through with its basis
+        let gap_field = format!("target_year_{year}_gap_years");
+        let gap_years = match optional_field(row, &gap_field).filter(|value| !value.is_empty()) {
+            None => None,
+            Some(text) => Some(text.parse::<i64>().with_context(|| {
+                format!("{gap_field} must be a whole number of years, not {text:?}")
+            })?),
+        };
         target_year_affects.push(target_year_affect(
             &target_date,
             status,
@@ -1914,6 +1923,7 @@ fn propose_wide_evidence_event(
             optional_probability(row, &probability_field)?,
             optional_field(row, &evidence_field),
             basis,
+            gap_years,
         ));
     }
     if target_year_affects.is_empty() {
@@ -2124,6 +2134,7 @@ fn target_year_affect(
     confidence: Option<f64>,
     note: Option<&str>,
     basis: &str,
+    gap_years: Option<i64>,
 ) -> Value {
     let mut object = serde_json::Map::new();
     object.insert(
@@ -2144,6 +2155,10 @@ fn target_year_affect(
         object.insert("confidence".to_owned(), Value::Number(value));
     }
     object.insert("basis".to_owned(), Value::String(basis.to_owned()));
+    // a bridged year carries the length of the gap it spans
+    if let Some(value) = gap_years {
+        object.insert("gap_years".to_owned(), Value::from(value));
+    }
     if let Some(value) = note {
         object.insert("note".to_owned(), Value::String(value.to_owned()));
     }
@@ -2572,6 +2587,9 @@ struct SiteChangeset {
     site_id: Option<String>,
     matched_current_site_id: Option<String>,
     candidate_site_id: Option<String>,
+    // the place registry's site_id of a v2 place: the unit places are
+    // counted in
+    registry_site_id: Option<String>,
     event_count: usize,
     events: Vec<EventSummary>,
     worship_use_status: Option<Transition<String>>,
@@ -2605,6 +2623,8 @@ struct TargetYearAffect {
     target_year_status: String,
     worship_use_status: Option<String>,
     basis: Option<String>,
+    // the length of the gap a bridged year spans
+    gap_years: Option<i64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2772,45 +2792,46 @@ fn event_recorded_at(event: &Value) -> &str {
         .unwrap_or("")
 }
 
-fn site_key_for_event(event: &Value) -> (String, Option<String>, Option<String>, Option<String>) {
+type SiteKey = (
+    String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
+
+// a changeset's key and identifiers: (key, site_id, matched, candidate,
+// registry_site_id). the place registry's id groups and names a v2 place
+fn site_key_for_event(event: &Value) -> SiteKey {
     let target = event.get("target");
-    let site_id = target
-        .and_then(|t| t.get("site_id"))
-        .and_then(Value::as_str)
-        .map(str::to_owned);
+    let field = |name: &str| {
+        target
+            .and_then(|t| t.get(name))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    };
+    let site_id = field("site_id");
+    let matched = field("matched_current_site_id");
+    let candidate = field("candidate_site_id");
+    // the place registry's id groups a place's events: places that share a
+    // map point stay apart, and a candidate place is grouped by its place
+    let registry = field("registry_site_id");
     if let Some(value) = site_id.as_ref() {
         return (
             format!("site:{value}"),
             Some(value.clone()),
-            target
-                .and_then(|t| t.get("matched_current_site_id"))
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-            target
-                .and_then(|t| t.get("candidate_site_id"))
-                .and_then(Value::as_str)
-                .map(str::to_owned),
+            matched,
+            candidate,
+            registry,
         );
     }
-    let matched = target
-        .and_then(|t| t.get("matched_current_site_id"))
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    // the place registry's id groups a place's events: places that share a
-    // map point stay apart, and a candidate place is grouped by its place
-    let registry = target
-        .and_then(|t| t.get("registry_site_id"))
-        .and_then(Value::as_str)
-        .map(str::to_owned);
     if let Some(value) = registry.as_ref() {
         return (
             format!("place:{value}"),
             None,
             matched,
-            target
-                .and_then(|t| t.get("candidate_site_id"))
-                .and_then(Value::as_str)
-                .map(str::to_owned),
+            candidate,
+            Some(value.clone()),
         );
     }
     if let Some(value) = matched.as_ref() {
@@ -2818,37 +2839,37 @@ fn site_key_for_event(event: &Value) -> (String, Option<String>, Option<String>,
             format!("matched:{value}"),
             None,
             Some(value.clone()),
-            target
-                .and_then(|t| t.get("candidate_site_id"))
-                .and_then(Value::as_str)
-                .map(str::to_owned),
+            candidate,
+            None,
         );
     }
-    let candidate = target
-        .and_then(|t| t.get("candidate_site_id"))
-        .and_then(Value::as_str)
-        .map(str::to_owned);
     if let Some(value) = candidate.as_ref() {
         return (
             format!("candidate:{value}"),
             None,
             None,
             Some(value.clone()),
+            None,
         );
     }
-    ("<unknown>".to_owned(), None, None, None)
+    ("<unknown>".to_owned(), None, None, None, None)
 }
 
-type SiteIdTuple = (Option<String>, Option<String>, Option<String>);
+type SiteIdTuple = (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
 
 fn build_site_changesets(events: &[ProposedEvent]) -> Vec<SiteChangeset> {
     let mut grouped: BTreeMap<String, Vec<&ProposedEvent>> = BTreeMap::new();
     let mut keys_to_ids: BTreeMap<String, SiteIdTuple> = BTreeMap::new();
     for event in events {
-        let (key, site_id, matched, candidate) = site_key_for_event(&event.event);
+        let (key, site_id, matched, candidate, registry) = site_key_for_event(&event.event);
         keys_to_ids
             .entry(key.clone())
-            .or_insert((site_id, matched, candidate));
+            .or_insert((site_id, matched, candidate, registry));
         grouped.entry(key).or_default().push(event);
     }
 
@@ -2861,8 +2882,8 @@ fn build_site_changesets(events: &[ProposedEvent]) -> Vec<SiteChangeset> {
                     .cmp(event_recorded_at(&b.event))
                     .then(a.record_index.cmp(&b.record_index))
             });
-            let (site_id, matched_current_site_id, candidate_site_id) =
-                keys_to_ids.remove(&key).unwrap_or((None, None, None));
+            let (site_id, matched_current_site_id, candidate_site_id, registry_site_id) =
+                keys_to_ids.remove(&key).unwrap_or((None, None, None, None));
             let mut summaries = Vec::with_capacity(events_sorted.len());
             for event in &events_sorted {
                 summaries.push(EventSummary {
@@ -2904,6 +2925,7 @@ fn build_site_changesets(events: &[ProposedEvent]) -> Vec<SiteChangeset> {
                 site_id,
                 matched_current_site_id,
                 candidate_site_id,
+                registry_site_id,
                 event_count: events_sorted.len(),
                 events: summaries,
                 worship_use_status,
@@ -3089,12 +3111,14 @@ fn reduce_target_year_affects(events: &[&ProposedEvent]) -> Vec<TargetYearAffect
                 .get("basis")
                 .and_then(Value::as_str)
                 .map(str::to_owned);
+            let gap_years = entry.get("gap_years").and_then(Value::as_i64);
             affects.push(TargetYearAffect {
                 target_year,
                 previous_target_year_status: previous,
                 target_year_status,
                 worship_use_status,
                 basis,
+                gap_years,
             });
         }
     }
@@ -3119,7 +3143,7 @@ fn aggregate_target_years(events: &[ProposedEvent]) -> BTreeMap<String, TargetYe
 
     let mut per_pair: BTreeMap<(String, String), PerPair> = BTreeMap::new();
     for event in events {
-        let (site_key, _, _, _) = site_key_for_event(&event.event);
+        let (site_key, _, _, _, _) = site_key_for_event(&event.event);
         let recorded_at = event_recorded_at(&event.event).to_owned();
         let record_index = event.record_index;
         let Some(list) = event
@@ -4298,6 +4322,11 @@ fn validate_csv(input: &Path, template_dir: &Path) -> Result<ValidationSummary> 
     let template = templates.detect(input_headers.iter().copied());
 
     match template {
+        // a wide header of either version for any country's years has
+        // already matched the template's shape
+        Some(template)
+            if templates.wide_shape_matches(&input_headers)
+                && template.filename == "site_evidence_wide.csv" => {}
         Some(template) => {
             if let Some(expected) = templates.headers.get(template.filename) {
                 if expected.len() != headers.len() {
@@ -4356,6 +4385,38 @@ struct CsvTemplate {
     name: &'static str,
     filename: &'static str,
     required_fields: &'static [&'static str],
+}
+
+// the wide evidence header before definition 0.1.7 (no site_id, map_ref,
+// per-year v2 columns or definition_sha256), accepted for one release
+const LEGACY_WIDE_HEADER: &str = include_str!(
+    "../../../docs/templates/ra-historical-site-evidence/site_evidence_wide.pre-0.1.7.csv"
+);
+
+// a wide header split into its columns outside the years, in order, and
+// each target year with its per-year column suffixes, in order. none when
+// a year's columns are not contiguous or the years are not ascending
+type WideHeaderShape = (Vec<String>, Vec<(String, Vec<String>)>);
+
+fn wide_header_shape<'a>(headers: impl Iterator<Item = &'a str>) -> Option<WideHeaderShape> {
+    let mut outside = Vec::new();
+    let mut years: Vec<(String, Vec<String>)> = Vec::new();
+    for name in headers {
+        let year_part = name.strip_prefix("target_year_").and_then(|rest| {
+            let (year, suffix) = rest.split_once('_')?;
+            (year.len() == 4 && year.chars().all(|ch| ch.is_ascii_digit()))
+                .then(|| (year.to_owned(), suffix.to_owned()))
+        });
+        match year_part {
+            Some((year, suffix)) => match years.last_mut() {
+                Some((last, suffixes)) if *last == year => suffixes.push(suffix),
+                Some((last, _)) if *last >= year => return None,
+                _ => years.push((year, vec![suffix])),
+            },
+            None => outside.push(name.to_owned()),
+        }
+    }
+    Some((outside, years))
 }
 
 const CSV_TEMPLATES: &[CsvTemplate] = &[
@@ -4423,16 +4484,51 @@ impl CsvTemplates {
         headers: impl Iterator<Item = &'a str>,
     ) -> Option<&'static CsvTemplate> {
         let input_headers: Vec<&str> = headers.collect();
-        CSV_TEMPLATES.iter().find(|template| {
-            self.headers.get(template.filename).is_some_and(|expected| {
-                expected.len() == input_headers.len()
-                    && expected
-                        .iter()
-                        .map(String::as_str)
-                        .zip(input_headers.iter().copied())
-                        .all(|(left, right)| left == right)
+        CSV_TEMPLATES
+            .iter()
+            .find(|template| {
+                self.headers.get(template.filename).is_some_and(|expected| {
+                    expected.len() == input_headers.len()
+                        && expected
+                            .iter()
+                            .map(String::as_str)
+                            .zip(input_headers.iter().copied())
+                            .all(|(left, right)| left == right)
+                })
             })
-        })
+            .or_else(|| {
+                self.wide_shape_matches(&input_headers)
+                    .then(|| &CSV_TEMPLATES[0])
+            })
+    }
+
+    // a wide evidence header of either contract version (the current
+    // template, or the pre-0.1.7 one accepted for one release) for any
+    // country's target years: the columns outside the years match the
+    // template in order, and every year carries the template's per-year
+    // columns in order
+    fn wide_shape_matches(&self, input_headers: &[&str]) -> bool {
+        let current = self.headers.get("site_evidence_wide.csv");
+        let legacy: Vec<String> = LEGACY_WIDE_HEADER
+            .trim()
+            .split(',')
+            .map(str::to_owned)
+            .collect();
+        let input = wide_header_shape(input_headers.iter().copied());
+        let Some(input) = input else {
+            return false;
+        };
+        current
+            .into_iter()
+            .chain(std::iter::once(&legacy))
+            .filter_map(|expected| wide_header_shape(expected.iter().map(String::as_str)))
+            .any(|expected| {
+                expected.0 == input.0
+                    && input.1.iter().all(|(_, suffixes)| {
+                        expected.1.first().is_none_or(|(_, want)| want == suffixes)
+                    })
+                    && (input.1.is_empty() || !expected.1.is_empty())
+            })
     }
 
     fn header_mismatch_message(&self, input_headers: &[&str]) -> Option<String> {
@@ -4702,6 +4798,27 @@ fn validate_review_flags(
         .get("review_status")
         .map(|value| value.trim())
         .unwrap_or_default();
+    // a row carrying a registry site_id comes from a frozen portal export,
+    // which holds only accepted places: it must be cleared for publication
+    // whatever its form's review label says
+    let frozen_export_row = values
+        .get("site_id")
+        .is_some_and(|value| !value.trim().is_empty());
+    if frozen_export_row && review_status != "accepted" {
+        match values.get("privacy_flag").map(|value| value.trim()) {
+            Some("clear") => {}
+            value => summary.error(
+                Some(record_number),
+                Some("privacy_flag"),
+                None,
+                format!(
+                    "a frozen export row (it carries a site_id) must be cleared for publication, not privacy_flag={:?}",
+                    value.unwrap_or_default()
+                ),
+            ),
+        }
+        return;
+    }
     if review_status != "accepted" {
         return;
     }
@@ -5325,6 +5442,9 @@ mod tests {
         let mut chapel_a = wide_row(&present);
         chapel_a.insert("site_id".to_owned(), json!("osm:node/1"));
         chapel_a.insert("matched_current_site_id".to_owned(), json!("n1"));
+        chapel_a.insert("target_year_2018_status".to_owned(), json!("present"));
+        chapel_a.insert("target_year_2018_basis".to_owned(), json!("bridged"));
+        chapel_a.insert("target_year_2018_gap_years".to_owned(), json!("12"));
         let mut chapel_b = wide_row(&present);
         chapel_b.insert(
             "site_id".to_owned(),
@@ -5378,6 +5498,51 @@ mod tests {
         let schema_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas");
         validate_proposed_events(&events, &schema_dir)
             .expect("v2 events validate against the change-event schema");
+        // the bridged year keeps its gap, and each changeset names its
+        // place by registry site_id in its serialised output
+        let bridged = &events[0]["payload"]["target_year_affects"]
+            .as_array()
+            .expect("affects")
+            .iter()
+            .find(|entry| entry["target_year"] == json!("2018-09-01"))
+            .expect("the bridged year")
+            .clone();
+        assert_eq!(
+            (bridged["basis"].clone(), bridged["gap_years"].clone()),
+            (json!("bridged"), json!(12))
+        );
+        let proposed: Vec<ProposedEvent> = events
+            .iter()
+            .enumerate()
+            .map(|(index, event)| ProposedEvent {
+                record_index: index + 1,
+                event: event.clone(),
+            })
+            .collect();
+        let changesets = serde_json::to_value(build_site_changesets(&proposed)).expect("json");
+        let by_key = |key: &str| {
+            changesets
+                .as_array()
+                .expect("changesets")
+                .iter()
+                .find(|changeset| changeset["site_key"] == json!(key))
+                .expect("a changeset")
+                .clone()
+        };
+        let chapel = by_key("place:osm:node/1");
+        assert_eq!(chapel["registry_site_id"], json!("osm:node/1"));
+        assert_eq!(
+            by_key("place:pow:aaaaaaaaaaaaaaaaaaaaaaaaaa")["registry_site_id"],
+            json!("pow:aaaaaaaaaaaaaaaaaaaaaaaaaa")
+        );
+        let gap = chapel["target_year_affects"]
+            .as_array()
+            .expect("affects")
+            .iter()
+            .find(|entry| entry["target_year"] == json!("2018-09-01"))
+            .expect("the bridged year")["gap_years"]
+            .clone();
+        assert_eq!(gap, json!(12));
     }
 
     #[test]
@@ -5485,6 +5650,131 @@ mod tests {
         ]);
         let mut summary = ValidationSummary::new(Path::new("rows.csv"), "csv");
         validate_review_flags(&cleared, 1, &mut summary);
+        assert!(summary.errors.is_empty());
+    }
+
+    // writes a one-row csv under the given header, with the fields named
+    // set and every other cell blank, and validates it against the templates
+    fn validate_wide(
+        label: &str,
+        headers: &[String],
+        fields: &[(&str, &str)],
+    ) -> ValidationSummary {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let template_dir = repo_root.join("docs/templates/ra-historical-site-evidence");
+        let values: BTreeMap<&str, &str> = fields.iter().copied().collect();
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(headers).expect("header");
+        writer
+            .write_record(
+                headers
+                    .iter()
+                    .map(|name| values.get(name.as_str()).copied().unwrap_or("")),
+            )
+            .expect("row");
+        let input = std::env::temp_dir().join(format!(
+            "pow-wide-{label}-{}.csv",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        fs::write(&input, writer.into_inner().expect("csv bytes")).expect("write csv");
+        let summary = validate_csv(&input, &template_dir).expect("validate");
+        let _ = fs::remove_file(input);
+        summary
+    }
+
+    const ACCEPTED_ROW: &[(&str, &str)] = &[
+        ("evidence_row_id", "row-1"),
+        ("country_code", "NZ"),
+        ("source_dataset_id", "ds-1"),
+        ("source_type", "denominational_directory"),
+        ("review_status", "accepted"),
+        ("privacy_flag", "clear"),
+        ("licence_flag", "clear"),
+    ];
+
+    #[test]
+    fn wide_files_of_both_contract_versions_and_any_country_years_validate() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let template =
+            repo_root.join("docs/templates/ra-historical-site-evidence/site_evidence_wide.csv");
+        let current: Vec<String> = csv::Reader::from_path(&template)
+            .expect("open template")
+            .headers()
+            .expect("headers")
+            .iter()
+            .map(str::to_owned)
+            .collect();
+        let legacy: Vec<String> = LEGACY_WIDE_HEADER
+            .trim()
+            .split(',')
+            .map(str::to_owned)
+            .collect();
+        assert!(!legacy.contains(&"site_id".to_owned()));
+        // the pre-0.1.7 nz header is still the wide template
+        let old = validate_wide("legacy", &legacy, ACCEPTED_ROW);
+        assert!(old.errors.is_empty(), "{:#?}", old.errors);
+        assert!(old.warnings.is_empty(), "{:#?}", old.warnings);
+        // a current row with an unknown year
+        let mut fields = ACCEPTED_ROW.to_vec();
+        fields.push(("target_year_2018_status", "unknown"));
+        let now = validate_wide("current", &current, &fields);
+        assert!(now.errors.is_empty(), "{:#?}", now.errors);
+        // another country's target years under the current header
+        let vanuatu: Vec<String> = current
+            .iter()
+            .map(|name| {
+                name.replace("target_year_2013_", "target_year_1989_")
+                    .replace("target_year_2018_", "target_year_1999_")
+                    .replace("target_year_2023_", "target_year_2009_")
+            })
+            .collect();
+        let mut fields = ACCEPTED_ROW.to_vec();
+        fields.push(("country_code", "VU"));
+        fields.push(("target_year_1999_status", "present"));
+        let vu = validate_wide("vu", &vanuatu, &fields);
+        assert!(vu.errors.is_empty(), "{:#?}", vu.errors);
+        assert!(vu.warnings.is_empty(), "{:#?}", vu.warnings);
+        // a year missing one of its columns is not the wide template
+        let broken: Vec<String> = current
+            .iter()
+            .filter(|name| name.as_str() != "target_year_2018_basis")
+            .cloned()
+            .collect();
+        let bad = validate_wide("broken", &broken, ACCEPTED_ROW);
+        assert!(!bad.errors.is_empty() || !bad.warnings.is_empty());
+    }
+
+    #[test]
+    fn a_frozen_export_row_that_is_not_cleared_is_refused_whatever_its_review_label() {
+        for status in ["", "needs_review", "accepted"] {
+            let values: BTreeMap<&str, &str> = BTreeMap::from([
+                ("site_id", "osm:node/9000000001"),
+                ("review_status", status),
+                ("privacy_flag", "restricted"),
+                ("licence_flag", "clear"),
+            ]);
+            let mut summary = ValidationSummary::new(Path::new("site_evidence_wide.csv"), "csv");
+            validate_review_flags(&values, 1, &mut summary);
+            assert!(
+                summary
+                    .errors
+                    .iter()
+                    .any(|error| error.field.as_deref() == Some("privacy_flag")),
+                "a restricted frozen row with review_status={status:?} must be refused"
+            );
+        }
+        // a working row with no site_id keeps the old rule: only accepted
+        // rows are checked
+        let working: BTreeMap<&str, &str> = BTreeMap::from([
+            ("site_id", ""),
+            ("review_status", ""),
+            ("privacy_flag", "restricted"),
+        ]);
+        let mut summary = ValidationSummary::new(Path::new("rows.csv"), "csv");
+        validate_review_flags(&working, 1, &mut summary);
         assert!(summary.errors.is_empty());
     }
 

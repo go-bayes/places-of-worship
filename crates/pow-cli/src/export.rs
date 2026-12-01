@@ -895,6 +895,27 @@ fn verify_place_files(
         }
     }
 
+    // the bundle's target years come from the wide csv header alone, so a
+    // year missing for every place, and an extra year added for every place,
+    // are both caught; a country with no configured waves has none
+    let header_years: Option<BTreeSet<i64>> = file_bytes
+        .get("site_evidence_wide.csv")
+        .filter(|bytes| !bytes.is_empty())
+        .and_then(|bytes| {
+            let mut reader = csv::ReaderBuilder::new()
+                .flexible(true)
+                .from_reader(bytes.as_slice());
+            reader.headers().ok().map(|headers| {
+                headers
+                    .iter()
+                    .filter_map(|name| {
+                        name.strip_prefix("target_year_")
+                            .and_then(|rest| rest.strip_suffix("_status"))
+                            .and_then(|digits| digits.parse::<i64>().ok())
+                    })
+                    .collect()
+            })
+        });
     let mut years = BTreeSet::new();
     let mut cells = BTreeSet::new();
     for row in &states {
@@ -910,6 +931,19 @@ fn verify_place_files(
             continue;
         };
         years.insert(year);
+        if header_years
+            .as_ref()
+            .is_some_and(|expected| !expected.contains(&year))
+        {
+            push_error(
+                errors,
+                "counting",
+                Some("place_year_states.jsonl"),
+                format!(
+                    "site_id {site_id:?} has a row for {year}, which is not a target year of the bundle"
+                ),
+            );
+        }
         if !cells.insert((site_id.to_owned(), year)) {
             push_error(
                 errors,
@@ -927,36 +961,24 @@ fn verify_place_files(
             );
         }
     }
-    // the bundle's target years: those in the wide csv header as well as in
-    // the rows, so a year missing for every place is still caught
-    if let Some(bytes) = file_bytes.get("site_evidence_wide.csv")
-        && !bytes.is_empty()
-    {
-        let mut reader = csv::ReaderBuilder::new()
-            .flexible(true)
-            .from_reader(bytes.as_slice());
-        if let Ok(headers) = reader.headers() {
-            for name in headers {
-                if let Some(year) = name
-                    .strip_prefix("target_year_")
-                    .and_then(|rest| rest.strip_suffix("_status"))
-                    .and_then(|digits| digits.parse::<i64>().ok())
-                {
-                    years.insert(year);
-                }
+    // every active place has a wide row, so a bundle with active places and
+    // an empty wide csv is refused here rather than skipped
+    let expected_years = match &header_years {
+        Some(header) => header.clone(),
+        None => {
+            if !active.is_empty() {
+                push_error(
+                    errors,
+                    "counting",
+                    Some("site_evidence_wide.csv"),
+                    "place_registry.jsonl lists active places but site_evidence_wide.csv has no rows",
+                );
             }
+            years.clone()
         }
-    }
-    if years.is_empty() && !active.is_empty() {
-        push_error(
-            errors,
-            "counting",
-            Some("place_year_states.jsonl"),
-            "place_registry.jsonl lists active places but place_year_states.jsonl has no rows",
-        );
-    }
+    };
     for site_id in &active {
-        for year in &years {
+        for year in &expected_years {
             if !cells.contains(&(site_id.clone(), *year)) {
                 push_error(
                     errors,
@@ -2097,6 +2119,82 @@ mod tests {
         assert!(report.errors.iter().any(|error| error.check == "counting"
             && error.message.contains("is not an active place")
             && error.file.as_deref() == Some("site_evidence_wide.csv")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_year_added_for_every_place_is_detected() {
+        let dir = resealed_v2_copy("v2-extra-year", |dir| {
+            let path = dir.join("place_year_states.jsonl");
+            let text = fs::read_to_string(&path).expect("read file");
+            // one more year, 2999, for every place: the grid stays full, so
+            // only the header comparison can catch it
+            let first_year =
+                serde_json::from_str::<Map<String, Value>>(text.lines().next().expect("a row"))
+                    .expect("row")["target_year"]
+                    .clone();
+            let mut extra = String::new();
+            for line in text.lines() {
+                let mut row: Map<String, Value> = serde_json::from_str(line).expect("row");
+                if row["target_year"] == first_year {
+                    row.insert("target_year".to_owned(), json!(2999));
+                    extra.push_str(&serde_json::to_string(&row).expect("row json"));
+                    extra.push('\n');
+                }
+            }
+            assert!(!extra.is_empty());
+            fs::write(&path, format!("{text}{extra}")).expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.message.contains("not a target year of the bundle")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_bundle_with_active_places_and_an_empty_wide_csv_is_detected() {
+        let dir = resealed_v2_copy("v2-empty-wide", |dir| {
+            fs::write(dir.join("site_evidence_wide.csv"), "").expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.file.as_deref() == Some("site_evidence_wide.csv")
+            && error.message.contains("has no rows")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_bundle_for_a_country_with_no_waves_needs_no_place_years() {
+        let dir = resealed_v2_copy("v2-no-waves", |dir| {
+            let path = dir.join("site_evidence_wide.csv");
+            let text = fs::read_to_string(&path).expect("read file");
+            let mut reader = csv::ReaderBuilder::new().from_reader(text.as_bytes());
+            let headers = reader.headers().expect("headers").clone();
+            let keep: Vec<usize> = headers
+                .iter()
+                .enumerate()
+                .filter(|(_, name)| !name.starts_with("target_year_"))
+                .map(|(index, _)| index)
+                .collect();
+            let mut writer = csv::Writer::from_writer(Vec::new());
+            writer
+                .write_record(keep.iter().map(|&index| &headers[index]))
+                .expect("header");
+            for record in reader.records() {
+                let record = record.expect("record");
+                writer
+                    .write_record(keep.iter().map(|&index| &record[index]))
+                    .expect("record");
+            }
+            fs::write(&path, writer.into_inner().expect("csv bytes")).expect("write file");
+            fs::write(dir.join("place_year_states.jsonl"), "").expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            !report.errors.iter().any(|error| error.check == "counting"),
+            "{:#?}",
+            report.errors
+        );
         fs::remove_dir_all(&dir).ok();
     }
 
