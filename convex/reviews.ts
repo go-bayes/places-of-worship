@@ -16,7 +16,17 @@ import {
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { appendTaskEvent } from "./lib/taskEvents";
 import { assertLocationOutcome } from "./lib/locationOutcome";
-import { assertIdentityLinks, resolveIdentityLinks } from "./lib/identityLinks";
+import { assertIdentityLinks, assertPlaceLinks, distinctPlaceLinkRefs, resolveIdentityLinks } from "./lib/identityLinks";
+import { assertIdentityFindings, listIdentityPassages, passageLabel, type PassageSegmentRow } from "./lib/identityFindings";
+import {
+  assertAcceptanceCriteria,
+  assertCriteriaAssessment,
+  assertRejection,
+  assertRulingsCited,
+  currentDefinitionStamp,
+  decisionHashV2Envelope,
+  type HashedPlaceLink,
+} from "./lib/reviewDecisionV2";
 
 async function getTaskOrThrow(ctx: any, taskId: string): Promise<Doc<"tasks">> {
   const task = await ctx.db
@@ -333,10 +343,20 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
     // task carries must be a well-formed place identifier (jb, option b and
     // its revision of 2026-11-03), which is refused once with a warning
     // until the decision is recorded again with confirm_unmatched_links
-    const checkedLinks = assertIdentityLinks(task, args.decision);
-    const linkedSiteIds = checkedLinks === undefined
-      ? undefined
-      : await resolveIdentityLinks(ctx.db, task, checkedLinks, args.decision.confirm_unmatched_links === true);
+    // review_v2 (definition 0.1.7) replaces the untyped links with typed
+    // place links and adds findings, criteria, a rejection kind and cited
+    // rulings; without the envelope the v1 rules apply unchanged, so an open
+    // tab on the old portal keeps working
+    assertNoV2FieldsOnV1(args.decision);
+    const v2 = args.decision.review_contract_version === "review_v2"
+      ? await checkReviewV2(ctx, task, judgedDraft, args.decision)
+      : undefined;
+    const checkedLinks = v2 === undefined ? assertIdentityLinks(task, args.decision) : undefined;
+    const linkedSiteIds = v2 !== undefined
+      ? v2.linkedSiteIds
+      : checkedLinks === undefined
+        ? undefined
+        : await resolveIdentityLinks(ctx.db, task, checkedLinks, args.decision.confirm_unmatched_links === true);
     assertMaxString("review decision note", args.decision.decision_note, TASK_REASON_MAX);
     assertMaxString("accepted action", args.decision.accepted_action, MEDIUM_TEXT_MAX);
     assertMaxString("required follow-up", args.decision.required_follow_up, LONG_TEXT_MAX);
@@ -364,7 +384,17 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
       agent_review_id: args.decision.agent_review_id,
       agent_review_agreement: args.decision.agent_review_agreement,
       review_snapshot_hash: args.snapshotHash,
-      decision_hash_version: args.snapshotHash === undefined ? undefined : 1 as const,
+      decision_hash_version: v2 !== undefined ? 2 as const : args.snapshotHash === undefined ? undefined : 1 as const,
+      // review_v2: stored beside the version 1 fields and covered by the
+      // version 2 hash below; the place links are rows of place_links
+      ...(v2 === undefined ? {} : {
+        review_contract_version: "review_v2" as const,
+        identity_findings: args.decision.identity_findings,
+        criteria_assessment: args.decision.criteria_assessment,
+        rejection_kind: args.decision.rejection_kind,
+        rulings_cited: v2.rulingsCited,
+        definition_stamp: v2.definitionStamp,
+      }),
       // the exact version this decision refers to, outside the decision
       // hash below (versions 0 and 1 stay unchanged): pins acceptance to
       // this content so a later retirement, restoration, or content write
@@ -398,16 +428,48 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
       created_at: reviewDecisionRecord.created_at,
       updated_at: reviewDecisionRecord.updated_at,
     };
-    const decisionHash = sha256(canonicalJson(args.snapshotHash === undefined ? hashInput : {
-      schema_version: "review-decision.v1",
-      decision: hashInput,
-      review_snapshot_hash: args.snapshotHash,
-    }));
+    const decisionHash = sha256(canonicalJson(v2 !== undefined
+      ? decisionHashV2Envelope({
+        v1Fields: hashInput,
+        identityFindings: args.decision.identity_findings,
+        placeLinks: v2.placeLinks,
+        criteriaAssessment: args.decision.criteria_assessment,
+        rejectionKind: args.decision.rejection_kind,
+        rulingsCited: v2.rulingsCited,
+        definitionSha256: v2.definitionStamp.definition_sha256,
+        reviewSnapshotHash: args.snapshotHash,
+      })
+      : args.snapshotHash === undefined ? hashInput : {
+        schema_version: "review-decision.v1",
+        decision: hashInput,
+        review_snapshot_hash: args.snapshotHash,
+      }));
 
     await ctx.db.insert("review_decisions", {
       ...reviewDecisionRecord,
       decision_hash: decisionHash,
     });
+    // the typed links of a v2 decision, one row each, read from this task's
+    // place to the other place; written for every v2 decision that carries
+    // them, so the stored rows reproduce the decision hash, and export
+    // reads those of accepted decisions
+    if (v2 !== undefined) {
+      const fromRef = taskPlaceRef(task);
+      for (const [index, link] of v2.placeLinks.entries()) {
+        await ctx.db.insert("place_links", {
+          place_link_id: `${reviewDecisionId}:link:${index}`,
+          review_decision_id: reviewDecisionId,
+          task_id: args.taskId,
+          from_ref: fromRef,
+          to_ref: link.to_ref,
+          link_type: link.link_type,
+          ...(link.start === undefined ? {} : { start: link.start }),
+          ...(link.end === undefined ? {} : { end: link.end }),
+          ...(link.note === undefined ? {} : { note: link.note }),
+          created_at: now,
+        });
+      }
+    }
 
     await ctx.db.patch(task._id, {
       status: newTaskStatus,
@@ -444,6 +506,141 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
       task_status: newTaskStatus,
     };
 }
+
+// the review_v2 fields; a v1 decision carrying any of them is refused, so a
+// client never believes a finding or a criterion was recorded when it was not
+const V2_ONLY_FIELDS = ["identity_findings", "place_links", "criteria_assessment", "rejection_kind", "rulings_cited"] as const;
+
+function assertNoV2FieldsOnV1(decision: Record<string, unknown>): void {
+  if (decision.review_contract_version === "review_v2") return;
+  const given = V2_ONLY_FIELDS.filter((field) => decision[field] !== undefined);
+  if (given.length > 0) {
+    throw new Error(`${given.join(", ")} need review_contract_version "review_v2". Reload the review portal and record the decision again.`);
+  }
+}
+
+// the reference a task's place goes by until the place registry maps it:
+// its map site, then its candidate id, then the task id
+function taskPlaceRef(task: Doc<"tasks">): string {
+  return task.matched_current_site_id?.trim() || task.candidate_site_id?.trim() || task.task_id;
+}
+
+// the submitted periods, community-use links and function chain of the
+// draft under review: what the identity passages are read from
+async function passageInputs(ctx: MutationCtx | QueryCtx, draft: Doc<"evidence_drafts"> | null) {
+  if (draft === null) return { segments: [] as PassageSegmentRow[], links: [] as Doc<"occupancy_links">[], chain: undefined };
+  const draftId = draft.evidence_draft_id;
+  const segments = await ctx.db
+    .query("site_occupancies")
+    .withIndex("by_parent_status_and_segment", (q) => q.eq("parent_evidence_draft_id", draftId).eq("claim_status", "submitted"))
+    .take(21);
+  if (segments.length > 20) {
+    throw new Error("This evidence record has more than 20 active periods. Ask JB to repair the duplicate active set before deciding.");
+  }
+  const links = await ctx.db
+    .query("occupancy_links")
+    .withIndex("by_parent", (q) => q.eq("parent_draft_id", draftId))
+    .take(21);
+  return { segments: segments as PassageSegmentRow[], links, chain: draft.function_chain };
+}
+
+type ReviewV2Checked = {
+  linkedSiteIds: string[] | undefined;
+  placeLinks: HashedPlaceLink[];
+  rulingsCited: string[] | undefined;
+  definitionStamp: ReturnType<typeof currentDefinitionStamp>;
+};
+
+// the review_v2 rules of definition 0.1.7 (section 5.1 of the portal plan):
+// acceptance needs an identity decision, a criteria assessment with no
+// criterion not met, and a finding for every passage the record shows; a
+// rejection names its kind; typed place links fit the identity basis and
+// resolve like the v1 links; cited rulings are in the register. returns
+// what is stored and hashed
+async function checkReviewV2(
+  ctx: MutationCtx,
+  task: Doc<"tasks">,
+  draft: Doc<"evidence_drafts"> | null,
+  decision: typeof reviewDecisionInput.type,
+): Promise<ReviewV2Checked> {
+  const accepting = decision.decision_status === "accepted_for_export";
+  const basis = decision.identity_decision;
+  const placeLinks = decision.place_links ?? [];
+  if (accepting && basis === undefined) {
+    throw new Error("Choose the identity decision before accepting (new place, no predecessor, is a valid answer).");
+  }
+  // a duplicate names the record it repeats as before; every other basis
+  // names its places as typed links
+  if ((decision.linked_site_ids?.length ?? 0) > 0 && basis !== "duplicate") {
+    throw new Error("Name linked places as typed place links (for example predecessor, or linked by location); the untyped list is kept only for a duplicate.");
+  }
+  assertPlaceLinks(basis, placeLinks);
+  if (decision.criteria_assessment !== undefined) assertCriteriaAssessment(decision.criteria_assessment);
+  if (accepting) assertAcceptanceCriteria(decision.criteria_assessment);
+  assertRejection({
+    decisionStatus: decision.decision_status,
+    rejectionKind: decision.rejection_kind,
+    criteria: decision.criteria_assessment,
+    placeLinks,
+  });
+  const rulingsCited = assertRulingsCited(decision.rulings_cited);
+  const inputs = await passageInputs(ctx, draft);
+  const passages = listIdentityPassages(inputs.segments, inputs.links, inputs.chain, placeLinks);
+  assertIdentityFindings({
+    passages,
+    findings: decision.identity_findings,
+    accepting,
+    identityDecision: basis,
+    placeLinks,
+    segments: inputs.segments,
+  });
+  const confirm = decision.confirm_unmatched_links === true;
+  const refs = distinctPlaceLinkRefs(placeLinks);
+  const duplicateLinks = basis === "duplicate" ? assertIdentityLinks(task, decision) ?? [] : [];
+  // one resolution for every reference, so the unmatched warning names them
+  // all at once and two references to one place are refused together
+  const allRefs = [...new Set([...refs, ...duplicateLinks])];
+  const resolved = allRefs.length === 0 ? [] : await resolveIdentityLinks(ctx.db, task, allRefs, confirm);
+  const toRef = new Map(allRefs.map((ref, index) => [ref, resolved[index]]));
+  const hashedLinks: HashedPlaceLink[] = placeLinks.map((link) => {
+    const note = link.note?.trim();
+    return {
+      link_type: link.link_type,
+      to_ref: toRef.get(link.other_place_ref.trim()) as string,
+      ...(link.start === undefined ? {} : { start: link.start }),
+      ...(link.end === undefined ? {} : { end: link.end }),
+      ...(note ? { note } : {}),
+    };
+  });
+  return {
+    linkedSiteIds: resolved.length === 0 ? undefined : [...new Set(resolved)],
+    placeLinks: hashedLinks,
+    rulingsCited,
+    definitionStamp: currentDefinitionStamp(),
+  };
+}
+
+// the identity passages of a draft (definition 0.1.7): the resumptions,
+// moves and changes of community a review_v2 acceptance answers with one
+// finding each. the review form builds one fieldset per passage from this
+export const listIdentityPassagesForDraft = query({
+  args: { taskId: v.string(), evidenceDraftId: v.string() },
+  returns: v.array(v.object({
+    passage_key: v.string(),
+    kind: v.union(v.literal("resumption"), v.literal("move"), v.literal("community_change")),
+    label: v.string(),
+    passage_date: v.any(),
+    link_ids: v.array(v.string()),
+    occupancy_ids: v.array(v.string()),
+  })),
+  handler: async (ctx, args) => {
+    await requireUser(ctx, ["reviewer", "curator", "admin"]);
+    const draft = await getDraft(ctx, args.evidenceDraftId);
+    if (draft === null || draft.task_id !== args.taskId) throw new Error("Evidence draft not found for task.");
+    const inputs = await passageInputs(ctx, draft);
+    return listIdentityPassages(inputs.segments, inputs.links, inputs.chain).map((passage) => ({ ...passage, label: passageLabel(passage) }));
+  },
+});
 
 export const recordReviewDecision = mutation({
   args: { taskId: v.string(), decision: reviewDecisionInput, snapshotHash: v.optional(v.string()), includeJudgments: v.optional(v.boolean()) },
