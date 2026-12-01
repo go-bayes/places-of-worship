@@ -1529,3 +1529,47 @@ test("round 2, 2: starting or resuming a chain takes the run's lease in the same
   assert.equal((await claimRunBatch._handler(w.anonymous(), { runId: run.run_id, holder: "other" })).kind, "busy");
   assert.equal((await claimRunBatch._handler(w.anonymous(), { runId: run.run_id, holder: "starting-holder" })).kind, "batch");
 });
+
+
+// x01 (definition 0.1.7, line 53: no forks): a task accepted, reopened and
+// accepted again on a corrected draft writes one wide row, from the draft
+// the latest acceptance names; the earlier draft stays in the history files
+test("X01: reopen and re-accept writes one wide row, from the draft the current acceptance names", async () => {
+  const { wideEvidenceFields } = await import("./lib/wideEvidenceFields.ts");
+  const { targetYearsOrEmpty } = await import("./lib/countryYears.ts");
+  const years = targetYearsOrEmpty("NZ");
+  const fields = wideEvidenceFields(years);
+  const generated = (note) => ({
+    generated_wide_row: { fields, row: { evidence_row_id: note } },
+    target_year_statuses: { [String(years[years.length - 1])]: "present" },
+  });
+  const w = await scene({ draft: generated("first") });
+  const pi = await w.addUser("pi-subject", ["pi"]);
+  await reviewAndAccept(w, { pi });
+  await reopenTask._handler(w.as(w.reviewer), { taskId: "task_1", reason: "Reopening to add a corrected record." });
+  await w.addDraft({
+    evidence_draft_id: "task_1:draft_b",
+    task_id: "task_1",
+    created_by: w.ra._id,
+    ...draftContent({ evidence_note: "A corrected directory reading." }),
+    ...generated("second"),
+  });
+  await reviewAndAccept(w, { pi, evidenceDraftId: "task_1:draft_b" });
+
+  const batch = await createExportBatch._handler(w.as(w.admin), { countryCode: "NZ", taskIds: ["task_1"] });
+  assert.equal(batch.included_review_decision_count, 2);
+  const storage = fakeStorage();
+  await freezeExportBatch._handler(actionCtx(w, storage), { exportBatchId: batch.export_batch_id });
+  const bundle = await getExportBundle._handler(actionCtx(w, storage), { exportBatchId: batch.export_batch_id });
+  const lines = bundle.files.site_evidence_wide_csv.split("\n").filter(Boolean);
+  assert.equal(lines.length, 2, "one header and one row");
+  const header = lines[0].split(",");
+  const row = lines[1].split(",");
+  assert.equal(row[header.indexOf("evidence_row_id")], "second");
+  const wideFile = bundle.export_manifest.files.find((file) => file.filename === "site_evidence_wide.csv");
+  assert.equal(wideFile.record_count, 1);
+  // both accepted drafts and both decisions stay in the history files
+  const draftIds = bundle.files.evidence_drafts_jsonl.split("\n").filter(Boolean).map((line) => JSON.parse(line).evidence_draft_id);
+  assert.deepEqual(draftIds.sort(), ["task_1:draft_a", "task_1:draft_b"]);
+  assert.equal(bundle.files.review_decisions_jsonl.split("\n").filter(Boolean).length, 2);
+});

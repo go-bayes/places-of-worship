@@ -29,7 +29,7 @@ import { assertMaxString, TASK_REASON_MAX } from "./lib/limits";
 import { objectHash, withoutUndefined } from "./lib/canonicalJson";
 import { sha256 } from "./lib/sha256";
 import { assertDecisionSnapshotConsistent } from "./reviews";
-import { isWideEvidenceExportEligible } from "./lib/exportEligibility";
+import { authorityDraftIdsByTask, exportAuthorityDecision, isWideEvidenceExportEligible } from "./lib/exportEligibility";
 import { targetYearsOrEmpty } from "./lib/countryYears";
 import { locationOutcomeColumns } from "./lib/locationOutcome";
 import { readGeneratedWideRow, wideEvidenceFields, wideEvidenceRowValues } from "./lib/wideEvidenceFields";
@@ -95,14 +95,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function acceptedEvidenceDraftIds(reviewDecisions: Doc<"review_decisions">[]): Set<string> {
-  return new Set(
-    reviewDecisions
-      .map((decision) => decision.evidence_draft_id)
-      .filter((draftId): draftId is string => draftId !== undefined),
-  );
-}
-
 // the target-year columns of an accepted draft's row reflect the draft's
 // current statuses and bases (reviewer confirmation happens after the row
 // was generated) and the confirmed or overridden derived location for the
@@ -164,8 +156,12 @@ function siteEvidenceWideCsv(
   reviewDecisions: Doc<"review_decisions">[],
   derivedLocations: Doc<"derived_year_locations">[] = [],
   tasks: Doc<"tasks">[] = [],
+  taskAcceptances: Doc<"task_acceptances">[] = [],
 ): { csv: string; rowCount: number; fieldCount: number; fieldMismatchCount: number } {
-  const acceptedDraftIds = acceptedEvidenceDraftIds(reviewDecisions);
+  // x01 (no forks): one row per task, from the draft its current export
+  // authority names; a draft an earlier, superseded acceptance named stays
+  // in evidence_drafts.jsonl and review_decisions.jsonl only
+  const authorityDraftIds = authorityDraftIdsByTask(reviewDecisions, taskAcceptances);
   const tasksByTaskId = new Map(tasks.map((task) => [task.task_id, task]));
   // the header is the shared column list for the country's waves (pr-b0);
   // every row is placed by column name, so a draft saved under an earlier
@@ -176,7 +172,7 @@ function siteEvidenceWideCsv(
   let fieldMismatchCount = 0;
 
   for (const draft of evidenceDrafts) {
-    if (!acceptedDraftIds.has(draft.evidence_draft_id)) {
+    if (authorityDraftIds.get(draft.task_id) !== draft.evidence_draft_id) {
       continue;
     }
     if (!isWideEvidenceExportEligible(draft)) {
@@ -474,7 +470,7 @@ type BundleRows = Awaited<ReturnType<typeof collectBundleRows>>;
 // every content file's exact text (all but export_manifest.json) and its
 // record count, for the collected rows
 function bundleFileTexts(countryCode: string, rows: BundleRows) {
-  const wide = siteEvidenceWideCsv(countryCode, rows.evidenceDrafts, rows.reviewDecisions, rows.derivedLocations, rows.tasks);
+  const wide = siteEvidenceWideCsv(countryCode, rows.evidenceDrafts, rows.reviewDecisions, rows.derivedLocations, rows.tasks, rows.taskAcceptances);
 
   const fileTexts: Record<string, string> = {
     "tasks.jsonl": jsonl(rows.tasks),
@@ -629,18 +625,13 @@ async function assertTaskExportAuthority(
     .query("task_acceptances")
     .withIndex("by_task", (q: any) => q.eq("task_id", taskId))
     .collect();
-  const acceptedAcceptances = acceptances
-    .filter((row) => row.outcome === "accepted")
-    .sort((a, b) => b.created_at - a.created_at);
   // the decision that carries the task's current export authority is the
   // one its latest accepted acceptance names; earlier accepted decisions on
   // the task are retained history and are not checked here (they may since
   // have changed without bearing on what is exported now). a task with no
-  // acceptance row (pre-layer) falls back to the newest accepted decision
-  const authorityId = acceptedAcceptances[0]?.review_decision_id;
-  const authority = authorityId !== undefined
-    ? accepted.find((decision) => decision.review_decision_id === authorityId) ?? null
-    : [...accepted].sort((a, b) => b.created_at - a.created_at)[0] ?? null;
+  // acceptance row (pre-layer) falls back to the newest accepted decision.
+  // the bundle's wide csv applies the same rule (exportAuthorityDecision)
+  const { authorityId, authority, acceptedAcceptances } = exportAuthorityDecision(accepted, acceptances);
   if (authorityId !== undefined && authority === null) {
     throw new Error(
       `Task ${taskId}: the accepted acceptance names decision ${authorityId}, which is not an accepted-for-export decision on this task.`,
