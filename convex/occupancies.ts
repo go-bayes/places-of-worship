@@ -34,17 +34,29 @@ import {
 } from "./lib/limits";
 import {
   assertOccupancySet,
+  bridgeableGaps,
   deriveLocations,
   derivePresence,
   endPrecision,
+  namedLinkIds,
+  OCCUPANCY_CONTRACT_V2,
   OCCUPANCY_DERIVATION_VERSION,
   occupancyInputsHash,
+  occupancyInputsHashV3,
   occupancyReferenceDate,
+  periodsOverlap,
+  presenceConflicts,
   resolveLocation,
+  segmentBounds,
+  segmentClass,
   startPrecision,
+  type DerivedPresence,
+  type OccupancyLinkAttributes,
   type OccupancySegment,
   type OccupancySegmentInput,
 } from "./lib/occupancies";
+import { currentDefinitionStamp, DECISION_DEFAULTS } from "./lib/definitionRules";
+import type { ActiveBridge } from "./lib/portalContracts";
 import { intakeRateLimiter } from "./lib/rateLimits";
 import { assertRapidSubmissionId } from "./lib/rapidEntry";
 import { appendTaskEvent } from "./lib/taskEvents";
@@ -54,9 +66,19 @@ import {
   derivedTargetYearFunctionDoc,
   derivedTargetYearStateDoc,
   derivedYearLocationDoc,
+  occupancyBridgeDoc,
+  occupancyLinkDoc,
   siteOccupancyDoc,
 } from "./lib/validators";
-import { derivedPresenceStatus, derivedUseLevel, functionChainInput, occupancySegmentInput } from "./model";
+import {
+  assignLinkCommunityArgs,
+  derivedPresenceStatus,
+  derivedUseLevel,
+  functionChainInput,
+  occupancyLinkInput,
+  occupancySegmentInput,
+  recordBridgeArgs,
+} from "./model";
 import type { Infer } from "convex/values";
 
 type DerivedUseLevel = Infer<typeof derivedUseLevel>;
@@ -110,8 +132,17 @@ export function taskTargetYears(task: Doc<"tasks">): number[] {
 }
 
 // the derivation input shape of a stored row
-function segmentOf(row: Doc<"site_occupancies">): OccupancySegment {
+export function segmentOf(row: Doc<"site_occupancies">): OccupancySegment {
   return {
+    contract_version: row.contract_version,
+    ...(row.link_id !== undefined ? { link_id: row.link_id } : {}),
+    ...(row.card_kind !== undefined ? { card_kind: row.card_kind } : {}),
+    ...(row.occurrence !== undefined ? { occurrence: row.occurrence } : {}),
+    ...(row.established_basis !== undefined ? { established_basis: row.established_basis } : {}),
+    ...(row.coverage !== undefined ? { coverage: row.coverage } : {}),
+    ...(row.source_kind !== undefined ? { source_kind: row.source_kind } : {}),
+    source_title: row.source_title,
+    ...(row.source_reference !== undefined ? { source_reference: row.source_reference } : {}),
     occupancy_id: row.occupancy_id,
     segment_index: row.segment_index,
     start_mode: row.start_mode,
@@ -250,40 +281,179 @@ async function appendDerivedEvent(
   });
 }
 
+async function linkRows(ctx: QueryCtx | MutationCtx, parentEvidenceDraftId: string): Promise<Doc<"occupancy_links">[]> {
+  return await ctx.db
+    .query("occupancy_links")
+    .withIndex("by_parent", (q) => q.eq("parent_draft_id", parentEvidenceDraftId))
+    .take(41);
+}
+
+async function bridgeRows(ctx: QueryCtx | MutationCtx, parentEvidenceDraftId: string): Promise<Doc<"occupancy_bridges">[]> {
+  return await ctx.db
+    .query("occupancy_bridges")
+    .withIndex("by_parent", (q) => q.eq("parent_draft_id", parentEvidenceDraftId))
+    .take(201);
+}
+
+const asActiveBridge = (row: Doc<"occupancy_bridges">): ActiveBridge => ({
+  link_id: row.link_id,
+  from_year: row.from_year,
+  to_year: row.to_year,
+  gap_years: row.gap_years,
+  status: row.status,
+});
+
+// what the v4 derivation reads for a parent: its active periods, the
+// names of its links, and its active bridges (a bridge whose gap the
+// periods no longer leave is reported as stale and not applied)
+export async function derivationInputs(
+  ctx: QueryCtx | MutationCtx,
+  parentEvidenceDraftId: string,
+): Promise<{
+  segments: OccupancySegment[];
+  links: Doc<"occupancy_links">[];
+  bridges: ActiveBridge[];
+  staleBridges: Doc<"occupancy_bridges">[];
+}> {
+  const segments = (await activeOccupancies(ctx, parentEvidenceDraftId)).map(segmentOf);
+  // links exist only for v2 periods, and a bridge can apply only where the
+  // periods leave a gap; a set with neither reads nothing more. a bridge
+  // whose gap has gone is marked stale the next time the record leaves any
+  // gap, and is never applied meanwhile
+  const links = segments.some((s) => s.link_id !== undefined) ? await linkRows(ctx, parentEvidenceDraftId) : [];
+  const gaps = bridgeableGaps(segments);
+  const bridges: ActiveBridge[] = [];
+  const staleBridges: Doc<"occupancy_bridges">[] = [];
+  for (const row of gaps.length > 0 ? await bridgeRows(ctx, parentEvidenceDraftId) : []) {
+    if (row.status !== "active") continue;
+    const matches = gaps.some((g) => g.link_id === row.link_id && g.from_year === row.from_year && g.to_year === row.to_year);
+    if (matches) bridges.push(asActiveBridge(row));
+    else staleBridges.push(row);
+  }
+  return { segments, links, bridges, staleBridges };
+}
+
+// the v4 rows for a parent, with the hash the stored rows are compared with
+export function deriveForParent(
+  inputs: { segments: OccupancySegment[]; links: Doc<"occupancy_links">[]; bridges: ActiveBridge[] },
+  targetYears: readonly number[],
+): { presences: DerivedPresence[]; inputsHash: string; communitiesByYear: Map<number, number | null> } {
+  const presences = derivePresence(inputs.segments, targetYears, { bridges: inputs.bridges, links: inputs.links });
+  return {
+    presences,
+    inputsHash: occupancyInputsHash(inputs.segments, { bridges: inputs.bridges }),
+    communitiesByYear: new Map(presences.map((p) => [p.target_year, p.communities_in_use ?? null])),
+  };
+}
+
+const CONFIRMED_STATES = new Set(["reviewer_confirmed", "reviewer_overridden"]);
+
+// whether the v4 derivation would give a stored row something different:
+// its status, rule or level of use (an unstated level and none are the same)
+export function wouldChange(row: Doc<"derived_target_year_states">, presence: DerivedPresence): boolean {
+  const level = (value: string | undefined) => value ?? "not_stated";
+  return row.derived_status !== presence.derived_status
+    || row.rule_id !== presence.rule_id
+    || (presence.derived_status === "present" && level(row.use_level) !== level(presence.use_level));
+}
+
+function pendingFrom(presence: DerivedPresence, now: number) {
+  return {
+    derivation_version: OCCUPANCY_DERIVATION_VERSION,
+    derived_status: presence.derived_status,
+    ...(presence.use_level !== undefined ? { use_level: presence.use_level } : {}),
+    rule_id: presence.rule_id,
+    computed_at: now,
+  };
+}
+
+// migration guard (plan section 7): marks what the v4 derivation would give
+// each confirmed or overridden row without touching its status. a row
+// whose v4 result is the same carries no pending value. used by rederive
+// for a version-only change and by derivationMigration for decided parents
+export async function markPendingRederivation(
+  ctx: MutationCtx,
+  task: Doc<"tasks">,
+  parent: Doc<"evidence_drafts">,
+  now: number,
+  options: { allRows?: boolean } = {},
+): Promise<number[]> {
+  const inputs = await derivationInputs(ctx, parent.evidence_draft_id);
+  const { presences } = deriveForParent(inputs, taskTargetYears(task));
+  const byYear = new Map(presences.map((p) => [p.target_year, p]));
+  const marked: number[] = [];
+  for (const row of await presenceRows(ctx, parent.evidence_draft_id)) {
+    if (row.review_state === "superseded") continue;
+    if (!options.allRows && !CONFIRMED_STATES.has(row.review_state)) continue;
+    const presence = byYear.get(row.target_year);
+    if (presence === undefined) continue;
+    if (wouldChange(row, presence)) {
+      await ctx.db.patch(row._id, { pending_rederivation: pendingFrom(presence, now), updated_at: now });
+      marked.push(row.target_year);
+    } else if (row.pending_rederivation !== undefined) {
+      await ctx.db.patch(row._id, { pending_rederivation: undefined, updated_at: now });
+    }
+  }
+  return marked;
+}
+
 // re-runs both derivations for a parent draft and reconciles the stored
 // derived rows: unchanged rows keep their review state, changed rows go
 // back to derived_unconfirmed with an invalidated event, rows no rule
-// produces any more become superseded. never deletes.
-async function rederive(
+// produces any more become superseded. never deletes. a confirmed or
+// overridden row whose stored hash is the v3 hash of the current periods
+// changed only by derivation version: it keeps its status and records the
+// v4 result as pending_rederivation (plan section 7, the guard)
+export async function rederive(
   ctx: MutationCtx,
   task: Doc<"tasks">,
   parent: Doc<"evidence_drafts">,
   actorUserId: Id<"users">,
   actorRole: string,
   now: number,
-): Promise<{ years: number[]; conflicts: number[] }> {
-  const segments = (await activeOccupancies(ctx, parent.evidence_draft_id)).map(segmentOf);
+): Promise<{ years: number[]; conflicts: number[]; pending: number[] }> {
+  const inputs = await derivationInputs(ctx, parent.evidence_draft_id);
+  for (const stale of inputs.staleBridges) {
+    await ctx.db.patch(stale._id, { status: "stale" });
+  }
+  const segments = inputs.segments;
   const targetYears = taskTargetYears(task);
-  const presences = derivePresence(segments, targetYears);
+  const { presences, inputsHash } = deriveForParent(inputs, targetYears);
   const locations = deriveLocations(segments, presences, targetYears);
-  const inputsHash = occupancyInputsHash(segments);
+  const v3Hash = segments.length > 0 ? occupancyInputsHashV3(segments) : "";
   const observed = (parent.target_year_statuses ?? {}) as Record<string, string>;
 
   const existingPresence = new Map((await presenceRows(ctx, parent.evidence_draft_id)).map((row) => [row.target_year, row]));
   const existingLocations = await locationRows(ctx, parent.evidence_draft_id);
   const conflicts: number[] = [];
+  const pending: number[] = [];
   const derivedYears = new Set(presences.map((p) => p.target_year));
+  const versionOnly = (row: Doc<"derived_target_year_states">) =>
+    CONFIRMED_STATES.has(row.review_state) && v3Hash !== "" && row.inputs_hash === v3Hash && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION;
 
   for (const presence of presences) {
     const year = presence.target_year;
     const observedStatus = observed[String(year)];
-    const conflict = observedStatus !== undefined && observedStatus !== "not_assessed" && observedStatus !== presence.derived_status;
-    if (conflict) conflicts.push(year);
+    const conflict = presenceConflicts(observedStatus, presence.derived_status);
     const existing = existingPresence.get(year) ?? null;
     const yearLocations = locations.filter((l) => l.target_year === year);
     if (existing !== null && existing.inputs_hash === inputsHash && existing.review_state !== "superseded") {
+      // naming or matching a community is outside the hash: refresh the
+      // count without touching the review state
+      const count = presence.communities_in_use ?? null;
+      if ((existing.communities_in_use ?? null) !== count) {
+        await ctx.db.patch(existing._id, { communities_in_use: count, updated_at: now });
+      }
       continue;
     }
+    if (existing !== null && versionOnly(existing)) {
+      if (wouldChange(existing, presence)) {
+        await ctx.db.patch(existing._id, { pending_rederivation: pendingFrom(presence, now), updated_at: now });
+        pending.push(year);
+      }
+      continue;
+    }
+    if (conflict) conflicts.push(year);
     const before = snapshotPresence(existing);
     const record = {
       derived_status: presence.derived_status,
@@ -295,6 +465,11 @@ async function rederive(
       review_state: "derived_unconfirmed" as const,
       override_status: undefined,
       conflicts_observation: conflict,
+      link_statuses: presence.link_statuses ?? [],
+      communities_in_use: presence.communities_in_use ?? null,
+      bridgeable: presence.bridgeable,
+      pending_rederivation: undefined,
+      confirmed_definition_stamp: undefined,
       updated_at: now,
     };
     if (existing === null) {
@@ -389,7 +564,7 @@ async function rederive(
       updated_at: now,
     });
   }
-  return { years: presences.map((p) => p.target_year), conflicts };
+  return { years: presences.map((p) => p.target_year), conflicts, pending };
 }
 
 // pr-f: re-runs the function derivation for a parent draft against its
@@ -550,12 +725,21 @@ export async function recordFunctionChain(
     submissionToken: string;
     chain: FunctionChainInput;
     segments: OccupancySegmentInput[];
+    links?: readonly OccupancyLinkAttributes[];
     referenceDate: string;
     now: number;
   },
 ): Promise<{ states: number; changes: number; derivedYears: number[] }> {
   const { task, parent, user, actorRole, chain, now } = args;
-  assertFunctionChain(chain, args.referenceDate, dateFloorYear(task.country_code));
+  // plan section 4.7: on v2 the communities are links, so a second named
+  // community is a link, not a shared-use change
+  const v2 = args.segments.some((s) => s.contract_version === OCCUPANCY_CONTRACT_V2);
+  const linkIds = new Set(args.segments.map((s) => s.link_id).filter((id): id is string => id !== undefined));
+  const namedLinkCount = [...namedLinkIds(args.links)].filter((id) => linkIds.has(id)).length;
+  assertFunctionChain(chain, args.referenceDate, dateFloorYear(task.country_code), {
+    occupancyContract: v2 ? "occupancy_v2" : "occupancy_v1",
+    namedLinkCount,
+  });
   if (args.segments.length === 0) {
     throw new Error("The function chain rests on the periods' source; record at least one period with it.");
   }
@@ -697,6 +881,8 @@ export async function recordOccupancySet(
     submissionKey: string;
     submissionToken: string;
     segments: OccupancySegmentInput[];
+    // occupancy_v2: the set's community-use links (validated with the set)
+    links?: readonly OccupancyLinkAttributes[];
     now: number;
     clientContext?: unknown;
     eventTaskStatus?: Doc<"tasks">["status"];
@@ -756,6 +942,7 @@ export async function recordOccupancySet(
   if (parent.pending_occupancy_cards !== undefined) {
     await ctx.db.patch(parent._id, { pending_occupancy_cards: undefined, updated_at: now });
   }
+  if (args.links !== undefined && args.links.length > 0) await upsertOccupancyLinks(ctx, task, parent, args.links, now);
   const occupancyIds: string[] = [];
   for (const segment of [...args.segments].sort((a, b) => a.segment_index - b.segment_index)) {
     const location = resolveLocation(segment, point!);
@@ -767,7 +954,7 @@ export async function recordOccupancySet(
       task_id: task.task_id,
       parent_evidence_draft_id: parent.evidence_draft_id,
       claim_status: "submitted",
-      contract_version: "occupancy_v1",
+      contract_version: segment.contract_version,
       submission_key: args.submissionKey,
       segment_index: segment.segment_index,
       start_mode: segment.start_mode,
@@ -802,6 +989,14 @@ export async function recordOccupancySet(
       source_account: segment.source_account.trim(),
       ...(trimmed(segment.uncertainty_note) ? { uncertainty_note: trimmed(segment.uncertainty_note) } : {}),
       privacy_flag: segment.privacy_flag as "clear" | "needs_review" | "restricted",
+      // occupancy_v2 fields (definition 0.1.7)
+      ...(segment.link_id !== undefined ? { link_id: segment.link_id } : {}),
+      ...(segment.card_kind !== undefined ? { card_kind: segment.card_kind } : {}),
+      ...(segment.occurrence !== undefined ? { occurrence: segment.occurrence } : {}),
+      ...(segment.established_basis !== undefined ? { established_basis: [...segment.established_basis] } : {}),
+      ...(segment.coverage !== undefined ? { coverage: segment.coverage } : {}),
+      ...(segment.source_kind !== undefined ? { source_kind: segment.source_kind } : {}),
+      ...(trimmed(segment.second_source_reference) ? { second_source_reference: trimmed(segment.second_source_reference) } : {}),
       created_by: user._id,
       created_at: now,
       updated_at: now,
@@ -820,6 +1015,62 @@ export async function recordOccupancySet(
     clientContext: args.clientContext,
   });
   return { occupancyIds, derived };
+}
+
+// decision d14: from the date in DECISION_DEFAULTS.refuse_v1_writes_from
+// (none yet) an ra's new periods must be occupancy_v2. the bulk import and
+// the seeds keep writing v1 until that cut-over is ruled
+export function assertV1WritesAccepted(segments: readonly OccupancySegmentInput[], now: number): void {
+  const from = DECISION_DEFAULTS.refuse_v1_writes_from;
+  if (from === null) return;
+  const today = new Date(now).toISOString().slice(0, 10);
+  if (today >= from && segments.some((s) => s.contract_version !== OCCUPANCY_CONTRACT_V2)) {
+    throw new Error("This portal version records periods in the old format, which is no longer accepted. Reload the portal and enter the periods again.");
+  }
+}
+
+// the set's community-use links become rows keyed by (parent, link_id).
+// a resubmission updates a link's attributes and keeps its community_id; a
+// link the new set no longer names stays on record
+async function upsertOccupancyLinks(
+  ctx: MutationCtx,
+  task: Doc<"tasks">,
+  parent: Doc<"evidence_drafts">,
+  links: readonly OccupancyLinkAttributes[],
+  now: number,
+): Promise<void> {
+  const trimmed = (value: string | undefined) => (value?.trim() ? value.trim() : undefined);
+  for (const link of links) {
+    const fields = {
+      community_label: trimmed(link.community_label),
+      community_role: link.community_role as Doc<"occupancy_links">["community_role"],
+      participation_mode: link.participation_mode as Doc<"occupancy_links">["participation_mode"],
+      async_basis: link.async_basis as Doc<"occupancy_links">["async_basis"],
+      space_label: trimmed(link.space_label),
+      organising_body_label: trimmed(link.organising_body_label),
+      worship_form_label: trimmed(link.worship_form_label),
+      tradition_label: trimmed(link.tradition_label),
+      grouping_basis: link.grouping_basis as Doc<"occupancy_links">["grouping_basis"],
+      grouping_note: trimmed(link.grouping_note),
+      updated_at: now,
+    };
+    const existing = await ctx.db
+      .query("occupancy_links")
+      .withIndex("by_parent_link", (q) => q.eq("parent_draft_id", parent.evidence_draft_id).eq("link_id", link.link_id))
+      .first();
+    if (existing !== null) {
+      await ctx.db.patch(existing._id, fields);
+    } else {
+      const defined = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as typeof fields;
+      await ctx.db.insert("occupancy_links", {
+        parent_draft_id: parent.evidence_draft_id,
+        task_id: task.task_id,
+        link_id: link.link_id,
+        ...defined,
+        created_at: now,
+      });
+    }
+  }
 }
 
 // lists the task's periods: reviewers see all, an ra sees their own
@@ -852,6 +1103,9 @@ export const listDerivedStates = query({
     locations: v.array(derivedYearLocationDoc),
     functions: v.array(derivedTargetYearFunctionDoc),
     events: v.array(derivedStateEventDoc),
+    // definition 0.1.7: the task's community-use links and reviewer bridges
+    links: v.optional(v.array(occupancyLinkDoc)),
+    bridges: v.optional(v.array(occupancyBridgeDoc)),
   }),
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
@@ -876,7 +1130,14 @@ export const listDerivedStates = query({
       .withIndex("by_task_and_created_at", (q) => q.eq("task_id", task.task_id))
       .order("desc")
       .take(200);
-    return { presence, locations, functions, events };
+    const parents = [...new Set(presence.map((row) => row.parent_evidence_draft_id))].slice(0, 20);
+    const links: Doc<"occupancy_links">[] = [];
+    const bridges: Doc<"occupancy_bridges">[] = [];
+    for (const parentId of parents) {
+      links.push(...(await linkRows(ctx, parentId)));
+      bridges.push(...(await bridgeRows(ctx, parentId)));
+    }
+    return { presence, locations, functions, events, links, bridges };
   },
 });
 
@@ -887,6 +1148,8 @@ export const submitOccupanciesArgs = v.object({
     taskId: v.string(),
     parentEvidenceDraftId: v.string(),
     segments: v.array(occupancySegmentInput),
+    // occupancy_v2: one entry per community-use link the periods name
+    links: v.optional(v.array(occupancyLinkInput)),
     chain: v.optional(functionChainInput),
     clientContext: v.optional(occupancyClientContext),
   });
@@ -935,7 +1198,8 @@ export async function submitOccupanciesHandler(ctx: MutationCtx, args: typeof su
     const now = Date.now();
     const referenceDate = occupancyReferenceDate(parent.source_date_or_capture_date, now);
     const point = taskPoint(task);
-    assertOccupancySet(args.segments, referenceDate, point, dateFloorYear(task.country_code));
+    assertOccupancySet(args.segments, referenceDate, point, dateFloorYear(task.country_code), args.links);
+    assertV1WritesAccepted(args.segments, now);
 
     await intakeRateLimiter.limit(ctx, "occupancyPerUser", { key: user._id, throws: true });
     await intakeRateLimiter.limit(ctx, "occupancyGlobal", { throws: true });
@@ -949,6 +1213,7 @@ export async function submitOccupanciesHandler(ctx: MutationCtx, args: typeof su
       submissionKey,
       submissionToken: args.clientSubmissionId,
       segments: args.segments,
+      links: args.links,
       now,
       clientContext: args.clientContext,
     });
@@ -963,6 +1228,7 @@ export async function submitOccupanciesHandler(ctx: MutationCtx, args: typeof su
         submissionToken: args.clientSubmissionId,
         chain: args.chain,
         segments: args.segments,
+        links: args.links,
         referenceDate,
         now,
       });
@@ -1006,7 +1272,7 @@ export const submitOccupancies = mutation({
 type DecisionAction = "confirm" | "override" | "reject";
 
 // the shared body of a per-year decision; returns the status written
-async function applyYearDecision(
+export async function applyYearDecision(
   ctx: MutationCtx,
   user: Doc<"users">,
   task: Doc<"tasks">,
@@ -1018,6 +1284,17 @@ async function applyYearDecision(
   now: number,
 ): Promise<string | null> {
   const year = presence.target_year;
+  // a confirmation or override settles any pending v4 result and records
+  // the definition it was made under
+  const settled = { pending_rederivation: undefined, confirmed_definition_stamp: currentDefinitionStamp() };
+  type YearStatus = NonNullable<Doc<"evidence_drafts">["target_year_statuses"]>[string];
+  type YearBasis = NonNullable<Doc<"evidence_drafts">["target_year_basis"]>[string];
+  const gapYearsAfter = (latest: Doc<"evidence_drafts">, gap: number | undefined): Record<string, number> => {
+    const next = { ...((latest.target_year_gap_years ?? {}) as Record<string, number>) };
+    if (gap === undefined) delete next[String(year)];
+    else next[String(year)] = gap;
+    return next;
+  };
   const actorRole = chooseActorRole(user, ["reviewer", "curator", "admin"]);
   const yearLocations = (await locationRows(ctx, parent.evidence_draft_id)).filter(
     (row) => row.target_year === year && row.review_state !== "superseded",
@@ -1028,18 +1305,21 @@ async function applyYearDecision(
     if (presence.conflicts_observation) {
       throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
     }
-    await ctx.db.patch(presence._id, { review_state: "reviewer_confirmed", override_status: undefined, updated_at: now });
+    await ctx.db.patch(presence._id, { review_state: "reviewer_confirmed", override_status: undefined, ...settled, updated_at: now });
     for (const row of yearLocations) {
       await ctx.db.patch(row._id, { review_state: "reviewer_confirmed", updated_at: now });
     }
     written = presence.derived_status;
+    // a year a reviewer bridged keeps that basis and its gap
+    const bridged = presence.rule_id === "bridged";
     // merge into the row as it stands now: a batch confirmation decides
     // several years against one parent doc, and each write must keep the
     // earlier years' statuses
     const latest = (await ctx.db.get(parent._id)) ?? parent;
     await ctx.db.patch(parent._id, {
-      target_year_statuses: { ...((latest.target_year_statuses ?? {}) as Record<string, "present" | "absent" | "uncertain" | "not_assessed">), [String(year)]: presence.derived_status },
-      target_year_basis: { ...((latest.target_year_basis ?? {}) as Record<string, "source_observation" | "reviewer_confirmed_derivation" | "reviewer_override">), [String(year)]: "reviewer_confirmed_derivation" },
+      target_year_statuses: { ...((latest.target_year_statuses ?? {}) as Record<string, YearStatus>), [String(year)]: presence.derived_status },
+      target_year_basis: { ...((latest.target_year_basis ?? {}) as Record<string, YearBasis>), [String(year)]: bridged ? "bridged" : "reviewer_confirmed_derivation" },
+      target_year_gap_years: gapYearsAfter(latest, bridged ? presence.bridgeable?.gap_years : undefined),
       // r-f1': the level of use is confirmed with the presence
       target_year_use_levels: useLevelsAfter(latest, year, presence.derived_status === "present" ? presence.use_level : undefined),
       updated_at: now,
@@ -1052,7 +1332,7 @@ async function applyYearDecision(
       throw new Error("An overriding point needs both latitude and longitude.");
     }
     const status = override.status ?? presence.derived_status;
-    await ctx.db.patch(presence._id, { review_state: "reviewer_overridden", override_status: status, updated_at: now });
+    await ctx.db.patch(presence._id, { review_state: "reviewer_overridden", override_status: status, ...settled, updated_at: now });
     for (const row of yearLocations) {
       await ctx.db.patch(row._id, {
         review_state: "reviewer_overridden",
@@ -1064,8 +1344,9 @@ async function applyYearDecision(
     written = status;
     const latest = (await ctx.db.get(parent._id)) ?? parent;
     await ctx.db.patch(parent._id, {
-      target_year_statuses: { ...((latest.target_year_statuses ?? {}) as Record<string, "present" | "absent" | "uncertain" | "not_assessed">), [String(year)]: status },
-      target_year_basis: { ...((latest.target_year_basis ?? {}) as Record<string, "source_observation" | "reviewer_confirmed_derivation" | "reviewer_override">), [String(year)]: "reviewer_override" },
+      target_year_statuses: { ...((latest.target_year_statuses ?? {}) as Record<string, YearStatus>), [String(year)]: status },
+      target_year_basis: { ...((latest.target_year_basis ?? {}) as Record<string, YearBasis>), [String(year)]: "reviewer_override" },
+      target_year_gap_years: gapYearsAfter(latest, undefined),
       // an overriding present carries the reviewer's level of use, else
       // the derived one; any other status carries none
       target_year_use_levels: useLevelsAfter(latest, year, status === "present" ? (override.use_level ?? presence.use_level) : undefined),
@@ -1288,7 +1569,15 @@ export const confirmAllDerived = mutation({
   handler: async (ctx, args) => {
     const { user, task, parent } = await reviewerAndParent(ctx, args.taskId, args.parentEvidenceDraftId);
     assertMaxString("decision note", args.note, TASK_REASON_MAX);
-    const confirmable = new Set(["inside_interval", "before_stated_founding", "before_stated_reopening", "after_stated_closure"]);
+    // in use inside a period or in its dated boundary year; not in use from
+    // stated evidence; unknown, confirmed as unknown (critique point 14).
+    // a bridge is never made or confirmed here: a reviewer bridges a gap
+    // with recordBridge
+    const confirmable = new Set([
+      "inside_interval", "boundary_year_attested",
+      "before_stated_founding", "before_stated_reopening", "after_stated_closure", "other_purposes_only",
+    ]);
+    const confirmableUnknown = (row: Doc<"derived_target_year_states">) => row.derived_status === "unknown" && row.rule_id !== "bridged";
     const rows = (await presenceRows(ctx, parent.evidence_draft_id))
       .filter((row) => row.review_state === "derived_unconfirmed")
       .sort((a, b) => a.target_year - b.target_year);
@@ -1297,7 +1586,11 @@ export const confirmAllDerived = mutation({
     const skipped: { target_year: number; reason: string }[] = [];
     const now = Date.now();
     for (const row of rows) {
-      if (!confirmable.has(row.rule_id)) {
+      if (row.rule_id === "bridged") {
+        skipped.push({ target_year: row.target_year, reason: "a bridged year needs a per-year decision" });
+        continue;
+      }
+      if (!confirmable.has(row.rule_id) && !confirmableUnknown(row)) {
         skipped.push({ target_year: row.target_year, reason: "uncertain years need a per-year decision" });
         continue;
       }
@@ -1346,5 +1639,159 @@ export const confirmAllDerived = mutation({
       });
     }
     return { confirmed, skipped, confirmed_functions: confirmedFunctions, skipped_functions: skippedFunctions };
+  },
+});
+
+const BRIDGE_NOTE_MIN = 8;
+
+// plan section 4.8: a reviewer bridges the years between two records of one
+// community. refused unless the current periods leave exactly that gap;
+// the bridge enters the derivation, and the bridged target years are
+// confirmed with basis bridged and their gap. confirmAllDerived never bridges
+export async function recordBridgeForParent(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+  task: Doc<"tasks">,
+  parent: Doc<"evidence_drafts">,
+  args: { linkId: string; fromYear: number; toYear: number; note: string },
+  now: number,
+): Promise<{ bridged_years: number[]; gap_years: number }> {
+  const note = args.note.trim();
+  if (note.length < BRIDGE_NOTE_MIN) {
+    throw new Error(`A bridge needs a note of at least ${BRIDGE_NOTE_MIN} characters saying why worship continued between the two records.`);
+  }
+  assertMaxString("bridge note", note, TASK_REASON_MAX);
+  const inputs = await derivationInputs(ctx, parent.evidence_draft_id);
+  const gap = bridgeableGaps(inputs.segments).find((g) => g.link_id === args.linkId && g.from_year === args.fromYear && g.to_year === args.toYear);
+  if (gap === undefined) {
+    throw new Error("These years are not a gap the periods leave between two records of this community. Refresh and choose the gap again.");
+  }
+  if (inputs.bridges.some((b) => b.link_id === gap.link_id && b.from_year === gap.from_year && b.to_year === gap.to_year)) {
+    throw new Error("This gap is already bridged.");
+  }
+  await ctx.db.insert("occupancy_bridges", {
+    parent_draft_id: parent.evidence_draft_id,
+    task_id: task.task_id,
+    link_id: gap.link_id,
+    from_year: gap.from_year,
+    to_year: gap.to_year,
+    gap_years: gap.gap_years,
+    reviewer_id: user._id,
+    note,
+    created_at: now,
+    definition_stamp: currentDefinitionStamp(),
+    status: "active",
+  });
+  const actorRole = chooseActorRole(user, ["reviewer", "curator", "admin"]);
+  await rederive(ctx, task, parent, user._id, actorRole, now);
+  const bridgedYears: number[] = [];
+  const rows = (await presenceRows(ctx, parent.evidence_draft_id))
+    .filter((row) => row.review_state === "derived_unconfirmed" && row.rule_id === "bridged"
+      && row.target_year >= gap.from_year && row.target_year <= gap.to_year)
+    .sort((a, b) => a.target_year - b.target_year);
+  for (const row of rows) {
+    await applyYearDecision(ctx, user, task, parent, row, "confirm", note, undefined, now + bridgedYears.length);
+    bridgedYears.push(row.target_year);
+  }
+  return { bridged_years: bridgedYears, gap_years: gap.gap_years };
+}
+
+export const recordBridge = mutation({
+  args: recordBridgeArgs,
+  returns: v.object({ bridged_years: v.array(v.number()), gap_years: v.number() }),
+  handler: async (ctx, args) => {
+    const parentRow = await getParentEvidenceOrThrow(ctx, args.parentDraftId);
+    const { user, task, parent } = await reviewerAndParent(ctx, parentRow.task_id, args.parentDraftId);
+    const now = Date.now();
+    const result = await recordBridgeForParent(ctx, user, task, parent, args, now);
+    const version = await recordEvidenceVersion(ctx, { draftRowId: parent._id, actor: user, kind: "reviewer_derivation_decision", now });
+    await appendTaskEvent(ctx, {
+      taskId: task.task_id,
+      eventType: "note_added",
+      actorUserId: user._id,
+      actorRole: chooseActorRole(user, ["reviewer", "curator", "admin"]),
+      previousStatus: task.status,
+      newStatus: task.status,
+      evidenceVersionHash: version.created ? version.object_hash : undefined,
+      reason: `Bridged ${args.fromYear}–${args.toYear} (${result.gap_years} years) between two records of one community${result.bridged_years.length > 0 ? `; confirmed ${result.bridged_years.join(", ")}` : ""}.`,
+      evidenceDraftId: parent.evidence_draft_id,
+    });
+    return result;
+  },
+});
+
+// plan section 4.8: matches a link to a community in the registry. it
+// patches the link only: community_id is outside the derivation's hash, so
+// no year is re-derived and no confirmation resets; the stored count of
+// communities in use is refreshed. refused when two links whose periods
+// overlap would map to one community
+export async function assignLinkCommunityForParent(
+  ctx: MutationCtx,
+  parent: Doc<"evidence_drafts">,
+  args: { linkId: string; communityId: string },
+  now: number,
+): Promise<{ link_id: string; community_id: string }> {
+  const link = await ctx.db
+    .query("occupancy_links")
+    .withIndex("by_parent_link", (q) => q.eq("parent_draft_id", parent.evidence_draft_id).eq("link_id", args.linkId))
+    .first();
+  if (link === null) throw new Error("This record has no community link with that id.");
+  const community = await ctx.db
+    .query("communities")
+    .withIndex("by_community_id", (q) => q.eq("community_id", args.communityId))
+    .first();
+  if (community === null) throw new Error("No community has that id. Add it to the communities registry first.");
+  const links = await linkRows(ctx, parent.evidence_draft_id);
+  const segments = (await activeOccupancies(ctx, parent.evidence_draft_id)).map(segmentOf).filter((s) => segmentClass(s) !== "OTHER");
+  const own = segments.filter((s) => s.link_id === args.linkId).map((s) => segmentBounds(s));
+  for (const other of links) {
+    if (other.link_id === args.linkId || other.community_id !== args.communityId) continue;
+    const theirs = segments.filter((s) => s.link_id === other.link_id).map((s) => segmentBounds(s));
+    if (own.some((a) => theirs.some((b) => periodsOverlap(a, b)))) {
+      throw new Error("Another community link on this record already names that community for overlapping years. One community has one link at a place at a time.");
+    }
+  }
+  await ctx.db.patch(link._id, { community_id: args.communityId, updated_at: now });
+  // the count of named communities in use follows the names, not the hash
+  const named = namedLinkIds(links.map((l) => (l._id === link._id ? { ...l, community_id: args.communityId } : l)));
+  for (const row of await presenceRows(ctx, parent.evidence_draft_id)) {
+    if (row.review_state === "superseded" || row.link_statuses === undefined) continue;
+    const inUse = row.link_statuses.filter((l) => l.link_status === "in_use");
+    // a v1 record's unnamed link is not listed; its count stays null
+    if (row.communities_in_use === null && inUse.length === 0) continue;
+    const count = inUse.every((l) => named.has(l.link_id)) ? inUse.length : null;
+    if ((row.communities_in_use ?? null) !== count) {
+      await ctx.db.patch(row._id, { communities_in_use: count, updated_at: now });
+    }
+  }
+  return { link_id: args.linkId, community_id: args.communityId };
+}
+
+export const assignLinkCommunity = mutation({
+  args: assignLinkCommunityArgs,
+  returns: v.object({ link_id: v.string(), community_id: v.string() }),
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
+    assertMaxString("link id", args.linkId, MEDIUM_TEXT_MAX);
+    assertMaxString("community id", args.communityId, MEDIUM_TEXT_MAX);
+    const parent = await getParentEvidenceOrThrow(ctx, args.parentDraftId);
+    // the author of the periods, or a reviewer, may match a link
+    if (parent.created_by !== user._id && !canReview(user.roles)) {
+      throw new Error("Only the investigator who recorded these periods, or a reviewer, can match a community.");
+    }
+    const task = await getTaskOrThrow(ctx, parent.task_id);
+    const now = Date.now();
+    const result = await assignLinkCommunityForParent(ctx, parent, args, now);
+    await appendTaskEvent(ctx, {
+      taskId: task.task_id,
+      eventType: "note_added",
+      actorUserId: user._id,
+      actorRole: chooseActorRole(user, ["ra", "reviewer", "curator", "admin"]),
+      previousStatus: task.status,
+      newStatus: task.status,
+      reason: `Matched community link ${args.linkId} to community ${args.communityId}.`,
+      evidenceDraftId: parent.evidence_draft_id,
+    });
+    return result;
   },
 });

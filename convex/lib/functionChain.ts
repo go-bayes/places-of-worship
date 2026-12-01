@@ -9,7 +9,7 @@ import { partialDateLower, partialDateUpper } from "./historicalClaims.ts";
 import { DEFAULT_DATE_FLOOR_YEAR } from "./countryYears.ts";
 import { isValidPartialDate, SHORT_TEXT_MAX } from "./limits.ts";
 import { canonicalJson, sha256 } from "./sha256.ts";
-import { segmentBounds, USE_FREQUENCIES, type OccupancySegmentInput, type UseFrequency } from "./occupancies.ts";
+import { segmentBounds, USE_FREQUENCIES, USE_FREQUENCIES_V2, type OccupancySegmentInput, type UseFrequency } from "./occupancies.ts";
 
 export const FUNCTION_CHAIN_CONTRACT = "function_chain_v1";
 export const FUNCTION_DERIVATION_VERSION = "function_derivation_v1";
@@ -148,11 +148,24 @@ export const CHAIN_CHANGE_TEXT: Record<ChainChange, string> = {
 // validates the chain on its own terms: labels where a change needs one, a
 // note for "other", a frequency for intermittent use, dates in order, and
 // a desacralisation that nothing but intermittent use or a note follows
+// what the chain's periods say about it (definition 0.1.7, plan section
+// 4.7): on occupancy_v2 the communities are links, so a second named
+// community is recorded as its own link, not as shared use, and a change
+// to intermittent use takes the v2 frequency list
+export type FunctionChainContext = {
+  occupancyContract?: "occupancy_v1" | "occupancy_v2";
+  // links whose community has a label or a community_id
+  namedLinkCount?: number;
+};
+export const SHARED_USE_WITH_LINKS_MESSAGE = "Record the second community as its own community here instead.";
+
 export function assertFunctionChain(
   chain: FunctionChainInput,
   referenceDate: string,
   floorYear: number = DEFAULT_DATE_FLOOR_YEAR,
+  context: FunctionChainContext = {},
 ): void {
+  const v2 = context.occupancyContract === "occupancy_v2";
   if (chain.contract_version !== FUNCTION_CHAIN_CONTRACT) {
     throw new Error("Unsupported function chain contract version.");
   }
@@ -195,6 +208,9 @@ export function assertFunctionChain(
     if (changeLabel.length > SHORT_TEXT_MAX) {
       throw new Error(`${label}: the label must be ${SHORT_TEXT_MAX} characters or fewer.`);
     }
+    if (change.change === "shared_use_began" && v2 && (context.namedLinkCount ?? 0) >= 2) {
+      throw new Error(`${label}: ${SHARED_USE_WITH_LINKS_MESSAGE}`);
+    }
     if (change.change === "shared_use_began") {
       if (sharedInForce) throw new Error(`${label}: shared use is already in force; record that it ended before it begins again.`);
       sharedInForce = true;
@@ -210,8 +226,10 @@ export function assertFunctionChain(
       throw new Error(`${label}: the note must be 2000 characters or fewer.`);
     }
     if (change.change === "use_became_intermittent") {
-      if (change.use_frequency === undefined || !USE_FREQUENCIES.includes(change.use_frequency)) {
-        throw new Error(`${label}: say how often the place was used after the change (annual, occasional, or uncertain).`);
+      if (change.use_frequency === undefined || !(v2 ? USE_FREQUENCIES_V2 : USE_FREQUENCIES).includes(change.use_frequency)) {
+        throw new Error(v2
+          ? `${label}: say how often the place was used after the change (annual, occasional, on occasion of need, or not stated).`
+          : `${label}: say how often the place was used after the change (annual, occasional, or uncertain).`);
       }
     } else if (change.use_frequency !== undefined) {
       throw new Error(`${label}: only "use became intermittent" carries a frequency.`);
