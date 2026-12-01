@@ -29,6 +29,52 @@ const V2_PLACE_FILES: [&str; 4] = [
     "place_registry.jsonl",
     "place_year_states.jsonl",
 ];
+// the content files every bundle of either contract holds, beside
+// export_manifest.json (convex/exports.ts, requiredBundleMembers); a v2
+// bundle also holds the place files
+const V1_CONTENT_FILES: [&str; 15] = [
+    "derived_state_events.jsonl",
+    "derived_target_year_functions.jsonl",
+    "derived_target_year_states.jsonl",
+    "derived_year_locations.jsonl",
+    "evidence_drafts.jsonl",
+    "evidence_head_changes.jsonl",
+    "evidence_versions.jsonl",
+    "historical_claims.jsonl",
+    "review_decisions.jsonl",
+    "review_snapshots.jsonl",
+    "site_evidence_wide.csv",
+    "site_occupancies.jsonl",
+    "task_acceptances.jsonl",
+    "task_events.jsonl",
+    "tasks.jsonl",
+];
+
+/// The bundle contract a manifest declares and verification checked it
+/// against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BundleContract {
+    V1,
+    V2,
+}
+
+impl BundleContract {
+    fn label(self) -> &'static str {
+        match self {
+            BundleContract::V1 => BUNDLE_CONTRACT,
+            BundleContract::V2 => BUNDLE_CONTRACT_V2,
+        }
+    }
+
+    /// the content files the contract requires, each exactly once
+    fn members(self) -> BTreeSet<&'static str> {
+        let mut members: BTreeSet<&'static str> = V1_CONTENT_FILES.into_iter().collect();
+        if self == BundleContract::V2 {
+            members.extend(V2_PLACE_FILES);
+        }
+        members
+    }
+}
 
 /// One failed check, named by which check group it belongs to and, when the
 /// failure is about a particular file, which file.
@@ -47,6 +93,9 @@ struct ExportVerifyReport {
     manifest_hash: Option<String>,
     errors: Vec<CheckError>,
     notes: Vec<String>,
+    /// the contract the manifest declares, when it is one this reader knows
+    #[serde(skip)]
+    contract: Option<BundleContract>,
 }
 
 /// `pow export` dispatch. Returns true when the bundle failed verification,
@@ -82,8 +131,9 @@ pub(crate) enum BundleMembership {
     /// no export_manifest.json sits beside the file
     NotInBundle,
     /// the bundle beside the file verifies and its manifest lists the file
-    /// under its own name, so the file's bytes are the frozen bytes
-    Verified,
+    /// under its own name, so the file's bytes are the frozen bytes; the
+    /// contract it verified under decides which rules its rows carry
+    Verified(BundleContract),
     /// a manifest sits beside the file, but the bundle does not verify or
     /// does not list the file; the reason is given
     Unverified(String),
@@ -123,7 +173,12 @@ pub(crate) fn bundle_membership(input: &Path) -> BundleMembership {
         ));
     }
     match verify_bundle(dir) {
-        Ok(report) if report.valid => BundleMembership::Verified,
+        Ok(report) if report.valid => match report.contract {
+            Some(contract) => BundleMembership::Verified(contract),
+            None => {
+                BundleMembership::Unverified("the bundle declares no known contract".to_owned())
+            }
+        },
         Ok(report) => BundleMembership::Unverified(
             report
                 .errors
@@ -169,6 +224,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
             manifest_hash: None,
             errors,
             notes,
+            contract: None,
         });
     };
 
@@ -178,12 +234,12 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         .map(str::to_owned);
 
     // check 1: contract labels, frozen/hash presence, manifest_hash.
-    let is_v2 = match manifest_object
+    let contract = match manifest_object
         .get("bundle_contract")
         .and_then(Value::as_str)
     {
-        Some(BUNDLE_CONTRACT) => false,
-        Some(BUNDLE_CONTRACT_V2) => true,
+        Some(BUNDLE_CONTRACT) => Some(BundleContract::V1),
+        Some(BUNDLE_CONTRACT_V2) => Some(BundleContract::V2),
         other => {
             push_error(
                 &mut errors,
@@ -193,11 +249,12 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
                     "bundle_contract must be {BUNDLE_CONTRACT:?} or {BUNDLE_CONTRACT_V2:?}, found {other:?}"
                 ),
             );
-            false
+            None
         }
     };
+    let is_v2 = contract == Some(BundleContract::V2);
     match manifest_object.get("hash_contract").and_then(Value::as_str) {
-        Some(contract) if contract == canonical::HASH_CONTRACT => {}
+        Some(hash_contract) if hash_contract == canonical::HASH_CONTRACT => {}
         other => push_error(
             &mut errors,
             "manifest",
@@ -228,6 +285,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
             manifest_hash: None,
             errors,
             notes,
+            contract,
         });
     }
     let declared_manifest_hash = manifest_hash_declared.expect("checked above").to_owned();
@@ -336,6 +394,33 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         .iter()
         .map(|entry| entry.filename.clone())
         .collect();
+    // the manifest lists exactly the members its contract requires, as
+    // Convex retrieval demands (convex/exports.ts, assertContractMembers):
+    // a manifest and a directory that agree in leaving a member out, or in
+    // carrying one the contract does not name, are refused
+    if let Some(contract) = contract {
+        let required = contract.members();
+        for name in &required {
+            if !listed.contains(*name) {
+                push_error(
+                    &mut errors,
+                    "files",
+                    Some(name),
+                    format!("a {} manifest must list this file", contract.label()),
+                );
+            }
+        }
+        for name in &listed {
+            if name != "export_manifest.json" && !required.contains(name.as_str()) {
+                push_error(
+                    &mut errors,
+                    "files",
+                    Some(name),
+                    format!("{} has no such member", contract.label()),
+                );
+            }
+        }
+    }
     let mut on_disk_entries =
         fs::read_dir(dir).with_context(|| format!("reading directory {}", dir.display()))?;
     while let Some(entry) = on_disk_entries.next().transpose()? {
@@ -908,7 +993,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
     }
 
     if is_v2 {
-        verify_place_files(&file_bytes, &listed, &task_private, &mut errors);
+        verify_place_files(&file_bytes, &task_private, &mut errors);
     }
 
     let valid = errors.is_empty();
@@ -919,6 +1004,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         manifest_hash: Some(declared_manifest_hash),
         errors,
         notes,
+        contract,
     })
 }
 
@@ -932,20 +1018,9 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
 /// enters a place file, and no place file names such a task.
 fn verify_place_files(
     file_bytes: &BTreeMap<String, Vec<u8>>,
-    listed: &BTreeSet<String>,
     task_private: &BTreeMap<String, bool>,
     errors: &mut Vec<CheckError>,
 ) {
-    for name in V2_PLACE_FILES {
-        if !listed.contains(name) {
-            push_error(
-                errors,
-                "files",
-                Some(name),
-                "a pow-export-bundle.v2 manifest must list this file",
-            );
-        }
-    }
     let registry = read_jsonl_objects(
         "place_registry.jsonl",
         file_bytes.get("place_registry.jsonl"),
@@ -1015,6 +1090,8 @@ fn verify_place_files(
         });
     let mut years = BTreeSet::new();
     let mut cells = BTreeSet::new();
+    // each (site_id, year) row's status, for the comparison with the wide csv
+    let mut cell_status: BTreeMap<(String, i64), String> = BTreeMap::new();
     for row in &states {
         let site_id = row.get("site_id").and_then(Value::as_str);
         let year = row.get("target_year").and_then(Value::as_i64);
@@ -1048,6 +1125,8 @@ fn verify_place_files(
                 Some("place_year_states.jsonl"),
                 format!("site_id {site_id:?} has more than one row for {year}"),
             );
+        } else if let Some(status) = row.get("status").and_then(Value::as_str) {
+            cell_status.insert((site_id.to_owned(), year), status.to_owned());
         }
         if !active.contains(site_id) {
             push_error(
@@ -1109,6 +1188,22 @@ fn verify_place_files(
                     .headers()
                     .ok()
                     .and_then(|headers| headers.iter().position(|name| name == "privacy_flag"));
+                // each target year's status column, by position
+                let status_columns: Vec<(i64, usize)> = reader
+                    .headers()
+                    .map(|headers| {
+                        headers
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(index, name)| {
+                                name.strip_prefix("target_year_")
+                                    .and_then(|rest| rest.strip_suffix("_status"))
+                                    .and_then(|digits| digits.parse::<i64>().ok())
+                                    .map(|year| (year, index))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 let mut seen = BTreeSet::new();
                 for record in reader.records().flatten() {
                     let site_id = record.get(column).unwrap_or_default();
@@ -1143,6 +1238,26 @@ fn verify_place_files(
                                 "site_id {site_id:?} has a clear row but is not an active place in place_registry.jsonl"
                             ),
                         );
+                    }
+                    // a clear row and the annual grid state each year of the
+                    // place alike, so counting either file gives one answer;
+                    // a year with no grid row is reported above
+                    if clear {
+                        for (year, index) in &status_columns {
+                            let wide_status = record.get(*index).unwrap_or_default();
+                            if let Some(grid_status) = cell_status.get(&(site_id.to_owned(), *year))
+                                && wide_status != grid_status
+                            {
+                                push_error(
+                                    errors,
+                                    "counting",
+                                    Some("site_evidence_wide.csv"),
+                                    format!(
+                                        "site_id {site_id:?} reads {wide_status:?} for {year} here but {grid_status:?} in place_year_states.jsonl"
+                                    ),
+                                );
+                            }
+                        }
                     }
                 }
                 for site_id in &active {
@@ -1487,14 +1602,9 @@ mod tests {
         text.into_bytes()
     }
 
-    const DEFAULT_ORDER: [&str; 6] = [
-        "evidence_drafts.jsonl",
-        "evidence_versions.jsonl",
-        "review_decisions.jsonl",
-        "review_snapshots.jsonl",
-        "task_acceptances.jsonl",
-        "tasks.jsonl",
-    ];
+    // every member of a v1 bundle, sorted; the files a test's rows do not
+    // fill are empty
+    const DEFAULT_ORDER: [&str; 15] = V1_CONTENT_FILES;
 
     fn file_bytes_for(rows: &BundleRows, filename: &str) -> Vec<u8> {
         match filename {
@@ -1504,6 +1614,7 @@ mod tests {
             "evidence_drafts.jsonl" => jsonl_bytes(&rows.evidence_drafts),
             "evidence_versions.jsonl" => jsonl_bytes(&rows.evidence_versions),
             "review_snapshots.jsonl" => jsonl_bytes(&rows.review_snapshots),
+            other if V1_CONTENT_FILES.contains(&other) => Vec::new(),
             other => panic!("unknown test bundle file {other}"),
         }
     }
@@ -2162,11 +2273,24 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/fixtures/pow-export-bundle.v2")
     }
 
+    fn v1_fixture() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/fixtures/pow-export-bundle.v1")
+    }
+
     /// A copy of the v2 fixture, edited by `change`, with its manifest's
     /// files[] and manifest_hash recomputed, so only the edit can fail.
     fn resealed_v2_copy(label: &str, change: impl Fn(&Path)) -> std::path::PathBuf {
+        resealed_copy(&v2_fixture(), label, change)
+    }
+
+    /// A copy of a fixture bundle, edited by `change`, whose manifest's
+    /// files[] is rewritten to list exactly the files then in the
+    /// directory, with their hashes, lengths and counts, and whose
+    /// manifest_hash is recomputed: the manifest and the directory agree,
+    /// so only what the edit did to the content can fail.
+    fn resealed_copy(fixture: &Path, label: &str, change: impl Fn(&Path)) -> std::path::PathBuf {
         let dir = unique_temp_dir(label);
-        for entry in fs::read_dir(v2_fixture()).expect("read fixture") {
+        for entry in fs::read_dir(fixture).expect("read fixture") {
             let entry = entry.expect("fixture entry");
             fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy fixture file");
         }
@@ -2175,13 +2299,39 @@ mod tests {
             fs::read_to_string(dir.join("export_manifest.json")).expect("read manifest");
         let mut manifest: Map<String, Value> =
             serde_json::from_str(&manifest_text).expect("parse manifest");
+        let declared: BTreeMap<String, Map<String, Value>> = manifest["files"]
+            .as_array()
+            .expect("files[]")
+            .iter()
+            .map(|entry| {
+                let entry = entry.as_object().expect("entry").clone();
+                (
+                    entry["filename"].as_str().expect("filename").to_owned(),
+                    entry,
+                )
+            })
+            .collect();
+        let mut on_disk: Vec<String> = fs::read_dir(&dir)
+            .expect("read copy")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .filter(|name| name != "export_manifest.json" && name != "SHA256SUMS")
+            .collect();
+        on_disk.sort();
         let mut files = Vec::new();
-        for entry in manifest["files"].as_array().expect("files[]").clone() {
-            let filename = entry["filename"].as_str().expect("filename").to_owned();
-            let Ok(bytes) = fs::read(dir.join(&filename)) else {
-                continue;
-            };
-            let mut entry = entry.as_object().expect("entry").clone();
+        for filename in on_disk {
+            let bytes = fs::read(dir.join(&filename)).expect("read file");
+            let mut entry = declared.get(&filename).cloned().unwrap_or_else(|| {
+                let mut entry = Map::new();
+                entry.insert("filename".to_owned(), json!(filename));
+                entry.insert("content_type".to_owned(), json!("application/x-ndjson"));
+                entry
+            });
             entry.insert("sha256".to_owned(), json!(sha256_hex(&bytes)));
             entry.insert("byte_length".to_owned(), json!(bytes.len()));
             if let Ok(Some(count)) = count_records(&filename, &bytes) {
@@ -2402,6 +2552,202 @@ mod tests {
             !report.errors.iter().any(|error| error.check == "counting"),
             "{:#?}",
             report.errors
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    // sets one named cell of every data row of a bundle's wide csv
+    fn set_wide_cell(dir: &Path, column: &str, value: &str) {
+        let path = dir.join("site_evidence_wide.csv");
+        let text = fs::read_to_string(&path).expect("read file");
+        let mut reader = csv::ReaderBuilder::new().from_reader(text.as_bytes());
+        let headers = reader.headers().expect("headers").clone();
+        let index = headers
+            .iter()
+            .position(|name| name == column)
+            .expect("the column");
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(&headers).expect("header");
+        for record in reader.records() {
+            let mut cells: Vec<String> =
+                record.expect("record").iter().map(str::to_owned).collect();
+            cells[index] = value.to_owned();
+            writer.write_record(&cells).expect("record");
+        }
+        fs::write(&path, writer.into_inner().expect("csv bytes")).expect("write file");
+    }
+
+    #[test]
+    fn a_bundle_missing_a_member_its_contract_requires_is_refused() {
+        let template_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/templates/ra-historical-site-evidence");
+        for (fixture, label) in [(v1_fixture(), "v1"), (v2_fixture(), "v2")] {
+            // the file is gone from the directory and from the manifest,
+            // which is rehashed: only the contract can catch it
+            let dir = resealed_copy(&fixture, &format!("{label}-missing-member"), |dir| {
+                fs::remove_file(dir.join("derived_year_locations.jsonl")).expect("remove file");
+            });
+            let report = verify_bundle(&dir).expect("verify");
+            assert!(!report.valid, "{label}");
+            assert!(
+                report.errors.iter().any(|error| error.check == "files"
+                    && error.file.as_deref() == Some("derived_year_locations.jsonl")
+                    && error.message.contains("must list")),
+                "{label}: {:#?}",
+                report.errors
+            );
+            // the wide csv beside it is then read as a working sheet
+            let wide = dir.join("site_evidence_wide.csv");
+            if fs::metadata(&wide).expect("wide csv").len() > 0 {
+                let summary = crate::validate_csv(&wide, &template_dir).expect("validate");
+                assert!(
+                    summary
+                        .warnings
+                        .iter()
+                        .any(|warning| warning.message.contains("checked as a working sheet")),
+                    "{label}: {:#?}",
+                    summary.warnings
+                );
+                assert!(!summary.errors.is_empty(), "{label}");
+            }
+            fs::remove_dir_all(&dir).ok();
+        }
+    }
+
+    #[test]
+    fn a_bundle_carrying_a_member_its_contract_does_not_name_is_refused() {
+        let dir = resealed_copy(&v1_fixture(), "v1-extra-member", |dir| {
+            fs::write(dir.join("place_registry.jsonl"), "").expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(
+            report.errors.iter().any(|error| error.check == "files"
+                && error.file.as_deref() == Some("place_registry.jsonl")),
+            "{:#?}",
+            report.errors
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_wide_status_that_disagrees_with_its_place_year_row_is_detected() {
+        // the wide csv says absent where the grid says present, and the
+        // grid says absent where the wide csv says present: either way the
+        // two files would count a different number of places for 1999
+        let wide_changed = resealed_v2_copy("v2-wide-status", |dir| {
+            set_wide_cell(dir, "target_year_1999_status", "absent");
+        });
+        let grid_changed = resealed_v2_copy("v2-grid-status", |dir| {
+            let path = dir.join("place_year_states.jsonl");
+            let text = fs::read_to_string(&path).expect("read file");
+            let mut out = String::new();
+            for line in text.lines() {
+                let mut row: Map<String, Value> = serde_json::from_str(line).expect("row");
+                if row["target_year"] == json!(1999) {
+                    assert_eq!(row["status"], json!("present"));
+                    row.insert("status".to_owned(), json!("absent"));
+                }
+                out.push_str(&serde_json::to_string(&row).expect("row json"));
+                out.push('\n');
+            }
+            fs::write(&path, out).expect("write file");
+        });
+        for dir in [wide_changed, grid_changed] {
+            let report = verify_bundle(&dir).expect("verify");
+            assert!(!report.valid);
+            assert!(
+                report.errors.iter().any(|error| error.check == "counting"
+                    && error.file.as_deref() == Some("site_evidence_wide.csv")
+                    && error.message.contains("for 1999")
+                    && error.message.contains("place_year_states.jsonl")),
+                "{:#?}",
+                report.errors
+            );
+            fs::remove_dir_all(&dir).ok();
+        }
+        // the shipped bundle's two files agree
+        assert!(verify_bundle(&v2_fixture()).expect("verify").valid);
+    }
+
+    #[test]
+    fn a_verified_v1_bundle_wide_csv_needs_no_site_id_and_stages() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let template_dir = repo.join("docs/templates/ra-historical-site-evidence");
+        // a non-empty v1 bundle: its wide csv has the pre-0.1.7 header,
+        // which has no site_id column
+        let dir = resealed_copy(&v1_fixture(), "v1-wide-rows", |dir| {
+            let header: Vec<&str> = crate::LEGACY_WIDE_HEADER.trim().split(',').collect();
+            assert!(!header.contains(&"site_id"));
+            let values: BTreeMap<&str, &str> = BTreeMap::from([
+                ("evidence_row_id", "row-1"),
+                ("country_code", "NZ"),
+                ("source_type", "denominational_directory"),
+                ("matched_current_site_id", "n701"),
+                ("target_year_2018_status", "present"),
+                ("privacy_flag", "clear"),
+                ("licence_flag", "clear"),
+            ]);
+            let mut writer = csv::Writer::from_writer(Vec::new());
+            writer.write_record(&header).expect("header");
+            writer
+                .write_record(
+                    header
+                        .iter()
+                        .map(|name| values.get(name).copied().unwrap_or("")),
+                )
+                .expect("row");
+            fs::write(
+                dir.join("site_evidence_wide.csv"),
+                writer.into_inner().expect("csv bytes"),
+            )
+            .expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.valid, "{:#?}", report.errors);
+        let wide = dir.join("site_evidence_wide.csv");
+        let summary = crate::validate_csv(&wide, &template_dir).expect("validate");
+        assert_eq!(summary.records_checked, 1);
+        assert!(summary.errors.is_empty(), "{:#?}", summary.errors);
+        assert!(summary.warnings.is_empty(), "{:#?}", summary.warnings);
+        // staging reads it through the same validator; the database sits
+        // outside the bundle, which lists every file beside the manifest
+        let db = unique_temp_dir("v1-wide-rows-db").join("staging.sqlite");
+        let outcome = crate::stage(crate::StageArgs {
+            input: wide,
+            db: db.clone(),
+            schema_dir: repo.join("schemas"),
+            template_dir,
+            format: crate::InputFormat::Auto,
+            report: ReportFormat::Text,
+        })
+        .expect("stage");
+        match outcome {
+            crate::StageOutcome::Staged(summary) => assert_eq!(summary.records_stored, 1),
+            crate::StageOutcome::Rejected(summary) => panic!("refused: {:#?}", summary.errors),
+        }
+        fs::remove_dir_all(db.parent().expect("db dir")).ok();
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_verified_v2_bundle_wide_row_that_is_not_cleared_is_refused() {
+        let template_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/templates/ra-historical-site-evidence");
+        let dir = resealed_v2_copy("v2-wide-restricted", |dir| {
+            set_wide_cell(dir, "privacy_flag", "restricted");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.valid, "{:#?}", report.errors);
+        let summary = crate::validate_csv(&dir.join("site_evidence_wide.csv"), &template_dir)
+            .expect("validate");
+        assert!(
+            summary
+                .errors
+                .iter()
+                .any(|error| error.field.as_deref() == Some("privacy_flag")),
+            "{:#?}",
+            summary.errors
         );
         fs::remove_dir_all(&dir).ok();
     }

@@ -2590,6 +2590,9 @@ struct SiteChangeset {
     // the place registry's site_id of a v2 place: the unit places are
     // counted in
     registry_site_id: Option<String>,
+    // the place's other map matches and candidate ids: aliases of one place
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    alias_refs: Vec<String>,
     event_count: usize,
     events: Vec<EventSummary>,
     worship_use_status: Option<Transition<String>>,
@@ -2858,26 +2861,36 @@ fn site_key_for_event(event: &Value) -> SiteKey {
     ("<unknown>".to_owned(), None, None, None, None)
 }
 
+// (site_id, matched, candidate, registry_site_id, alias refs): the alias
+// refs are every map match and candidate id the key's events carry
 type SiteIdTuple = (
     Option<String>,
     Option<String>,
     Option<String>,
     Option<String>,
+    BTreeSet<String>,
 );
 
 // each changeset's identifiers, merged over all of its events: an
 // identifier takes the value whichever event carries it, so a master site
-// uuid carried by any event of a registry place is kept in any event order.
-// two different values of one identifier under one key are a conflict: the
-// smaller value is kept (again whatever the order) and each event carrying
-// a value that was not kept is reported
+// uuid carried by any event of a registry place is kept in any event order,
+// and the smaller of two values is kept whatever the order. several map
+// matches or candidate ids for one place are aliases (several openstreetmap
+// objects can stand for one place): each is kept as an alias ref and none is
+// a conflict. two different master site uuids or registry site_ids under one
+// key are a conflict, and each event carrying a value that was not kept is
+// reported
 fn merge_site_identifiers(
     events: &[ProposedEvent],
 ) -> (BTreeMap<String, SiteIdTuple>, Vec<DiffWarning>) {
     let mut keys_to_ids: BTreeMap<String, SiteIdTuple> = BTreeMap::new();
     for event in events {
         let (key, site_id, matched, candidate, registry) = site_key_for_event(&event.event);
-        let ids = keys_to_ids.entry(key).or_insert((None, None, None, None));
+        let ids = keys_to_ids
+            .entry(key)
+            .or_insert((None, None, None, None, BTreeSet::new()));
+        ids.4
+            .extend(matched.iter().chain(candidate.iter()).cloned());
         for (slot, value) in [
             (&mut ids.0, site_id),
             (&mut ids.1, matched),
@@ -2893,14 +2906,12 @@ fn merge_site_identifiers(
     }
     let mut warnings = Vec::new();
     for event in events {
-        let (key, site_id, matched, candidate, registry) = site_key_for_event(&event.event);
+        let (key, site_id, _, _, registry) = site_key_for_event(&event.event);
         let Some(kept) = keys_to_ids.get(&key) else {
             continue;
         };
         for (name, value, kept) in [
             ("site_id", site_id, &kept.0),
-            ("matched_current_site_id", matched, &kept.1),
-            ("candidate_site_id", candidate, &kept.2),
             ("registry_site_id", registry, &kept.3),
         ] {
             if let Some(value) = value
@@ -2940,8 +2951,17 @@ fn build_site_changesets(events: &[ProposedEvent]) -> Vec<SiteChangeset> {
                     .cmp(event_recorded_at(&b.event))
                     .then(a.record_index.cmp(&b.record_index))
             });
-            let (site_id, matched_current_site_id, candidate_site_id, registry_site_id) =
-                keys_to_ids.remove(&key).unwrap_or((None, None, None, None));
+            let (site_id, matched_current_site_id, candidate_site_id, registry_site_id, refs) =
+                keys_to_ids
+                    .remove(&key)
+                    .unwrap_or((None, None, None, None, BTreeSet::new()));
+            let alias_refs: Vec<String> = refs
+                .into_iter()
+                .filter(|value| {
+                    Some(value) != matched_current_site_id.as_ref()
+                        && Some(value) != candidate_site_id.as_ref()
+                })
+                .collect();
             let mut summaries = Vec::with_capacity(events_sorted.len());
             for event in &events_sorted {
                 summaries.push(EventSummary {
@@ -2984,6 +3004,7 @@ fn build_site_changesets(events: &[ProposedEvent]) -> Vec<SiteChangeset> {
                 matched_current_site_id,
                 candidate_site_id,
                 registry_site_id,
+                alias_refs,
                 event_count: events_sorted.len(),
                 events: summaries,
                 worship_use_status,
@@ -3398,6 +3419,9 @@ fn print_diff_text_report(outcome: &DiffOutcome) -> Result<()> {
         }
         if let Some(value) = &site.candidate_site_id {
             println!("    candidate site id: {value}");
+        }
+        if !site.alias_refs.is_empty() {
+            println!("    alias refs: {}", site.alias_refs.join(", "));
         }
         println!("    events: {}", site.event_count);
         for summary in &site.events {
@@ -4382,11 +4406,11 @@ fn validate_csv(input: &Path, template_dir: &Path) -> Result<ValidationSummary> 
     // the rows of a wide csv are read as frozen export output only when the
     // bundle beside the file verifies and lists it. a working sheet keeps
     // every required field, whatever its site_id column holds
-    let frozen_member = match template {
+    let frozen_contract = match template {
         Some(template) if template.filename == "site_evidence_wide.csv" => {
             match export::bundle_membership(input) {
-                export::BundleMembership::Verified => true,
-                export::BundleMembership::NotInBundle => false,
+                export::BundleMembership::Verified(contract) => Some(contract),
+                export::BundleMembership::NotInBundle => None,
                 export::BundleMembership::Unverified(reason) => {
                     summary.warning(
                         None,
@@ -4396,14 +4420,16 @@ fn validate_csv(input: &Path, template_dir: &Path) -> Result<ValidationSummary> 
                             "an export manifest sits beside this file but does not verify it ({reason}); it is checked as a working sheet"
                         ),
                     );
-                    false
+                    None
                 }
             }
         }
-        _ => false,
+        _ => None,
     };
-    // a frozen bundle counts places by site_id: each row carries one, and
-    // no two rows carry the same one
+    // a pow-export-bundle.v2 bundle counts places by site_id: each row
+    // carries one, no two rows carry the same one, and each row is a cleared
+    // place. a v1 bundle has no site_id column and none of these rules
+    let frozen_v2 = frozen_contract == Some(export::BundleContract::V2);
     let mut frozen_site_ids: BTreeMap<String, usize> = BTreeMap::new();
 
     match template {
@@ -4458,10 +4484,10 @@ fn validate_csv(input: &Path, template_dir: &Path) -> Result<ValidationSummary> 
             template,
             &vocabularies,
             record_number,
-            frozen_member,
+            frozen_contract,
             &mut summary,
         );
-        if frozen_member {
+        if frozen_v2 {
             let site_id = headers
                 .iter()
                 .position(|header| header == "site_id")
@@ -4748,10 +4774,12 @@ fn validate_csv_row(
     template: Option<&CsvTemplate>,
     vocabularies: &ControlledVocabularies,
     record_number: usize,
-    frozen_member: bool,
+    frozen_contract: Option<export::BundleContract>,
     summary: &mut ValidationSummary,
 ) {
     let values: BTreeMap<&str, &str> = headers.iter().zip(row.iter()).collect();
+    let frozen_member = frozen_contract.is_some();
+    let frozen_v2 = frozen_contract == Some(export::BundleContract::V2);
 
     // a row of a verified frozen bundle's wide csv: the bundle's acceptance
     // rows are its review record and the portal names no source dataset, so
@@ -4852,7 +4880,7 @@ fn validate_csv_row(
     }
 
     validate_csv_coordinate_pair(&values, record_number, summary);
-    validate_review_flags(&values, record_number, summary);
+    validate_review_flags(&values, record_number, frozen_v2, summary);
 }
 
 fn validate_csv_coordinate_pair(
@@ -4913,22 +4941,23 @@ fn validate_csv_coordinate_pair(
     }
 }
 
+// frozen_v2_row: the row belongs to the wide csv of a verified
+// pow-export-bundle.v2 bundle, whose rows are cleared places only. a
+// working sheet's row may carry a site_id and still record a restriction
+// pending review
 fn validate_review_flags(
     values: &BTreeMap<&str, &str>,
     record_number: usize,
+    frozen_v2_row: bool,
     summary: &mut ValidationSummary,
 ) {
     let review_status = values
         .get("review_status")
         .map(|value| value.trim())
         .unwrap_or_default();
-    // a row carrying a registry site_id comes from a frozen portal export,
-    // which holds only accepted places: it must be cleared for publication
+    // a row of a verified frozen v2 bundle must be cleared for publication
     // whatever its form's review label says
-    let frozen_export_row = values
-        .get("site_id")
-        .is_some_and(|value| !value.trim().is_empty());
-    if frozen_export_row && review_status != "accepted" {
+    if frozen_v2_row && review_status != "accepted" {
         match values.get("privacy_flag").map(|value| value.trim()) {
             Some("clear") => {}
             value => summary.error(
@@ -4936,7 +4965,7 @@ fn validate_review_flags(
                 Some("privacy_flag"),
                 None,
                 format!(
-                    "a frozen export row (it carries a site_id) must be cleared for publication, not privacy_flag={:?}",
+                    "a frozen export row must be cleared for publication, not privacy_flag={:?}",
                     value.unwrap_or_default()
                 ),
             ),
@@ -6025,7 +6054,7 @@ mod tests {
                 ("licence_flag", "clear"),
             ]);
             let mut summary = ValidationSummary::new(Path::new("rows.csv"), "csv");
-            validate_review_flags(&values, 1, &mut summary);
+            validate_review_flags(&values, 1, false, &mut summary);
             assert!(
                 summary
                     .errors
@@ -6040,7 +6069,7 @@ mod tests {
             ("licence_flag", "clear"),
         ]);
         let mut summary = ValidationSummary::new(Path::new("rows.csv"), "csv");
-        validate_review_flags(&cleared, 1, &mut summary);
+        validate_review_flags(&cleared, 1, false, &mut summary);
         assert!(summary.errors.is_empty());
     }
 
@@ -6148,7 +6177,7 @@ mod tests {
                 ("licence_flag", "clear"),
             ]);
             let mut summary = ValidationSummary::new(Path::new("site_evidence_wide.csv"), "csv");
-            validate_review_flags(&values, 1, &mut summary);
+            validate_review_flags(&values, 1, true, &mut summary);
             assert!(
                 summary
                     .errors
@@ -6157,16 +6186,177 @@ mod tests {
                 "a restricted frozen row with review_status={status:?} must be refused"
             );
         }
-        // a working row with no site_id keeps the old rule: only accepted
-        // rows are checked
-        let working: BTreeMap<&str, &str> = BTreeMap::from([
-            ("site_id", ""),
-            ("review_status", ""),
+        // a working row keeps the old rule, with or without a site_id: only
+        // accepted rows are checked
+        for site_id in ["", "n701"] {
+            let working: BTreeMap<&str, &str> = BTreeMap::from([
+                ("site_id", site_id),
+                ("review_status", "needs_review"),
+                ("privacy_flag", "restricted"),
+            ]);
+            let mut summary = ValidationSummary::new(Path::new("rows.csv"), "csv");
+            validate_review_flags(&working, 1, false, &mut summary);
+            assert!(summary.errors.is_empty(), "{:#?}", summary.errors);
+        }
+    }
+
+    #[test]
+    fn a_working_sheet_row_with_a_site_id_may_record_a_restriction_pending_review() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let template_dir = repo_root.join("docs/templates/ra-historical-site-evidence");
+        let headers: Vec<String> =
+            csv::Reader::from_path(template_dir.join("site_evidence_wide.csv"))
+                .expect("open template")
+                .headers()
+                .expect("headers")
+                .iter()
+                .map(str::to_owned)
+                .collect();
+        // a complete working row: no bundle sits beside it, so its site_id
+        // is a working reference and its restriction awaits review
+        let row: &[(&str, &str)] = &[
+            ("site_id", "n701"),
+            ("evidence_row_id", "row-1"),
+            ("country_code", "NZ"),
+            ("source_dataset_id", "ds-1"),
+            ("source_type", "denominational_directory"),
+            ("review_status", "needs_review"),
             ("privacy_flag", "restricted"),
-        ]);
-        let mut summary = ValidationSummary::new(Path::new("rows.csv"), "csv");
-        validate_review_flags(&working, 1, &mut summary);
-        assert!(summary.errors.is_empty());
+            ("licence_flag", "clear"),
+        ];
+        let summary = validate_wide("working-restricted", &headers, row);
+        assert!(summary.errors.is_empty(), "{:#?}", summary.errors);
+
+        // staging reads it through the same validator
+        let dir = std::env::temp_dir().join(format!(
+            "pow-working-restricted-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).expect("create dir");
+        let input = dir.join("site_evidence_wide.csv");
+        let values: BTreeMap<&str, &str> = row.iter().copied().collect();
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(&headers).expect("header");
+        writer
+            .write_record(
+                headers
+                    .iter()
+                    .map(|name| values.get(name.as_str()).copied().unwrap_or("")),
+            )
+            .expect("row");
+        fs::write(&input, writer.into_inner().expect("csv bytes")).expect("write csv");
+        let outcome = stage(StageArgs {
+            input,
+            db: dir.join("staging.sqlite"),
+            schema_dir: repo_root.join("schemas"),
+            template_dir,
+            format: InputFormat::Auto,
+            report: ReportFormat::Text,
+        })
+        .expect("stage");
+        let _ = fs::remove_dir_all(&dir);
+        match outcome {
+            StageOutcome::Staged(summary) => assert_eq!(summary.records_stored, 1),
+            StageOutcome::Rejected(summary) => panic!("refused: {:#?}", summary.errors),
+        }
+    }
+
+    #[test]
+    fn several_map_matches_for_one_registry_place_are_aliases_not_a_conflict() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let template_dir = repo_root.join("docs/templates/ra-historical-site-evidence");
+        let headers: Vec<String> =
+            csv::Reader::from_path(template_dir.join("site_evidence_wide.csv"))
+                .expect("open template")
+                .headers()
+                .expect("headers")
+                .iter()
+                .map(str::to_owned)
+                .collect();
+        // two rows for one registry place, each matched to a different
+        // openstreetmap object (a church and its hall, say)
+        let place = "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(&headers).expect("header");
+        for (row_id, matched) in [("row-1", "n1"), ("row-2", "w2")] {
+            let values: BTreeMap<&str, &str> = BTreeMap::from([
+                ("site_id", place),
+                ("matched_current_site_id", matched),
+                ("evidence_row_id", row_id),
+                ("country_code", "NZ"),
+                ("source_dataset_id", "ds-1"),
+                ("source_type", "denominational_directory"),
+                ("review_status", "accepted"),
+                ("privacy_flag", "clear"),
+                ("licence_flag", "clear"),
+                ("target_year_2018_status", "present"),
+            ]);
+            writer
+                .write_record(
+                    headers
+                        .iter()
+                        .map(|name| values.get(name.as_str()).copied().unwrap_or("")),
+                )
+                .expect("row");
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "pow-aliases-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).expect("create dir");
+        let input = dir.join("site_evidence_wide.csv");
+        fs::write(&input, writer.into_inner().expect("csv bytes")).expect("write csv");
+        let db = dir.join("staging.sqlite");
+        let staged = match stage(StageArgs {
+            input,
+            db: db.clone(),
+            schema_dir: repo_root.join("schemas"),
+            template_dir,
+            format: InputFormat::Auto,
+            report: ReportFormat::Text,
+        })
+        .expect("stage")
+        {
+            StageOutcome::Staged(summary) => summary,
+            StageOutcome::Rejected(summary) => panic!("refused: {:#?}", summary.errors),
+        };
+        let events = propose(ProposeArgs {
+            batch_id: staged.batch_id.clone(),
+            db: db.clone(),
+            schema_dir: repo_root.join("schemas"),
+            persist: false,
+        })
+        .expect("propose");
+        let derived = persist_proposed_batch(&db, &staged.batch_id, &events).expect("persist");
+        let outcome = diff(DiffArgs {
+            batch_id: derived,
+            db,
+            schema_dir: repo_root.join("schemas"),
+            report: ReportFormat::Json,
+        })
+        .expect("diff");
+        let _ = fs::remove_dir_all(&dir);
+        assert!(
+            !outcome
+                .warnings
+                .iter()
+                .any(|warning| warning.kind == "site_identifier_conflict"),
+            "{:#?}",
+            outcome.warnings
+        );
+        assert_eq!(outcome.summary.site_count, 1);
+        let site = serde_json::to_value(&outcome.sites[0]).expect("json");
+        assert_eq!(site["registry_site_id"], json!(place));
+        assert_eq!(site["event_count"], json!(2));
+        // both refs stay on the place: one as its map match, one as an alias
+        assert_eq!(site["matched_current_site_id"], json!("n1"));
+        assert_eq!(site["alias_refs"], json!(["w2"]));
     }
 
     #[test]
