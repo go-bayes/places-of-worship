@@ -61,6 +61,13 @@ function describeRef(ref: { task_id: string; name?: string; distance_m?: number 
   return `${name} (task ${ref.task_id}${distance})`;
 }
 
+// definition 0.1.7 (one body, one precinct): records at one point are one
+// place only when one body organises the worship there. the portal's
+// one-body gate sends a contributor whose answer is "no" to enter a second
+// place at the same point; the reviewer, not proximity, links the two
+export const SHARED_PRECINCT_REVIEW_NOTE =
+  "If a different body organises the worship of each, keep both and link them as sharing a precinct; nearness alone never merges two places.";
+
 // the reviewer-facing check the new task carries; the message names every
 // linked record so the queue shows the merge question without a lookup
 export function probableSameAsCheck(refs: readonly ProbableSameAsRef[]): {
@@ -73,7 +80,7 @@ export function probableSameAsCheck(refs: readonly ProbableSameAsRef[]): {
   return {
     check_id: "contributor_probable_same_place",
     severity: "warning",
-    message: `The contributor linked this entry as probably the same place as ${listed}. The two records stay separate so this pin and its details are kept; decide whether to merge them or keep both.`,
+    message: `The contributor linked this entry as probably the same place as ${listed}. The two records stay separate so this pin and its details are kept; decide whether to merge them or keep both. ${SHARED_PRECINCT_REVIEW_NOTE}`,
     suggested_action: "review_identity",
   };
 }

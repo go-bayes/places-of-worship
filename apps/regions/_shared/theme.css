@@ -43,11 +43,12 @@
   --entry: #5fd3c4;
   --entry-soft: #123a36;
   --stale: #c69ae0;
-  /* definition 0.1.7: the unknown year (no source covers it). placeholders
-     until a pair is chosen by colour difference and approved; never reuse
-     --absent or the hollow not-assessed marker for it */
-  --unknown: var(--muted);
-  --unknown-soft: var(--panel-2);
+  /* definition 0.1.7: the unknown year (no source covers it). an earth
+     brown chosen by colour difference against the marker palette
+     (docs/ui-style-guide.md, 2026-12-02), pending approval (decision D8);
+     never --absent or the hollow not-assessed marker */
+  --unknown: #b3804d;
+  --unknown-soft: #2a2016;
   --marker-unvalidated: #f59e0b;
   --marker-halo: #ffffff;
   /* the edge of a map mark: the dark panel colour, in both themes */
@@ -112,8 +113,8 @@
   --entry: #0f766e;
   --entry-soft: #e6f4f1;
   --stale: #7d3c98;
-  --unknown: var(--muted);
-  --unknown-soft: var(--panel-2);
+  --unknown: #7a4f24;
+  --unknown-soft: #f6ede3;
   --marker-unvalidated: #f59e0b;
   --marker-halo: #ffffff;
   --marker-edge: #17202a;
