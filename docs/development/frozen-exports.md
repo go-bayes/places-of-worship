@@ -48,6 +48,34 @@ The bundle carries sixteen files. Twelve existed before this change (`tasks.json
 
 `convex/exports.ts`'s builder is deterministic for a fixed database state: every read is an indexed lookup over a sorted task/decision id list, and nothing but `frozen_at` (passed in, not read fresh) touches the clock.
 
+## Bundle contract `pow-export-bundle.v2` (definition 0.1.7)
+
+**Status:** contract fixed on 2026-12-02 for the portal's move to version 0.1.7 of the [operational definition](../operational-definition.md). The builder in `convex/exports.ts` follows this section; until it does, bundles are written as `pow-export-bundle.v1`. `pow-cli` and `scripts/materialise_convex_export.py` read both versions.
+
+Version 2 keeps every v1 file and rule above, sets `bundle_contract` to `pow-export-bundle.v2`, and adds the following.
+
+- **Manifest.** `definition_stamp` (`definition_version`, `definition_revision`, `definition_sha256`), naming the definition text the bundle was compiled under, and `derivation_version`, the version of the yearly-status derivation in force. Rows confirmed under an earlier derivation keep their own version, so v3 and v4 confirmations can sit side by side.
+- **Four new files**, each written, listed and hashed like the v1 files:
+  - `place_year_states.jsonl`: the yearly status of each place, with its basis, level of use, gap years, rule, link statuses, number of communities in use, derivation version and definition stamp;
+  - `community_use_links.jsonl`: one row per community-use link, with its attributes, `community_id` and its status in each target year;
+  - `place_links.jsonl`: one row per typed place link, read from this place to the other place;
+  - `place_registry.jsonl`: one row per `site_id`, with its status, `replaced_by` and refs.
+- **Privacy.** Rows of tasks whose `privacy_flag` is not `clear` are left out of every new file.
+- **Wide CSV.** `site_evidence_wide.csv` gains `site_id`, `map_ref`, `definition_sha256` and per-year basis, gap years, derivation version, confidence level, legal standing and communities in use. `target_year_<y>_probability` stays for one release, documented as deprecated.
+
+The row shapes are the types `PlaceYearStateRow`, `CommunityUseLinkRow`, `PlaceLinkRow` and `PlaceRegistryRow` in `convex/lib/portalContracts.ts`.
+
+### Counting unit
+
+Counts are recovered from place identifiers. The place registry's `site_id` is the place-of-worship identifier (definition 0.1.7: "`site_id` identifies the place of worship, not the ground"), and it is the unit of every count.
+
+- `place_year_states.jsonl` has exactly one row for each active `site_id` and each target year of the bundle's country. A year with no confirmed or overridden status is written `not_assessed`, so the file is a full grid of places by years.
+- Every place-level file has one row per `site_id`: `place_registry.jsonl`, and `site_evidence_wide.csv`, whose years sit in columns.
+- A retired `site_id` (merged or split) never appears in `place_year_states.jsonl`. Its years belong to the places that replace it, which `place_registry.jsonl` names in `replaced_by`.
+- The number of places with a status in a year is the number of distinct `site_id` values with that status in that year. It is not the number of rows in any other file, nor the number of OpenStreetMap objects, tasks, communities or community-use links. Two places can share one OpenStreetMap point (two chapels at one hospital), one place can carry several tasks, and one place can hold several communities.
+
+`assertPlaceYearGrid` and `assertOneRowPerPlace` in `convex/lib/portalContracts.ts` check these rules, and `countPlacesByYear` counts distinct `site_id` values. `convex/lib/portalContracts.node-test.mjs` shows, on a fixture of four places, five tasks, three OpenStreetMap objects and five communities, that counting distinct `site_id` values reproduces the place counts and that the other three counts differ from them.
+
 ## Freezing
 
 `exports:freezeExportBatch({ exportBatchId })` (role `curator` or `admin`) is now an **action** orchestrating three internal mutations, so each step is transactional and the action itself holds no state beyond the storage ids it created:

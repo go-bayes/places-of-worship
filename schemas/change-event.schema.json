@@ -31,7 +31,7 @@
     },
     "event_type": {
       "type": "string",
-      "description": "Event type drives both the payload shape and the allowed event_intent values via the top-level allOf.",
+      "description": "Event type drives both the payload shape and the allowed event_intent values via the top-level allOf. site_closed and site_relocated are deprecated (definition 0.1.7): the project records the last known worship as a dated event, never that a place of worship ended, and a move to another site is a typed place link (relation_type moved_from). Both stay valid for stored events.",
       "enum": [
         "site_created",
         "site_location_corrected",
@@ -513,7 +513,8 @@
         "org_id": { "$ref": "#/$defs/Uuid" },
         "relation_type": {
           "type": "string",
-          "enum": ["successor_of", "relocated_from", "relocated_to"]
+          "description": "successor_of, relocated_from and relocated_to are the earlier relation types. The place link types of definition 0.1.7 read from from_site_id to to_site_id: moved_from (this place's community came from the other place), by_location, possible_continuation, reuses_building, shares_precinct (symmetric), component_of, predecessor, merged_into and split_from.",
+          "enum": ["successor_of", "relocated_from", "relocated_to", "moved_from", "by_location", "possible_continuation", "reuses_building", "shares_precinct", "component_of", "predecessor", "merged_into", "split_from"]
         },
         "previous_geometry_history_id": { "$ref": "#/$defs/Uuid" },
         "new_geometry_history_id": { "$ref": "#/$defs/Uuid" },
@@ -556,7 +557,8 @@
     },
     "TargetYearStatus": {
       "type": "string",
-      "enum": ["present", "absent", "uncertain", "not_assessed"]
+      "description": "present reads as in use and absent as not in use. uncertain: the evidence leaves open whether qualifying worship took place. unknown (definition 0.1.7): no source covers the year. not_assessed: not yet reviewed.",
+      "enum": ["present", "absent", "uncertain", "unknown", "not_assessed"]
     },
     "SiteType": {
       "type": "string",
@@ -649,7 +651,13 @@
         },
         "basis": {
           "type": ["string", "null"],
-          "enum": ["source_statement", "source_observation", "reviewer_inference", "system_recorded", null]
+          "description": "How the status came to be. The portal's bases pass through unchanged: reviewer_confirmed_derivation, reviewer_override, and bridged (a reviewer judged that worship continued across years no source covers; gap_years gives the length of the gap).",
+          "enum": ["source_statement", "source_observation", "reviewer_inference", "system_recorded", "reviewer_confirmed_derivation", "reviewer_override", "bridged", null]
+        },
+        "gap_years": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "For a bridged year, the number of years between the two records of the community that the bridge spans."
         },
         "note": { "type": ["string", "null"] }
       }
