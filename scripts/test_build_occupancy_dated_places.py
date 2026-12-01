@@ -204,6 +204,15 @@ class BuildTests(unittest.TestCase):
         ids = sorted(f["properties"]["pow_site_id"] for f in nz["features"] if f["properties"].get("kind") == "occupancy")
         self.assertEqual(ids, ["osm:node/1", "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa"])
 
+    # the authority decision of the nz task and the settled locations of its two counted years,
+    # in the shape a frozen v2 bundle carries them
+    def settle_nz_years(self) -> None:
+        write_jsonl(self.export / "review_decisions.jsonl", [{"review_decision_id": "rd1", "task_id": "nz-t1", "evidence_draft_id": "ed1", "decision_status": "accepted_for_export", "created_at": 1}])
+        write_jsonl(self.export / "derived_year_locations.jsonl", [
+            {"task_id": "nz-t1", "parent_evidence_draft_id": "ed1", "occupancy_id": "o1", "review_state": "reviewer_confirmed", "target_year": 1950, "longitude": 174.79, "latitude": -41.30},
+            {"task_id": "nz-t1", "parent_evidence_draft_id": "ed1", "occupancy_id": "o2", "review_state": "reviewer_confirmed", "target_year": 2013, "longitude": 174.78, "latitude": -41.29},
+        ])
+
     def write_v2(self, export: Path, batch: str, frozen_at: int, registry: list[dict], grid: list[dict] | None = None) -> None:
         (export / "export_manifest.json").write_text(json.dumps({"export_batch_id": batch, "bundle_contract": "pow-export-bundle.v2", "frozen_at": frozen_at}), encoding="utf-8")
         write_jsonl(export / "place_registry.jsonl", registry)
@@ -212,6 +221,7 @@ class BuildTests(unittest.TestCase):
     def test_a_v2_place_the_registry_does_not_list_as_active_is_not_drawn(self):
         place = {"site_id": "site-nz-1", "replaced_by": [], "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}
         self.write_v2(self.export, "batch-7", 100, [{**place, "status": "active"}], NZ_GRID)
+        self.settle_nz_years()
         summary = builder.build_products([self.export], self.regions, dry_run=True)
         self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 2)
         # the registry lists the place as retired: its periods are not drawn
@@ -255,13 +265,21 @@ class BuildTests(unittest.TestCase):
         self.write_v2(self.export, "batch-7", 100, [{**place, "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}], NZ_GRID)
         # a later bundle lists the place, active, through another task with no confirmed geometry
         later = self.later_export("export-3", "batch-9", 300, [{**place, "refs": [{"ref": "nz-t9", "ref_kind": "task"}]}], grid_rows("site-nz-1", "nz-t9", {1950: "present", 2013: "present"}))
+        self.settle_nz_years()
         for order in ([self.export, later], [later, self.export]):
-            summary = builder.build_products(order, self.regions, dry_run=True)
+            summary = builder.build_products(order, self.regions)
             self.assertEqual(summary["countries"]["NZ"]["occupancy_features"], 0)
             self.assertEqual(summary["countries"]["NZ"]["not_registered_dropped"], 2)
             # the later grid counts the place in two years, with no reviewed location to draw it at
             self.assertEqual(summary["countries"]["NZ"]["counted_place_years"], 2)
             self.assertEqual(summary["countries"]["NZ"]["counted_place_years_without_point"], 2)
+            # the output still holds one record per counted place-year, with no geometry, so
+            # counting distinct site_id values in it reproduces the grid
+            nz = json.loads((self.regions / "nz" / "data" / "dated_places.geojson").read_text(encoding="utf-8"))
+            records = [f for f in nz["features"] if f["properties"].get("kind") == "occupancy"]
+            self.assertEqual([(f["properties"]["pow_site_id"], f["properties"]["target_year"], f["geometry"]) for f in records], [("site-nz-1", 1950, None), ("site-nz-1", 2013, None)])
+            for year in (1950, 2013):
+                self.assertEqual(counted_sites(records, year), ["site-nz-1"])
 
     def test_two_bundles_frozen_at_one_moment_that_list_one_place_are_refused_in_any_order(self):
         place = {"site_id": "site-nz-1", "replaced_by": [], "status": "active", "refs": [{"ref": "nz-t1", "ref_kind": "task"}]}
@@ -742,11 +760,20 @@ def alive_sites(features: list[dict], year: int) -> list[str]:
     for feature in features:
         props = feature["properties"]
         start, end = props.get("start_year"), props.get("end_year")
-        if feature["geometry"]["type"] != "Point" or not isinstance(start, int) or start > year:
+        if not feature.get("geometry") or feature["geometry"]["type"] != "Point" or not isinstance(start, int) or start > year:
             continue
         if end is None or end >= year:
             out.append(props.get("pow_site_id"))
     return sorted(out)
+
+
+# the distinct site_ids the output counts in a year: its annual records for that year, drawn or not
+def counted_sites(features: list[dict], year: int) -> list[str]:
+    return sorted({
+        f["properties"]["pow_site_id"]
+        for f in features
+        if f["properties"].get("kind") == "occupancy" and f["properties"].get("target_year") == year
+    })
 
 
 class FrozenGridTests(unittest.TestCase):
@@ -779,9 +806,20 @@ class FrozenGridTests(unittest.TestCase):
             row["basis"] = (basis or {}).get(row["target_year"], "source_observation") if row["status"] != "not_assessed" else None
         write_jsonl(export / "place_year_states.jsonl", rows)
 
-    def set_periods(self, export: Path, periods: list[dict]) -> None:
+    # write a bundle's periods and the settled location of each target year: located maps a
+    # year to the period whose point the reviewer confirmed for it, on the draft of that period
+    def set_periods(self, export: Path, periods: list[dict], located: dict[int, str]) -> None:
         write_jsonl(export / "site_occupancies.jsonl", periods)
-        write_jsonl(export / "derived_year_locations.jsonl", [{**self.location, "task_id": p["task_id"], "occupancy_id": p["occupancy_id"]} for p in periods])
+        by_id = {p["occupancy_id"]: p for p in periods}
+        write_jsonl(export / "derived_year_locations.jsonl", [
+            {**self.location, "derived_location_id": f"loc:{year}:{oid}", "task_id": by_id[oid]["task_id"], "parent_evidence_draft_id": by_id[oid]["parent_evidence_draft_id"],
+             "occupancy_id": oid, "target_year": year, "longitude": by_id[oid]["longitude"], "latitude": by_id[oid]["latitude"]}
+            for year, oid in sorted(located.items())
+        ])
+
+    def set_locations(self, export: Path, edit) -> None:
+        rows = read_rows(export / "derived_year_locations.jsonl")
+        write_jsonl(export / "derived_year_locations.jsonl", [edit(row) or row for row in rows])
 
     def community_period(self, occupancy_id: str, link_id: str, segment: int, start: str, end: str, **extra) -> dict:
         return {**self.period, "contract_version": "occupancy_v2", "occurrence": "took_place", "occupancy_id": occupancy_id, "link_id": link_id, "segment_index": segment, "start_date": start, "end_date": end, **extra}
@@ -791,23 +829,99 @@ class FrozenGridTests(unittest.TestCase):
         for year in range(1950, 2040):
             sites = alive_sites(features, year)
             self.assertEqual(len(sites), len(set(sites)), year)
-        # in each target year, counting distinct site_id values on the map reproduces the grid
-        for year in sorted({row["target_year"] for row in grid}):
+        # in each target year, counting distinct site_id values in the output reproduces the
+        # grid, and the map draws the place in no other year
+        target_years = {row["target_year"] for row in grid}
+        for year in sorted(target_years):
             counted = sorted({row["site_id"] for row in grid if row["target_year"] == year and row["status"] == "present"})
-            self.assertEqual(alive_sites(features, year), counted, year)
+            self.assertEqual(counted_sites(features, year), counted, year)
+        for year in range(1950, 2040):
+            if year not in target_years:
+                self.assertEqual(alive_sites(features, year), [], year)
+
+    def records(self) -> list[dict]:
+        return [f for f in self.reviewed() if f["properties"]["kind"] == "occupancy"]
 
     def test_the_frozen_fixture_draws_its_place_only_in_the_years_its_grid_counts(self):
         # the fixture's one period runs 1985-2020, and its grid counts the place in 1999 alone
         builder.build_products([self.earlier], self.regions)
         features = self.reviewed()
         self.assert_counts_follow_grid(features, read_rows(FIXTURE / "place_year_states.jsonl"))
-        point = next(f["properties"] for f in features if f["properties"]["kind"] == "occupancy")
-        self.assertEqual((point["start_year"], point["end_year"], point["counted_years"]), (1990, 2008, [1999]))
-        # the clipped span carries no window bounds; the period keeps its own years as detail
+        records = self.records()
+        self.assertEqual(len(records), 1)
+        point = records[0]["properties"]
+        self.assertEqual(records[0]["geometry"]["coordinates"], [174.768, -41.282])
+        # the record stands for its target year alone; the period's own years ride along as detail
+        self.assertEqual((point["target_year"], point["start_year"], point["end_year"]), (1999, 1999, 1999))
+        self.assertEqual((point["period_start_year"], point["period_end_year"]), (1985, 2020))
+        self.assertEqual(alive_sites(features, 1999), [FIXTURE_SITE])
+        self.assertEqual(alive_sites(features, 2000), [])
+        # the founding comes from the period (1985), not from the counted year, and one record
+        # of the place carries the later-foundations marker
+        self.assertEqual((point["founding_year"], point["founding_record"]), (1985, True))
         self.assertNotIn("end_reason", point)
         period = next(f["properties"] for f in features if f["properties"]["kind"] == "period")
         self.assertEqual((period["period_start_year"], period["period_end_year"]), (1985, 2020))
         self.assertNotIn("start_year", period)
+
+    def test_a_counted_year_with_no_settled_location_keeps_a_record_without_geometry(self):
+        # the grid counts 1989 too, whose derived location no reviewer confirmed
+        self.set_grid(self.earlier, {1989: "present", 1999: "present", 2009: "not_assessed", 2020: "not_assessed"})
+        summary = builder.build_products([self.earlier], self.regions)
+        features = self.reviewed()
+        self.assert_counts_follow_grid(features, read_rows(self.earlier / "place_year_states.jsonl"))
+        records = {f["properties"]["target_year"]: f for f in self.records()}
+        self.assertEqual(sorted(records), [1989, 1999])
+        self.assertIsNone(records[1989]["geometry"])
+        self.assertEqual(records[1999]["geometry"]["coordinates"], [174.768, -41.282])
+        # the marker sits on the first record with a point; the founding year is the place's own
+        self.assertNotIn("founding_record", records[1989]["properties"])
+        self.assertEqual(records[1989]["properties"]["founding_year"], 1985)
+        self.assertTrue(records[1999]["properties"]["founding_record"])
+        self.assertEqual(summary["countries"]["VU"]["counted_place_years"], 2)
+        self.assertEqual(summary["countries"]["VU"]["counted_place_years_without_point"], 1)
+        self.assertEqual(summary["countries"]["VU"]["occupancy_features"], 1)
+        # a period whose evidence is not cleared leaves no point, but the counted year keeps its record
+        rows = read_rows(self.earlier / "site_occupancies.jsonl")
+        write_jsonl(self.earlier / "site_occupancies.jsonl", [{**row, "privacy_flag": "restricted"} for row in rows])
+        builder.build_products([self.earlier], self.regions)
+        self.assertEqual([(f["properties"]["target_year"], f["geometry"]) for f in self.records()], [(1989, None), (1999, None)])
+        self.assert_counts_follow_grid(self.reviewed(), read_rows(self.earlier / "place_year_states.jsonl"))
+
+    def test_a_reviewer_override_places_the_year_at_the_overridden_point(self):
+        # the reviewer overrode the 1999 location, as decideDerivedYear writes it
+        self.set_locations(self.earlier, lambda row: row.update(review_state="reviewer_overridden", override_longitude=174.8, override_latitude=-41.3) if row["target_year"] == 1999 else None)
+        builder.build_products([self.earlier], self.regions)
+        records = self.records()
+        self.assertEqual([(f["properties"]["target_year"], f["geometry"]["coordinates"]) for f in records], [(1999, [174.8, -41.3])])
+        self.assertTrue(records[0]["properties"]["location_overridden"])
+        # confirming another year of the same period neither moves 1999 back nor adds a year
+        # the grid does not count
+        self.set_locations(self.earlier, lambda row: row.update(review_state="reviewer_confirmed") if row["target_year"] == 2009 else None)
+        builder.build_products([self.earlier], self.regions)
+        self.assertEqual([(f["properties"]["target_year"], f["geometry"]["coordinates"]) for f in self.records()], [(1999, [174.8, -41.3])])
+        self.assert_counts_follow_grid(self.reviewed(), read_rows(self.earlier / "place_year_states.jsonl"))
+
+    def test_a_year_is_located_only_from_its_own_settled_location_on_the_authority_draft(self):
+        # a location confirmed for another year does not stand in for 1999 once 1999's is rejected
+        self.set_locations(self.earlier, lambda row: row.update(review_state="reviewer_confirmed") if row["target_year"] == 2009 else row.update(review_state="reviewer_rejected") if row["target_year"] == 1999 else None)
+        builder.build_products([self.earlier], self.regions)
+        self.assertEqual([(f["properties"]["target_year"], f["geometry"]) for f in self.records()], [(1999, None)])
+        # a settled 1999 location on a draft other than the authority draft is not read
+        rows = read_rows(self.earlier / "derived_year_locations.jsonl")
+        rows.append({**self.location, "derived_location_id": "loc:old", "parent_evidence_draft_id": "task_1:draft_old", "longitude": 170.0, "latitude": -40.0})
+        write_jsonl(self.earlier / "derived_year_locations.jsonl", rows)
+        builder.build_products([self.earlier], self.regions)
+        self.assertEqual([(f["properties"]["target_year"], f["geometry"]) for f in self.records()], [(1999, None)])
+        # the authority moves to that draft through a later accepted acceptance: its location stands
+        occupancies = read_rows(self.earlier / "site_occupancies.jsonl")
+        write_jsonl(self.earlier / "site_occupancies.jsonl", occupancies + [{**occupancies[0], "parent_evidence_draft_id": "task_1:draft_old"}])
+        decisions = read_rows(self.earlier / "review_decisions.jsonl")
+        write_jsonl(self.earlier / "review_decisions.jsonl", decisions + [{**decisions[0], "review_decision_id": "task_1:review:later", "evidence_draft_id": "task_1:draft_old", "created_at": decisions[0]["created_at"] + 10}])
+        acceptances = read_rows(self.earlier / "task_acceptances.jsonl")
+        write_jsonl(self.earlier / "task_acceptances.jsonl", acceptances + [{**acceptances[0], "acceptance_id": "task_1:acceptance:later", "review_decision_id": "task_1:review:later", "created_at": acceptances[0]["created_at"] + 10}])
+        builder.build_products([self.earlier], self.regions)
+        self.assertEqual([(f["properties"]["target_year"], f["geometry"]["coordinates"]) for f in self.records()], [(1999, [170.0, -40.0])])
 
     def test_pooled_bundles_draw_one_point_per_counted_year_in_either_order(self):
         # earlier bundle: two community periods at the one osm point, each 1985-2020, the place
@@ -815,7 +929,7 @@ class FrozenGridTests(unittest.TestCase):
         self.set_periods(self.earlier, [
             self.community_period("occ-a", "link:aaaaaaaaaaaaaaaa", 0, "1985", "2020-12"),
             self.community_period("occ-b", "link:bbbbbbbbbbbbbbbb", 1, "1985", "2020-12"),
-        ])
+        ], {1989: "occ-a", 1999: "occ-a", 2009: "occ-b", 2020: "occ-b"})
         self.set_grid(self.earlier, {1989: "present", 1999: "present", 2009: "present", 2020: "present"})
         # later bundle: the communities' periods leave 1996-2002 uncovered and 1999 is bridged; a
         # duplicate task registered to the same place records a period at another point
@@ -832,7 +946,9 @@ class FrozenGridTests(unittest.TestCase):
             self.community_period("occ-a2", "link:aaaaaaaaaaaaaaaa", 0, "1985", "1995"),
             self.community_period("occ-b2", "link:bbbbbbbbbbbbbbbb", 1, "2003", "2020-12"),
             self.community_period("occ-dup", "link:cccccccccccccccc", 0, "1950", "2020-12", task_id="task_2", parent_evidence_draft_id="task_2:draft_a", location_relation="distinct", latitude=-41.0, longitude=174.0),
-        ])
+        ], {1989: "occ-a2", 1999: "occ-a2", 2009: "occ-b2", 2020: "occ-b2"})
+        rows = read_rows(self.later / "derived_year_locations.jsonl")
+        write_jsonl(self.later / "derived_year_locations.jsonl", rows + [{**rows[0], "derived_location_id": "loc:dup", "task_id": "task_2", "parent_evidence_draft_id": "task_2:draft_a", "occupancy_id": "occ-dup", "longitude": 174.0, "latitude": -41.0}])
         self.set_grid(self.later, {1989: "present", 1999: "present", 2009: "present", 2020: "present"}, {1999: "bridge"})
         outputs = []
         for order in ([self.earlier, self.later], [self.later, self.earlier]):
@@ -842,10 +958,12 @@ class FrozenGridTests(unittest.TestCase):
             self.assert_counts_follow_grid(features, read_rows(self.later / "place_year_states.jsonl"))
             # the bridged year has its point, at the place's location
             self.assertEqual(alive_sites(features, 1999), [FIXTURE_SITE])
-            counted = [f for f in features if f["properties"]["kind"] == "occupancy"]
-            self.assertEqual(len(counted), 1)
-            self.assertEqual(counted[0]["geometry"]["coordinates"], [174.768, -41.282])
-            self.assertEqual(counted[0]["properties"]["counted_years"], [1989, 1999, 2009, 2020])
+            counted = self.records()
+            self.assertEqual([f["properties"]["target_year"] for f in counted], [1989, 1999, 2009, 2020])
+            self.assertEqual({tuple(f["geometry"]["coordinates"]) for f in counted}, {(174.768, -41.282)})
+            # the founding is counted once for the place, from its periods
+            self.assertEqual([f["properties"]["target_year"] for f in counted if f["properties"].get("founding_record")], [1989])
+            self.assertEqual({f["properties"]["founding_year"] for f in counted}, {1985})
             # only the later bundle's row task is drawn; the duplicate and the earlier periods are not
             self.assertEqual({f["properties"]["export_batch_id"] for f in features}, {"vu-later"})
             self.assertEqual({f["properties"]["task_id"] for f in features}, {"task_1"})
@@ -854,20 +972,26 @@ class FrozenGridTests(unittest.TestCase):
             self.assertEqual(summary["countries"]["VU"]["counted_place_years"], 4)
         self.assertEqual(outputs[0], outputs[1])
 
-    def test_a_year_the_grid_does_not_count_splits_the_place_into_runs_that_never_overlap(self):
+    def test_a_settled_location_on_the_task_pin_follows_the_ruling_unless_a_reviewer_overrode_it(self):
+        ruling = {"outcome": "keep_original_point", "original": (174.0, -41.0), "moved": (174.768, -41.282), "accepted": (174.0, -41.0), "pins": [(174.0, -41.0), (174.768, -41.282)], "task_id": "task_1"}
+        self.assertEqual(builder.settled_point(self.location, self.period, ruling), ((174.0, -41.0), True))
+        self.assertEqual(builder.settled_point({**self.location, "override_longitude": 174.8, "override_latitude": -41.3}, self.period, ruling), ((174.8, -41.3), False))
+        self.assertEqual(builder.settled_point(self.location, self.period, {**ruling, "outcome": "uncertain", "accepted": None}), (None, True))
+        self.assertEqual(builder.settled_point(self.location, {**self.period, "location_relation": "distinct"}, ruling), ((174.768, -41.282), False))
+
+    def test_a_year_the_grid_does_not_count_has_no_record_and_each_counted_year_stands_at_its_own_point(self):
         # two periods at two points of one site; the grid leaves 2009 uncounted between them
         moved = {"location_relation": "distinct", "latitude": -41.3, "longitude": 174.7}
         self.set_periods(self.earlier, [
             self.community_period("occ-1", "link:aaaaaaaaaaaaaaaa", 0, "1985", "2005", end_reason="moved_within_site"),
             self.community_period("occ-2", "link:aaaaaaaaaaaaaaaa", 1, "1990", "2020-12", **moved),
-        ])
+        ], {1989: "occ-1", 1999: "occ-2", 2009: "occ-2", 2020: "occ-2"})
         self.set_grid(self.earlier, {1989: "present", 1999: "present", 2009: "absent", 2020: "present"})
         builder.build_products([self.earlier], self.regions)
         features = self.reviewed()
         self.assert_counts_follow_grid(features, read_rows(self.earlier / "place_year_states.jsonl"))
-        spans = sorted((f["properties"]["start_year"], f["properties"]["end_year"]) for f in features if f["properties"]["kind"] == "occupancy")
-        # 1989 at the first point, 1999 at the second (the later-begun period covering it), 2020 at the second
-        self.assertEqual(spans, [(1985, 1989), (1990, 2008), (2010, 2020)])
+        placed = [(f["properties"]["target_year"], f["geometry"]["coordinates"]) for f in self.records()]
+        self.assertEqual(placed, [(1989, [174.768, -41.282]), (1999, [174.7, -41.3]), (2020, [174.7, -41.3])])
         self.assertEqual(len([f for f in features if f["properties"]["kind"] == "transition"]), 1)
 
     def test_a_grid_that_breaks_the_counting_unit_is_refused(self):
