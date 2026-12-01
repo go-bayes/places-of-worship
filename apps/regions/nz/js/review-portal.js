@@ -391,7 +391,7 @@ function human(value) {
                     .map(([year, status]) => `
                         <div>${escapeHtml(year)}</div>
                         <div>
-                            <span class="pill ${status === "present" ? "green" : status === "uncertain" ? "amber" : status === "unknown" ? "unknown" : ""}" title="${escapeHtml(window.PowStatusVocabulary?.gloss("TARGET_YEAR_STATUS", status) || "")}">${escapeHtml(window.PowStatusVocabulary ? window.PowStatusVocabulary.label("TARGET_YEAR_STATUS", status) : status)}</span>
+                            <span class="pill ${status === "present" ? "green" : status === "uncertain" ? "indigo" : status === "unknown" ? "unknown" : ""}" title="${escapeHtml(window.PowStatusVocabulary?.gloss("TARGET_YEAR_STATUS", status) || "")}"><span class="status-glyph" aria-hidden="true">${escapeHtml(window.PowStatusVocabulary?.STATUS_GLYPH?.[status] || "")}</span>${escapeHtml(window.PowStatusVocabulary ? window.PowStatusVocabulary.label("TARGET_YEAR_STATUS", status) : status)}</span>
                             ${confidence?.[year] ? `<span class="pill">${escapeHtml(confidence[year])} confidence</span>` : ""}
                             ${evidence?.[year] ? `<p>${escapeHtml(evidence[year])}</p>` : ""}
                         </div>
@@ -1136,8 +1136,9 @@ function human(value) {
         const lanes = occ.linkLanes(presence, links);
         if (lanes.length === 0) return "";
         return `
-            <div class="link-lanes" aria-label="Each community's status by census year">
+            <div class="link-lanes" role="group" aria-label="Each community's status by census year">
                 <strong>Communities by census year</strong>
+                <div class="muted status-key">${["present", "absent", "uncertain", "unknown"].map((status) => `<span class="status-key-item"><span aria-hidden="true">${escapeHtml(occ.statusGlyph(status))}</span> ${escapeHtml(occ.statusLabel(status))}</span>`).join(" ")}</div>
                 ${lanes.map((lane) => `
                     <div class="link-lane">
                         <span class="link-lane-name">${escapeHtml(lane.label)}</span>
@@ -1162,6 +1163,20 @@ function human(value) {
         return `<div class="review-warning">${escapeHtml(contract.CLAIM_IN_USE_WARNING)} ${found.map(({ claim, years }) => `${escapeHtml(claim.claim_text || claim.value_code || claim.claim_kind)} (${years.join(", ")})`).join("; ")}.</div>`;
     }
 
+    // how a community joins this place: its grouping basis, organising body
+    // and space as the contributor recorded them. a basis left not sure
+    // waits for the reviewer, and acceptance is refused until it is settled
+    function groupingLineHtml(link) {
+        const vocab = window.PowStatusVocabulary;
+        const parts = [];
+        if (link.grouping_basis) parts.push(`Grouping: ${vocab ? vocab.label("GROUPING_BASIS", link.grouping_basis) : link.grouping_basis}`);
+        if (link.organising_body_label) parts.push(`organising body: ${link.organising_body_label}`);
+        if (link.space_label) parts.push(`space: ${link.space_label}`);
+        if (parts.length === 0) return "";
+        const unsettled = link.grouping_basis === "uncertain";
+        return `<div class="${unsettled ? "review-warning" : "muted"}">${escapeHtml(parts.join(" · "))}${unsettled ? `. ${escapeHtml(UNCERTAIN_GROUPING_REFUSAL)}` : ""}</div>`;
+    }
+
     // one row per community-use link: the matched community, or "Match an
     // existing community" and "Record as a new community"
     function communityRowsHtml(parentId, links, isAuthor) {
@@ -1177,6 +1192,7 @@ function human(value) {
                     return `
                         <div class="community-link-row" data-parent="${escapeHtml(parentId)}" data-link-id="${escapeHtml(link.link_id)}">
                             <div>${escapeHtml(link.community_label || "Community not named")}${link.community ? ` · matched to <strong>${escapeHtml(link.community.name)}</strong> (${escapeHtml(vocab ? vocab.label("COMMUNITY_TYPE", link.community.community_type) : link.community.community_type)})` : " · not matched"}</div>
+                            ${groupingLineHtml(link)}
                             ${isAuthor ? "" : `
                                 <details>
                                     <summary>${link.community ? "Change the community" : "Match or record the community"}</summary>
@@ -1184,9 +1200,13 @@ function human(value) {
                                     <input id="communitySearch-${id}" type="search" maxlength="200" value="${escapeHtml(link.community_label || "")}" data-community-search>
                                     <button type="button" class="secondary" data-community-action="search">Search names and other names</button>
                                     <div class="community-results" aria-live="polite"></div>
-                                    <label for="communityType-${id}">Record as a new community</label>
-                                    <select id="communityType-${id}" data-community-type>${typeOptions.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}</select>
-                                    <input type="text" maxlength="200" aria-label="Community name" value="${escapeHtml(link.community_label || "")}" data-community-name>
+                                    <div class="community-new" role="group" aria-labelledby="communityNew-${id}">
+                                        <strong id="communityNew-${id}">Record as a new community</strong>
+                                        <label for="communityType-${id}">Type</label>
+                                        <select id="communityType-${id}" data-community-type>${typeOptions.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}</select>
+                                        <label for="communityName-${id}">Name</label>
+                                        <input id="communityName-${id}" type="text" maxlength="200" value="${escapeHtml(link.community_label || "")}" data-community-name>
+                                    </div>
                                     <button type="button" class="secondary" data-community-action="record">Record and match</button>
                                     <div class="community-status muted" aria-live="polite"></div>
                                 </details>
@@ -1406,7 +1426,7 @@ function human(value) {
         const reviewPill = occ.reviewStatePill(presence.review_state);
         const statusCls = occ.statusPillClass(status, presence.review_state);
         const overriddenFrom = presence.review_state === "reviewer_overridden" && presence.override_status && presence.override_status !== presence.derived_status
-            ? ` <span class="muted">(derived ${escapeHtml(presence.derived_status)})</span>`
+            ? ` <span class="muted">(derived ${escapeHtml(occ.statusLabel ? occ.statusLabel(presence.derived_status) : presence.derived_status)})</span>`
             : "";
         const rule = occ.PRESENCE_RULE_TEXT[presence.rule_id] || presence.rule_id;
         const firings = (presence.segment_rules || []).length > 1
@@ -1417,7 +1437,7 @@ function human(value) {
             : "";
         const yearLocations = locations.filter((row) => row.target_year === presence.target_year);
         const locationHtml = yearLocations.length === 0
-            ? `<div class="muted">Location: none proposed${status === "absent" ? " (absent)" : ""}.</div>`
+            ? `<div class="muted">Location: none proposed.</div>`
             : `<div class="derived-year-locations">Location: ${yearLocations.map((row) => derivedLocationLine(row, segments, taskPoint)).join("")}</div>`;
         const conflict = presence.conflicts_observation
             ? `<div class="review-warning">Conflicts with the observed status for ${presence.target_year}${observedStatus ? ` (observed <strong>${escapeHtml(observedStatus)}</strong>, derived <strong>${escapeHtml(presence.derived_status)}</strong>)` : ""}. Confirm is refused; override with a note or reject.</div>`
@@ -1438,7 +1458,7 @@ function human(value) {
                     <strong>${presence.target_year}</strong>
                     <span class="pill ${statusCls}" title="${escapeHtml(occ.statusGloss ? occ.statusGloss(status) : "")}"><span aria-hidden="true">${escapeHtml(occ.statusGlyph ? occ.statusGlyph(status) : "")}</span> ${escapeHtml(occ.statusDetail ? occ.statusDetail(status, presence) : status)}</span>${overriddenFrom}
                     ${status === "present" && !presence.use_level ? `<span class="pill grey">level of use not stated</span>` : ""}
-                    ${presence.basis === "bridged" || presence.rule_id === "bridged" ? `<span class="pill grey">bridged${Number.isFinite(presence.gap_years) ? ` across ${presence.gap_years} years` : ""}</span>` : ""}
+                    ${presence.basis === "bridged" || presence.rule_id === "bridged" ? `<span class="pill grey" title="To undo a bridge, override this year with a note.">bridged${Number.isFinite(presence.gap_years) ? ` across ${presence.gap_years} years` : ""}</span>` : ""}
                     <span class="pill ${reviewPill.cls}">${escapeHtml(reviewPill.label)}</span>
                     ${occ.pendingRederivationText && presence.pending_rederivation ? `<span class="pill amber pending-rederivation" title="Confirm or override to take the newer derivation, or keep this status">${escapeHtml(occ.pendingRederivationText(presence))}</span>` : ""}
                 </div>
@@ -1449,7 +1469,7 @@ function human(value) {
                         <span class="muted">No source covers ${presence.bridgeable.from_year}–${presence.bridgeable.to_year} between two records of one community. Bridge only if you judge worship continued.</span>
                     </div>
                 ` : ""}
-                <div>Presence: ${escapeHtml(rule)}.${status === "present" ? (presence.use_level ? ` Level of use: ${escapeHtml(presence.use_level)}, confirmed with the presence.` : " Level of use not stated: the period carries no frequency, so confirming writes none.") : ""}</div>
+                <div>Status: ${escapeHtml(rule)}.${status === "present" ? (presence.use_level ? ` Level of use: ${escapeHtml(occ.useLevelLabel ? occ.useLevelLabel(presence.use_level) : presence.use_level)}, confirmed with the status.` : " Level of use not stated: the period carries no frequency, so confirming writes none.") : ""}</div>
                 ${firings}
                 ${locationHtml}
                 ${conflict}
@@ -1510,7 +1530,7 @@ function human(value) {
                     <strong>Period ${segment.segment_index + 1}</strong>:
                     ${escapeHtml(occ.describeStart(segment))}; ${escapeHtml(occ.describeEnd(segment))}; ${escapeHtml(occ.describeLocation(segment, taskPoint))}${occ.describeFrequency(segment) ? `; ${escapeHtml(occ.describeFrequency(segment))}` : ""}
                     <span class="muted">(${escapeHtml(segment.confidence)} confidence, ${escapeHtml(human(segment.source_basis).toLowerCase())})</span>
-                    ${occ.periodLegalStanding ? `<span class="muted period-legal-standing">${escapeHtml(occ.periodLegalStanding(segment, parentClaims))}</span>` : ""}
+                    ${occ.periodLegalStanding && occ.periodLegalStanding(segment, parentClaims) ? `<span class="muted period-legal-standing">${escapeHtml(occ.periodLegalStanding(segment, parentClaims))}</span>` : ""}
                 </li>
             `).join("");
             const groupLinks = state.occupancy.links?.[parentId] || [];
@@ -1564,50 +1584,63 @@ function human(value) {
         wireOccupancyPanel(task);
     }
 
+    // the statuses and levels an override may write, in the label table's
+    // words; the server accepts each (convex/model.ts)
+    const OVERRIDE_STATUS_OPTIONS = window.PowStatusVocabulary ? window.PowStatusVocabulary.options("TARGET_YEAR_STATUS", ["not_assessed"]) : [["present", "In use"], ["absent", "Not in use"], ["uncertain", "Uncertain"], ["unknown", "Unknown"]];
+    const OVERRIDE_LEVEL_OPTIONS = window.PowStatusVocabulary ? window.PowStatusVocabulary.options("USE_LEVEL") : [["regular", "regular"], ["intermittent", "intermittent"], ["on_occasion_of_need", "on occasion of need"], ["not_stated", "frequency not stated"]];
+
     function occupancyFormHtml(action, presence) {
+        const occ = window.PowOccupancyReview;
+        const id = (name) => `occ-${action}-${presence.target_year}-${name}`;
+        const placeholder = action === "override"
+            ? "Why the derived value is wrong and what the source supports."
+            : action === "bridge"
+                ? "Why worship continued between the two records."
+                : "Why this derived year should not be written.";
+        const bridge = action === "bridge" ? presence.bridgeable : null;
         const noteField = `
             <div class="wide">
-                <label>Note (at least 8 characters)</label>
-                <textarea name="note" required minlength="8" placeholder="${action === "override" ? "Why the derived value is wrong and what the source supports." : "Why this derived year should not be written."}"></textarea>
+                ${bridge ? `<p class="muted">Bridging ${bridge.from_year}–${bridge.to_year} marks those years in use between two records of one community, from different sources, that no source covers. Bridge only if you judge worship continued.</p>` : ""}
+                <label for="${id("note")}">Note (at least 8 characters)</label>
+                <textarea id="${id("note")}" name="note" required minlength="8" placeholder="${placeholder}"></textarea>
             </div>
         `;
+        const statusText = (status) => (occ?.statusLabel ? occ.statusLabel(status) : status);
         const overrideFields = action === "override" ? `
             <div>
-                <label>Status</label>
-                <select name="status">
-                    <option value="">keep derived (${escapeHtml(presence.derived_status)})</option>
-                    <option value="present">present</option>
-                    <option value="absent">absent</option>
-                    <option value="uncertain">uncertain</option>
+                <label for="${id("status")}">Status</label>
+                <select id="${id("status")}" name="status">
+                    <option value="">Keep derived (${escapeHtml(statusText(presence.derived_status))})</option>
+                    ${OVERRIDE_STATUS_OPTIONS.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}
                 </select>
             </div>
             <div>
-                <label>Level of use (with present)</label>
-                <select name="use_level">
-                    <option value="">keep derived (${escapeHtml(presence.use_level || "not stated")})</option>
-                    <option value="regular">regular</option>
-                    <option value="intermittent">intermittent</option>
+                <label for="${id("level")}">Level of use (when in use)</label>
+                <select id="${id("level")}" name="use_level">
+                    <option value="">Keep derived (${escapeHtml(occ?.useLevelLabel ? occ.useLevelLabel(presence.use_level || "not_stated") : presence.use_level || "not stated")})</option>
+                    ${OVERRIDE_LEVEL_OPTIONS.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}
                 </select>
             </div>
             <div>
-                <label>Uncertainty radius (m, optional)</label>
-                <input name="radius" type="number" min="0" step="1" placeholder="leave blank to keep">
+                <label for="${id("radius")}">Uncertainty radius (m, optional)</label>
+                <input id="${id("radius")}" name="radius" type="number" min="0" step="1" placeholder="leave blank to keep">
             </div>
             <div>
-                <label>Latitude (optional)</label>
-                <input name="latitude" type="number" step="any" placeholder="leave blank to keep">
+                <label for="${id("lat")}">Latitude (optional)</label>
+                <input id="${id("lat")}" name="latitude" type="number" step="any" placeholder="leave blank to keep">
             </div>
             <div>
-                <label>Longitude (optional)</label>
-                <input name="longitude" type="number" step="any" placeholder="leave blank to keep">
+                <label for="${id("lng")}">Longitude (optional)</label>
+                <input id="${id("lng")}" name="longitude" type="number" step="any" placeholder="leave blank to keep">
             </div>
         ` : "";
+        const submitLabel = action === "override" ? "Save override" : action === "bridge" ? "Record bridge" : "Reject this year";
         return `
             <form class="derived-year-form decision-form" data-occ-form="${action}">
                 ${overrideFields}
                 ${noteField}
                 <div class="wide review-actions">
-                    <button type="submit" class="${action === "override" ? "primary" : "danger"}">${action === "override" ? "Save override" : "Reject this year"}</button>
+                    <button type="submit" class="${action === "reject" ? "danger" : "primary"}">${submitLabel}</button>
                     <button type="button" class="secondary" data-occ-cancel>Cancel</button>
                     <span class="muted" data-occ-form-status></span>
                 </div>
@@ -1642,15 +1675,12 @@ function human(value) {
     }
 
     // "Bridge (N years)": the reviewer judges that one community's worship
-    // continued across years no source covers (occupancies:recordBridge)
-    async function bridgeGap(task, parentId, button) {
+    // continued across years no source covers (occupancies:recordBridge).
+    // the note comes from the row's inline form, as an override's does
+    async function bridgeGap(task, parentId, button, note) {
         const fromYear = Number(button.dataset.fromYear);
         const toYear = Number(button.dataset.toYear);
-        const note = window.prompt?.(`Why did worship continue from ${fromYear} to ${toYear}? (at least 8 characters)`) || "";
-        if (note.trim().length < 8) {
-            await loadOccupancyPanel(task, "A bridge needs a note of at least 8 characters.", "error");
-            return;
-        }
+        if (String(note || "").trim().length < 8) return;
         button.disabled = true;
         try {
             await client.request("mutation", "occupancies:recordBridge", { parentDraftId: parentId, linkId: button.dataset.linkId, fromYear, toYear, note: note.trim() });
@@ -1776,10 +1806,6 @@ function human(value) {
                 rowEl.querySelectorAll("[data-occ-action]").forEach((button) => {
                     button.addEventListener("click", () => {
                         const action = button.dataset.occAction;
-                        if (action === "bridge") {
-                            bridgeGap(task, parentId, button);
-                            return;
-                        }
                         if (action === "confirm") {
                             rowEl.querySelectorAll("[data-occ-action]").forEach((b) => { b.disabled = true; });
                             decideOccupancyYear(task, parentId, year, "confirm");
@@ -1799,12 +1825,17 @@ function human(value) {
                             formHost.innerHTML = "";
                             delete formHost.dataset.open;
                         });
+                        form.note?.focus?.();
                         form.addEventListener("submit", (event) => {
                             event.preventDefault();
                             const statusEl = form.querySelector("[data-occ-form-status]");
                             const note = form.note.value.trim();
                             if (note.length < 8) {
                                 statusEl.textContent = "Add a note of at least 8 characters.";
+                                return;
+                            }
+                            if (action === "bridge") {
+                                bridgeGap(task, parentId, button, note);
                                 return;
                             }
                             let override;
@@ -2411,6 +2442,7 @@ function human(value) {
     const RESUMPTION_REFUSAL = "This resumed worship needs its own identifier. Ask the contributor to move these periods to a new place at this point ('Add a new place here instead'), then accept each.";
     const CONTINUING_WORSHIP_REFUSAL = "Worship continues at this place. Date the end of one community's period and the start of the next.";
     const MIN_REJECTED_READING = 8;
+    const UNCERTAIN_GROUPING_REFUSAL = "The contributor could not say whether one body organises this community's worship with the others here, so this may be two places. Before accepting, confirm with the contributor that one body (or one shared room) holds them together, or request changes so that the community is entered as its own place and linked as sharing a precinct.";
     // labels come from status-vocabulary.js, the portal's one label table;
     // the lists below stand in only if that script failed to load
     const VOCAB = window.PowStatusVocabulary || null;
@@ -2579,7 +2611,7 @@ function human(value) {
         const seen = new Set();
         for (const link of links) {
             if (!link.link_type) return "Choose the type of each linked place.";
-            if (!link.other_place_ref) return `Give the place the "${placeLinkTypeLabel(link.link_type)}" link names.`;
+            if (!link.other_place_ref) return `Name the other place for the "${placeLinkTypeLabel(link.link_type)}" link.`;
             if (link.other_place_ref.length > 200) return "Each linked place identifier must be 200 characters or fewer.";
             if (/\p{Cc}/u.test(link.other_place_ref)) return "A linked place identifier cannot contain control characters.";
             if (own.includes(link.other_place_ref)) return "A linked place must be another place, not this task's own record.";
@@ -2656,6 +2688,11 @@ function human(value) {
         return parts.length === 0 ? optionLabel(REJECTION_KINDS, kind) : `${optionLabel(REJECTION_KINDS, kind)} (${parts.join("; ")})`;
     }
 
+    function capitalise(text) {
+        const value = String(text || "");
+        return value ? value[0].toUpperCase() + value.slice(1) : value;
+    }
+
     function optionsHtml(options, selected, placeholder) {
         return `${placeholder === undefined ? "" : `<option value="">${escapeHtml(placeholder)}</option>`}${options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === selected ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}`;
     }
@@ -2679,21 +2716,29 @@ function human(value) {
                         const id = (name) => `finding-${escapeHtml(passage.passage_key).replace(/[^A-Za-z0-9_-]/g, "_")}-${index}-${name}`;
                         return `
                             <div class="finding-account">
-                                ${accounts.length > 1 ? `<p class="muted">Competing account ${index + 1}</p>` : ""}
+                                ${accounts.length > 1 ? `<p class="muted">Account ${index + 1}</p>` : ""}
                                 <label for="${id("relation")}">Relation</label>
-                                <select id="${id("relation")}" ${field("relation")} ${off}>${optionsHtml(RELATION_OPTIONS, account.relation, "choose...")}</select>
+                                <select id="${id("relation")}" ${field("relation")} ${off}>${optionsHtml(RELATION_OPTIONS, account.relation, "Choose one...")}</select>
+                                ${account.relation && VOCAB?.gloss("IDENTITY_RELATION", account.relation) ? `<small class="muted">${escapeHtml(capitalise(VOCAB.gloss("IDENTITY_RELATION", account.relation)))}.</small>` : ""}
+                                ${account.relation === "uncertain" ? `
+                                    <div class="review-warning">An uncertain finding needs the identity decision uncertain and a Possible continuation link naming the earlier place. Resumed worship found uncertain cannot be accepted on this record.
+                                        <button type="button" class="secondary" data-action="add-possible-continuation" ${off}>Add a Possible continuation link</button>
+                                    </div>
+                                ` : ""}
                                 <div ${account.relation === "succeeds" ? "" : "hidden"}>
                                     <label for="${id("manner")}">How the place passed</label>
-                                    <select id="${id("manner")}" ${field("manner_of_passage")} ${off}>${optionsHtml(MANNER_OPTIONS, account.manner_of_passage, "choose...")}</select>
+                                    <select id="${id("manner")}" ${field("manner_of_passage")} ${off}>${optionsHtml(MANNER_OPTIONS, account.manner_of_passage, "Choose one...")}</select>
                                 </div>
                                 <div ${account.relation === "neither" ? "" : "hidden"}>
                                     <label for="${id("neither")}">Why neither</label>
-                                    <select id="${id("neither")}" ${field("neither_reason")} ${off}>${optionsHtml(NEITHER_OPTIONS, account.neither_reason, "choose...")}</select>
+                                    <select id="${id("neither")}" ${field("neither_reason")} ${off}>${optionsHtml(NEITHER_OPTIONS, account.neither_reason, "Choose one...")}</select>
                                 </div>
-                                <label for="${id("rejected")}">The reading you set aside</label>
-                                <input id="${id("rejected")}" type="text" maxlength="2048" value="${escapeHtml(account.rejected_reading)}" ${field("rejected_reading")} ${off}>
-                                <label for="${id("source")}">Source of this account</label>
-                                <input id="${id("source")}" type="text" maxlength="2048" value="${escapeHtml(account.account_source)}" ${field("account_source")} ${off}>
+                                <label for="${id("rejected")}">The reading you set aside (required)</label>
+                                <input id="${id("rejected")}" type="text" maxlength="2048" aria-describedby="${id("rejected")}-help" value="${escapeHtml(account.rejected_reading)}" ${field("rejected_reading")} ${off}>
+                                <small class="muted" id="${id("rejected")}-help">The other way the record could be read, and why you did not take it.</small>
+                                <label for="${id("source")}">Source of this account (required)</label>
+                                <input id="${id("source")}" type="text" maxlength="2048" aria-describedby="${id("source")}-help" value="${escapeHtml(account.account_source)}" ${field("account_source")} ${off}>
+                                <small class="muted" id="${id("source")}-help">Where this account comes from: a document, a body, a person.</small>
                                 <div ${account.relation === "uncertain" ? "" : "hidden"}>
                                     <label for="${id("settle")}">Evidence that would settle it</label>
                                     <input id="${id("settle")}" type="text" maxlength="8000" value="${escapeHtml(account.evidence_to_settle)}" ${field("evidence_to_settle")} ${off}>
@@ -2720,19 +2765,30 @@ function human(value) {
         return rows.map((link, index) => {
             const field = (name) => `data-link-index="${index}" data-link-field="${name}"`;
             const dated = link.link_type === "shares_precinct";
+            // the direction each type reads in, under the row
+            const gloss = link.link_type && VOCAB ? VOCAB.gloss("PLACE_LINK_TYPE", link.link_type) : "";
             return `
                 <div class="place-link-row">
-                    <label for="placeLinkType-${index}">Link type</label>
-                    <select id="placeLinkType-${index}" ${field("link_type")} ${off}>${optionsHtml(PLACE_LINK_TYPES, link.link_type, "choose...")}</select>
-                    <label for="placeLinkRef-${index}">Other place</label>
-                    <input id="placeLinkRef-${index}" type="text" maxlength="200" autocomplete="off" value="${escapeHtml(link.other_place_ref || "")}" ${field("other_place_ref")} ${off}>
-                    <div ${dated ? "" : "hidden"}>
+                    <div class="place-link-cell">
+                        <label for="placeLinkType-${index}">Link type</label>
+                        <select id="placeLinkType-${index}" ${field("link_type")} ${off}>${optionsHtml(PLACE_LINK_TYPES, link.link_type, "Choose one...")}</select>
+                    </div>
+                    <div class="place-link-cell">
+                        <label for="placeLinkRef-${index}">Other place</label>
+                        <input id="placeLinkRef-${index}" type="text" maxlength="200" autocomplete="off" value="${escapeHtml(link.other_place_ref || "")}" ${field("other_place_ref")} ${off}>
+                    </div>
+                    <div class="place-link-cell" ${dated ? "" : "hidden"}>
                         <label for="placeLinkFrom-${index}">From</label>
                         <input id="placeLinkFrom-${index}" type="text" inputmode="numeric" placeholder="YYYY" value="${escapeHtml(link.start?.date || "")}" ${field("start")} ${off}>
+                    </div>
+                    <div class="place-link-cell" ${dated ? "" : "hidden"}>
                         <label for="placeLinkTo-${index}">To</label>
                         <input id="placeLinkTo-${index}" type="text" inputmode="numeric" placeholder="YYYY, or blank if continuing" value="${escapeHtml(link.end?.date || "")}" ${field("end")} ${off}>
                     </div>
-                    <button type="button" class="secondary" data-action="remove-link" data-link-index="${index}" ${off}>Remove</button>
+                    <div class="place-link-cell place-link-remove">
+                        <button type="button" class="secondary" data-action="remove-link" data-link-index="${index}" ${off}>Remove</button>
+                    </div>
+                    ${gloss ? `<small class="muted place-link-gloss">This link reads: ${escapeHtml(gloss)}.</small>` : ""}
                 </div>
             `;
         }).join("");
@@ -2746,14 +2802,21 @@ function human(value) {
             <details id="rulingsCitedPicker" class="wide">
                 <summary>Rulings cited (<span id="rulingsCitedCount">${chosen.size}</span>)</summary>
                 <small class="muted">The rulings of the operational definition this decision rests on. A proposed rule is not yet ruled.</small>
+                <label for="rulingsFilter">Filter the rulings</label>
+                <input id="rulingsFilter" type="search" autocomplete="off" placeholder="An id or words from the ruling">
                 <div class="rulings-list">
-                    ${register.map((ruling) => `
-                        <label class="inline-check">
-                            <input type="checkbox" data-ruling-id="${escapeHtml(ruling.ruling_id)}" ${chosen.has(ruling.ruling_id) ? "checked" : ""} ${disabled ? "disabled" : ""}>
-                            <span>${escapeHtml(ruling.ruling_id)}</span>
-                            ${ruling.status === "proposed" ? `<span class="badge-proposed" title="Proposed on ${escapeHtml(ruling.date)}; not yet ruled">Proposed rule</span>` : ""}
-                            <span class="muted">${escapeHtml(ruling.section)}: ${escapeHtml(ruling.first_words)}...</span>
-                        </label>
+                    ${[...new Set(register.map((ruling) => ruling.section))].map((section) => `
+                        <div class="rulings-group" role="group" aria-label="${escapeHtml(section)}">
+                            <div class="rulings-section">${escapeHtml(section)}</div>
+                            ${register.filter((ruling) => ruling.section === section).map((ruling) => `
+                                <label class="inline-check" data-ruling-text="${escapeHtml(`${ruling.ruling_id} ${ruling.section} ${ruling.first_words}`.toLowerCase())}">
+                                    <input type="checkbox" data-ruling-id="${escapeHtml(ruling.ruling_id)}" ${chosen.has(ruling.ruling_id) ? "checked" : ""} ${disabled ? "disabled" : ""}>
+                                    <span>${escapeHtml(ruling.ruling_id)}</span>
+                                    ${ruling.status === "proposed" ? `<span class="badge-proposed" title="Proposed on ${escapeHtml(ruling.date)}; not yet ruled">Proposed rule</span>` : ""}
+                                    <span class="muted">${escapeHtml(ruling.first_words)}...</span>
+                                </label>
+                            `).join("")}
+                        </div>
                     `).join("")}
                 </div>
             </details>
@@ -2770,12 +2833,12 @@ function human(value) {
                     <div class="criterion-row">
                         <label for="criterion_${key}">${escapeHtml(label)}</label>
                         <select id="criterion_${key}" name="criterion_${key}" data-criterion="${key}" ${off}>
-                            ${optionsHtml(vocabOptions("CRITERION_FINDING", [["met", "Met"], ["not_met", "Not met"], ["uncertain", "Uncertain"]]), "", "not assessed")}
+                            ${optionsHtml(vocabOptions("CRITERION_FINDING", [["met", "Met"], ["not_met", "Not met"], ["uncertain", "Uncertain"]]), "", "Choose one...")}
                         </select>
                         <div id="criterion_${key}_reason_field" hidden>
                             <label for="criterion_${key}_reason">Reason not met</label>
                             <select id="criterion_${key}_reason" name="criterion_${key}_reason" data-criterion-reason="${key}" ${off}>
-                                ${optionsHtml([...reasons, ["other", OTHER_REASON_LABEL]], "", "choose...")}
+                                ${optionsHtml([...reasons, ["other", OTHER_REASON_LABEL]], "", "Choose one...")}
                             </select>
                             <input id="criterion_${key}_note" name="criterion_${key}_note" type="text" maxlength="2048" placeholder="Describe the reason" aria-label="Criterion ${key.slice(1)} note" ${off}>
                         </div>
@@ -2817,10 +2880,31 @@ function human(value) {
             state.passagesError = `The record's passages could not be loaded (${error.message || "unknown error"}). Acceptance needs a finding for each; reload the task.`;
         }
         renderPassageFindings(form);
+        // a record with passages needs a finding for each: the section opens
+        // and its summary says so
+        const details = document.getElementById("identityAccounts");
+        const summary = document.getElementById("identityAccountsSummary");
+        const count = (state.passages || []).length;
+        if (summary) summary.textContent = count > 0 ? `Basis and accounts: ${count} passage${count === 1 ? " needs" : "s need"} a finding` : "Basis and accounts";
+        if (details && (count > 0 || state.passagesError)) details.open = true;
     }
+
+    // the link an identity basis requires, said only when that basis is chosen
+    const BASIS_LINK_NEEDED = {
+        successor_at_new_site: "A successor at a new site needs a Predecessor link.",
+        end_and_new_foundation: "An end and new foundation needs the earlier place, Linked by location.",
+        merge: "A merge needs a Merged into link.",
+        split: "A split needs a Split from link.",
+        uncertain: "An uncertain decision needs a Possible continuation link.",
+    };
 
     function reflectV2Choices(form) {
         const basis = form.identityDecision?.value || "";
+        const needed = document.getElementById("placeLinksNeeded");
+        if (needed) {
+            needed.textContent = BASIS_LINK_NEEDED[basis] || "";
+            needed.hidden = !BASIS_LINK_NEEDED[basis];
+        }
         const legacy = document.getElementById("legacyLinkField");
         if (legacy) legacy.hidden = basis !== "duplicate";
         const rejecting = form.decisionStatus?.value === "rejected";
@@ -2897,9 +2981,58 @@ function human(value) {
             } else if (action === "remove-account") {
                 accountsFor(button.dataset.findingKey).splice(Number(button.dataset.findingIndex), 1);
                 renderPassageFindings(form);
+            } else if (action === "add-possible-continuation") {
+                // the uncertain finding's link, ready for the earlier place
+                if (!state.placeLinks.some((link) => link.link_type === "possible_continuation")) {
+                    state.placeLinks.push({ link_type: "possible_continuation", other_place_ref: "" });
+                }
+                if (form.identityDecision && !form.identityDecision.disabled) form.identityDecision.value = "uncertain";
+                renderPlaceLinkRows(form);
+                reflectV2Choices(form);
+                document.querySelector?.("#placeLinkRows input")?.focus?.();
             }
         });
+        // the rulings list narrows as the reviewer types an id or words
+        const filter = document.getElementById("rulingsFilter");
+        filter?.addEventListener?.("input", () => {
+            const words = String(filter.value || "").trim().toLowerCase();
+            document.querySelectorAll?.("#rulingsCitedPicker [data-ruling-text]").forEach((row) => {
+                row.hidden = Boolean(words) && !row.dataset.rulingText.includes(words);
+            });
+            document.querySelectorAll?.("#rulingsCitedPicker .rulings-group").forEach((group) => {
+                group.hidden = ![...group.querySelectorAll("[data-ruling-text]")].some((row) => !row.hidden);
+            });
+        });
         reflectV2Choices(form);
+    }
+
+    // true when a community an active period of the draft under review names
+    // has its grouping left not sure (assertGroupingSettled on the server)
+    function groupingUnsettled() {
+        const draftId = currentDraft()?.evidence_draft_id;
+        if (!draftId || !state.occupancy) return false;
+        const active = new Set((state.occupancy.occupancies || [])
+            .filter((row) => row.parent_evidence_draft_id === draftId && row.claim_status === "submitted")
+            .map((row) => row.link_id)
+            .filter(Boolean));
+        return (state.occupancy.links?.[draftId] || []).some((link) => active.has(link.link_id) && link.grouping_basis === "uncertain");
+    }
+
+    // opens the section that holds a refused field and puts focus on it
+    function focusProblem(form, focus) {
+        if (focus === "findings") {
+            const details = document.getElementById("identityAccounts");
+            if (details) details.open = true;
+            const unanswered = [...(document.querySelectorAll?.("[data-finding-field]") || [])].find((field) => !field.disabled && !String(field.value || "").trim());
+            unanswered?.focus?.();
+        } else if (focus === "placeLinks") {
+            document.querySelector?.("#placeLinkRows select, #placeLinkRows input")?.focus?.();
+        } else if (focus === "criteria") {
+            const empty = CRITERIA.map(([key]) => form[`criterion_${key}`]).find((field) => field && !field.value);
+            (empty || form[`criterion_${CRITERIA[0][0]}`])?.focus?.();
+        } else if (focus === "communities") {
+            document.querySelector?.(".community-links")?.scrollIntoView?.({ block: "center" });
+        }
     }
 
     // the review_v2 parts of the payload, or the first problem with them
@@ -2910,8 +3043,8 @@ function human(value) {
         const linkProblem = placeLinksProblem(identityBasis, placeLinks, task);
         if (linkProblem) return { problem: linkProblem, focus: "placeLinks" };
         const { assessment, problem: criteriaProblem } = criteriaFromForm(form);
-        if (criteriaProblem) return { problem: criteriaProblem };
-        if (accepting && !assessment) return { problem: "Assess criteria 1 to 3 (met, not met or uncertain) before accepting." };
+        if (criteriaProblem) return { problem: criteriaProblem, focus: "criteria" };
+        if (accepting && !assessment) return { problem: "Assess criteria 1 to 3 (met, not met or uncertain) before accepting.", focus: "criteria" };
         if (accepting && CRITERIA.some(([key]) => assessment[key].finding === "not_met")) {
             return { problem: "A place that does not meet a criterion cannot be accepted. Reject it as not meeting the project's criteria, or revise the assessment." };
         }
@@ -2923,11 +3056,12 @@ function human(value) {
         if (rejectionKind === "component_of_other_place" && !placeLinks.some((link) => link.link_type === "component_of")) {
             return { problem: "Name the place this one is part of, with a \"part of\" link." };
         }
+        if (accepting && groupingUnsettled()) return { problem: UNCERTAIN_GROUPING_REFUSAL, focus: "communities" };
         const passages = currentPassages();
         if (accepting && state.passages === null) return { problem: "The record's passages are still loading. Wait for them before accepting." };
         const findings = findingsPayload();
         const findingsIssue = findingsProblem(passages, findings, accepting, identityBasis, placeLinks);
-        if (findingsIssue) return { problem: findingsIssue };
+        if (findingsIssue) return { problem: findingsIssue, focus: "findings" };
         const rulings = [...(state.rulingsCited || [])].sort();
         return {
             problem: "",
@@ -3020,7 +3154,7 @@ function human(value) {
                     <small class="muted identity-coding-rule">${escapeHtml(IDENTITY_CODING_RULE_NOTE)}</small>
                 </div>
                 <details id="identityAccounts" class="wide identity-accounts">
-                    <summary>Basis and accounts</summary>
+                    <summary id="identityAccountsSummary">Basis and accounts</summary>
                     <small class="muted">One finding for each resumption, move or change of community the record shows. Sources that disagree about one passage each get their own account.</small>
                     <div id="passageFindings">${passageFindingsHtml(!canDecide)}</div>
                 </details>
@@ -3028,7 +3162,8 @@ function human(value) {
                     <label id="placeLinksLabel">Linked places</label>
                     <div id="placeLinkRows" role="group" aria-labelledby="placeLinksLabel">${placeLinkRowsHtml(!canDecide)}</div>
                     <button type="button" class="secondary" data-action="add-link" ${canDecide ? "" : "disabled"}>Add a linked place</button>
-                    <small class="muted">Each link reads from this place to the other: give its site identifier, such as n123 or w456, an OpenStreetMap reference such as osm:node/123, a candidate identifier, a registry identifier (pow:…) where one map point holds two places, or the task identifier or source record of a place in the portal. A place in any country may be linked; a task or source record is recorded as its place's site identifier. A successor at a new site needs its predecessor; an end and new foundation, the earlier place linked by location; a merge, the place it merged into; a split, the place it split from; an uncertain decision, the possible continuation. Shares a precinct with, reuses the building of and part of fit any decision.</small>
+                    <small class="muted">Other place: its site identifier (n123, w456, or pow:… where one map point holds two places), an OpenStreetMap reference (osm:node/123), a candidate identifier, or the task identifier of a place in the portal.</small>
+                    <small class="muted" id="placeLinksNeeded" hidden></small>
                 </div>
                 <div id="legacyLinkField" hidden>
                     <label for="linkedSiteIds">Linked place</label>
@@ -3040,7 +3175,7 @@ function human(value) {
                 <div id="rejectionKindField" class="wide" hidden>
                     <label for="rejectionKind">Reject as</label>
                     <select id="rejectionKind" name="rejectionKind" ${canDecide ? "" : "disabled"}>
-                        ${optionsHtml(REJECTION_KINDS, "", "choose...")}
+                        ${optionsHtml(REJECTION_KINDS, "", "Choose one...")}
                     </select>
                     <span id="rejectionPill" class="state-pill tone-broken" hidden></span>
                     <small id="criteriaCaveat" class="muted" hidden>${escapeHtml(CRITERIA_REJECTION_CAVEAT)}</small>
@@ -3075,7 +3210,7 @@ function human(value) {
                 <div class="wide">
                     <div id="decisionHelp" class="review-warning">${escapeHtml(canDecide ? decisionHint("") : task.status === "reopened" ? "This task was reopened and is with the contributor. It comes back to the queue when they submit new evidence; no decision can be recorded on it now." : "This task is already reviewed or exported. Change the queue status to inspect other work, or reopen it with a reason from the contributor portal if new evidence requires action.")}</div>
                     <button type="submit" class="primary" id="recordDecisionButton" ${state.busy || !canDecide || ownSubmission ? "disabled" : ""}>Record decision</button>
-                    <span id="decisionStatusText" class="muted">${draft ? `Draft: ${escapeHtml(draft.evidence_draft_id)}` : "Accepted-for-export requires an evidence draft."}</span>
+                    <span id="decisionStatusText" class="muted" role="alert">${draft ? `Draft: ${escapeHtml(draft.evidence_draft_id)}` : "Accepted-for-export requires an evidence draft."}</span>
                 </div>
                 <input type="hidden" name="taskId" value="${escapeHtml(task.task_id)}">
             </form>
@@ -3171,6 +3306,7 @@ function human(value) {
             statusText.textContent = v2.problem;
             statusText.className = "state-banner tone-broken";
             if (legacyProblem) form.linkedSiteIds?.focus();
+            else focusProblem(form, v2.focus);
             return;
         }
         // every reference the server resolves, for the unmatched-link

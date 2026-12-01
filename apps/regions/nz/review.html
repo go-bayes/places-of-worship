@@ -1241,12 +1241,23 @@
         .passage-finding legend { font-weight: 600; padding: 0 4px; }
         .finding-account { display: grid; gap: 4px; margin-bottom: 8px; }
         .finding-account + .finding-account { border-top: 1px dashed var(--line); padding-top: 8px; }
-        .inline-check { display: flex; align-items: baseline; gap: 6px; font-weight: 400; }
+        /* a checkbox row keeps its box small, beside its words, and the whole
+           row is the 44 px touch target */
+        .inline-check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: 400; color: var(--ink); }
+        .inline-check input[type="checkbox"] { width: auto; min-height: 0; flex: none; margin: 0; padding: 0; }
         .place-link-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 4px 10px; align-items: end; margin: 6px 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+        .place-link-cell { display: grid; gap: 2px; align-content: end; }
+        .place-link-cell label { margin-bottom: 0; }
+        .place-link-gloss { grid-column: 1 / -1; }
+        .rulings-section { font-weight: 600; font-size: var(--fs-sm); margin: 8px 0 2px; }
+        .status-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 4px; font-size: var(--fs-xs); }
+        .pill .status-glyph, .pill > span[aria-hidden="true"] { margin-right: 4px; }
+        .pill.indigo { background: var(--uncertain-soft); color: var(--uncertain); }
+        .community-new { display: grid; gap: 4px; margin: 6px 0; }
         .criteria-assessment { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
         .criteria-assessment legend { font-weight: 600; padding: 0 4px; }
         .criterion-row { display: grid; gap: 4px; margin: 6px 0; }
-        .rulings-list { max-height: 240px; overflow: auto; display: grid; gap: 4px; margin-top: 6px; }
+        .rulings-list { max-height: 360px; overflow: auto; display: grid; gap: 0; margin-top: 6px; }
         .link-lanes { margin: 10px 0; font-size: var(--fs-sm); }
         .link-lane { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
         .link-lane-name { min-width: 12em; font-weight: 600; }

@@ -126,7 +126,7 @@ assert.deepEqual(occ.reviewStatePill("reviewer_overridden"), { label: "overridde
 assert.deepEqual(occ.reviewStatePill("reviewer_rejected"), { label: "rejected", cls: "grey" });
 assert.equal(occ.statusPillClass("present", "derived_unconfirmed"), "", "present is not green until reviewed");
 assert.equal(occ.statusPillClass("present", "reviewer_confirmed"), "green");
-assert.equal(occ.statusPillClass("uncertain", "derived_unconfirmed"), "amber");
+assert.equal(occ.statusPillClass("uncertain", "derived_unconfirmed"), "indigo");
 assert.equal(occ.statusPillClass("absent", "reviewer_confirmed"), "");
 assert.equal(occ.effectiveStatus({ derived_status: "present", review_state: "reviewer_overridden", override_status: "absent" }), "absent");
 assert.equal(occ.effectiveStatus({ derived_status: "present", review_state: "reviewer_confirmed" }), "present");
@@ -228,11 +228,11 @@ console.log("occupancy-review tests passed");
     assert.equal(v4.bridgeLabel({ link_id: "link:p", from_year: 1889, to_year: 2015, gap_years: 127 }), "Bridge (127 years)");
     assert.equal(v4.bridgeLabel({ gap_years: 1 }), "Bridge (1 year)");
     assert.equal(v4.bridgeLabel(undefined), "");
-    assert.equal(v4.pendingRederivationText({ pending_rederivation: { derivation_version: "occupancy_derivation_v4", derived_status: "unknown", rule_id: "after_last_record", computed_at: 1 } }), "v4 would derive: Unknown (after last record)");
+    assert.equal(v4.pendingRederivationText({ pending_rederivation: { derivation_version: "occupancy_derivation_v4", derived_status: "unknown", rule_id: "after_last_record", computed_at: 1 } }), "The current rules would derive: Unknown (after last record)");
     assert.equal(v4.pendingRederivationText({}), "");
     // legal standing reads not stated unless a claim covers the period's start
     const period = { start_mode: "known", start_date: "1860", end_mode: "known", end_date: "1900" };
-    assert.equal(v4.periodLegalStanding(period, []), "Legal standing: Not stated");
+    assert.equal(v4.periodLegalStanding(period, []), "", "no line without a legal-standing claim");
     const tolerated = [{ claim_kind: "legal_standing", value_code: "tolerated", earliest_supported_date: "1850", latest_supported_date: "1890", continues_through_observation: false }];
     assert.equal(v4.periodLegalStanding(period, tolerated), "Legal standing: Tolerated");
     // v4 rule ids and the new bases read in plain words

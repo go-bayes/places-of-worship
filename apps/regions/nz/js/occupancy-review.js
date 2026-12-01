@@ -123,7 +123,8 @@
     // proposal stays neutral, uncertain stays amber throughout, and unknown
     // takes its own token (never the absent grey or the not-assessed ring)
     function statusPillClass(status, reviewState) {
-        if (status === "uncertain") return "amber";
+        // indigo, the uncertain tag's colour: amber is kept for awaiting review
+        if (status === "uncertain") return "indigo";
         if (status === "unknown") return "unknown";
         if (status === "present" && (reviewState === "reviewer_confirmed" || reviewState === "reviewer_overridden")) return "green";
         return "";
@@ -501,7 +502,9 @@
         unknown: ["Unknown", "no source covers this year"],
         not_assessed: ["Not assessed", "not yet reviewed"],
     };
-    const STATUS_GLYPH = { present: "●", absent: "✕", uncertain: "?", unknown: "–", not_assessed: "○" };
+    // the glyphs come from status-vocabulary.js, the same on both portals;
+    // these stand in only if that script failed to load
+    const STATUS_GLYPH = { present: "●", absent: "✕", uncertain: "◐", unknown: "?", not_assessed: "○" };
 
     function vocabulary() {
         return root.PowStatusVocabulary || null;
@@ -520,7 +523,7 @@
     }
 
     function statusGlyph(status) {
-        return STATUS_GLYPH[status] || "";
+        return (vocabulary()?.STATUS_GLYPH || STATUS_GLYPH)[status] || "";
     }
 
     function useLevelLabel(level) {
@@ -583,18 +586,20 @@
     }
 
     // the chip on a confirmed row whose derivation changed version only:
-    // "v4 would derive: Unknown (after last record)"
+    // "The current rules would derive: Unknown (after last record)"
     function pendingRederivationText(presence) {
         const pending = presence?.pending_rederivation;
         if (!pending) return "";
-        const version = String(pending.derivation_version || "").match(/v(\d+)$/);
         const rule = String(pending.rule_id || "").replaceAll("_", " ");
-        return `${version ? `v${version[1]}` : "A newer derivation"} would derive: ${statusLabel(pending.derived_status)}${rule ? ` (${rule})` : ""}`;
+        return `The current rules would derive: ${statusLabel(pending.derived_status)}${rule ? ` (${rule})` : ""}`;
     }
 
     // a period's legal standing, read from the claims at the period's start
-    // year: not stated unless a claim says otherwise
+    // year. "" when the record carries no legal-standing claim: no screen
+    // records one yet, so a line reading "Not stated" on every period would
+    // look like a field assessed and found empty
     function periodLegalStanding(segment, claims) {
+        if (!(claims || []).some((claim) => claim?.claim_kind === "legal_standing")) return "";
         const contract = root.PowHistoricalClaim;
         const bounds = segmentBounds(segment);
         const year = Number(String(bounds.startLower || bounds.startUpper || bounds.endLower || "").slice(0, 4));
@@ -609,6 +614,7 @@
         statusLabel,
         statusGloss,
         statusGlyph,
+        useLevelLabel,
         statusDetail,
         linkStatusLabel,
         linkLanes,

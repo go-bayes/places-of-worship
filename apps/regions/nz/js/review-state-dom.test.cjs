@@ -137,8 +137,9 @@ assert.doesNotMatch(form, /value="relocation"/);
 assert.match(form, /<label for="linkedSiteIds">Linked place<\/label>/);
 assert.match(form, /<input id="linkedSiteIds" name="linkedSiteIds" type="text"/);
 // the help names the identifier forms the server resolves, and what it stores
-assert.match(form, /site identifier, such as n123 or w456, an OpenStreetMap reference such as osm:node\/123, a candidate identifier, a registry identifier \(pow:…\) where one map point holds two places, or the task identifier or source record of a place in the portal/);
-assert.match(form, /A place in any country may be linked; a task or source record is recorded as its place's site identifier/);
+assert.match(form, /Other place: its site identifier \(n123, w456, or pow:… where one map point holds two places\), an OpenStreetMap reference \(osm:node\/123\), a candidate identifier, or the task identifier of a place in the portal\./);
+// the link a basis requires is said only once that basis is chosen
+assert.match(form, /<small class="muted" id="placeLinksNeeded" hidden><\/small>/);
 // the box for the unmatched-link warning sits under the link fields, hidden until used
 assert.match(form, /<div id="linkedSiteWarning" class="review-warning wide" role="status" aria-live="polite" hidden><\/div>/);
 // review_v2 (definition 0.1.7): the untyped field is kept for a duplicate
@@ -147,7 +148,15 @@ assert.match(form, /<div id="linkedSiteWarning" class="review-warning wide" role
 // picker sit in the form
 assert.match(form, /<div id="legacyLinkField" hidden>\s*<label for="linkedSiteIds">/);
 assert.match(form, /This is a coding rule; it does not rule on any community(?:'|&#39;|&#039;)s claim to the place\./);
-assert.match(form, /<details id="identityAccounts" class="wide identity-accounts">\s*<summary>Basis and accounts<\/summary>/);
+assert.match(form, /<details id="identityAccounts" class="wide identity-accounts">\s*<summary id="identityAccountsSummary">Basis and accounts<\/summary>/);
+// a refusal is announced where the reviewer is
+assert.match(form, /<span id="decisionStatusText" class="muted" role="alert">/);
+// a checkbox in the decision form keeps its own small box: the page's
+// full-width input rule is reset inside a checkbox row
+{
+    const page = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "review.html"), "utf8");
+    assert.match(page, /\.inline-check input\[type="checkbox"\] \{ width: auto; min-height: 0; flex: none;/);
+}
 assert.match(form, /data-action="add-link"[^>]*>Add a linked place</);
 for (const key of ["c1", "c2", "c3"]) assert.match(form, new RegExp(`<select id="criterion_${key}" name="criterion_${key}"`));
 for (const kind of ["criteria_not_met", "civic_observance", "component_of_other_place", "data_problem", "system_test"]) assert.match(form, new RegExp(`<option value="${kind}" >`));
