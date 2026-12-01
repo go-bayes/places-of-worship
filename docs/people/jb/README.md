@@ -1,6 +1,6 @@
 # Instructions for JB — project lead and reviewer
 
-This page records JB's public project role and stable entry points. The private `pow-research` task index holds current assignments and individual progress.
+This page records JB's public project role and stable entry points. The project's private task index holds current assignments and individual progress.
 
 ## Start here
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the PR-D bulk occupancy import for Bob Woodberry's Vanuatu mission stations.
 
-Reads the two station workbooks quarantined in pow-research (never committed here),
+Reads the two station workbooks quarantined in the project's private research tier (never committed here),
 reads each station's recorded events or atlas appearances as occupancy_v1 periods,
 and writes, per workbook, the bulk-import CSV (one row per period; the reviewable
 artefact), chunked run files for `batchImport:adminImportOccupancyBatch`, and a
@@ -10,8 +10,11 @@ so the artefact can be audited without the raw files.
 
 Usage:
   uv run --with openpyxl python scripts/build_vu_woodberry_import.py \
-      [--input-dir ~/GIT/pow-research/data/raw/vu_woodberry] \
-      [--output-dir ~/GIT/pow-research/data/derived/vu_woodberry_import]
+      [--input-dir <private data>/raw/vu_woodberry] \
+      [--output-dir <private data>/derived/vu_woodberry_import]
+
+<private data> is the private research tier's data directory, read from the
+POW_PRIVATE_DATA_DIR environment variable when the options are not given.
 
 Then, per chunk, from the repo root with the target deployment selected:
   npx convex run batchImport:adminImportOccupancyBatch "$(cat <output-dir>/run-catholic-01.json)"
@@ -23,6 +26,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 from collections import Counter, OrderedDict
 from datetime import date, datetime
@@ -51,13 +55,13 @@ PROTESTANT_BATCH_ID = "vu-woodberry-protestant-atlas-001"
 CATHOLIC_SOURCE = {
     "source_type": "other",
     "title": "Woodberry, R. D. (2026). Catholic Mission Stations in Vanuatu, compiler's event log, 13 January 2026",
-    "archive_ref": f"pow-research data/raw/vu_woodberry/{CATHOLIC_FILE} (sha256 {CATHOLIC_SHA256}); received from the compiler by email 2026-08-28",
+    "archive_ref": f"private research tier data/raw/vu_woodberry/{CATHOLIC_FILE} (sha256 {CATHOLIC_SHA256}); received from the compiler by email 2026-08-28",
     "consulted_date": CONSULTED_DATE,
 }
 PROTESTANT_SOURCE = {
     "source_type": "other",
     "title": "Woodberry, R. D. (2026). Combined Protestant station locations in Vanuatu from Atlases 2, compiler's presence matrix over the 1903, 1911, 1916 and 1925 mission atlas editions",
-    "archive_ref": f"pow-research data/raw/vu_woodberry/{PROTESTANT_FILE} (sha256 {PROTESTANT_SHA256}); received from the compiler by email 2026-08-28",
+    "archive_ref": f"private research tier data/raw/vu_woodberry/{PROTESTANT_FILE} (sha256 {PROTESTANT_SHA256}); received from the compiler by email 2026-08-28",
     "consulted_date": CONSULTED_DATE,
 }
 
@@ -692,10 +696,13 @@ def render_report(catholic: dict[str, Any], protestant: dict[str, Any], counts: 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--input-dir", default="~/GIT/pow-research/data/raw/vu_woodberry")
-    parser.add_argument("--output-dir", default="~/GIT/pow-research/data/derived/vu_woodberry_import")
+    private_data = os.environ.get("POW_PRIVATE_DATA_DIR")
+    parser.add_argument("--input-dir", default=str(Path(private_data) / "raw" / "vu_woodberry") if private_data else None)
+    parser.add_argument("--output-dir", default=str(Path(private_data) / "derived" / "vu_woodberry_import") if private_data else None)
     parser.add_argument("--chunk-places", type=int, default=CHUNK_PLACES)
     args = parser.parse_args()
+    if not args.input_dir or not args.output_dir:
+        parser.error("give --input-dir and --output-dir, or set POW_PRIVATE_DATA_DIR to the private data directory")
     input_dir = Path(args.input_dir).expanduser()
     output_dir = Path(args.output_dir).expanduser()
     output_dir.mkdir(parents=True, exist_ok=True)

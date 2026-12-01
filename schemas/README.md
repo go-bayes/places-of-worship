@@ -41,7 +41,7 @@ JSON Schemas that define the core data structures used across the project.
   feed protects nobody — the protection comes from not rendering them — and
   destroys the audit trail.
   Known gap list for a future collection.v2, banked from the Anglican
-  migration (pow-research 5f101a9, 941 features validating with no errors):
+  migration in the private research tier (941 features validating with no errors):
   the migration had to carry diocese, lifecycle events (kind, verbatim
   source_text, date_precision, source page), wave presence, aliases, matched
   place name, and collection-level counts in extensions, because the
@@ -168,7 +168,7 @@ fields now emit as null. Both VU products pass; no data value changed. Per the
 data-manifest.v2 playbook, v2 also legitimises the Vanuatu builder dialect the
 strict schema forbade — optional top-level `data_status`/`data_status_note`,
 date-time accepted for the row `site_snapshot_date` and source-dataset
-`retrieval_date`, and (conductor ruling at the 2026-07-12 gate) the legacy
+`retrieval_date`, and (project ruling of 2026-07-12) the legacy
 flat per-denomination `*_percent` row fields the shared runtime's metric
 select currently reads — the gate caught the first regeneration dropping them,
 which broke the live Vanuatu denomination metrics; they stay legitimate until

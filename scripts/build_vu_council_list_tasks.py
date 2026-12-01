@@ -2,8 +2,9 @@
 """Seed Vanuatu verification tasks from the Vanuatu Christian Council's list of Port Vila churches.
 
 Input: the council's list as Guy Lavender Forsyth transcribed it ("Churches in Port Vila and
-Their Locations.docx", email of 2026-09-04; filed off-Git at pow-research
-data/raw/vu_council_list_2026/vcc_churches_in_port_vila_2026.docx). The list names 61
+Their Locations.docx", email of 2026-09-04; filed off-Git in the project's private research tier
+as data/raw/vu_council_list_2026/vcc_churches_in_port_vila_2026.docx). Pass the file's path as the
+first argument, or set POW_PRIVATE_DATA_DIR to the private data directory. The list names 61
 churches said to be operating in Port Vila in September 2026, each with a rough location
 phrase. Names and location phrases are kept verbatim, typos included, per Guy's note.
 
@@ -34,13 +35,15 @@ import csv
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_DOCX = Path.home() / "GIT" / "pow-research" / "data" / "raw" / "vu_council_list_2026" / "vcc_churches_in_port_vila_2026.docx"
+DEFAULT_DOCX = (Path(os.environ["POW_PRIVATE_DATA_DIR"]) / "raw" / "vu_council_list_2026" / "vcc_churches_in_port_vila_2026.docx"
+                if os.environ.get("POW_PRIVATE_DATA_DIR") else None)
 CSV_PATH = REPO / "apps" / "regions" / "vu" / "data" / "source" / "vu_port_vila_council_list_2026.csv"
 SURVEY_CSV_PATH = REPO / "apps" / "regions" / "vu" / "data" / "source" / "vu_port_vila_churches_2010.csv"
 OSM_PATH = REPO / "archive" / "osm-vu-pow" / "pow_vu.json"
@@ -540,6 +543,8 @@ RUN_PATH = OUT_PATH.with_suffix(".run.json")
 
 def main() -> None:
     docx = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_DOCX
+    if docx is None:
+        raise SystemExit("give the council list's .docx path, or set POW_PRIVATE_DATA_DIR to the private data directory")
     if not docx.exists():
         raise SystemExit(f"council docx not found: {docx}")
     payload = build(docx)

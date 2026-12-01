@@ -25,8 +25,7 @@ Rules for the executing agent:
 
 The research playbooks (country survey, deep-history schema, external
 evidence gathering, US data map, US deep past, manifest-and-docs, VU
-spreadsheets) moved to the private research tier
-(`~/GIT/pow-research/docs/playbooks/`) for the work phase. The platform
+spreadsheets) moved to the private research tier for the work phase. The platform
 playbooks remain here:
 
 | Playbook | Task | Depends on |
