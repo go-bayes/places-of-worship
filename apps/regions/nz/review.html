@@ -1122,8 +1122,10 @@
         @media (max-width: 900px), (orientation: portrait) {
             .layout,
             .detail-grid,
+            /* minmax keeps a long ruling or option from widening the
+               stacked form past a 320 px viewport */
             .decision-form {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
 
             /* stacked, the page scrolls: the queue keeps its own height and

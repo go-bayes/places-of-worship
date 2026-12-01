@@ -3065,6 +3065,24 @@
             border-left: 4px solid var(--entry);
             border-radius: var(--r-sm);
             background: var(--panel-2);
+            /* a fieldset defaults to min-content width, and an auto grid
+               track to its widest item, so a long option would push the
+               card past a 320 px viewport */
+            min-width: 0;
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .occupancy-card label,
+        .occupancy-card select,
+        .occupancy-card fieldset,
+        .occupancy-card details,
+        .occupancy-card .field-grid > * {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .occupancy-card label {
+            grid-template-columns: minmax(0, 1fr);
         }
 
         .occupancy-card legend {
@@ -3079,6 +3097,7 @@
         .occupancy-card .req-chip {
             justify-self: start;
             width: max-content;
+            max-width: 100%;
         }
 
         .occupancy-card .occupancy-coverage legend {
@@ -3087,7 +3106,9 @@
 
         .occupancy-block {
             display: grid;
+            grid-template-columns: minmax(0, 1fr);
             gap: 8px;
+            min-width: 0;
         }
 
         .occupancy-block-title {
