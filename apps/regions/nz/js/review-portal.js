@@ -467,9 +467,11 @@ function human(value) {
                 <span id="transportDot" class="transport-dot tone-done" aria-live="polite">Connected</span>
                 <span class="account-name" title="Signed in as ${escapeHtml(userLabel(state.user))}">${escapeHtml(userLabel(state.user))}</span>
                 <span class="account-roles">${escapeHtml(rolesLabel(state.user))}</span>
+                ${canDownloadRejected(state.user) ? `<button id="downloadRejected" class="tertiary" type="button" title="Download this country's rejected candidate places as JSONL">Rejected candidates</button>` : ""}
                 <button id="signOut" class="tertiary" type="button">Sign out</button>
             `;
         }
+        document.getElementById("downloadRejected")?.addEventListener("click", () => downloadRejectedCandidates());
         document.getElementById("signOut")?.addEventListener("click", () => {
             client.signOut({ deliberate: true });
             state.user = null;
@@ -482,6 +484,47 @@ function human(value) {
             renderEmptyDetail("Signed out. Sign in again to review submitted evidence.");
             setStatus(els.queueStatusText, "Sign in to load the queue.");
         });
+    }
+
+    // definition 0.1.7 (rejected candidates): a curator or admin downloads
+    // the country's rejected candidate places as JSONL. every page of
+    // exports:listRejectedCandidates is read until it reports is_done; the
+    // rows are the query's, with no point where the evidence is not clear
+    const REJECTED_MAX_PAGES = 200;
+    function canDownloadRejected(user) {
+        const roles = Array.isArray(user?.roles) ? user.roles : [];
+        return roles.includes("curator") || roles.includes("admin");
+    }
+    async function rejectedCandidatesJsonl(fetchPage) {
+        const rows = [];
+        let cursor = null;
+        for (let page = 0; page < REJECTED_MAX_PAGES; page += 1) {
+            const result = await fetchPage(cursor);
+            rows.push(...(Array.isArray(result?.page) ? result.page : []));
+            if (!result || result.is_done) return rows.map((row) => JSON.stringify(row) + "\n").join("");
+            cursor = result.continue_cursor;
+        }
+        throw new Error(`The rejected candidates run past ${REJECTED_MAX_PAGES} pages; download them from the command line instead.`);
+    }
+    async function downloadRejectedCandidates() {
+        const button = document.getElementById("downloadRejected");
+        if (button) button.disabled = true;
+        try {
+            const text = await rejectedCandidatesJsonl((cursor) => client.request("query", "exports:listRejectedCandidates", { countryCode, cursor }));
+            const blob = new Blob([text], { type: "application/x-ndjson" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `pow-${countryCode.toLowerCase()}-rejected-candidates-${new Date().toISOString().slice(0, 10)}.jsonl`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            setStatus(els.queueStatusText, error.message || "The rejected candidates could not be downloaded.", "error");
+        } finally {
+            if (button) button.disabled = false;
+        }
     }
 
     async function loadQueue() {
@@ -3472,7 +3515,7 @@ function human(value) {
     // the dom tests load this file with the flag set and drive the pure-ish
     // renderers directly; the page itself boots as before
     if (window.__POW_TEST_NO_BOOTSTRAP__) {
-        window.__PowReviewPortalTest = { state, els, renderQueue, renderQueueRollup, renderDetail, renderEmptyDetail, decisionForm, wireRevertReopen, wireDecisionForm, submitDecision, setDecisionFormValues, setTransport, renderAuth, setupBoundary, setupPageLabel, parseLinkedSiteIds, linkedSiteIdsProblem, identityLabel, placeLinksProblem, findingsProblem, criteriaFromForm, rejectionPillText, currentPassages, passageFindingsHtml, reviewV2Parts };
+        window.__PowReviewPortalTest = { state, els, renderQueue, renderQueueRollup, renderDetail, renderEmptyDetail, decisionForm, wireRevertReopen, wireDecisionForm, submitDecision, setDecisionFormValues, setTransport, renderAuth, setupBoundary, setupPageLabel, parseLinkedSiteIds, linkedSiteIdsProblem, canDownloadRejected, rejectedCandidatesJsonl, identityLabel, placeLinksProblem, findingsProblem, criteriaFromForm, rejectionPillText, currentPassages, passageFindingsHtml, reviewV2Parts };
     } else {
         init();
     }

@@ -599,6 +599,21 @@ unmatchedDone.then(async () => {
     console.log("review v2 dom test passed");
 }).catch((error) => { console.error(error); process.exit(1); });
 
+// a curator or admin downloads every page of the rejected candidates as
+// jsonl; a reviewer is not offered the download
+assert.equal(portal.canDownloadRejected({ roles: ["reviewer"] }), false);
+assert.equal(portal.canDownloadRejected({ roles: ["reviewer", "curator"] }), true);
+assert.equal(portal.canDownloadRejected({ roles: ["admin"] }), true);
+{
+    const pages = { null: { page: [{ task_id: "t1" }, { task_id: "t2" }], is_done: false, continue_cursor: "c1" }, c1: { page: [{ task_id: "t3" }], is_done: true, continue_cursor: "c2" } };
+    const asked = [];
+    portal.rejectedCandidatesJsonl(async (cursor) => { asked.push(cursor); return pages[String(cursor)]; }).then((text) => {
+        assert.deepEqual(asked, [null, "c1"]);
+        assert.equal(text, '{"task_id":"t1"}\n{"task_id":"t2"}\n{"task_id":"t3"}\n');
+        console.log("rejected candidates download: ok");
+    }).catch((error) => { console.error(error); process.exit(1); });
+}
+
 // the transport dot is its own axis
 element("transportDot");
 portal.setTransport("saving");
