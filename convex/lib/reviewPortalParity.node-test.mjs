@@ -10,7 +10,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 import { PLACE_LINK_RULES, ANY_BASIS_PLACE_LINKS } from "./identityLinks.ts";
-import { A19_REFUSAL, C07_REFUSAL, MIN_REJECTED_READING } from "./identityFindings.ts";
+import { CONTINUING_WORSHIP_REFUSAL, RESUMPTION_REFUSAL, MIN_REJECTED_READING } from "./identityFindings.ts";
 import { CRITERIA_REJECTION_CAVEAT, CRITERION_REASON_TEXT, IDENTITY_CODING_RULE_NOTE, REJECTION_KIND_TEXT } from "./reviewDecisionV2.ts";
 import { CRITERION_REASONS, MIN_REJECTED_READING as MODEL_MIN_REJECTED_READING, identityDecision } from "../model.ts";
 
@@ -40,8 +40,8 @@ test("the form's place-link rules are the server's", () => {
 });
 
 test("the refusals and fixed wording are the same words in both places", () => {
-  assert.equal(portalConst("C07_REFUSAL"), C07_REFUSAL);
-  assert.equal(portalConst("A19_REFUSAL"), A19_REFUSAL);
+  assert.equal(portalConst("RESUMPTION_REFUSAL"), RESUMPTION_REFUSAL);
+  assert.equal(portalConst("CONTINUING_WORSHIP_REFUSAL"), CONTINUING_WORSHIP_REFUSAL);
   assert.equal(portalConst("IDENTITY_CODING_RULE_NOTE"), IDENTITY_CODING_RULE_NOTE);
   assert.equal(portalConst("CRITERIA_REJECTION_CAVEAT"), CRITERIA_REJECTION_CAVEAT);
   assert.equal(portalConst("MIN_REJECTED_READING"), MIN_REJECTED_READING);

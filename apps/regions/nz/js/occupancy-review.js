@@ -593,7 +593,7 @@
     }
 
     // a period's legal standing, read from the claims at the period's start
-    // year (a11: not stated unless a claim says otherwise)
+    // year: not stated unless a claim says otherwise
     function periodLegalStanding(segment, claims) {
         const contract = root.PowHistoricalClaim;
         const bounds = segmentBounds(segment);

@@ -192,7 +192,7 @@ test("chain date bounds and the inputs hash", () => {
   assert.notEqual(a, c);
 });
 
-test("occupancy_v2 (plan section 4.7): no new shared use beside two named links, and the v2 frequency list", () => {
+test("occupancy_v2: no new shared use beside two named links, and the v2 frequency list", () => {
   const shared = { ...KOHEKOHE, changes: [{ change: "shared_use_began", label: "Methodist", date: known("1920") }] };
   assert.doesNotThrow(() => assertFunctionChain(shared, REF));
   assert.doesNotThrow(() => assertFunctionChain(shared, REF, undefined, { occupancyContract: "occupancy_v2", namedLinkCount: 1 }));

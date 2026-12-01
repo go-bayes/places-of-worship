@@ -5,7 +5,7 @@
 // a worship segment), a move (a relocated end or a moved_from link), or a
 // change of community (one link ending and another beginning across one
 // date, or a denomination_changed change). a record with no passage needs
-// no finding (critique point 19).
+// no finding.
 //
 // the passages are read from the segments' own dates and bases, not from
 // the derived census years: a resumption is a stretch of days that no
@@ -38,15 +38,15 @@ export const MIN_ACCOUNT_SOURCE = 3;
 export const MAX_IDENTITY_FINDINGS = 40;
 export const MAX_MOVE_DISTANCE_M = 20_000_000;
 
-// c07: resumed worship that neither continues nor succeeds to the earlier
+// resumed worship that neither continues nor succeeds to the earlier
 // use, or that the evidence cannot place, is a new place of worship with its
 // own identifier. moving periods to a new identifier is deferred, so the
 // acceptance is refused with the remedy
-export const C07_REFUSAL = "This resumed worship needs its own identifier. Ask the contributor to move these periods to a new place at this point ('Add a new place here instead'), then accept each.";
-// a19: a change of community while worship continues is a dated change of
+export const RESUMPTION_REFUSAL = "This resumed worship needs its own identifier. Ask the contributor to move these periods to a new place at this point ('Add a new place here instead'), then accept each.";
+// a change of community while worship continues is a dated change of
 // community attributes, not a new place (definition, "Changes of community")
-export const A19_REFUSAL = "Worship continues at this place. Date the end of one community's period and the start of the next.";
-// the bases a19 refuses while worship continues across a passage
+export const CONTINUING_WORSHIP_REFUSAL = "Worship continues at this place. Date the end of one community's period and the start of the next.";
+// the bases refused as a new place while worship continues across a passage
 export const NEW_PLACE_BASES: readonly IdentityDecision[] = Object.freeze(["new_candidate", "end_and_new_foundation"] as IdentityDecision[]);
 
 // the shape of a stored period this module reads; site_occupancies rows
@@ -306,7 +306,7 @@ function assertChainDateShape(label: string, date: ChainDate): void {
   } else check("the latest date", date.not_later_than);
 }
 
-// checks one finding against the rules of section 5.1: every finding names
+// checks one finding against the identity rules: every finding names
 // the reading it set aside; succeeds names the manner of passage; neither
 // names why; uncertain names the evidence that would settle it
 export function assertIdentityFindingShape(finding: IdentityFinding, label = "Identity finding"): void {
@@ -350,8 +350,8 @@ export type IdentityFindingsCheck = {
 // acceptance needs at least one finding for every passage; competing
 // accounts are several findings on one passage, each marked competing and
 // each from its own source. resumed worship found neither or uncertain is
-// refused at acceptance (c07), and a new-place basis is refused while
-// worship continues across a passage (a19)
+// refused at acceptance, and a new-place basis is refused while
+// worship continues across a passage
 export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   const findings = check.findings ?? [];
   if (findings.length > MAX_IDENTITY_FINDINGS) throw new Error(`A decision records at most ${MAX_IDENTITY_FINDINGS} identity findings.`);
@@ -382,7 +382,7 @@ export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   }
   if (check.identityDecision !== undefined && NEW_PLACE_BASES.includes(check.identityDecision)) {
     const continuing = check.passages.some((passage) => passage.kind === "community_change" || worshipContinuesAcross(check.segments, passage.passage_date));
-    if (continuing) throw new Error(A19_REFUSAL);
+    if (continuing) throw new Error(CONTINUING_WORSHIP_REFUSAL);
   }
   if (!check.accepting) return;
   const missing = check.passages.filter((passage) => !grouped.has(passage.passage_key));
@@ -392,7 +392,7 @@ export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   for (const passage of check.passages) {
     if (passage.kind !== "resumption") continue;
     if ((grouped.get(passage.passage_key) ?? []).some((finding) => finding.relation === "neither" || finding.relation === "uncertain")) {
-      throw new Error(C07_REFUSAL);
+      throw new Error(RESUMPTION_REFUSAL);
     }
   }
 }

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
 const { recordReviewDecision, batchRecordReviewDecisions, getReviewSnapshot, listIdentityPassagesForDraft } = await import("./reviews.ts");
 const { canonicalJson, sha256 } = await import("./lib/sha256.ts");
-const { C07_REFUSAL, A19_REFUSAL } = await import("./lib/identityFindings.ts");
+const { RESUMPTION_REFUSAL, CONTINUING_WORSHIP_REFUSAL } = await import("./lib/identityFindings.ts");
 const { DEFINITION_STAMP, RULINGS } = await import("./lib/rulingRegister.generated.ts");
 
 // an in-memory database: every index range is a set of field equalities,
@@ -108,7 +108,7 @@ test("t11: resumed worship found uncertain is refused at acceptance; rejected or
   ctx.rows.tasks.push({ _id: "other_row", task_id: "task_2", matched_current_site_id: "n200" });
   await assert.rejects(
     decide(ctx, { decision_status: "accepted_for_export", identity_decision: "uncertain", place_links: links, criteria_assessment: allMet, identity_findings: [finding] }),
-    (error) => error.message === C07_REFUSAL,
+    (error) => error.message === RESUMPTION_REFUSAL,
   );
   assert.equal(ctx.rows.review_decisions.length, 0);
   await decide(ctx, { decision_status: "needs_more_evidence", identity_decision: "uncertain", place_links: links, identity_findings: [finding], required_follow_up: "Add a new place here instead, then resubmit." });
@@ -150,9 +150,9 @@ test("t13: two competing findings on one passage are stored and covered by the h
     await decide(other, { decision_status: "accepted_for_export", identity_decision: "same_site", criteria_assessment: allMet, identity_findings: [...findings].reverse() });
   } finally { Date.now = now; }
   assert.equal(other.rows.review_decisions[0].decision_hash, stored.decision_hash);
-  // a19: calling the change of community a new place is refused
+  // calling the change of community a new place is refused
   const third = world({ periods, links: [link("link:aaaaaaaaaaaaaaaa"), link("link:bbbbbbbbbbbbbbbb")] });
-  await assert.rejects(decide(third, { decision_status: "accepted_for_export", identity_decision: "new_candidate", criteria_assessment: allMet, identity_findings: findings }), (error) => error.message === A19_REFUSAL);
+  await assert.rejects(decide(third, { decision_status: "accepted_for_export", identity_decision: "new_candidate", criteria_assessment: allMet, identity_findings: findings }), (error) => error.message === CONTINUING_WORSHIP_REFUSAL);
 });
 
 test("t14 and t2: a shared precinct and a moved_from link are recorded with same place", async () => {

@@ -45,7 +45,7 @@
   --stale: #c69ae0;
   /* definition 0.1.7: the unknown year (no source covers it). an earth
      brown chosen by colour difference against the marker palette
-     (docs/ui-style-guide.md, 2026-12-02), pending approval (decision D8);
+     (docs/ui-style-guide.md, 2026-12-02), pending approval;
      never --absent or the hollow not-assessed marker */
   --unknown: #b3804d;
   --unknown-soft: #2a2016;

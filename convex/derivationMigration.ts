@@ -1,4 +1,4 @@
-// derivation v4 migration (implementation plan section 7): a read-only,
+// derivation v4 migration: a read-only,
 // paginated impact report, and the re-derivation of parents nobody has
 // decided yet. the deploy itself is additive: neither function rewrites a
 // confirmed year's status, its basis or the observed vocabulary on a draft.
@@ -45,7 +45,7 @@ const blankRow = (kind: string, taskId: string): ReportRow => ({
 const DECIDED_TASK_STATUSES = new Set(["pi_accepted", "exported"]);
 const CONFIRMED_STATES = new Set(["reviewer_confirmed", "reviewer_overridden"]);
 // a single v1 record longer than this, open to the present, may hide a
-// silent bridge across years no source covers (x03)
+// silent bridge across years no source covers
 const SILENT_BRIDGE_YEARS = 10;
 
 async function taskOf(ctx: QueryCtx, taskId: string): Promise<Doc<"tasks"> | null> {
@@ -103,7 +103,7 @@ function legacyWideRowEligible(draft: Doc<"evidence_drafts">): boolean {
   return Object.values(statuses ?? {}).some((status) => status !== "not_assessed");
 }
 
-// the task section: wide-row count changes under x01 and x11, and
+// the task section: wide-row count changes under the 0.1.7 export rules, and
 // registry collisions (two accepted tasks with one map ref)
 async function taskFindings(ctx: QueryCtx, task: Doc<"tasks">): Promise<ReportRow[]> {
   if (!DECIDED_TASK_STATUSES.has(task.status)) return [];
@@ -112,8 +112,8 @@ async function taskFindings(ctx: QueryCtx, task: Doc<"tasks">): Promise<ReportRo
     .query("evidence_drafts")
     .withIndex("by_task_status", (q) => q.eq("task_id", task.task_id).eq("draft_status", "accepted_for_export"))
     .take(51);
-  // before: every accepted draft with a status wrote a row (x01) and a draft
-  // with none wrote nothing (x11); after: the authority draft writes one row
+  // before: every accepted draft with a status wrote a row and a draft
+  // with none wrote nothing; after: the authority draft writes one row
   const before = accepted.filter((draft) => legacyWideRowEligible(draft)).length;
   const after = accepted.length > 0 ? 1 : 0;
   if (before !== after) {

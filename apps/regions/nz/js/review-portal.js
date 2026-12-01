@@ -2408,8 +2408,8 @@ function human(value) {
     const REVIEW_CONTRACT_VERSION = "review_v2";
     const IDENTITY_CODING_RULE_NOTE = "This is a coding rule; it does not rule on any community's claim to the place.";
     const CRITERIA_REJECTION_CAVEAT = "This records that the evidence does not meet the project's criteria. It does not judge whether the site is sacred, or a place of worship to its community.";
-    const C07_REFUSAL = "This resumed worship needs its own identifier. Ask the contributor to move these periods to a new place at this point ('Add a new place here instead'), then accept each.";
-    const A19_REFUSAL = "Worship continues at this place. Date the end of one community's period and the start of the next.";
+    const RESUMPTION_REFUSAL = "This resumed worship needs its own identifier. Ask the contributor to move these periods to a new place at this point ('Add a new place here instead'), then accept each.";
+    const CONTINUING_WORSHIP_REFUSAL = "Worship continues at this place. Date the end of one community's period and the start of the next.";
     const MIN_REJECTED_READING = 8;
     // labels come from status-vocabulary.js, the portal's one label table;
     // the lists below stand in only if that script failed to load
@@ -2616,12 +2616,12 @@ function human(value) {
             const sources = group.map((finding) => finding.account_source.toLowerCase());
             if (new Set(sources).size !== sources.length) return "Each competing account names its own source.";
         }
-        if ((basis === "new_candidate" || basis === "end_and_new_foundation") && passages.some((passage) => passage.kind === "community_change")) return A19_REFUSAL;
+        if ((basis === "new_candidate" || basis === "end_and_new_foundation") && passages.some((passage) => passage.kind === "community_change")) return CONTINUING_WORSHIP_REFUSAL;
         if (!accepting) return "";
         const missing = passages.filter((passage) => !byKey.has(passage.passage_key));
         if (missing.length > 0) return `Record an identity finding for each passage before accepting: ${missing.map((passage) => `"${passage.label}"`).join(", ")}.`;
         for (const passage of passages) {
-            if (passage.kind === "resumption" && (byKey.get(passage.passage_key) || []).some((finding) => finding.relation === "neither" || finding.relation === "uncertain")) return C07_REFUSAL;
+            if (passage.kind === "resumption" && (byKey.get(passage.passage_key) || []).some((finding) => finding.relation === "neither" || finding.relation === "uncertain")) return RESUMPTION_REFUSAL;
         }
         return "";
     }

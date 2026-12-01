@@ -273,7 +273,7 @@ Do not reuse these colours for unrelated meanings.
 | Uncertain target-year status on the map — the marker fill only, never a pill | `statusColor()` in `js/verification-map.js`, `.legend-mark.legend-fill-uncertain` | indigo `--marker-uncertain` `#6366f1` (JB ruling, 2026-11-03, UI item 8 (a): "go with (a) plus (b)"). The `.status-uncertain` tag follows in indigo text, `--uncertain` `#a5b4fc` on `--uncertain-soft` `#262a52` (6.9:1; JB, 2026-11-03: "indigo for uncertain, keep act tags amber"), so the tag and the fill agree; the act tags (`Changes requested`, `Reopened`) keep the caution amber, which means the viewer must act |
 | Disputed validation state on the map — the ring only | `.verification-marker.vm-disputed`, `.legend-dot.vm-disputed-swatch` on both portals (the review portal's `changes requested or reopened`) | red-violet `--marker-disputed` `#c8218e` (JB ruling, 2026-11-03, UI item 8 (b)), replacing `--caution-strong`, so the disputed ring no longer reads as the open-case amber |
 | Not assessed | `.status-not-assessed`; the map marker is hollow white with a `--muted` border (PR-H3) | `--not-assessed` `#8fb8e0` on `--not-assessed-soft` `#1b3550` |
-| Unknown target-year status (definition 0.1.7: no source covers the year) | `.status-unknown`; the map marker and legend cell are hatched (`.vm-status-unknown`, `.legend-fill-unknown`), never the not-in-use grey or the hollow not-assessed mark | earth brown, `--unknown` `#b3804d` on `--unknown-soft` `#2a2016` (proposed 2026-12-02, pending Joseph's approval, decision D8) |
+| Unknown target-year status (definition 0.1.7: no source covers the year) | `.status-unknown`; the map marker and legend cell are hatched (`.vm-status-unknown`, `.legend-fill-unknown`), never the not-in-use grey or the hollow not-assessed mark | earth brown, `--unknown` `#b3804d` on `--unknown-soft` `#2a2016` (proposed 2026-12-02, pending approval) |
 | Warning or demo-only message | `.demo-warning` | amber warning |
 | Disabled or unavailable state | `.disabled-panel`, `.backend-card.disabled` | light grey |
 | Unreviewed place on the map (an open case an RA can revise) — marks only, never a status pill | `.legend-dot.context-dot-swatch`, `--marker-unvalidated`, the `vm-unvalidated` ring on task markers, `COLOUR` and `HALO` in `js/unvalidated-places.js` (shared by the RA and review portals) | amber disc `#f59e0b` with a white halo, on every basemap (JB ruling R-D1′, 2026-09-04 afternoon: "any PoW that has not been reviewed should be in amber; all cases are open", overriding the morning's slate R-D1). Every place no reviewer has confirmed is an open case and wears this amber, the only amber on the map since 2026-11-03: the uncertain fill and the disputed ring have their own marker tokens. |
@@ -326,8 +326,8 @@ Both portals share one token sheet, `apps/regions/_shared/theme.css`, and dark i
 | `--entry` | `#0f766e` | `#5fd3c4` |
 | `--entry-soft` | `#e6f4f1` | `#123a36` |
 | `--stale` | `#7d3c98` | `#c69ae0` |
-| `--unknown` | `#7a4f24` (proposed 2026-12-02) | `#b3804d` (proposed 2026-12-02, decision D8) |
-| `--unknown-soft` | `#f6ede3` (proposed 2026-12-02) | `#2a2016` (proposed 2026-12-02, decision D8) |
+| `--unknown` | `#7a4f24` (proposed 2026-12-02) | `#b3804d` (proposed 2026-12-02, awaiting approval) |
+| `--unknown-soft` | `#f6ede3` (proposed 2026-12-02) | `#2a2016` (proposed 2026-12-02, awaiting approval) |
 | `--marker-unvalidated` | `#f59e0b` | `#f59e0b` |
 | `--marker-halo` | `#ffffff` | `#ffffff` |
 | `--marker-edge` | `#17202a` (added 2026-11-20, as dark) | `#17202a` (added 2026-11-20; the dark `--panel`) |
@@ -394,7 +394,7 @@ Marker separation, proposed 2026-11-20. The marker colours are the same in both 
 | `--unknown` fill / `--marker-disputed` ring | 43.6 | 32.6 | 44.9 |
 | `--unknown` fill / nomination ring | 41.2 | 29.7 | 26.7 |
 
-The unknown pair (proposed 2026-12-02, decision D8) was chosen by the same test, searching hue, saturation and lightness for the fill with the largest smallest ΔE00 to every marker colour, the validated and validated-absent rings, the halo and the panel, among fills at 4.5:1 or more on the dark panel. The palette is crowded: the best fill found stands 15.5 from the present fill under deuteranopia, against 17 to 28 for the 2026-11-03 picks. Unknown therefore also wears a diagonal hatch of `--unknown` and `--unknown-soft` as its non-colour cue on the map and in the legend, and the glyph `?` on its pill.
+The unknown pair (proposed 2026-12-02, awaiting approval) was chosen by the same test, searching hue, saturation and lightness for the fill with the largest smallest ΔE00 to every marker colour, the validated and validated-absent rings, the halo and the panel, among fills at 4.5:1 or more on the dark panel. The palette is crowded: the best fill found stands 15.5 from the present fill under deuteranopia, against 17 to 28 for the 2026-11-03 picks. Unknown therefore also wears a diagonal hatch of `--unknown` and `--unknown-soft` as its non-colour cue on the map and in the legend, and the glyph `?` on its pill.
 
 ### Possible or former places on the public map
 

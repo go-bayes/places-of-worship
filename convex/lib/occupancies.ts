@@ -418,7 +418,7 @@ export function spansMultipleYears(s: Pick<OccupancySegmentInput,
   return lower.slice(0, 4) !== upper.slice(0, 4);
 }
 
-// the occupancy_v2 fields of one period (section 4.6)
+// the occupancy_v2 fields of one period
 function assertV2Fields(s: OccupancySegmentInput): void {
   if (!LINK_ID_PATTERN.test(s.link_id ?? "")) {
     throw new Error("Each period needs the id of its community link (link: and 16 letters or digits).");
@@ -461,7 +461,7 @@ function assertV2Fields(s: OccupancySegmentInput): void {
   }
 }
 
-// advisories a period set raises without being refused (decision d11)
+// advisories a period set raises without being refused
 export function occupancyAdvisories(segments: readonly OccupancySegmentInput[]): string[] {
   const out: string[] = [];
   if (DECISION_DEFAULTS.street_imagery_only === "advisory"
@@ -539,7 +539,7 @@ function assertConsecutive(
 
 const LINK_LABEL_FIELDS = ["community_label", "space_label", "organising_body_label", "worship_form_label", "tradition_label"] as const;
 
-// the attributes of each community-use link of a v2 set (section 4.6)
+// the attributes of each community-use link of a v2 set
 export function assertOccupancyLinks(links: readonly OccupancyLinkAttributes[], segments: readonly OccupancySegmentInput[]): void {
   const used = new Map<string, number>();
   for (const s of segments) {
@@ -934,15 +934,15 @@ export function occupancyInputsHashV3(segments: OccupancySegment[]): string {
   return sha256(canonicalJson({ version: OCCUPANCY_DERIVATION_VERSION_V3, segments: consumed }));
 }
 
-// ---- derivation v4 (definition 0.1.7; implementation plan section 4) ----
-// each community-use link is derived on its own (sections 4.1 to 4.4), then
+// ---- derivation v4 (definition 0.1.7) ----
+// each community-use link is derived on its own, then
 // the place rolls the links up with site-level not-in-use evidence (4.5).
 // v1 segments form one unnamed link (LEGACY_LINK_KEY) and are all EST with
 // coverage throughout
 
 const year4 = (iso: string): number => Number(iso.slice(0, 4));
 
-// the claim class of a segment (section 4.1)
+// the claim class of a segment
 export const segmentClass: SegmentClassFn = (segment) => {
   if (segment.contract_version !== "occupancy_v2") return "EST";
   switch (segment.occurrence) {
@@ -982,8 +982,8 @@ export function yearSide(segment: OccupancySegment, year: number): YearSide | nu
   return null;
 }
 
-// the temporal relation of year Y to a segment whose bounds contain it
-// (section 4.2), in the plan's order; null outside the bounds
+// the temporal relation of year Y to a segment whose bounds contain it,
+// classified in this order; null outside the bounds
 export const temporalRelation: TemporalRelationFn = (segment, year) => {
   if (yearSide(segment, year) !== null) return null;
   const yStart = `${year}-01-01`;
@@ -1001,7 +1001,7 @@ export const temporalRelation: TemporalRelationFn = (segment, year) => {
   return null;
 };
 
-// the use level of an in-use year (section 4.3)
+// the use level of an in-use year
 export function useLevelV4(frequency: UseFrequency | undefined): UseLevel {
   switch (frequency) {
     case "regular":
@@ -1027,8 +1027,8 @@ function lowerLevel(a: UseLevel, b: UseLevel): UseLevel {
   return USE_LEVEL_ORDER.indexOf(a) >= USE_LEVEL_ORDER.indexOf(b) ? a : b;
 }
 
-// what one segment says about its link in a year inside its bounds
-// (section 4.3). status null: no link firing; site_other: the segment is
+// what one segment says about its link in a year inside its bounds.
+// status null: no link firing; site_other: the segment is
 // site-level not-in-use evidence for the year
 export type InSegmentFiring = {
   status: LinkYearStatus | null;
@@ -1050,7 +1050,7 @@ export function inSegmentFiring(segment: OccupancySegment, relation: TemporalRel
   if (segment.use_frequency === "uncertain") return { status: "uncertain", rule_id: "legacy_uncertain_frequency" };
   const coverage = segmentCoverage(segment);
   if (isUnbounded) {
-    // decision d3: uncertain (the plan's default, as v3) or unknown
+    // uncertain by default, as v3; DECISION_DEFAULTS can make it unknown
     const status: LinkYearStatus = DECISION_DEFAULTS.unbounded_years_status;
     if (cls === "OCC") return { status, rule_id: "occurrence_without_establishment" };
     if (coverage === "somewhere_within") return { status, rule_id: "somewhere_within" };
@@ -1059,7 +1059,7 @@ export function inSegmentFiring(segment: OccupancySegment, relation: TemporalRel
   if (cls === "OCC") return { status: "uncertain", rule_id: "occurrence_without_establishment" };
   if (coverage === "somewhere_within") return { status: "uncertain", rule_id: "somewhere_within" };
   if (isYear) {
-    // decision d2: a known founding or closure year with established worship
+    // a known founding or closure year with established worship
     // is in use, read from ruled line 209
     if (DECISION_DEFAULTS.boundary_year_attested_in_use) {
       return { status: "in_use", rule_id: "boundary_year_attested", use_level: useLevelV4(segment.use_frequency) };
@@ -1090,7 +1090,7 @@ const NOT_IN_USE_END_BASES: ReadonlySet<EndBasis> = new Set<EndBasis>(["closure_
 const NOT_IN_USE_START_BASES: ReadonlySet<StartBasis> = new Set<StartBasis>(["founding_stated", "reopening_stated", "arrival_stated"]);
 
 // the gap between two consecutive segments of one link that a reviewer may
-// bridge (section 4.4), or null. a founding stated at the later record
+// bridge, or null. a founding stated at the later record
 // blocks a bridge as a closure does
 export function bridgeableGapBetween(
   linkId: string,
@@ -1184,7 +1184,7 @@ function linkYearDetail(input: DeriveLinkYearInput): LinkYearDetail {
     })),
   });
   if (ordered.length === 0) return outcome("unknown", "worship_not_stated", []);
-  // inside a segment's bounds (section 4.3): the best of the segments that
+  // inside a segment's bounds: the best of the segments that
   // touch the year, in the order in_use, uncertain, unknown
   const inside: { segment: OccupancySegment; firing: InSegmentFiring }[] = [];
   for (const segment of ordered) {
@@ -1214,7 +1214,7 @@ function linkYearDetail(input: DeriveLinkYearInput): LinkYearDetail {
       })),
     };
   }
-  // outside every segment (section 4.4): the adjacent segments govern
+  // outside every segment: the adjacent segments govern
   const sides = ordered.map((segment) => yearSide(segment, year));
   if (sides.some((side) => side === null)) {
     // a year no relation classifies; never seen in practice
@@ -1265,10 +1265,10 @@ function linkYearDetail(input: DeriveLinkYearInput): LinkYearDetail {
   return outcome("unknown", "between_attestations", [earlier, later]);
 }
 
-// one community-use link's status for one year (sections 4.3 and 4.4)
+// one community-use link's status for one year
 export const deriveLinkYear: DeriveLinkYearFn = (input) => linkYearDetail(input).result;
 
-// site-level not-in-use evidence for year Y (section 4.5): an OTHER
+// site-level not-in-use evidence for year Y: an OTHER
 // segment covers the year; or no worship segment of any link reaches the
 // year, and the latest worship record before it (an ended period, or a
 // still-active one last seen before the year) ended with a stated closure,
@@ -1320,7 +1320,7 @@ const SITE_CLAIM_RULE: Record<SiteClaim, PresenceRuleId> = {
   gap: "after_stated_closure",
 };
 
-// the place's status for one year from its links (section 4.5). the
+// the place's status for one year from its links. the
 // proposed switch link_rollup_not_in_use_before_uncertain swaps steps 2
 // and 3
 export const rollUpPlaceYear: RollUpPlaceYearFn = (input) => {
@@ -1450,7 +1450,6 @@ export function derivePresence(
 
 // statuses a reviewer's observed status may differ from without a
 // conflict: uncertain and unknown are both "not shown in use or out of use"
-// (critique point 14)
 export function presenceConflicts(observed: string | undefined, derived: PresenceStatus): boolean {
   if (observed === undefined || observed === "not_assessed" || observed === derived) return false;
   const soft = new Set(["uncertain", "unknown"]);
@@ -1570,7 +1569,7 @@ function derivationDefaults(): { boundary_year_attested_in_use: boolean; unbound
   };
 }
 
-// hash over every field the v4 derivation consumes (section 4): the
+// hash over every field the v4 derivation consumes: the
 // segments with their v2 fields and link_id, the active bridges, and the
 // enabled proposed rules. link attributes and community_id are left out, so
 // naming or matching a community never resets a confirmation

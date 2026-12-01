@@ -368,7 +368,7 @@ function pendingFrom(presence: DerivedPresence, now: number) {
   };
 }
 
-// migration guard (plan section 7): marks what the v4 derivation would give
+// migration guard: marks what the v4 derivation would give
 // each confirmed or overridden row without touching its status. a row
 // whose v4 result is the same carries no pending value. used by rederive
 // for a version-only change and by derivationMigration for decided parents
@@ -404,7 +404,7 @@ export async function markPendingRederivation(
 // produces any more become superseded. never deletes. a confirmed or
 // overridden row whose stored hash is the v3 hash of the current periods
 // changed only by derivation version: it keeps its status and records the
-// v4 result as pending_rederivation (plan section 7, the guard)
+// v4 result as pending_rederivation (the guard)
 export async function rederive(
   ctx: MutationCtx,
   task: Doc<"tasks">,
@@ -732,7 +732,7 @@ export async function recordFunctionChain(
   },
 ): Promise<{ states: number; changes: number; derivedYears: number[] }> {
   const { task, parent, user, actorRole, chain, now } = args;
-  // plan section 4.7: on v2 the communities are links, so a second named
+  // on v2 the communities are links, so a second named
   // community is a link, not a shared-use change
   assertFunctionChain(chain, args.referenceDate, dateFloorYear(task.country_code), functionChainContextFor(args.segments, args.links));
   if (args.segments.length === 0) {
@@ -1012,7 +1012,7 @@ export async function recordOccupancySet(
   return { occupancyIds, derived };
 }
 
-// decision d14: from the date in DECISION_DEFAULTS.refuse_v1_writes_from
+// from the date in DECISION_DEFAULTS.refuse_v1_writes_from
 // (none yet) an ra's new periods must be occupancy_v2. the bulk import and
 // the seeds keep writing v1 until that cut-over is ruled
 export function assertV1WritesAccepted(segments: readonly OccupancySegmentInput[], now: number): void {
@@ -1586,7 +1586,7 @@ export const confirmAllDerived = mutation({
     const { user, task, parent } = await reviewerAndParent(ctx, args.taskId, args.parentEvidenceDraftId);
     assertMaxString("decision note", args.note, TASK_REASON_MAX);
     // in use inside a period or in its dated boundary year; not in use from
-    // stated evidence; unknown, confirmed as unknown (critique point 14).
+    // stated evidence; unknown, confirmed as unknown.
     // a bridge is never made or confirmed here: a reviewer bridges a gap
     // with recordBridge
     const confirmable = new Set([
@@ -1660,7 +1660,7 @@ export const confirmAllDerived = mutation({
 
 const BRIDGE_NOTE_MIN = 8;
 
-// plan section 4.8: a reviewer bridges the years between two records of one
+// a reviewer bridges the years between two records of one
 // community. refused unless the current periods leave exactly that gap;
 // the bridge enters the derivation, and the bridged target years are
 // confirmed with basis bridged and their gap. confirmAllDerived never bridges
@@ -1736,7 +1736,7 @@ export const recordBridge = mutation({
   },
 });
 
-// plan section 4.8: matches a link to a community in the registry. it
+// matches a link to a community in the registry. it
 // patches the link only: community_id is outside the derivation's hash, so
 // no year is re-derived and no confirmation resets; the stored count of
 // communities in use is refreshed. refused when two links whose periods

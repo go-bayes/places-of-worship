@@ -148,8 +148,7 @@ export const CHAIN_CHANGE_TEXT: Record<ChainChange, string> = {
 // validates the chain on its own terms: labels where a change needs one, a
 // note for "other", a frequency for intermittent use, dates in order, and
 // a desacralisation that nothing but intermittent use or a note follows
-// what the chain's periods say about it (definition 0.1.7, plan section
-// 4.7): on occupancy_v2 the communities are links, so a second named
+// what the chain's periods say about it (definition 0.1.7): on occupancy_v2 the communities are links, so a second named
 // community is recorded as its own link, not as shared use, and a change
 // to intermittent use takes the v2 frequency list
 export type FunctionChainContext = {

@@ -1,4 +1,4 @@
-// derivation v4 migration (plan section 7): the impact report and
+// derivation v4 migration: the impact report and
 // rederiveUnconfirmed on an in-memory database (t17's report clause)
 import assert from "node:assert/strict";
 import fs from "node:fs";

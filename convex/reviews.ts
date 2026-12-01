@@ -551,7 +551,7 @@ type ReviewV2Checked = {
   definitionStamp: ReturnType<typeof currentDefinitionStamp>;
 };
 
-// the review_v2 rules of definition 0.1.7 (section 5.1 of the portal plan):
+// the review_v2 rules of definition 0.1.7:
 // acceptance needs an identity decision, a criteria assessment with no
 // criterion not met, and a finding for every passage the record shows; a
 // rejection names its kind; typed place links fit the identity basis and

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  A19_REFUSAL,
-  C07_REFUSAL,
+  CONTINUING_WORSHIP_REFUSAL,
+  RESUMPTION_REFUSAL,
   assertIdentityFindings,
   listIdentityPassages,
   listIdentityPassagesFn,
@@ -35,7 +35,7 @@ const LINK_S = "link:ssssssssssssssss";
 const finding = (passage, extra = {}) => ({ passage_key: passage.passage_key, passage_date: passage.passage_date, relation: "continues", rejected_reading: "The later worship began a new place.", account_source: "Parish history", competing: false, ...extra });
 const check = (passages, findings, extra = {}) => assertIdentityFindings({ passages, findings, accepting: true, identityDecision: "same_site", placeLinks: [], segments: [], ...extra });
 
-test("a record with no passage needs no finding (critique point 19)", () => {
+test("a record with no passage needs no finding", () => {
   const segments = [seg({ start: "1900", startBasis: "founding_stated" })];
   assert.deepEqual(listIdentityPassages(segments, [], undefined), []);
   assert.doesNotThrow(() => check([], undefined));
@@ -161,7 +161,7 @@ test("each relation carries what it needs", () => {
   assert.throws(() => check([passage], [finding(passage, { relation: "neither" })]), /neither continues nor succeeds/);
   assert.throws(() => check([passage], [finding(passage, { neither_reason: "new_foundation_on_ground" })]), /only when the finding is neither/);
   assert.throws(() => check([passage], [finding(passage, { relation: "uncertain" })]), /evidence would settle/);
-  // c08: an uncertain finding links the earlier place as a possible continuation
+  // an uncertain finding links the earlier place as a possible continuation
   const uncertain = finding(passage, { relation: "uncertain", evidence_to_settle: "A deed of transfer for the hall." });
   assert.throws(() => check([passage], [uncertain]), /possible continuation/);
   assert.doesNotThrow(() => check([passage], [uncertain], { identityDecision: "uncertain", placeLinks: [{ link_type: "possible_continuation", other_place_ref: "n1" }] }));
@@ -181,34 +181,34 @@ test("t13: competing accounts are several findings on one passage, each competin
   assert.deepEqual(sortedFindings([sale, seizure]).map((f) => f.account_source), ["Community account", "Deed register"]);
 });
 
-test("t11, c07: resumed worship found neither or uncertain is refused at acceptance with the remedy", () => {
+test("t11: resumed worship found neither or uncertain is refused at acceptance with the remedy", () => {
   const segments = [seg({ start: "1900", end: "1950", endBasis: "closure_stated" }), seg({ start: "1980", startBasis: "reopening_stated" })];
   const passages = listIdentityPassages(segments, [], undefined);
   const neither = finding(passages[0], { relation: "neither", neither_reason: "inactive_site_taken_without_consent" });
-  assert.throws(() => check(passages, [neither]), (error) => error.message === C07_REFUSAL);
+  assert.throws(() => check(passages, [neither]), (error) => error.message === RESUMPTION_REFUSAL);
   const uncertain = finding(passages[0], { relation: "uncertain", evidence_to_settle: "Parish registers for 1950 to 1980." });
   const links = [{ link_type: "possible_continuation", other_place_ref: "n1" }];
-  assert.throws(() => check(passages, [uncertain], { identityDecision: "uncertain", placeLinks: links }), (error) => error.message === C07_REFUSAL);
+  assert.throws(() => check(passages, [uncertain], { identityDecision: "uncertain", placeLinks: links }), (error) => error.message === RESUMPTION_REFUSAL);
   // a rejection or a request for changes records the same finding
   assert.doesNotThrow(() => check(passages, [neither], { accepting: false }));
   // a succession is accepted
   assert.doesNotThrow(() => check(passages, [finding(passages[0], { relation: "succeeds", manner_of_passage: "sale" })]));
 });
 
-test("a19: a new-place basis is refused while worship continues across a passage", () => {
+test("a new-place basis is refused while worship continues across a passage", () => {
   const change = [seg({ link: LINK_P, start: "1900", end: "1950" }), seg({ link: LINK_S, start: "1950" })];
   const changePassages = listIdentityPassages(change, [], undefined);
   for (const basis of ["new_candidate", "end_and_new_foundation"]) {
-    assert.throws(() => check(changePassages, [finding(changePassages[0])], { identityDecision: basis, segments: change }), (error) => error.message === A19_REFUSAL);
+    assert.throws(() => check(changePassages, [finding(changePassages[0])], { identityDecision: basis, segments: change }), (error) => error.message === CONTINUING_WORSHIP_REFUSAL);
   }
   const chain = { contract_version: "function_chain_v1", start: { label: "Methodist", date: { mode: "known", date: "1900" } }, changes: [{ change: "denomination_changed", date: { mode: "known", date: "1950" }, label: "Uniting" }] };
   const open = [seg({ start: "1900" })];
   const chainPassages = listIdentityPassages(open, [], chain);
-  assert.throws(() => check(chainPassages, [finding(chainPassages[0])], { identityDecision: "end_and_new_foundation", segments: open, accepting: false }), (error) => error.message === A19_REFUSAL);
-  // after a real gap, a new foundation is not refused by a19
+  assert.throws(() => check(chainPassages, [finding(chainPassages[0])], { identityDecision: "end_and_new_foundation", segments: open, accepting: false }), (error) => error.message === CONTINUING_WORSHIP_REFUSAL);
+  // after a real gap, a new foundation is not refused by this rule
   const gap = [seg({ start: "1900", end: "1950", endBasis: "closure_stated" }), seg({ start: "1980" })];
   const gapPassages = listIdentityPassages(gap, [], undefined);
   assert.doesNotThrow(() => check(gapPassages, [], { identityDecision: "end_and_new_foundation", segments: gap, accepting: false }));
-  // b24: new place, no predecessor, is a valid answer where there is no passage
+  // new place, no predecessor, is a valid answer where there is no passage
   assert.doesNotThrow(() => check([], [], { identityDecision: "new_candidate" }));
 });

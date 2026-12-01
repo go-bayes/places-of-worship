@@ -388,7 +388,7 @@
     }
 
     // the occupancy_v2 fields of one card, as the server's assertV2Fields;
-    // decisionDefaults reads the street-imagery rule (decision d11)
+    // decisionDefaults reads the street-imagery rule
     function decisionDefaults() {
         return (window.PowDefinitionRules && window.PowDefinitionRules.DECISION_DEFAULTS) || { street_imagery_only: "advisory", unbounded_years_status: "uncertain", boundary_year_attested_in_use: true };
     }

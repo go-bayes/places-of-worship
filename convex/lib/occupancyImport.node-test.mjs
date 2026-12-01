@@ -205,7 +205,7 @@ test("pr-f: the import accepts use_frequency and the desacralised end reason", (
   assert.ok(bad.problems.some((p) => /use_frequency/.test(p)));
 });
 
-// definition 0.1.7 (plan section 4.8): the import keeps emitting occupancy_v1,
+// definition 0.1.7: the import keeps emitting occupancy_v1,
 // which stays valid; the v2 bases and frequencies are not import vocabulary
 test("the import emits occupancy_v1 periods that the v2-aware validator accepts, and refuses v2-only vocabulary", () => {
   const row = {

@@ -223,7 +223,7 @@ function active(claim: DatedClaim): boolean {
   return claim.claim_status === undefined || claim.claim_status === "submitted";
 }
 
-// a11: the legal standing in force in a year, or not_stated when no claim
+// the legal standing in force in a year, or not_stated when no claim
 // covers it (definition line 26: the default is not stated). where two
 // claims cover the year, the one that starts later is in force
 export function legalStandingForYear(claims: readonly DatedClaim[], year: number): string {

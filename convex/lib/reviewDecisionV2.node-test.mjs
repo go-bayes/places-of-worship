@@ -46,7 +46,7 @@ test("t15: a rejection names its kind, and each kind carries what it needs", () 
   assert.doesNotThrow(() => assertRejection({ ...base, decisionStatus: "deferred", rejectionKind: undefined }));
 });
 
-test("b34: the criteria pill names the criterion and the reason, and the caveat says what it does not judge", () => {
+test("the criteria pill names the criterion and the reason, and the caveat says what it does not judge", () => {
   const graduation = criteria(met, { finding: "not_met", reason: "held_once_only" });
   assert.equal(rejectionPillText("criteria_not_met", graduation), "Does not meet the project's criteria (criterion 2: held once only)");
   assert.equal(rejectionPillText("civic_observance", undefined), "Civic observance");

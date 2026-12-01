@@ -37,24 +37,24 @@ export function isProposedRuleEnabled(id: ProposedRuleId, rules: ProposedRules =
 // value. a change that alters a derived status also needs a
 // derivation version bump
 export const DECISION_DEFAULTS = Object.freeze({
-  // d2: a known founding or closure year with established worship is in use
+  // a known founding or closure year with established worship is in use
   // (rule boundary_year_attested), read from ruled line 209
   boundary_year_attested_in_use: true,
-  // d3: years under an unknown start or end derive uncertain, as in v3
+  // years under an unknown start or end derive uncertain, as in v3
   // (the alternative is unknown)
   unbounded_years_status: "uncertain" as "uncertain" | "unknown",
-  // d6: target_year_<y>_probability stays in the wide export for one
+  // target_year_<y>_probability stays in the wide export for one
   // release, documented as deprecated
   keep_probability_column: true,
-  // d9: no nominal radius for building-level points (deferred)
+  // no nominal radius for building-level points (deferred)
   nominal_building_radius_m: null as number | null,
-  // d10: the registry id is the public site_id; existing map refs are kept
+  // the registry id is the public site_id; existing map refs are kept
   // as site_ids and the osm ref moves to map_ref
   grandfather_map_refs_as_site_id: true,
-  // d11: a source showing only street imagery triggers an advisory, not a
+  // a source showing only street imagery triggers an advisory, not a
   // confidence cap
   street_imagery_only: "advisory" as "advisory" | "cap_low",
-  // d14: the date from which review_v1 acceptances and occupancy_v1 new
+  // the date from which review_v1 acceptances and occupancy_v1 new
   // writes are refused; null keeps both accepted
   refuse_v1_writes_from: null as string | null,
 });

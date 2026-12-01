@@ -782,7 +782,7 @@ const HISTORICAL_CLAIM_TIMING_LABELS = {
 // table in js/status-vocabulary.js, which a parity test holds equal to the
 // validators in convex/model.ts; stored values never change
 const VOCAB = window.PowStatusVocabulary;
-// three levels on new writes (E15); a stored "uncertain" still shows as
+// three levels on new writes; a stored "uncertain" still shows as
 // itself on a card that carries it, labelled as no longer offered
 const HISTORICAL_CONFIDENCE_LABELS = {
     high: "High",
@@ -794,7 +794,7 @@ const HISTORICAL_SOURCE_BASIS_LABELS = {
     inscription_or_document_observed: "Inscription or document I observed",
     local_investigator_account: "Local investigator account",
     named_public_source: "Named public source",
-    // definition 0.1.7 (C03): a community's own account of its history
+    // definition 0.1.7: a community's own account of its history
     community_own_account: "The community's own account",
     other: "Other source or informant basis",
 };
@@ -822,7 +822,7 @@ const OCCUPANCY_END_BASIS_OPTIONS = VOCAB.options("END_BASIS", ["unknown"]);
 // stays the same place; a move to a different property names the
 // destination, which may already be a place of worship
 const OCCUPANCY_END_REASON_OPTIONS = VOCAB.options("END_REASON");
-// definition 0.1.7 (E07): how often worship recurred in the period. a stored
+// definition 0.1.7: how often worship recurred in the period. a stored
 // "uncertain" is no longer offered; a card that carries it shows it, so the
 // contributor can choose a frequency or Not stated
 const OCCUPANCY_USE_FREQUENCY_OPTIONS = VOCAB.options("USE_FREQUENCY", ["uncertain"]);
@@ -1218,7 +1218,7 @@ const DATE_PRECISION_OPTIONS = [
 // incidence vs ascertainment: the annual census counts genuine change and
 // rewrites history for map corrections, so every claim is classed; the
 // uncertain default means the select is always answered
-// definition 0.1.7 (X05): a change in the world (worship began, worship
+// definition 0.1.7: a change in the world (worship began, worship
 // stopped, or another use began) or a correction to the map record; the
 // stored values are unchanged
 const CHANGE_CLASS_OPTIONS = VOCAB.options("CHANGE_CLASS");
@@ -1706,7 +1706,7 @@ function definitionCardProblem(segments) {
     return "";
 }
 
-// the advisory under the source kind (decision D11):
+// the advisory under the source kind:
 // imagery shows the building, not worship; an OpenStreetMap record alone
 // supports Low confidence only (definition line 213)
 function sourceKindNote(kind) {
@@ -3964,7 +3964,7 @@ class NzVerificationMap {
     mapDataLegendHtml(source) {
         // the row labels are the definition's yearly statuses; unknown (no
         // source covers the year) is hatched, never the hollow not-assessed
-        // mark (decision D8)
+        // mark
         const fillClasses = {
             present: "legend-fill-present",
             absent: "legend-fill-absent",
@@ -9745,7 +9745,7 @@ class NzVerificationMap {
     }
 
     // how sure the contributor is of a set of periods, and on what kind of
-    // source (definition 0.1.7, E15 and X06): three confidence levels with
+    // source (definition 0.1.7): three confidence levels with
     // their criteria beside the select, a second source for High, and the
     // OpenStreetMap and imagery limits. shared is the first card, which
     // carries the source kind and second source for the set
@@ -10730,7 +10730,7 @@ class NzVerificationMap {
         if (!state.sameSource) {
             return { provenance: { ...state.provenance, uncertaintyNote: `${state.provenance.uncertaintyNote}${gapNote}`.trim() }, problem: "" };
         }
-        // definition 0.1.7 (E15): the periods' confidence is the
+        // definition 0.1.7: the periods' confidence is the
         // contributor's own choice for them, never inherited from the
         // evidence record's numeric assessment. the parent mapping still
         // supplies the source; the chosen level goes through it unchanged

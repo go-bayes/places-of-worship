@@ -40,7 +40,7 @@ export const REJECTION_KIND_TEXT: Readonly<Record<RejectionKind, string>> = Obje
   system_test: "System test",
 });
 
-// b34: shown with every criteria rejection, in the review pane, the ra
+// shown with every criteria rejection, in the review pane, the ra
 // view and the export
 export const CRITERIA_REJECTION_CAVEAT = "This records that the evidence does not meet the project's criteria. It does not judge whether the site is sacred, or a place of worship to its community.";
 

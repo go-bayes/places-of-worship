@@ -198,7 +198,7 @@ assert.match(linkedDetail, /<br>Identity: successor at a new site/);
 assert.match(linkedDetail, /<br>Linked place: nz-a, &lt;b&gt;x&lt;\/b&gt;/);
 assert.equal(portal.identityLabel("relocation"), "relocation (before definition 0.1.6)");
 
-// b34: a criteria rejection shows its pill and caveat; a proposed ruling cited carries the badge
+// a criteria rejection shows its pill and caveat; a proposed ruling cited carries the badge
 portal.state.selected = {
     task: { task_id: "t-rej", name: "Hall", status: "reviewed", task_type: "verify", priority: "high" },
     latestReview: { decision_status: "rejected", rejection_kind: "criteria_not_met", criteria_assessment: { c1: { finding: "met" }, c2: { finding: "not_met", reason: "held_once_only" }, c3: { finding: "met" } }, rulings_cited: ["R-2026-12-02-02", "R-2026-12-02-10"], decision_note: "A graduation hall." },
@@ -513,7 +513,7 @@ unmatchedDone.then(async () => {
     await submit();
     assert.equal(sent.length, 0);
     assert.match(status.textContent, /Record an identity finding for each passage before accepting: "Worship resumed, 2004"/);
-    // c07: resumed worship found neither is refused with the remedy
+    // resumed worship found neither is refused with the remedy
     portal.state.findings["resumption|2004|v1"] = [{ relation: "neither", neither_reason: "inactive_site_taken_without_consent", rejected_reading: "The returning parish continues it.", account_source: "Parish history" }];
     await submit();
     assert.equal(sent.length, 0);

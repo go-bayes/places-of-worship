@@ -96,7 +96,7 @@ for (const file of ["status-vocabulary.js", "occupancy-contract.js", "function-c
 const app = Object.create(window.NzVerificationMap.prototype);
 
 // 5b. unknown is hatched in its own pair, never the not-in-use grey or the
-//     hollow not-assessed mark (decision D8)
+//     hollow not-assessed mark
 {
     const icon = app.createIcon("medium", "unknown", "validated_present");
     assert.match(icon.html, /class="verification-marker vm-validated-present vm-status-unknown"/);
