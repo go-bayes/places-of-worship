@@ -82,7 +82,7 @@ const CLOSED_2015 = { end_mode: "known", end_date: "2015", end_basis: "closure_s
 
 // a submitted draft, its first recorded version, and the years derived from
 // one period that runs from 1888 to the present
-async function scene(observed) {
+async function scene(observed, { versioned = true } = {}) {
   const w = world();
   for (const [auth_subject, roles] of [["ra", ["ra"]], ["reviewer", ["reviewer"]]]) {
     await w.db.insert("users", { auth_subject, roles, status: "active", display_name: auth_subject });
@@ -96,7 +96,7 @@ async function scene(observed) {
   await w.db.insert("site_occupancies", period("o:0", { created_by: ra._id, ...STILL_ACTIVE }));
   const draft = w.tables.evidence_drafts[0];
   const task = w.tables.tasks[0];
-  await recordEvidenceVersion(w.ctx, { draftRowId: draft._id, actor: ra, kind: "submitted", now: Date.now() });
+  if (versioned) await recordEvidenceVersion(w.ctx, { draftRowId: draft._id, actor: ra, kind: "submitted", now: Date.now() });
   await rederive(w.ctx, task, draft, ra._id, "ra", Date.now());
   const decide = (targetYear, action, extra = {}) => decideDerivedYear._handler(w.as(reviewer), { taskId: "task_1", parentEvidenceDraftId: "draft_1", targetYear, action, ...extra });
   const byYear = (year) => w.tables.derived_target_year_states.find((row) => row.target_year === year && row.review_state !== "superseded");
@@ -163,4 +163,88 @@ test("a period change that resets an overridden year restores the observation an
   assert.deepEqual(w.yearOf("2018"), ["present", "source_observation", undefined, undefined]);
   assert.equal(w.byYear(2018).conflicts_observation, true);
   await assert.rejects(w.decide(2018, "confirm"), /conflicts with an observed status/);
+});
+
+// a draft submitted before evidence versioning carries no recorded version,
+// so its observed years must be kept before a reviewer first writes over
+// them: the first reviewer write records the row as it stood, and a later
+// rejection finds the contributor's reading there
+const kinds = (w) => (w.tables.evidence_versions ?? []).map((row) => row.version_kind);
+const evidenceOf = (row) => JSON.parse(row.envelope_json).payload;
+
+test("rejecting an override on an unversioned submitted draft restores the contributor's observation", async () => {
+  const w = await scene(OBSERVED_2018, { versioned: false });
+  assert.equal(w.draft.evidence_version_hash, undefined);
+  await w.decide(2018, "override", { note: OVERRIDE_NOTE, override: { status: "uncertain" } });
+  assert.deepEqual(w.yearOf("2018"), ["uncertain", "reviewer_override", undefined, undefined]);
+  // the row as submitted is recorded before the override, and names itself a
+  // copy of a pre-contract submission with the contributor as its source
+  assert.deepEqual(kinds(w), ["migration_copy", "reviewer_derivation_decision"]);
+  const base = evidenceOf(w.tables.evidence_versions[0]);
+  assert.deepEqual([base.evidence.target_year_statuses["2018"], base.evidence.target_year_basis["2018"]], ["present", "source_observation"]);
+  assert.equal(base.migration.source_created_by, `actor:${w.ra._id}`);
+  assert.equal(w.tables.evidence_versions[1].parent_object_hash, w.tables.evidence_versions[0].object_hash);
+  await w.decide(2018, "reject", { note: REJECT_NOTE });
+  assert.deepEqual(w.yearOf("2018"), ["present", "source_observation", undefined, undefined]);
+  assert.deepEqual(kinds(w), ["migration_copy", "reviewer_derivation_decision", "reviewer_derivation_decision"]);
+});
+
+test("an unversioned draft confirmed in a batch, then overridden and rejected, keeps its observation", async () => {
+  const w = await scene({ target_year_statuses: { 2013: "present", 2018: "present" }, target_year_basis: { 2013: "source_observation", 2018: "source_observation" } }, { versioned: false });
+  const { confirmAllDerived } = await import("./occupancies.ts");
+  const result = await confirmAllDerived._handler(w.as(w.reviewer), { taskId: "task_1", parentEvidenceDraftId: "draft_1" });
+  assert.deepEqual(result.confirmed, [2013, 2018, 2023]);
+  // one base version for the whole batch, then the batch's own version
+  assert.deepEqual(kinds(w), ["migration_copy", "reviewer_derivation_decision"]);
+  await w.decide(2018, "override", { note: OVERRIDE_NOTE, override: { status: "absent" } });
+  await w.decide(2018, "reject", { note: REJECT_NOTE });
+  assert.deepEqual(w.yearOf("2018"), ["present", "source_observation", undefined, undefined]);
+  assert.deepEqual(w.yearOf("2013").slice(0, 2), ["present", "reviewer_confirmed_derivation"]);
+  assert.equal(kinds(w).filter((kind) => kind === "migration_copy").length, 1);
+});
+
+test("a period change that resets an overridden year on an unversioned draft restores the observation", async () => {
+  const w = await scene(OBSERVED_2018, { versioned: false });
+  await w.decide(2018, "override", { note: OVERRIDE_NOTE, override: { status: "uncertain" } });
+  w.tables.site_occupancies[0].claim_status = "superseded";
+  await w.db.insert("site_occupancies", period("o:1", { created_by: w.ra._id, ...CLOSED_2015 }));
+  await rederive(w.ctx, w.task, w.draft, w.ra._id, "ra", Date.now());
+  assert.deepEqual(w.yearOf("2018"), ["present", "source_observation", undefined, undefined]);
+  assert.equal(w.byYear(2018).conflicts_observation, true);
+});
+
+test("a rejection with no earlier reviewer write records no version on an unversioned draft", async () => {
+  const w = await scene(OBSERVED_2018, { versioned: false });
+  await w.decide(2018, "reject", { note: REJECT_NOTE });
+  assert.deepEqual(w.yearOf("2018"), ["present", "source_observation", undefined, undefined]);
+  assert.deepEqual(kinds(w), []);
+});
+
+test("a versioned draft takes no extra base version before a reviewer write", async () => {
+  const w = await scene(OBSERVED_2018);
+  await w.decide(2018, "override", { note: OVERRIDE_NOTE, override: { status: "uncertain" } });
+  await w.decide(2018, "reject", { note: REJECT_NOTE });
+  assert.deepEqual(kinds(w), ["submitted", "reviewer_derivation_decision", "reviewer_derivation_decision"]);
+  assert.deepEqual(w.yearOf("2018"), ["present", "source_observation", undefined, undefined]);
+});
+
+test("a batch that reaches an unversioned draft's observed year only after writing unobserved ones still keeps the observation", async () => {
+  const w = await scene({ target_year_statuses: { 2023: "present" }, target_year_basis: { 2023: "source_observation" } }, { versioned: false });
+  const { confirmAllDerived } = await import("./occupancies.ts");
+  await confirmAllDerived._handler(w.as(w.reviewer), { taskId: "task_1", parentEvidenceDraftId: "draft_1" });
+  assert.deepEqual(kinds(w), ["migration_copy", "reviewer_derivation_decision"]);
+  for (const year of [2013, 2023]) {
+    await w.decide(year, "override", { note: OVERRIDE_NOTE, override: { status: "uncertain" } });
+    await w.decide(year, "reject", { note: REJECT_NOTE });
+  }
+  assert.deepEqual(w.yearOf("2023"), ["present", "source_observation", undefined, undefined]);
+  assert.deepEqual(w.yearOf("2013"), [undefined, undefined, undefined, undefined]);
+});
+
+test("an unversioned draft with no observed year takes no base version before a reviewer write", async () => {
+  const w = await scene({}, { versioned: false });
+  await w.decide(2018, "override", { note: OVERRIDE_NOTE, override: { status: "uncertain" } });
+  assert.deepEqual(kinds(w), ["reviewer_derivation_decision"]);
+  await w.decide(2018, "reject", { note: REJECT_NOTE });
+  assert.deepEqual(w.yearOf("2018"), [undefined, undefined, undefined, undefined]);
 });

@@ -1477,6 +1477,37 @@ export const submitOccupancies = mutation({
 
 type DecisionAction = "confirm" | "override" | "reject";
 
+// a draft submitted before evidence versioning has no recorded version, so
+// its observed census years live only on the row, and a reviewer's write
+// over an observed year would leave nothing to restore on a rejection or a
+// reset. before the first such write the row is recorded as it stands, as a
+// migration copy of a pre-contract submission (the contributor stays the
+// source, and the copy never claims a hash existed at submission). a row
+// that already names a version, or a year the contributor did not observe,
+// needs no copy: the reviewer's own version, recorded at the end of the
+// decision, keeps every year it did not write
+const BEFORE_REVIEWER_WRITE_RUN = "before-first-reviewer-write";
+async function versionBeforeFirstReviewerWrite(
+  ctx: MutationCtx,
+  user: Doc<"users">,
+  parentId: Id<"evidence_drafts">,
+  year: number,
+  now: number,
+): Promise<void> {
+  const latest = await ctx.db.get(parentId);
+  if (latest === null || latest.evidence_version_hash !== undefined) return;
+  if (contributorObservedStatuses(latest)[String(year)] === undefined) return;
+  await recordEvidenceVersion(ctx, {
+    draftRowId: parentId,
+    actor: user,
+    kind: "migration_copy",
+    now,
+    migration: { runId: BEFORE_REVIEWER_WRITE_RUN },
+    idempotencyKey: `migration:${BEFORE_REVIEWER_WRITE_RUN}:${latest.evidence_draft_id}`,
+    reason: "Pre-contract submission recorded before a reviewer's first write over its census years.",
+  });
+}
+
 // the shared body of a per-year decision; returns the status written
 export async function applyYearDecision(
   ctx: MutationCtx,
@@ -1490,6 +1521,7 @@ export async function applyYearDecision(
   now: number,
 ): Promise<string | null> {
   const year = presence.target_year;
+  if (action !== "reject") await versionBeforeFirstReviewerWrite(ctx, user, parent._id, year, now);
   // a confirmation or override settles any pending v4 result and records
   // the definition it was made under
   const settled = { pending_rederivation: undefined, confirmed_definition_stamp: currentDefinitionStamp() };
