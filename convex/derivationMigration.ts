@@ -9,7 +9,6 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { isWideEvidenceExportEligible } from "./lib/exportEligibility";
 import { segmentBounds, type OccupancySegment } from "./lib/occupancies";
 import { meteredCtx, newMeter } from "./lib/readMeter";
 import {
@@ -97,6 +96,13 @@ export function derivationFindings(
   return out;
 }
 
+// the pre-0.1.7 export rule, kept here only as the report's "before": an
+// accepted draft formed a wide row when it assessed at least one year
+function legacyWideRowEligible(draft: Doc<"evidence_drafts">): boolean {
+  const statuses = draft.target_year_statuses as Record<string, unknown> | undefined;
+  return Object.values(statuses ?? {}).some((status) => status !== "not_assessed");
+}
+
 // the task section: wide-row count changes under x01 and x11, and
 // registry collisions (two accepted tasks with one map ref)
 async function taskFindings(ctx: QueryCtx, task: Doc<"tasks">): Promise<ReportRow[]> {
@@ -108,7 +114,7 @@ async function taskFindings(ctx: QueryCtx, task: Doc<"tasks">): Promise<ReportRo
     .take(51);
   // before: every accepted draft with a status wrote a row (x01) and a draft
   // with none wrote nothing (x11); after: the authority draft writes one row
-  const before = accepted.filter((draft) => isWideEvidenceExportEligible(draft)).length;
+  const before = accepted.filter((draft) => legacyWideRowEligible(draft)).length;
   const after = accepted.length > 0 ? 1 : 0;
   if (before !== after) {
     out.push({ ...blankRow("wide_row_count_changes", task.task_id), old_status: String(before), new_status: String(after), detail: `${accepted.length} accepted draft${accepted.length === 1 ? "" : "s"}; estimate from draft statuses, the export recheck decides` });
