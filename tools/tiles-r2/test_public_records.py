@@ -91,6 +91,14 @@ class BuildWritesPlaceholdersTest(unittest.TestCase):
                          ["tippecanoe", "-o", "<work>/out/a b.pmtiles", "<local>/in put.ndjson",
                           "--temporary-directory", "<work>", "-l", "places"])
 
+    def test_relative_work_root_is_redacted(self):
+        args = ["tippecanoe", "-o", "../builds/work/out/a.pmtiles", "--temporary-directory", "../builds/work/tmp"]
+        self.assertEqual(tiles._public_args(args, [(Path("../builds/work"), "<work>")]),
+                         ["tippecanoe", "-o", "<work>/out/a.pmtiles", "--temporary-directory", "<work>/tmp"])
+        text = "tile-join -o ../builds/work/out/a.pmtiles ../builds/work/z0.pmtiles"
+        self.assertEqual(tiles._public_paths(text, [(Path("../builds/work"), "<work>")]),
+                         "tile-join -o <work>/out/a.pmtiles <work>/z0.pmtiles")
+
     def test_tiles_v2_manifest_carries_no_host_or_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp) / "work"

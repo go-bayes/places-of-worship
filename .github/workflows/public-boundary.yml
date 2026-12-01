@@ -1,10 +1,11 @@
 # public information boundary check.
 #
 # runs on pull_request_target so that it can read the PUBLIC_BOUNDARY_PATTERNS secret, and for
-# that reason it never executes code from the pull request: the scanner comes from the base
-# branch (trusted/), and the pull request's tree is checked out beside it as data (subject/).
-# findings name file and line only, so the public log does not repeat what was found. the job
-# fails while the secret is unset.
+# that reason it never executes or checks out code from the pull request: the scanner comes from
+# the base branch (trusted/), and the commits to scan are fetched quietly into an empty
+# repository (subject/) and read as git objects, without a checkout, so neither branch names
+# nor commit subjects reach the log. findings name file and line only. the job fails while the
+# secret is unset.
 name: public boundary
 
 on:
@@ -24,25 +25,26 @@ jobs:
         with:
           path: trusted
           persist-credentials: false
-      - name: check out the tree to scan, as data
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          path: subject
-          fetch-depth: 0
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: fetch the commits to scan, as data
+        env:
+          REPO_URL: https://github.com/${{ github.repository }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git init --quiet subject
+          git -C subject fetch --quiet --no-tags "$REPO_URL" "$TARGET_SHA" $BASE_SHA
       - name: public information boundary
         working-directory: subject
         env:
           PUBLIC_BOUNDARY_PATTERNS: ${{ secrets.PUBLIC_BOUNDARY_PATTERNS }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ -n "$HEAD_SHA" ]; then
-            node ../trusted/scripts/check_public_boundary.mjs --require-private --commits "$BASE_SHA..$HEAD_SHA" --branch-from-event
+          if [ -n "$BASE_SHA" ]; then
+            node ../trusted/scripts/check_public_boundary.mjs --require-private --rev "$TARGET_SHA" --commits "$BASE_SHA..$TARGET_SHA" --branch-from-event
           else
-            node ../trusted/scripts/check_public_boundary.mjs --require-private
+            node ../trusted/scripts/check_public_boundary.mjs --require-private --rev "$TARGET_SHA"
           fi

@@ -19,12 +19,13 @@
 //   node scripts/check_public_boundary.mjs [--show] [--require-private] [--commits <range>] [--branch <name>]
 // --require-private fails when PUBLIC_BOUNDARY_PATTERNS is empty (CI passes it).
 // --branch-from-event reads the pull request's branch name from GITHUB_EVENT_PATH.
+// --rev <commit> scans that commit's blobs directly instead of the working tree (CI).
 // the script scans the repository of the current working directory, so CI can run a
 // trusted copy of it against a pull request's tree as data.
 //   node scripts/check_public_boundary.mjs --patterns-file <file>   (local use, outside the repository)
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync, readlinkSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // placeholder account names used in documentation and test fixtures
@@ -125,13 +126,45 @@ export function scanRepository(root, rules) {
     for (const f of pathFindings) findings.push({ ...f, where: `path of ${label}`, match: path });
     let buf;
     try {
-      buf = readFileSync(`${root}/${path}`);
+      const full = `${root}/${path}`;
+      // a symlink is scanned as its target text and never followed
+      buf = lstatSync(full).isSymbolicLink() ? Buffer.from(readlinkSync(full)) : readFileSync(full);
     } catch {
       continue; // a tracked file deleted in the working tree, or a submodule
     }
     if (buf.subarray(0, 8000).includes(0)) continue; // binary
     for (const f of scanText(buf.toString("utf8"), rules, path)) findings.push({ ...f, where: `${label}:${f.line}` });
   }
+  return findings;
+}
+
+// scan the blobs of a commit directly, without a checkout: symlinks are scanned as their target
+// text, and nothing in the tree is followed or executed
+export function scanRevision(root, rev, rules) {
+  const findings = [];
+  const entries = execFileSync("git", ["ls-tree", "-r", "-z", "--full-tree", rev], { cwd: root, maxBuffer: 1 << 30 })
+    .toString("utf8").split("\0").filter(Boolean)
+    .map((line) => {
+      const tab = line.indexOf("\t");
+      const [mode, type, oid] = line.slice(0, tab).split(" ");
+      return { mode, type, oid, path: line.slice(tab + 1) };
+    })
+    .filter((e) => e.type === "blob");
+  const batch = execFileSync("git", ["cat-file", "--batch"], {
+    cwd: root, input: entries.map((e) => e.oid).join("\n") + "\n", maxBuffer: 2 ** 31 - 1,
+  });
+  let offset = 0;
+  entries.forEach((entry, index) => {
+    const nl = batch.indexOf(10, offset);
+    const size = Number(batch.subarray(offset, nl).toString("utf8").split(" ")[2]);
+    const buf = batch.subarray(nl + 1, nl + 1 + size);
+    offset = nl + 1 + size + 1;
+    const pathFindings = scanText(entry.path, rules, entry.path);
+    const label = pathFindings.length ? `tracked file #${index + 1} (git ls-tree order)` : entry.path;
+    for (const f of pathFindings) findings.push({ ...f, where: `path of ${label}`, match: entry.path });
+    if (buf.subarray(0, 8000).includes(0)) return; // binary
+    for (const f of scanText(buf.toString("utf8"), rules, entry.path)) findings.push({ ...f, where: `${label}:${f.line}` });
+  });
   return findings;
 }
 
@@ -155,7 +188,7 @@ export function scanBranch(name, rules) {
 }
 
 function main(argv) {
-  const args = { show: false, commits: null, branch: null, patternsFile: null, requirePrivate: false, branchFromEvent: false };
+  const args = { show: false, commits: null, branch: null, patternsFile: null, requirePrivate: false, branchFromEvent: false, rev: null };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--show") args.show = true;
@@ -164,6 +197,7 @@ function main(argv) {
     else if (a === "--patterns-file") args.patternsFile = argv[++i];
     else if (a === "--require-private") args.requirePrivate = true;
     else if (a === "--branch-from-event") args.branchFromEvent = true;
+    else if (a === "--rev") args.rev = argv[++i];
     else {
       console.error(`unknown argument: ${a}`);
       return 2;
@@ -188,7 +222,7 @@ function main(argv) {
     console.log("::warning::PUBLIC_BOUNDARY_PATTERNS is not set; only the built-in patterns are checked");
   }
   const rules = [...BUILT_IN, ...privateRules];
-  const findings = scanRepository(root, rules);
+  const findings = args.rev ? scanRevision(root, args.rev, rules) : scanRepository(root, rules);
   if (args.commits) findings.push(...scanCommits(root, args.commits, rules));
   if (args.branchFromEvent && process.env.GITHUB_EVENT_PATH) {
     // read inside the script, so the branch name never passes through a logged step environment

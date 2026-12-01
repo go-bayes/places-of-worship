@@ -1165,19 +1165,35 @@ _LOCAL_PATH = re.compile(r"(?:(?<![\w.\-/>])/(?:Users|home|private|var|tmp|Volum
                          r"[^\s\"'<>;,()]*")
 
 
+def _root_forms(roots):
+    """Each root's absolute forms and, when it has more than one component, the relative form it was
+    given in, longest first, so the most specific root wins."""
+    forms = set()
+    for root, placeholder in roots:
+        if not root:
+            continue
+        given = str(Path(str(root)).expanduser())
+        absolute = os.path.abspath(given)
+        for form in (given, absolute, str(Path(absolute).resolve())):
+            form = form.rstrip("/")
+            # a bare relative name such as "work" would also match ordinary words, so it is left to the
+            # absolute forms
+            if form and (form.startswith("/") or "/" in form) and form not in (".", ".."):
+                forms.add((form, placeholder))
+    return sorted(forms, key=lambda f: -len(f[0]))
+
+
 def _public_args(args, roots=()):
     """A command's arguments with local paths redacted one argument at a time, before they are joined
-    into text, so a path containing spaces is replaced whole."""
-    forms = sorted({(form.rstrip("/"), placeholder)
-                    for root, placeholder in roots if root
-                    for form in (str(Path(str(root)).expanduser()), str(Path(str(root)).expanduser().resolve()))
-                    if form.startswith("/") and form.rstrip("/")},
-                   key=lambda f: -len(f[0]))
+    into text, so a path containing spaces is replaced whole. Relative arguments are compared in their
+    absolute form, so a relative --work is redacted too."""
+    absolute_roots = [(f, p) for f, p in _root_forms(roots) if f.startswith("/")]
     out = []
     for arg in map(str, args):
-        for form, placeholder in forms:
-            if arg == form or arg.startswith(form + "/"):
-                arg = placeholder + arg[len(form):]
+        candidate = os.path.abspath(os.path.expanduser(arg)) if ("/" in arg or arg.startswith("~")) else None
+        for form, placeholder in absolute_roots:
+            if candidate and (candidate == form or candidate.startswith(form + "/")):
+                arg = placeholder + candidate[len(form):]
                 break
         else:
             if _LOCAL_PATH.match(arg):
@@ -1189,16 +1205,10 @@ def _public_args(args, roots=()):
 def _public_paths(value, roots=()):
     """Return value (a string, or lists and dicts of them) with each local root replaced by its placeholder
     and any other absolute local path reduced to <local>/<file name>, so public records never carry a
-    machine's directory layout."""
-    # only absolute forms of a root, matched as whole path components: a relative root such as "."
-    # (the parent of a bare file name) must never rewrite ordinary text
-    forms = sorted({(form.rstrip("/"), placeholder)
-                    for root, placeholder in roots if root
-                    for form in (str(Path(str(root)).expanduser()), str(Path(str(root)).expanduser().resolve()))
-                    if form.startswith("/") and form.rstrip("/")},
-                   key=lambda f: -len(f[0]))
-    patterns = [(re.compile(r"(?<![\w.-])" + re.escape(form) + r"(?=/|$|[\"'<>;,()\]])"), placeholder)
-                for form, placeholder in forms]
+    machine's directory layout. Roots match as whole path components only; a path with spaces in recorded
+    text cannot be delimited reliably, so commands are redacted with _public_args before they are joined."""
+    patterns = [(re.compile(r"(?<![\w.-])" + re.escape(form) + r"(?=/|$|[\s\"'<>;,()\]])"), placeholder)
+                for form, placeholder in _root_forms(roots)]
 
     def clean(s):
         for pattern, placeholder in patterns:
