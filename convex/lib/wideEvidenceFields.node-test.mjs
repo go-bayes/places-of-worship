@@ -58,6 +58,16 @@ test("a row built from the shared list passes", () => {
   assert.doesNotThrow(() => assertWideEvidenceRowFields(undefined, [2013, 2018, 2023]));
 });
 
+test("for one release, a row saved under the column list from before definition 0.1.7 is accepted", async () => {
+  const { wideEvidenceFieldsBefore017 } = await import("./wideEvidenceFields.ts");
+  const before = wideEvidenceFieldsBefore017([2013, 2018, 2023]);
+  assert.equal(before.length, nzFields.length - 3 - 3 * 5);
+  assert.ok(!before.includes("site_id") && !before.includes("target_year_2018_gap_years"));
+  assert.doesNotThrow(() => assertWideEvidenceRowFields({ fields: before, row: { evidence_row_id: "x" } }, [2013, 2018, 2023]));
+  // a list matching neither is still refused
+  assert.throws(() => assertWideEvidenceRowFields({ fields: before.slice(1), row: {} }, [2013, 2018, 2023]), /Reload the portal/);
+});
+
 test("a stale portal list is refused with a reload message", () => {
   const stale = nzFields.filter((field) => field !== "candidate_match_notes");
   assert.throws(

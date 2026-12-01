@@ -89,6 +89,27 @@ export function wideEvidenceFields(targetYears: readonly number[]): string[] {
   ];
 }
 
+// the columns definition 0.1.7 added; the exporter fills them, so a row
+// saved by a portal build from before they existed loses nothing
+export const WIDE_EVIDENCE_FIELDS_ADDED_0_1_7: readonly string[] = Object.freeze([
+  "site_id", "map_ref", "definition_sha256",
+]);
+export const TARGET_YEAR_SUFFIXES_ADDED_0_1_7: readonly string[] = Object.freeze([
+  "gap_years", "derivation_version", "confidence_level", "legal_standing", "communities_in_use",
+]);
+
+// the column list a portal build from before definition 0.1.7 sends. the
+// backend is deployed before the portal, and the portal's js sits behind a
+// multi-hour cache, so for one release a row saved under this list is
+// accepted too; the exporter places every row by column name
+export function wideEvidenceFieldsBefore017(targetYears: readonly number[]): string[] {
+  const added = new Set([
+    ...WIDE_EVIDENCE_FIELDS_ADDED_0_1_7,
+    ...targetYears.flatMap((year) => TARGET_YEAR_SUFFIXES_ADDED_0_1_7.map((suffix) => `target_year_${year}_${suffix}`)),
+  ]);
+  return wideEvidenceFields(targetYears).filter((field) => !added.has(field));
+}
+
 export type GeneratedWideRow = {
   fields: string[];
   row: Record<string, unknown>;
@@ -119,8 +140,9 @@ export function assertWideEvidenceRowFields(value: unknown, targetYears: readonl
   const generated = readGeneratedWideRow(value);
   if (generated === undefined) return;
   const expected = wideEvidenceFields(targetYears);
-  const same = generated.fields.length === expected.length
-    && generated.fields.every((field, index) => field === expected[index]);
+  const sameAs = (list: readonly string[]) => generated.fields.length === list.length
+    && generated.fields.every((field, index) => field === list[index]);
+  const same = sameAs(expected) || sameAs(wideEvidenceFieldsBefore017(targetYears));
   if (!same) {
     const missing = expected.filter((field) => !generated.fields.includes(field));
     const extra = generated.fields.filter((field) => !expected.includes(field));
