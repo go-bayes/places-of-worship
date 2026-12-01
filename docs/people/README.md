@@ -15,9 +15,8 @@ facts set the policy:
   phone numbers), credentials and API keys, RA assignment tracking that
   names individuals' progress, unredacted operations notes, and
   anything a collaborator sent that they did not agree to publish.
-  Private material lives in `.private/` (git-ignored), synced by the
-  private-sync mechanism (`.private-sync.env`, whose bucket name stays
-  out of git), and in the project's private records.
+  Private material lives outside git: in the git-ignored `.private/`
+  folder and in the project's private records.
   Named credit in manifests and the changelog is public by design and
   is granted per JB's attribution rule — credit yes, contact details no.
 - **Private infrastructure and process (never in git, commit messages,

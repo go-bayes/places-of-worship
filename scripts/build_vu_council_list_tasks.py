@@ -2,8 +2,8 @@
 """Seed Vanuatu verification tasks from the Vanuatu Christian Council's list of Port Vila churches.
 
 Input: the council's list as Guy Lavender Forsyth transcribed it ("Churches in Port Vila and
-Their Locations.docx", email of 2026-09-04; filed off-Git in the project's private research tier
-as data/raw/vu_council_list_2026/vcc_churches_in_port_vila_2026.docx). Pass the file's path as the
+Their Locations.docx", email of 2026-09-04; filed off-Git in the project's private records as
+vcc_churches_in_port_vila_2026.docx). Pass the file's path as the
 first argument, or set POW_PRIVATE_DATA_DIR to the private data directory. The list names 61
 churches said to be operating in Port Vila in September 2026, each with a rough location
 phrase. Names and location phrases are kept verbatim, typos included, per Guy's note.

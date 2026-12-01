@@ -20,9 +20,9 @@ Python environment:
 
 Current NZ cleanup utilities:
 
-- `pipeline/build_ta_aggregated_from_cen23_tbt.R` (private research tier): validate the archived official Stats NZ CEN23_TBT_008 extract for 2013, 2018, and 2023, align it to the 67 shipped TA codes, and write `apps/regions/nz/data/ta_aggregated_data.json`. The former Figure.NZ fetcher now lives at `pipeline/fetch_ta_religion_data.R` (private research tier) and its CSV is a superseded fallback.
-- `pipeline/build_nz_area_summary.R` (private research tier): build the territorial-authority `area_summary` product from current NZ places, TA boundaries, and official 2013/2018/2023 religion data.
-- `pipeline/clean_nz_places.py` (private research tier): remove obvious non-worship records from the committed NZ places datasets (moved to the private tier 2026-08-14, with `build_nz_review_queue.py`, `build_osm_dated_places_products.R`, `optimize_places_data.py`, and `update_counts.R`).
+- `build_ta_aggregated_from_cen23_tbt.R` (in the project's private records): validate the archived official Stats NZ CEN23_TBT_008 extract for 2013, 2018, and 2023, align it to the 67 shipped TA codes, and write `apps/regions/nz/data/ta_aggregated_data.json`. The former Figure.NZ fetcher now lives at `fetch_ta_religion_data.R` (in the project's private records) and its CSV is a superseded fallback.
+- `build_nz_area_summary.R` (in the project's private records): build the territorial-authority `area_summary` product from current NZ places, TA boundaries, and official 2013/2018/2023 religion data.
+- `clean_nz_places.py` (in the project's private records): remove obvious non-worship records from the committed NZ places datasets (moved to the private tier 2026-08-14, with `build_nz_review_queue.py`, `build_osm_dated_places_products.R`, `optimize_places_data.py`, and `update_counts.R`).
 - `scripts/build_ra_working_sheet.py`: build the project-owned RA Google Sheets import workbook from `docs/templates/ra-historical-site-evidence/`; the generated `.xlsx` goes under gitignored `exports/` and should be imported into Google Drive as a native Sheet. The workbook includes frozen headers, filters, and dropdown validation for the main controlled fields.
 
 Current global pipeline scaffolding:

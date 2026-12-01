@@ -78,8 +78,18 @@ class BuildWritesPlaceholdersTest(unittest.TestCase):
                          {**record, "cmd": "tippecanoe -o out/a.pmtiles places.mbtiles"})
 
     def test_public_paths_matches_whole_components(self):
-        out = tiles._public_paths(["/srv/build/work/x.json", "/srv/build/work2/y.json"], [("/srv/build/work", "<work>")])
-        self.assertEqual(out, ["<work>/x.json", "<local>/y.json"])
+        roots = [("/srv/build/work", "<work>")]
+        out = tiles._public_paths(["/srv/build/work/x.json", "/srv/build/work2/y.json", "/srv/build/work+old/z.json",
+                                   "/srv/build/work.old/q.json"], roots)
+        self.assertEqual(out, ["<work>/x.json", "<local>/y.json", "<local>/z.json", "<local>/q.json"])
+
+    def test_public_args_redacts_each_argument_whole(self):
+        roots = [("/srv/build/work", "<work>")]
+        args = ["tippecanoe", "-o", "/srv/build/work/out/a b.pmtiles", "/srv/build/work two/in put.ndjson",
+                "--temporary-directory", "/srv/build/work", "-l", "places"]
+        self.assertEqual(tiles._public_args(args, roots),
+                         ["tippecanoe", "-o", "<work>/out/a b.pmtiles", "<local>/in put.ndjson",
+                          "--temporary-directory", "<work>", "-l", "places"])
 
     def test_tiles_v2_manifest_carries_no_host_or_path(self):
         with tempfile.TemporaryDirectory() as tmp:

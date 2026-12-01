@@ -543,7 +543,7 @@ def cmd_build(a):
     def tip(name, extra, src):
         o = parts / name
         c = ["tippecanoe", *extra, "--force", "--temporary-directory", str(tmp), "-o", str(o), src]
-        ov_cmds.append(" ".join(c))
+        ov_cmds.append(" ".join(_public_args(c, [(work, "<work>")])))
         print("build overview part:", " ".join(c), flush=True)
         rc, secs = _run(c, logs / f"overview-{name}.log")
         print(f"overview part {name} rc={rc} {secs}s", flush=True)
@@ -576,7 +576,7 @@ def cmd_build(a):
     z1, uniform_trace = uniform_part(1, 0.0075)
     uniform_trace = {"z0": z0_trace, "z1": uniform_trace}
     cmd = ["tile-join", "-pk", "-f", "-o", str(ov), str(z0), str(z1), str(z25)]
-    ov_cmds.append(" ".join(cmd))
+    ov_cmds.append(" ".join(_public_args(cmd, [(work, "<work>")])))
     print("join overview:", " ".join(cmd), flush=True)
     rc, secs = _run(cmd, logs / "overview-join.log")
     print(f"overview join rc={rc} {secs}s", flush=True)
@@ -594,7 +594,7 @@ def cmd_build(a):
         c = ["tippecanoe", *RA_FLAGS, "--force", "--temporary-directory", str(td), "-o", str(o), str(p)]
         rc, secs = _run(c, logs / f"ra-dots-{cc}.log")
         shutil.rmtree(td, ignore_errors=True)
-        return o.name, " ".join(c), rc, secs
+        return o.name, " ".join(_public_args(c, [(work, "<work>")])), rc, secs
 
     failed = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
@@ -1165,6 +1165,27 @@ _LOCAL_PATH = re.compile(r"(?:(?<![\w.\-/>])/(?:Users|home|private|var|tmp|Volum
                          r"[^\s\"'<>;,()]*")
 
 
+def _public_args(args, roots=()):
+    """A command's arguments with local paths redacted one argument at a time, before they are joined
+    into text, so a path containing spaces is replaced whole."""
+    forms = sorted({(form.rstrip("/"), placeholder)
+                    for root, placeholder in roots if root
+                    for form in (str(Path(str(root)).expanduser()), str(Path(str(root)).expanduser().resolve()))
+                    if form.startswith("/") and form.rstrip("/")},
+                   key=lambda f: -len(f[0]))
+    out = []
+    for arg in map(str, args):
+        for form, placeholder in forms:
+            if arg == form or arg.startswith(form + "/"):
+                arg = placeholder + arg[len(form):]
+                break
+        else:
+            if _LOCAL_PATH.match(arg):
+                arg = "<local>/" + re.split(r"[/\\]", arg.rstrip("/\\"))[-1]
+        out.append(arg)
+    return out
+
+
 def _public_paths(value, roots=()):
     """Return value (a string, or lists and dicts of them) with each local root replaced by its placeholder
     and any other absolute local path reduced to <local>/<file name>, so public records never carry a
@@ -1176,7 +1197,7 @@ def _public_paths(value, roots=()):
                     for form in (str(Path(str(root)).expanduser()), str(Path(str(root)).expanduser().resolve()))
                     if form.startswith("/") and form.rstrip("/")},
                    key=lambda f: -len(f[0]))
-    patterns = [(re.compile(r"(?<![\w.-])" + re.escape(form) + r"(?=/|$|[^\w.-])"), placeholder)
+    patterns = [(re.compile(r"(?<![\w.-])" + re.escape(form) + r"(?=/|$|[\"'<>;,()\]])"), placeholder)
                 for form, placeholder in forms]
 
     def clean(s):

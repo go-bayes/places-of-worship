@@ -55,13 +55,13 @@ PROTESTANT_BATCH_ID = "vu-woodberry-protestant-atlas-001"
 CATHOLIC_SOURCE = {
     "source_type": "other",
     "title": "Woodberry, R. D. (2026). Catholic Mission Stations in Vanuatu, compiler's event log, 13 January 2026",
-    "archive_ref": f"private research tier data/raw/vu_woodberry/{CATHOLIC_FILE} (sha256 {CATHOLIC_SHA256}); received from the compiler by email 2026-08-28",
+    "archive_ref": f"the project's private records, {CATHOLIC_FILE} (sha256 {CATHOLIC_SHA256}); received from the compiler by email 2026-08-28",
     "consulted_date": CONSULTED_DATE,
 }
 PROTESTANT_SOURCE = {
     "source_type": "other",
     "title": "Woodberry, R. D. (2026). Combined Protestant station locations in Vanuatu from Atlases 2, compiler's presence matrix over the 1903, 1911, 1916 and 1925 mission atlas editions",
-    "archive_ref": f"private research tier data/raw/vu_woodberry/{PROTESTANT_FILE} (sha256 {PROTESTANT_SHA256}); received from the compiler by email 2026-08-28",
+    "archive_ref": f"the project's private records, {PROTESTANT_FILE} (sha256 {PROTESTANT_SHA256}); received from the compiler by email 2026-08-28",
     "consulted_date": CONSULTED_DATE,
 }
 

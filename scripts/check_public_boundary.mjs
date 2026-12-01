@@ -18,6 +18,9 @@
 // usage:
 //   node scripts/check_public_boundary.mjs [--show] [--require-private] [--commits <range>] [--branch <name>]
 // --require-private fails when PUBLIC_BOUNDARY_PATTERNS is empty (CI passes it).
+// --branch-from-event reads the pull request's branch name from GITHUB_EVENT_PATH.
+// the script scans the repository of the current working directory, so CI can run a
+// trusted copy of it against a pull request's tree as data.
 //   node scripts/check_public_boundary.mjs --patterns-file <file>   (local use, outside the repository)
 
 import { execFileSync } from "node:child_process";
@@ -152,7 +155,7 @@ export function scanBranch(name, rules) {
 }
 
 function main(argv) {
-  const args = { show: false, commits: null, branch: null, patternsFile: null, requirePrivate: false };
+  const args = { show: false, commits: null, branch: null, patternsFile: null, requirePrivate: false, branchFromEvent: false };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--show") args.show = true;
@@ -160,6 +163,7 @@ function main(argv) {
     else if (a === "--branch") args.branch = argv[++i];
     else if (a === "--patterns-file") args.patternsFile = argv[++i];
     else if (a === "--require-private") args.requirePrivate = true;
+    else if (a === "--branch-from-event") args.branchFromEvent = true;
     else {
       console.error(`unknown argument: ${a}`);
       return 2;
@@ -186,6 +190,11 @@ function main(argv) {
   const rules = [...BUILT_IN, ...privateRules];
   const findings = scanRepository(root, rules);
   if (args.commits) findings.push(...scanCommits(root, args.commits, rules));
+  if (args.branchFromEvent && process.env.GITHUB_EVENT_PATH) {
+    // read inside the script, so the branch name never passes through a logged step environment
+    const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+    args.branch = event.pull_request?.head?.ref || null;
+  }
   if (args.branch) findings.push(...scanBranch(args.branch, rules));
   for (const f of findings) {
     console.log(`${f.where}: ${f.rule}${args.show ? " (" + f.match + ")" : ""}`);

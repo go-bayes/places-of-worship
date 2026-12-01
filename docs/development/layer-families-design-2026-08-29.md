@@ -231,14 +231,14 @@ and in the region catalog. Consent-gated or grammar-specific data
 ## Build sequence (each a PR; no behaviour change for non-opted-in pages)
 
 Pilot 1 — Woodberry collection (proves Family 2):
-1. Private research tier: quarantine the four xlsx under `data/raw/vu_woodberry/`
+1. Private records: quarantine the four xlsx
    with `sources.csv` (SHA-256, permission text) per
    `docs/playbooks/guy-vu-spreadsheets.md`; profile in
    `research/countries/vu/woodberry-data-profile.md` (date columns,
    georeference source, atlas licences, station↔missionary join).
 2. places-of-worship: `schemas/collection.v1.schema.json`; fixtures from
    the Anglican feed and Bob's data; `schemas/README.md`.
-3. Private research tier: `pipeline/build_vu_woodberry_missions.R` (model:
+3. Private records: `build_vu_woodberry_missions.R` (model:
    `build_pulotu_cultures.R`) → `apps/regions/vu/data/collections/
    woodberry_missions.geojson` + `manifests/vu-woodberry-missions-*.json`
    + bulk-import CSV.
@@ -256,7 +256,7 @@ Pilot 1 — Woodberry collection (proves Family 2):
 
 Pilot 2 — VU language domain (proves Family 1 beyond religion):
 8. `area-summary.v3` schema (or sibling) — JB rules first.
-9. Private research tier: `pipeline/build_vu_language_area_summary.R` → 
+9. Private records: `build_vu_language_area_summary.R` → 
    `area_summary_<level>_language.json` + manifest crediting Guy.
 10. Runtime `metricsFromProduct` + per-domain popup; gate: NZ/BR/VU
     byte-identical for religion.
