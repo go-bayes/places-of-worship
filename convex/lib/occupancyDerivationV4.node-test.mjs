@@ -119,6 +119,12 @@ test("t3 (critique point 1): a closure stops counting once later worship is reco
     card({ ...known("1990"), start_basis: "first_seen_only", ...ends("2010", "last_seen_only") }),
   ];
   assert.deepEqual(brief(derivePresence(stored(cards), [1980, 2013])), ["1980:absent", "2013:unknown"]);
+  // a still-active record seen after the closure overrides it too
+  const reseen = [
+    cards[0],
+    card({ ...known("1990"), start_basis: "first_seen_only", ...open("2010") }),
+  ];
+  assert.deepEqual(brief(derivePresence(stored(reseen), [1980, 2013])), ["1980:absent", "2013:unknown"]);
 });
 
 test("t4 (critique point 2): a joining community does not close earlier years", () => {
