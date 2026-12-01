@@ -409,6 +409,14 @@
         } else if (s.occurrence === "took_place" && !s.coverage && spansMultipleYears(s)) {
             return "Say whether the source shows worship across all these years or at some time within them.";
         }
+        // a named public source gives its reference, and a second source is a
+        // different record from the first (the server refuses both alike)
+        if (s.sourceBasis === "named_public_source" && !s.sourceReference) {
+            return "Add the public source URL, archive reference, or agreed file reference.";
+        }
+        if (s.secondSourceReference && normalisedReference(s.secondSourceReference) === normalisedReference(s.sourceReference)) {
+            return "The second source repeats the first: give the reference of a different, independent record.";
+        }
         if (s.confidence === "high" && !s.secondSourceReference) return "High confidence needs a second, independent source; add its reference.";
         const capped = s.sourceKind === "osm_record" || (s.sourceKind === "street_imagery" && decisionDefaults().street_imagery_only === "cap_low");
         if (capped && !s.secondSourceReference && s.confidence !== "low") {
@@ -473,7 +481,7 @@
             }
             // the place at the new property is its own place of worship
             if (ordered[i].endReason === "relocated" && moved) {
-                return `Period ${b}: a move to a different property starts a new place of worship. Record the new site as its own place and give its identifier on period ${a}; a later period here stays at this site. Choose "Building moved within its site" for a move on the same parcel.`;
+                return `Period ${b}: a move to a different property ends this period: the identifier stays with this site, and a later period in this record stays at this site. Record worship at the destination on that place's own record. The destination may already be a place of worship; name it as the linked place on period ${a} if so. Choose "Building moved within its site" for a move inside the area the place used before.`;
             }
         }
         const last = ordered[ordered.length - 1];
@@ -908,6 +916,12 @@
         }
         if (isWindow) return { status: "uncertain", rule_id: relation === "START_WINDOW" ? "within_start_window" : "within_end_window" };
         return { status: "in_use", rule_id: "inside_interval", use_level: useLevelV4(s.useFrequency) };
+    }
+
+    // a source reference compared for sameness (normalisedReference in
+    // convex/lib/occupancies.ts)
+    function normalisedReference(reference) {
+        return String(reference || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
     }
 
     function sourceKey(s) {

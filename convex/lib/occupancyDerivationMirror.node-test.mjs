@@ -216,6 +216,8 @@ const V2_SETS = {
   "refused: no coverage on a multi-year period": [[v2({ coverage: "", startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" })], []],
   "refused: an osm record alone above low": [[v2({ sourceKind: "osm_record", startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" })], []],
   "refused: high without a second source": [[v2({ confidence: "high", startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" })], []],
+  "refused: an osm record whose second source repeats the first": [[v2({ sourceKind: "osm_record", confidence: "high", sourceReference: "https://www.openstreetmap.org/node/1", secondSourceReference: "openstreetmap.org/node/1/", startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" })], []],
+  "refused: a named public source with no reference": [[v2({ confidence: "low", sourceReference: "", startMode: "known", startDate: "1950", startBasis: "first_seen_only", endMode: "still_active", stillActiveAsof: "2024" })], []],
   "refused: separately without why it counts": [V2_FIXTURES["worship somewhere within a decade"], [{ link_id: A, participation_mode: "separately" }]],
   "accepted: one dated rite": [V2_FIXTURES["one dated rite, not shown established"], []],
   "accepted: other purposes after worship": [V2_FIXTURES["worship, then other purposes only"], []],

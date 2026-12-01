@@ -301,10 +301,24 @@ test("a move to a different property ends the place at its site and links the ne
     segment_index: 1, start_date: "1991", location_relation: "distinct",
     location: { contract_version: "location_assertion_v1", mode: "building_identified", basis: "map_placement", latitude: -17.70, longitude: 168.30, confidence: "high", contributor_confirmed: true },
   });
-  assert.throws(() => assertOccupancySet([relocated, atNewProperty], REF, PIN), /starts a new place of worship/);
+  assert.throws(() => assertOccupancySet([relocated, atNewProperty], REF, PIN), /identifier stays with this site/);
+  // the message names no destination case: the destination may already be
+  // a place of worship (the destination cases are proposed, not ruled)
+  assert.throws(() => assertOccupancySet([relocated, atNewProperty], REF, PIN), /may already be a place of worship; name it as the linked place/);
+  assert.throws(() => assertOccupancySet([relocated, atNewProperty], REF, PIN), (error) => !/starts a new place of worship|as its own place/.test(error.message));
   // worship that later resumes at the old site stays in this record
   const resumedHere = input({ segment_index: 1, start_date: "2005", start_basis: "reopening_stated" });
   assert.doesNotThrow(() => assertOccupancySet([relocated, resumedHere], REF, PIN));
+});
+
+test("a move to a place of worship already in the registry: the period ends here and names that place, with the proposed rules off", async () => {
+  const { PROPOSED_RULES } = await import("./definitionRules.ts");
+  assert.equal(Object.values(PROPOSED_RULES).some(Boolean), false);
+  // a minted registry id and a grandfathered map ref, as the destination
+  for (const successor of ["pow:aaaaaaaaaaaaaaaaaaaaaaaaaa", "n4321"]) {
+    const relocated = input({ end_mode: "known", end_date: "1990", end_basis: "closure_stated", end_reason: "relocated", successor_site_id: successor, still_active_asof: undefined });
+    assert.doesNotThrow(() => assertOccupancySet([relocated], REF, PIN));
+  }
 });
 
 test("rule 11 (r-f1'): annual use is present at the intermittent level; only an uncertain frequency is uncertain", () => {

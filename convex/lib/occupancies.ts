@@ -452,6 +452,14 @@ function assertV2Fields(s: OccupancySegmentInput): void {
   if (s.confidence === "uncertain") {
     throw new Error("Choose high, moderate or low confidence.");
   }
+  // a named public source gives its reference, and a second source is a
+  // different record from the first (the browser refuses both alike)
+  if (s.source_basis === "named_public_source" && blank(s.source_reference)) {
+    throw new Error("Add the public source URL, archive reference, or agreed file reference.");
+  }
+  if (!blank(s.second_source_reference) && normalisedReference(s.second_source_reference) === normalisedReference(s.source_reference)) {
+    throw new Error("The second source repeats the first: give the reference of a different, independent record.");
+  }
   if (s.confidence === "high" && blank(s.second_source_reference)) {
     throw new Error("High confidence needs a second, independent source; add its reference.");
   }
@@ -462,6 +470,13 @@ function assertV2Fields(s: OccupancySegmentInput): void {
       ? "An OpenStreetMap record alone supports low confidence only. Add another source or choose low."
       : "Street imagery alone supports low confidence only. Add another source or choose low.");
   }
+}
+
+// a source reference compared for sameness: case, surrounding space, the
+// web scheme, a leading www. and trailing slashes do not make two records
+// different
+export function normalisedReference(reference: string | undefined): string {
+  return (reference ?? "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
 }
 
 // advisories a period set raises without being refused
@@ -488,6 +503,11 @@ export type OccupancyLinkAttributes = {
   grouping_basis?: string;
   grouping_note?: string;
 };
+
+// a period after a move to a different property, placed at the new
+// property. the destination may already be a place of worship (plan, 8.4);
+// the wording says nothing about which of the destination cases applies
+export const RELOCATION_ELSEWHERE_REFUSAL = "A move to a different property ends this period: the identifier stays with this site, and a later period in this record stays at this site. Record worship at the destination on that place's own record. The destination may already be a place of worship; name it as the linked place if so. Choose \"moved within its site\" for a move inside the area the place used before.";
 
 // metres between two points (haversine, mean earth radius)
 export function distanceMetres(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
@@ -527,11 +547,12 @@ function assertConsecutive(
     if (ordered[i].end_reason === "moved_within_site" && samePoint) {
       throw new Error("A building moved within its site must be followed by a period at its new position.");
     }
-    // the place at the new property is a new place of worship, recorded on
-    // its own and linked by the successor identifier; a later period here
-    // can only be renewed worship at this site
+    // the identifier stays with this site (ruled, 2026-09-22): worship at
+    // the new property belongs to the place there, which may be new or may
+    // already be a place of worship, named as the linked place; a later
+    // period here can only be renewed worship at this site
     if (ordered[i].end_reason === "relocated" && !samePoint) {
-      throw new Error("A move to a different property starts a new place of worship. Record the new site as its own place and give its identifier as the successor; a later period in this record stays at this site. Choose \"moved within its site\" for a move on the same parcel.");
+      throw new Error(RELOCATION_ELSEWHERE_REFUSAL);
     }
   }
   const last = ordered[ordered.length - 1];
