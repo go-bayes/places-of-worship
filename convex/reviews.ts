@@ -724,7 +724,18 @@ async function reviewSnapshot(ctx: MutationCtx | QueryCtx, taskId: string, evide
   const yearLocations = await ctx.db.query("derived_year_locations").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
   const targetYearFunctions = await ctx.db.query("derived_target_year_functions").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
   const derivedEvents = await ctx.db.query("derived_state_events").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
-  const base = { task, draft, review_decisions: decisions, task_events: taskEvents, agent_reviews: agentReviews, historical_claims: historicalClaims, site_occupancies: occupancies, derived_target_year_states: targetYearStates, derived_year_locations: yearLocations, derived_target_year_functions: targetYearFunctions, derived_state_events: derivedEvents };
+  // definition 0.1.7: the reviewed draft's community-use links (their
+  // grouping basis and note) and reviewer bridges (the note and the gap a
+  // bridge covers, even one that covers no target year). each key is added
+  // only when the draft has rows, so a snapshot of a draft with none keeps
+  // its historical hash input
+  const occupancyLinks = await ctx.db.query("occupancy_links").withIndex("by_parent", (q: any) => q.eq("parent_draft_id", evidenceDraftId)).take(201);
+  const occupancyBridges = await ctx.db.query("occupancy_bridges").withIndex("by_parent", (q: any) => q.eq("parent_draft_id", evidenceDraftId)).take(201);
+  const base = {
+    task, draft, review_decisions: decisions, task_events: taskEvents, agent_reviews: agentReviews, historical_claims: historicalClaims, site_occupancies: occupancies, derived_target_year_states: targetYearStates, derived_year_locations: yearLocations, derived_target_year_functions: targetYearFunctions, derived_state_events: derivedEvents,
+    ...(occupancyLinks.length > 0 ? { occupancy_links: occupancyLinks } : {}),
+    ...(occupancyBridges.length > 0 ? { occupancy_bridges: occupancyBridges } : {}),
+  };
   // absence retains the exact historical hash input. opted-in snapshots
   // bind content addresses and displayed dispositions, keeping full rows
   // outside snapshot_json. one read supplies the binding and the display.

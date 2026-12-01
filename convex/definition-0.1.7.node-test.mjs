@@ -11,7 +11,7 @@ import { world, fakeStorage, actionCtx } from "./testing/exportWorld.node-test.m
 
 const { submitEvidenceDraftWithOccupancies } = await import("./evidence.ts");
 const { recordBridge, listOccupancyLinks } = await import("./occupancies.ts");
-const { recordReviewDecision, getReviewSnapshot, listIdentityPassagesForDraft } = await import("./reviews.ts");
+const { recordReviewDecision, getReviewSnapshot, getRecordedReviewSnapshot, listIdentityPassagesForDraft } = await import("./reviews.ts");
 const { recordAcceptance } = await import("./acceptances.ts");
 const { createExportBatch, freezeExportBatch, getExportBundle, listRejectedCandidates } = await import("./exports.ts");
 const { DEFINITION_STAMP } = await import("./lib/rulingRegister.generated.ts");
@@ -105,6 +105,10 @@ test("two records of one community: recorded as v2, bridged by a reviewer, accep
   const passages = await listIdentityPassagesForDraft._handler(w.as(w.reviewer), { taskId: "task_1", evidenceDraftId: draftId });
   assert.equal(passages.length, 1);
   const snapshot = await getReviewSnapshot._handler(w.as(w.reviewer), { taskId: "task_1", evidenceDraftId: draftId });
+  // the snapshot the reviewer decides from holds the link's attributes and
+  // the bridge with its note
+  assert.deepEqual(snapshot.snapshot.occupancy_links.map((row) => [row.link_id, row.community_label]), [[LINK, "St Mark's congregation"]]);
+  assert.deepEqual(snapshot.snapshot.occupancy_bridges.map((row) => [row.link_id, row.from_year, row.to_year, row.note]), [[LINK, 1889, 2015, "The parish ran without a break; the diocese lists it in each decade."]]);
   await recordReviewDecision._handler(w.as(w.reviewer), {
     taskId: "task_1",
     snapshotHash: snapshot.snapshot_hash,
@@ -120,6 +124,9 @@ test("two records of one community: recorded as v2, bridged by a reviewer, accep
   });
   const decision = w.row("review_decisions", "task_id", "task_1");
   assert.equal(decision.decision_hash_version, 2);
+  const recorded = await getRecordedReviewSnapshot._handler(w.as(w.reviewer), { snapshotHash: decision.review_snapshot_hash });
+  assert.ok(recorded.snapshot_json.includes("The parish ran without a break"));
+  assert.ok(recorded.snapshot_json.includes("St Mark's congregation"));
   assert.deepEqual(decision.definition_stamp, { ...DEFINITION_STAMP });
 
   // pi acceptance registers the place under its map ref
@@ -176,6 +183,17 @@ for (const [nine, five] of [["link:aaaaaaaaaaaaaaaa", "link:zzzzzzzzzzzzzzzz"], 
     assert.deepEqual(w.row("evidence_drafts", "evidence_draft_id", draftId).target_year_gap_years, { 2013: 5 });
   });
 }
+
+test("a review snapshot of a draft with no community links or bridges keeps its earlier shape", async () => {
+  const { sha256, canonicalJson } = await import("./lib/sha256.ts");
+  const w = await scene();
+  await w.addTask({ task_id: "task_1", matched_current_site_id: "n7201", osm_object_type: "node", matched_osm_id: "7201" });
+  await w.addDraft({ evidence_draft_id: "task_1:draft", task_id: "task_1", created_by: w.ra._id });
+  const snapshot = await getReviewSnapshot._handler(w.as(w.reviewer), { taskId: "task_1", evidenceDraftId: "task_1:draft" });
+  assert.equal(Object.hasOwn(snapshot.snapshot, "occupancy_links"), false);
+  assert.equal(Object.hasOwn(snapshot.snapshot, "occupancy_bridges"), false);
+  assert.equal(snapshot.snapshot_hash, sha256(canonicalJson(snapshot.snapshot)));
+});
 
 test("two places at one map point: the second is minted, and a reviewer links it by its registry id", async () => {
   const w = await scene();
