@@ -210,6 +210,18 @@ for (const order of [["task_2", "task_3"], ["task_3", "task_2"]]) {
   });
 }
 
+test("place registry: a duplicate that also records a shared precinct reuses the place it repeats", async () => {
+  const w = await people();
+  await w.addTask(osmTask("task_1", 351));
+  await w.addTask(osmTask("task_2", 352));
+  await w.addTask(osmTask("task_3", 353));
+  await accept(w, "task_1", { identity_decision: "same_site" });
+  await accept(w, "task_2", { identity_decision: "same_site" });
+  const task = w.row("tasks", "task_id", "task_3");
+  const plan = await planPlace(w.ctx, task, { review_decision_id: "d3", identity_decision: "duplicate", linked_site_ids: ["n351"] }, [{ link_type: "shares_precinct", to_ref: "n352" }]);
+  assert.deepEqual([plan.outcome, plan.site_id], ["reused", "n351"]);
+});
+
 test("decision d10: a new place takes its map ref as its site_id by default; with the default off it gets a minted id", async () => {
   const w = await people();
   await w.addTask(osmTask("task_1", 910));

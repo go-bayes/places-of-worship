@@ -232,6 +232,15 @@ test("only a duplicate's hash binds the places its links resolve to; a typed-lin
   const dupRow = dup.rows.review_decisions[0];
   assert.equal(dupRow.decision_hash, rehash(dupRow, [], ["n555"]));
   assert.notEqual(dupRow.decision_hash, rehash(dupRow, [], ["n556"]));
+  // a duplicate that also records a typed link: its linked places, and the
+  // places its hash binds, are the place it repeats only
+  const both = world({ extraTasks: [{ _id: "dup", task_id: "task_dup", matched_current_site_id: "n555" }] });
+  await decide(both, { decision_status: "duplicate_task", identity_decision: "duplicate", linked_site_ids: ["task_dup"], place_links: [{ link_type: "shares_precinct", other_place_ref: "w987654" }], confirm_unmatched_links: true }, { snapshot: false });
+  const bothRow = both.rows.review_decisions[0];
+  assert.deepEqual(bothRow.linked_site_ids, ["n555"]);
+  const bothLinks = both.rows.place_links.map((row) => ({ link_type: row.link_type, to_ref: row.to_ref }));
+  assert.deepEqual(bothLinks, [{ link_type: "shares_precinct", to_ref: "w987654" }]);
+  assert.equal(bothRow.decision_hash, rehash(bothRow, bothLinks, ["n555"]));
 });
 
 test("a place link no task carries is held back once, then kept on confirmation", async () => {

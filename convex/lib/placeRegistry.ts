@@ -252,7 +252,9 @@ export async function planPlace(
 ): Promise<PlacePlan> {
   const refs = registryRefsOf(task);
   const basis = decision?.identity_decision;
-  const linkedRefs = [...(decision?.linked_site_ids ?? []), ...placeLinks.map((link) => link.to_ref)];
+  // the place a duplicate repeats: its own linked places only, never the
+  // other end of a typed link it also records
+  const duplicateRefs = decision?.linked_site_ids ?? [];
 
   let outcome: PlacePlan["outcome"];
   let siteId: string | null;
@@ -271,11 +273,11 @@ export async function planPlace(
     } else if (basis === "duplicate") {
       // a duplicate is one place with its target, never a place of its own:
       // the place its links name, else the place its own map ref names
-      reused = linkedRefs.length > 0
-        ? await reusablePlace(ctx, linkedRefs, { linked: true })
+      reused = duplicateRefs.length > 0
+        ? await reusablePlace(ctx, duplicateRefs, { linked: true })
         : await reusablePlace(ctx, ownMapRefs);
       if (reused === null) {
-        throw new Error(linkedRefs.length > 0
+        throw new Error(duplicateRefs.length > 0
           ? "The place this duplicate repeats is not in the place registry yet; accept that place first, or run the registry backfill."
           : "A duplicate names the place it repeats: no place in the registry holds this task's map ref, so link the place it repeats.");
       }

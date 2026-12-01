@@ -662,8 +662,14 @@ async function checkReviewV2(
       ...(note ? { note } : {}),
     };
   });
+  // a duplicate's linked places are the place it repeats and nothing else:
+  // a typed link beside it (sharing a precinct, say) is a place link, not
+  // a second identity target. any other basis keeps every resolved place
+  const linked = basis === "duplicate"
+    ? duplicateLinks.map((ref) => toRef.get(ref) as string)
+    : resolved;
   return {
-    linkedSiteIds: resolved.length === 0 ? undefined : [...new Set(resolved)],
+    linkedSiteIds: linked.length === 0 ? undefined : [...new Set(linked)],
     placeLinks: hashedLinks,
     rulingsCited,
     definitionStamp: currentDefinitionStamp(),
