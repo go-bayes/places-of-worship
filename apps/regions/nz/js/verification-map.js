@@ -858,7 +858,7 @@ const SHARED_SOURCE_FIELDS = ["sourceKind", "secondSourceReference"];
 const LINK_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
 // the one-body, one-precinct gate on "Add another community here"
 // (definition 0.1.7)
-const COMMUNITY_GATE_QUESTION = "Does one body schedule the worship and appoint or authorise the leaders for both communities, in the same precinct?";
+const COMMUNITY_GATE_QUESTION = "Does one body schedule the worship and appoint or authorise the leaders for this community and those already here, in the same precinct?";
 const SHARED_PRECINCT_REFERRAL = "Instead, record the other community's worship as a new place here. A reviewer can link the two places as sharing a precinct.";
 // pr-f (ruling r-f3): the seven changes of the function chain
 const FUNCTION_CHAIN_CHANGE_OPTIONS = [
@@ -1613,6 +1613,7 @@ function cardShowTokens(segment) {
     const worship = choice.occurrence === "took_place";
     const tokens = new Set([`kind:${choice.card_kind}`]);
     if (worship) tokens.add("worship");
+    if (worship && choice.card_kind === "period") tokens.add("worship-period");
     if (worship && choice.card_kind === "period" && cardIsMultiYear(segment) !== false) tokens.add("coverage");
     if (worship && !(Array.isArray(segment?.establishedBasis) && segment.establishedBasis.length)) tokens.add("established-none");
     if (segment?.participationMode === "separately") tokens.add("mode:separately");
@@ -1638,6 +1639,9 @@ function readCardFields(card, segment) {
         multi.set(field.dataset.multi, list);
     });
     multi.forEach((values, key) => { segment[key] = values; });
+    // the community fold stays as the contributor left it across re-renders
+    const more = card.querySelector(".occupancy-link-more");
+    if (more) segment.moreOpen = Boolean(more.open);
     const choiceSelect = card.querySelector("[data-card-choice]");
     if (choiceSelect) {
         const choice = CARD_CHOICES.find(option => option.value === choiceSelect.value) || DEFAULT_CARD_CHOICE;
@@ -1651,7 +1655,7 @@ function readCardFields(card, segment) {
 // another kind and coming back restores what the contributor typed. the
 // stashes are not sent: the payload reads named fields only
 const PERIOD_STASH_FIELDS = ["startMode", "coverage", "endMode", "endDate", "endAround", "endNotEarlierThan", "endNotLaterThan", "startBasis", "endBasis", "endReason", "stillActiveAsof", "successorSiteId"];
-const WORSHIP_STASH_FIELDS = ["establishedBasis", "useFrequency", "coverage"];
+const WORSHIP_STASH_FIELDS = ["establishedBasis", "useFrequency", "coverage", "startBasis", "endBasis", "endReason"];
 function stashFields(segment, key, fields) {
     if (segment[key]) return;
     segment[key] = Object.fromEntries(fields.map(field => [field, Array.isArray(segment[field]) ? [...segment[field]] : segment[field]]));
@@ -1675,6 +1679,11 @@ function normaliseDefinitionCard(segment) {
         stashFields(segment, "worshipStash", WORSHIP_STASH_FIELDS);
         segment.establishedBasis = [];
         segment.useFrequency = "";
+        // no statement about worship: the dates are known only from the
+        // record, and the end has no worship reason
+        segment.startBasis = "first_seen_only";
+        segment.endBasis = "last_seen_only";
+        segment.endReason = "unknown";
     }
     if (choice.card_kind === "attestation") {
         stashFields(segment, "periodStash", PERIOD_STASH_FIELDS);
@@ -1712,7 +1721,7 @@ function definitionCardProblem(segments) {
         const link = linkPlacement(list, i);
         if (!link.head) continue;
         if (s.groupingBasis === "same_body" && !String(s.organisingBodyLabel || "").trim()) {
-            return `Period ${n}: name the body that organises the worship of both communities.`;
+            return `Period ${n}: name the body that organises the worship of these communities.`;
         }
         if (s.participationMode === "separately" && !s.asyncBasis) {
             return `Period ${n}: say why worship by people who come separately counts here.`;
@@ -9560,6 +9569,10 @@ class NzVerificationMap {
         const dateInput = (name, placeholder) => `<input data-field="${name}" type="text" inputmode="numeric" maxlength="10" placeholder="${placeholder}" value="${escapeHtml(s[name] || "")}">`;
         const choice = cardChoiceOf(s);
         const attestation = choice.card_kind === "attestation";
+        // a card that records other use, or a source silent on worship, asks
+        // no worship question: its dates read From and To
+        const worshipCard = choice.occurrence === "took_place";
+        const cardName = attestation ? "Record" : worshipCard ? "Period" : choice.occurrence === "did_not_take_place" ? "Other use" : "Silent source";
         const link = linkPlacement(segments.length ? segments : [s], segments.length ? index : 0);
         const startModes = attestation
             ? OCCUPANCY_START_MODE_OPTIONS.filter(([value]) => value === "known" || value === "between")
@@ -9570,13 +9583,13 @@ class NzVerificationMap {
         const ticked = new Set(Array.isArray(s.establishedBasis) ? s.establishedBasis : []);
         return `
             <fieldset class="occupancy-card" data-index="${index}">
-                <legend>Period ${index + 1}${count > 1 ? ` of ${count}` : ""}${link.count > 1 ? ` · community ${link.ordinal}` : ""}</legend>
+                <legend>${cardName} ${index + 1}${count > 1 ? ` of ${count}` : ""}${link.count > 1 ? ` · community ${link.ordinal}` : ""}</legend>
                 <label class="occupancy-card-choice">
                     What is this card?
                     <select data-card-choice>${selectOptionsHtml(CARD_CHOICES.map(option => [option.value, option.label]), choice.value)}</select>
                 </label>
                 <div class="occupancy-block" data-block="start">
-                    <div class="occupancy-block-title">${attestation ? "Date of the record" : "Began"}</div>
+                    <div class="occupancy-block-title">${attestation ? "Date of the record" : worshipCard ? "Began" : "From"}</div>
                     <div class="field-grid">
                         <label>
                             ${attestation ? "How is the date known?" : "How is the start known?"}
@@ -9599,13 +9612,13 @@ class NzVerificationMap {
                         <input data-field="startAround" type="checkbox"${s.startAround ? " checked" : ""}>
                         <span>Around this year (records the year before to the year after)</span>
                     </label>
-                    <label data-show="dated" data-kind="kind:period">
+                    <label data-show="dated" data-kind="worship-period">
                         How is the start date known?
                         <select data-field="startBasis"><option value="">Choose one...</option>${selectOptionsHtml(OCCUPANCY_START_BASIS_OPTIONS, s.startBasis || "")}</select>
                     </label>
                 </div>
                 <div class="occupancy-block" data-block="end" data-kind="kind:period">
-                    <div class="occupancy-block-title">Ended</div>
+                    <div class="occupancy-block-title">${worshipCard ? "Ended" : "To"}</div>
                     <div class="field-grid">
                         <label>
                             How is the end known?
@@ -9632,7 +9645,7 @@ class NzVerificationMap {
                         <input data-field="endAround" type="checkbox"${s.endAround ? " checked" : ""}>
                         <span>Around this year (records the year before to the year after)</span>
                     </label>
-                    <div class="field-grid" data-show="dated">
+                    <div class="field-grid" data-show="dated" data-kind="worship-period">
                         <label>
                             How is the end date known?
                             <select data-field="endBasis"><option value="">Choose one...</option>${selectOptionsHtml(OCCUPANCY_END_BASIS_OPTIONS, s.endBasis || "")}</select>
@@ -9714,16 +9727,16 @@ class NzVerificationMap {
         return `
                 <div class="occupancy-block occupancy-community" data-kind="worship">
                     ${field("communityLabel", "Which community worshipped here? (if the source names it)", ' list="occupancyCommunityLabels"')}
-                    ${sameBody ? field("organisingBodyLabel", 'The body that organises the worship of both communities <span class="req-chip">required</span>') : ""}
-                    ${s.groupingBasis === "uncertain" ? '<div class="copy-status occupancy-flag" role="note">Flagged for review: you were not sure whether one body organises the worship of both communities. A reviewer will decide whether this is one place or two.</div>' : ""}
-                    <details class="optional-block occupancy-link-more">
+                    ${sameBody ? field("organisingBodyLabel", 'The body that organises the worship of these communities <span class="req-chip">required</span>') : ""}
+                    ${s.groupingBasis === "uncertain" ? '<div class="copy-status occupancy-flag" role="note">Flagged for review: you were not sure whether one body organises the worship of these communities. A reviewer must settle whether this is one place or two before the record is accepted.</div>' : ""}
+                    <details class="optional-block occupancy-link-more"${s.moreOpen || (s.participationMode === "separately" && !s.asyncBasis) ? " open" : ""}>
                         <summary>More about this community's worship (optional)</summary>
                         <div class="field-grid">
                             ${select("communityRole", "Role", COMMUNITY_ROLE_OPTIONS)}
                             ${select("participationMode", "How did participants come?", PARTICIPATION_MODE_OPTIONS)}
                         </div>
                         <label data-kind="mode:separately">
-                            Why this counts <span class="req-chip">required when they came separately</span>
+                            Why does worship by people who come separately count here? <span class="req-chip">required when they came separately</span>
                             <select data-field="asyncBasis"><option value="">Choose one...</option>${selectOptionsHtml(ASYNC_BASIS_OPTIONS, s.asyncBasis || "")}</select>
                         </label>
                         <div class="field-grid">

@@ -79,8 +79,10 @@ and is dated in place.
 - Use `uncertain` when a source was checked but does not settle the question.
 - Definition 0.1.7 relabel (2026-12-02): the yearly
   statuses read `In use`, `Not in use`, `Uncertain`, `Unknown` and
-  `Not assessed`, in the pills, the status filter, the legend, the hand
-  grid and the existence-status select. The stored values do not change:
+  `Not assessed`, in the pills, the status filter, the legend and the hand
+  grid. The existence-status select keeps existence words (`Exists`, `No
+  longer exists`, `Uncertain`), since it records whether the place
+  physically exists, not its worship use. The stored values do not change:
   `present` reads in use and `absent` not in use, as published in
   `schemas/README.md`. `Unknown` is new: no source covers the year. Each
   label comes from `apps/regions/nz/js/status-vocabulary.js`, never from
@@ -88,12 +90,19 @@ and is dated in place.
   uncertain, "the evidence leaves open whether worship took place";
   unknown, "no source covers this year"; not assessed, "not yet
   reviewed". Each status also carries a glyph as its non-colour cue
-  (`●` in use, `○` not in use, `◐` uncertain, `?` unknown, `–` not
-  assessed), drawn `aria-hidden` beside the label.
+  (`●` in use, `✕` not in use, `◐` uncertain, `?` unknown, `○` not
+  assessed, as the map's hollow marker is), drawn `aria-hidden` beside
+  the label. Both portals read the glyphs from one table in
+  `status-vocabulary.js`. In the review portal an uncertain pill is
+  indigo, the uncertain tag's colour; amber stays for awaiting review.
 - The period card (2026-12-02) opens with `What is this card?` (`A period
   of worship`, `One dated record of worship`, `The site was used only for
   other purposes`, `The source says nothing either way about worship`) and
-  hides the fields that do not apply. A worship card asks `What does the
+  hides the fields that do not apply. A card that records other use or a
+  silent source asks no worship question: its dates read `From` and `To`,
+  it asks for no start or end basis or end reason, and its legend names
+  its kind (`Other use 2`, `Record 3`). Trying another kind and coming
+  back restores what the contributor typed. A worship card asks `What does the
   source show?` as four checkboxes and, for a multi-year period, the
   coverage question with no default. Frequency reads `How often?`, from
   `Weekly or more often` to `Not stated`; `Uncertain` is no longer offered
@@ -103,10 +112,11 @@ and is dated in place.
   worship and a building may move within a precinct, compound or customary
   holding.
 - `Add another community here` (2026-12-02) asks first: "Does one body
-  schedule the worship and appoint or authorise the leaders for both
-  communities, in the same precinct?" `Yes` adds the community to this
-  place and requires the organising body; `Not sure` adds it flagged for
-  review; `No` offers `Add a new place here instead`, which drops a pin at
+  schedule the worship and appoint or authorise the leaders for this
+  community and those already here, in the same precinct?" `Yes` adds the
+  community to this place and requires the organising body; `Not sure`
+  adds it flagged for review, and the record cannot be accepted until a
+  reviewer settles whether it is one place or two; `No` offers `Add a new place here instead`, which drops a pin at
   the same point and tells the reviewer the two places may share a
   precinct.
 - Confidence offers `High`, `Moderate` and `Low` with their criteria

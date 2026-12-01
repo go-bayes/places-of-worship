@@ -3074,6 +3074,17 @@
             font-weight: 600;
         }
 
+        /* a required chip inside a card's grid label sits beside its words,
+           never as a row of its own that reads like a disabled input */
+        .occupancy-card .req-chip {
+            justify-self: start;
+            width: max-content;
+        }
+
+        .occupancy-card .occupancy-coverage legend {
+            margin-bottom: 6px;
+        }
+
         .occupancy-block {
             display: grid;
             gap: 8px;
@@ -3824,10 +3835,10 @@
     <script src="js/rapid-entry-contract.js?v=20260901a"></script>
     <script src="js/historical-claim-contract.js?v=20261202b"></script>
     <script src="js/date-floor.js?v=20261124b"></script>
-    <script src="js/status-vocabulary.js?v=20261202a"></script>
+    <script src="js/status-vocabulary.js?v=20261202c"></script>
     <!-- the proposed-rule switch and open-decision defaults the period mirror reads -->
     <script src="js/definition-rules.js?v=20261202a"></script>
-    <script src="js/occupancy-contract.js?v=20261202b"></script>
+    <script src="js/occupancy-contract.js?v=20261202c"></script>
     <script src="js/function-chain-contract.js?v=20261202b"></script>
     <script src="js/location-assertion-contract.js?v=20260902a"></script>
     <script src="js/osm-history.js?v=20260902c"></script>
@@ -3835,6 +3846,6 @@
     <script src="js/unvalidated-places.js?v=20261124f"></script>
     <script src="js/task-presentation.js?v=20261015c"></script>
     <script src="js/recentre-control.js?v=20261001a"></script>
-    <script src="js/verification-map.js?v=20261202b"></script>
+    <script src="js/verification-map.js?v=20261202c"></script>
 </body>
 </html>

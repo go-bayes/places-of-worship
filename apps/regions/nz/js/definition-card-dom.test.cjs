@@ -124,7 +124,7 @@ function stubCard(fields, multi = [], choice = "period_of_worship") {
     assert.ok(html.includes("its precinct, compound or customary holding"));
     assert.ok(html.includes("Which community worshipped here? (if the source names it)"));
     assert.ok(html.includes('list="occupancyCommunityLabels"'));
-    for (const label of ["Role", "How did participants come?", "Why this counts", "The part of the place used", "The organising body", "The form of worship", "The tradition"]) {
+    for (const label of ["Role", "How did participants come?", "Why does worship by people who come separately count here?", "The part of the place used", "The organising body", "The form of worship", "The tradition"]) {
         assert.ok(html.includes(label), label);
     }
     // a stored legacy frequency still shows, labelled as no longer offered
@@ -137,11 +137,11 @@ function stubCard(fields, multi = [], choice = "period_of_worship") {
 {
     const tokens = (segment) => [...fn("cardShowTokens")(segment)].sort();
     const span = { startMode: "known", startDate: "1920", startBasis: "founding_stated", endMode: "known", endDate: "1929", endBasis: "closure_stated" };
-    deepEqual(tokens({ ...span, cardKind: "period", occurrence: "took_place", establishedBasis: [] }), ["coverage", "established-none", "kind:period", "worship"]);
-    deepEqual(tokens({ ...span, cardKind: "period", occurrence: "took_place", establishedBasis: ["officiant_named"] }), ["coverage", "kind:period", "worship"]);
-    deepEqual(tokens({ ...span, endDate: "1920", cardKind: "period", occurrence: "took_place", establishedBasis: ["officiant_named"] }), ["kind:period", "worship"], "a one-year period asks no coverage");
+    deepEqual(tokens({ ...span, cardKind: "period", occurrence: "took_place", establishedBasis: [] }), ["coverage", "established-none", "kind:period", "worship", "worship-period"], "tokens");
+    deepEqual(tokens({ ...span, cardKind: "period", occurrence: "took_place", establishedBasis: ["officiant_named"] }), ["coverage", "kind:period", "worship", "worship-period"], "tokens");
+    deepEqual(tokens({ ...span, endDate: "1920", cardKind: "period", occurrence: "took_place", establishedBasis: ["officiant_named"] }), ["kind:period", "worship", "worship-period"], "a one-year period asks no coverage");
     deepEqual(tokens({ ...span, cardKind: "period", occurrence: "did_not_take_place" }), ["kind:period"], "other purposes only: no worship fields");
-    deepEqual(tokens({ ...span, cardKind: "attestation", occurrence: "took_place", establishedBasis: ["named_as_functioning"] }), ["kind:attestation", "worship"]);
+    deepEqual(tokens({ ...span, cardKind: "attestation", occurrence: "took_place", establishedBasis: ["named_as_functioning"] }), ["kind:attestation", "worship"], "tokens");
     assert.ok(tokens({ participationMode: "separately", cardKind: "period", occurrence: "took_place" }).includes("mode:separately"));
 }
 
@@ -171,6 +171,12 @@ function stubCard(fields, multi = [], choice = "period_of_worship") {
     assert.equal(other.occurrence, "did_not_take_place");
     deepEqual(other.establishedBasis, [], "a period with no worship carries no established basis");
     assert.equal(other.useFrequency, "", "nor a frequency");
+    // nor a statement about worship at either end
+    deepEqual([other.startBasis, other.endReason], ["first_seen_only", "unknown"], "neutral bases");
+    const otherHtml = app.occupancyCardHtml({ ...other }, 0, 1, []);
+    assert.match(otherHtml, /<legend>Other use 1<\/legend>/);
+    assert.match(otherHtml, />From<\/div>/);
+    assert.match(otherHtml, /data-show="dated" data-kind="worship-period">\s*How is the start date known\?/);
 
     // trying another kind and coming back restores the period's own values
     const period = { startMode: "known", startDate: "1950", startBasis: "founding_stated", endMode: "known", endDate: "1990", endBasis: "closure_stated", endReason: "relocated", successorSiteId: "n77", useFrequency: "regular", coverage: [["throughout", true]] };
@@ -218,7 +224,7 @@ function stubCard(fields, multi = [], choice = "period_of_worship") {
     assert.match(second, /Community: Samoan congregation, as on period 3\./);
     assert.doesNotMatch(second, /data-field="communityLabel"/, "only a link's first card holds its inputs");
     const head = app.occupancyCardHtml(segments[2], 2, 4, segments);
-    assert.match(head, /The body that organises the worship of both communities <span class="req-chip">required<\/span>/);
+    assert.match(head, /The body that organises the worship of these communities <span class="req-chip">required<\/span>/);
 }
 
 // 6. the form's checks, including the OpenStreetMap and confidence limits
@@ -230,7 +236,7 @@ function stubCard(fields, multi = [], choice = "period_of_worship") {
     assert.equal(problem([covered]), "");
     assert.equal(problem([{ ...base, endDate: "1920" }]), "", "a one-year period needs no coverage");
     assert.match(problem([{ ...covered, useFrequency: "uncertain" }]), /no longer offered/);
-    assert.match(problem([{ ...covered, groupingBasis: "same_body" }]), /name the body that organises the worship of both communities/);
+    assert.match(problem([{ ...covered, groupingBasis: "same_body" }]), /name the body that organises the worship of these communities/);
     assert.equal(problem([{ ...covered, groupingBasis: "same_body", organisingBodyLabel: "Parish of St John" }]), "");
     assert.match(problem([{ ...covered, participationMode: "separately" }]), /come separately/);
     assert.equal(problem([{ ...covered, participationMode: "separately", asyncBasis: "staffed" }]), "");
@@ -266,7 +272,7 @@ function stubCard(fields, multi = [], choice = "period_of_worship") {
 //    the contributor to a new place sharing the precinct
 {
     const gateHtml = app.communityGateHtml("guided", "nz-task-1");
-    assert.ok(gateHtml.includes("Does one body schedule the worship and appoint or authorise the leaders for both communities, in the same precinct?"));
+    assert.ok(gateHtml.includes("Does one body schedule the worship and appoint or authorise the leaders for this community and those already here, in the same precinct?"));
     assert.ok(gateHtml.includes("Add a new place here instead"));
     assert.ok(!app.communityGateHtml("guided", "rapid-pin-periods").includes("data-community-referral"), "a new entry has no record to refer from yet");
 
