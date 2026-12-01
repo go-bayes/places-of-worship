@@ -35,7 +35,16 @@ OPTIONAL_FILE_KEYS = {
     "evidence_head_changes_jsonl": "evidence_head_changes.jsonl",
     "task_acceptances_jsonl": "task_acceptances.jsonl",
     "review_snapshots_jsonl": "review_snapshots.jsonl",
+    # pow-export-bundle.v2 (definition 0.1.7): the place-level files. a v1
+    # bundle lacks them; a v2 manifest declares them, and
+    # verify_against_manifest then requires them
+    "place_year_states_jsonl": "place_year_states.jsonl",
+    "community_use_links_jsonl": "community_use_links.jsonl",
+    "place_links_jsonl": "place_links.jsonl",
+    "place_registry_jsonl": "place_registry.jsonl",
 }
+# the bundle contracts this script reads
+SUPPORTED_BUNDLE_CONTRACTS = ("pow-export-bundle.v1", "pow-export-bundle.v2")
 
 
 # Return a stable hash for bytes written into the export directory.
@@ -119,6 +128,11 @@ def manifest_payload(
         manifest = json.loads(verbatim)
         if not isinstance(manifest, dict):
             raise ValueError("files.export_manifest_json is not a JSON object.")
+        contract = manifest.get("bundle_contract")
+        if contract is not None and contract not in SUPPORTED_BUNDLE_CONTRACTS:
+            raise ValueError(
+                f"bundle_contract {contract!r} is not one this script reads ({', '.join(SUPPORTED_BUNDLE_CONTRACTS)}).",
+            )
         return verbatim.encode("utf-8"), manifest
 
     manifest = local_manifest(bundle, file_entries)

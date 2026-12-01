@@ -1,0 +1,335 @@
+// pow-export-bundle.v2 (docs/development/frozen-exports.md): the
+// place-level rows of a bundle, built from rows the exporter has already
+// read. pure, so the counting rules are tested without a database. the place registry's site_id is the unit of every
+// count: each active place has one wide row and one row per target year in
+// place_year_states.jsonl, however many tasks, osm objects or communities
+// it carries.
+import type { Doc } from "../_generated/dataModel";
+import type {
+  CommunityUseLinkRow,
+  DefinitionStampValue,
+  LinkYearStatus,
+  PlaceLinkRow,
+  PlaceRegistryRow,
+  PlaceYearStateRow,
+  TargetYearBasis,
+  TargetYearStatus,
+} from "./portalContracts";
+import type { UseLevel } from "./occupancies";
+import { wideTargetYearStatuses } from "./exportEligibility";
+
+// a task's place in the registry, as the exporter read it: the place, its
+// refs, and the map ref the task itself carries
+export type TaskPlace = {
+  place: Pick<Doc<"places">, "site_id" | "status" | "replaced_by" | "minted_from_task_id" | "created_at">;
+  refs: Pick<Doc<"place_refs">, "ref" | "ref_kind">[];
+};
+
+// one task's export inputs: its authority decision, acceptance and draft,
+// and the rows that hang off that draft
+export type TaskExportInput = {
+  task: Pick<Doc<"tasks">, "task_id" | "country_code">;
+  map_ref: string | null;
+  place: TaskPlace | null;
+  decision: Pick<Doc<"review_decisions">, "review_decision_id" | "identity_decision" | "definition_stamp" | "created_at">;
+  acceptance_created_at: number | null;
+  draft: Doc<"evidence_drafts">;
+  derived_states: Doc<"derived_target_year_states">[];
+  occupancies: Pick<Doc<"site_occupancies">, "privacy_flag">[];
+  claims: Doc<"historical_claims">[];
+  occupancy_links: Doc<"occupancy_links">[];
+  place_links: Doc<"place_links">[];
+  // to_ref of each place link, resolved to the one place it names
+  to_site_ids: Record<string, string | null>;
+};
+
+const SETTLED = new Set(["reviewer_confirmed", "reviewer_overridden"]);
+
+// the categorical confidence of a year, in the definition's words
+const CONFIDENCE_LEVEL: Record<string, "high" | "moderate" | "low"> = { high: "high", medium: "moderate", moderate: "moderate", low: "low" };
+
+// a task is private when its draft, or any period on it, is not clear:
+// none of its rows enter the v2 files (definition 0.1.7, line 79)
+export function taskIsPrivate(input: Pick<TaskExportInput, "draft" | "occupancies" | "claims">): boolean {
+  return input.draft.privacy_flag !== "clear"
+    || input.occupancies.some((row) => row.privacy_flag !== "clear")
+    || input.claims.some((row) => row.privacy_flag !== "clear");
+}
+
+function yearOf(date: string | undefined): number | undefined {
+  const match = /^(-?\d{1,4})/.exec(date ?? "");
+  return match === null ? undefined : Number(match[1]);
+}
+
+// the legal standing in a year, from the draft's submitted
+// legal_standing claims that cover it (the latest-starting one wins); the
+// definition's default is not_stated
+export function legalStandingForYear(claims: readonly Doc<"historical_claims">[], year: number): string {
+  let best: { start: number; code: string } | undefined;
+  for (const claim of claims) {
+    if (claim.claim_kind !== "legal_standing" || claim.claim_status !== "submitted" || claim.value_code === undefined) continue;
+    const start = yearOf(claim.earliest_supported_date) ?? yearOf(claim.reference_date);
+    if (start === undefined || start > year) continue;
+    const end = claim.continues_through_observation
+      ? Number.POSITIVE_INFINITY
+      : yearOf(claim.latest_supported_date) ?? (claim.claim_timing === "state" ? Number.POSITIVE_INFINITY : yearOf(claim.reference_date) ?? start);
+    if (end < year) continue;
+    if (best === undefined || start > best.start || (start === best.start && claim.value_code > best.code)) best = { start, code: claim.value_code };
+  }
+  return best?.code ?? "not_stated";
+}
+
+function settledState(input: TaskExportInput, year: number): Doc<"derived_target_year_states"> | undefined {
+  return input.derived_states.find((row) =>
+    row.parent_evidence_draft_id === input.draft.evidence_draft_id && row.target_year === year && SETTLED.has(row.review_state));
+}
+
+// the v2 columns of one task's wide row
+export function wideV2Columns(input: TaskExportInput, targetYears: readonly number[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    site_id: input.place?.place.site_id ?? "",
+    map_ref: input.map_ref ?? "",
+    definition_sha256: input.decision.definition_stamp?.definition_sha256 ?? "",
+  };
+  const gaps = (input.draft.target_year_gap_years ?? {}) as Record<string, number>;
+  const confidence = (input.draft.target_year_confidence ?? {}) as Record<string, string>;
+  for (const year of targetYears) {
+    const key = String(year);
+    const settled = settledState(input, year);
+    out[`target_year_${year}_gap_years`] = gaps[key] ?? "";
+    out[`target_year_${year}_derivation_version`] = settled?.derivation_version ?? "";
+    out[`target_year_${year}_confidence_level`] = CONFIDENCE_LEVEL[confidence[key] ?? ""] ?? "";
+    out[`target_year_${year}_legal_standing`] = legalStandingForYear(input.claims, year);
+    const communities = settled?.communities_in_use;
+    out[`target_year_${year}_communities_in_use`] = typeof communities === "number" ? communities : "";
+  }
+  return out;
+}
+
+// which task's row stands for each active place in the bundle: a decision
+// other than duplicate first, then the latest acceptance, then the task id.
+// the other tasks of the place stay in the history files
+export function rowTaskBySite(inputs: readonly TaskExportInput[]): Map<string, string> {
+  const bySite = new Map<string, TaskExportInput[]>();
+  for (const input of inputs) {
+    if (input.place === null || input.place.place.status !== "active") continue;
+    const list = bySite.get(input.place.place.site_id) ?? [];
+    list.push(input);
+    bySite.set(input.place.place.site_id, list);
+  }
+  const out = new Map<string, string>();
+  for (const [siteId, list] of [...bySite.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+    const ranked = [...list].sort((a, b) => {
+      const dupA = a.decision.identity_decision === "duplicate" ? 1 : 0;
+      const dupB = b.decision.identity_decision === "duplicate" ? 1 : 0;
+      if (dupA !== dupB) return dupA - dupB;
+      const atA = a.acceptance_created_at ?? a.decision.created_at;
+      const atB = b.acceptance_created_at ?? b.decision.created_at;
+      if (atA !== atB) return atB - atA;
+      return a.task.task_id < b.task.task_id ? -1 : 1;
+    });
+    out.set(siteId, ranked[0].task.task_id);
+  }
+  return out;
+}
+
+// which tasks form a wide row: a task with no place yet (registered by the
+// backfill later), and the row task of each active place. a task whose
+// place is retired, or whose place another task's row stands for, is left
+// out, so the wide csv holds one row per site_id
+export function wideRowTaskIds(inputs: readonly TaskExportInput[]): Set<string> {
+  const rowTasks = rowTaskBySite(inputs);
+  const out = new Set<string>();
+  for (const input of inputs) {
+    if (input.place === null) out.add(input.task.task_id);
+    else if (rowTasks.get(input.place.place.site_id) === input.task.task_id) out.add(input.task.task_id);
+  }
+  return out;
+}
+
+export type PlaceFiles = {
+  place_year_states: PlaceYearStateRow[];
+  community_use_links: CommunityUseLinkRow[];
+  place_links: PlaceLinkRow[];
+  place_registry: PlaceRegistryRow[];
+  // manifest notes: tasks with no place yet, tasks left out for privacy,
+  // tasks whose place is retired, and places several tasks share
+  unregistered_task_ids: string[];
+  private_task_ids: string[];
+  retired_place_task_ids: string[];
+  places_with_several_tasks: { site_id: string; task_ids: string[]; row_task_id: string }[];
+};
+
+// the four v2 files. private tasks enter none of them; a retired place is
+// in the registry, never in place_year_states
+export function buildPlaceFiles(
+  inputs: readonly TaskExportInput[],
+  targetYears: readonly number[],
+): PlaceFiles {
+  const rowTasks = rowTaskBySite(inputs);
+  const sorted = [...inputs].sort((a, b) => (a.task.task_id < b.task.task_id ? -1 : 1));
+  const privateIds = new Set(sorted.filter((input) => taskIsPrivate(input)).map((input) => input.task.task_id));
+  const placeYearStates: PlaceYearStateRow[] = [];
+  const communityUseLinks: CommunityUseLinkRow[] = [];
+  const placeLinks: PlaceLinkRow[] = [];
+  const registry = new Map<string, PlaceRegistryRow>();
+  const sharing = new Map<string, string[]>();
+
+  for (const input of sorted) {
+    if (input.place === null) continue;
+    const siteId = input.place.place.site_id;
+    if (input.place.place.status === "active") sharing.set(siteId, [...(sharing.get(siteId) ?? []), input.task.task_id]);
+  }
+
+  for (const input of sorted) {
+    if (input.place === null || privateIds.has(input.task.task_id)) continue;
+    const { place, refs } = input.place;
+    const siteId = place.site_id;
+    // a place whose row task is private is left out whole
+    const rowTaskId = rowTasks.get(siteId);
+    if (place.status === "active" && rowTaskId !== undefined && privateIds.has(rowTaskId)) continue;
+
+    const known = registry.get(siteId);
+    const mergedRefs = new Map((known?.refs ?? []).map((ref) => [ref.ref_kind + " " + ref.ref, ref]));
+    for (const ref of refs) mergedRefs.set(ref.ref_kind + " " + ref.ref, { ref: ref.ref, ref_kind: ref.ref_kind });
+    registry.set(siteId, {
+      site_id: siteId,
+      status: place.status,
+      replaced_by: [...place.replaced_by].sort(),
+      refs: [...mergedRefs.values()].sort((a, b) => (a.ref_kind + a.ref < b.ref_kind + b.ref ? -1 : 1)),
+      minted_from_task_id: place.minted_from_task_id,
+      created_at: place.created_at,
+    });
+
+    for (const link of [...input.place_links].sort((a, b) => (a.place_link_id < b.place_link_id ? -1 : 1))) {
+      if (link.review_decision_id !== input.decision.review_decision_id) continue;
+      placeLinks.push({
+        place_link_id: link.place_link_id,
+        review_decision_id: link.review_decision_id,
+        task_id: input.task.task_id,
+        from_site_id: siteId,
+        from_ref: link.from_ref,
+        to_ref: link.to_ref,
+        to_site_id: input.to_site_ids[link.to_ref] ?? null,
+        link_type: link.link_type,
+        start: link.start ?? null,
+        end: link.end ?? null,
+        note: link.note ?? null,
+      });
+    }
+
+    if (place.status !== "active" || rowTaskId !== input.task.task_id) continue;
+    const statuses = wideTargetYearStatuses(input.draft.target_year_statuses as Record<string, unknown> | undefined, targetYears);
+    const bases = (input.draft.target_year_basis ?? {}) as Record<string, string>;
+    const useLevels = (input.draft.target_year_use_levels ?? {}) as Record<string, string>;
+    const gaps = (input.draft.target_year_gap_years ?? {}) as Record<string, number>;
+    const linkYears = new Map<string, Record<string, LinkYearStatus>>();
+    for (const year of targetYears) {
+      const key = String(year);
+      const status = statuses[key] as TargetYearStatus;
+      const settled = settledState(input, year);
+      for (const link of settled?.link_statuses ?? []) {
+        const byYear = linkYears.get(link.link_id) ?? {};
+        byYear[key] = link.link_status;
+        linkYears.set(link.link_id, byYear);
+      }
+      placeYearStates.push({
+        site_id: siteId,
+        map_ref: input.map_ref,
+        task_id: input.task.task_id,
+        country_code: input.task.country_code,
+        target_year: year,
+        status,
+        basis: status === "not_assessed" ? null : ((bases[key] ?? "source_observation") as TargetYearBasis),
+        use_level: (useLevels[key] as UseLevel | undefined) ?? null,
+        gap_years: gaps[key] ?? null,
+        rule_id: settled?.rule_id ?? null,
+        link_statuses: settled?.link_statuses ?? [],
+        communities_in_use: typeof settled?.communities_in_use === "number" ? settled.communities_in_use : null,
+        derivation_version: settled?.derivation_version ?? null,
+        definition_stamp: (settled?.confirmed_definition_stamp as DefinitionStampValue | undefined) ?? null,
+      });
+    }
+    for (const link of [...input.occupancy_links].sort((a, b) => (a.link_id < b.link_id ? -1 : 1))) {
+      if (link.parent_draft_id !== input.draft.evidence_draft_id) continue;
+      communityUseLinks.push({
+        site_id: siteId,
+        task_id: input.task.task_id,
+        parent_draft_id: link.parent_draft_id,
+        link_id: link.link_id,
+        community_id: link.community_id ?? null,
+        community_label: link.community_label ?? null,
+        community_role: link.community_role ?? null,
+        participation_mode: link.participation_mode ?? null,
+        async_basis: link.async_basis ?? null,
+        space_label: link.space_label ?? null,
+        organising_body_label: link.organising_body_label ?? null,
+        worship_form_label: link.worship_form_label ?? null,
+        tradition_label: link.tradition_label ?? null,
+        grouping_basis: link.grouping_basis ?? null,
+        link_status_by_year: linkYears.get(link.link_id) ?? {},
+      });
+    }
+  }
+
+  return {
+    place_year_states: placeYearStates,
+    community_use_links: communityUseLinks,
+    place_links: placeLinks,
+    place_registry: [...registry.values()].sort((a, b) => (a.site_id < b.site_id ? -1 : 1)),
+    unregistered_task_ids: sorted.filter((input) => input.place === null).map((input) => input.task.task_id),
+    private_task_ids: [...privateIds].sort(),
+    retired_place_task_ids: sorted.filter((input) => input.place?.place.status === "retired").map((input) => input.task.task_id),
+    places_with_several_tasks: [...sharing.entries()]
+      .filter(([, ids]) => ids.length > 1)
+      .map(([siteId, ids]) => ({ site_id: siteId, task_ids: ids, row_task_id: rowTasks.get(siteId) as string }))
+      .sort((a, b) => (a.site_id < b.site_id ? -1 : 1)),
+  };
+}
+
+// definition 0.1.7: the rejections a curator may list and download. a
+// rejection as a data problem or a system test is not a candidate place
+export const REJECTED_CANDIDATE_KINDS: readonly string[] = Object.freeze([
+  "criteria_not_met",
+  "civic_observance",
+  "component_of_other_place",
+]);
+
+export type RejectedCandidateRow = {
+  review_decision_id: string;
+  task_id: string;
+  country_code: string;
+  name: string;
+  map_ref: string | null;
+  rejection_kind: string;
+  criteria_assessment: unknown;
+  decision_note: string;
+  decided_at: number;
+  // withheld when the rejected evidence is not cleared for publication
+  latitude: number | null;
+  longitude: number | null;
+};
+
+export function rejectedCandidateRow(
+  decision: Pick<Doc<"review_decisions">, "review_decision_id" | "task_id" | "rejection_kind" | "criteria_assessment" | "decision_note" | "created_at">,
+  task: Pick<Doc<"tasks">, "task_id" | "country_code" | "name" | "geometry">,
+  mapRef: string | null,
+  privacyFlag: string | undefined,
+): RejectedCandidateRow {
+  const point = task.geometry as { type?: unknown; coordinates?: unknown } | null | undefined;
+  const coords = point?.type === "Point" && Array.isArray(point.coordinates) ? point.coordinates : [];
+  const open = privacyFlag === "clear";
+  return {
+    review_decision_id: decision.review_decision_id,
+    task_id: task.task_id,
+    country_code: task.country_code,
+    name: task.name,
+    map_ref: mapRef,
+    rejection_kind: decision.rejection_kind as string,
+    criteria_assessment: decision.criteria_assessment ?? null,
+    decision_note: decision.decision_note ?? "",
+    decided_at: decision.created_at,
+    latitude: open && typeof coords[1] === "number" ? coords[1] : null,
+    longitude: open && typeof coords[0] === "number" ? coords[0] : null,
+  };
+}
