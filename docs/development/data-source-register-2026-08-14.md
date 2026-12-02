@@ -81,7 +81,7 @@ Four problems, descending severity. First, the construct is wrong-way-round: our
 
 ### Access
 
-Preferred route: bulk download from pewresearch.org/dataset/2023-24-religious-landscape-study-rls-dataset/ (free account, permissive dataset licence); also open-access at openICPSR project 221062. Avoid the ARDA route. State and metro percentages are readable web pages under pewresearch.org/religious-landscape-study/database/ — key them in by hand, cite, never crawl. No API. Contact: Gregory A. Smith, gsmith@pewresearch.org.
+Preferred route: bulk download from pewresearch.org/dataset/2023-24-religious-landscape-study-rls-dataset/ (free account, permissive dataset licence); also open-access at openICPSR project 221062. Avoid the ARDA route. State and metro percentages are readable web pages under pewresearch.org/religious-landscape-study/database/ — key them in by hand, cite, never crawl. No API. Contact: Gregory A. Smith, Pew Research Center (address in the project's private records).
 
 ### Value
 
@@ -165,7 +165,7 @@ No open licence — a registration-gated non-redistribution licence with four co
 
 > "CONDITIONS OF USE These data files are available without restrictions, provided: a) that they are used for non-profit purposes; b) correct citations are provided and sent to the World Values Survey Association for each publication of results based in part or entirely on these data files; c) the data files themselves are not redistributed; d) proper citation to the WVS data is included into the references list of the publication" — https://www.worldvaluessurvey.org/AJDownloadLicense.jsp
 
-Publishing our own aggregates as results is contemplated by condition (b); shipping microdata, mirroring files, or re-serving through our API is forbidden by (c). The real friction for a public web map is downstream reuse: with no open licence we can grant our users no reuse rights over WVS-derived content, so any project download or public API endpoint must exclude WVS-derived fields. A downloadable derived country-aggregate CSV is a grey zone — Our World in Data publishes such aggregates with the note that "original data providers' license terms apply" (https://ourworldindata.org/grapher/confidence-in-un-wvs), which is precedent, never permission. Condition (b) also imposes an ongoing obligation: citations must be actively sent to the WVSA. Free of charge. For written clarification: Jaime Diez-Medrano (jdiezmed@jdsurvey.net) or the WVSA Secretariat, Kseniya Kizilova (wvsa.secretariat@gmail.com).
+Publishing our own aggregates as results is contemplated by condition (b); shipping microdata, mirroring files, or re-serving through our API is forbidden by (c). The real friction for a public web map is downstream reuse: with no open licence we can grant our users no reuse rights over WVS-derived content, so any project download or public API endpoint must exclude WVS-derived fields. A downloadable derived country-aggregate CSV is a grey zone — Our World in Data publishes such aggregates with the note that "original data providers' license terms apply" (https://ourworldindata.org/grapher/confidence-in-un-wvs), which is precedent, never permission. Condition (b) also imposes an ongoing obligation: citations must be actively sent to the WVSA. Free of charge. For written clarification: Jaime Diez-Medrano or the WVSA Secretariat, Kseniya Kizilova (addresses in the project's private records).
 
 ### Resolution
 

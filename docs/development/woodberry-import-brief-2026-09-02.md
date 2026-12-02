@@ -1,12 +1,12 @@
 # PR-D build brief — Bob Woodberry's Vanuatu stations as a bulk occupancy import (2026-09-02)
 
-Implements section 4 of `docs/portal-location-and-occupancy-plan.md` (ruled 2026-09-02) on the occupancy lane of `occupancy-build-brief-2026-09-02.md` (PR-B′) and the batch-import contract of `docs/portal-batch-import-and-corrections.md` (ratified 2026-07-07). The intake profile `~/GIT/pow-research/research/countries/vu/woodberry-data-profile.md` (2026-08-29) is the evidential basis for every reading rule below; the ten questions it puts to the compiler are still unanswered (he is back after Saturday 6 September), so each reading is recorded here as an assumption he can overturn per place in review.
+Implements section 4 of `docs/portal-location-and-occupancy-plan.md` (ruled 2026-09-02) on the occupancy lane of `occupancy-build-brief-2026-09-02.md` (PR-B′) and the batch-import contract of `docs/portal-batch-import-and-corrections.md` (ratified 2026-07-07). The intake profile of 2026-08-29, held in the project's private records, is the evidential basis for every reading rule below; the ten questions it puts to the compiler are still unanswered (he is back after Saturday 6 September), so each reading is recorded here as an assumption he can overturn per place in review.
 
 ## 1. What ships
 
 1. **Import columns.** The bulk-import row gains one period per row (`convex/lib/occupancyImport.ts`; column table in the import contract doc): rows of one place share `source_locator` and are numbered by `segment_index`; the temporal, location, and provenance columns are the `occupancy_v1` contract in CSV form. `segmentFromImportRow` is the one reading of the columns; vocabulary and number problems are reported there, and the set is then validated by `assertOccupancySet` exactly as an RA submission is, so the import cannot accept what the RA pane refuses.
 2. **Ingest mutation.** `batchImport:adminImportOccupancyBatch`, admin-key only, acting as a named active service or admin user (`actor_email`), the route used for the Port Vila survey seed. Each accepted place lands **submitted**: a `needs_review` task carrying the first period's location assertion (so the reviewer sees the grade), a submitted `guided_observation_v1` draft with every target year `not_assessed`, the `site_occupancies` rows, and the derived census-year presence and location rows as `derived_unconfirmed`, all written through `recordOccupancySet`, the write route now shared with `submitOccupancies`. Per-place reports (imported / rejected / parked_sensitive / skipped_existing); idempotent per source on the (source, locator) key and the content hash; caps of 100 places or 400 rows per run. Builder notes travel as `import_note_n` info checks on the task.
-3. **Builder.** `scripts/build_vu_woodberry_import.py` reads the two station workbooks from their quarantine in pow-research (SHA-256 checked against the profile), writes per workbook the import CSV (the reviewable artefact), chunked run files, and `report.md`; nothing derived from the workbooks is committed here. Every repair, exclusion, and reading rule is a named constant in the script.
+3. **Builder.** `scripts/build_vu_woodberry_import.py` reads the two station workbooks from their quarantine in the private research tier (SHA-256 checked against the profile), writes per workbook the import CSV (the reviewable artefact), chunked run files, and `report.md`; nothing derived from the workbooks is committed here. Every repair, exclusion, and reading rule is a named constant in the script.
 4. **Not in scope.** The two missionary workbooks (tenures) wait on the living-persons ruling; the collection display layer (`collection.v1`, layer families pilot 1) is separate; the workbench curator screen keeps importing drafts without periods until it adopts the columns.
 
 ## 2. Why submitted, when the import contract says drafts
@@ -48,9 +48,10 @@ Period shapes: 21 known–known, 64 known–after, 1 between–after, 1 unknown�
 Convex before static: deploy the branch's `convex/` to the target deployment before merging. Then, from the repo root with that deployment selected:
 
 ```
+export POW_PRIVATE_DATA_DIR="/path/to/private/data"   # the private research tier's data directory
 uv run --with openpyxl python scripts/build_vu_woodberry_import.py
-npx convex run batchImport:adminImportOccupancyBatch "$(cat ~/GIT/pow-research/data/derived/vu_woodberry_import/run-catholic-01.json)"
-npx convex run batchImport:adminImportOccupancyBatch "$(cat ~/GIT/pow-research/data/derived/vu_woodberry_import/run-protestant-01.json)"
+npx convex run batchImport:adminImportOccupancyBatch "$(cat "$POW_PRIVATE_DATA_DIR/derived/vu_woodberry_import/run-catholic-01.json")"
+npx convex run batchImport:adminImportOccupancyBatch "$(cat "$POW_PRIVATE_DATA_DIR/derived/vu_woodberry_import/run-protestant-01.json")"
 ```
 
 The service actor `service+claude@religionmap.org` must exist and be active on the deployment (it does on dev from the Port Vila seed). Re-running a file skips every place already imported and reports it. `pastel-goshawk-398` is the deployment religionmap.org serves, so the run is a live action: JB runs it.
