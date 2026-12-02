@@ -215,26 +215,37 @@ test("v4 to v5: confirming the pending result checks it against the contributor'
   await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018, "confirm", undefined, undefined, 6), /conflicts with an observed status/);
 });
 
-test("v4 to v5: a confirmed v4 year rejected while its pending result was shown stays rejected on re-derivation", async () => {
+test("v4 to v5: a v4 year rejected while a different v5 result was pending is put to the reviewer once under v5", async () => {
   const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
   const stored = v4StoredRows(segments, { 2018: "reviewer_confirmed" });
   const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
   await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
   const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
-  assert.equal(row2018().pending_rederivation.derived_status, "absent");
   await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "reject", "Neither result fits the sources.", undefined, 4);
   await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
-  assert.deepEqual([row2018().review_state, row2018().derivation_version], ["reviewer_rejected", "occupancy_derivation_v4"]);
+  assert.deepEqual([row2018().review_state, row2018().derived_status, row2018().derivation_version], ["derived_unconfirmed", "absent", "occupancy_derivation_v5"]);
+  // rejected again under v5, it stays rejected: its hash is now the current one
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "reject", "Neither result fits the sources.", undefined, 6);
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 7);
+  assert.equal(row2018().review_state, "reviewer_rejected");
 });
 
 test("v4 to v5: a confirmed v4 year held by the guard still follows a community's naming in its count", async () => {
-  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
-  const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed" }).map((r) => ({ ...r, communities_in_use: 5 }));
-  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  // one community worshipping throughout 2010 to 2020: in use in 2013 and 2018
+  const established = row("o:0", { contract_version: "occupancy_v2", segment_index: 0, link_id: LINK, card_kind: "period", occurrence: "took_place", established_basis: ["named_as_functioning"], coverage: "throughout", start_mode: "known", start_date: "2010", start_basis: "first_seen_only", end_mode: "known", end_date: "2020", end_basis: "last_seen_only", end_reason: "unknown", source_reference: "archive:parish-history" });
+  const segments = [occupancies.segmentOf(established)];
+  const v4Hash = lib.occupancyInputsHash(segments, { rules: RULES_V4, version: lib.OCCUPANCY_DERIVATION_VERSION_V4 });
+  const stored = lib.derivePresence(segments, task.target_years, { rules: RULES_V4 }).map((p) => ({
+    derived_state_id: `draft_1:presence:${p.target_year}`, task_id: "task_1", parent_evidence_draft_id: "draft_1", target_year: p.target_year,
+    derived_status: p.derived_status, rule_id: p.rule_id, use_level: p.use_level, segment_rules: p.segment_rules, derivation_version: "occupancy_derivation_v4", inputs_hash: v4Hash,
+    review_state: "reviewer_confirmed", conflicts_observation: false, communities_in_use: p.communities_in_use ?? null, created_at: 1, updated_at: 1,
+  }));
+  // unnamed when v4 stored it
+  assert.equal(stored.find((r) => r.target_year === 2013).communities_in_use, null);
+  const { db, ctx, draft, taskDoc } = await seededWorld([established], { derived_target_year_states: stored, occupancy_links: [linkRow] });
   await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
   const row2013 = db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
-  const fresh = lib.derivePresence(segments, task.target_years).find((p) => p.target_year === 2013);
-  assert.deepEqual([row2013.review_state, row2013.derivation_version, row2013.inputs_hash, row2013.communities_in_use], ["reviewer_confirmed", "occupancy_derivation_v4", V4_GOLDEN_HASH, fresh.communities_in_use ?? null]);
+  assert.deepEqual([row2013.review_state, row2013.derived_status, row2013.derivation_version, row2013.inputs_hash, row2013.communities_in_use], ["reviewer_confirmed", "present", "occupancy_derivation_v4", v4Hash, 1]);
 });
 
 test("v4 to v5: a rejected v4 proposal that v5 derives the same stays rejected; one that changes is proposed again", async () => {
