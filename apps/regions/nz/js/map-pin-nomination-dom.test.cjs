@@ -1665,6 +1665,11 @@ for (const order of [[0, 1], [1, 0]]) {
   assert.ok(listeners.input?.length, "the autosave was not bound");
   listeners.input[0]({ target: null });
   assert.ok(timer, "no autosave was scheduled");
+  // attached, the same timer saves the form
+  timer();
+  assert.ok(JSON.parse(loaded.storage.getItem("powRapidDraft:NZ:task_5")).saved_at, "an attached form did not save");
+  loaded.storage.setItem("powRapidDraft:NZ:task_5", JSON.stringify({ values: { directObservation: "Service on Sunday" } }));
+  listeners.input[0]({ target: null });
   form.isConnected = false;
   timer();
   assert.strictEqual(loaded.storage.getItem("powRapidDraft:NZ:task_5"), JSON.stringify({ values: { directObservation: "Service on Sunday" } }), "a detached form overwrote the kept draft");
