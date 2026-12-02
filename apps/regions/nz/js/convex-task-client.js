@@ -589,6 +589,10 @@
             return await this.request("query", "occupancies:listTaskOccupancies", args);
         }
 
+        async listOccupancyLinks(args) {
+            return await this.request("query", "occupancies:listOccupancyLinks", args);
+        }
+
         async listDerivedStates(args) {
             return await this.request("query", "occupancies:listDerivedStates", args);
         }

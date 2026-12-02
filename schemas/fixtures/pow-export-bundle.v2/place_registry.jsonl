@@ -1,0 +1,1 @@
+{"site_id":"osm:node/9000000001","status":"active","replaced_by":[],"refs":[{"ref":"osm:node/9000000001","ref_kind":"osm"},{"ref":"task_1","ref_kind":"task"}],"minted_from_task_id":"task_1","created_at":1789182000013}

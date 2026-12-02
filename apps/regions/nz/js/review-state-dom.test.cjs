@@ -51,7 +51,7 @@ const window = {
 };
 window.window = window;
 const context = vm.createContext({ window, document, URLSearchParams, Map, Set, Number, String, Boolean, Array, Object, Promise, console, setTimeout, clearTimeout });
-for (const file of ["task-presentation.js", "review-portal.js"]) {
+for (const file of ["task-presentation.js", "status-vocabulary.js", "ruling-register.generated.js", "review-portal.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, { filename: file });
 }
 const portal = window.__PowReviewPortalTest;
@@ -137,10 +137,30 @@ assert.doesNotMatch(form, /value="relocation"/);
 assert.match(form, /<label for="linkedSiteIds">Linked place<\/label>/);
 assert.match(form, /<input id="linkedSiteIds" name="linkedSiteIds" type="text"/);
 // the help names the identifier forms the server resolves, and what it stores
-assert.match(form, /site identifier, such as n123 or w456, an OpenStreetMap reference such as osm:node\/123, a candidate identifier, or the task identifier or source record of a place in the portal/);
-assert.match(form, /A place in any country may be linked; a task or source record is recorded as its place's site identifier/);
-// the box for the unmatched-link warning sits under the field, hidden until used
-assert.match(form, /<\/small>\s*<div id="linkedSiteWarning" class="review-warning" role="status" aria-live="polite" hidden><\/div>/);
+assert.match(form, /Other place: its site identifier \(n123, w456, or pow:… where one map point holds two places\), an OpenStreetMap reference \(osm:node\/123\), a candidate identifier, or the task identifier of a place in the portal\./);
+// the link a basis requires is said only once that basis is chosen
+assert.match(form, /<small class="muted" id="placeLinksNeeded" hidden><\/small>/);
+// the box for the unmatched-link warning sits under the link fields, hidden until used
+assert.match(form, /<div id="linkedSiteWarning" class="review-warning wide" role="status" aria-live="polite" hidden><\/div>/);
+// review_v2 (definition 0.1.7): the untyped field is kept for a duplicate
+// alone and starts hidden; typed place links, the coding-rule line, the
+// basis and accounts, criteria 1 to 3, the rejection kinds and the rulings
+// picker sit in the form
+assert.match(form, /<div id="legacyLinkField" hidden>\s*<label for="linkedSiteIds">/);
+assert.match(form, /This is a coding rule; it does not rule on any community(?:'|&#39;|&#039;)s claim to the place\./);
+assert.match(form, /<details id="identityAccounts" class="wide identity-accounts">\s*<summary id="identityAccountsSummary">Basis and accounts<\/summary>/);
+// a refusal is announced where the reviewer is
+assert.match(form, /<span id="decisionStatusText" class="muted" role="alert">/);
+// a checkbox in the decision form keeps its own small box: the page's
+// full-width input rule is reset inside a checkbox row
+{
+    const page = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "review.html"), "utf8");
+    assert.match(page, /\.inline-check input\[type="checkbox"\] \{ width: auto; min-height: 0; flex: none;/);
+}
+assert.match(form, /data-action="add-link"[^>]*>Add a linked place</);
+for (const key of ["c1", "c2", "c3"]) assert.match(form, new RegExp(`<select id="criterion_${key}" name="criterion_${key}"`));
+for (const kind of ["criteria_not_met", "civic_observance", "component_of_other_place", "data_problem", "system_test"]) assert.match(form, new RegExp(`<option value="${kind}" >`));
+assert.match(form, /Does not meet the project(?:'|&#39;|&#039;)s criteria<\/option>/);
 assert.deepEqual([...portal.parseLinkedSiteIds(" nz-a ,\n nz-b,, ")], ["nz-a", "nz-b"]);
 assert.deepEqual([...portal.parseLinkedSiteIds(undefined)], []);
 for (const basis of ["successor_at_new_site", "end_and_new_foundation", "split", "merge"]) {
@@ -186,6 +206,17 @@ const linkedDetail = elements.get("detailPanel").innerHTML;
 assert.match(linkedDetail, /<br>Identity: successor at a new site/);
 assert.match(linkedDetail, /<br>Linked place: nz-a, &lt;b&gt;x&lt;\/b&gt;/);
 assert.equal(portal.identityLabel("relocation"), "relocation (before definition 0.1.6)");
+
+// a criteria rejection shows its pill and caveat; a proposed ruling cited carries the badge
+portal.state.selected = {
+    task: { task_id: "t-rej", name: "Hall", status: "reviewed", task_type: "verify", priority: "high" },
+    latestReview: { decision_status: "rejected", rejection_kind: "criteria_not_met", criteria_assessment: { c1: { finding: "met" }, c2: { finding: "not_met", reason: "held_once_only" }, c3: { finding: "met" } }, rulings_cited: ["R-2026-12-02-02", "R-2026-12-02-10"], decision_note: "A graduation hall." },
+};
+portal.renderDetail();
+const rejectedDetail = elements.get("detailPanel").innerHTML;
+assert.match(rejectedDetail, /Does not meet the project(?:'|&#39;|&#039;)s criteria \(criterion 2: held once only\)/);
+assert.match(rejectedDetail, /It does not judge whether the site is sacred/);
+assert.match(rejectedDetail, /R-2026-12-02-02 <span class="badge-proposed"[^>]*>Proposed rule<\/span>, R-2026-12-02-10\s*<br>/);
 
 // a task that cannot be decided offers no chooser menu and disables the two buttons
 const closed = portal.decisionForm(row("t9", "exported").task, null);
@@ -327,7 +358,7 @@ const revertDone = (async () => {
 // submit of the same links carries confirm_unmatched_links, and editing the
 // field resets it; other refusals are unchanged. runs after the revert
 // block above, which shares the client and the selection
-revertDone.then(async () => {
+const unmatchedDone = revertDone.then(async () => {
     const sent = [];
     let refusal = null;
     window.PowConvexTaskClient.prototype.recordReviewDecision = async (args) => {
@@ -355,7 +386,7 @@ revertDone.then(async () => {
     const listeners = {};
     const linkForm = {
         decisionStatus: field("deferred"),
-        identityDecision: field("successor_at_new_site"),
+        identityDecision: field("duplicate"),
         linkedSiteIds: Object.assign(field("n12354"), { addEventListener(type, fn) { (listeners[type] ||= []).push(fn); }, focus() {} }),
         acceptedAction: field(""),
         requiredFollowUp: field(""),
@@ -444,6 +475,144 @@ revertDone.then(async () => {
     assert.equal(fetched.length, 1);
     console.log("review unmatched-link dom test passed");
 }).catch((error) => { console.error(error); process.exit(1); });
+
+// review_v2 (definition 0.1.7): the payload carries the findings, typed
+// links, criteria, rejection kind and cited rulings, and the form refuses
+// what the server would refuse before sending. runs after the unmatched-link
+// block, which shares the client and the selection
+unmatchedDone.then(async () => {
+    const sent = [];
+    window.PowConvexTaskClient.prototype.recordReviewDecision = async (args) => {
+        sent.push(JSON.parse(JSON.stringify(args)));
+        return { task_id: args.taskId, review_decision_id: "r2", task_status: "reviewed" };
+    };
+    window.PowConvexTaskClient.prototype.listReviewQueue = async () => [];
+    const status = element("decisionStatusText");
+    const button = element("recordDecisionButton");
+    const field = (value = "") => ({ value, addEventListener() {}, focus() {} });
+    const v2Form = {
+        decisionStatus: field("accepted_for_export"),
+        identityDecision: field("same_site"),
+        linkedSiteIds: field(""),
+        acceptedAction: field(""),
+        requiredFollowUp: field(""),
+        decisionNote: field("Checked the dossier and its sources."),
+        criterion_c1: field("met"),
+        criterion_c2: field("met"),
+        criterion_c3: field("uncertain"),
+        criterion_c1_reason: field(""), criterion_c2_reason: field(""), criterion_c3_reason: field(""),
+        criterion_c1_note: field(""), criterion_c2_note: field(""), criterion_c3_note: field(""),
+        rejectionKind: field(""),
+        addEventListener() {},
+        querySelectorAll: () => [],
+        querySelector: (selector) => (selector === 'button[type="submit"]' ? button : null),
+    };
+    const submit = () => portal.submitDecision({ preventDefault() {}, currentTarget: v2Form });
+    const fresh = () => {
+        portal.state.selected = row("t-v2", "needs_review");
+        portal.state.drafts = [{ evidence_draft_id: "d-v2", task_id: "t-v2", draft_status: "submitted" }];
+        portal.state.content = null;
+        portal.state.busy = false;
+        portal.state.reviewSnapshot = { snapshot_hash: "a".repeat(64), snapshot: {} };
+        portal.wireDecisionForm(v2Form);
+        portal.state.passages = [{ passage_key: "resumption|2004|v1", kind: "resumption", passage_date: { mode: "known", date: "2004" }, label: "Worship resumed, 2004", link_ids: ["v1"], occupancy_ids: ["b"] }];
+    };
+    fresh();
+    // acceptance answers every passage
+    await submit();
+    assert.equal(sent.length, 0);
+    assert.match(status.textContent, /Record an identity finding for each passage before accepting: "Worship resumed, 2004"/);
+    // resumed worship found neither is refused with the remedy
+    portal.state.findings["resumption|2004|v1"] = [{ relation: "neither", neither_reason: "inactive_site_taken_without_consent", rejected_reading: "The returning parish continues it.", account_source: "Parish history" }];
+    await submit();
+    assert.equal(sent.length, 0);
+    assert.match(status.textContent, /needs its own identifier/);
+    // a sale with its rejected reading is sent as review_v2
+    portal.state.findings["resumption|2004|v1"] = [{ relation: "succeeds", manner_of_passage: "sale", neither_reason: "", rejected_reading: "The buyers began a new place.", account_source: "Sale record" }];
+    portal.state.rulingsCited.add("R-2026-12-02-09");
+    await submit();
+    assert.equal(sent.length, 1);
+    const accepted = sent[0].decision;
+    assert.equal(accepted.review_contract_version, "review_v2");
+    assert.deepEqual(accepted.identity_findings, [{ passage_key: "resumption|2004|v1", passage_date: { mode: "known", date: "2004" }, relation: "succeeds", rejected_reading: "The buyers began a new place.", account_source: "Sale record", competing: false, manner_of_passage: "sale" }]);
+    assert.deepEqual(accepted.criteria_assessment, { c1: { finding: "met" }, c2: { finding: "met" }, c3: { finding: "uncertain" } });
+    assert.deepEqual(accepted.rulings_cited, ["R-2026-12-02-09"]);
+    assert.equal(accepted.rejection_kind, undefined);
+    assert.equal(accepted.linked_site_ids, undefined);
+
+    // acceptance needs the identity decision and an assessment with nothing not met
+    fresh();
+    v2Form.identityDecision.value = "";
+    await submit();
+    assert.match(status.textContent, /Choose the identity decision before accepting/);
+    v2Form.identityDecision.value = "new_candidate";
+    portal.state.passages = [];
+    v2Form.criterion_c2.value = "not_met";
+    await submit();
+    assert.match(status.textContent, /Criterion 2 is not met: choose the reason/);
+    v2Form.criterion_c2_reason.value = "held_once_only";
+    await submit();
+    assert.match(status.textContent, /cannot be accepted/);
+    assert.equal(sent.length, 1);
+
+    // a rejection names its kind; the criteria pill names the criterion
+    v2Form.decisionStatus.value = "rejected";
+    await submit();
+    assert.match(status.textContent, /Choose why the record is rejected/);
+    v2Form.rejectionKind.value = "criteria_not_met";
+    await submit();
+    assert.equal(sent.length, 2);
+    assert.equal(sent[1].decision.rejection_kind, "criteria_not_met");
+    assert.deepEqual(sent[1].decision.criteria_assessment.c2, { finding: "not_met", reason: "held_once_only" });
+    assert.equal(portal.rejectionPillText("criteria_not_met", sent[1].decision.criteria_assessment), "Does not meet the project's criteria (criterion 2: held once only)");
+    v2Form.rejectionKind.value = "";
+    v2Form.criterion_c2.value = "met";
+    v2Form.criterion_c2_reason.value = "";
+
+    // typed links fit the basis; a moved_from link adds a move to answer
+    fresh();
+    v2Form.decisionStatus.value = "deferred";
+    v2Form.identityDecision.value = "successor_at_new_site";
+    await submit();
+    assert.match(status.textContent, /needs a "predecessor" link/);
+    portal.state.placeLinks = [{ link_type: "predecessor", other_place_ref: "n42" }];
+    await submit();
+    assert.equal(sent.length, 3);
+    assert.deepEqual(sent[2].decision.place_links, [{ link_type: "predecessor", other_place_ref: "n42" }]);
+    v2Form.identityDecision.value = "same_site";
+    portal.state.placeLinks = [{ link_type: "moved_from", other_place_ref: "w300", start: { mode: "known", date: "2013" } }, { link_type: "shares_precinct", other_place_ref: "n7", start: { mode: "known", date: "1998" } }];
+    const passages = portal.currentPassages();
+    assert.deepEqual(JSON.parse(JSON.stringify(passages.map((p) => [p.passage_key, p.label]))), [["resumption|2004|v1", "Worship resumed, 2004"], ["move|moved_from|w300", "Moved, 2013"]]);
+    assert.match(portal.passageFindingsHtml(false), /<legend>Moved, 2013<\/legend>/);
+    assert.match(portal.passageFindingsHtml(false), /The sources do not show the precinct/);
+    assert.match(portal.placeLinksProblem("new_candidate", [{ link_type: "moved_from", other_place_ref: "w1" }], {}), /does not fit/);
+    assert.equal(portal.placeLinksProblem("new_candidate", [{ link_type: "shares_precinct", other_place_ref: "w1" }], {}), "");
+    assert.match(portal.placeLinksProblem("merge", [{ link_type: "merged_into", other_place_ref: "t-v2" }], { task_id: "t-v2" }), /another place/);
+    // competing accounts are marked competing and need their own sources
+    const key = "resumption|2004|v1";
+    assert.match(portal.findingsProblem(passages, [
+        { passage_key: key, relation: "continues", rejected_reading: "Read as a new place.", account_source: "Deed" },
+        { passage_key: key, relation: "continues", rejected_reading: "Read as a new place.", account_source: "deed" },
+    ], false, "same_site", []), /its own source/);
+    assert.equal(portal.findingsProblem(passages, [], false, "new_candidate", []), "");
+    assert.equal(portal.findingsProblem([{ passage_key: "community_change|a|b", kind: "community_change", label: "Community changed, 1950" }], [], false, "new_candidate", []), "Worship continues at this place. Date the end of one community's period and the start of the next.");
+    console.log("review v2 dom test passed");
+}).catch((error) => { console.error(error); process.exit(1); });
+
+// a curator or admin downloads every page of the rejected candidates as
+// jsonl; a reviewer is not offered the download
+assert.equal(portal.canDownloadRejected({ roles: ["reviewer"] }), false);
+assert.equal(portal.canDownloadRejected({ roles: ["reviewer", "curator"] }), true);
+assert.equal(portal.canDownloadRejected({ roles: ["admin"] }), true);
+{
+    const pages = { null: { page: [{ task_id: "t1" }, { task_id: "t2" }], is_done: false, continue_cursor: "c1" }, c1: { page: [{ task_id: "t3" }], is_done: true, continue_cursor: "c2" } };
+    const asked = [];
+    portal.rejectedCandidatesJsonl(async (cursor) => { asked.push(cursor); return pages[String(cursor)]; }).then((text) => {
+        assert.deepEqual(asked, [null, "c1"]);
+        assert.equal(text, '{"task_id":"t1"}\n{"task_id":"t2"}\n{"task_id":"t3"}\n');
+        console.log("rejected candidates download: ok");
+    }).catch((error) => { console.error(error); process.exit(1); });
+}
 
 // the transport dot is its own axis
 element("transportDot");
