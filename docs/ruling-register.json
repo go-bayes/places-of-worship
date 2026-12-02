@@ -4,7 +4,7 @@
     "path": "docs/operational-definition.md",
     "version": "0.1.7",
     "revision": "2026-12-02",
-    "sha256": "ae3d53d4fab1c467f57b271cca5544359a1df6f21551432b8acd5b9bb6cf9a88",
+    "sha256": "492946913465e9a2fa6ff46daf670b85fffb050628c519a13be549eb3cf609c0",
     "seeded_from_commit": "77cda6f9bbd23cd1c74a69cf91d2cf1bfb6b3637"
   },
   "entries": [
@@ -1037,6 +1037,296 @@
       "ordinal": 1,
       "tag": "proposed, 2026-12-02",
       "text_sha256": "df3acf24b575409b0b25ce64231b2c163d8c5a82347f64ea7a7b005f8232fe80"
+    },
+    {
+      "ruling_id": "R-2026-12-02-55",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Purpose and entity",
+      "first_words": "That space stays part of the host body's",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "e5397c51b5797bfd7aa636d3e2d093c1ae2381ca1ed441b114da44cbe15c779c"
+    },
+    {
+      "ruling_id": "R-2026-12-02-56",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Purpose and entity",
+      "first_words": "The hall stays a space of the parish's",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "de4098fbc4a33c9ea256384bd28308daf062bc6781b9ea4591989197cffbeec0"
+    },
+    {
+      "ruling_id": "R-2026-12-02-57",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Purpose and entity",
+      "first_words": "With no link in use, the year is",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "f52efbb51a5aaccdcebed7f0c7282bb6d907b40e26fedb523ea6b50828d58df1"
+    },
+    {
+      "ruling_id": "R-2026-12-02-58",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Purpose and entity",
+      "first_words": "Otherwise the year is uncertain if the evidence",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "ecdea79abe92b61cf179f38bd54784caf3272b8736fc630c5a10eb4f812392fa"
+    },
+    {
+      "ruling_id": "R-2026-12-02-59",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Criteria",
+      "first_words": "The Sukkah Mobile example under Worked examples shows",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "95dc0ba7260ecce41c2f0e9267d1b03a437ce355f1bb0e2df241cf5c7c7862bf"
+    },
+    {
+      "ruling_id": "R-2026-12-02-60",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Mapping",
+      "first_words": "Within one plotted point we count one place",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "0d984ce041c1b1c0d2d2b915b8f4b729b7606f81406352855f883f8c4856e213"
+    },
+    {
+      "ruling_id": "R-2026-12-02-61",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Evidence, privacy, and limits",
+      "first_words": "When we widen the uncertainty, the published record",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "1a18c13e4ef29dbd18877f6143ba607b3be78bca62c75a59915ffb0a399ae0a5"
+    },
+    {
+      "ruling_id": "R-2026-12-02-62",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Cemeteries and homes",
+      "first_words": "In a domestic setting, we say that a",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "77d539e7ce32ca09c15300e9dc7be2ce76df196e3e023260a060bad43f1e7a48"
+    },
+    {
+      "ruling_id": "R-2026-12-02-63",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Identity over time",
+      "first_words": "One location can hold several sites, such as",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "76c16b1ced87f84c79505f7d60948d30d769f8ebe126346031d9a238afec7c85"
+    },
+    {
+      "ruling_id": "R-2026-12-02-64",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Identity over time",
+      "first_words": "At Latimer Square in Christchurch, St John's parish",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "a24496dcd000b0a17be460698e1a723274135dbc914a2cdd621dadd17f0ecfab"
+    },
+    {
+      "ruling_id": "R-2026-12-02-65",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Moves to another site",
+      "first_words": "At the destination, one of four cases applies",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "112fd51eee10e4aa7cb339c2eefb52a9fb3d03b8ae1bede133097a72648258ef"
+    },
+    {
+      "ruling_id": "R-2026-12-02-66",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Moves to another site",
+      "first_words": "Continuation of or succession to an existing place",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "94092ce472360ff36e06952622dc9afe92d5bb0a2ef2d1b28f012d74325cf279"
+    },
+    {
+      "ruling_id": "R-2026-12-02-67",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Moves to another site",
+      "first_words": "Continuation of or succession to an existing place",
+      "ordinal": 1,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "94092ce472360ff36e06952622dc9afe92d5bb0a2ef2d1b28f012d74325cf279"
+    },
+    {
+      "ruling_id": "R-2026-12-02-68",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Moves to another site",
+      "first_words": "Joining an active place of worship: if the",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "6740e6c7cccc53507ad641f2cb5ce0fd7e6883639471b6ee9143def2c2ff2422"
+    },
+    {
+      "ruling_id": "R-2026-12-02-69",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Moves to another site",
+      "first_words": "No succession to an earlier place of worship:",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "345f224bc35ba90edb7a817a759ce841c72f1413667dd35cb3950e12c45b7ca0"
+    },
+    {
+      "ruling_id": "R-2026-12-02-70",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Worked examples",
+      "first_words": "If another body later takes over the worship",
+      "ordinal": 0,
+      "tag": "see *Purpose and entity*; ruling, 2026-12-02",
+      "text_sha256": "5dc6c48f0b2cb775d3614f60163321d1f3f0b832f7e7d112404816b02c32c1a2"
+    },
+    {
+      "ruling_id": "R-2026-12-02-71",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Worked examples",
+      "first_words": "St John's parish made the site available (ruling,",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "65e2cee207e8368034b331b2fab01949f2a805283fd33f3dd17c431d1a87638e"
+    },
+    {
+      "ruling_id": "R-2026-12-02-72",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Worked examples",
+      "first_words": "Between the demolition and the opening in August",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "74aa9f9f7e3bffa1824942dc9e9b629c6ccd907afaf72e80dc734f25e20e6c3d"
+    },
+    {
+      "ruling_id": "R-2026-12-02-73",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Worked examples",
+      "first_words": "Two identifiers, if both uses meet the criteria",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "9970cb686c55e37b03c2380c86b89ad6fa37326c794404ed7f5d213bede53f53"
+    },
+    {
+      "ruling_id": "R-2026-12-02-74",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Worked examples",
+      "first_words": "It left Whakatāne in 1879 by an arrangement",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "1f8beb2e9c48ec23db26014e83364fb7504ad3bbfc851130f10d7383fd5dc4f9"
+    },
+    {
+      "ruling_id": "R-2026-12-02-75",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Worked examples",
+      "first_words": "The place at its original site becomes inactive",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "b944fe5ace79adcf30c92964f5f8c09b1de7926ef3d2209d704c9f69571245c3"
+    },
+    {
+      "ruling_id": "R-2026-12-02-76",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Worked examples",
+      "first_words": "A church shifted within the ground it used",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "9e2bb11881d0bd29a0277eb317707fd5361448bdb626e3fbd9e769fea2fd4bbf"
+    },
+    {
+      "ruling_id": "R-2026-12-02-77",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Worked examples",
+      "first_words": "A joint-family compound of dozens whose worship is",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "8b030f044cf0f248e606b67d434c8d203b43e28509ac6c9f2b922b2537aaca39"
+    },
+    {
+      "ruling_id": "R-2026-12-02-78",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Measurement over time",
+      "first_words": "A year is not in use when evidence",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "1890e66149362ef862b4f71da9c29a97882de5a995eb5074dfe7d1d1178209b5"
+    },
+    {
+      "ruling_id": "R-2026-12-02-79",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Measurement over time",
+      "first_words": "The year is uncertain when neither can be",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "34fc2b7ddbd01fffdab0e26c4d23c67bf8363310f791fc053710cbf6824db752"
+    },
+    {
+      "ruling_id": "R-2026-12-02-80",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Measurement over time",
+      "first_words": "Years that no evidence covers are unknown, not",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "d55a5717f9de067bed463c46bdec98cac9a6c804bad83b94220e765337d7bd09"
+    },
+    {
+      "ruling_id": "R-2026-12-02-81",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Version history",
+      "first_words": "A burial ground belonging to a place of",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "bdb9bd4b05d76a4c5d07db690360e560c203e3940a5e670218e2e8aa110bb450"
+    },
+    {
+      "ruling_id": "R-2026-12-02-82",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Version history",
+      "first_words": "A burial ground belonging to a place of",
+      "ordinal": 1,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "bdb9bd4b05d76a4c5d07db690360e560c203e3940a5e670218e2e8aa110bb450"
+    },
+    {
+      "ruling_id": "R-2026-12-02-83",
+      "date": "2026-12-02",
+      "status": "ruled",
+      "section": "Version history",
+      "first_words": "The repairs that followed the final review were",
+      "ordinal": 0,
+      "tag": "ruling, 2026-12-02",
+      "text_sha256": "3a1adf961c2cc6d325d157df32bdbbc5564075370b5f72e7fc6ab6877cef8dd3"
     }
   ]
 }
