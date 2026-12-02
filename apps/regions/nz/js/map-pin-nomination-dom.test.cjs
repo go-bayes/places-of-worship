@@ -203,7 +203,7 @@ for (const [label, search, mode] of [
 ]) {
   const loaded = constructPortal({ search });
   const { app } = loaded;
-  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest>Add / Revise</h2>' });
+  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest="intro">Add / Revise</h2>' });
   const calls = [];
   const views = [];
   app.map = { setView: (...args) => views.push(args), getZoom: () => 10 };
@@ -286,7 +286,7 @@ const branchPortal = ({ search = nominateSearch, storage = {}, real = [] } = {})
   notice.hidden = true;
   elements.set("mapPinNotice", notice);
   // the work pane at rest, as renderInitialDetail paints it
-  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest>Add / Revise</h2>' });
+  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest="intro">Add / Revise</h2>' });
   const calls = [];
   loaded.calls = calls;
   loaded.notice = notice;
@@ -374,7 +374,7 @@ for (const [label, setup, reason, options = {}] of [
   ["a quick photo still sending after its card closed", ({ app }) => { app.quickPhotoSendsInFlight = 1; }, "photo"],
   ["a submission in flight", ({ app }) => { app.entrySubmitsInFlight = 1; }, "submission"],
   ["an attachment upload", ({ app }) => { app.attachmentUploadInFlight = true; }, "attachments"],
-  ["promised attachments", ({ app }) => { app.pendingEvidenceAttachTaskId = "task_9"; }, "attachments"],
+  ["promised attachments on a mounted confirmation", ({ app, element }) => { app.pendingEvidenceAttachTaskId = "task_9"; element("confirmAttachmentsBlock", {}); }, "attachments"],
   ["a location request", ({ app }) => { app.locationRequestsInFlight = 1; }, "location"],
   ["unsaved changes in add", ({ app }) => { app.portalMode = "add"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
   ["unsaved changes in another activity", ({ app }) => { app.portalMode = "assigned"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
@@ -440,7 +440,7 @@ for (const [label, setup, reason, options = {}] of [
 // the resting work pane is idle
 {
   const loaded = branchPortal();
-  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest>Add / Revise</h2>' });
+  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest="intro">Add / Revise</h2>' });
   loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
   assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "the resting pane held the link back");
 }
@@ -550,7 +550,7 @@ for (const [label, previous, expectRepaint] of [["same contributor", "user_1", 0
 // the task refresh repaints the add card only while the pane is at rest
 {
   const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
-  assert.ok(/!document\.body\?\.classList\?\.contains\("entry-open"\) && this\.detailPanelAtRest\(\)\) \{\s*this\.renderInitialDetail\(\);/.test(source), "the refresh repaints an occupied pane");
+  assert.ok(/!document\.body\?\.classList\?\.contains\("entry-open"\) && this\.detailPanelRestKind\(\) === "intro"\) \{\s*this\.renderInitialDetail\(\);/.test(source), "the refresh repaints a pane other than the intro card");
 }
 
 // the as-of date a blank card inherits from the observation date travels
@@ -1354,7 +1354,7 @@ for (const [label, setup] of [
 // the attachment list is counted while it loads
 {
   const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
-  assert.ok(source.includes("<h2 data-detail-rest>Periods recorded</h2>"), "the periods receipt is not marked as rest");
+  assert.ok(source.includes('<h2 data-detail-rest="receipt">Periods recorded</h2>'), "the periods receipt is not marked as rest");
   assert.ok(source.includes("guarded(() => (periodsError ? this.enterPinMode() : this.nominateAnother()))"), "Add another place replaces a pane with unsaved periods");
   const finish = source.slice(source.indexOf("finishOccupancyEntry(context) {"), source.indexOf("finishOccupancyEntry(context) {") + 800);
   assert.ok(finish.includes("this.enterPinMode();") && !finish.includes("nominateAnother"), "the periods form's Done opens the waiting link");
@@ -1378,7 +1378,7 @@ for (const [label, setup] of [
   const panel = loaded.elements.get("detailPanel");
   app.renderOccupancyRecorded({ nomination: true }, { derived_years: [] }, 1);
   assert.strictEqual(entryOpen, false, "the receipt left the entry open");
-  assert.ok(panel.innerHTML.includes("<h2 data-detail-rest>Periods recorded</h2>"));
+  assert.ok(panel.innerHTML.includes('<h2 data-detail-rest="receipt">Periods recorded</h2>'));
   findNodes(loaded.notice, node => node.tagName === "button")[0].click();
   assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "the link did not open from the receipt");
 }
@@ -1395,6 +1395,49 @@ for (const [label, setup] of [
   assert.strictEqual(urls.length, 1, "the earlier nomination stayed in the address");
   assert.strictEqual(app.mapPinRequest, null);
   assert.strictEqual(app.pendingDeepLink?.mode, "revise");
+}
+
+// the receipt with its task still selected is not open work
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest="receipt">Periods recorded</h2>' });
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  assert.strictEqual(app.mapPinBusyReason(), null, "a task behind the receipt held the link back");
+}
+// the promised-files reminder holds only while its confirmation is mounted
+{
+  const loaded = branchPortal();
+  const { app, element } = loaded;
+  app.pendingEvidenceAttachTaskId = "task_5";
+  assert.strictEqual(app.mapPinBusyReason(), null, "a stale reminder held the link back");
+  element("confirmAttachmentsBlock", {});
+  assert.strictEqual(app.mapPinBusyReason(), "attachments");
+}
+// an upload running keeps Done on its pane; an issue being filed is counted
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.attachmentUploadInFlight = true;
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  assert.strictEqual(app.finishConfirmation(), false, "Done left during an upload");
+  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+  const start = source.indexOf("async submitIssueReport(");
+  assert.ok(/this\.entrySubmitsInFlight = \(this\.entrySubmitsInFlight \|\| 0\) \+ 1;[\s\S]{0,2500}finally \{\s*this\.entrySubmitsInFlight = Math\.max/.test(source.slice(start, start + 3500)), "filing an issue is not counted");
+}
+// "nominate another": the session ending between its checks opens nothing
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  app.quickPhoto = null;
+  app.renderBackendPanel = () => {};
+  const realOpen = app.openMapPinWhenIdle.bind(app);
+  app.openMapPinWhenIdle = () => { app.backend = { signedIn: false }; realOpen(); };
+  app.nominateAnother();
+  assert.deepStrictEqual(callNames(loaded), [], "a blank placement opened after the session ended");
+  assert.strictEqual(app.backendUser, null);
 }
 
 console.log("map-pin-nomination-dom tests passed");

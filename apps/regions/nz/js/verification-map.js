@@ -6562,7 +6562,7 @@ class NzVerificationMap {
         this.renderNominationList();
         // the add card counts past submissions; refresh it while at rest
         if (ASSIGNMENT_MODE && this.portalMode === "add" && !this.selectedTask
-            && !document.body?.classList?.contains("entry-open") && this.detailPanelAtRest()) {
+            && !document.body?.classList?.contains("entry-open") && this.detailPanelRestKind() === "intro") {
             this.renderInitialDetail();
         }
         if (ASSIGNMENT_MODE) {
@@ -7142,7 +7142,7 @@ class NzVerificationMap {
         if (!panel) return;
         if (ASSIGNMENT_MODE) {
             panel.innerHTML = `
-                <h2 data-detail-rest>${this.portalMode === "add" ? "Add / Revise" : "Assigned web workpack"}</h2>
+                <h2 data-detail-rest="intro">${this.portalMode === "add" ? "Add / Revise" : "Assigned web workpack"}</h2>
                 <div class="${this.backend?.configured ? "pilot-note" : "demo-warning"}" role="${this.backend?.configured ? "note" : "alert"}">
                     ${this.backend?.configured
                         ? this.portalMode === "add"
@@ -7519,6 +7519,8 @@ class NzVerificationMap {
         const button = document.getElementById("issueSubmitButton");
         if (button) button.disabled = true;
         if (status) status.textContent = "Filing the issue...";
+        // counted, so a map-pin link waits until the issue is filed
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         try {
             const result = await this.backend.createIssueTask({
                 countryCode: COUNTRY_CONFIG.countryCode,
@@ -7555,6 +7557,7 @@ class NzVerificationMap {
             // the form stays open with the error visible; nothing is cleared
             if (status) status.textContent = `${error.message || "Could not file the issue."} Nothing was filed — adjust and try again.`;
         } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
             if (button) button.disabled = false;
         }
     }
@@ -7657,14 +7660,19 @@ class NzVerificationMap {
         if (this.pinMode) return "entry";
         if (this.quickPhoto || this.quickPhotoPicking || this.quickPhotoSendsInFlight > 0) return "photo";
         if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0 || this.detailLoadsInFlight > 0) return "submission";
+        // the promised-files reminder holds only while its confirmation is
+        // mounted; once the contributor has left that pane it is stale
+        const reminder = this.pendingEvidenceAttachTaskId && document.getElementById("confirmAttachmentsBlock");
         if (this.attachmentUploadInFlight || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0
-            || this.pendingEvidenceAttachTaskId || this.attachmentFilesChosen()) return "attachments";
+            || reminder || this.attachmentFilesChosen()) return "attachments";
         if (this.locationRequestsInFlight > 0) return "location";
         if (this.formDirty || this.reviewerReplyTyped()) return "unsaved";
         // the work pane must show its resting card: an open task, an issue,
         // known-history or period form, or the confirmation of a finished
         // entry all replace it
-        if (!ignorePane && (this.selectedTask || document.body?.classList?.contains?.("entry-open") || !this.detailPanelAtRest())) return "task";
+        // a task still selected behind the periods receipt is not open work
+        const receipt = this.detailPanelRestKind() === "receipt";
+        if (!ignorePane && ((this.selectedTask && !receipt) || document.body?.classList?.contains?.("entry-open") || !this.detailPanelAtRest())) return "task";
         if (RAPID_NOMINATION_ENTRY && (this.keptRapidDraft() || this.keptRapidPeriods())) return "saved";
         return null;
     }
@@ -7676,7 +7684,16 @@ class NzVerificationMap {
         const panel = document.getElementById("detailPanel");
         if (!panel) return false;
         if (typeof panel.querySelector === "function") return Boolean(panel.querySelector(":scope > h2[data-detail-rest]"));
-        return String(panel.innerHTML || "").includes("<h2 data-detail-rest>");
+        return String(panel.innerHTML || "").includes("<h2 data-detail-rest=");
+    }
+
+    // which resting card: "intro" (renderInitialDetail) or "receipt" (the
+    // periods receipt); "" when the pane is not at rest
+    detailPanelRestKind() {
+        const panel = document.getElementById("detailPanel");
+        if (!panel) return "";
+        if (typeof panel.querySelector === "function") return panel.querySelector(":scope > h2[data-detail-rest]")?.getAttribute("data-detail-rest") || "";
+        return String(panel.innerHTML || "").match(/<h2 data-detail-rest="([a-z]+)">/)?.[1] || "";
     }
 
     // an answer to a reviewer typed in the sidebar and not yet sent
@@ -8085,7 +8102,8 @@ class NzVerificationMap {
                 this.issueFormOpenTaskId = null;
                 this.renderInitialDetail();
                 this.openMapPinWhenIdle();
-                if (this.pinMode) return;
+                // opened, or the session ended between the checks: nothing more
+                if (this.pinMode || !this.backendUser) return;
             }
         }
         this.enterPinMode();
@@ -8097,7 +8115,7 @@ class NzVerificationMap {
     finishConfirmation() {
         // a withdrawal, undo or request, a queued upload or a removal still
         // running shows its outcome on this pane first
-        if (this.detailLoadsInFlight > 0 || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0) {
+        if (this.detailLoadsInFlight > 0 || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0 || this.attachmentUploadInFlight) {
             const statusEl = document.getElementById("confirmPaneStatus");
             if (statusEl) statusEl.textContent = "Wait for the current step to finish, then press Done.";
             return false;
@@ -11972,7 +11990,7 @@ class NzVerificationMap {
             : `Recorded ${plural(count, "period")}; ${plural(years.length, "census-year proposal")}${years.length ? ` (${years.join(", ")})` : ""} await${years.length === 1 ? "s" : ""} reviewer confirmation.`;
         // a receipt that holds nothing unsaved counts as the resting pane
         panel.innerHTML = `
-            <h2 data-detail-rest>Periods recorded</h2>
+            <h2 data-detail-rest="receipt">Periods recorded</h2>
             <div class="copy-status" role="status">${escapeHtml(recorded)}</div>
             ${conflicts.length ? `<div class="pilot-note" role="note">${escapeHtml(`${plural(conflicts.length, "year")} (${conflicts.join(", ")}) conflict${conflicts.length === 1 ? "s" : ""} with the observed status; a reviewer must settle ${conflicts.length === 1 ? "it" : "them"}.`)}</div>` : ""}
             <div class="button-row">
