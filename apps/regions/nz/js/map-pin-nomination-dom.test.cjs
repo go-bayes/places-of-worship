@@ -1640,6 +1640,36 @@ for (const order of [[0, 1], [1, 0]]) {
   assert.deepStrictEqual(dropped, [], "leaving a place deleted a device draft");
 }
 
+// a pending autosave from a form that has left the page does not overwrite
+// the kept draft
+{
+  const loaded = branchPortal({ storage: { "powRapidDraft:NZ:task_5": JSON.stringify({ values: { directObservation: "Service on Sunday" } }) } });
+  const { app, element, context } = loaded;
+  const listeners = {};
+  const form = element("taskRapidCurrentForm", {
+    isConnected: true,
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    querySelectorAll: () => [],
+  });
+  let timer = null;
+  loaded.window.setTimeout = fn => { timer = fn; return 1; };
+  loaded.window.clearTimeout = () => {};
+  app.markFormDirty = () => {};
+  app.updateRapidSourceFields = () => {};
+  app.updateRapidDiscussionFields = () => {};
+  try {
+    app.bindRapidObservationForm("task", { props: { task_id: "task_5" } });
+  } catch (error) {
+    // later bindings need more of the page; the autosave is bound first
+  }
+  assert.ok(listeners.input?.length, "the autosave was not bound");
+  listeners.input[0]({ target: null });
+  assert.ok(timer, "no autosave was scheduled");
+  form.isConnected = false;
+  timer();
+  assert.strictEqual(loaded.storage.getItem("powRapidDraft:NZ:task_5"), JSON.stringify({ values: { directObservation: "Service on Sunday" } }), "a detached form overwrote the kept draft");
+}
+
 console.log("map-pin-nomination-dom tests passed");
 })().catch(error => {
   console.error(error);

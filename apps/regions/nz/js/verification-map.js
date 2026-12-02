@@ -9702,6 +9702,10 @@ class NzVerificationMap {
         const draftKey = options.props?.task_id || `rapid-${prefix}`;
         const extraIds = options.draftExtraIds || [];
         const persist = () => {
+            // a save still pending when the form left the page (an exit or a
+            // discard) would read its fields as empty and overwrite the kept
+            // draft; it is dropped instead
+            if (!form.isConnected) return;
             const extra = Object.fromEntries(
                 extraIds.map(id => [id, document.getElementById(id)?.value || ""]).filter(([, value]) => value),
             );
