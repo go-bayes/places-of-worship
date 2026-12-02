@@ -14,7 +14,10 @@
 // census years a country uses.
 import type { FunctionChainInput } from "./functionChain.ts";
 import { chainDateBounds, chainDateText } from "./functionChain.ts";
-import { LONG_TEXT_MAX, MEDIUM_TEXT_MAX, isValidPartialDate } from "./limits.ts";
+// a finding's dates keep the check from before deep-time stage 1 (1000 to
+// 2100) until a later step gives a reviewer's dates a floor and confirmations
+import { LONG_TEXT_MAX, MEDIUM_TEXT_MAX, isValidPartialDateBeforeStage1 } from "./limits.ts";
+import { assertChainDateMembers } from "./partialDates.ts";
 import type { OccupancySegment } from "./occupancies.ts";
 import { segmentBounds } from "./occupancies.ts";
 import type {
@@ -306,9 +309,23 @@ export function worshipContinuesAcross(segments: readonly PassageSegmentRow[], d
   });
 }
 
-function assertChainDateShape(label: string, date: ChainDate): void {
+// true when two chain dates are the same object as stored: the same mode and
+// the same raw members, an absent member distinct from an empty one
+function sameChainDate(a: ChainDate, b: ChainDate): boolean {
+  return a.mode === b.mode && a.date === b.date && a.not_earlier_than === b.not_earlier_than && a.not_later_than === b.not_later_than;
+}
+
+// a finding's date keeps the check from before stage 1 (1000 to 2100), except
+// that it may be exactly the stored date of the passage it answers, or, for a
+// moved_from passage, of the record's first other passage, which the portal
+// gives an undated move: that date comes from the evidence the passages were
+// derived from, which met the date checks in force, with its floor and
+// confirmations, when it was written (deep-time stage 1)
+function assertChainDateShape(label: string, date: ChainDate, passageDates: readonly ChainDate[] = []): void {
+  if (passageDates.some((passageDate) => sameChainDate(date, passageDate))) return;
+  assertChainDateMembers(label, date);
   const check = (name: string, value: string | undefined) => {
-    if (!isValidPartialDate(t(value))) throw new Error(`${label}: ${name} must be a date as YYYY, YYYY-MM, or YYYY-MM-DD.`);
+    if (!isValidPartialDateBeforeStage1(t(value))) throw new Error(`${label}: ${name} must be a date as YYYY, YYYY-MM, or YYYY-MM-DD.`);
   };
   if (date.mode === "known") check("the date", date.date);
   else if (date.mode === "between") {
@@ -322,9 +339,9 @@ function assertChainDateShape(label: string, date: ChainDate): void {
 // checks one finding against the identity rules: every finding names
 // the reading it set aside; succeeds names the manner of passage; neither
 // names why; uncertain names the evidence that would settle it
-export function assertIdentityFindingShape(finding: IdentityFinding, label = "Identity finding"): void {
+export function assertIdentityFindingShape(finding: IdentityFinding, label = "Identity finding", passageDates: readonly ChainDate[] = []): void {
   if (t(finding.passage_key).length === 0) throw new Error(`${label}: name the passage it answers.`);
-  assertChainDateShape(label, finding.passage_date);
+  assertChainDateShape(label, finding.passage_date, passageDates);
   const rejected = t(finding.rejected_reading);
   if (rejected.length < MIN_REJECTED_READING) throw new Error(`${label}: record the reading you set aside (at least ${MIN_REJECTED_READING} characters).`);
   if (rejected.length > MEDIUM_TEXT_MAX) throw new Error(`${label}: the rejected reading must be ${MEDIUM_TEXT_MAX} characters or fewer.`);
@@ -365,6 +382,23 @@ export type IdentityFindingsCheck = {
 // each from its own source. resumed worship found neither or uncertain is
 // refused at acceptance, and a new-place basis is refused while
 // worship continues across a passage
+// the stored dates a finding on this passage may carry as they stand: its
+// own, and for the passage of an undated moved_from link the date the portal
+// falls back on, that of the first passage in the record's order that is not
+// a moved_from move
+function storedDatesFor(passage: IdentityPassage, passages: readonly IdentityPassage[], placeLinks: readonly PlaceLinkInput[]): ChainDate[] {
+  const movedFrom = (row: IdentityPassage) => row.passage_key.startsWith(movedFromPassageKey(""));
+  const dates = [passage.passage_date];
+  const undatedLink = placeLinks.some((link) => link.link_type === "moved_from"
+    && movedFromPassageKey(link.other_place_ref) === passage.passage_key
+    && link.start === undefined && link.end === undefined);
+  if (movedFrom(passage) && undatedLink) {
+    const first = passages.find((row) => !movedFrom(row));
+    if (first !== undefined) dates.push(first.passage_date);
+  }
+  return dates;
+}
+
 export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   const findings = check.findings ?? [];
   if (findings.length > MAX_IDENTITY_FINDINGS) throw new Error(`A decision records at most ${MAX_IDENTITY_FINDINGS} identity findings.`);
@@ -373,7 +407,7 @@ export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   findings.forEach((finding, index) => {
     const passage = byKey.get(finding.passage_key);
     const label = passage ? `Identity finding for "${passageLabel(passage)}"` : `Identity finding ${index + 1}`;
-    assertIdentityFindingShape(finding, label);
+    assertIdentityFindingShape(finding, label, passage === undefined ? [] : storedDatesFor(passage, check.passages, check.placeLinks));
     if (passage === undefined) {
       throw new Error(`${label} names a passage the record no longer shows. Reload the task and answer its current passages.`);
     }

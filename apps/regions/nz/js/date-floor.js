@@ -34,7 +34,8 @@
     });
 
     function yearFor(countryCode) {
-        const floor = countryCode ? DATE_FLOOR_YEARS[String(countryCode).toUpperCase()] : undefined;
+        // read trimmed, as the backend reads a stored code
+        const floor = countryCode ? DATE_FLOOR_YEARS[String(countryCode).trim().toUpperCase()] : undefined;
         return Number.isInteger(floor) ? floor : DEFAULT_DATE_FLOOR_YEAR;
     }
 

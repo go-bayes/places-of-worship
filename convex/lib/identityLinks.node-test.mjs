@@ -266,6 +266,10 @@ test("shares a precinct, reuses a building and part of fit any basis, with dates
   assert.doesNotThrow(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "candidate:nz-2", { start: { mode: "known", date: "1998" } })]));
   assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "2001" }, end: { mode: "known", date: "1999" } })]), /ends before it starts/);
   assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "19x9" } })]), /YYYY/);
+  // a place link keeps the date check from before deep-time stage 1 until a
+  // later step gives a reviewer's dates a floor and confirmations
+  assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "0920" } })]), /YYYY/);
+  assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "0000" } })]), /YYYY/);
 });
 
 test("place links are bounded, printable and named once per type", () => {
