@@ -1624,8 +1624,7 @@ for (const order of [[0, 1], [1, 0]]) {
   assert.strictEqual(app.backendUser, null);
 }
 
-// leaving a place with changes the contributor chose to drop removes them
-// from the device, so reopening the place does not restore them
+// leaving a place does not delete drafts the portal keeps on this device
 {
   const loaded = branchPortal();
   const { app, window: win } = loaded;
@@ -1638,7 +1637,7 @@ for (const order of [[0, 1], [1, 0]]) {
   app.renderInitialDetail = () => {};
   win.confirm = () => true;
   assert.strictEqual(app.leaveTaskView(), true);
-  assert.deepStrictEqual(dropped, [["snapshot", "task_5"], ["periods", "task_5"]], "the dropped edits stayed on the device");
+  assert.deepStrictEqual(dropped, [], "leaving a place deleted a device draft");
 }
 
 console.log("map-pin-nomination-dom tests passed");

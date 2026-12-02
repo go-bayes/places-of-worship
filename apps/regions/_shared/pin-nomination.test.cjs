@@ -220,7 +220,7 @@ function loadCard(opts, cleared) {
   const popups = [];
   class Popup {
     constructor(options) { this.options = options; this.handlers = {}; this.open = false; popups.push(this); }
-    setLngLat(value) { this.lngLat = value; return this; }
+    setLngLat(value) { this.lngLat = value; this.placed = (this.placed || 0) + 1; return this; }
     setDOMContent(node) { this.content = node; return this; }
     addTo() { this.open = true; return this; }
     on(type, fn) { this.handlers[type] = fn; return this; }
@@ -311,8 +311,10 @@ function loadCard(opts, cleared) {
   // place, at the pin's current point; with no card open nothing is built
   const before = popups[1].content;
   const beforeChildren = before.children;
+  assert.equal(popups[1].placed, 1);
   ctx.refreshPinCard();
   assert.equal(popups[1].content, before, "the card was replaced instead of updated in place");
+  assert.equal(popups[1].placed, 2, "the refreshed card was not placed again");
   assert.notEqual(popups[1].content.children, beforeChildren, "the open card was not rebuilt");
   assert.ok(linkOf(popups[1]).endsWith("&lat=-45.800000&lng=170.500000"), "the rebuilt card lost the pin's point");
   assert.equal(popups.length, 2, "refreshing opened another card");
