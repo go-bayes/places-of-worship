@@ -4,14 +4,16 @@
 # locally before pushing (node scripts/check_public_boundary.mjs --help). the job runs on
 # pull_request: since 2 December 2026 github blocks pull_request_target on public repositories unless
 # an actions policy allows it, and this job needs nothing that trigger gives (no secret, no write
-# token). the scanner still comes from the base branch (trusted/), checked out at the pull request's
-# base commit, and the job never executes or checks out pull-request code: the commits to scan are
-# fetched quietly into an empty repository (subject/) and read as git objects, so neither branch
-# names nor commit subjects reach the log. the log names where a finding is and which built-in rule
-# fired, never the matched text. opaque files missing from the base branch's review list are printed
-# as an advisory. one thing does come from the pull request under this trigger: this workflow file,
-# so a change to it shows in the pull request's diff and is reviewed there. the job blocks a merge
-# only if main requires this check (branch protection).
+# token). the scanner still comes from the base branch (trusted/), checked out by branch name, and
+# no step executes or checks out pull-request code: the commits to scan are fetched quietly into an
+# empty repository (subject/) and read as git objects, so neither branch names nor commit subjects
+# reach the log. the checkout names a branch and never a commit, because checking out a bare commit
+# prints its subject. the log names where a finding is and which built-in rule fired, never the
+# matched text. opaque files missing from the base branch's review list are printed as an advisory.
+# one thing does come from the pull request under this trigger: this workflow file. a pull request
+# therefore controls its own copy of this check, and could make the job pass without scanning; no
+# rule stops that, so a change to this file needs a person to read it in the pull request's diff.
+# the job blocks a merge only if main requires this check (branch protection).
 name: public boundary
 
 on:
@@ -26,10 +28,11 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - name: check out the trusted scanner (the pull request's base commit, or main on push)
+      - name: check out the trusted scanner (the base branch, or main on push)
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          # the base branch's name on a pull request; empty on a push, which leaves the default
+          ref: ${{ github.base_ref }}
           path: trusted
           persist-credentials: false
       - uses: actions/setup-node@v4
