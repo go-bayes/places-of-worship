@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-02 (confidence standard wording)
+
+- The confidence standard and its dated snapshots (0.3.0, 0.3.1, 0.4.0) state the project lead's rulings of 26 September and 1 October 2026 in plain words instead of quoting them. The rules are unchanged.
+
 ### 2026-12-02 (rulings on definition 0.1.7)
 
 - On 2 December 2026 JB, the project lead, adopted the passages of the 0.1.7 revision tagged "(proposed, 2026-12-02)" and answered the three questions the revision left open.
