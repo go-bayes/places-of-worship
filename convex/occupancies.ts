@@ -523,6 +523,18 @@ export function wouldChange(row: Doc<"derived_target_year_states">, presence: De
     || (presence.derived_status === "present" && level(row.use_level) !== level(presence.use_level));
 }
 
+// whether a recorded pending result differs from a fresh derivation in
+// status, rule or level of use, as wouldChange reads a stored row
+export function pendingDiffers(
+  pending: { derived_status: string; rule_id: string; use_level?: string },
+  presence: DerivedPresence,
+): boolean {
+  const level = (value: string | undefined) => value ?? "not_stated";
+  return pending.derived_status !== presence.derived_status
+    || pending.rule_id !== presence.rule_id
+    || (presence.derived_status === "present" && level(pending.use_level) !== level(presence.use_level));
+}
+
 function pendingFrom(presence: DerivedPresence, now: number) {
   return {
     derivation_version: OCCUPANCY_DERIVATION_VERSION,
@@ -1599,6 +1611,11 @@ export async function applyYearDecision(
     if (fresh === undefined && presence.pending_rederivation !== undefined) {
       throw new Error(`The newer derivation gives no ${year} state; reject this year, or re-derive the record before deciding it.`);
     }
+    // the pending result is what the reviewer was shown: a current
+    // derivation that no longer repeats it is never taken in its place
+    if (fresh !== undefined && presence.pending_rederivation !== undefined && pendingDiffers(presence.pending_rederivation, fresh)) {
+      throw new Error(`The newer ${year} result has changed since it was recorded; reject this year, or re-derive the record before deciding it.`);
+    }
     const freshLocations = deriveLocations(inputs.segments, presences, targetYears).filter((l) => l.target_year === year);
     // a year from an earlier version settles only when the current
     // derivation repeats both its status and its location results, so a
@@ -1980,6 +1997,28 @@ export const decideDerivedYear = mutation({
 
 // confirms every year the ruled criteria allow (rules 1, 2, 4 with l1 or
 // no location rows, no conflict); the rest are listed with the reason
+// why confirmAllDerived leaves an unconfirmed year to a per-year decision,
+// or null when it may confirm it. in use inside a period or in its dated
+// boundary year; not in use from stated evidence; unknown, confirmed as
+// unknown. a bridge is never made or confirmed here: a reviewer bridges a
+// gap with recordBridge. a year waiting on a newer result is decided on its
+// own, where the reviewer sees that result
+const BULK_CONFIRMABLE_RULES = new Set([
+  "inside_interval", "boundary_year_attested",
+  "before_stated_founding", "before_stated_reopening", "after_stated_closure", "other_purposes_only",
+]);
+export function bulkConfirmSkipReason(
+  row: Pick<Doc<"derived_target_year_states">, "rule_id" | "derived_status" | "conflicts_observation" | "pending_rederivation">,
+  yearLocations: readonly Pick<Doc<"derived_year_locations">, "rule_id">[],
+): string | null {
+  if (row.rule_id === "bridged") return "a bridged year needs a per-year decision";
+  if (row.pending_rederivation !== undefined) return "a year waiting on a newer result needs a per-year decision";
+  if (!BULK_CONFIRMABLE_RULES.has(row.rule_id) && row.derived_status !== "unknown") return "uncertain years need a per-year decision";
+  if (row.conflicts_observation) return "conflicts with an observed status";
+  if (yearLocations.some((l) => l.rule_id !== "occupancy_covers_year")) return "location is uncertain or imputed";
+  return null;
+}
+
 export const confirmAllDerived = mutation({
   args: {
     taskId: v.string(),
@@ -1995,15 +2034,6 @@ export const confirmAllDerived = mutation({
   handler: async (ctx, args) => {
     const { user, task, parent } = await reviewerAndParent(ctx, args.taskId, args.parentEvidenceDraftId);
     assertMaxString("decision note", args.note, TASK_REASON_MAX);
-    // in use inside a period or in its dated boundary year; not in use from
-    // stated evidence; unknown, confirmed as unknown.
-    // a bridge is never made or confirmed here: a reviewer bridges a gap
-    // with recordBridge
-    const confirmable = new Set([
-      "inside_interval", "boundary_year_attested",
-      "before_stated_founding", "before_stated_reopening", "after_stated_closure", "other_purposes_only",
-    ]);
-    const confirmableUnknown = (row: Doc<"derived_target_year_states">) => row.derived_status === "unknown" && row.rule_id !== "bridged";
     const rows = (await presenceRows(ctx, parent.evidence_draft_id))
       .filter((row) => row.review_state === "derived_unconfirmed")
       .sort((a, b) => a.target_year - b.target_year);
@@ -2012,21 +2042,9 @@ export const confirmAllDerived = mutation({
     const skipped: { target_year: number; reason: string }[] = [];
     const now = Date.now();
     for (const row of rows) {
-      if (row.rule_id === "bridged") {
-        skipped.push({ target_year: row.target_year, reason: "a bridged year needs a per-year decision" });
-        continue;
-      }
-      if (!confirmable.has(row.rule_id) && !confirmableUnknown(row)) {
-        skipped.push({ target_year: row.target_year, reason: "uncertain years need a per-year decision" });
-        continue;
-      }
-      if (row.conflicts_observation) {
-        skipped.push({ target_year: row.target_year, reason: "conflicts with an observed status" });
-        continue;
-      }
-      const yearLocations = locations.filter((l) => l.target_year === row.target_year);
-      if (yearLocations.some((l) => l.rule_id !== "occupancy_covers_year")) {
-        skipped.push({ target_year: row.target_year, reason: "location is uncertain or imputed" });
+      const reason = bulkConfirmSkipReason(row, locations.filter((l) => l.target_year === row.target_year));
+      if (reason !== null) {
+        skipped.push({ target_year: row.target_year, reason });
         continue;
       }
       await applyYearDecision(ctx, user, task, parent, row, "confirm", args.note?.trim() || undefined, undefined, now + confirmed.length);

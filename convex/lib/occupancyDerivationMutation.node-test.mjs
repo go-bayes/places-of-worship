@@ -21,7 +21,7 @@ registerHooks({
 });
 
 const occupancies = await import("../occupancies.ts");
-const { applyYearDecision, assignLinkCommunityForParent, markPendingRederivation, recordBridgeForParent, rederive } = occupancies;
+const { applyYearDecision, assignLinkCommunityForParent, bulkConfirmSkipReason, markPendingRederivation, recordBridgeForParent, rederive } = occupancies;
 const lib = await import("./occupancies.ts");
 
 function fakeDb(seed) {
@@ -213,6 +213,39 @@ test("v4 to v5: confirming the pending result checks it against the contributor'
   assert.equal(row2018.pending_rederivation.derived_status, "absent");
   // uncertain observed against a derived not in use is a conflict: confirm is refused
   await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018, "confirm", undefined, undefined, 6), /conflicts with an observed status/);
+});
+
+test("a pending result the current derivation no longer repeats is refused on confirm and override, and a re-derivation refreshes it", async () => {
+  // a pending result recorded under earlier code (here: v4's uncertain where
+  // v5 now gives not in use) is what the reviewer was shown; the decision
+  // never takes a different current result in its place
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2018: "reviewer_confirmed" }).map((r) => (r.target_year === 2018
+    ? { ...r, pending_rederivation: { derivation_version: "occupancy_derivation_v5", derived_status: "uncertain", rule_id: r.rule_id, computed_at: 2 } }
+    : r));
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  const before = JSON.stringify(db.tables);
+  await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "confirm", undefined, undefined, 3), /has changed since it was recorded/);
+  await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "override", "The parish history settles it.", { status: "present" }, 4), /has changed since it was recorded/);
+  assert.equal(JSON.stringify(db.tables), before);
+  // the next re-derivation records the current result, which then settles
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
+  assert.equal(row2018().pending_rederivation.derived_status, "absent");
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "confirm", undefined, undefined, 6);
+  assert.deepEqual([row2018().review_state, row2018().derived_status, row2018().derivation_version], ["reviewer_confirmed", "absent", "occupancy_derivation_v5"]);
+});
+
+test("bulk confirmation leaves a year waiting on a newer result to a per-year decision", () => {
+  const year = { rule_id: "other_purposes_only", derived_status: "absent", conflicts_observation: false };
+  assert.equal(bulkConfirmSkipReason(year, []), null);
+  assert.equal(bulkConfirmSkipReason({ ...year, pending_rederivation: { derivation_version: "occupancy_derivation_v5", derived_status: "uncertain", rule_id: "within_start_window", computed_at: 1 } }, []), "a year waiting on a newer result needs a per-year decision");
+  // the earlier reasons are unchanged
+  assert.equal(bulkConfirmSkipReason({ ...year, rule_id: "bridged", derived_status: "present" }, []), "a bridged year needs a per-year decision");
+  assert.equal(bulkConfirmSkipReason({ ...year, rule_id: "within_start_window", derived_status: "uncertain" }, []), "uncertain years need a per-year decision");
+  assert.equal(bulkConfirmSkipReason({ ...year, rule_id: "after_last_record", derived_status: "unknown" }, []), null);
+  assert.equal(bulkConfirmSkipReason({ ...year, conflicts_observation: true }, []), "conflicts with an observed status");
+  assert.equal(bulkConfirmSkipReason({ ...year, rule_id: "inside_interval", derived_status: "present" }, [{ rule_id: "imputed_from_nearest" }]), "location is uncertain or imputed");
 });
 
 test("v4 to v5: a v4 year rejected while a different v5 result was pending is put to the reviewer once under v5", async () => {
