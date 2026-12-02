@@ -108,6 +108,11 @@
 - Lamps is an unlinked experimental globe that shows mapped places of worship as lights and pillars under the sun for a selected time.
 - Relief is an unlinked experimental map and table that show the density and diversity of mapped places of worship across a city in hexagonal cells.
 
+### 2026-11-20 (country overview footer and the Germany map)
+
+- Country overviews no longer show the "Country card on GitHub" footer link. The link pointed at country-card pages that this repository no longer contains, so it returned a 404 on all 102 overviews. The hub and global-map links are unchanged.
+- The Germany map no longer offers "Points: period". Its configuration declared a dated-places file that was never shipped, so the option failed silently. A new test, `apps/regions/_shared/country-data-paths.test.cjs`, fails when a country configuration declares a local boundary, summary, columnar or dated-places file that is absent.
+
 ### 2026-11-20 (country portal redirects share one script)
 
 - The contributor and reviewer redirect pages of the 22 countries outside New Zealand now load one shared script, `apps/regions/_shared/portal-redirect.js`, in place of 44 inline copies. Addresses, query strings and the no-JavaScript link behave as before. An ordinary URL fragment, such as `#section`, is now carried through the redirect; the inline scripts dropped it.
