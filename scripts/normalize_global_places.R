@@ -12,6 +12,9 @@ suppressPackageStartupMessages({
   library(purrr)
 })
 
+# drop_contact_tags()
+source(file.path("scripts", "contact_tags.R"))
+
 parse_args <- function(args) {
   input_path <- NULL
   country_codes <- NULL
@@ -167,12 +170,11 @@ normalize_record <- function(record, payload) {
     country_code = payload$country_code,
     type = "churches",
     website = tags[["website"]] %||% "",
-    phone = tags[["phone"]] %||% "",
     address = extract_address(tags),
     start_date = tags[["start_date"]] %||% NA_character_,
     snapshot_date = payload$snapshot_date %||% "undated",
     source_bundle = payload$source_bundle %||% "unknown",
-    tags_raw = tags
+    tags_raw = drop_contact_tags(tags)
   )
 }
 
