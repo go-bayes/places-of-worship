@@ -1702,7 +1702,12 @@ export async function applyYearDecision(
     if ((override.latitude === undefined) !== (override.longitude === undefined)) {
       throw new Error("An overriding point needs both latitude and longitude.");
     }
-    if ((override.latitude !== undefined || override.uncertainty_radius_m !== undefined) && yearLocations.length === 0) {
+    // the rows that will survive this decision: writing not in use takes
+    // away a row kept from an earlier version (dropKeptLocations)
+    const surviving = (override.status ?? presence.derived_status) === "absent" && presence.derivation_version === OCCUPANCY_DERIVATION_VERSION
+      ? yearLocations.filter((l) => l.derivation_version === OCCUPANCY_DERIVATION_VERSION)
+      : yearLocations;
+    if ((override.latitude !== undefined || override.uncertainty_radius_m !== undefined) && surviving.length === 0) {
       throw new Error(`The ${year} state as now derived has no location to correct, so a point or radius would not be kept. Override the status alone, then record the place's location for that year in its periods.`);
     }
     const status = override.status ?? presence.derived_status;

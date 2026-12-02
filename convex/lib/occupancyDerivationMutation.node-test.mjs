@@ -393,7 +393,11 @@ test("v4 to v5: overriding a pending not in use back to in use keeps the correct
   const row3 = () => third.db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
   await applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "Worship continued; the council register is wrong.", { status: "present" }, 4);
   assert.equal(third.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, locations.length);
-  await applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "A later source shows other use only.", { status: "absent" }, 5);
+  // a point or radius with not in use would lose its only row: refused, and the kept row stays
+  await assert.rejects(applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "A later source shows other use only.", { uncertainty_radius_m: 900 }, 5), /no location to correct/);
+  await assert.rejects(applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "A later source shows other use only.", { status: "absent", latitude: -43.7, longitude: 172.8 }, 5), /no location to correct/);
+  assert.equal(third.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded" && l.override_uncertainty_radius_m === 500).length, locations.length);
+  await applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "A later source shows other use only.", { status: "absent" }, 6);
   assert.equal(third.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, 0);
   // overriding to not in use straight away takes the location away, as the newer derivation does
   const second = await world();
