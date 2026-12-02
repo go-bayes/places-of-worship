@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
 const { requireUser, isWorkosIdentity, workosSignInEnabled } = await import("./lib/auth.ts");
-const { me, claimInvite, inviteUser, bootstrapFirstAdmin, adminLinkWorkosSubject, adminUnlinkWorkosSubject } = await import("./users.ts");
+const { me, claimInvite, inviteUser, adminUpsertUser, bootstrapFirstAdmin, adminLinkWorkosSubject, adminUnlinkWorkosSubject } = await import("./users.ts");
 
 const CLIENT_ID = "client_01TEST";
 const ISSUER = `https://api.workos.com/user_management/${CLIENT_ID}`;
@@ -43,6 +43,7 @@ function makeDb(rows, { writable = true } = {}) {
           return {
             async unique() { const found = matching(); if (found.length > 1) throw new Error("not unique"); return found[0] ?? null; },
             async first() { return matching()[0] ?? null; },
+            async collect() { return matching(); },
           };
         },
       };
@@ -254,6 +255,40 @@ test("adminLinkWorkosSubject refuses what it must not link", () => switchedOn(as
   await assert.rejects(meAs(rows, workos({}, { user: "user_svc" })), /Service accounts cannot sign in/);
 }));
 
+test("a contributor's link does not carry a reviewer, curator, admin or pi role granted later", () => switchedOn(async () => {
+  const rows = fixture();
+  await link(rows, { email: "ra@example.org", workosSubject: "user_ra" });
+  const identity = workos({}, { user: "user_ra" });
+  assert.equal((await requireUser(ctxAs(rows, identity), ["ra"]))._id, "ra_1");
+  const reason = /needs its WorkOS link confirmed by hand/;
+  for (const roles of [["ra", "reviewer"], ["ra", "curator"], ["admin"], ["pi"]]) {
+    await adminUpsertUser._handler(ctxAs(rows, null), { email: "ra@example.org", roles });
+    await assert.rejects(requireUser(ctxAs(rows, identity), roles), reason, roles.join(","));
+    await assert.rejects(requireUser(ctxAs(rows, identity), ["ra", "admin", "pi", "reviewer", "curator"]), reason);
+    await assert.rejects(meAs(rows, identity), reason);
+    await assert.rejects(claim(rows, identity), reason);
+  }
+  try { await meAs(rows, identity); } catch (error) { assert.doesNotMatch(error.message, NOT_EXPIRY); }
+  // the google identity is untouched by this rule
+  await rollback("1", async () => {
+    assert.equal((await requireUser(ctxAs(rows, google("google-sub-ra")), ["pi"]))._id, "ra_1");
+  });
+  // confirming the same account by hand records the confirmation
+  assert.deepEqual(await link(rows, { email: "ra@example.org", workosSubject: "user_ra", handLinked: true, note: "pi confirmed by hand" }), { user_id: "ra_1", changed: true });
+  assert.equal(events(rows).at(-1).hand_linked, true);
+  assert.equal(events(rows).at(-1).note, "pi confirmed by hand");
+  assert.equal((await requireUser(ctxAs(rows, identity), ["pi"]))._id, "ra_1");
+  // confirming again records nothing more
+  assert.deepEqual(await link(rows, { email: "ra@example.org", workosSubject: "user_ra", handLinked: true }), { user_id: "ra_1", changed: false });
+  assert.equal(events(rows).length, 2);
+  // a hand link of one account does not carry over to a replacement
+  await unlink(rows, { email: "ra@example.org" });
+  await assert.rejects(link(rows, { email: "ra@example.org", workosSubject: "user_ra2" }), /link it by hand/);
+  await link(rows, { email: "ra@example.org", workosSubject: "user_ra2", handLinked: true });
+  assert.equal((await requireUser(ctxAs(rows, workos({}, { user: "user_ra2" })), ["pi"]))._id, "ra_1");
+  await assert.rejects(requireUser(ctxAs(rows, identity), ["pi"]), /not active in this project/);
+}));
+
 test("a linked pending invitation is activated by its first workos claim, with the ra's initials", () => switchedOn(async () => {
   const rows = fixture();
   await link(rows, { email: "new@example.org", workosSubject: "user_new" });
@@ -332,7 +367,10 @@ test("a workos-linked row an admin re-invites is not claimed through google with
   });
   assert.equal(row(rows, "inv_1").auth_subject, undefined);
   assert.equal(row(rows, "inv_1").status, "pending");
-  // the linked workos user still claims its own row
+  // the linked workos user still reaches its own row, once the project lead
+  // has confirmed the link by hand for the reviewer role the re-invite added
+  await assert.rejects(claim(rows, workos({}, { user: "user_new" })), /needs its WorkOS link confirmed by hand/);
+  assert.deepEqual(await link(rows, { email: "new@example.org", workosSubject: "user_new", handLinked: true, note: "reviewer confirmed" }), { user_id: "inv_1", changed: true });
   assert.equal(await claim(rows, workos({}, { user: "user_new" })), "inv_1");
   assert.equal(row(rows, "inv_1").status, "active");
 }));

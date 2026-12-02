@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { projectRole, userStatus } from "./model";
-import { assertGoogleAccepted, findUserForIdentity, googleRollbackEnabled, holdsServiceRole, isWorkosIdentity, normaliseEmail, requireUser } from "./lib/auth";
+import { assertGoogleAccepted, findUserForIdentity, googleRollbackEnabled, handLinkedRolesOf, holdsServiceRole, isWorkosIdentity, normaliseEmail, requireUser } from "./lib/auth";
 
 declare const process: {
   env: Record<string, string | undefined>;
@@ -10,9 +10,6 @@ declare const process: {
 
 // a workos user id as workos issues it (user_ and a ulid)
 const WORKOS_USER_ID = /^user_[0-9A-Za-z]+$/;
-// rows that review, curate or administer: linked to a workos account only by
-// hand, never by the bulk linking script (docs/development/workos-sessions.md)
-const HAND_LINKED_ROLES = ["admin", "reviewer", "curator", "pi"] as const;
 
 function requireSetupToken(token: string) {
   const expected = process.env.POW_CONVEX_SETUP_TOKEN;
@@ -370,7 +367,9 @@ function requireNote(note: string): string {
 // admin-key-only: links a person's workos account (its workos user id) to
 // their row, ahead of their first workos sign-in. the step-2 linking script
 // calls it for contributor rows; rows that review, curate or administer are
-// linked by hand only, with handLinked: true. each link is recorded in
+// linked by hand only, with handLinked: true, and a contributor's link is
+// confirmed the same way when the row later gains such a role (called again
+// with the same account and handLinked: true). each link is recorded in
 // user_auth_events. it refuses a service row, a disabled row, a row already
 // linked to another workos account, and a workos account already linked to
 // another row. linking the same account again changes nothing
@@ -395,12 +394,33 @@ export const adminLinkWorkosSubject = internalMutation({
     if (user.status === "disabled") {
       throw new Error(`${email} is disabled, so it is not linked to a WorkOS account.`);
     }
-    const handOnly = HAND_LINKED_ROLES.filter((role) => user.roles.includes(role));
+    const handOnly = handLinkedRolesOf(user);
     if (handOnly.length > 0 && args.handLinked !== true) {
       throw new Error(`${email} holds the ${handOnly.join(", ")} role; link it by hand with handLinked: true.`);
     }
     if (user.workos_subject === subject) {
-      return { user_id: user._id, changed: false };
+      // the same account again: nothing changes, unless this is the hand
+      // verification a contributor's link needs once the row gains a
+      // reviewer, curator, admin or pi role
+      if (args.handLinked !== true) {
+        return { user_id: user._id, changed: false };
+      }
+      const events = await ctx.db
+        .query("user_auth_events")
+        .withIndex("by_user", (q) => q.eq("user_id", user._id))
+        .collect();
+      if (events.some((event) => event.action === "link_workos" && event.workos_subject === subject && event.hand_linked === true)) {
+        return { user_id: user._id, changed: false };
+      }
+      await ctx.db.insert("user_auth_events", {
+        user_id: user._id,
+        action: "link_workos",
+        workos_subject: subject,
+        note,
+        hand_linked: true,
+        created_at: Date.now(),
+      });
+      return { user_id: user._id, changed: true };
     }
     if (user.workos_subject !== undefined) {
       throw new Error(`${email} is already linked to another WorkOS account. Unlink it first.`);
@@ -419,6 +439,7 @@ export const adminLinkWorkosSubject = internalMutation({
       action: "link_workos",
       workos_subject: subject,
       note,
+      ...(args.handLinked === true ? { hand_linked: true } : {}),
       created_at: now,
     });
     return { user_id: user._id, changed: true };

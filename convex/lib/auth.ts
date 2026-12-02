@@ -106,6 +106,16 @@ export function assertGoogleAccepted(identity: IdentityLike): void {
   }
 }
 
+// roles that review, curate or administer: a workos account reaches a row
+// holding one only through a link the project lead verified by hand
+// (users:adminLinkWorkosSubject with handLinked: true), whenever the role
+// was granted
+export const HAND_LINKED_ROLES = ["admin", "reviewer", "curator", "pi"] as const;
+
+export function handLinkedRolesOf(user: Doc<"users">): string[] {
+  return HAND_LINKED_ROLES.filter((role) => user.roles.includes(role));
+}
+
 // a row carrying the service role is an internal actor; it never opens to a
 // browser session, whatever other roles it holds
 export function holdsServiceRole(user: Doc<"users">): boolean {
@@ -139,7 +149,20 @@ export async function findUserForIdentity(
     .query("users")
     .withIndex("by_workos_subject", (q) => q.eq("workos_subject", subject))
     .unique();
-  if (linked !== null && holdsServiceRole(linked)) throw new Error("Service accounts cannot sign in.");
+  if (linked === null) return null;
+  if (holdsServiceRole(linked)) throw new Error("Service accounts cannot sign in.");
+  // a contributor's link that predates a reviewer, curator, admin or pi role
+  // does not carry that role: the link must have been verified by hand
+  if (handLinkedRolesOf(linked).length > 0) {
+    const events = await ctx.db
+      .query("user_auth_events")
+      .withIndex("by_user", (q) => q.eq("user_id", linked._id))
+      .collect();
+    const verified = events.some((event) => event.action === "link_workos" && event.workos_subject === subject && event.hand_linked === true);
+    if (!verified) {
+      throw new Error("This account's role needs its WorkOS link confirmed by hand before it can be used. Ask the project lead.");
+    }
+  }
   return linked;
 }
 

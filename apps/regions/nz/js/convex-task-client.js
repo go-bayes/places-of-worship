@@ -231,6 +231,28 @@
         }
     }
 
+    // the subject (the workos user id) a workos access token names
+    function jwtSubject(token) {
+        const payload = String(token || "").split(".")[1];
+        if (!payload) return "";
+        try {
+            const normalised = payload.replaceAll("-", "+").replaceAll("_", "/");
+            const decoded = JSON.parse(atob(normalised.padEnd(Math.ceil(normalised.length / 4) * 4, "=")));
+            return typeof decoded.sub === "string" ? decoded.sub : "";
+        } catch (error) {
+            return "";
+        }
+    }
+
+    // another tab on this origin signed in to a different workos account,
+    // and authkit's shared refresh credential now belongs to it
+    function accountChangedError() {
+        const error = new Error("This browser is now signed in to a different WorkOS account in another tab. Reload the page to continue as that account.");
+        error.authExpired = true;
+        error.accountChanged = true;
+        return error;
+    }
+
     class PowConvexTaskClient {
         constructor(config) {
             this.config = normaliseConfig(config);
@@ -248,6 +270,10 @@
             this.signInError = null;
             this.workosClaimed = false;
             this.workosClaimRefusal = null;
+            // the workos user this tab's session was established for, and
+            // whether a renewal has since brought another account's token
+            this.workosPinnedSubject = "";
+            this.workosAccountChanged = false;
             if (this.usesWorkos) {
                 // the session lives in authkit's refresh token; a google
                 // token left from before the switch is dropped
@@ -297,7 +323,9 @@
         signOut({ deliberate = false } = {}) {
             this.clearAuth();
             if (this.usesWorkos) {
-                this.endWorkosSession();
+                // once another tab's account holds the shared workos session,
+                // this tab leaves it, and the device's copy, to that account
+                if (!this.workosAccountChanged) this.endWorkosSession();
                 return;
             }
             if (deliberate && window.google?.accounts?.id?.disableAutoSelect) {
@@ -349,8 +377,14 @@
                         devMode: true,
                         redirectUri: this.workosRedirectUri(),
                         onRefresh: ({ accessToken }) => {
-                            // a renewal replaces the token only for a live session
-                            if (this.authToken) this.setWorkosAccessToken(accessToken);
+                            // a renewal replaces the token only for a live
+                            // session, and only with this tab's own account
+                            if (!this.authToken) return;
+                            try {
+                                this.setWorkosAccessToken(accessToken);
+                            } catch (error) {
+                                // another account: the next request reports it
+                            }
                         },
                         // the session could not be renewed: end it here, so
                         // the next request reads as an expired sign-in
@@ -367,7 +401,20 @@
             return this.authkitPromise;
         }
 
+        // installs a workos access token. a tab keeps the workos user it was
+        // established for: authkit's refresh credential is shared by every
+        // tab on this origin, so a renewal can bring another account's token
+        // once a different account signs in elsewhere. such a token is never
+        // installed; the tab drops its session without ending the other
+        // account's, and asks for a reload
         setWorkosAccessToken(token) {
+            const subject = jwtSubject(token);
+            if (this.workosPinnedSubject && subject !== this.workosPinnedSubject) {
+                this.workosAccountChanged = true;
+                this.clearAuth();
+                throw accountChangedError();
+            }
+            this.workosPinnedSubject = subject;
             this.authToken = token || "";
             this.authExpiresAt = jwtExpiryMs(this.authToken);
         }
@@ -376,9 +423,11 @@
         // expiry. a session authkit cannot renew is over (signed out, and
         // the error says so); a transient failure leaves it for a retry
         async ensureWorkosToken() {
+            if (this.workosAccountChanged) throw accountChangedError();
             if (!this.authkit || !this.authToken) return;
+            let token;
             try {
-                this.setWorkosAccessToken(await this.authkit.getAccessToken());
+                token = await this.authkit.getAccessToken();
             } catch (error) {
                 if (isTransientAuthkitError(error)) {
                     const transient = new Error("Could not renew your sign-in just now. Check the connection, then retry.");
@@ -388,6 +437,7 @@
                 this.signOut();
                 throw expiredSignInError();
             }
+            this.setWorkosAccessToken(token);
         }
 
         // the sign-in button in workos mode: a redirect to workos, google
@@ -425,6 +475,10 @@
                 this.clearAuth();
                 return false;
             }
+            // a fresh session: this tab now belongs to whichever workos user
+            // authkit holds
+            this.workosPinnedSubject = "";
+            this.workosAccountChanged = false;
             try {
                 this.setWorkosAccessToken(await authkit.getAccessToken());
             } catch (error) {
@@ -844,15 +898,17 @@
 
         // convex's answer in workos mode. a successful answer is returned
         // before anything is read as an expiry, since a result may carry
-        // contributor text that says "token"; only a 401 or convex's own
-        // error message ends the workos session. an ok answer that is
-        // neither a success nor an error is not convex's, and is transient
+        // contributor text that says "token"; only a 401, or an error that
+        // opens with convex's or requireUser's words for a missing sign-in,
+        // ends the workos session, so a validation error quoting a name
+        // never does. an ok answer that is neither a success nor an error is
+        // not convex's, and is transient
         readWorkosAnswer(kind, response, text, payload) {
             if (response.ok && payload.status === "success") return payload.value;
             const message = payload.errorMessage || text || `Convex ${kind} failed.`;
             if (
                 response.status === 401
-                || /Authentication required|Unauthenticated|JWT|token/i.test(payload.errorMessage || "")
+                || /^(Authentication required|Unauthenticated)\b/.test(payload.errorMessage || "")
             ) {
                 this.signOut();
                 throw expiredSignInError();

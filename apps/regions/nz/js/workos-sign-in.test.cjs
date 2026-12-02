@@ -647,6 +647,83 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     assert.deepEqual(claims[1].args, { initials: "JB" });
   }
 
+  // 10k. a tab keeps the workos account it was established for: when the
+  // shared refresh credential starts naming another account (signed in in
+  // another tab), the token is never sent, and this tab neither ends that
+  // account's session nor clears its copy on the device; a reload restores
+  // as the new account
+  {
+    const answers = { "tasks:raLanding": landing, "tasks:listMyTasks": [] };
+    const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers });
+    page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    page.localStorage.setItem("powWorkosClaimed:v1", "user_01");
+    page.authkitState.user = { id: "user_01" };
+    const mine = jwtWithExpIn(300);
+    const theirs = jwtWithExpIn(300, { sub: "user_02" });
+    // the restore and the landing take one token each, the first listing a third
+    page.authkitState.tokens = [mine, mine, mine, theirs];
+    const client = new page.window.PowConvexTaskClient(workosConfig);
+    await client.restoreSessionWithLanding(landingArgs);
+    assert.equal(JSON.stringify(await client.listMyTasks({})), "[]");
+    const sent = page.log.fetches.length;
+    // request-time renewal brings the other account's token
+    await assert.rejects(client.listMyTasks({}), (error) => error.accountChanged === true && error.authExpired === true);
+    assert.equal(page.log.fetches.length, sent, "the other account's token is never sent");
+    assert.equal(client.signedIn, false);
+    client.signOut();
+    assert.equal(page.log.signOuts.length, 0, "the other account's workos session is left alone");
+    assert.equal(page.localStorage.getItem(`workos:refresh-token:${CLIENT_ID}`), "rt_1");
+    await assert.rejects(client.listMyTasks({}), (error) => error.accountChanged === true);
+    // background renewal: the token is not installed, and the next request says why
+    const bg = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers: { "tasks:raLanding": landing, "tasks:listMyTasks": [] } });
+    bg.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    bg.localStorage.setItem("powWorkosClaimed:v1", "user_01");
+    bg.authkitState.user = { id: "user_01" };
+    bg.authkitState.tokens = [mine];
+    const tab = new bg.window.PowConvexTaskClient(workosConfig);
+    await tab.restoreSessionWithLanding(landingArgs);
+    bg.log.created[0].options.onRefresh({ accessToken: theirs });
+    assert.equal(tab.authToken, "", "not installed");
+    const before = bg.log.fetches.length;
+    await assert.rejects(tab.listMyTasks({}), (error) => error.accountChanged === true);
+    assert.equal(bg.log.fetches.length, before);
+    assert.equal(bg.log.signOuts.length, 0);
+    // a renewal for the same account is installed as usual
+    const page2 = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers: { "tasks:raLanding": landing } });
+    page2.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    page2.localStorage.setItem("powWorkosClaimed:v1", "user_01");
+    page2.authkitState.user = { id: "user_01" };
+    page2.authkitState.tokens = [mine];
+    const same = new page2.window.PowConvexTaskClient(workosConfig);
+    await same.restoreSessionWithLanding(landingArgs);
+    const renewed = jwtWithExpIn(600, { sid: "renewed" });
+    page2.log.created[0].options.onRefresh({ accessToken: renewed });
+    assert.equal(same.authToken, renewed);
+    // a reload restores as the new account
+    page.authkitState.user = { id: "user_02" };
+    page.authkitState.tokens = [theirs];
+    page.log.tokenCalls = 0;
+    const reloaded = new page.window.PowConvexTaskClient(workosConfig);
+    assert.equal((await reloaded.restoreSessionWithLanding(landingArgs)).user._id, "user_1");
+    assert.equal(reloaded.authToken, theirs);
+  }
+
+  // 10l. a validation error that quotes a name with "Token" in it is a
+  // refusal, not an expired sign-in
+  {
+    const answers = { "tasks:raLanding": landing, "tasks:listMyTasks": { __error: "Community alias \"Token Hill Chapel\" already names another community." } };
+    const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers });
+    page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    page.localStorage.setItem("powWorkosClaimed:v1", "user_01");
+    page.authkitState.user = { id: "user_01" };
+    page.authkitState.tokens = [jwtWithExpIn(300)];
+    const client = new page.window.PowConvexTaskClient(workosConfig);
+    await client.restoreSessionWithLanding(landingArgs);
+    await assert.rejects(client.listMyTasks({}), (error) => /Token Hill Chapel/.test(error.message) && !error.authExpired);
+    assert.equal(page.log.signOuts.length, 0);
+    assert.equal(client.signedIn, true);
+  }
+
   // 11. the sign-in button: "Sign in with Google", which records where to
   // come back to and the initials, then hands over to workos
   {

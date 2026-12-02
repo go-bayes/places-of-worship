@@ -162,6 +162,9 @@ export default defineSchema({
     action: v.union(v.literal("link_workos"), v.literal("unlink_workos")),
     workos_subject: v.string(),
     note: v.string(),
+    // true when the project lead verified this link by hand, which a row
+    // that reviews, curates or administers needs (convex/lib/auth.ts)
+    hand_linked: v.optional(v.boolean()),
     created_at: v.number(),
   }).index("by_user", ["user_id"]),
 
