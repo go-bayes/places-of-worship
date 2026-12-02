@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://go-bayes.github.io/places-of-worship/schemas/organisation.schema.json",
   "title": "Place of Worship — Organisation (Congregation)",
-  "description": "Religious community using one site/structure (may share sites; sites may host multiple organisations).",
+  "description": "Religious community using one site/structure (may share sites; sites may host multiple organisations). One organisation may link to many places of worship: an organisation is a linked entity, never itself a place (definition 0.1.7).",
   "type": "object",
   "additionalProperties": false,
   "required": ["org_id", "site_id", "status", "sources"],

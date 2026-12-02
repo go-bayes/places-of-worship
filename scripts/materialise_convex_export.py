@@ -35,7 +35,16 @@ OPTIONAL_FILE_KEYS = {
     "evidence_head_changes_jsonl": "evidence_head_changes.jsonl",
     "task_acceptances_jsonl": "task_acceptances.jsonl",
     "review_snapshots_jsonl": "review_snapshots.jsonl",
+    # pow-export-bundle.v2 (definition 0.1.7): the place-level files. a v1
+    # bundle lacks them; a v2 manifest declares them, and
+    # verify_against_manifest then requires them
+    "place_year_states_jsonl": "place_year_states.jsonl",
+    "community_use_links_jsonl": "community_use_links.jsonl",
+    "place_links_jsonl": "place_links.jsonl",
+    "place_registry_jsonl": "place_registry.jsonl",
 }
+# the bundle contracts this script reads
+SUPPORTED_BUNDLE_CONTRACTS = ("pow-export-bundle.v1", "pow-export-bundle.v2")
 
 
 # Return a stable hash for bytes written into the export directory.
@@ -84,6 +93,26 @@ def bundle_files(bundle: dict[str, Any]) -> dict[str, str]:
     return selected
 
 
+# The filenames a frozen manifest declares, or None for a bundle with no
+# frozen manifest (a draft preview).
+def frozen_declared_files(bundle: dict[str, Any]) -> set[str] | None:
+    files = bundle.get("files")
+    verbatim = files.get("export_manifest_json") if isinstance(files, dict) else None
+    if not isinstance(verbatim, str):
+        return None
+    try:
+        manifest = json.loads(verbatim)
+    except ValueError:
+        return None
+    if not isinstance(manifest, dict) or not manifest.get("manifest_hash"):
+        return None
+    return {
+        entry["filename"]
+        for entry in manifest.get("files", [])
+        if isinstance(entry, dict) and isinstance(entry.get("filename"), str)
+    }
+
+
 # Keys present in the bundle's file block (for reporting absent optional files).
 def contents_keys(bundle: dict[str, Any]) -> set[str]:
     files = bundle.get("files")
@@ -119,6 +148,11 @@ def manifest_payload(
         manifest = json.loads(verbatim)
         if not isinstance(manifest, dict):
             raise ValueError("files.export_manifest_json is not a JSON object.")
+        contract = manifest.get("bundle_contract")
+        if contract is not None and contract not in SUPPORTED_BUNDLE_CONTRACTS:
+            raise ValueError(
+                f"bundle_contract {contract!r} is not one this script reads ({', '.join(SUPPORTED_BUNDLE_CONTRACTS)}).",
+            )
         return verbatim.encode("utf-8"), manifest
 
     manifest = local_manifest(bundle, file_entries)
@@ -169,6 +203,13 @@ def verify_against_manifest(manifest: dict[str, Any], file_entries: list[dict[st
 def materialise(bundle: dict[str, Any], destination: Path) -> dict[str, Any]:
     destination.mkdir(parents=True, exist_ok=True)
     contents = bundle_files(bundle)
+    # a frozen manifest names the files the bundle holds: an optional file it
+    # does not declare (the v2 place files beside a v1 batch) is not written,
+    # so the directory never holds a file its manifest does not list
+    declared = frozen_declared_files(bundle)
+    if declared is not None:
+        optional = set(OPTIONAL_FILE_KEYS.values())
+        contents = {name: text for name, text in contents.items() if name in declared or name not in optional}
     file_entries: list[dict[str, Any]] = []
 
     for filename, text in contents.items():

@@ -126,7 +126,7 @@ assert.deepEqual(occ.reviewStatePill("reviewer_overridden"), { label: "overridde
 assert.deepEqual(occ.reviewStatePill("reviewer_rejected"), { label: "rejected", cls: "grey" });
 assert.equal(occ.statusPillClass("present", "derived_unconfirmed"), "", "present is not green until reviewed");
 assert.equal(occ.statusPillClass("present", "reviewer_confirmed"), "green");
-assert.equal(occ.statusPillClass("uncertain", "derived_unconfirmed"), "amber");
+assert.equal(occ.statusPillClass("uncertain", "derived_unconfirmed"), "indigo");
 assert.equal(occ.statusPillClass("absent", "reviewer_confirmed"), "");
 assert.equal(occ.effectiveStatus({ derived_status: "present", review_state: "reviewer_overridden", override_status: "absent" }), "absent");
 assert.equal(occ.effectiveStatus({ derived_status: "present", review_state: "reviewer_confirmed" }), "present");
@@ -191,3 +191,54 @@ assert.equal(occ.confirmAllSummary({ confirmed: [], skipped: [] }), "No years co
 ok("confirm-all eligibility and summary mirror the server");
 
 console.log("occupancy-review tests passed");
+
+// definition 0.1.7 on the review side: the relabelled statuses with their
+// glosses and glyphs, the link lanes, the bridge button, the pending
+// rederivation chip and each period's legal standing. loaded beside the
+// label table and the claim contract, as review.html loads them
+{
+    const full = { window: {} };
+    vm.createContext(full);
+    for (const file of ["status-vocabulary.js", "historical-claim-contract.js", "occupancy-review.js"]) {
+        vm.runInContext(fs.readFileSync(`${__dirname}/${file}`, "utf8"), full);
+    }
+    const v4 = full.window.PowOccupancyReview;
+    assert.equal(v4.statusLabel("present"), "In use");
+    assert.equal(v4.statusLabel("absent"), "Not in use");
+    assert.equal(v4.statusLabel("unknown"), "Unknown");
+    assert.equal(v4.statusGloss("unknown"), "no source covers this year");
+    assert.equal(v4.statusGloss("uncertain"), "the evidence leaves open whether worship took place");
+    assert.equal(v4.statusGloss("not_assessed"), "not yet reviewed");
+    for (const status of ["present", "absent", "uncertain", "unknown", "not_assessed"]) assert.ok(v4.statusGlyph(status), status);
+    assert.equal(new Set(["present", "absent", "uncertain", "unknown", "not_assessed"].map(v4.statusGlyph)).size, 5, "each status has its own glyph");
+    assert.equal(v4.statusPillClass("unknown", "derived_unconfirmed"), "unknown");
+    assert.equal(v4.statusDetail("present", { use_level: "intermittent", communities_in_use: null }), "In use · intermittent");
+    assert.equal(v4.statusDetail("present", { use_level: "regular", communities_in_use: 2 }), "In use · regular · 2 communities");
+    assert.equal(v4.statusDetail("unknown", { communities_in_use: 0 }), "Unknown");
+    // two communities at one place: two lanes, ordered by first year in use
+    const rows = [
+        { target_year: 1970, link_statuses: [{ link_id: "link:s", link_status: "in_use", rule_id: "inside_interval" }, { link_id: "link:p", link_status: "in_use", rule_id: "inside_interval" }] },
+        { target_year: 1950, link_statuses: [{ link_id: "link:p", link_status: "in_use", rule_id: "inside_interval" }, { link_id: "link:s", link_status: "unknown", rule_id: "before_first_record" }] },
+        { target_year: 1995, link_statuses: [{ link_id: "link:p", link_status: "not_in_use", rule_id: "after_stated_departure" }] },
+    ];
+    const lanes = JSON.parse(JSON.stringify(v4.linkLanes(rows, [{ link_id: "link:p", community_label: "Methodist parish" }, { link_id: "link:s", community: { name: "Tongan congregation" } }])));
+    assert.deepEqual(lanes.map((lane) => [lane.link_id, lane.label, lane.matched]), [["link:p", "Methodist parish", false], ["link:s", "Tongan congregation", true]]);
+    assert.deepEqual(lanes[0].years.map((cell) => [cell.year, cell.status]), [[1950, "in_use"], [1970, "in_use"], [1995, "not_in_use"]]);
+    assert.equal(v4.linkStatusLabel("not_in_use"), "Not in use");
+    assert.equal(v4.bridgeLabel({ link_id: "link:p", from_year: 1889, to_year: 2015, gap_years: 127 }), "Bridge (127 years)");
+    assert.equal(v4.bridgeLabel({ gap_years: 1 }), "Bridge (1 year)");
+    assert.equal(v4.bridgeLabel(undefined), "");
+    assert.equal(v4.pendingRederivationText({ pending_rederivation: { derivation_version: "occupancy_derivation_v4", derived_status: "unknown", rule_id: "after_last_record", computed_at: 1 } }), "The current rules would derive: Unknown (after last record)");
+    assert.equal(v4.pendingRederivationText({}), "");
+    // legal standing reads not stated unless a claim covers the period's start
+    const period = { start_mode: "known", start_date: "1860", end_mode: "known", end_date: "1900" };
+    assert.equal(v4.periodLegalStanding(period, []), "", "no line without a legal-standing claim");
+    const tolerated = [{ claim_kind: "legal_standing", value_code: "tolerated", earliest_supported_date: "1850", latest_supported_date: "1890", continues_through_observation: false }];
+    assert.equal(v4.periodLegalStanding(period, tolerated), "Legal standing: Tolerated");
+    // v4 rule ids and the new bases read in plain words
+    for (const id of ["boundary_year_attested", "somewhere_within", "occurrence_without_establishment", "after_stated_departure", "between_attestations"]) assert.ok(v4.PRESENCE_RULE_TEXT[id], id);
+    assert.equal(v4.START_BASIS_TEXT.arrival_stated, "this community arrived");
+    assert.equal(v4.END_BASIS_TEXT.departure_stated, "this community left");
+    assert.equal(v4.USE_FREQUENCY_TEXT.on_occasion_of_need, "on occasion of need");
+    console.log("occupancy-review definition 0.1.7 tests passed");
+}
