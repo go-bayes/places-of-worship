@@ -12,7 +12,7 @@ import {
   sourceFieldsForObservationBasis,
 } from "./lib/rapidEntry";
 import { intakeRateLimiter } from "./lib/rateLimits";
-import { assertRealSourceTitle, assertSourceRecordLimits, normalizeTitleKey, resolveCitedSource } from "./lib/sources";
+import { assertCitedSourcePurpose, assertRealSourceTitle, assertSourceRecordLimits, normalizeTitleKey, resolveCitedSource } from "./lib/sources";
 import { objectHash, withoutUndefined } from "./lib/canonicalJson";
 import { dateFloorYear } from "./lib/countryYears";
 import { assertAssertionMatchesTaskPoint, assertCountryAllowsAssertionMode } from "./lib/locationAssertions";
@@ -894,6 +894,8 @@ async function writeDraft(
   };
   assertEvidenceDraftLimits(content);
   assertEvidenceDraftSubmission(content, false, dateFloorYear(task.country_code));
+  // an atomic submission is the record's submission as written
+  await assertCitedSourcePurpose(ctx, null, content);
   if (segments !== undefined) assertDraftPeriods(task, content, segments, chain, links);
   await chargeCreation(ctx, user, "general");
   // clear omitted input members so save A/save B/restore A submits exactly A

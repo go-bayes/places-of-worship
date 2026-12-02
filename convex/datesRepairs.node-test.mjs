@@ -252,6 +252,14 @@ test("a nomination keeps a capture timestamp as its evidence date, as before sta
   assert.equal(w.rows.evidence_drafts.at(-1).source_date_or_capture_date, "2020-05-01T10:30:00Z");
 });
 
+test("an unchanged occupancy file is reported as skipped before its consulted date is checked", async () => {
+  const { w } = await setup();
+  await w.db.patch(w.rows.users.find((u) => u.auth_subject === "service-subject")._id, { email: "service@example.org" });
+  const call = (consulted_date) => batchImport.adminImportOccupancyBatch._handler(w.anonymous(), { actor_email: "service@example.org", batchId: "occ-dup", countryCode: "VU", source: { ...importSource, consulted_date }, rows: [occupancyRow()] });
+  assert.equal((await call("2026-09-01")).imported, 1);
+  assert.equal((await call("2101-01-01")).skipped_existing, 1);
+});
+
 test("an occupancy place already imported is skipped before the new date rules", async () => {
   const { w, service } = await setup();
   await w.addDraft({ evidence_draft_id: "earlier", task_id: "task-vu-1", source_claim_key: sourceClaimKey(importSource.title, "entry 1"), claim_hash: "h1", created_by: service._id });

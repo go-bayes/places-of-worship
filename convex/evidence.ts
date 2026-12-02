@@ -33,7 +33,7 @@ import { intakeRateLimiter } from "./lib/rateLimits";
 import { assertRapidSubmissionId } from "./lib/rapidEntry";
 import { assertV1WritesAccepted, recordFunctionChain, recordOccupancySet, taskPoint } from "./occupancies";
 import { assertWideEvidenceRowFields } from "./lib/wideEvidenceFields";
-import { resolveCitedSource } from "./lib/sources";
+import { assertCitedSourcePurpose, resolveCitedSource } from "./lib/sources";
 import { appendTaskEvent } from "./lib/taskEvents";
 import { evidenceDraftDoc } from "./lib/validators";
 import { recordEvidenceVersion, recordHeadChange, submissionReceipt } from "./evidenceVersions";
@@ -274,6 +274,7 @@ export const restoreEvidenceDraft = mutation({
     // meets the date checks stage 1 adds before it returns to review
     if (await isFirstSubmission(ctx, draft)) {
       assertEvidenceDraftDates(draft, dateFloorYear(task.country_code));
+      await assertCitedSourcePurpose(ctx, null, draft);
     }
 
     const now = Date.now();
@@ -663,9 +664,11 @@ async function importSubmittedSpreadsheetDraft(
     assertEvidenceDraftSubmission(item.draft, false, floorYear, { record: patched(existing, draftRecord), changed: [] });
     return "skipped_final";
   }
+  const importFirst = existing === null || await isFirstSubmission(ctx, existing);
+  await assertCitedSourcePurpose(ctx, importFirst ? null : existing, patched(existing, draftRecord));
   assertEvidenceDraftSubmission(item.draft, false, floorYear, {
     record: patched(existing, draftRecord),
-    changed: datesToCheck(existing, draftRecord, existing === null || await isFirstSubmission(ctx, existing)),
+    changed: datesToCheck(existing, draftRecord, importFirst),
   });
   const actorRole = chooseActorRole(user, ["service", "admin"]);
   // the task-level intake gate (pi ruling 2026-09-11) covers the import
@@ -785,6 +788,7 @@ export async function saveEvidenceDraftHandler(ctx: MutationCtx, args: typeof sa
         observation_contract_version: args.draft.observation_contract_version ?? "guided_observation_v1",
       };
       assertConfirmedDates(confirmed, evidenceDateFields(inserted).map((field) => field.value));
+      await assertCitedSourcePurpose(ctx, null, inserted);
       await ctx.db.insert("evidence_drafts", inserted);
     } else {
       if (
@@ -815,6 +819,7 @@ export async function saveEvidenceDraftHandler(ctx: MutationCtx, args: typeof sa
       // sets or changes; a field it leaves as stored is not re-checked, and no
       // other date check applied to this route before stage 1
       const record = patched(existing, written);
+      await assertCitedSourcePurpose(ctx, existing, record);
       if (staysSubmitted) {
         assertEvidenceDraftDates(record, dateFloorYear(task.country_code), datesToCheck(existing, written, await isFirstSubmission(ctx, existing)));
       } else {
@@ -1124,6 +1129,7 @@ export async function submitEvidenceDraftHandler(ctx: MutationCtx, args: typeof 
     // stage 1 adds apply on the draft's first submission, since this route
     // writes no date of its own
     const first = await isFirstSubmission(ctx, draft);
+    await assertCitedSourcePurpose(ctx, first ? null : draft, draft);
     assertEvidenceDraftSubmission(draft, false, dateFloorYear(task.country_code), {
       changed: datesToCheck(draft, {}, first),
     });
@@ -1220,8 +1226,10 @@ export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx
     const task = await getTaskOrThrow(ctx, draft.task_id);
     // as on the legacy route: the contract on every call, the checks stage 1
     // adds on the draft's first submission
+    const firstSubmission = await isFirstSubmission(ctx, draft);
+    await assertCitedSourcePurpose(ctx, firstSubmission ? null : draft, draft);
     assertEvidenceDraftSubmission(draft, false, dateFloorYear(task.country_code), {
-      changed: datesToCheck(draft, {}, await isFirstSubmission(ctx, draft)),
+      changed: datesToCheck(draft, {}, firstSubmission),
     });
     assertWideEvidenceRowFields(draft.generated_wide_row, taskTargetYears(task));
     const submissionKey = `${user._id}:${args.clientSubmissionId}`;
@@ -1389,8 +1397,10 @@ export const submitUnresolvedNote = mutation({
     const task = await getTaskOrThrow(ctx, draft.task_id);
     // the contract on every call; the checks stage 1 adds on the draft's
     // first submission
+    const firstSubmission = await isFirstSubmission(ctx, draft);
+    await assertCitedSourcePurpose(ctx, firstSubmission ? null : draft, draft);
     assertEvidenceDraftSubmission(draft, true, dateFloorYear(task.country_code), {
-      changed: datesToCheck(draft, {}, await isFirstSubmission(ctx, draft)),
+      changed: datesToCheck(draft, {}, firstSubmission),
     });
     const gateRefusal = evidenceIntakeRefusal(task.status);
     if (gateRefusal !== null) {

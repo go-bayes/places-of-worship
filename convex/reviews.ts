@@ -17,6 +17,7 @@ import {
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { appendTaskEvent } from "./lib/taskEvents";
 import { isFirstSubmission } from "./lib/firstSubmission";
+import { assertCitedSourcePurpose } from "./lib/sources";
 import { dateFloorYear } from "./lib/countryYears";
 import { assertLocationOutcome } from "./lib/locationOutcome";
 import { assertIdentityLinks, assertPlaceLinks, distinctPlaceLinkRefs, resolveIdentityLinks } from "./lib/identityLinks";
@@ -295,6 +296,7 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
       && await isFirstSubmission(ctx, draft)
     ) {
       assertEvidenceDraftDates(draft, dateFloorYear(task.country_code));
+      await assertCitedSourcePurpose(ctx, null, draft);
     }
     if (args.decision.decision_status === "accepted_for_export" && draft?.agent_intake_only === true) {
       throw new Error("Internal agent intake drafts require ordinary human evidence submission before acceptance for export.");

@@ -319,13 +319,11 @@ export const adminImportOccupancyBatch = internalMutation({
       );
     }
     assertImportSourceLimits(args.source, args.batchId);
-    // deep-time stage 1: the file's consulted date becomes each record's
-    // evidence date, so it is an observation date (1000 to 2100), checked
-    // once for the whole file before anything is written
+    // deep-time stage 1: the file's consulted date becomes each new record's
+    // evidence date, so it is an observation date (1000 to 2100), checked for
+    // the first place that would write a record; a place already imported
+    // is reported as skipped first, as before
     const consulted = args.source.consulted_date?.trim() ?? "";
-    if (consulted && !isValidObservationDate(consulted)) {
-      throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
-    }
     const places = groupImportRows(args.rows);
     if (places.size > OCCUPANCY_IMPORT_MAX_PLACES) {
       throw new Error(
@@ -382,6 +380,9 @@ export const adminImportOccupancyBatch = internalMutation({
           problems: ["Already imported in an earlier upload of this source; not duplicated."],
         });
         continue;
+      }
+      if (consulted && !isValidObservationDate(consulted)) {
+        throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
       }
       // deep-time stage 1, for a fresh import after its duplicate check: the
       // rows' own dates and the curator's confirmations. a place's first_date

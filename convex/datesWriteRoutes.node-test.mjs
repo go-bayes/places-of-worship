@@ -460,7 +460,14 @@ test("a country code re-imported with spaces keeps the country's floor", async (
 test("a documentary date before 1000 cannot rest on a cited imagery source", async () => {
   const { w, ra } = await setup();
   w.rows.sources.push({ _id: "sources_1", source_id: "src-imagery", source_type: "street_imagery", status: "active", title: "Street imagery" });
-  await save(w, ra, "d1", guided({ source_id: "src-imagery", source_date_or_capture_date: "0920", confirmed_dates: [{ date: "0920", confirmed_by: "contributor" }] }));
-  await assert.rejects(submit(w, ra, "d1"), /cited source is imagery or a field observation/);
+  await assert.rejects(save(w, ra, "d1", guided({ source_id: "src-imagery", source_date_or_capture_date: "0920", confirmed_dates: [{ date: "0920", confirmed_by: "contributor" }] })), /cited source is imagery or a field observation/);
+  // a draft saved before the check (an earlier save route) meets it on submission, review or restoration
+  await save(w, ra, "d2", guided({ source_date_or_capture_date: "0920", confirmed_dates: [{ date: "0920", confirmed_by: "contributor" }] }));
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d2");
+  row.source_id = "src-imagery";
+  await assert.rejects(submit(w, ra, "d2"), /cited source is imagery or a field observation/);
+  row.draft_status = "submitted";
+  await withdraw(w, ra, "d2");
+  await assert.rejects(evidence.restoreEvidenceDraft._handler(w.as(ra), { evidenceDraftId: "d2", reason: "Restoring the record for review." }), /cited source is imagery or a field observation/);
   assert.equal(w.rows.evidence_versions.length, 0);
 });

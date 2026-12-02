@@ -7,6 +7,8 @@ import {
   assertMaxString,
 } from "./limits.ts";
 import { sha256 } from "./sha256.ts";
+import { evidenceDateFields } from "./limits.ts";
+import { isCaptureSource } from "./partialDates.ts";
 
 // collapses case and runs of whitespace so a retyped title finds the same
 // register row
@@ -80,4 +82,33 @@ export async function resolveCitedSource(
     throw new Error("The cited source is not in the register. Clear the picked source and cite it by title instead.");
   }
   return row;
+}
+
+// deep-time stage 1: a documentary source date before 1000 rests on the
+// source being documentary. a record that cites a register source which is
+// imagery or a field observation keeps its source date in 1000 to 2100. the
+// check runs on a first submission or activation (before is null) and on any
+// write that sets the record's source date, source type or citation
+type CitingRecord = {
+  source_date_or_capture_date?: string;
+  source_type?: string;
+  source_id?: string;
+  observation_contract_version?: string;
+};
+export async function assertCitedSourcePurpose(
+  ctx: QueryCtx | MutationCtx,
+  before: CitingRecord | null,
+  record: CitingRecord,
+): Promise<void> {
+  const keys = ["source_date_or_capture_date", "source_type", "source_id", "observation_contract_version"] as const;
+  if (before !== null && keys.every((key) => before[key] === record[key])) return;
+  const sourceId = record.source_id?.trim();
+  if (!sourceId) return;
+  const early = evidenceDateFields(record as Parameters<typeof evidenceDateFields>[0])
+    .some((field) => field.key === "source_date:documentary" && Number(field.value.slice(0, 4)) < 1000);
+  if (!early) return;
+  const cited = await ctx.db.query("sources").withIndex("by_source_id", (q) => q.eq("source_id", sourceId)).unique();
+  if (cited !== null && isCaptureSource(cited.source_type)) {
+    throw new Error("The cited source is imagery or a field observation, so its date is a capture date: use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100.");
+  }
 }
