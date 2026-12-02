@@ -47,9 +47,21 @@ type IdentityLike = Pick<UserIdentity, "tokenIdentifier"> & Partial<UserIdentity
 
 declare const process: { env: Record<string, string | undefined> };
 
+export const GOOGLE_ISSUER = "https://accounts.google.com";
+
 // the deployment's switch for workos sign-in; read, never set, by this code
 export function workosSignInEnabled(): boolean {
   return process.env[WORKOS_SWITCH_VARIABLE] === "1";
+}
+
+// the google rollback window (docs/development/workos-sessions.md). once
+// workos is switched on, google sign-in is accepted only while the
+// deployment sets POW_AUTH_GOOGLE_ROLLBACK=1; the same flag lets google's
+// claimInvite take a row linked to a workos account. the project lead sets
+// it only for the transition window or an actual rollback. read, never set,
+// by this code
+export function googleRollbackEnabled(): boolean {
+  return process.env.POW_AUTH_GOOGLE_ROLLBACK === "1";
 }
 
 // the two issuers convex/auth.config.ts accepts for this deployment's
@@ -83,6 +95,17 @@ export function isWorkosIdentity(identity: IdentityLike): boolean {
   return true;
 }
 
+// a google identity once workos is the sign-in: refused unless the rollback
+// window is open, so a google session cannot step round the two-factor sign-in
+// workos requires. while workos is off, google is accepted as before. other
+// identities (the cli's service impersonation) are not google's
+export function assertGoogleAccepted(identity: IdentityLike): void {
+  if (identityIssuer(identity) !== GOOGLE_ISSUER) return;
+  if (workosSignInEnabled() && !googleRollbackEnabled()) {
+    throw new Error("Google sign-in has been replaced by WorkOS for this project. Reload the page, then sign in again.");
+  }
+}
+
 // a row carrying the service role is an internal actor; it never opens to a
 // browser session, whatever other roles it holds
 export function holdsServiceRole(user: Doc<"users">): boolean {
@@ -97,14 +120,15 @@ export function workosSubject(identity: IdentityLike): string {
   return subject;
 }
 
-// the row this identity is linked to, or null. google: by auth_subject.
-// workos: by workos_subject alone, so no claim in the jwt beyond its subject
-// matters, and an unlinked workos user reaches no row at all
+// the row this identity is linked to, or null. google: by auth_subject,
+// while google is accepted. workos: by workos_subject alone, so no email or
+// other claim decides the row, and an unlinked workos user reaches no row
 export async function findUserForIdentity(
   ctx: QueryCtx | MutationCtx,
   identity: IdentityLike,
 ): Promise<Doc<"users"> | null> {
   if (!isWorkosIdentity(identity)) {
+    assertGoogleAccepted(identity);
     return await ctx.db
       .query("users")
       .withIndex("by_auth_subject", (q) => q.eq("auth_subject", identity.tokenIdentifier))

@@ -1,22 +1,12 @@
 import { v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { projectRole, userStatus } from "./model";
-import { findUserForIdentity, holdsServiceRole, isWorkosIdentity, normaliseEmail, requireUser } from "./lib/auth";
+import { assertGoogleAccepted, findUserForIdentity, googleRollbackEnabled, holdsServiceRole, isWorkosIdentity, normaliseEmail, requireUser } from "./lib/auth";
 
 declare const process: {
   env: Record<string, string | undefined>;
 };
-
-// the google rollback from workos sign-in: google's claimInvite may bind a
-// row linked to a workos account, which has no google identity, to the
-// google account with its verified email. that is a takeover path for every
-// such row while google is an accepted provider, so it is off unless the
-// deployment sets POW_AUTH_GOOGLE_ROLLBACK=1, which the project lead does
-// only during an actual rollback (docs/development/workos-sessions.md).
-// read, never set, by this code
-function googleRollbackEnabled(): boolean {
-  return process.env.POW_AUTH_GOOGLE_ROLLBACK === "1";
-}
 
 // a workos user id as workos issues it (user_ and a ulid)
 const WORKOS_USER_ID = /^user_[0-9A-Za-z]+$/;
@@ -285,6 +275,7 @@ export const claimInvite = mutation({
       return linked._id;
     }
 
+    assertGoogleAccepted(identity);
     const active = await ctx.db
       .query("users")
       .withIndex("by_auth_subject", (q) => q.eq("auth_subject", identity.tokenIdentifier))
@@ -297,35 +288,34 @@ export const claimInvite = mutation({
     if (email === undefined) {
       throw new Error("This invitation requires a verified email address.");
     }
-    // the email is the only link from this google account to the row, so
-    // google must vouch for it
-    if (identity.emailVerified !== true) {
-      throw new Error(`Google does not report ${email} as verified, so it cannot claim a project invitation.`);
-    }
 
     const invite = await ctx.db
       .query("users")
       .withIndex("by_email", (q) => q.eq("email", email))
       .unique();
 
-    if (invite === null || holdsServiceRole(invite)) {
+    if (invite === null) {
       throw new Error("No pending project invitation found for this email.");
     }
-    // a row bound to another google account is never taken over by email
-    if (invite.auth_subject !== undefined) {
-      throw new Error("This email's project account is linked to another Google account. Ask the project lead.");
-    }
-    if (invite.workos_subject !== undefined) {
-      // a row linked to a workos account has no google identity; google
-      // takes it, pending or active, only during a rollback
-      // (POW_AUTH_GOOGLE_ROLLBACK=1), never a disabled one
+    if (await workosManaged(ctx, invite)) {
+      // a row linked to a workos account now or before: google takes it by
+      // email only in the rollback window, and only with an email google
+      // vouches for, never a row bound to another google account, a service
+      // row or a disabled row
       if (!googleRollbackEnabled()) {
         throw new Error("This email's project account is linked to a WorkOS account. Ask the project lead.");
       }
-      if (invite.status === "disabled") {
+      if (identity.emailVerified !== true) {
+        throw new Error(`Google does not report ${email} as verified, so it cannot claim a project account.`);
+      }
+      if (invite.auth_subject !== undefined) {
+        throw new Error("This email's project account is linked to another Google account. Ask the project lead.");
+      }
+      if (holdsServiceRole(invite) || invite.status === "disabled") {
         throw new Error("No pending project invitation found for this email.");
       }
     } else if (invite.status !== "pending") {
+      // every other row: as before workos
       throw new Error("No pending project invitation found for this email.");
     }
 
@@ -339,6 +329,19 @@ export const claimInvite = mutation({
     return invite._id;
   },
 });
+
+// whether a row is, or has been, linked to a workos account: it has a
+// workos_subject, or user_auth_events records a link or unlink for it. an
+// unlinked row stays workos-managed, so unlinking never reopens google's
+// claim by email
+async function workosManaged(ctx: MutationCtx, user: Doc<"users">): Promise<boolean> {
+  if (user.workos_subject !== undefined) return true;
+  const history = await ctx.db
+    .query("user_auth_events")
+    .withIndex("by_user", (q) => q.eq("user_id", user._id))
+    .first();
+  return history !== null;
+}
 
 // the user row an admin names by email, for the two linking mutations below
 async function userByEmail(ctx: MutationCtx, rawEmail: string) {
@@ -424,8 +427,9 @@ export const adminLinkWorkosSubject = internalMutation({
 
 // admin-key-only: removes a row's workos link, for a person who replaced
 // their workos account. the row keeps its status and roles; the old account
-// then reaches nothing, and the replacement is linked with
-// adminLinkWorkosSubject. recorded in user_auth_events
+// then reaches nothing, the replacement is linked with
+// adminLinkWorkosSubject, and google still cannot claim the row by email
+// outside the rollback window. recorded in user_auth_events
 export const adminUnlinkWorkosSubject = internalMutation({
   args: {
     email: v.string(),

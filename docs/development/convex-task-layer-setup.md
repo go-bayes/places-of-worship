@@ -150,7 +150,8 @@ reference copy of the same configuration.
 planned move to WorkOS as the portals' sole sign-in. It reads
 `WORKOS_CLIENT_ID` from the deployment environment, which must be set before
 the backend is pushed. The backend refuses WorkOS identities unless the
-deployment sets `POW_AUTH_WORKOS=1`. A WorkOS identity is matched only to the
+deployment sets `POW_AUTH_WORKOS=1`; once it does, Google identities are
+accepted only while `POW_AUTH_GOOGLE_ROLLBACK=1` is also set. A WorkOS identity is matched only to the
 `users` row an admin linked to its WorkOS user ID, a Google identity by
 `auth_subject` as before. The portals offer WorkOS sign-in only when
 `workosClientId` is set in `apps/regions/nz/js/convex-config.js`. The plan,

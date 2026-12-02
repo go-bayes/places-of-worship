@@ -435,6 +435,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
       { __status: 503, __raw: JSON.stringify({ status: "error", errorMessage: "Service unavailable" }) },
       { __status: 429, __raw: JSON.stringify({ status: "error", errorMessage: "Too many requests" }) },
       { __status: 200, __raw: "not json" },
+      { __status: 200, __raw: "null" },
     ]) {
       const answers = { "users:claimInvite": failure, "tasks:raLanding": landing };
       const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers });
@@ -542,6 +543,25 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
       await assert.rejects(client.listMyTasks({}), (error) => error.message === message && !error.authExpired && !error.transient, `${failure.__status}: ${message}`);
       assert.equal(client.authToken, token, `${failure.__status}: the google token is kept`);
       assert.equal(JSON.parse(page.localStorage.getItem("powConvexAuth:v1")).token, token);
+      client.clearAuthRefreshTimer();
+    }
+    // a body of json null: main read payload.errorMessage from null and
+    // threw a TypeError, keeping the token; so does google mode now
+    for (const status of [401, 200]) {
+      const page = makePage({ config: googleConfig, files: ["convex-task-client.js"], answers: { "tasks:listMyTasks": { __status: status, __raw: "null" } } });
+      const token = jwtWithExpIn(3600);
+      page.localStorage.setItem("powConvexAuth:v1", JSON.stringify({ token }));
+      const client = new page.window.PowConvexTaskClient(googleConfig);
+      await assert.rejects(client.listMyTasks({}), (error) => error.name === "TypeError" && !error.authExpired, `json null with ${status}`);
+      assert.equal(client.authToken, token);
+      client.clearAuthRefreshTimer();
+    }
+    // an offline request in google mode carries no network mark, as before
+    {
+      const page = makePage({ config: googleConfig, files: ["convex-task-client.js"], answers: { "tasks:listMyTasks": "offline" } });
+      page.localStorage.setItem("powConvexAuth:v1", JSON.stringify({ token: jwtWithExpIn(3600) }));
+      const client = new page.window.PowConvexTaskClient(googleConfig);
+      await assert.rejects(client.listMyTasks({}), (error) => error.message === "Failed to fetch" && error.network === undefined);
       client.clearAuthRefreshTimer();
     }
     // a json 401 is still an expired sign-in in google mode, as before

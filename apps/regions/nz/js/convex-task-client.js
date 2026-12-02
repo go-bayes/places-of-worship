@@ -22,9 +22,10 @@
     // workos mode. authkit-js keeps its refresh token in this page's local
     // storage (devMode: true, set explicitly): its production mode renews
     // through a cookie on api.workos.com, which ios safari blocks as a
-    // third-party cookie (jb 2026-11-03, option a). the page's strict
-    // content-security-policy is the mitigation; a custom auth domain is
-    // the planned upgrade. the key is authkit-js 0.20.5's own
+    // third-party cookie. the page's strict
+    // content-security-policy is the mitigation; with the custom auth
+    // domain set up at the switch, the client can move to production mode.
+    // the key is authkit-js 0.20.5's own
     // (src/utils/session-data.ts), read only to know whether a session can
     // be restored before the library loads
     const WORKOS_REFRESH_KEY_PREFIX = "workos:refresh-token";
@@ -760,17 +761,30 @@
             if (this.authToken) {
                 headers.Authorization = `Bearer ${this.authToken}`;
             }
+            const send = () => fetch(`${this.config.url}/api/${endpoint}`, {
+                method: "POST",
+                headers,
+                body: JSON.stringify({
+                    path,
+                    format: "convex_encoded_json",
+                    args: [compactObject(args)],
+                }),
+            });
+            if (!this.usesWorkos) {
+                // google mode: every answer is read exactly as before workos
+                const response = await send();
+                const text = await response.text();
+                let payload;
+                try {
+                    payload = text ? JSON.parse(text) : {};
+                } catch (error) {
+                    throw new Error(text || `Convex ${kind} failed.`);
+                }
+                return this.readConvexAnswer(kind, response, text, payload);
+            }
             let response;
             try {
-                response = await fetch(`${this.config.url}/api/${endpoint}`, {
-                    method: "POST",
-                    headers,
-                    body: JSON.stringify({
-                        path,
-                        format: "convex_encoded_json",
-                        args: [compactObject(args)],
-                    }),
-                });
+                response = await send();
             } catch (error) {
                 // offline or blocked: marked, so a restore keeps the session
                 error.network = true;
@@ -788,27 +802,27 @@
             try {
                 payload = text ? JSON.parse(text) : {};
             } catch (error) {
-                // google mode: a body that is not json is reported as it
-                // came, and the session is kept, as before workos
-                if (!this.usesWorkos) throw new Error(text || `Convex ${kind} failed.`);
                 payload = null;
             }
-            // workos mode only: the backend or something in front of it did
-            // not answer: a rate limit, a 5xx, or a body that is not convex's
-            // json. convex answers a function that throws with 560 and a json
-            // error, which stays a refusal. transient failures keep a workos
-            // session and its claim for a retry, as an offline request does
-            if (this.usesWorkos) {
-                const unauthorised = response.status === 401 || response.status === 403;
-                const transientStatus = response.status === 429
-                    || (response.status >= 500 && response.status !== 560);
-                if (!unauthorised && (payload === null || transientStatus)) {
-                    const transient = new Error(`The project backend did not answer (HTTP ${response.status}). Check the connection, then retry.`);
-                    transient.transient = true;
-                    throw transient;
-                }
+            // workos mode: the backend or something in front of it did not
+            // answer: a rate limit, a 5xx, or a body that is not convex's json.
+            // convex answers a function that throws with 560 and a json error,
+            // which stays a refusal. transient failures keep a workos session
+            // and its claim for a retry, as an offline request does
+            const unauthorised = response.status === 401 || response.status === 403;
+            const transientStatus = response.status === 429
+                || (response.status >= 500 && response.status !== 560);
+            if (!unauthorised && (payload === null || typeof payload !== "object" || transientStatus)) {
+                const transient = new Error(`The project backend did not answer (HTTP ${response.status}). Check the connection, then retry.`);
+                transient.transient = true;
+                throw transient;
             }
-            payload = payload || {};
+            return this.readConvexAnswer(kind, response, text, payload && typeof payload === "object" ? payload : {});
+        }
+
+        // convex's answer, read the same way in both modes: an expired
+        // sign-in signs out, a failed function throws its message
+        readConvexAnswer(kind, response, text, payload) {
             const message = payload.errorMessage || text || `Convex ${kind} failed.`;
             if (
                 response.status === 401

@@ -6,8 +6,9 @@
 // unlinking (users:adminUnlinkWorkosSubject) leaves no way back by email. a
 // workos session's users:me never returns a disabled row. google's path
 // matches auth_subject as before, claims only with a verified email, and
-// takes a workos-linked row only while POW_AUTH_GOOGLE_ROLLBACK=1. rows
-// carrying the service role never open to a browser session
+// takes a workos-linked row only while POW_AUTH_GOOGLE_ROLLBACK=1; once
+// workos is switched on, google sign-in is accepted only while that flag is
+// set. rows carrying the service role never open to a browser session
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { registerHooks } from "node:module";
@@ -77,9 +78,9 @@ function fixture() {
       { _id: "off_1", auth_subject: "https://accounts.google.com|google-sub-off", email: "gone@example.org", initials: "GN", roles: ["ra"], status: "disabled" },
       // a human row that also carries the service role
       { _id: "mixed_1", auth_subject: "https://accounts.google.com|google-sub-mixed", email: "mixed@example.org", initials: "MX", roles: ["admin", "service"], status: "active" },
-      // the seeding actor, and the impersonation row pow-cli uses
+      // the seeding actor, and the command-line tool's service identity
       { _id: "svc_1", email: "service+claude@example.org", initials: "AI", roles: ["service"], status: "active" },
-      { _id: "seed_1", auth_subject: "pow-cli-seed-service", email: "seed@service.local", initials: "SD", roles: ["service"], status: "active" },
+      { _id: "seed_1", auth_subject: "cli-service-subject", email: "seed@service.local", initials: "SD", roles: ["service"], status: "active" },
     ],
   };
 }
@@ -137,7 +138,7 @@ test("the switch is off by default: every workos identity is refused, the google
   // google and the seed-service impersonation answer as before
   assert.equal((await requireUser(ctxAs(rows, google("google-sub-ra")), ["ra"]))._id, "ra_1");
   assert.equal((await meAs(rows, google("google-sub-ra")))._id, "ra_1");
-  assert.equal((await requireUser(ctxAs(rows, { tokenIdentifier: "pow-cli-seed-service" }), ["service"]))._id, "seed_1");
+  assert.equal((await requireUser(ctxAs(rows, { tokenIdentifier: "cli-service-subject" }), ["service"]))._id, "seed_1");
   assert.equal(await claim(rows, google("google-sub-ra")), "ra_1");
   // and the switch takes "1" only
   await switchedOn(async () => {
@@ -151,7 +152,7 @@ test("a workos identity is recognised by either documented issuer", () => switch
   assert.equal(isWorkosIdentity(workos({}, { issuer: "https://api.workos.com/" })), true);
   assert.equal(isWorkosIdentity({ tokenIdentifier: GOOGLE_RA, issuer: "https://accounts.google.com" }), false);
   // the identities the existing tests and pow-cli impersonation send
-  assert.equal(isWorkosIdentity({ tokenIdentifier: "pow-cli-seed-service" }), false);
+  assert.equal(isWorkosIdentity({ tokenIdentifier: "cli-service-subject" }), false);
   // the issuer read from tokenIdentifier when identity.issuer is absent
   assert.equal(isWorkosIdentity({ tokenIdentifier: `${ISSUER}|user_x` }), true);
 }));
@@ -205,8 +206,10 @@ test("adminLinkWorkosSubject links a contributor row; the row's roles then follo
     assert.equal(await claim(rows, identity), "ra_1");
   }
   await assert.rejects(requireUser(ctxAs(rows, workos({}, { user: "user_ra" })), ["pi"]), /Project role does not permit/);
-  // the google identity still reaches the row
-  assert.equal((await requireUser(ctxAs(rows, google("google-sub-ra")), ["ra"]))._id, "ra_1");
+  // the google identity still reaches the row in the rollback window
+  await rollback("1", async () => {
+    assert.equal((await requireUser(ctxAs(rows, google("google-sub-ra")), ["ra"]))._id, "ra_1");
+  });
   // a claim on a linked, active row writes nothing
   const before = { ...row(rows, "ra_1") };
   assert.equal(await claim(rows, workos({}, { user: "user_ra" })), "ra_1");
@@ -312,20 +315,23 @@ test("a workos-linked row an admin re-invites is not claimed through google with
   // a person who joined through workos only, then re-invited by an admin
   await link(rows, { email: "new@example.org", workosSubject: "user_new" });
   await claim(rows, workos({}, { user: "user_new" }));
-  const admin = google("google-sub-admin");
-  assert.equal(await inviteUser._handler(ctxAs(rows, admin), { email: "new@example.org", roles: ["ra", "reviewer"] }), "inv_1");
-  assert.equal(row(rows, "inv_1").status, "pending");
-  assert.equal(row(rows, "inv_1").workos_subject, "user_new");
-  // a google account holding the (perhaps reassigned) mailbox
+  // with workos off, as during steps 1 and 2
   const holder = google("google-sub-holder", { email: "new@example.org", emailVerified: true });
-  for (const value of [undefined, "", "0", "true"]) {
-    await rollback(value, async () => {
-      await assert.rejects(claim(rows, holder), /linked to a WorkOS account\. Ask the project lead/);
-    });
-  }
+  await withEnv("POW_AUTH_WORKOS", undefined, async () => {
+    const admin = google("google-sub-admin");
+    assert.equal(await inviteUser._handler(ctxAs(rows, admin), { email: "new@example.org", roles: ["ra", "reviewer"] }), "inv_1");
+    assert.equal(row(rows, "inv_1").status, "pending");
+    assert.equal(row(rows, "inv_1").workos_subject, "user_new");
+    // a google account holding the (perhaps reassigned) mailbox
+    for (const value of [undefined, "", "0", "true"]) {
+      await rollback(value, async () => {
+        await assert.rejects(claim(rows, holder), /linked to a WorkOS account\. Ask the project lead/);
+      });
+    }
+    try { await claim(rows, holder); } catch (error) { assert.doesNotMatch(error.message, NOT_EXPIRY); }
+  });
   assert.equal(row(rows, "inv_1").auth_subject, undefined);
   assert.equal(row(rows, "inv_1").status, "pending");
-  try { await claim(rows, holder); } catch (error) { assert.doesNotMatch(error.message, NOT_EXPIRY); }
   // the linked workos user still claims its own row
   assert.equal(await claim(rows, workos({}, { user: "user_new" })), "inv_1");
   assert.equal(row(rows, "inv_1").status, "active");
@@ -343,8 +349,8 @@ test("rollback: google takes a workos-linked row only while POW_AUTH_GOOGLE_ROLL
     // a second google account with the same verified email never takes it over
     await assert.rejects(claim(rows, google("google-sub-other", { email: "new@example.org", emailVerified: true })), /linked to another Google account/);
     assert.equal(row(rows, "inv_1").auth_subject, owner.tokenIdentifier);
-    // nor a google-claimed row
-    await assert.rejects(claim(rows, google("google-sub-x", { email: "ra@example.org", emailVerified: true })), /linked to another Google account/);
+    // nor a google-claimed row never linked to workos, as before workos
+    await assert.rejects(claim(rows, google("google-sub-x", { email: "ra@example.org", emailVerified: true })), /No pending project invitation/);
     assert.equal(row(rows, "ra_1").auth_subject, GOOGLE_RA);
     // nor a disabled workos-linked row
     rows.users.push({ _id: "off_2", workos_subject: "user_off", email: "off2@example.org", initials: "O2", roles: ["ra"], status: "disabled" });
@@ -367,25 +373,77 @@ test("the rollback flag works with the workos switch off, which is how a rollbac
   await assert.rejects(meAs(rows, workos({}, { user: "user_new" })), /not switched on/);
 });
 
-test("google claimInvite needs an email google reports verified", async () => {
+test("google claimInvite on a row never linked to workos works as before", async () => {
   const rows = fixture();
-  for (const flag of [undefined, false]) {
-    const identity = google("google-sub-new", { email: "new@example.org", ...(flag === undefined ? {} : { emailVerified: flag }) });
-    await assert.rejects(claim(rows, identity), /Google does not report new@example\.org as verified/);
-    try { await claim(rows, identity); } catch (error) { assert.doesNotMatch(error.message, NOT_EXPIRY); }
-  }
-  assert.equal(row(rows, "inv_1").status, "pending");
-  assert.equal(await claim(rows, google("google-sub-new", { email: "new@example.org", emailVerified: true })), "inv_1");
+  // an ordinary pending invitation: email match and pending status suffice,
+  // whatever google says of the email's verification, as before workos
+  assert.equal(await claim(rows, google("google-sub-new", { email: "new@example.org" })), "inv_1");
   assert.equal(row(rows, "inv_1").auth_subject, "https://accounts.google.com|google-sub-new");
-  // never a service row, by email
-  await assert.rejects(claim(rows, google("google-sub-svc", { email: "service+claude@example.org", emailVerified: true })), /No pending project invitation/);
-  assert.equal(row(rows, "svc_1").auth_subject, undefined);
+  assert.equal(row(rows, "inv_1").status, "active");
+  // an active row is not an invitation
+  await assert.rejects(claim(rows, google("google-sub-x", { email: "ra@example.org", emailVerified: true })), /No pending project invitation/);
+  await assert.rejects(claim(rows, google("google-sub-y", { email: "nobody@example.org", emailVerified: true })), /No pending project invitation/);
+  await assert.rejects(claim(rows, google("google-sub-z")), /requires a verified email address/);
 });
+
+test("once workos is switched on, google sign-in is accepted only in the rollback window", () => switchedOn(async () => {
+  const rows = fixture();
+  const reason = /Google sign-in has been replaced by WorkOS for this project/;
+  const reviewer = google("google-sub-pi");
+  for (const value of [undefined, "", "0", "true"]) {
+    await rollback(value, async () => {
+      await assert.rejects(requireUser(ctxAs(rows, reviewer), ["reviewer"]), reason);
+      await assert.rejects(meAs(rows, reviewer), reason);
+      await assert.rejects(claim(rows, reviewer), reason);
+      await assert.rejects(claim(rows, google("google-sub-new", { email: "new@example.org", emailVerified: true })), reason);
+    });
+  }
+  try { await meAs(rows, reviewer); } catch (error) { assert.doesNotMatch(error.message, NOT_EXPIRY); }
+  assert.equal(row(rows, "inv_1").status, "pending");
+  await rollback("1", async () => {
+    assert.equal((await requireUser(ctxAs(rows, reviewer), ["reviewer"]))._id, "pi_1");
+    assert.equal((await meAs(rows, reviewer))._id, "pi_1");
+  });
+  // the command-line tool's service identity is not google's
+  assert.equal((await requireUser(ctxAs(rows, { tokenIdentifier: "cli-service-subject" }), ["service"]))._id, "seed_1");
+}));
+
+test("an unlinked row stays workos-managed: google cannot claim it by email outside the rollback window", () => switchedOn(async () => {
+  const rows = fixture();
+  // linked while pending, then unlinked before the first sign-in
+  await link(rows, { email: "new@example.org", workosSubject: "user_new" });
+  await unlink(rows, { email: "new@example.org" });
+  assert.equal(row(rows, "inv_1").status, "pending");
+  assert.equal("workos_subject" in row(rows, "inv_1"), false);
+  const holder = google("google-sub-holder", { email: "new@example.org", emailVerified: true });
+  await withEnv("POW_AUTH_WORKOS", undefined, async () => {
+    await assert.rejects(claim(rows, holder), /linked to a WorkOS account/);
+  });
+  // claimed through workos, unlinked, then re-invited by an admin
+  await link(rows, { email: "new@example.org", workosSubject: "user_new2" });
+  await claim(rows, workos({}, { user: "user_new2" }));
+  await unlink(rows, { email: "new@example.org" });
+  await rollback("1", async () => {
+    assert.equal(await inviteUser._handler(ctxAs(rows, google("google-sub-admin")), { email: "new@example.org", roles: ["ra"] }), "inv_1");
+  });
+  assert.equal(row(rows, "inv_1").status, "pending");
+  await withEnv("POW_AUTH_WORKOS", undefined, async () => {
+    await assert.rejects(claim(rows, holder), /linked to a WorkOS account/);
+  });
+  assert.equal(row(rows, "inv_1").auth_subject, undefined);
+  // in the rollback window, with a verified email only
+  await rollback("1", async () => {
+    await assert.rejects(claim(rows, google("google-sub-holder", { email: "new@example.org" })), /Google does not report new@example\.org as verified/);
+    assert.equal(await claim(rows, holder), "inv_1");
+  });
+}));
 
 test("two rows with one email: google's lookup and the linking mutation throw rather than pick one", () => switchedOn(async () => {
   const rows = fixture();
   rows.users.push({ _id: "dup_1", email: "ra@example.org", initials: "R2", roles: ["ra"], status: "pending" });
-  await assert.rejects(claim(rows, google("google-sub-new", { email: "ra@example.org", emailVerified: true })), /not unique/);
+  await withEnv("POW_AUTH_WORKOS", undefined, async () => {
+    await assert.rejects(claim(rows, google("google-sub-new", { email: "ra@example.org", emailVerified: true })), /not unique/);
+  });
   await assert.rejects(link(rows, { email: "ra@example.org", workosSubject: "user_ra" }), /not unique/);
   assert.equal(row(rows, "ra_1").workos_subject, undefined);
 }));
