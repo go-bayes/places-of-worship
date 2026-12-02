@@ -60,3 +60,17 @@ Each entry records what happened, which rule the case tests, how the project han
 **Handling.** [Version 0.1.7](development/place-of-worship-definition-2026-11-16-v0.1.7.md) keeps the count at two. The Latimer Square place begins with St John's; between the demolition and the opening in August 2013, a year is inactive only where a source shows that worship on the grounds had stopped, and *unknown* where no source covers it (ruling, 2026-12-02); the cardboard building is a new structure on a continuing site; and the cathedral congregation is a second community there, linked to the inactive cathedral in the Square. The section on identity states that a community moving to a site already holding a place of worship, and succeeding to its use, becomes a further community of that place.
 
 **Implications.** The identifier decision changes no cross-sectional count. It changes the Latimer Square place's age, duration and turnover, which a study using version 0.1.6 would have dated from 2013.
+
+## EC-003: Hagia Sophia and the Sultan's Pavilion, Istanbul, Turkey
+
+- Found: 2 December 2026, in review of the operational definition's worked examples.
+- Status: resolved.
+- Tests: worship spaces within one place of worship, and the yearly status of a place while one of its buildings is put to another use.
+
+**What happened.** Hagia Sophia was a mosque until 1931, when the building was closed. It opened as a museum on 1 February 1935 and remained one until 2020; Friday prayers resumed in the main building on 24 July 2020. Prayers were held in the Sultan's Pavilion, an Ottoman annex, from 1991, with a full-time imam from 2016. A draft of version 0.1.7 recorded the pavilion's prayers but left the reviewer to decide whether the pavilion was a space of Hagia Sophia or a separate place.
+
+**Why it is hard.** If the pavilion were a separate place, Hagia Sophia would be inactive from 1931 to 2020 and a second place would begin in 1991. If the pavilion is a space of Hagia Sophia, the place has been in use since 1991, while its main building was a museum. The two readings give different counts for 1991 to 2020 and different lengths of inactivity.
+
+**Handling.** [Version 0.1.7](development/place-of-worship-definition-2026-11-16-v0.1.7.md) rules that the pavilion is a space of Hagia Sophia, because it shares the precinct and the foundation, so the place was inactive from 1931 to 1991 and in use from 1991 (ruling, 2026-12-02). The main building's use as a museum is recorded as a dated attribute.
+
+**Implications.** Hagia Sophia keeps one identifier and counts once in every year from 1991. A study of inactivity dates the place's inactive period from 1931 to 1991, not to 2020. Because worship is dated by space, a study can still follow the main building's own history.
