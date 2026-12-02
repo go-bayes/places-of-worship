@@ -368,6 +368,29 @@ test("v4 to v5: overriding a pending result keeps an earlier location correction
   assert.ok(again.every((l) => l.override_latitude === -43.6 && l.override_uncertainty_radius_m === 900));
 });
 
+test("v4 to v5: overriding a pending not in use back to in use keeps the corrected location, which the newer derivation no longer gives", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2018: "reviewer_overridden" }).map((r) => (r.target_year === 2018 ? { ...r, override_status: "present" } : r));
+  const locations = v4LocationRows(segments, 2018, { review_state: "reviewer_overridden", override_latitude: -43.6, override_longitude: 172.7, override_uncertainty_radius_m: 500 });
+  assert.ok(locations.length > 0);
+  const world = async () => seededWorld([v4a, v4b], { derived_target_year_states: stored.map((r) => ({ ...r })), derived_year_locations: locations.map((l) => ({ ...l })) });
+  const { db, ctx, draft, taskDoc } = await world();
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  assert.equal(row2018().pending_rederivation.derived_status, "absent");
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "override", "Worship continued; the council register is wrong.", { status: "present" }, 4);
+  assert.deepEqual([row2018().override_status, row2018().derivation_version], ["present", "occupancy_derivation_v5"]);
+  const live = db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded");
+  assert.equal(live.length, locations.length);
+  assert.ok(live.every((l) => l.review_state === "reviewer_overridden" && l.override_latitude === -43.6 && l.override_uncertainty_radius_m === 500));
+  // overriding to not in use takes the location away, as the newer derivation does
+  const second = await world();
+  await rederive(second.ctx, second.taskDoc, second.draft, ra._id, "ra", 3);
+  const again = second.db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  await applyYearDecision(second.ctx, reviewer, second.taskDoc, second.draft, again, "override", "The council register shows other use only.", { status: "absent" }, 4);
+  assert.equal(second.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, 0);
+});
+
 test("v4 to v5: an override of a year stored under v4 also settles it under v5", async () => {
   const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
   const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed" });

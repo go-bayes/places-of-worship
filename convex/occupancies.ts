@@ -1611,14 +1611,24 @@ export async function applyYearDecision(
         bridgeable: fresh.bridgeable,
         bridgeable_gaps: fresh.bridgeable_gaps,
       };
+      // an override that keeps the year in use keeps a corrected location row
+      // the newer derivation no longer gives (a pending not in use has none),
+      // under the version it was derived with; every other row is replaced
+      const effectiveStatus = action === "override" ? (override?.status ?? fresh.derived_status) : fresh.derived_status;
+      const freshIds = new Set(freshLocations.map((l) => l.occupancy_id));
+      const keptCorrections = presence.pending_rederivation !== undefined && action === "override" && effectiveStatus !== "absent"
+        ? yearLocations.filter((l) => !freshIds.has(l.occupancy_id) && (l.override_latitude !== undefined || l.override_uncertainty_radius_m !== undefined))
+        : [];
       // checked before any write: a point or radius needs a location row
       if (action === "override" && override !== undefined && (override.latitude !== undefined || override.uncertainty_radius_m !== undefined)
-        && (presence.pending_rederivation !== undefined ? freshLocations.length : yearLocations.length) === 0) {
+        && (presence.pending_rederivation !== undefined ? freshLocations.length + keptCorrections.length : yearLocations.length) === 0) {
         throw new Error(`The ${year} state as now derived has no location to correct, so a point or radius would not be kept. Override the status alone, then record the place's location for that year in its periods.`);
       }
       await ctx.db.patch(presence._id, refreshed);
       if (presence.pending_rederivation !== undefined) {
+        const kept = new Set(keptCorrections.map((l) => l._id));
         for (const row of yearLocations) {
+          if (kept.has(row._id)) continue;
           await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
         }
         await insertYearLocations(ctx, task, parent, year, freshLocations, inputsHash, "reviewer_confirmed", now);
