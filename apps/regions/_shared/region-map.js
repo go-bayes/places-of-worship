@@ -1167,7 +1167,15 @@ function setPinExpanded(open) {
 // lacked (the global map reads them after load), so the open card is rebuilt
 function refreshPinCard() {
   if (!pinCard || !pinMarker) return;
-  pinCard.setDOMContent(pinCardElement(pinMarker.getLngLat()));
+  // a keyboard user keeps the control they were on
+  const cardElement = pinCard.getElement ? pinCard.getElement() : null;
+  const focused = cardElement && cardElement.contains(document.activeElement) ? document.activeElement.textContent : "";
+  const content = pinCardElement(pinMarker.getLngLat());
+  pinCard.setDOMContent(content);
+  if (focused) {
+    const again = Array.from(content.querySelectorAll("a, button")).find((node) => node.textContent === focused);
+    if (again) again.focus();
+  }
 }
 function closePinCard() {
   if (!pinCard) return;

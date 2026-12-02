@@ -3311,6 +3311,7 @@ class NzVerificationMap {
             return;
         }
         if (button) button.disabled = true;
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             await this.backend.respondToReviewerComment({ taskId, response });
             this.taskHistoryByTaskId.delete(taskId);
@@ -3319,6 +3320,8 @@ class NzVerificationMap {
         } catch (error) {
             if (button) button.disabled = false;
             if (errorEl) errorEl.textContent = error.message || "Could not send the answer.";
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -3335,6 +3338,7 @@ class NzVerificationMap {
             button.disabled = true;
             button.textContent = "Starting revision...";
         }
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             const result = await this.backend.reviseEvidenceDraft({ taskId });
             this.revisionDraftIdsByTaskId.set(taskId, result.evidence_draft_id);
@@ -3353,6 +3357,8 @@ class NzVerificationMap {
             if (errorEl) {
                 errorEl.textContent = error.message || "Could not start a revision. Try again.";
             }
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -7233,6 +7239,7 @@ class NzVerificationMap {
                 ${skipped ? `<button id="undoSkipButton" class="secondary" type="button">Undo skip</button>` : ""}
                 ${!skipped && props.task_id ? `<button id="requestOpinionButton" class="secondary" type="button">Request a second opinion</button>` : ""}
                 ${canWithdraw ? `<button id="withdrawSubmissionButton" class="secondary" type="button">Cancel this ${revision ? "revision" : "candidate"}</button>` : ""}
+                ${periodsError ? "" : `<button id="confirmDoneButton" class="secondary" type="button">Done</button>`}
             </div>
             ${canWithdraw ? `
             <div id="withdrawConfirmRow" class="button-row" hidden>
@@ -7253,6 +7260,12 @@ class NzVerificationMap {
         };
         document.getElementById("openNextTaskButton")?.addEventListener("click", guarded(() => this.openNextAvailableTask()));
         document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => this.enterPinMode()));
+        // back to the resting pane, so a waiting map-pin nomination can open
+        document.getElementById("confirmDoneButton")?.addEventListener("click", guarded(() => {
+            this.selectedTask = null;
+            this.issueFormOpenTaskId = null;
+            this.renderInitialDetail();
+        }));
         document.getElementById("addKnownHistoryButton")?.addEventListener("click", guarded(() => this.renderHistoricalClaimEntry(knownHistory)));
         document.getElementById("addOccupancyButton")?.addEventListener("click", guarded(() => this.renderOccupancyEntry(knownHistory, { restore: Boolean(this.occupancyDraft && this.occupancyDraft.taskId === knownHistory?.taskId) })));
         document.getElementById("undoSkipButton")?.addEventListener("click", () => this.undoSkip(props.task_id));
@@ -7523,8 +7536,10 @@ class NzVerificationMap {
         if (!link) return;
         // a nominate link centres the map only while it is still held (a
         // sign-out during startup retires it) and nothing else owns the view
+        const viewTaken = this.pinMode || this.quickPhoto || this.quickPhotoPicking || this.reviseContext
+            || this.selectedTask || this.locationRequestsInFlight > 0;
         const centre = link.mode !== "nominate"
-            || (this.pendingDeepLink?.mode === "nominate" && !this.mapPinBusyReason());
+            || (this.pendingDeepLink?.mode === "nominate" && !viewTaken);
         if (link.hasCoords && centre) {
             this.map.setView([link.latitude, link.longitude], Math.max(this.map.getZoom(), 16));
         }
@@ -7612,7 +7627,7 @@ class NzVerificationMap {
         if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0 || this.detailLoadsInFlight > 0) return "submission";
         if (this.attachmentUploadInFlight || this.pendingEvidenceAttachTaskId || this.attachmentFilesChosen()) return "attachments";
         if (this.locationRequestsInFlight > 0) return "location";
-        if (this.formDirty) return "unsaved";
+        if (this.formDirty || this.reviewerReplyTyped()) return "unsaved";
         // the work pane must show its resting card: an open task, an issue,
         // known-history or period form, or the confirmation of a finished
         // entry all replace it
@@ -7626,8 +7641,15 @@ class NzVerificationMap {
     // at rest
     detailPanelAtRest() {
         const panel = document.getElementById("detailPanel");
-        if (!panel) return true;
-        return String(panel.innerHTML || "").includes("data-detail-rest");
+        if (!panel) return false;
+        if (typeof panel.querySelector === "function") return Boolean(panel.querySelector(":scope > h2[data-detail-rest]"));
+        return String(panel.innerHTML || "").includes("<h2 data-detail-rest>");
+    }
+
+    // an answer to a reviewer typed in the sidebar and not yet sent
+    reviewerReplyTyped() {
+        const inputs = document.querySelectorAll?.("#sessionPanel .comment-reply-input") || [];
+        return Array.from(inputs).some(input => String(input?.value || "").trim() !== "");
     }
 
     // a quick-entry record with something to resume: a pin, or typed values.
@@ -7649,8 +7671,9 @@ class NzVerificationMap {
         if (!held?.segments?.length) return false;
         if (held.segments.length > 1 || held.gapAnswer || held.gapNote) return true;
         if (held.chain && window.PowFunctionChain?.chainTouched?.(held.chain)) return true;
+        // ids the renderer assigns (the card's and its link's) are not entries
         const filled = value => {
-            const { id, ...rest } = value || {};
+            const { id, linkId, ...rest } = value || {};
             return JSON.stringify(Object.keys(rest).sort()
                 .filter(name => rest[name] !== "" && rest[name] !== null && rest[name] !== undefined && rest[name] !== false)
                 .map(name => [name, rest[name]]));

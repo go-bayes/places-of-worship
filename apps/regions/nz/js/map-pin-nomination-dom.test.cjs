@@ -283,6 +283,8 @@ const branchPortal = ({ search = nominateSearch, storage = {}, real = [] } = {})
   const notice = makeNode("section");
   notice.hidden = true;
   elements.set("mapPinNotice", notice);
+  // the work pane at rest, as renderInitialDetail paints it
+  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest>Add / Revise</h2>' });
   const calls = [];
   loaded.calls = calls;
   loaded.notice = notice;
@@ -376,6 +378,12 @@ for (const [label, setup, reason, options = {}] of [
   ["unsaved changes in another activity", ({ app }) => { app.portalMode = "assigned"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
   ["an issue form or a finished entry's confirmation in the work pane", ({ app, element }) => { app.portalMode = "assigned"; element("detailPanel", { innerHTML: "<h2>Report an issue</h2>" }); }, "task"],
   ["a period form still loading", ({ app }) => { app.detailLoadsInFlight = 1; }, "submission"],
+  ["an answer to a reviewer typed in the sidebar", ({ document }) => {
+    document.querySelectorAll = selector => (selector.includes("comment-reply-input") ? [{ value: "Checked the parish record" }] : []);
+  }, "unsaved"],
+  ["a pane whose marked heading is not its own", ({ element }) => {
+    element("detailPanel", { innerHTML: "<h2>Report an issue</h2><p>data-detail-rest</p>", querySelector: () => null });
+  }, "task"],
   ["a task-list refresh", ({ app }) => { app.refreshesInFlight = 1; }, "submission"],
   ["a source-only period card", () => {}, "saved", { storage: { [periodsKey]: JSON.stringify({ segments: [{ id: "segment_1", sourceTitle: "Parish history" }] }) } }],
   ["an assigned task open", ({ app }) => { app.portalMode = "assigned"; app.selectedTask = { properties: { task_id: "task_3" } }; }, "task"],
@@ -421,6 +429,15 @@ for (const [label, setup, reason, options = {}] of [
   loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest>Add / Revise</h2>' });
   loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
   assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "the resting pane held the link back");
+}
+
+// a lone card whose only values are the ids the renderer assigns is blank
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  const blank = app.occupancyBlankSegment({ referenceDate: "", referenceDateFromParent: true });
+  loaded.storage.setItem(periodsKey, JSON.stringify({ segments: [{ ...blank, id: "segment_9", linkId: "link_9" }] }));
+  assert.strictEqual(app.keptRapidPeriods(), false, "a generated link id counted as kept work");
 }
 
 // a record holding only its timestamp is not kept work
