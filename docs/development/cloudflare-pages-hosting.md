@@ -30,7 +30,7 @@ The `CNAME` file in the root is a GitHub Pages convention. Cloudflare Pages is e
 
 ## Rollback
 
-Restore the four GitHub Pages A records (`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`) and the `www` CNAME to `go-bayes.github.io`. The apex also has four GitHub Pages AAAA records. Restore any of those records changed at cutover.
+Restore the four GitHub Pages A records (`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`) and the `www` CNAME to `go-bayes.github.io`. The apex also has four GitHub Pages AAAA records. Restore any of those records changed at cutover. Set every restored record to **DNS only** (grey cloud): proxied records interrupt GitHub Pages certificate renewal, as the [certificate recovery notes](../data-storage.md) describe.
 
 ## Preview origins
 
