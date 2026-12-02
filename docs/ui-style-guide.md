@@ -77,6 +77,55 @@ and is dated in place.
   validation, diff, replay, and rebuild have happened.
 - Use `not assessed` when no one checked a target year.
 - Use `uncertain` when a source was checked but does not settle the question.
+- Definition 0.1.7 relabel (2026-12-02): the yearly
+  statuses read `In use`, `Not in use`, `Uncertain`, `Unknown` and
+  `Not assessed`, in the pills, the status filter, the legend and the hand
+  grid. The existence-status select keeps existence words (`Exists`, `No
+  longer exists`, `Uncertain`), since it records whether the place
+  physically exists, not its worship use. The stored values do not change:
+  `present` reads in use and `absent` not in use, as published in
+  `schemas/README.md`. `Unknown` is new: no source covers the year. Each
+  label comes from `apps/regions/nz/js/status-vocabulary.js`, never from
+  a string typed in a screen. The legend shows the glosses at all times:
+  uncertain, "the evidence leaves open whether worship took place";
+  unknown, "no source covers this year"; not assessed, "not yet
+  reviewed". Each status also carries a glyph as its non-colour cue
+  (`●` in use, `✕` not in use, `◐` uncertain, `?` unknown, `○` not
+  assessed, as the map's hollow marker is), drawn `aria-hidden` beside
+  the label. Both portals read the glyphs from one table in
+  `status-vocabulary.js`. In the review portal an uncertain pill is
+  indigo, the uncertain tag's colour; amber stays for awaiting review.
+- The period card (2026-12-02) opens with `What is this card?` (`A period
+  of worship`, `One dated record of worship`, `The site was used only for
+  other purposes`, `The source says nothing either way about worship`) and
+  hides the fields that do not apply. A card that records other use or a
+  silent source asks no worship question: its dates read `From` and `To`,
+  it asks for no start or end basis or end reason, and its legend names
+  its kind (`Other use 2`, `Record 3`). Trying another kind and coming
+  back restores what the contributor typed. A worship card asks `What does the
+  source show?` as four checkboxes and, for a multi-year period, the
+  coverage question with no default. Frequency reads `How often?`, from
+  `Weekly or more often` to `Not stated`; `Uncertain` is no longer offered
+  and shows only on a card that already carries it. The end reasons read
+  `Worship stopped` and `Moved to a different property`; "(a new place)"
+  and "parcel" are retired, since a destination may already be a place of
+  worship and a building may move within a precinct, compound or customary
+  holding.
+- `Add another community here` (2026-12-02) asks first: "Does one body
+  schedule the worship and appoint or authorise the leaders for this
+  community and those already here, in the same precinct?" `Yes` adds the
+  community to this place and requires the organising body; `Not sure`
+  adds it flagged for review, and the record cannot be accepted until a
+  reviewer settles whether it is one place or two; `No` offers `Add a new place here instead`, which drops a pin at
+  the same point and tells the reviewer the two places may share a
+  precinct.
+- Confidence offers `High`, `Moderate` and `Low` with their criteria
+  beside the select; `High` asks for the second source. The periods'
+  confidence is chosen for them and is never taken from the evidence
+  record's numeric assessment. The change class reads `A change in the
+  world: worship began, worship stopped, or another use began`, `A
+  correction to the map record` or `Not sure`; the copy never says the
+  portal records a place as closed.
 
 ## Layout
 
@@ -100,7 +149,9 @@ the row under it (2026-11-03). The Google button takes a fixed width in
 pixels, so on a phone the portal measures its cell (200 px at least) when
 the card renders. After sign-in the sidebar returns with the work. The
 marker legend is a grid (JB ruling, 2026-11-03, UI item 8): fill rows
-(`present`, `absent`, `uncertain`, `not assessed`, the target-year status)
+(`In use`, `Not in use`, `Uncertain`, `Unknown`, `Not assessed`, the
+target-year status, relabelled for definition 0.1.7 on 2026-12-02 with
+the glosses under the grid)
 against ring columns (`open case`, `validated`, `validated absent`,
 `disputed`), each cell a marker drawn with the map's own
 `.verification-marker` classes, then `in review`, `your nomination` and
@@ -226,12 +277,13 @@ Do not reuse these colours for unrelated meanings.
 | Meaning | Current class | Current colours (the dark set; light values in the Theme table) |
 | --- | --- | --- |
 | Primary action, focus, links, and the validated ring | `button.primary`, `.workflow-step.active`, links, focus outlines | the one blue `--action` `#7fb3e6`, hover `#93c1ec`, soft `#1b3550` (PR-H3: headings are ink, not blue) |
-| Present target-year state | `.status-present`, `.workflow-step.done`, `.closed-badge` | green, `--present` `#6fcf97` on `--present-soft` `#163a26` |
-| Absent target-year state | `.status-absent` | neutral grey, `--absent` `#b8c2d0` on `--absent-soft` `#2c3a48` |
+| Present target-year state (reads `In use` since 2026-12-02) | `.status-present`, `.workflow-step.done`, `.closed-badge` | green, `--present` `#6fcf97` on `--present-soft` `#163a26` |
+| Absent target-year state (reads `Not in use` since 2026-12-02) | `.status-absent` | neutral grey, `--absent` `#b8c2d0` on `--absent-soft` `#2c3a48` |
 | Caution or act now, in text | `.pill.amber`, `.skip-badge`, `.skip-form button.skip-confirm`, `.state-pill.tone-act` | the one amber pair `--caution` `#f2c14e` on `--caution-soft` `#3f3110`, `--caution-strong` `#e0a800` for borders (PR-H3, 2026-09-04). Since 2026-11-03 the amber no longer marks the map: see the next two rows |
 | Uncertain target-year status on the map — the marker fill only, never a pill | `statusColor()` in `js/verification-map.js`, `.legend-mark.legend-fill-uncertain` | indigo `--marker-uncertain` `#6366f1` (JB ruling, 2026-11-03, UI item 8 (a): "go with (a) plus (b)"). The `.status-uncertain` tag follows in indigo text, `--uncertain` `#a5b4fc` on `--uncertain-soft` `#262a52` (6.9:1; JB, 2026-11-03: "indigo for uncertain, keep act tags amber"), so the tag and the fill agree; the act tags (`Changes requested`, `Reopened`) keep the caution amber, which means the viewer must act |
 | Disputed validation state on the map — the ring only | `.verification-marker.vm-disputed`, `.legend-dot.vm-disputed-swatch` on both portals (the review portal's `changes requested or reopened`) | red-violet `--marker-disputed` `#c8218e` (JB ruling, 2026-11-03, UI item 8 (b)), replacing `--caution-strong`, so the disputed ring no longer reads as the open-case amber |
 | Not assessed | `.status-not-assessed`; the map marker is hollow white with a `--muted` border (PR-H3) | `--not-assessed` `#8fb8e0` on `--not-assessed-soft` `#1b3550` |
+| Unknown target-year status (definition 0.1.7: no source covers the year) | `.status-unknown`; the map marker and legend cell are hatched (`.vm-status-unknown`, `.legend-fill-unknown`), never the not-in-use grey or the hollow not-assessed mark | earth brown, `--unknown` `#b3804d` on `--unknown-soft` `#2a2016` (proposed 2026-12-02, pending approval) |
 | Warning or demo-only message | `.demo-warning` | amber warning |
 | Disabled or unavailable state | `.disabled-panel`, `.backend-card.disabled` | light grey |
 | Unreviewed place on the map (an open case an RA can revise) — marks only, never a status pill | `.legend-dot.context-dot-swatch`, `--marker-unvalidated`, the `vm-unvalidated` ring on task markers, `COLOUR` and `HALO` in `js/unvalidated-places.js` (shared by the RA and review portals) | amber disc `#f59e0b` with a white halo, on every basemap (JB ruling R-D1′, 2026-09-04 afternoon: every place of worship not yet reviewed wears amber, because every case is open, overriding the morning's slate R-D1). Every place no reviewer has confirmed is an open case and wears this amber, the only amber on the map since 2026-11-03: the uncertain fill and the disputed ring have their own marker tokens. |
@@ -284,6 +336,8 @@ Both portals share one token sheet, `apps/regions/_shared/theme.css`, and dark i
 | `--entry` | `#0f766e` | `#5fd3c4` |
 | `--entry-soft` | `#e6f4f1` | `#123a36` |
 | `--stale` | `#7d3c98` | `#c69ae0` |
+| `--unknown` | `#7a4f24` (proposed 2026-12-02) | `#b3804d` (proposed 2026-12-02, awaiting approval) |
+| `--unknown-soft` | `#f6ede3` (proposed 2026-12-02) | `#2a2016` (proposed 2026-12-02, awaiting approval) |
 | `--marker-unvalidated` | `#f59e0b` | `#f59e0b` |
 | `--marker-halo` | `#ffffff` | `#ffffff` |
 | `--marker-edge` | `#17202a` (added 2026-11-20, as dark) | `#17202a` (added 2026-11-20; the dark `--panel`) |
@@ -316,6 +370,8 @@ Contrast (WCAG relative luminance) on the pairs the pages actually draw; the Dar
 | `--entry` on `--panel` | 5.5:1 | 9.1:1 |
 | `--not-assessed` on `--panel` | 8.7:1 | 7.9:1 |
 | `--absent` on `--panel` | 10.3:1 | 9.1:1 |
+| `--unknown` on `--unknown-soft` (the unknown tag, proposed 2026-12-02) | 6.1:1 | 4.6:1 |
+| `--unknown` on `--panel` and on `--marker-edge` (the unknown fill inside the marker's border) | 7.1:1 | 4.8:1 |
 | `--ink` on `--bg` | 15.2:1 | 15.4:1 |
 | `--marker-edge` on the light Streets land (`#f2efe9`), the marks' outer edge as specified (proposed 2026-11-20) | 14.3:1 | not drawn |
 | The edge as rendered on the DOM markers (validated, validated absent, open case, disputed, in review, nomination) | 6.6:1 to 13.01:1 at 1x, 12.51:1 to 14.3:1 at 2x | not drawn |
@@ -341,6 +397,14 @@ Marker separation, proposed 2026-11-20. The marker colours are the same in both 
 | `--marker-uncertain` fill / present fill (`#6fcf97`) | 52.5 | 48.8 | 52.5 |
 | `--marker-uncertain` fill / absent fill (`#b8c2d0`) | 28.3 | 31.3 | 29.4 |
 | Rejected: the retired light `--action` (`#1f618d`) as the validated ring / `--marker-disputed` ring | 43.5 | 15.7 | 3.3 |
+| `--unknown` fill (`#b3804d`, proposed 2026-12-02) / open-case amber | 16.7 | 16.6 | 15.6 |
+| `--unknown` fill / present fill | 39.3 | 15.5 | 19.3 |
+| `--unknown` fill / absent fill | 32.1 | 32.5 | 33.4 |
+| `--unknown` fill / `--marker-uncertain` fill | 49.1 | 55.7 | 52.4 |
+| `--unknown` fill / `--marker-disputed` ring | 43.6 | 32.6 | 44.9 |
+| `--unknown` fill / nomination ring | 41.2 | 29.7 | 26.7 |
+
+The unknown pair (proposed 2026-12-02, awaiting approval) was chosen by the same test, searching hue, saturation and lightness for the fill with the largest smallest ΔE00 to every marker colour, the validated and validated-absent rings, the halo and the panel, among fills at 4.5:1 or more on the dark panel. The palette is crowded: the best fill found stands 15.5 from the present fill under deuteranopia, against 17 to 28 for the 2026-11-03 picks. Unknown therefore also wears a diagonal hatch of `--unknown` and `--unknown-soft` as its non-colour cue on the map and in the legend, and the glyph `?` on its pill.
 
 ### Possible or former places on the public map
 
@@ -363,8 +427,9 @@ The public map has no Hybrid basemap; Satellite is its imagery case. Read from t
 Use pill or badge components for short machine states:
 
 - `.state-pill` with a `tone-*` class: the task's state for the current viewer, from `PowTaskPresentation.present()` (one per row, first in the row).
-- `.status-pill`: target-year status such as `present`, `absent`, `uncertain`,
-  or `not assessed`.
+- `.status-pill`: target-year status, `In use`, `Not in use`, `Uncertain`,
+  `Unknown` or `Not assessed` (definition 0.1.7, 2026-12-02), led by its
+  glyph and carrying the status's gloss as its title.
 - `.skip-badge`: skipped task.
 - `.closed-badge`: local tentative closure or completion cue.
 - `.ra-initials`: RA initials or session count.

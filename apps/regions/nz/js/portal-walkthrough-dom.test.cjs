@@ -41,7 +41,7 @@ const context = vm.createContext({
   window, document, localStorage, sessionStorage: localStorage,
   URLSearchParams, Map, Set, Date, Number, String, Boolean, Object, Array, Math, JSON, RegExp, Intl, console, setTimeout, clearTimeout,
 });
-for (const file of ["occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
+for (const file of ["status-vocabulary.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, { filename: file });
 }
 
@@ -123,13 +123,30 @@ state.segments[0].startBasis = "founding_stated";
 state.segments[0].endMode = "still_active";
 state.segments[0].stillActiveAsof = "2026-09-01";
 state.sameSource = true;
+// definition 0.1.7: the periods' confidence is chosen for them, never taken
+// from the observation, so a same-source set without one is refused first
+const unrated = app.rapidPeriodsPlan(key, rapidValues);
+if (!unrated?.problem || !/confidence for these periods/i.test(unrated.problem)) {
+  throw new Error(`A same-source set without its own confidence was not refused: ${JSON.stringify(unrated)}`);
+}
+state.provenance = { ...state.provenance, confidence: "moderate" };
 const refused = app.rapidPeriodsPlan(key, rapidValues);
 if (!refused?.problem || !/source account|invent or pad/i.test(refused.problem)) {
   throw new Error(`A short direct-observation note was not refused for the periods' source account: ${JSON.stringify(refused)}`);
 }
+// a period across 1886 to 2026 says whether the source covers every year
+const uncovered = (() => {
+  state.sameSource = false;
+  state.provenance = { confidence: "moderate", confidenceBasis: "The directory entry was read directly.", sourceBasis: "named_public_source", sourceTitle: "Parish directory 2026", sourceReference: "https://example.org/directory", sourceAccount: "The directory lists weekly services at this church.", uncertaintyNote: "", privacyFlag: "clear" };
+  return app.rapidPeriodsPlan(key, rapidValues);
+})();
+if (!uncovered?.problem || !/across all these years/.test(uncovered.problem)) {
+  throw new Error(`A multi-year period without coverage was not refused: ${JSON.stringify(uncovered)}`);
+}
+state.segments[0].coverage = "throughout";
 state.sameSource = false;
 state.provenance = {
-  confidence: "high",
+  confidence: "moderate",
   confidenceBasis: "The directory entry was read directly.",
   sourceBasis: "named_public_source",
   sourceTitle: "Parish directory 2026",
@@ -141,6 +158,9 @@ state.provenance = {
 const plan = app.rapidPeriodsPlan(key, rapidValues);
 if (!plan || plan.problem || plan.count !== 1 || plan.segments[0].sourceAccount !== "The directory lists weekly services at this church." || !plan.submissionId) {
   throw new Error(`A valid card with its own provenance did not compile to a plan: ${JSON.stringify(plan)}`);
+}
+if (plan.segments[0].cardKind !== "period" || plan.segments[0].occurrence !== "took_place" || !/^link:[a-z2-7]{16}$/.test(plan.segments[0].linkId || "")) {
+  throw new Error(`A new card did not carry its kind, occurrence and community-use link: ${JSON.stringify(plan.segments[0])}`);
 }
 if (!localStorage.getItem("powGuidedPeriods:NZ:user_1:rapid-pin-periods")) {
   throw new Error("The rapid cards were not persisted under their own key.");

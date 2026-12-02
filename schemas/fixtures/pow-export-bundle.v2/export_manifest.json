@@ -1,0 +1,180 @@
+{
+  "bundle_contract": "pow-export-bundle.v2",
+  "hash_contract": "pow-object.v1",
+  "definition_stamp": {
+    "definition_version": "0.1.7",
+    "definition_revision": "2026-12-02",
+    "definition_sha256": "ae3d53d4fab1c467f57b271cca5544359a1df6f21551432b8acd5b9bb6cf9a88"
+  },
+  "derivation_version": "occupancy_derivation_v4",
+  "place_count_unit": "site_id",
+  "unregistered_task_ids": [],
+  "private_task_ids": [],
+  "retired_place_task_ids": [],
+  "places_with_several_tasks": [],
+  "export_batch_id": "vu-convex-export-1789182000015",
+  "country_code": "VU",
+  "schema_version": "convex-task-layer.v0.1",
+  "export_format": "bundle",
+  "created_at": 1789182000015,
+  "frozen_at": 1789182000016,
+  "included_task_ids": [
+    "task_1"
+  ],
+  "included_review_decision_ids": [
+    "task_1:review:1789182000011:users_2"
+  ],
+  "included_acceptance_ids": [
+    "task_1:acceptance:1789182000013:users_3"
+  ],
+  "included_task_count": 1,
+  "included_evidence_count": 1,
+  "included_historical_claim_count": 0,
+  "included_review_decision_count": 1,
+  "evidence_version_hashes": [
+    "sha256:3624159ad9010d06166f1f49f08d19aa6f67b1cbe930e22679993a41ed6112fe",
+    "sha256:46814b992f7f0bce057913731c2e07b2a85918a4a50a528d3a95290f894bc837",
+    "sha256:aaf1606db2eba8ced2974ce68398fd983d45fa38886136147d4b21639b328bc5"
+  ],
+  "review_snapshot_hashes": [
+    "331badb795d8ffc0b499e0c8a4e4f28f18b47a8d0c3ebf5219f3e9e6e6bc3f4a"
+  ],
+  "files": [
+    {
+      "filename": "community_use_links.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "byte_length": 0
+    },
+    {
+      "filename": "derived_state_events.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 5,
+      "sha256": "0ec28b5d73136546af3d0603ef807da8f361c39eb2effe66120d2bc7daa69e84",
+      "byte_length": 4291
+    },
+    {
+      "filename": "derived_target_year_functions.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "byte_length": 0
+    },
+    {
+      "filename": "derived_target_year_states.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 4,
+      "sha256": "53e4e0148780d4e496f9310803263467fb3e8a9c013e2f2e4f21c19ead0b7732",
+      "byte_length": 3187
+    },
+    {
+      "filename": "derived_year_locations.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 4,
+      "sha256": "9c514f1f721a295488a380c603c10c93dd6dee26752ed3bf25872bfd06fd05d3",
+      "byte_length": 2943
+    },
+    {
+      "filename": "evidence_drafts.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 1,
+      "sha256": "f5f1568549a05d83712819d0ee916f27a69ad016e4a190e1487d377f75ab3ee1",
+      "byte_length": 938
+    },
+    {
+      "filename": "evidence_head_changes.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 3,
+      "sha256": "5fc40dbb5ff861a9b09fa548cf12e0d061a59bd6630b02e1515fc1840c22eb00",
+      "byte_length": 1334
+    },
+    {
+      "filename": "evidence_versions.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 3,
+      "sha256": "3161d4c048153ee12201a0ad84ab1fb9a59c6bd872dfe6768ff6a6a0aa185137",
+      "byte_length": 7207
+    },
+    {
+      "filename": "historical_claims.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "byte_length": 0
+    },
+    {
+      "filename": "place_links.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "byte_length": 0
+    },
+    {
+      "filename": "place_registry.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 1,
+      "sha256": "925dd06b3d1eb2f77c23607920bc318fca0d73ed9f19f3fb8bea012347e8569e",
+      "byte_length": 218
+    },
+    {
+      "filename": "place_year_states.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 4,
+      "sha256": "fd2a4084a8debadc87649990a6d67bbc8f6acb55326a4da80660bfe047409e8c",
+      "byte_length": 1432
+    },
+    {
+      "filename": "review_decisions.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 1,
+      "sha256": "86aa9d6c0f07670426d109cf9326ae0689d4a3a5284f9e58a42733e59799e77d",
+      "byte_length": 721
+    },
+    {
+      "filename": "review_snapshots.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 1,
+      "sha256": "a34c056fd668d8ac63466718a5313f561564a47f6860558af066aab79cde6faa",
+      "byte_length": 16783
+    },
+    {
+      "filename": "site_evidence_wide.csv",
+      "content_type": "text/csv",
+      "record_count": 1,
+      "field_count": 164,
+      "field_list_mismatch_count": 0,
+      "sha256": "84646d416d35f6f6a992208b0ae654711c962c982fb7c6a154d2b61467f93a4a",
+      "byte_length": 4475
+    },
+    {
+      "filename": "site_occupancies.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 1,
+      "sha256": "c2165f9eb7d3e27e7ac20bc2bcc3b14aa8ed254470575231fc3f7e4881e87670",
+      "byte_length": 1126
+    },
+    {
+      "filename": "task_acceptances.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 1,
+      "sha256": "3e2e8b28e4184911bd8dca919abf7061c818144a5d8dc59b0979e64069f66e0e",
+      "byte_length": 517
+    },
+    {
+      "filename": "task_events.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 6,
+      "sha256": "f921f3248d58f0a33a74d3bea10061376c37faa002e327282e6477c69a45b6d8",
+      "byte_length": 3031
+    },
+    {
+      "filename": "tasks.jsonl",
+      "content_type": "application/x-ndjson",
+      "record_count": 1,
+      "sha256": "09f70065d2cc42dd493431cac7e626e54efce0a2e0ca8990b7d642faaab77d47",
+      "byte_length": 551
+    }
+  ],
+  "manifest_hash": "sha256:9f3fa2f2b1810c697766d6531851c3e93aafb13c7b155770bd518a579693ded1"
+}

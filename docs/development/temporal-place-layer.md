@@ -109,7 +109,8 @@ A `Points` control joins the census panel with three modes:
 - **Off**: place dots are hidden and the choropleth remains.
 
 Within Period mode, a **"show later foundations"** checkbox additionally
-renders dated dots with start_year AFTER the selected year in a distinct
+renders dated dots with start_year AFTER the selected year (for a
+reviewed v2 place, its `founding_year`, counted once per `site_id`) in a distinct
 prospective style (e.g. hollow grey ring): with perfect information one
 would see where future PoWs were to be built — useful for studying
 antecedents of religious expansion. Copy must say what it is ("founded

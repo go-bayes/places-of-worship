@@ -69,7 +69,7 @@ const context = vm.createContext({
   clearTimeout,
 });
 
-for (const file of ["occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
+for (const file of ["status-vocabulary.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
   const source = fs.readFileSync(path.join(__dirname, file), "utf8");
   vm.runInContext(source, context, { filename: file });
 }
@@ -85,6 +85,10 @@ state.segments[0].startDate = "1905";
 state.segments[0].startBasis = "founding_stated";
 state.segments[0].endMode = "still_active";
 state.segments[0].stillActiveAsof = "2024-05";
+// definition 0.1.7: the source names the place as functioning, across all
+// these years; without a sign of established worship the years derive uncertain
+state.segments[0].establishedBasis = ["named_as_functioning"];
+state.segments[0].coverage = "throughout";
 const html = app.guidedPeriodsHtml("task_1");
 if (!html.includes("When was this place used for worship?") || !html.includes("data-field=\"startDate\"")) {
   throw new Error("The assigned-task period controls did not render.");
@@ -101,7 +105,7 @@ if (gapPrompt.hidden) {
   throw new Error("A complete first period did not reveal the gap question.");
 }
 app.updatePeriodsPreview("guided", state, {});
-if (!preview.textContent.includes("2013 present") || !preview.textContent.includes("A reviewer confirms each year.")) {
+if (!preview.textContent.includes("2013 in use") || !preview.textContent.includes("A reviewer confirms each year.")) {
   throw new Error("The actual form class did not render the derived census-year preview.");
 }
 
@@ -133,8 +137,11 @@ if (
 ) {
   throw new Error("The Not sure interaction did not record two periods with the entered bounds.");
 }
+// the later card shows established worship too, as the contributor ticks it
+state.segments[1].establishedBasis = ["named_as_functioning"];
+state.segments[1].coverage = "throughout";
 app.updatePeriodsPreview("guided", state, {});
-if (!preview.textContent.includes("2013 uncertain") || !preview.textContent.includes("2018 present") || !preview.textContent.includes("2023 present")) {
+if (!preview.textContent.includes("2013 uncertain") || !preview.textContent.includes("2018 in use") || !preview.textContent.includes("2023 in use")) {
   throw new Error("The bounded Not sure interaction did not render the exact worked derivation.");
 }
 
@@ -157,6 +164,43 @@ const submission = app.guidedPeriodsSubmission("task_1", {
 if (submission.segments.length !== 1 || submission.segments[0].start_date !== "1905" || submission.segments[0].still_active_asof !== "2024-05") {
   throw new Error("Editing the rendered period card did not compile to the atomic submission payload.");
 }
+// definition 0.1.7: the form sends occupancy_v2 cards with their community links
+if (submission.segments[0].contract_version !== "occupancy_v2" || !/^link:[a-z2-7]{16}$/.test(submission.segments[0].link_id)
+  || submission.segments[0].card_kind !== "period" || submission.segments[0].occurrence !== "took_place"
+  || submission.links.length !== 1 || submission.links[0].link_id !== submission.segments[0].link_id) {
+  throw new Error(`The guided submission did not carry v2 cards and their link: ${JSON.stringify(submission)}`);
+}
+// a second community, added through the gate's yes, travels as its own link
+// with the attributes typed on its first card
+const firstLink = state.segments[0].linkId;
+state.segments[0].communityLabel = "St Andrew's congregation";
+state.segments.push(app.occupancyBlankSegment(
+  { referenceDate: "2024-05", referenceDateFromParent: true },
+  { startDate: "1990", startBasis: "arrival_stated", linkId: "link:bbbbbbbbbbbbbbbb", communityLabel: "Samoan congregation", groupingBasis: "same_body", organisingBodyLabel: "The parish council", establishedBasis: ["named_as_functioning"], coverage: "throughout" },
+));
+const twoLinks = app.guidedPeriodsSubmission("task_1", {
+  assessmentConfidence: "0.9",
+  sourceType: "denominational_directory",
+  sourceTitle: "Demo directory 2024",
+  sourceUrl: "https://example.org/directory",
+  note: "The directory states that this church remained in worship use.",
+  uncertaintyNote: "",
+  privacyFlag: "clear",
+});
+const secondLink = twoLinks.links.find(link => link.link_id === "link:bbbbbbbbbbbbbbbb");
+if (twoLinks.links.length !== 2 || twoLinks.links[0].link_id !== firstLink || twoLinks.links[0].community_label !== "St Andrew's congregation"
+  || secondLink?.grouping_basis !== "same_body" || secondLink?.organising_body_label !== "The parish council") {
+  throw new Error(`Two communities did not compile to two links: ${JSON.stringify(twoLinks.links)}`);
+}
+// the stored links come back onto each link's first card when the set reloads
+const reloaded = [{ linkId: firstLink }, { linkId: firstLink }, { linkId: "link:bbbbbbbbbbbbbbbb" }];
+context.applyLinkRows(reloaded, [{ link_id: firstLink, community_label: "St Andrew's congregation", grouping_note: null }]);
+if (reloaded[0].communityLabel !== "St Andrew's congregation" || reloaded[1].communityLabel !== "St Andrew's congregation"
+  || reloaded[2].communityLabel !== undefined || "groupingNote" in reloaded[0]) {
+  throw new Error(`The stored links did not restore onto their cards: ${JSON.stringify(reloaded)}`);
+}
+state.segments.pop();
+delete state.segments[0].communityLabel;
 if (!localStorage.getItem("powGuidedPeriods:NZ:user_1:task_1")) {
   throw new Error("The edited cards and retry id were not persisted for this user and task.");
 }
@@ -175,7 +219,7 @@ if (localStorage.getItem("powGuidedPeriods:NZ:user_1:task_1") !== null || localS
 const chainState = app.guidedPeriodsState("task_chain");
 chainState.segments = [app.occupancyBlankSegment(
   { referenceDate: "2024-05", referenceDateFromParent: true },
-  { startDate: "1888", startAround: true, startBasis: "founding_stated", stillActiveAsof: "2024-05" },
+  { startDate: "1888", startAround: true, startBasis: "founding_stated", stillActiveAsof: "2024-05", establishedBasis: ["named_as_functioning"], coverage: "throughout" },
 )];
 chainState.referenceDate = "2024-05";
 const chainHtml = app.guidedPeriodsHtml("task_chain");
@@ -210,7 +254,7 @@ if (!applied || chainState.segments.length !== 2 || chainState.segments[0].endRe
 }
 const chainPreview = element("guidedPeriodsPreview", { hidden: false });
 app.updatePeriodsPreview("guided", chainState, {});
-if (!chainPreview.textContent.includes("2013 present (") || !chainPreview.textContent.includes("2018 present, intermittent (inside the period, annual use)") || !chainPreview.textContent.includes("2023 present, intermittent")
+if (!chainPreview.textContent.includes("2013 in use (") || !chainPreview.textContent.includes("2018 in use, intermittent (inside the period, annual use)") || !chainPreview.textContent.includes("2023 in use, intermittent")
   || !chainPreview.textContent.includes("Denomination: 2013 Presbyterian (inside the recorded state); 2018 not assessed; 2023 not assessed.")) {
   throw new Error(`The preview did not name the kohekohe states and denominations: ${chainPreview.textContent}`);
 }

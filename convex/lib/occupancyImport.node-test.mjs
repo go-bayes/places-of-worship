@@ -204,3 +204,23 @@ test("pr-f: the import accepts use_frequency and the desacralised end reason", (
   const bad = segmentFromImportRow({ ...base, use_frequency: "weekly" }, { sourceTitle: "Atlas", sourceLocator: "row 1", taskPoint: { latitude: -15.3, longitude: 167.86 }, privacyFlag: "clear" });
   assert.ok(bad.problems.some((p) => /use_frequency/.test(p)));
 });
+
+// definition 0.1.7: the import keeps emitting occupancy_v1,
+// which stays valid; the v2 bases and frequencies are not import vocabulary
+test("the import emits occupancy_v1 periods that the v2-aware validator accepts, and refuses v2-only vocabulary", () => {
+  const row = {
+    segment_index: "0", start_mode: "known", start_date: "1903", start_basis: "founding_stated",
+    end_mode: "known", end_date: "1988", end_basis: "closure_stated", end_reason: "closed",
+    occupancy_source_account: "open station 1903; close station 1988 (compiler's event log).",
+  };
+  const { segment, problems } = segmentFromImportRow(row, DEFAULTS);
+  assert.deepEqual(problems, []);
+  assert.equal(segment.contract_version, "occupancy_v1");
+  for (const field of ["link_id", "card_kind", "occurrence", "established_basis", "coverage", "source_kind", "second_source_reference"]) {
+    assert.equal(segment[field], undefined, field);
+  }
+  assert.doesNotThrow(() => assertOccupancySet([segment], REF, POINT));
+  assert.ok(segmentFromImportRow({ ...row, start_basis: "arrival_stated" }, DEFAULTS).problems.length > 0);
+  assert.ok(segmentFromImportRow({ ...row, end_basis: "departure_stated" }, DEFAULTS).problems.length > 0);
+  assert.ok(segmentFromImportRow({ ...row, use_frequency: "on_occasion_of_need" }, DEFAULTS).problems.length > 0);
+});

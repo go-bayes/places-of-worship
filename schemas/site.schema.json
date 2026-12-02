@@ -9,7 +9,7 @@
   "properties": {
     "site_id": {
       "type": "string",
-      "description": "Stable identifier (UUIDv4 preferred).",
+      "description": "Stable identifier (UUIDv4 preferred). site_id is the place-of-worship identifier: it names the place of worship, not the ground (definition 0.1.7). The portal's place registry uses the same name for its identifiers, and every count is a count of distinct site_id values.",
       "pattern": "^[0-9a-fA-F-]{36}$"
     },
     "names": {
@@ -47,6 +47,7 @@
   "$defs": {
     "Status": {
       "type": "string",
+      "description": "closed and relocated are deprecated (definition 0.1.7): a place whose worship has ceased is inactive, not ended, and a move to another site is a link between two places. Both stay valid for stored records.",
       "enum": ["active", "closed", "demolished", "relocated", "proposed", "unknown"]
     },
     "Geometry": {
