@@ -68,7 +68,7 @@ export const DATE_FLOOR_YEARS: Record<string, number> = {
 // the floor for a country; unknown or absent countries keep the default so
 // validation never opens wider than the ruled guard by accident
 export function dateFloorYear(countryCode?: string): number {
-  const floor = countryCode ? DATE_FLOOR_YEARS[countryCode.toUpperCase()] : undefined;
+  const floor = countryCode ? DATE_FLOOR_YEARS[countryCode.trim().toUpperCase()] : undefined;
   return Number.isInteger(floor) ? (floor as number) : DEFAULT_DATE_FLOOR_YEAR;
 }
 

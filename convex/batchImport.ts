@@ -10,13 +10,26 @@ import {
   SHORT_TEXT_MAX,
   TASK_BRIEF_MAX,
   URL_OR_FILE_MAX,
+  assertEvidenceDraftDates,
   assertEvidenceDraftLimits,
   assertEvidenceDraftSubmission,
   assertMaxString,
+  assertTaskReasonLimit,
+  evidenceDateFields,
 } from "./lib/limits";
+import { assertConfirmedDates, isValidObservationDate } from "./lib/partialDates";
 import { assertLocationAssertion } from "./lib/locationAssertions";
 import { assertOccupancySet, type OccupancySegmentInput } from "./lib/occupancies";
 import { groupImportRows, rowHasOccupancy, segmentFromImportRow } from "./lib/occupancyImport";
+import {
+  curatorConfirmations,
+  evidenceSourceDate,
+  importRowDateProblems,
+  NOMINATION_CONFIRMABLE_COLUMNS,
+  OCCUPANCY_CONFIRMABLE_COLUMNS,
+  validateImportRow,
+  type ImportRow,
+} from "./lib/importRow";
 import { appendTaskEvent } from "./lib/taskEvents";
 import { recordEvidenceVersion } from "./evidenceVersions";
 import { recordOccupancySet } from "./occupancies";
@@ -31,16 +44,6 @@ import { recordOccupancySet } from "./occupancies";
 // an earlier import.
 
 const IMPORT_MAX_ROWS = 200;
-const PARTIAL_DATE = /^\d{4}(-\d{2})?(-\d{2})?$/;
-const GEOCODING_BASES = new Set([
-  "exact_address",
-  "historical_address_matched",
-  "described_locality",
-  "map_georeference",
-  "regional_only",
-  "unknown",
-]);
-const CONFIDENCES = new Set(["high", "medium", "low"]);
 
 const importRow = v.object({
   row_number: v.number(),
@@ -63,86 +66,9 @@ const importRow = v.object({
   culturally_sensitive: v.optional(v.union(v.literal("yes"), v.literal("no"))),
   notes: v.optional(v.string()),
   claim_hash: v.string(),
+  // deep-time stage 1 (ruling 7): the row's dates the curator confirmed
+  confirmed_dates: v.optional(v.array(v.string())),
 });
-
-type ImportRow = {
-  row_number: number;
-  name: string;
-  country_code: string;
-  religion?: string;
-  denomination_code?: string;
-  taxonomy_version?: string;
-  lat?: number;
-  lng?: number;
-  locality?: string;
-  containing_area?: string;
-  geocoding_basis?: string;
-  location_confidence?: string;
-  source_locator: string;
-  source_url?: string;
-  first_date?: string;
-  last_date?: string;
-  date_confidence?: string;
-  culturally_sensitive?: "yes" | "no";
-  notes?: string;
-  claim_hash: string;
-};
-
-// same rules as the workbench module, server-side: the mutation is the
-// last line of defence once clients other than the workbench exist
-function validateRow(row: ImportRow, countryCode: string): string[] {
-  const problems: string[] = [];
-  if (!row.name.trim()) {
-    problems.push("Give the place a name as the source states it; a batch row without a name is unreviewable.");
-  }
-  if (row.country_code.toUpperCase() !== countryCode.toUpperCase()) {
-    problems.push(`Row country ${row.country_code || "(blank)"} does not match the file's country ${countryCode}.`);
-  }
-  if (row.denomination_code && !row.taxonomy_version) {
-    problems.push("Add the taxonomy version that goes with the denomination code.");
-  }
-  const hasLat = row.lat !== undefined;
-  const hasLng = row.lng !== undefined;
-  if (hasLat !== hasLng) {
-    problems.push("Enter both latitude and longitude, or leave both blank.");
-  }
-  if (hasLat && hasLng) {
-    if (Math.abs(row.lat!) > 90 || Math.abs(row.lng!) > 180) {
-      problems.push("Latitude and longitude must be numeric and in range.");
-    }
-    if (!row.geocoding_basis) {
-      problems.push("Choose a geocoding basis so reviewers know how the point was placed.");
-    }
-  } else if (!row.containing_area?.trim()) {
-    problems.push("A row without coordinates must name its containing area, even when a locality is given.");
-  }
-  if (row.geocoding_basis && !GEOCODING_BASES.has(row.geocoding_basis)) {
-    problems.push(`Unknown geocoding basis: ${row.geocoding_basis}.`);
-  }
-  for (const [label, value] of [
-    ["location_confidence", row.location_confidence],
-    ["date_confidence", row.date_confidence],
-  ] as const) {
-    if (value && !CONFIDENCES.has(value)) {
-      problems.push(`${label} must be high, medium, or low.`);
-    }
-  }
-  for (const [label, value] of [
-    ["first_date", row.first_date],
-    ["last_date", row.last_date],
-  ] as const) {
-    if (value && !PARTIAL_DATE.test(value)) {
-      problems.push(`Write ${label} as YYYY, YYYY-MM, or YYYY-MM-DD.`);
-    }
-  }
-  if (row.source_url && !/^https?:\/\//i.test(row.source_url)) {
-    problems.push("source_url must be an http(s) URL.");
-  }
-  if (!row.source_locator.trim()) {
-    problems.push("Every row needs a source_locator: a stable entry reference into the file's source record.");
-  }
-  return problems;
-}
 
 // a VU row must answer the kastom prompt or park for individual handling
 function isParkedSensitive(row: ImportRow, countryCode: string): boolean {
@@ -313,6 +239,8 @@ const occupancyImportRow = v.object({
   occupancy_source_reference: v.optional(v.string()),
   occupancy_source_account: v.optional(v.string()),
   occupancy_uncertainty_note: v.optional(v.string()),
+  // deep-time stage 1 (ruling 7): the row's dates the curator confirmed
+  confirmed_dates: v.optional(v.array(v.string())),
 });
 type OccupancyImportRowInput = typeof occupancyImportRow.type;
 
@@ -391,6 +319,11 @@ export const adminImportOccupancyBatch = internalMutation({
       );
     }
     assertImportSourceLimits(args.source, args.batchId);
+    // deep-time stage 1: the file's consulted date becomes each new record's
+    // evidence date, so it is an observation date (1000 to 2100), checked for
+    // the first place that would write a record; a place already imported
+    // is reported as skipped first, as before
+    const consulted = args.source.consulted_date?.trim() ?? "";
     const places = groupImportRows(args.rows);
     if (places.size > OCCUPANCY_IMPORT_MAX_PLACES) {
       throw new Error(
@@ -412,7 +345,7 @@ export const adminImportOccupancyBatch = internalMutation({
     for (const [locator, rows] of places) {
       const base = rows[0];
       const rowNumber = base.row_number;
-      const problems = validateRow(base, countryCode);
+      const problems = validateImportRow(base, countryCode);
       const inconsistent = rows.filter((row) => row.name !== base.name || row.row_number !== base.row_number);
       if (inconsistent.length > 0) {
         problems.push("Rows of one place must repeat its name and row_number and differ only in their period columns.");
@@ -448,6 +381,16 @@ export const adminImportOccupancyBatch = internalMutation({
         });
         continue;
       }
+      // deep-time stage 1, for a fresh import after its duplicate check: the
+      // rows' own dates and the curator's confirmations. a place's first_date
+      // is read from its first row, so its confirmation goes on that row
+      const dateProblems = rows.flatMap((row, index) => importRowDateProblems(
+        index === 0 ? row : { ...row, first_date: undefined, last_date: undefined },
+        floorYear,
+        index === 0 ? OCCUPANCY_CONFIRMABLE_COLUMNS : OCCUPANCY_CONFIRMABLE_COLUMNS.filter((column) => column !== "first_date"),
+      ));
+      // a place these refuse is a rejected row, reported once the checks that
+      // fail the batch, as they did before stage 1, have run on its evidence
 
       // the task point: the row's point, else the first period's point
       const firstPoint = periodRows
@@ -458,7 +401,7 @@ export const adminImportOccupancyBatch = internalMutation({
         : firstPoint;
       if (point === undefined) {
         rejected += 1;
-        rowReports.push({ row_number: rowNumber, status: "rejected", problems: ["A place with periods needs a point: give lat and lng, or latitude and longitude on its first period."] });
+        rowReports.push({ row_number: rowNumber, status: "rejected", problems: [...dateProblems, "A place with periods needs a point: give lat and lng, or latitude and longitude on its first period."] });
         continue;
       }
       const privacyFlag = base.culturally_sensitive === "yes" ? ("needs_review" as const) : ("clear" as const);
@@ -481,10 +424,14 @@ export const adminImportOccupancyBatch = internalMutation({
       }
       if (segmentProblems.length > 0) {
         rejected += 1;
-        rowReports.push({ row_number: rowNumber, status: "rejected", problems: segmentProblems });
+        rowReports.push({ row_number: rowNumber, status: "rejected", problems: [...dateProblems, ...segmentProblems] });
         continue;
       }
 
+      // a place that would write a record reads the file's consulted date
+      if (consulted && !isValidObservationDate(consulted)) {
+        throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
+      }
       const taskId = `batch-claim:${countryCode.toLowerCase()}:${args.batchId}:${rowNumber}`;
       const draftId = `${taskId}:draft`;
       const taskBrief = `Imported from ${args.source.title}, entry ${locator}. Confirm the place's identity and location, then confirm, override, or reject each derived census-year state in the occupancy panel.`;
@@ -504,6 +451,83 @@ export const adminImportOccupancyBatch = internalMutation({
         message: message.trim(),
         suggested_action: "read_before_deciding",
       }));
+
+      const evidenceNote = [
+        `Compiled record imported with ${segments.length} period${segments.length === 1 ? "" : "s"}; see the occupancy panel.`,
+        base.religion ? `religion: ${base.religion}` : undefined,
+        base.denomination_code ? `denomination: ${base.denomination_code} (taxonomy ${base.taxonomy_version})` : undefined,
+        base.culturally_sensitive ? `culturally_sensitive: ${base.culturally_sensitive}` : undefined,
+        base.notes,
+      ].filter(Boolean).join("\n");
+      // the curator's confirmation of the record's lifecycle date; a period's
+      // confirmations travel on its segment (segmentFromImportRow)
+      const draftConfirmations = curatorConfirmations(base.confirmed_dates, [base.first_date]);
+      const draftRecord = {
+        evidence_draft_id: draftId,
+        task_id: taskId,
+        draft_status: "submitted" as const,
+        created_by: user._id,
+        created_at: now,
+        updated_at: now,
+        observation_contract_version: "guided_observation_v1" as const,
+        source_type: args.source.source_type,
+        source_title: args.source.title,
+        source_url_or_file: args.source.url_or_file ?? args.source.archive_ref,
+        // the consulted date as written, as before stage 1: the contract check
+        // below fails the batch on one that is not a real date
+        source_date_or_capture_date: args.source.consulted_date,
+        source_id: registerSource.source_id,
+        source_locator: locator,
+        locality_raw: base.locality,
+        source_notes: [
+          args.source.licence ? `Licence: ${args.source.licence}` : undefined,
+          base.source_url ? `${args.source.title}, entry ${locator}: ${base.source_url}` : undefined,
+        ].filter(Boolean).join("\n") || undefined,
+        related_ids_or_note: `entry ${locator}`,
+        target_year_statuses: Object.fromEntries(targetYears.map((year) => [String(year), "not_assessed" as const])),
+        ...(base.first_date ? { lifecycle_event: "first_seen", lifecycle_date: base.first_date, lifecycle_date_precision: base.first_date.length === 4 ? "year" : base.first_date.length === 7 ? "month" : "day" } : {}),
+        ...(base.last_date ? { lifecycle_note: `last_seen ${base.last_date} (${base.date_confidence ?? "medium"})` } : {}),
+        ...(draftConfirmations !== undefined ? { confirmed_dates: draftConfirmations } : {}),
+        evidence_note: evidenceNote,
+        privacy_flag: privacyFlag,
+        licence_flag: args.source.licence ? ("clear" as const) : ("needs_review" as const),
+        validation_summary: {
+          status: "server_validated",
+          contract: "guided_observation_v1",
+          origin: "occupancy_import",
+          historical_target_years_assessed: false,
+        },
+        source_claim_key: claimKey,
+        claim_hash: base.claim_hash,
+        import_batch_id: args.batchId,
+      };
+      // the submission contract from before stage 1 and the event text fail
+      // the batch, as they did, on any problem they find; the date checks
+      // stage 1 adds, the curator's confirmations among them, then reject the
+      // place alone, as a rejected row
+      const importedReason = `Bulk occupancy import, batch ${args.batchId}, entry ${locator}.`;
+      assertTaskReasonLimit("task event reason", importedReason);
+      const confirmationProblems: string[] = [];
+      try {
+        assertConfirmedDates(draftRecord.confirmed_dates, evidenceDateFields(draftRecord).map((field) => field.value));
+      } catch (error) {
+        confirmationProblems.push(error instanceof Error ? error.message : String(error));
+      }
+      assertEvidenceDraftLimits(draftRecord);
+      assertEvidenceDraftSubmission(confirmationProblems.length > 0 ? { ...draftRecord, confirmed_dates: undefined } : draftRecord, false, floorYear, { changed: [] });
+      if (dateProblems.length > 0 || confirmationProblems.length > 0) {
+        rejected += 1;
+        rowReports.push({ row_number: rowNumber, status: "rejected", problems: [...dateProblems, ...confirmationProblems] });
+        continue;
+      }
+      try {
+        assertEvidenceDraftDates(draftRecord, floorYear);
+      } catch (error) {
+        rejected += 1;
+        rowReports.push({ row_number: rowNumber, status: "rejected", problems: [error instanceof Error ? error.message : String(error)] });
+        continue;
+      }
+
 
       await ctx.db.insert("tasks", {
         task_id: taskId,
@@ -534,51 +558,6 @@ export const adminImportOccupancyBatch = internalMutation({
         last_event_at: now,
       });
 
-      const evidenceNote = [
-        `Compiled record imported with ${segments.length} period${segments.length === 1 ? "" : "s"}; see the occupancy panel.`,
-        base.religion ? `religion: ${base.religion}` : undefined,
-        base.denomination_code ? `denomination: ${base.denomination_code} (taxonomy ${base.taxonomy_version})` : undefined,
-        base.culturally_sensitive ? `culturally_sensitive: ${base.culturally_sensitive}` : undefined,
-        base.notes,
-      ].filter(Boolean).join("\n");
-      const draftRecord = {
-        evidence_draft_id: draftId,
-        task_id: taskId,
-        draft_status: "submitted" as const,
-        created_by: user._id,
-        created_at: now,
-        updated_at: now,
-        observation_contract_version: "guided_observation_v1" as const,
-        source_type: args.source.source_type,
-        source_title: args.source.title,
-        source_url_or_file: args.source.url_or_file ?? args.source.archive_ref,
-        source_date_or_capture_date: args.source.consulted_date,
-        source_id: registerSource.source_id,
-        source_locator: locator,
-        locality_raw: base.locality,
-        source_notes: [
-          args.source.licence ? `Licence: ${args.source.licence}` : undefined,
-          base.source_url ? `${args.source.title}, entry ${locator}: ${base.source_url}` : undefined,
-        ].filter(Boolean).join("\n") || undefined,
-        related_ids_or_note: `entry ${locator}`,
-        target_year_statuses: Object.fromEntries(targetYears.map((year) => [String(year), "not_assessed" as const])),
-        ...(base.first_date ? { lifecycle_event: "first_seen", lifecycle_date: base.first_date, lifecycle_date_precision: base.first_date.length === 4 ? "year" : base.first_date.length === 7 ? "month" : "day" } : {}),
-        ...(base.last_date ? { lifecycle_note: `last_seen ${base.last_date} (${base.date_confidence ?? "medium"})` } : {}),
-        evidence_note: evidenceNote,
-        privacy_flag: privacyFlag,
-        licence_flag: args.source.licence ? ("clear" as const) : ("needs_review" as const),
-        validation_summary: {
-          status: "server_validated",
-          contract: "guided_observation_v1",
-          origin: "occupancy_import",
-          historical_target_years_assessed: false,
-        },
-        source_claim_key: claimKey,
-        claim_hash: base.claim_hash,
-        import_batch_id: args.batchId,
-      };
-      assertEvidenceDraftLimits(draftRecord);
-      assertEvidenceDraftSubmission(draftRecord, false);
       const draftRowId = await ctx.db.insert("evidence_drafts", draftRecord);
       await appendTaskEvent(ctx, {
         taskId,
@@ -586,7 +565,7 @@ export const adminImportOccupancyBatch = internalMutation({
         actorUserId: user._id,
         actorRole,
         newStatus: "needs_review",
-        reason: `Bulk occupancy import, batch ${args.batchId}, entry ${locator}.`,
+        reason: importedReason,
         evidenceDraftId: draftId,
       });
       await appendTaskEvent(ctx, {
@@ -692,6 +671,7 @@ export const importNominationBatch = mutation({
     const user = await requireUser(ctx, ["curator", "admin"]);
     const actorRole = chooseActorRole(user, ["curator", "admin"]);
     const countryCode = args.countryCode.toUpperCase();
+    const floorYear = dateFloorYear(countryCode);
     const now = Date.now();
 
     if (args.rows.length === 0) {
@@ -716,7 +696,7 @@ export const importNominationBatch = mutation({
     const rowReports = [];
 
     for (const row of args.rows) {
-      const problems = validateRow(row, countryCode);
+      const problems = validateImportRow(row, countryCode);
       if (problems.length > 0) {
         rejected += 1;
         rowReports.push({ row_number: row.row_number, status: "rejected" as const, problems });
@@ -742,11 +722,20 @@ export const importNominationBatch = mutation({
         });
         continue;
       }
-
       const taskId = `batch-claim:${countryCode.toLowerCase()}:${args.batchId}:${row.row_number}`;
       const draftId = `${taskId}:draft`;
       const taskBrief = `Imported from ${args.source.title}, entry ${row.source_locator}. Review the evidence, then submit for review.`;
       assertMaxString("task brief", taskBrief, TASK_BRIEF_MAX);
+      const nominationReason = `Curator nomination import, batch ${args.batchId}, entry ${row.source_locator}.`;
+      assertTaskReasonLimit("task event reason", nominationReason);
+      // deep-time stage 1, for a fresh import after its duplicate check and
+      // the checks that fail the batch, as they did before stage 1
+      const dateProblems = importRowDateProblems(row, floorYear, NOMINATION_CONFIRMABLE_COLUMNS);
+      if (dateProblems.length > 0) {
+        rejected += 1;
+        rowReports.push({ row_number: row.row_number, status: "rejected" as const, problems: dateProblems });
+        continue;
+      }
 
       await ctx.db.insert("tasks", {
         task_id: taskId,
@@ -786,7 +775,9 @@ export const importNominationBatch = mutation({
         source_type: args.source.source_type,
         source_title: args.source.title,
         source_url_or_file: args.source.url_or_file ?? args.source.archive_ref,
-        source_date_or_capture_date: args.source.consulted_date,
+        // the register keeps the consulted date as written; the evidence date
+        // takes it only when it is a real observation date
+        source_date_or_capture_date: evidenceSourceDate(args.source.consulted_date),
         source_id: registerSource.source_id,
         source_locator: row.source_locator,
         locality_raw: row.locality,
@@ -800,6 +791,7 @@ export const importNominationBatch = mutation({
         lifecycle_event: row.first_date ? "first_seen" : undefined,
         lifecycle_date: row.first_date,
         lifecycle_note: row.last_date ? `last_seen ${row.last_date} (${row.date_confidence ?? "medium"})` : undefined,
+        confirmed_dates: curatorConfirmations(row.confirmed_dates, [row.first_date]),
         evidence_note: [
           row.religion ? `religion: ${row.religion}` : undefined,
           row.denomination_code ? `denomination: ${row.denomination_code} (taxonomy ${row.taxonomy_version})` : undefined,
@@ -821,7 +813,7 @@ export const importNominationBatch = mutation({
         actorUserId: user._id,
         actorRole,
         newStatus: "draft_saved",
-        reason: `Curator nomination import, batch ${args.batchId}, entry ${row.source_locator}.`,
+        reason: nominationReason,
         evidenceDraftId: draftId,
       });
 

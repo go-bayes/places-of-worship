@@ -26,6 +26,7 @@ import {
   isParkedSensitive,
   parseImportFile,
   sourceClaimKey,
+  importRowDateProblems,
   validateImportRow,
 } from "./batchImport";
 import { demoTasks } from "./demoTasks";
@@ -612,6 +613,12 @@ export class DemoProvider implements WorkbenchProvider {
           status: "skipped_existing",
           problems: ["Already imported in an earlier upload of this source; not duplicated."],
         });
+        continue;
+      }
+      const dateProblems = importRowDateProblems(row);
+      if (dateProblems.length > 0) {
+        rejected += 1;
+        rowReports.push({ rowNumber: row.rowNumber, name, sourceLocator: locator, status: "rejected", problems: dateProblems });
         continue;
       }
 
