@@ -2984,6 +2984,9 @@ class NzVerificationMap {
     // after the google button, after an expired session's re-sign-in, and
     // after a reload with the sign-in kept on the device
     async onBackendSignedIn(user, { refreshTasks = true } = {}) {
+        // the same contributor coming back after an expiry, not a new one
+        const sameContributor = Boolean(this.lastSignedInUserId) && this.lastSignedInUserId === user?._id;
+        this.lastSignedInUserId = user?._id || null;
         this.backendUser = user;
         this.signedOutDeliberately = false;
         if (refreshTasks) {
@@ -3002,10 +3005,12 @@ class NzVerificationMap {
         if (this.selectedTask) {
             // sign-in after an expired save must not wipe typed values
             this.renderDetailPreservingForm(this.selectedTask);
-        } else if (!ASSIGNMENT_MODE || this.detailPanelAtRest()) {
+        } else if (!ASSIGNMENT_MODE || this.detailPanelAtRest() || !sameContributor) {
             // the resting card was painted signed out, before the mode was
             // known; a restored mode must not keep the other mode's intro.
             // a pane holding anything else (an issue form) is left as it is
+            // only for the contributor who was signed in before; anyone else
+            // gets the resting card
             this.renderInitialDetail();
         }
         // the one place a held link is applied, after the repaint above,
@@ -3039,6 +3044,7 @@ class NzVerificationMap {
 
     signOutBackend() {
         const signedOutUserId = this.backendUser?._id || this.backend?.user?._id || "";
+        this.lastSignedInUserId = null;
         this.backend?.signOut({ deliberate: true });
         this.backendUser = null;
         this.signedOutDeliberately = true;
@@ -6550,7 +6556,7 @@ class NzVerificationMap {
         this.renderNominationList();
         // the add card counts past submissions; refresh it while at rest
         if (ASSIGNMENT_MODE && this.portalMode === "add" && !this.selectedTask
-            && !document.body?.classList?.contains("entry-open")) {
+            && !document.body?.classList?.contains("entry-open") && this.detailPanelAtRest()) {
             this.renderInitialDetail();
         }
         if (ASSIGNMENT_MODE) {
@@ -7262,20 +7268,7 @@ class NzVerificationMap {
         document.getElementById("openNextTaskButton")?.addEventListener("click", guarded(() => this.openNextAvailableTask()));
         document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => this.enterPinMode()));
         // back to the resting pane, so a waiting map-pin nomination can open
-        document.getElementById("confirmDoneButton")?.addEventListener("click", () => {
-            // files or a caption chosen here and not yet added stay until the
-            // contributor adds or clears them; checked before the leave
-            // question, which forgets the promised-files reminder
-            if (this.attachmentFilesChosen()) {
-                const statusEl = document.getElementById("confirmPaneStatus");
-                if (statusEl) statusEl.textContent = "Add the chosen files with Add file(s), or clear them, before leaving.";
-                return;
-            }
-            if (!this.confirmLeavePendingAttachments()) return;
-            this.selectedTask = null;
-            this.issueFormOpenTaskId = null;
-            this.renderInitialDetail();
-        });
+        document.getElementById("confirmDoneButton")?.addEventListener("click", () => this.finishConfirmation());
         document.getElementById("addKnownHistoryButton")?.addEventListener("click", guarded(() => this.renderHistoricalClaimEntry(knownHistory)));
         document.getElementById("addOccupancyButton")?.addEventListener("click", guarded(() => this.renderOccupancyEntry(knownHistory, { restore: Boolean(this.occupancyDraft && this.occupancyDraft.taskId === knownHistory?.taskId) })));
         document.getElementById("undoSkipButton")?.addEventListener("click", () => this.undoSkip(props.task_id));
@@ -8031,6 +8024,19 @@ class NzVerificationMap {
     // card (popup or detail) rather than the post-submission pane. the ra's
     // periods already recorded for this parent load into the cards, because
     // a new submission replaces the earlier set rather than adding to it
+    // Done on a submission's confirmation: back to the resting pane. files or
+    // a caption chosen and not yet added are asked about first, before the
+    // promised-files question, which forgets its reminder once answered
+    finishConfirmation() {
+        if (this.attachmentFilesChosen()
+            && !window.confirm("Leave without adding the chosen files? They have not been uploaded.")) return false;
+        if (!this.confirmLeavePendingAttachments()) return false;
+        this.selectedTask = null;
+        this.issueFormOpenTaskId = null;
+        this.renderInitialDetail();
+        return true;
+    }
+
     // counted while it loads, so a map-pin link waits for the form it opens
     async openOccupancyFromRecord(props) {
         this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;

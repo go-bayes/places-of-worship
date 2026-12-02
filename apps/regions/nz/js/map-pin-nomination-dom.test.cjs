@@ -477,14 +477,34 @@ for (const [label, setup] of [
   assert.strictEqual(callNames(loaded).filter(name => name === "setView").length, 0, `${label}: start-up moved the map`);
 }
 
-// Done on a submission's confirmation leaves chosen files and captions be,
-// and checks them before the leave question that forgets the reminder
+// Done on a submission's confirmation: chosen files or a caption are asked
+// about first; refused, the pane and the promised-files reminder stay
+for (const [label, chosen] of [["a chosen file", { files: [{ name: "a.jpg" }] }], ["a caption alone", { value: "Front of the hall" }]]) {
+  const loaded = branchPortal();
+  const { app, document, window: win } = loaded;
+  document.querySelectorAll = selector => (chosen.files && selector.includes('input[type="file"]')) || (chosen.value && selector.includes(".attachment-caption-input")) ? [chosen] : [];
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  app.pendingEvidenceAttachTaskId = "task_5";
+  let repaints = 0;
+  app.renderInitialDetail = () => { repaints += 1; };
+  const asked = [];
+  win.confirm = message => { asked.push(message); return false; };
+  assert.strictEqual(app.finishConfirmation(), false, `${label}: Done left`);
+  assert.strictEqual(asked.length, 1, `${label}: Done did not ask about the chosen files`);
+  assert.strictEqual(app.pendingEvidenceAttachTaskId, "task_5", `${label}: the reminder was lost`);
+  assert.ok(app.selectedTask, `${label}: the pane was left`);
+  assert.strictEqual(repaints, 0);
+}
+// with nothing chosen and nothing promised, Done returns the pane to rest
 {
-  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
-  const done = source.slice(source.indexOf('getElementById("confirmDoneButton")?.addEventListener'));
-  const chosenAt = done.indexOf("this.attachmentFilesChosen()");
-  const leaveAt = done.indexOf("this.confirmLeavePendingAttachments()");
-  assert.ok(chosenAt > 0 && leaveAt > chosenAt && leaveAt < 900, "Done does not check chosen files before the leave question");
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  let repaints = 0;
+  app.renderInitialDetail = () => { repaints += 1; };
+  assert.strictEqual(app.finishConfirmation(), true);
+  assert.strictEqual(app.selectedTask, null);
+  assert.strictEqual(repaints, 1);
 }
 
 // outside assignment mode the standard-portal link opens in a new tab
@@ -497,8 +517,9 @@ for (const [label, setup] of [
   assert.strictEqual(anchor.getAttribute("rel"), "noopener");
 }
 
-// a sign-in leaves an occupied work pane as it is, so a held link waits
-{
+// the same contributor signing in again keeps an occupied work pane, so a
+// held link waits; a different contributor gets the resting card, as before
+for (const [label, previous, expectRepaint] of [["same contributor", "user_1", 0], ["another contributor", "user_2", 1], ["first sign-in", null, 1]]) {
   const loaded = branchPortal();
   const { app } = loaded;
   loaded.element("detailPanel", { innerHTML: "<h2>Report an issue</h2>" });
@@ -507,10 +528,29 @@ for (const [label, setup] of [
   app.restorePortalMode = () => {};
   app.applyFilters = () => {};
   app.selectedTask = null;
+  app.lastSignedInUserId = previous;
   app.onBackendSignedIn({ _id: "user_1" }, { refreshTasks: false });
-  assert.strictEqual(repaints, 0, "the sign-in repainted an occupied pane");
-  assert.deepStrictEqual(callNames(loaded).filter(name => name === "enterPinMode"), [], "the link opened over the occupied pane");
-  assert.strictEqual(waitingReason(loaded), "task");
+  assert.strictEqual(repaints, expectRepaint, `${label}: unexpected repaint of an occupied pane`);
+  if (!expectRepaint) {
+    assert.deepStrictEqual(callNames(loaded).filter(name => name === "enterPinMode"), [], "the link opened over the occupied pane");
+    assert.strictEqual(waitingReason(loaded), "task");
+  }
+}
+// a deliberate sign-out forgets who was signed in
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.lastSignedInUserId = "user_1";
+  app.backend = { signOut() {}, configured: true };
+  app.applyFilters = () => {};
+  loaded.window.history = { state: null, replaceState() {} };
+  app.signOutBackend();
+  assert.strictEqual(app.lastSignedInUserId, null);
+}
+// the task refresh repaints the add card only while the pane is at rest
+{
+  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+  assert.ok(/!document\.body\?\.classList\?\.contains\("entry-open"\) && this\.detailPanelAtRest\(\)\) \{\s*this\.renderInitialDetail\(\);/.test(source), "the refresh repaints an occupied pane");
 }
 
 // a record holding only its timestamp is not kept work
