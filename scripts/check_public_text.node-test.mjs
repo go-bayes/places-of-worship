@@ -45,6 +45,11 @@ test("internal process wording is found", () => {
   for (const [text, rule] of cases) assert.ok(rulesFired(text).includes(rule), text + " -> " + rule);
 });
 
+test("a phrase wrapped after trailing spaces is found", () => {
+  const rules = rulesFired(["used with attribution, pending  ", "confirmation from the office"].join("\n"));
+  assert.ok(rules.includes("pending confirmation"), rules.join(","));
+});
+
 test("a phrase wrapped onto the next line is found", () => {
   const text = ["    // derived summaries ship with attribution (PI", "    // task 99, 2031-01-02); raw files stay local"].join("\n");
   const rules = rulesFired(text);

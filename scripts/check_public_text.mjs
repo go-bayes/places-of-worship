@@ -49,7 +49,7 @@ export function scanText(text, markers) {
       let m = marker.re.exec(line);
       if (!m && next) {
         marker.re.lastIndex = 0;
-        const joined = line + " " + normaliseSpace(next);
+        const joined = normaliseSpace(lines[i] + " " + next);
         const j = marker.re.exec(joined);
         // a match wholly inside the next line is reported on that line
         if (j && j.index < line.length) m = j;
