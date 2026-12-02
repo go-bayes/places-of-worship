@@ -81,6 +81,10 @@ const LINKS = [
   { link_id: B, community_label: "Second congregation", grouping_basis: "same_body", organising_body_label: "The parish" },
 ];
 const V2_FIXTURES = {
+  "an uncertain community beside other use only (the line 33 order)": [
+    v2({ establishedBasis: [], startMode: "known", startDate: "2010", startBasis: "first_seen_only", endMode: "known", endDate: "2020", endBasis: "last_seen_only", endReason: "unknown" }),
+    v2({ linkId: B, occurrence: "did_not_take_place", establishedBasis: [], coverage: undefined, startMode: "known", startDate: "2015", startBasis: "first_seen_only", endMode: "known", endDate: "2022", endBasis: "last_seen_only", endReason: "unknown", sourceTitle: "Council register", sourceReference: "https://example.org/register" }),
+  ],
   "two communities, a departure and a last sighting": [
     v2({ startMode: "known", startDate: "1888", startBasis: "founding_stated", endMode: "known", endDate: "1975", endBasis: "departure_stated", endReason: "unknown", useFrequency: "regular" }),
     v2({ linkId: B, startMode: "known", startDate: "1960", startBasis: "first_seen_only", endMode: "known", endDate: "1990", endBasis: "last_seen_only", endReason: "unknown", useFrequency: "monthly" }),
@@ -159,19 +163,31 @@ function comparable(rows, side) {
 }
 
 const ON = { ...PROPOSED_RULES, link_rollup_not_in_use_before_uncertain: true };
+const OFF = { ...PROPOSED_RULES, link_rollup_not_in_use_before_uncertain: false };
 
 for (const [name, cards] of [...Object.entries(FIXTURES), ...Object.entries(V2_FIXTURES)]) {
   test(`mirror equals server row for row: ${name}`, () => {
     const segments = storedFromCards(cards);
     const gaps = bridgeableGaps(segments).map((g) => ({ ...g, status: "active" }));
     assert.deepEqual(mirror.bridgeableGaps(cards), bridgeableGaps(segments));
-    for (const options of [{ links: LINKS }, { links: LINKS, bridges: gaps }, { links: [], rules: ON }]) {
+    for (const options of [{ links: LINKS }, { links: LINKS, bridges: gaps }, { links: [], rules: ON }, { links: LINKS, rules: OFF }]) {
       const fromServer = derivePresence(segments, ALL_YEARS, options);
       const fromMirror = mirror.derivePresence(cards, ALL_YEARS, options);
       assert.equal(comparable(fromMirror, "mirror"), comparable(fromServer, "server"));
     }
   });
 }
+
+test("the roll-up order: browser and server give not in use with the switch on (the default) and uncertain with it off", () => {
+  const cards = V2_FIXTURES["an uncertain community beside other use only (the line 33 order)"];
+  const segments = storedFromCards(cards);
+  const status = (rows) => rows.map((r) => `${r.target_year}:${r.derived_status}:${r.rule_id}`);
+  // the browser's own default, with no rules passed, is the ruled order
+  assert.deepEqual(status(mirror.derivePresence(cards, [2018], { links: LINKS })), ["2018:absent:other_purposes_only"]);
+  assert.deepEqual(status(derivePresence(segments, [2018], { links: LINKS })), ["2018:absent:other_purposes_only"]);
+  assert.deepEqual(status(mirror.derivePresence(cards, [2018], { links: LINKS, rules: OFF })), ["2018:uncertain:occurrence_without_establishment"]);
+  assert.deepEqual(status(derivePresence(segments, [2018], { links: LINKS, rules: OFF })), ["2018:uncertain:occurrence_without_establishment"]);
+});
 
 test("overlapping gaps: both are offered, and a bridge on the later-sorting link sets the year's gap on both sides", () => {
   const cards = V2_FIXTURES["two communities' gaps overlap"];

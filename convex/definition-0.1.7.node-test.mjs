@@ -146,7 +146,7 @@ test("two records of one community: recorded as v2, bridged by a reviewer, accep
   assert.equal(row2013.status, "present");
   assert.equal(row2013.basis, "bridged");
   assert.equal(row2013.gap_years, 127);
-  assert.equal(row2013.derivation_version, "occupancy_derivation_v4");
+  assert.equal(row2013.derivation_version, "occupancy_derivation_v5");
   assert.deepEqual(row2013.definition_stamp, { ...DEFINITION_STAMP });
   assert.equal(files.placeYears.length, 3);
   assert.deepEqual([...countPlacesByYear(files.placeYears, "present").entries()], [[2013, 1]]);
@@ -154,7 +154,7 @@ test("two records of one community: recorded as v2, bridged by a reviewer, accep
   assert.equal(files.wide[0].target_year_2013_gap_years, "127");
   assert.deepEqual(files.useLinks.map((row) => [row.site_id, row.link_id]), [["n7001", LINK]]);
   assert.deepEqual(files.manifest.definition_stamp, { ...DEFINITION_STAMP });
-  assert.equal(files.manifest.derivation_version, "occupancy_derivation_v4");
+  assert.equal(files.manifest.derivation_version, "occupancy_derivation_v5");
 });
 
 // two communities' gaps overlap in 2013: a nine-year gap on one link and a

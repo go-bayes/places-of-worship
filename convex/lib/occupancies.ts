@@ -49,8 +49,14 @@ export const OCCUPANCY_CONTRACT_V2 = "occupancy_v2";
 // then rolled up to the place; years no source covers are unknown; known
 // boundary years of established worship are in use; reviewers may bridge
 // the gap between two records of one community
-export const OCCUPANCY_DERIVATION_VERSION = "occupancy_derivation_v4";
+// v5 (definition 0.1.7, line 33 ruled): with no link in use, the place
+// roll-up reads site not-in-use evidence before an uncertain link (switch
+// link_rollup_not_in_use_before_uncertain on); every other rule as in v4
+export const OCCUPANCY_DERIVATION_VERSION = "occupancy_derivation_v5";
+export const OCCUPANCY_DERIVATION_VERSION_V4 = "occupancy_derivation_v4";
 export const OCCUPANCY_DERIVATION_VERSION_V3 = "occupancy_derivation_v3";
+// the switches as v4 held them, for the migration guard's v4 hash
+export const PROPOSED_RULES_V4: ProposedRules = Object.freeze({ link_rollup_not_in_use_before_uncertain: false });
 
 // Period dates are interpreted against the evidence they describe. The
 // recorded date is only a legacy fallback for parents that predate that field.
@@ -1393,8 +1399,8 @@ const SITE_CLAIM_RULE: Record<SiteClaim, PresenceRuleId> = {
 };
 
 // the place's status for one year from its links. the
-// proposed switch link_rollup_not_in_use_before_uncertain swaps steps 2
-// and 3
+// switch link_rollup_not_in_use_before_uncertain (on since v5) puts
+// site not-in-use evidence (step 3) before an uncertain link (step 2)
 export const rollUpPlaceYear: RollUpPlaceYearFn = (input) => {
   if (!input.hasAnySegment) return null;
   const { year, links, siteNotInUse, namedLinks } = input;
@@ -1647,11 +1653,15 @@ function derivationDefaults(): { boundary_year_attested_in_use: boolean; unbound
   };
 }
 
-// hash over every field the v4 derivation consumes: the
+// hash over every field the v4 and v5 derivations consume: the
 // segments with their v2 fields and link_id, the active bridges, and the
 // enabled proposed rules. link attributes and community_id are left out, so
-// naming or matching a community never resets a confirmation
-export function occupancyInputsHash(segments: OccupancySegment[], options: Pick<DeriveOptions, "bridges" | "rules"> = {}): string {
+// naming or matching a community never resets a confirmation. version
+// defaults to the current one; the migration guard passes v4
+export function occupancyInputsHash(
+  segments: OccupancySegment[],
+  options: Pick<DeriveOptions, "bridges" | "rules"> & { version?: string } = {},
+): string {
   const consumed = [...segments]
     .sort((a, b) => a.segment_index - b.segment_index)
     .map((s) => ({
@@ -1688,7 +1698,7 @@ export function occupancyInputsHash(segments: OccupancySegment[], options: Pick<
     .map((b) => ({ link_id: b.link_id, from_year: b.from_year, to_year: b.to_year }))
     .sort((a, b) => (a.link_id < b.link_id ? -1 : a.link_id > b.link_id ? 1 : a.from_year - b.from_year));
   return sha256(canonicalJson({
-    version: OCCUPANCY_DERIVATION_VERSION,
+    version: options.version ?? OCCUPANCY_DERIVATION_VERSION,
     segments: consumed,
     bridges,
     proposed_rules: enabledProposedRules(options.rules ?? PROPOSED_RULES),

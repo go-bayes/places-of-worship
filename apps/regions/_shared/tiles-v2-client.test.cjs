@@ -96,12 +96,12 @@ const stamps = {
     "rapid-entry-contract.js": "20261125a", // the observation date is a real date from 1000 to 2100
     "function-chain-contract.js": "20261202j", // the v2 frequency list and link context, with the partial-date check exported for the shared date test; a target year before 1000 padded to four digits
     "status-vocabulary.js": "20261202c", // the shared label table of definition 0.1.7, with one glyph table and existence words
-    "definition-rules.js": "20261202a", // the proposed-rule switch and open-decision defaults
-    "occupancy-contract.js": "20261202j", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap; a year before 1000 padded to four digits
-    "occupancy-review.js": "20261202c", // definition 0.1.7 statuses, link lanes, bridging and the v4 rule wording
+    "definition-rules.js": "20261202t", // the rule switches (the line 33 roll-up order on) and open-decision defaults
+    "occupancy-contract.js": "20261202t", // derivation v5 (the ruled roll-up order) and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap; a year before 1000 padded to four digits
+    "occupancy-review.js": "20261202t", // definition 0.1.7 statuses, link lanes, bridging, the v4 rule wording and the confirm gate on a pending row
     "task-presentation.js": "20261015c", // decided-status and reopen-flag helpers
     "convex-task-client.js": "20261202n", // counts calls in flight; before that, reads a v2 set's community links
-    "review-portal.js": "20261202d", // review_v2 decisions: findings, typed links, criteria, rulings, the grouping check, a bridge per gap and the rejected-candidate download
+    "review-portal.js": "20261202t", // confirm left to the server on a row waiting on a newer derivation; review_v2 decisions: findings, typed links, criteria, rulings, the grouping check, a bridge per gap and the rejected-candidate download
     "review-map.js": "20261124f", // osm type and id from a clicked dot; theme control and dot edges on light streets
 };
 // stylesheets that changed with a script, checked the same way

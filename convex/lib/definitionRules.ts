@@ -1,26 +1,34 @@
 // proposed rules of the operational definition: passages tagged
 // (proposed, 2026-12-02) that the code may follow only behind a switch.
-// flags default off. turning one on needs a dated ruling by jb and a
-// derivation version bump; the derivation's inputs hash includes the
-// enabled set, so a change resets unconfirmed proposals. no other proposed
-// passage gets code: the interface marks it "Proposed rule" instead.
+// flags default off. turning one on needs a dated ruling by jb, named in
+// PROPOSED_RULE_RULINGS, and a derivation version bump; the derivation's
+// inputs hash includes the enabled set, so a change resets unconfirmed
+// proposals. no other proposed passage gets code: the interface marks it
+// "Proposed rule" instead.
 // apps/regions/nz/js/definition-rules.js mirrors this file;
 // convex/lib/definitionRules.node-test.mjs holds the two equal.
 import { DEFINITION_STAMP, RULINGS, type DefinitionStamp, type RulingEntry } from "./rulingRegister.generated.ts";
 
 export const PROPOSED_RULES = Object.freeze({
-  // definition line 33 (ruling register R-2026-12-02-07 and -08): below
-  // "in use", the place roll-up reads site not-in-use evidence before an
-  // uncertain link. off: uncertain first
-  link_rollup_not_in_use_before_uncertain: false,
+  // definition line 33 (proposed as R-2026-12-02-07 and -08, ruled as
+  // R-2026-12-02-57 and -58): below "in use", the place roll-up reads site
+  // not-in-use evidence before an uncertain link. on since
+  // occupancy_derivation_v5; off (v4 and earlier): uncertain first
+  link_rollup_not_in_use_before_uncertain: true,
 });
 
 export type ProposedRuleId = keyof typeof PROPOSED_RULES;
 export type ProposedRules = Readonly<Record<ProposedRuleId, boolean>>;
 
-// the register entries behind each switch
+// the register entries behind each switch: the proposed passages
 export const PROPOSED_RULE_SOURCES: Readonly<Record<ProposedRuleId, readonly string[]>> = Object.freeze({
   link_rollup_not_in_use_before_uncertain: Object.freeze(["R-2026-12-02-07", "R-2026-12-02-08"]),
+});
+
+// the ruled register entries that turned a switch on, one for each
+// proposed source; empty while the passage is still proposed
+export const PROPOSED_RULE_RULINGS: Readonly<Record<ProposedRuleId, readonly string[]>> = Object.freeze({
+  link_rollup_not_in_use_before_uncertain: Object.freeze(["R-2026-12-02-57", "R-2026-12-02-58"]),
 });
 
 // the switched-on rule ids, sorted; part of the derivation's inputs hash
