@@ -68,7 +68,7 @@ const loadPortal = ({ search = "", storage = {} } = {}) => {
   const context = vm.createContext({
     window, document, localStorage, sessionStorage: localStorage,
     L: { latLng: (lat, lng) => ({ lat, lng }) },
-    URLSearchParams, Map, Set, Date, Number, String, Boolean, Object, Array, Math, JSON, RegExp, Intl, console, setTimeout, clearTimeout,
+    URL, URLSearchParams, Map, Set, Date, Number, String, Boolean, Object, Array, Math, JSON, RegExp, Intl, console, setTimeout, clearTimeout,
   });
   for (const file of SCRIPTS) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, { filename: file });
@@ -1478,6 +1478,34 @@ for (const order of [[0, 1], [1, 0]]) {
   const { app } = loaded;
   app.backend = { requestsInFlight: 1 };
   assert.strictEqual(app.mapPinBusyReason(), "submission");
+}
+
+// "Back to the map" on a place opened in Add / Revise returns the pane to
+// rest, asking first about unsaved changes
+{
+  const loaded = branchPortal();
+  const { app, window: win } = loaded;
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  app.formDirty = true;
+  let repaints = 0;
+  app.renderInitialDetail = () => { repaints += 1; };
+  win.confirm = () => false;
+  assert.strictEqual(app.leaveTaskView(), false);
+  assert.ok(app.selectedTask);
+  win.confirm = () => true;
+  assert.strictEqual(app.leaveTaskView(), true);
+  assert.strictEqual(app.selectedTask, null);
+  assert.strictEqual(repaints, 1);
+  assert.strictEqual(app.formDirty, false);
+}
+// the detailed-form link leaves the map-pin parameters behind
+{
+  const loaded = branchPortal();
+  loaded.window.location.href = "https://example.org/apps/regions/nz/verification.html" + nominateSearch;
+  const url = new URL(loaded.app.detailedEntryUrl());
+  assert.strictEqual(url.searchParams.get("detailed"), "1");
+  for (const name of ["nominate", "lat", "lng"]) assert.ok(!url.searchParams.has(name), `the detailed link carried ${name}`);
+  assert.strictEqual(url.searchParams.get("batch"), "nz-test");
 }
 
 console.log("map-pin-nomination-dom tests passed");

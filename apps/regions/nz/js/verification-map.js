@@ -8112,6 +8112,16 @@ class NzVerificationMap {
         this.enterPinMode();
     }
 
+    // "Back to the map" on a task opened in Add / Revise: unsaved changes are
+    // asked about, then the same checks as Done
+    leaveTaskView() {
+        const typed = (document.getElementById("issueNoteInput")?.value || "").trim();
+        if ((this.formDirty || typed) && !window.confirm("Leave this place without saving your changes?")) return false;
+        if (!this.finishConfirmation()) return false;
+        this.clearFormDirty();
+        return true;
+    }
+
     // Done on a submission's confirmation: back to the resting pane. files or
     // a caption chosen and not yet added are asked about first, before the
     // promised-files question, which forgets its reminder once answered
@@ -8499,6 +8509,7 @@ class NzVerificationMap {
 
         panel.innerHTML = `
             <h2>${escapeHtml(props.name || "Unnamed site")}</h2>
+            ${ASSIGNMENT_MODE && this.portalMode === "add" ? `<div class="button-row"><button id="taskBackToMapButton" type="button" class="secondary">Back to the map</button></div>` : ""}
             ${this.detailStateHtml(props.task_id)}
             ${this.backendStatusHtml(props)}
             ${INTAKE_ENABLED ? this.workflowStepsHtml("inspect") : ""}
@@ -8604,6 +8615,9 @@ class NzVerificationMap {
         this.bindIssueForm(issueContext);
         this.bindCopyCoords(panel);
         this.bindTaskHistory(props.task_id);
+        // in Add / Revise a place opened from the map or a past submission
+        // has a way back to the resting pane
+        document.getElementById("taskBackToMapButton")?.addEventListener("click", () => this.leaveTaskView());
     }
 
     // history timeline: fetch-on-open with a per-task cache; write actions
@@ -9017,6 +9031,8 @@ class NzVerificationMap {
     detailedEntryUrl() {
         const url = new URL(window.location.href);
         url.searchParams.set("detailed", "1");
+        // a map-pin link belongs to this page's notice, not to the form
+        for (const name of ["nominate", "lat", "lng"]) url.searchParams.delete(name);
         return url.toString();
     }
 
