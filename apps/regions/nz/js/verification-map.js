@@ -3042,7 +3042,11 @@ class NzVerificationMap {
         // address before exitPinMode below, which no longer sees the request,
         // and a reload cannot offer it to the next person. the device record
         // stays for the next sign-in
-        if (this.mapPinRequest) {
+        // a nominate link still held for sign-in (a sign-out while a kept
+        // sign-in was loading) goes the same way
+        const heldNomination = this.pendingDeepLink?.mode === "nominate";
+        if (heldNomination) this.pendingDeepLink = null;
+        if (this.mapPinRequest || heldNomination) {
             this.releaseMapPinRequest();
         } else {
             this.renderMapPinNotice(null);
@@ -3117,7 +3121,9 @@ class NzVerificationMap {
         this.applyFilters();
         this.renderSessionPanel();
         this.maybeOpenIssueDeepLink();
-        if (restoredUser) await this.onBackendSignedIn(restoredUser, { refreshTasks: false });
+        // the restored user stands only while it is still the signed-in one:
+        // a sign-out or an expiry during the loads above ends it
+        if (restoredUser && this.backendUser === restoredUser) await this.onBackendSignedIn(restoredUser, { refreshTasks: false });
         if (DEMO_MODE && !ASSIGNMENT_MODE) {
             this.renderRaInitialsBadge();
             // Defer the initials prompt so the map paints first.
@@ -6401,6 +6407,10 @@ class NzVerificationMap {
     }
 
     reportRefreshError(error) {
+        // an expired session ends the portal's sign-in as well as the
+        // client's, as every other authExpired handler does, so nothing
+        // keeps acting on the cached user
+        if (error?.authExpired) this.backendUser = null;
         this.backendLastError = error.message || "Could not refresh shared task state.";
         this.renderBackendPanel();
     }
@@ -7582,6 +7592,14 @@ class NzVerificationMap {
             this.renderMapPinNotice(this.portalMode === "add" ? "waiting" : "unsaved");
             return;
         }
+        // another entry already open (a pin placed while a kept sign-in
+        // loaded, or an entry opened while the link waited): enterPinMode and
+        // placePin would keep that entry and its pin, so the link waits and
+        // the notice's button discards that entry first
+        if (this.pinMode) {
+            this.renderMapPinNotice("waiting");
+            return;
+        }
         // already in add, setPortalMode returns before its question about
         // unsaved changes, so it is asked here; refused, the link waits
         if (this.portalMode === "add" && this.formDirty) {
@@ -7701,11 +7719,16 @@ class NzVerificationMap {
     nominateAtMapPin() {
         const request = this.mapPinRequest;
         if (!request) return;
-        // nominating needs an account, as the held link does (r-h4)
-        if (!this.backendUser) {
+        // nominating needs an account, as the held link does (r-h4); the
+        // client's own state counts, since it signs out on an expired token
+        if (!this.backendUser || this.backend?.signedIn === false) {
             this.holdMapPinRequestForSignIn();
             return;
         }
+        // an entry being submitted finishes first: its success clears the
+        // device record and leaves pin mode, which would close the linked
+        // entry opened meanwhile. the link keeps waiting
+        if (this.entrySubmitsInFlight > 0) return;
         const precedence = mapPinPrecedence({
             rapidLane: RAPID_NOMINATION_ENTRY,
             savedPin: this.readRapidDraft("rapid-pin")?.pin,
@@ -9452,6 +9475,7 @@ class NzVerificationMap {
             return;
         }
         submitButton.disabled = true;
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         if (status) status.textContent = values.flagForDiscussion ? "Flagging securely for discussion..." : "Submitting securely for review...";
         // the form's chosen files travel to the confirmation screen, where
         // they upload against the task the save creates
@@ -9615,6 +9639,8 @@ class NzVerificationMap {
             }
             submitButton.disabled = false;
             if (status) status.textContent = `${error.message || "Could not submit the observation."} Your entries remain here; try again.`;
+        } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
         }
     }
 
@@ -14467,6 +14493,7 @@ class NzVerificationMap {
             .join(" ") || undefined;
         const submitButton = document.getElementById("pinSubmitButton");
         if (submitButton) submitButton.disabled = true;
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         if (status) status.textContent = "Creating the candidate task...";
         try {
             const result = await this.backend.createManualCandidateTask({
@@ -14545,6 +14572,8 @@ class NzVerificationMap {
             // stay in the form with the error visible; nothing is cleared
             if (submitButton) submitButton.disabled = false;
             if (status) status.textContent = `${error.message || "Could not create the candidate task."} Nothing was created — try again.`;
+        } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
         }
     }
 

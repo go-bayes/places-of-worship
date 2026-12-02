@@ -1135,6 +1135,12 @@ function openPinCard() {
     if (pinCard === popup) pinCard = null;
   });
 }
+// country outlines that land while the card is open can give it the link it
+// lacked (the global map reads them after load), so the open card is rebuilt
+function refreshPinCard() {
+  if (!pinCard || !pinMarker) return;
+  pinCard.setDOMContent(pinCardElement(pinMarker.getLngLat()));
+}
 function closePinCard() {
   if (!pinCard) return;
   const popup = pinCard;
@@ -6930,13 +6936,17 @@ if (offerGo && !RC.disableBorderHandoff) {
         handoffRegions = doc.regions;
         // a fix that arrived before the manifest is judged now
         judgeFix();
+        refreshPinCard();
         // the global map also learns the countries without a page, for
         // the contribute entry alone; deferred behind the page manifest
         if (!HANDOFF_HOME) {
           fetch(`${SHARED_BASE}data/world-outlines.json`)
             .then((res) => (res.ok ? res.json() : null))
             .then((world) => {
-              if (world && Array.isArray(world.regions)) worldRegions = world.regions;
+              if (world && Array.isArray(world.regions)) {
+                worldRegions = world.regions;
+                refreshPinCard();
+              }
             })
             .catch(() => {});
         }

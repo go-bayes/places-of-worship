@@ -240,7 +240,7 @@ function loadCard(opts, cleared) {
     showClickHint() {},
     referenceChanged() {}
   });
-  const names = ["pinCardElement", "setPin", "openPinCard", "closePinCard", "clearPin"];
+  const names = ["pinCardElement", "setPin", "openPinCard", "refreshPinCard", "closePinCard", "clearPin"];
   vm.runInContext(
     `let pinMarker = null, pinDragging = false, pinCard = null, pinLocation = null, activePlacePopup = null;\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
@@ -265,8 +265,25 @@ function loadCard(opts, cleared) {
   assert.ok(linkOf(popups[1]).endsWith("&lat=-45.800000&lng=170.500000"), "the reopened card carries the new point");
   assert.deepEqual(popups[1].lngLat, { lng: 170.5, lat: -45.8 }, "and is anchored at the new point");
 
+  // country outlines landing while the card is open rebuild its content in
+  // place, at the pin's current point; with no card open nothing is built
+  const before = popups[1].content;
+  ctx.refreshPinCard();
+  assert.notEqual(popups[1].content, before, "the open card was not rebuilt");
+  assert.ok(linkOf(popups[1]).endsWith("&lat=-45.800000&lng=170.500000"), "the rebuilt card lost the pin's point");
+  assert.equal(popups.length, 2, "refreshing opened another card");
+
   ctx.clearPin();
   assert.equal(ctx.isCardOpen(), false, "clearing the pin closes the card");
+  assert.doesNotThrow(() => ctx.refreshPinCard(), "refreshing with no card threw");
+  assert.equal(popups.length, 2);
+}
+
+// both outline arrivals on the global map refresh an open card
+{
+  const source = fs.readFileSync(path.join(__dirname, "region-map.js"), "utf8");
+  assert.ok(/handoffRegions = doc\.regions;[\s\S]{0,160}refreshPinCard\(\);/.test(source), "the page manifest does not refresh the open card");
+  assert.ok(/worldRegions = world\.regions;\s*refreshPinCard\(\);/.test(source), "the world outlines do not refresh the open card");
 }
 
 // press-and-hold guard: the release click of a completed long-press is

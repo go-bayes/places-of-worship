@@ -992,4 +992,87 @@ for (const [label, resumedBefore] of [["resumed now", false], ["resumed before",
   assert.strictEqual(noticeKind(loaded), "waiting");
 }
 
+// --- second review round (pr #201, 2026-12-02) --------------------------------
+
+// another entry already open when the link is applied (a pin placed while a
+// kept sign-in loaded): the link waits, and that entry and its pin stay
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.portalMode = "add";
+  app.pinMode = true;
+  const otherPin = { latlng: { lat: -42, lng: 173 } };
+  app.pinMarker = otherPin;
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.deepStrictEqual(callNames(loaded), [], "the link acted over an open entry");
+  assert.strictEqual(app.pinMarker, otherPin, "the open entry's pin changed");
+  assert.strictEqual(app.mapPinRequest.startedEntry, false, "the request was marked as started over another entry");
+  assert.strictEqual(noticeKind(loaded), "waiting");
+}
+
+// the client signed out on an expired token while the portal's cached user
+// stands: the notice's button holds the request for sign-in and does nothing
+{
+  const loaded = branchPortal({ storage: savedStorage() });
+  const { app } = loaded;
+  app.portalMode = "add";
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(noticeKind(loaded), "waiting");
+  app.backend = { signedIn: false, configured: true };
+  const before = loaded.calls.length;
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.strictEqual(loaded.calls.length, before, "the button acted with the client signed out");
+  assert.strictEqual(noticeKind(loaded), null);
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
+  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed, "the device record changed");
+}
+
+// an expired session reported by a task refresh clears the cached user, so the
+// sign-in card takes the waiting request back
+{
+  const loaded = branchPortal({ storage: savedStorage() });
+  const { app } = loaded;
+  app.portalMode = "add";
+  app.applyNominateLink(app.pendingDeepLink);
+  delete app.renderBackendPanel;
+  const user = app.backendUser;
+  mountSignInCard(loaded);
+  app.backendUser = user;
+  const error = new Error("Session expired. Sign in again.");
+  error.authExpired = true;
+  app.reportRefreshError(error);
+  assert.strictEqual(app.backendUser, null, "the refresh path kept the cached user");
+  assert.strictEqual(noticeKind(loaded), null, "the notice stayed after the refresh expired the session");
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
+}
+
+// a submission in flight: the notice's button waits for it
+{
+  const loaded = branchPortal({ storage: savedStorage() });
+  const { app } = loaded;
+  app.portalMode = "add";
+  app.applyNominateLink(app.pendingDeepLink);
+  app.entrySubmitsInFlight = 1;
+  const before = loaded.calls.length;
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.strictEqual(loaded.calls.length, before, "the button acted during a submission");
+  assert.strictEqual(noticeKind(loaded), "waiting");
+  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed);
+}
+
+// a sign-out while the link is still held for sign-in retires it
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  const urls = [];
+  loaded.window.history = { state: null, replaceState: (state, title, url) => urls.push(url) };
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
+  app.backend = { signOut() {}, configured: true };
+  app.applyFilters = () => {};
+  app.signOutBackend();
+  assert.strictEqual(app.pendingDeepLink, null, "sign-out kept the held link");
+  assert.strictEqual(urls.length, 1, "sign-out did not retire the held link");
+  assert.ok(!new URL(urls[0], "https://example.org").searchParams.has("lat"), "sign-out left lat in the address");
+}
+
 console.log("map-pin-nomination-dom tests passed");
