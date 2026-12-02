@@ -15,6 +15,10 @@
 - Guides: `apps/guides/ra.html` states that a click on the planning pin offers **Nominate missing PoW here**, that sign-in comes first, and that the link waits, without touching other work, until nothing else is open.
 - Tests, both run in CI: `apps/regions/_shared/pin-nomination.test.cjs` (the link builder, the card, its keyboard toggle and its refresh, the drop hints and the wrapped longitude) and `apps/regions/nz/js/map-pin-nomination-dom.test.cjs` (held links through sign-in, the call order, saved entries, the notice, retirement of the address parameters, the lane guard, expired and stale sessions, sign-out, each activity that keeps the link waiting untouched, opening once the portal is idle, and the map view); `deep-link-context.test.cjs` gains the nominate parser cases.
 
+### 2026-12-02 (confidence standard wording)
+
+- The confidence standard and its dated snapshots (0.3.0, 0.3.1, 0.4.0) state the project lead's rulings of 26 September and 1 October 2026 in plain words instead of quoting them. The rules are unchanged.
+
 ### 2026-12-02 (rulings on definition 0.1.7)
 
 - On 2 December 2026 JB, the project lead, adopted the passages of the 0.1.7 revision tagged "(proposed, 2026-12-02)" and answered the three questions the revision left open.
