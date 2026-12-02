@@ -230,6 +230,11 @@ console.log("occupancy-review tests passed");
     assert.equal(v4.bridgeLabel(undefined), "");
     assert.equal(v4.pendingRederivationText({ pending_rederivation: { derivation_version: "occupancy_derivation_v4", derived_status: "unknown", rule_id: "after_last_record", computed_at: 1 } }), "The current rules would derive: Unknown (after last record)");
     assert.equal(v4.pendingRederivationText({}), "");
+    // confirm is greyed out for a conflict, except on a row waiting on a newer
+    // derivation, whose conflict the server checks afresh on confirm
+    assert.equal(v4.confirmBlockedByConflict({ conflicts_observation: true }), true);
+    assert.equal(v4.confirmBlockedByConflict({ conflicts_observation: false }), false);
+    assert.equal(v4.confirmBlockedByConflict({ conflicts_observation: true, pending_rederivation: { derivation_version: "occupancy_derivation_v5", derived_status: "absent", rule_id: "other_purposes_only", computed_at: 1 } }), false);
     // legal standing reads not stated unless a claim covers the period's start
     const period = { start_mode: "known", start_date: "1860", end_mode: "known", end_date: "1900" };
     assert.equal(v4.periodLegalStanding(period, []), "", "no line without a legal-standing claim");

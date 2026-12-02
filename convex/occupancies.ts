@@ -1559,53 +1559,62 @@ export async function applyYearDecision(
   let yearLocations = await currentYearLocations();
   const before = { presence: snapshotPresence(presence), locations: snapshotLocations(yearLocations) };
   let written: string | null = null;
-  if (action !== "reject" && presence.pending_rederivation !== undefined) {
-    // confirming or overriding a year that waits on a newer derivation
-    // takes that derivation first: its status, rule, level, version and
-    // hash, and the year's locations derived with it. an override then
-    // applies the reviewer's changes on top, so no decided year stays under
-    // the earlier derivation
+  // confirming or overriding a year that waits on a newer derivation, or
+  // one stored under an earlier version whose result the current derivation
+  // repeats, takes the current derivation first: its status, rule, level,
+  // version and hash, and the year's locations derived with it. an override
+  // then applies the reviewer's changes on top, so no decided year stays
+  // under the earlier derivation, and a bridge refused over it can then be
+  // recorded. a year from an earlier version that the current derivation
+  // would change, with no pending result shown, is decided as shown
+  let settledUnderCurrent = false;
+  const earlierVersion = presence.derivation_version !== OCCUPANCY_DERIVATION_VERSION;
+  if (action !== "reject" && (presence.pending_rederivation !== undefined || earlierVersion)) {
     const inputs = await derivationInputs(ctx, parent.evidence_draft_id);
     const targetYears = taskTargetYears(task);
     const { presences, hashForYear } = deriveForParent(inputs, targetYears);
     const fresh = presences.find((p) => p.target_year === year);
-    if (fresh === undefined) {
+    if (fresh === undefined && presence.pending_rederivation !== undefined) {
       throw new Error(`The newer derivation gives no ${year} state; reject this year, or re-derive the record before deciding it.`);
     }
-    // the contributor's own reading of the year, restored from beneath an
-    // earlier reviewer decision, as rederive reads it
-    let observedStatus = contributorObservedStatuses(parent)[String(year)];
-    if (REVIEWER_SET_BASES.has(((parent.target_year_basis ?? {}) as Record<string, string>)[String(year)] ?? "")) {
-      const own = (await observedYearsBeneathDecisions(ctx, parent.evidence_draft_id, [year])).get(String(year)) ?? null;
-      if (own !== null) observedStatus = own.status;
+    if (fresh !== undefined && (presence.pending_rederivation !== undefined || !wouldChange(presence, fresh))) {
+      settledUnderCurrent = true;
+      // the contributor's own reading of the year, restored from beneath an
+      // earlier reviewer decision, as rederive reads it
+      let observedStatus = contributorObservedStatuses(parent)[String(year)];
+      if (REVIEWER_SET_BASES.has(((parent.target_year_basis ?? {}) as Record<string, string>)[String(year)] ?? "")) {
+        const own = (await observedYearsBeneathDecisions(ctx, parent.evidence_draft_id, [year])).get(String(year)) ?? null;
+        if (own !== null) observedStatus = own.status;
+      }
+      const conflict = presenceConflicts(observedStatus, fresh.derived_status);
+      if (action === "confirm" && conflict) {
+        throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
+      }
+      const inputsHash = hashForYear(year);
+      const refreshed = {
+        derived_status: fresh.derived_status,
+        rule_id: fresh.rule_id,
+        use_level: fresh.use_level,
+        segment_rules: fresh.segment_rules,
+        derivation_version: OCCUPANCY_DERIVATION_VERSION,
+        inputs_hash: inputsHash,
+        conflicts_observation: conflict,
+        link_statuses: fresh.link_statuses ?? [],
+        communities_in_use: fresh.communities_in_use ?? null,
+        bridgeable: fresh.bridgeable,
+        bridgeable_gaps: fresh.bridgeable_gaps,
+      };
+      await ctx.db.patch(presence._id, refreshed);
+      for (const row of yearLocations) {
+        await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
+      }
+      const freshLocations = deriveLocations(inputs.segments, presences, targetYears).filter((l) => l.target_year === year);
+      await insertYearLocations(ctx, task, parent, year, freshLocations, inputsHash, "reviewer_confirmed", now);
+      presence = { ...presence, ...refreshed, pending_rederivation: undefined };
+      yearLocations = await currentYearLocations();
     }
-    const conflict = presenceConflicts(observedStatus, fresh.derived_status);
-    if (action === "confirm" && conflict) {
-      throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
-    }
-    const inputsHash = hashForYear(year);
-    const refreshed = {
-      derived_status: fresh.derived_status,
-      rule_id: fresh.rule_id,
-      use_level: fresh.use_level,
-      segment_rules: fresh.segment_rules,
-      derivation_version: OCCUPANCY_DERIVATION_VERSION,
-      inputs_hash: inputsHash,
-      conflicts_observation: conflict,
-      link_statuses: fresh.link_statuses ?? [],
-      communities_in_use: fresh.communities_in_use ?? null,
-      bridgeable: fresh.bridgeable,
-      bridgeable_gaps: fresh.bridgeable_gaps,
-    };
-    await ctx.db.patch(presence._id, refreshed);
-    for (const row of yearLocations) {
-      await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
-    }
-    const freshLocations = deriveLocations(inputs.segments, presences, targetYears).filter((l) => l.target_year === year);
-    await insertYearLocations(ctx, task, parent, year, freshLocations, inputsHash, "reviewer_confirmed", now);
-    presence = { ...presence, ...refreshed, pending_rederivation: undefined };
-    yearLocations = await currentYearLocations();
-  } else if (action === "confirm" && presence.conflicts_observation) {
+  }
+  if (!settledUnderCurrent && action === "confirm" && presence.conflicts_observation) {
     throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
   }
   if (action === "confirm") {

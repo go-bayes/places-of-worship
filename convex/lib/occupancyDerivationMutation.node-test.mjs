@@ -272,7 +272,35 @@ test("v4 to v5: a bridge is refused over a year confirmed under v4 until the rev
   const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [linkRow], derived_target_year_states: stored });
   await assert.rejects(recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 1889, toYear: 2022, note: "Parish records show continuous services." }, 3), /2013 was confirmed under the earlier rules/);
   assert.equal((db.tables.occupancy_bridges ?? []).length, 0);
-  assert.equal(db.tables.derived_target_year_states.find((r) => r.target_year === 2013).review_state, "reviewer_confirmed");
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  assert.equal(row2013().review_state, "reviewer_confirmed");
+  // v5 derives 2013 as v4 did, so nothing is pending; confirming it again
+  // settles it under v5, and the bridge then goes through
+  assert.equal(row2013().pending_rederivation, undefined);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2013(), "confirm", undefined, undefined, 4);
+  assert.deepEqual([row2013().review_state, row2013().derivation_version], ["reviewer_confirmed", "occupancy_derivation_v5"]);
+  const result = await recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 1889, toYear: 2022, note: "Parish records show continuous services." }, 5);
+  assert.deepEqual(result.bridged_years, [2013, 2018]);
+});
+
+test("v4 to v5: confirming a v4 year that v5 would change, before any re-derivation marked it, decides the status shown", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, {});
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  assert.equal(row2018().pending_rederivation, undefined);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "confirm", undefined, undefined, 4);
+  assert.deepEqual([row2018().review_state, row2018().derived_status, row2018().derivation_version], ["reviewer_confirmed", "uncertain", "occupancy_derivation_v4"]);
+  assert.equal(draft.target_year_statuses["2018"], "uncertain");
+});
+
+test("v4 to v5: an override of a year stored under v4 also settles it under v5", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed" });
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2013(), "override", "The parish history establishes regular services.", { status: "present" }, 4);
+  assert.deepEqual([row2013().review_state, row2013().override_status, row2013().derivation_version, row2013().inputs_hash], ["reviewer_overridden", "present", "occupancy_derivation_v5", lib.occupancyInputsHash(segments)]);
 });
 
 test("a gap whose derived unknown a reviewer confirmed can still be bridged: the confirmation is not an observation", async () => {

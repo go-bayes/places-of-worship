@@ -1496,14 +1496,15 @@ function human(value) {
         const locationHtml = yearLocations.length === 0
             ? `<div class="muted">Location: none proposed.</div>`
             : `<div class="derived-year-locations">Location: ${yearLocations.map((row) => derivedLocationLine(row, segments, taskPoint)).join("")}</div>`;
-        const conflict = presence.conflicts_observation
+        const confirmBlocked = occ.confirmBlockedByConflict ? occ.confirmBlockedByConflict(presence) : presence.conflicts_observation;
+        const conflict = confirmBlocked
             ? `<div class="review-warning">Conflicts with the observed status for ${presence.target_year}${observedStatus ? ` (observed <strong>${escapeHtml(observedStatus)}</strong>, derived <strong>${escapeHtml(presence.derived_status)}</strong>)` : ""}. Confirm is refused; override with a note or reject.</div>`
             : "";
         const actions = isAuthor
             ? `<div class="muted">You submitted this evidence; another team member must decide its derived years.</div>`
             : `
                 <div class="review-actions derived-year-actions">
-                    <button type="button" class="primary" data-occ-action="confirm" ${presence.conflicts_observation ? `disabled title="Confirm is refused while the derived state conflicts with an observed status; override with a note or reject."` : ""}>Confirm</button>
+                    <button type="button" class="primary" data-occ-action="confirm" ${confirmBlocked ? `disabled title="Confirm is refused while the derived state conflicts with an observed status; override with a note or reject."` : ""}>Confirm</button>
                     <button type="button" class="secondary" data-occ-action="override">Override</button>
                     <button type="button" class="danger-outline" data-occ-action="reject">Reject</button>
                 </div>
