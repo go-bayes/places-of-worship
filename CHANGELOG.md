@@ -105,7 +105,7 @@
 
 ### 2026-11-20 (country portal redirects share one script)
 
-- The contributor and reviewer redirect pages of the 22 countries outside New Zealand now load one shared script, `apps/regions/_shared/portal-redirect.js`, in place of 44 inline copies. Addresses, query strings and the no-JavaScript link behave as before. A URL fragment is now carried through the redirect; the inline scripts dropped it.
+- The contributor and reviewer redirect pages of the 22 countries outside New Zealand now load one shared script, `apps/regions/_shared/portal-redirect.js`, in place of 44 inline copies. Addresses, query strings and the no-JavaScript link behave as before. An ordinary URL fragment, such as `#section`, is now carried through the redirect; the inline scripts dropped it.
 
 ### 2026-11-16 (review rulings carried into the standing documents)
 
