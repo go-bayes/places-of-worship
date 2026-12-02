@@ -309,9 +309,10 @@ export function worshipContinuesAcross(segments: readonly PassageSegmentRow[], d
   });
 }
 
-// true when two chain dates name the same mode and the same members
+// true when two chain dates are the same object as stored: the same mode and
+// the same raw members, an absent member distinct from an empty one
 function sameChainDate(a: ChainDate, b: ChainDate): boolean {
-  return a.mode === b.mode && t(a.date) === t(b.date) && t(a.not_earlier_than) === t(b.not_earlier_than) && t(a.not_later_than) === t(b.not_later_than);
+  return a.mode === b.mode && a.date === b.date && a.not_earlier_than === b.not_earlier_than && a.not_later_than === b.not_later_than;
 }
 
 // a finding's date keeps the check from before stage 1 (1000 to 2100), except

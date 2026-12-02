@@ -75,7 +75,7 @@ const saveAs = (w, user, draftId, content) => evidence.saveEvidenceDraftHandler(
 
 // the third review's inputs (findings 4, 10 and 11)
 
-test("review finding 4: exact replays of older records keep main's outcome", async () => {
+test("exact replays of older records keep main's outcome", async () => {
   const { w, ra, reviewer, service } = await setup();
   await seed(w, service, "s1", "submitted", { hash: false });
   assert.equal((await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s1", draft: stored() }])).drafts.updated, 1);
@@ -88,7 +88,7 @@ test("review finding 4: exact replays of older records keep main's outcome", asy
   assert.equal(draft(w, "t1").observation_contract_version, undefined);
 });
 
-test("review finding 10: a spreadsheet re-import that changes the record meets main's date check", async () => {
+test("a spreadsheet re-import that changes the record meets main's date check", async () => {
   const { w, service } = await setup();
   await seed(w, service, "s1", "submitted", { overrides: { privacy_flag: "restricted", source_date_or_capture_date: "2020-02-30" } });
   const versions = w.rows.evidence_versions.length;
@@ -97,7 +97,7 @@ test("review finding 10: a spreadsheet re-import that changes the record meets m
   assert.equal(draft(w, "s1").privacy_flag, "restricted");
 });
 
-test("review finding 11: an unchanged resubmission keeps main's date check", async () => {
+test("an unchanged resubmission keeps main's date check", async () => {
   const { w, ra } = await setup();
   // as a reviewer's edit before stage 1 could leave it
   await seed(w, ra, "d1", "submitted", { overrides: { source_date_or_capture_date: "2020-02-30" } });

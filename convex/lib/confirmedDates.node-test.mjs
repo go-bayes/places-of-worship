@@ -172,7 +172,7 @@ test("an agent's dated claim meets the same floor, and an agent may confirm it",
   assert.throws(() => validateAgentReviewBundle(orphan, JSON.stringify(orphan)), /matches no date/);
 });
 
-test("finding 6: an agent's documentary source date keeps 1000 to 2100, or falls before 1000 with the agent's confirmation", () => {
+test("an agent's documentary source date keeps 1000 to 2100, or falls before 1000 with the agent's confirmation", () => {
   const fixture = JSON.parse(fs.readFileSync(new URL("../../scripts/agent_research/fixtures/internal-review-bundle.json", import.meta.url), "utf8"));
   const withSource = (sourceDate, confirmed) => {
     const value = structuredClone(fixture);

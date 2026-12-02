@@ -243,7 +243,7 @@ def _year(value):
 # the day a source's own date names: the date as written, or the day of a well-formed ISO 8601
 # timestamp; None for any other text after the day, which is refused whole. agentIntake.ts and
 # pow validate-agent read it the same way.
-SOURCE_TIMESTAMP = re.compile(r'^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3])(?::?[0-5][0-9](?::?(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)?$')
+SOURCE_TIMESTAMP = re.compile(r'^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|:[0-5][0-9](?:[.,][0-9]+|:(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?|(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|[0-5][0-9](?:[.,][0-9]+|(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?)(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)?$')
 
 
 def source_date_day(value):

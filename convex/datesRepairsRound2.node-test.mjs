@@ -1,6 +1,6 @@
-// second merge review of pull request #240 (deep-time dates, stage 1): the
-// write paths, against the in-memory handler harness. each test names the
-// round 2 finding it covers
+// stage 1 of the deep-time dates on the write paths, against the in-memory
+// handler harness: confirmations that follow a date, partial spreadsheet
+// updates, task binding and the year 0000
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -48,7 +48,7 @@ function spreadsheet(w, user, drafts) {
   });
 }
 
-test("round 2, finding 1: a confirmation does not follow its date text into another field", async () => {
+test("a confirmation does not follow its date text into another field", async () => {
   const { w, ra, curator } = await setup();
   await save(w, ra, "d1", guided());
   await save(w, curator, "d1", guided({ lifecycle_date: "0731", confirmed_dates: [{ date: "0731", confirmed_by: "curator" }] }));
@@ -57,14 +57,14 @@ test("round 2, finding 1: a confirmation does not follow its date text into anot
   await assert.rejects(evidence.submitEvidenceDraftHandler(w.as(ra), { evidenceDraftId: "d1" }), /source or capture date 0731 is earlier than 1000/);
 });
 
-test("round 2, finding 1: a source date whose purpose changes loses its confirmation", async () => {
+test("a source date whose purpose changes loses its confirmation", async () => {
   const { w, ra } = await setup();
   await save(w, ra, "d1", guided({ source_date_or_capture_date: "0731", confirmed_dates: [{ date: "0731", confirmed_by: "contributor" }] }));
   await save(w, ra, "d1", guided({ source_type: "street_imagery", source_date_or_capture_date: "0731" }));
   assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d1").confirmed_dates, undefined);
 });
 
-test("round 2, finding 2: a partial spreadsheet update keeps and accepts its retained confirmation", async () => {
+test("a partial spreadsheet update keeps and accepts its retained confirmation", async () => {
   const { w, service } = await setup();
   const legacy = guided({ lifecycle_date: "1590", confirmed_dates: [{ date: "1590", confirmed_by: "curator" }] });
   delete legacy.observation_contract_version;
@@ -74,7 +74,7 @@ test("round 2, finding 2: a partial spreadsheet update keeps and accepts its ret
   assert.deepEqual(w.row("evidence_drafts", "evidence_draft_id", "s1").confirmed_dates, [{ date: "1590", confirmed_by: "curator" }]);
 });
 
-test("round 2, finding 3: a reviewer's edit is bound to the draft's own task", async () => {
+test("a reviewer's edit is bound to the draft's own task", async () => {
   const { w, ra, reviewer } = await setup();
   await save(w, ra, "d1", guided());
   await evidence.submitEvidenceDraftHandler(w.as(ra), { evidenceDraftId: "d1" });
@@ -82,7 +82,7 @@ test("round 2, finding 3: a reviewer's edit is bound to the draft's own task", a
   assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d1").lifecycle_date, "1700");
 });
 
-test("round 2, finding 5: a saved date field refuses the year 0000, and an incomplete draft still saves", async () => {
+test("a saved date field refuses the year 0000, and an incomplete draft still saves", async () => {
   const { w, ra } = await setup();
   await assert.rejects(save(w, ra, "d1", guided({ lifecycle_date: "0000" })), /0000/);
   await assert.rejects(save(w, ra, "d2", guided({ source_date_or_capture_date: "0000-01-01" })), /0000/);

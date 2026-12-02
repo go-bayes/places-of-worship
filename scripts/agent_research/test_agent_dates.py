@@ -1,4 +1,4 @@
-"""Deep-time stage 1 in the agent tools (merge review of pull request #240, finding 6).
+"""Deep-time stage 1 in the agent tools.
 
 The pre-submit checks agree with ingestion (convex/lib/agentIntake.ts): an agent's dated
 claim meets the country's floor unless the agent confirmed the date; a documentary source's
@@ -61,6 +61,9 @@ class AgentDatesTest(unittest.TestCase):
         self.assertIsNone(intake.source_date_day('0731Tgarbage'))
         self.assertIsNone(intake.source_date_day('1999-05-01T10:30:00Z\n'))
         self.assertEqual(intake.source_date_day('1999-05-01T10:30:00,5+1200'), '1999-05-01')
+        self.assertEqual(intake.source_date_day('1999-05-01T10:30,5Z'), '1999-05-01')
+        for mixed in ('1999-05-01T12:3412Z', '1999-05-01T12:3456Z', '1999-05-01T1234:56Z'):
+            self.assertIsNone(intake.source_date_day(mixed))
         newline = self.errors(with_claim(source={'source_date': '1999-05-01T10:30:00Z\n'}))
         self.assertTrue(any('source_date' in e for e in newline))
 

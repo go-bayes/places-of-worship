@@ -26,6 +26,7 @@ import { dateFloorYear, targetYearsOrEmpty } from "./lib/countryYears";
 import { assertConfirmedDates, assertConfirmers, carriedConfirmations, confirmersForRoles, type ConfirmedDate } from "./lib/partialDates";
 import { assignedTaskPeriodProblem } from "./lib/assignedTaskPeriods";
 import { isFirstSubmission } from "./lib/firstSubmission";
+import { assertImportKeepsCountry } from "./lib/taskCountry";
 import { assertOccupancySet, functionChainContextFor, occupancyReferenceDate } from "./lib/occupancies";
 import { assertChainAgreesWithPeriods, assertFunctionChain } from "./lib/functionChain";
 import { intakeRateLimiter } from "./lib/rateLimits";
@@ -473,6 +474,7 @@ async function upsertSpreadsheetTask(ctx: any, taskRecord: any, user: Doc<"users
     .query("tasks")
     .withIndex("by_task_id", (q: any) => q.eq("task_id", taskRecord.task_id))
     .unique();
+  if (existing !== null) assertImportKeepsCountry(existing, taskRecord.country_code);
   if (existing === null) {
     const status = taskRecord.status ?? "needs_review";
     await ctx.db.insert("tasks", {

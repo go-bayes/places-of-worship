@@ -1,6 +1,6 @@
-// merge-review repairs to stage 1 of the deep-time dates (pull request #240):
-// the write paths, against the in-memory handler harness. each test names the
-// review finding it covers
+// stage 1 of the deep-time dates on the write paths, against the in-memory
+// handler harness: confirmations through edits, the lifecycle floor, decided
+// rows, retries and nominations
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -42,7 +42,7 @@ async function setup() {
 
 const save = (w, user, draftId, draft) => evidence.saveEvidenceDraftHandler(w.as(user), { taskId: "task-vu-1", evidenceDraftId: draftId, draft });
 
-test("finding 1: a changed date drops its confirmation, so a restored date needs a new one", async () => {
+test("a changed date drops its confirmation, so a restored date needs a new one", async () => {
   const { w, ra, curator } = await setup();
   await save(w, ra, "d1", guided({ lifecycle_date: "1700" }));
   await save(w, curator, "d1", guided({ lifecycle_date: "1590", confirmed_dates: [{ date: "1590", confirmed_by: "curator" }] }));
@@ -53,7 +53,7 @@ test("finding 1: a changed date drops its confirmation, so a restored date needs
   await assert.rejects(evidence.submitEvidenceDraftHandler(w.as(ra), { evidenceDraftId: "d1" }), /lifecycle date 1590 is earlier than 1600/);
 });
 
-test("finding 1: an unchanged confirmed date keeps its confirmation through an edit of another field", async () => {
+test("an unchanged confirmed date keeps its confirmation through an edit of another field", async () => {
   const { w, ra, curator } = await setup();
   await save(w, ra, "d1", guided({ lifecycle_date: "1700" }));
   await save(w, curator, "d1", guided({ lifecycle_date: "1590", confirmed_dates: [{ date: "1590", confirmed_by: "curator" }] }));
@@ -62,12 +62,12 @@ test("finding 1: an unchanged confirmed date keeps its confirmation through an e
   await evidence.submitEvidenceDraftHandler(w.as(ra), { evidenceDraftId: "d1" });
 });
 
-test("finding 1: a saved list must match the record as saved", async () => {
+test("a saved list must match the record as saved", async () => {
   const { w, ra } = await setup();
   await assert.rejects(save(w, ra, "d1", guided({ confirmed_dates: [{ date: "9999", confirmed_by: "contributor" }] })), /matches no date in this record/);
 });
 
-test("finding 1: a reviewer's edit of a submitted record meets the date rules before it is versioned", async () => {
+test("a reviewer's edit of a submitted record meets the date rules before it is versioned", async () => {
   const { w, ra, reviewer } = await setup();
   await save(w, ra, "d1", guided());
   await evidence.submitEvidenceDraftHandler(w.as(ra), { evidenceDraftId: "d1" });
@@ -85,28 +85,28 @@ function spreadsheet(w, user, drafts) {
   });
 }
 
-test("finding 1: a spreadsheet re-import does not keep a confirmation its row no longer carries", async () => {
+test("a spreadsheet re-import does not keep a confirmation its row no longer carries", async () => {
   const { w, service } = await setup();
   await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s1", draft: guided({ lifecycle_date: "1590", confirmed_dates: [{ date: "1590", confirmed_by: "curator" }] }) }]);
   await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s1", draft: guided({ lifecycle_date: "1700" }) }]);
   assert.equal(w.row("evidence_drafts", "evidence_draft_id", "s1").confirmed_dates, undefined);
 });
 
-test("finding 2: a fresh unversioned spreadsheet submission meets the lifecycle floor", async () => {
+test("a fresh unversioned spreadsheet submission meets the lifecycle floor", async () => {
   const { w, service } = await setup();
   const legacy = guided({ lifecycle_date: "1590" });
   delete legacy.observation_contract_version;
   await assert.rejects(spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s2", draft: legacy }]), /lifecycle date 1590 is earlier than 1600/);
 });
 
-test("finding 4: a final spreadsheet row is skipped before the new date rules", async () => {
+test("a final spreadsheet row is skipped before the new date rules", async () => {
   const { w, service } = await setup();
   await w.addDraft({ evidence_draft_id: "s3", task_id: "task-vu-1", draft_status: "accepted_for_export", created_by: service._id });
   const result = await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s3", draft: guided({ lifecycle_date: "1590" }) }]);
   assert.equal(result.drafts.skipped_final, 1);
 });
 
-test("finding 4: an exact retry of a receipted submission answers from its receipt", async () => {
+test("an exact retry of a receipted submission answers from its receipt", async () => {
   const { w, ra } = await setup();
   await save(w, ra, "d1", guided());
   const first = await evidence.submitEvidenceDraftHandler(w.as(ra), { evidenceDraftId: "d1", clientSubmissionId: "11111111-1111-4111-8111-111111111111" });
@@ -117,7 +117,7 @@ test("finding 4: an exact retry of a receipted submission answers from its recei
   assert.equal(retry.evidence_version_hash, first.evidence_version_hash);
 });
 
-test("finding 4: a guided retry under its submission key answers before the new date rules", async () => {
+test("a guided retry under its submission key answers before the new date rules", async () => {
   const { w, ra } = await setup();
   const key = `${ra._id}:22222222-2222-4222-8222-222222222222`;
   await w.addDraft({ ...guided({ lifecycle_date: "1590" }), evidence_draft_id: "g1", task_id: "task-vu-1", draft_status: "submitted", created_by: ra._id, guided_submission_key: key });
@@ -132,14 +132,14 @@ function nominate(w, user, rows, source = importSource) {
   return batchImport.importNominationBatch._handler(w.as(user), { batchId: "nom-1", countryCode: "VU", targetYears: VU.target_years, source, rows });
 }
 
-test("finding 3: a nomination accepts a confirmation only for a date it stores as a date", async () => {
+test("a nomination accepts a confirmation only for a date it stores as a date", async () => {
   const { w, curator } = await setup();
   const result = await nominate(w, curator, [nominationRow({ last_date: "1590", confirmed_dates: ["1590"] })]);
   assert.equal(result.rejected, 1);
   assert.match(result.row_reports[0].problems.join(" "), /1590/);
 });
 
-test("finding 3: a nomination below the floor needs the curator's confirmation", async () => {
+test("a nomination below the floor needs the curator's confirmation", async () => {
   const { w, curator } = await setup();
   const refused = await nominate(w, curator, [nominationRow({ first_date: "1590" })]);
   assert.equal(refused.rejected, 1);
@@ -149,7 +149,7 @@ test("finding 3: a nomination below the floor needs the curator's confirmation",
   assert.deepEqual(w.row("evidence_drafts", "source_locator", "entry 2").confirmed_dates, [{ date: "1590", confirmed_by: "curator" }]);
 });
 
-test("finding 3: an invalid consulted date stays in the register and does not become the evidence date", async () => {
+test("an invalid consulted date stays in the register and does not become the evidence date", async () => {
   const { w, curator } = await setup();
   const result = await nominate(w, curator, [nominationRow()], { ...importSource, consulted_date: "0000-01-01" });
   assert.equal(result.imported, 1);
@@ -157,7 +157,7 @@ test("finding 3: an invalid consulted date stays in the register and does not be
   assert.equal(w.rows.sources[0].consulted_date, "0000-01-01");
 });
 
-test("finding 4: a nomination already imported is skipped before the new date rules", async () => {
+test("a nomination already imported is skipped before the new date rules", async () => {
   const { w, curator } = await setup();
   await w.addDraft({ evidence_draft_id: "earlier", task_id: "task-vu-1", source_claim_key: sourceClaimKey(importSource.title, "entry 1"), claim_hash: "h1", created_by: curator._id });
   const result = await nominate(w, curator, [nominationRow({ last_date: "1920-02-30" })]);
@@ -182,7 +182,7 @@ async function importOccupancy(w, rows) {
   return batchImport.adminImportOccupancyBatch._handler(w.anonymous(), { actor_email: "service@example.org", batchId: "occ-1", countryCode: "VU", source: importSource, rows });
 }
 
-test("finding 3: an occupancy row whose first date is below the floor is a rejected row, not a failed batch", async () => {
+test("an occupancy row whose first date is below the floor is a rejected row, not a failed batch", async () => {
   const { w } = await setup();
   const result = await importOccupancy(w, [occupancyRow({ first_date: "1590" }), occupancyRow({ row_number: 2, source_locator: "entry 2", claim_hash: "h2" })]);
   assert.equal(result.rejected, 1);
@@ -192,14 +192,14 @@ test("finding 3: an occupancy row whose first date is below the floor is a rejec
   assert.equal(confirmed.imported, 1);
 });
 
-test("finding 4: an occupancy place already imported is skipped before the new date rules", async () => {
+test("an occupancy place already imported is skipped before the new date rules", async () => {
   const { w, service } = await setup();
   await w.addDraft({ evidence_draft_id: "earlier", task_id: "task-vu-1", source_claim_key: sourceClaimKey(importSource.title, "entry 1"), claim_hash: "h1", created_by: service._id });
   const result = await importOccupancy(w, [occupancyRow({ last_date: "1920-02-30" })]);
   assert.equal(result.skipped_existing, 1);
 });
 
-test("finding 5: a claim compiled from a confirmed chain date carries that confirmation", async () => {
+test("a claim compiled from a confirmed chain date carries that confirmation", async () => {
   const { w, ra } = await setup();
   await save(w, ra, "c1", guided({ source_date_or_capture_date: "2016-07", lifecycle_event: undefined, lifecycle_date: undefined, lifecycle_date_precision: undefined }));
   const confirm = [{ date: "0597", confirmed_by: "contributor" }];

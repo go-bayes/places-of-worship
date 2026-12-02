@@ -1,7 +1,7 @@
-// third round of merge-review repairs to pull request #240 (deep-time dates,
-// stage 1), from the reviews of 69e1f073: the write paths against the
-// in-memory handler harness, and the shared date checks. each test names the
-// finding it covers
+// deep-time stage 1 on the evidence write and review routes, against the
+// in-memory handler harness, and the shared date checks: edits of submitted
+// records, task binding, first submissions, decided rows, date members,
+// years before 1000, timestamps and task country on import
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
@@ -17,6 +17,7 @@ const reviews = await import("./reviews.ts");
 const { deriveFunctions } = await import("./lib/functionChain.ts");
 const { legalStandingForYear } = await import("./lib/historicalClaims.ts");
 const { assertIdentityFindings } = await import("./lib/identityFindings.ts");
+const tasksModule = await import("./tasks.ts");
 
 const VU = { country_code: "VU", target_years: [1989, 1999, 2009, 2020], geometry: { type: "Point", coordinates: [168.32, -17.74] } };
 
@@ -61,7 +62,7 @@ function spreadsheet(w, user, drafts) {
   });
 }
 
-test("round 3, edit recheck: changing only the source type re-reads an unchanged date as a capture date", async () => {
+test("edit recheck: changing only the source type re-reads an unchanged date as a capture date", async () => {
   const { w, ra, reviewer } = await setup();
   await save(w, ra, "d1", guided({ source_date_or_capture_date: "0920", confirmed_dates: [{ date: "0920", confirmed_by: "contributor" }] }));
   await submit(w, ra, "d1");
@@ -74,7 +75,7 @@ test("round 3, edit recheck: changing only the source type re-reads an unchanged
   assert.equal(w.rows.evidence_versions.length, versions);
 });
 
-test("round 3, edit recheck: replacing the confirmation list re-checks the date that loses its entry", async () => {
+test("edit recheck: replacing the confirmation list re-checks the date that loses its entry", async () => {
   const { w, ra, reviewer } = await setup();
   const both = [{ date: "0731", confirmed_by: "contributor" }, { date: "1590", confirmed_by: "contributor" }];
   await save(w, ra, "d1", guided({ source_date_or_capture_date: "0731", lifecycle_date: "1590", confirmed_dates: both }));
@@ -86,7 +87,7 @@ test("round 3, edit recheck: replacing the confirmation list re-checks the date 
   assert.deepEqual(w.row("evidence_drafts", "evidence_draft_id", "d1").confirmed_dates, both);
 });
 
-test("round 3, edit recheck: an edit that keeps every date, purpose and confirmation is not re-checked", async () => {
+test("edit recheck: an edit that keeps every date, purpose and confirmation is not re-checked", async () => {
   const { w, ra, reviewer } = await setup();
   const both = [{ date: "0731", confirmed_by: "contributor" }, { date: "1590", confirmed_by: "contributor" }];
   await save(w, ra, "d1", guided({ source_date_or_capture_date: "0731", lifecycle_date: "1590", confirmed_dates: both }));
@@ -95,7 +96,7 @@ test("round 3, edit recheck: an edit that keeps every date, purpose and confirma
   assert.deepEqual(w.row("evidence_drafts", "evidence_draft_id", "d1").confirmed_dates, both);
 });
 
-test("round 3, task binding: a spreadsheet re-import cannot move evidence to another task", async () => {
+test("task binding: a spreadsheet re-import cannot move evidence to another task", async () => {
   const { w, service } = await setup();
   await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s1", draft: guided() }]);
   await assert.rejects(
@@ -107,7 +108,7 @@ test("round 3, task binding: a spreadsheet re-import cannot move evidence to ano
   assert.equal(row.lifecycle_date, "1700");
 });
 
-test("round 3, withdrawal: a draft withdrawn before it was submitted meets every check when submitted", async () => {
+test("withdrawal: a draft withdrawn before it was submitted meets every check when submitted", async () => {
   const { w, ra } = await setup();
   await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
   await assert.rejects(submit(w, ra, "d1"), /lifecycle date 1590 is earlier than 1600/);
@@ -116,7 +117,7 @@ test("round 3, withdrawal: a draft withdrawn before it was submitted meets every
   assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d1").draft_status, "withdrawn");
 });
 
-test("round 3, withdrawal: a submitted record withdrawn and submitted again is not re-checked", async () => {
+test("withdrawal: a submitted record withdrawn and submitted again is not re-checked", async () => {
   const { w, ra } = await setup();
   await save(w, ra, "d1", guided());
   await submit(w, ra, "d1");
@@ -125,7 +126,7 @@ test("round 3, withdrawal: a submitted record withdrawn and submitted again is n
   assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d1").draft_status, "submitted");
 });
 
-test("round 3, partial re-import: the check before stage 1 reads the purpose and confirmation the patch keeps", async () => {
+test("partial re-import: the check before stage 1 reads the purpose and confirmation the patch keeps", async () => {
   const { w, service } = await setup();
   await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s1", draft: guided({ source_date_or_capture_date: "0731", confirmed_dates: [{ date: "0731", confirmed_by: "curator" }] }) }]);
   const partial = guided({ source_date_or_capture_date: "0731" });
@@ -137,19 +138,19 @@ test("round 3, partial re-import: the check before stage 1 reads the purpose and
   assert.deepEqual(row.confirmed_dates, [{ date: "0731", confirmed_by: "curator" }]);
 });
 
-test("round 3, final rows: a decided spreadsheet row still meets the column contract", async () => {
+test("final rows: a decided spreadsheet row still meets the column contract", async () => {
   const { w, service } = await setup();
   await w.addDraft({ evidence_draft_id: "s3", task_id: "task-vu-1", draft_status: "accepted_for_export", created_by: service._id });
   await assert.rejects(spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s3", draft: guided({ generated_wide_row: { fields: ["bogus"], row: {} } }) }]));
 });
 
-test("round 3, year zero: a save refuses a signed year 0000 too", async () => {
+test("year zero: a save refuses a signed year 0000 too", async () => {
   const { w, ra } = await setup();
   await assert.rejects(save(w, ra, "d1", guided({ lifecycle_date: "-0000" })), /0000/);
   await assert.rejects(save(w, ra, "d2", guided({ source_date_or_capture_date: "-0000-01-01" })), /0000/);
 });
 
-test("round 3, date members: a chain, a place link and a finding refuse a member of another mode", () => {
+test("date members: a chain, a place link and a finding refuse a member of another mode", () => {
   const chain = (date) => ({ contract_version: "function_chain_v1", start: { label: "Anglican", date }, changes: [] });
   assert.doesNotThrow(() => assertFunctionChain(chain({ mode: "known", date: "1900" }), "2020", 1600));
   assert.throws(() => assertFunctionChain(chain({ mode: "known", date: "1900", not_later_than: "0000" }), "2020", 1600), /does not belong to a date given as known/);
@@ -163,11 +164,13 @@ test("round 3, date members: a chain, a place link and a finding refuse a member
   assert.throws(() => assertIdentityFindingShape(finding({ mode: "known", date: "1960", not_earlier_than: "0000" })), /does not belong/);
 });
 
-test("round 3, agent intake: a source date is read whole before its day is taken", () => {
+test("agent intake: a source date is read whole before its day is taken", () => {
   assert.equal(sourceDateDay("0731"), "0731");
   assert.equal(sourceDateDay("1999-05-01T10:30:00Z"), "1999-05-01");
   assert.equal(sourceDateDay("1999-05-01T10:30+12:00"), "1999-05-01");
   assert.throws(() => sourceDateDay("0731Tgarbage"), /ISO 8601 timestamp/);
+  assert.equal(sourceDateDay("1999-05-01T10:30,5Z"), "1999-05-01");
+  for (const mixed of ["1999-05-01T12:3412Z", "1999-05-01T12:3456Z", "1999-05-01T1234:56Z"]) assert.throws(() => sourceDateDay(mixed), /ISO 8601 timestamp/);
   const fixture = JSON.parse(fs.readFileSync(new URL("../scripts/agent_research/fixtures/internal-review-bundle.json", import.meta.url), "utf8"));
   const bundle = structuredClone(fixture);
   Object.assign(bundle.dossier.claims[0], { date_start: null, date_end: null, date_precision: "unknown", confirmed_dates: [{ date: "0731", confirmed_by: "agent" }] });
@@ -175,9 +178,8 @@ test("round 3, agent intake: a source date is read whole before its day is taken
   assert.throws(() => validateAgentReviewBundle(bundle, JSON.stringify(bundle)), /source_date/);
 });
 
-// the second merge review of the repairs (head 8b8dcf1e)
 
-test("round 3b, review promotion: a decision cannot make a never-submitted draft active past the stage 1 checks", async () => {
+test("review promotion: a decision cannot make a never-submitted draft active past the stage 1 checks", async () => {
   const { w, ra, reviewer } = await setup();
   await save(w, ra, "d1", guided());
   await submit(w, ra, "d1");
@@ -189,7 +191,7 @@ test("round 3b, review promotion: a decision cannot make a never-submitted draft
   assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d1").draft_status, "submitted");
 });
 
-test("round 3b, findings: a finding may carry its passage's own date before 1000, and no other", () => {
+test("findings: a finding may carry its passage's own date before 1000, and no other", () => {
   const passage = { passage_key: "resumption|0920|link:a", kind: "resumption", passage_date: { mode: "known", date: "0920" }, link_ids: ["link:a"], occupancy_ids: ["s1"] };
   const finding = (passage_date) => ({ passage_key: passage.passage_key, passage_date, relation: "continues", rejected_reading: "The later worship began a new place.", account_source: "Parish history", competing: false });
   const check = (findings) => assertIdentityFindings({ passages: [passage], findings, accepting: true, identityDecision: undefined, placeLinks: [], segments: [] });
@@ -198,7 +200,7 @@ test("round 3b, findings: a finding may carry its passage's own date before 1000
   assert.throws(() => check([finding({ mode: "known", date: "0920", not_later_than: "0930" })]), /does not belong/);
 });
 
-test("round 3b, final rows: a partial replay of a withdrawn spreadsheet row is skipped, read as the record it would leave", async () => {
+test("final rows: a partial replay of a withdrawn spreadsheet row is skipped, read as the record it would leave", async () => {
   const { w, service, curator } = await setup();
   await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s1", draft: guided({ source_date_or_capture_date: "0731", confirmed_dates: [{ date: "0731", confirmed_by: "curator" }] }) }]);
   await withdraw(w, curator, "s1");
@@ -208,9 +210,9 @@ test("round 3b, final rows: a partial replay of a withdrawn spreadsheet row is s
   assert.equal(result.drafts.skipped_final, 1);
 });
 
-test("round 3b, capture timestamps: an unversioned import reads the day of any well-formed timestamp", async () => {
+test("capture timestamps: an unversioned import reads the day of any well-formed timestamp", async () => {
   const { w, service } = await setup();
-  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z", "2020-01-01T12:34:56,5Z", "2020-01-01T12:34:56.1234567890Z", "2020-01-01T12:34:56+1200", "2020-01-01T12:34:56+12", "2020-01-01T12:34"];
+  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z", "2020-01-01T12:34:56,5Z", "2020-01-01T12:34:56.1234567890Z", "2020-01-01T12:34:56+1200", "2020-01-01T12:34:56+12", "2020-01-01T12:34", "2020-01-01T12:30,5Z", "2020-01-01T123456Z"];
   for (const [index, value] of values.entries()) {
     const row = guided({ source_type: "field_observation", source_date_or_capture_date: value });
     delete row.observation_contract_version;
@@ -222,7 +224,7 @@ test("round 3b, capture timestamps: an unversioned import reads the day of any w
   await assert.rejects(spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "t9", draft: garbage }]), /observation or capture date/);
 });
 
-test("round 3b, target years before 1000: the function and legal-standing derivations pad the year", () => {
+test("target years before 1000: the function and legal-standing derivations pad the year", () => {
   const chain = {
     contract_version: "function_chain_v1",
     start: { label: "Community A", date: { mode: "known", date: "0900" } },
@@ -234,9 +236,8 @@ test("round 3b, target years before 1000: the function and legal-standing deriva
   assert.equal(legalStandingForYear([claim], 960), "not_stated");
 });
 
-// the third merge review (head 9e6a49d0)
 
-test("round 3c, review rejection: rejecting a never-submitted draft meets the stage 1 checks too", async () => {
+test("review rejection: rejecting a never-submitted draft meets the stage 1 checks too", async () => {
   const { w, ra, reviewer } = await setup();
   await save(w, ra, "d1", guided());
   await submit(w, ra, "d1");
@@ -248,7 +249,7 @@ test("round 3c, review rejection: rejecting a never-submitted draft meets the st
   assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d2").draft_status, "draft");
 });
 
-test("round 3c, findings: a finding may carry another passage's date as stored, a legacy member included", () => {
+test("findings: a finding may carry another passage's date as stored, a legacy member included", () => {
   const first = { passage_key: "resumption|0910|link:a", kind: "resumption", passage_date: { mode: "known", date: "0910" }, link_ids: ["link:a"], occupancy_ids: ["s0"] };
   const moved = { passage_key: "move|moved_from|n77", kind: "move", passage_date: { mode: "known", date: "0905" }, link_ids: [], occupancy_ids: [] };
   const legacy = { passage_key: "community_change|chain|1920|Community B", kind: "community_change", passage_date: { mode: "known", date: "1920", not_later_than: "0000" }, link_ids: [], occupancy_ids: [] };
@@ -258,4 +259,58 @@ test("round 3c, findings: a finding may carry another passage's date as stored, 
   assert.doesNotThrow(() => check([finding(legacy, legacy.passage_date)]));
   assert.throws(() => check([finding(moved, { mode: "known", date: "0911" })]), /must be a date as YYYY/);
   assert.throws(() => check([finding(legacy, { mode: "known", date: "1920", not_later_than: "1930" })]), /does not belong/);
+  // the exception reads the stored object exactly: padding or an added empty member is another date
+  assert.throws(() => check([finding(first, { mode: "known", date: " 0910 " })]), /must be a date as YYYY/);
+  assert.throws(() => check([finding(first, { mode: "known", date: "0910", not_later_than: "" })]), /does not belong/);
+});
+
+const vuTask = (task_id, country_code = "VU") => ({ task_id, batch_id: "sheet-1", country_code, task_type: "verify_existing_site", priority: "medium", status: "needs_review", target_years: VU.target_years, name: "Test place of worship", task_brief: "Check it.", geometry: VU.geometry });
+
+test("a spreadsheet import cannot move an existing task to another country", async () => {
+  const { w, service } = await setup();
+  const imported = (tasks) => evidence.importSubmittedEvidenceDrafts._handler(w.as(service), {
+    batch: { batch_id: "sheet-1", country_code: "VU", source_kind: "spreadsheet_submission", target_years: VU.target_years },
+    tasks,
+    drafts: [],
+  });
+  await assert.rejects(imported([vuTask("task-vu-1", "UK")]), /belongs to VU; an import cannot move it to UK/);
+  assert.equal(w.row("tasks", "task_id", "task-vu-1").country_code, "VU");
+  assert.deepEqual((await imported([vuTask("task-vu-1")])).tasks, { inserted: 0, updated: 1 });
+  assert.deepEqual((await imported([vuTask("task-uk-new", "UK")])).tasks, { inserted: 1, updated: 0 });
+});
+
+test("a static-map task upsert cannot move an existing task to another country", async () => {
+  const { w, service } = await setup();
+  const upsert = (tasks) => tasksModule.upsertTasksFromStaticMap._handler(w.as(service), {
+    batch: { batch_id: "static-1", country_code: "VU", source_kind: "static_map", target_years: VU.target_years },
+    tasks,
+  });
+  await assert.rejects(upsert([vuTask("task-vu-1", "CZ")]), /belongs to VU; an import cannot move it to CZ/);
+  assert.equal(w.row("tasks", "task_id", "task-vu-1").country_code, "VU");
+  assert.equal((await upsert([vuTask("task-vu-1")])).updated, 1);
+  assert.equal((await upsert([vuTask("task-cz-new", "CZ")])).inserted, 1);
+});
+
+test("a draft rejected before it was ever submitted, under the earlier rules, meets every check when submitted", async () => {
+  const { w, ra } = await setup();
+  await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
+  // the state an earlier review decision left: rejected, with no version and
+  // no submission in its history
+  w.row("evidence_drafts", "evidence_draft_id", "d1").draft_status = "rejected";
+  await assert.rejects(submit(w, ra, "d1"), /lifecycle date 1590 is earlier than 1600/);
+});
+
+test("a submitted record without a version, rejected and submitted again, keeps its replay", async () => {
+  const { w, ra } = await setup();
+  await save(w, ra, "d1", guided());
+  await submit(w, ra, "d1");
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
+  // a record submitted before evidence versions: its history holds the
+  // submission event alone
+  w.rows.evidence_versions.splice(0, w.rows.evidence_versions.length);
+  delete row.evidence_version_hash;
+  row.draft_status = "rejected";
+  row.lifecycle_date = "1590";
+  await submit(w, ra, "d1");
+  assert.equal(row.draft_status, "submitted");
 });
