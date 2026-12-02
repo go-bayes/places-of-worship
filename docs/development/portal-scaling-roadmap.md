@@ -12,7 +12,7 @@
 
 **Open design questions (PI holds the rulings).**
 - Migration of the existing `users` table and role assignments (all RAs and all PIs currently hold identical privileges across all countries — a deliberate ruling; Clerk roles must reproduce it, and any move to per-country scoping is a separate PI decision, currently ruled out).
-- Dev-vs-prod sequencing: dev (`pastel-goshawk-398`) is the live deployment and prod (`valiant-octopus-914`) is empty pending the cutover ruling; introducing Clerk before or after the cutover changes the migration cost materially.
+- Dev-vs-prod sequencing: dev (`pastel-goshawk-398`) is the live deployment and prod (name kept in the project's private records) is empty pending the cutover ruling; introducing Clerk before or after the cutover changes the migration cost materially.
 - Invite-only versus application-with-approval for new RAs.
 - Whether the seed-service impersonation path (`pow-cli-seed-service`) survives the change or is retired.
 
