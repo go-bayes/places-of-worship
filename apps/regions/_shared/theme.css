@@ -43,6 +43,12 @@
   --entry: #5fd3c4;
   --entry-soft: #123a36;
   --stale: #c69ae0;
+  /* definition 0.1.7: the unknown year (no source covers it). an earth
+     brown chosen by colour difference against the marker palette
+     (docs/ui-style-guide.md, 2026-12-02), pending approval;
+     never --absent or the hollow not-assessed marker */
+  --unknown: #b3804d;
+  --unknown-soft: #2a2016;
   --marker-unvalidated: #f59e0b;
   --marker-halo: #ffffff;
   /* the edge of a map mark: the dark panel colour, in both themes */
@@ -107,6 +113,8 @@
   --entry: #0f766e;
   --entry-soft: #e6f4f1;
   --stale: #7d3c98;
+  --unknown: #7a4f24;
+  --unknown-soft: #f6ede3;
   --marker-unvalidated: #f59e0b;
   --marker-halo: #ffffff;
   --marker-edge: #17202a;
@@ -374,4 +382,20 @@
    is never darkened (buildings would misread) */
 :root[data-theme-effective="dark"] .streets-tiles-filtered {
   filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.95);
+}
+
+/* definition 0.1.7: a rule the definition tags as proposed (not yet ruled)
+   carries this badge wherever the portal or a guide mentions it; its title
+   gives the date of the proposal. the rule text itself carries no suffix */
+.badge-proposed {
+  display: inline-block;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--caution);
+  border-radius: var(--r-pill);
+  background: var(--caution-soft);
+  color: var(--caution);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: baseline;
 }

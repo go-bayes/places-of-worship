@@ -127,6 +127,7 @@ visual_verification_source,other,Other visual verification source
 target_year_status,present,Source supports presence or active worship in the target year
 target_year_status,absent,Source supports absence or non-use in the target year
 target_year_status,uncertain,Source is relevant but status is unclear
+target_year_status,unknown,No source covers the target year
 target_year_status,not_assessed,Source has not been assessed for this target year
 privacy_flag,clear,No obvious privacy issue in extracted fields
 privacy_flag,needs_review,Potential privacy concern requires review
