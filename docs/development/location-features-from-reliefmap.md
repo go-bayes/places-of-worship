@@ -5,26 +5,24 @@
 > for this map's browsing register — the near-me pill became a strict
 > toggle, the guide line draws only for a tapped place, and the nearest
 > banner (item 4) was removed outright along with its background search.
-> Do not re-add inventory items from this document without reading the
-> dated `JOURNAL.md` entries of 2026-06-13 first. The "hard-won gotchas"
+> Do not re-add inventory items from this document without first reading
+> the project's private records of 2026-06-13. The "hard-won gotchas"
 > section remains accurate and useful.
 
-Instructions for the Claude instance adopting the reliefmap location/UX
-features into this project. Written 2026-06-12 by the instance that built
-them. Joseph has asked for "a version of these features" here; adapt to this
-project's register and conventions rather than copying wholesale.
+A guide to adopting the reliefmap location and interaction features in this
+project, written 2026-06-12 from the build that made them. The aim is a
+version of these features adapted to this project's register and
+conventions, not a wholesale copy.
 
 ## Provenance
 
-`places-of-relief` (live at https://reliefmap.info, private repo
-`go-bayes/places-of-relief`)
+reliefmap (live at https://reliefmap.info)
 is a fork of THIS project's `apps/global/index.html`, so the two maps share a
 skeleton: MapLibre GL 3.6.1, `styles/maplibre-flat.css`, the dock/search UI,
 popup machinery, and Street View integration. The canonical implementation of
-everything below is in relief's `docs/apps/global/index.html` and
-`docs/apps/global/styles/maplibre-flat.css`, commits `b479471..94071ae`
-(2026-06-11 to -12; the addendum at the end covers the second-day round).
-Read those two files side by side with this project's
+everything below is in relief's global page and its flat stylesheet, as
+built on 2026-06-11 and 12 (the addendum at the end covers the second-day
+round). Read those two files side by side with this project's
 `apps/global/index.html`; most code transplants with renames.
 
 The 2026-06-09 decoupling decision still stands for the DATA layer: worship is
@@ -57,7 +55,7 @@ This port concerns interaction features only.
    invalidates the stale nearest whenever the measuring point changes.
 6. **Guide line** — dashed 3 px blue line from measuring point to the nearest
    feature, or to the feature being inspected: `focusLoo()` toggles focus
-   keyed on osm identity, and focus SURVIVES popup close (Joseph wants this);
+   keyed on osm identity, and focus SURVIVES popup close (by design);
    clicking the same feature again releases it.
 7. **Popup additions** — "From you" and "From pin" rows (both when both
    exist), a crow-flies footnote pointing at Directions, and a Directions
@@ -128,7 +126,7 @@ This port concerns interaction features only.
   map's two-tier overview/places split means the overview layer must NOT be
   what nearest queries hit at low zoom).
 - **Research context**: this map fronts RA workflows (task layers, triage).
-  Check `PLANNING.md` before rearranging UI furniture the RA docs reference
+  Check the project's private records before rearranging UI furniture the RA docs reference
   (e.g. if RA instructions say "tap the locate icon", update them or keep
   the icon).
 
@@ -141,19 +139,19 @@ the console/preview-eval: set `userLocation = [lng, lat]`, call
 `window.open` to assert the directions URL (with and without the pin). Click
 the same feature twice to verify focus toggling, open popups five times to
 verify the singleton, and confirm no Google script tag exists before
-`.sv-show` is clicked. Real-device checks Joseph cares about: long-press
+`.sv-show` is clicked. Real-device checks that matter: long-press
 feel, pin tap vs drag, dot size, colour legibility in sunlight.
 
 ## Process
 
 Work feature-by-feature in the inventory order above (each is a small
 commit), render/verify between steps, and record durable decisions in
-`JOURNAL.md` + a dated `CHANGELOG.md` entry per this project's conventions.
-Joseph approves UI decisions quickly when shown screenshots; when a relief
-decision conflicts with a worship convention, ask rather than guess — this
-project pays the rent.
+the project's private records and a dated `CHANGELOG.md` entry per this
+project's conventions. Show screenshots for review of UI decisions; when a
+relief decision conflicts with a worship convention, ask rather than guess —
+this project pays the rent.
 
-## Addendum — second-day round (relief commits e86f590..94071ae)
+## Addendum — second-day round
 
 **Fix this first, port or no port: the fullscreen bug exists in THIS repo
 today.** `apps/global/index.html` adds `new maplibregl.FullscreenControl()`
@@ -201,7 +199,7 @@ Further gotchas earned on day two:
   camera moved), tiles never paint (rendered-feature counts come back 0),
   and the window can wedge at `innerWidth: 0` (fix with an explicit
   `preview_resize` then reload). Cache-bust BOTH the HTML and the CSS.
-- **When the dev network blocks the live site** (e.g. FortiGuard at VUW),
+- **When the dev network blocks the live site** (e.g. an institutional web filter),
   verify deploys with `gh api repos/<owner>/<repo>/pages/builds/latest`
   instead of curl-ing the domain.
 - **New domains get quarantined**: FortiGuard-style filters block "Newly

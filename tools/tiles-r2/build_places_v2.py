@@ -40,7 +40,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_tiles_v2 import _cmd_text, _public_metadata, _run, _sha256  # noqa: E402
+from build_tiles_v2 import _cache_uri, _public_metadata, _public_paths, _run, _sha256  # noqa: E402
 
 SNAPSHOT = "20260722"
 LAYER = "places"
@@ -69,6 +69,17 @@ VIEWPORT = (1440, 900)  # css pixels, for the tiles under a country page
 
 def name(a):
     return f"places-v2-{a.snapshot}"
+
+
+def _build_commands(a):
+    """The build's commands as public text, from its flags and placeholder paths. The build records these
+    in build-info.json, and the manifest regenerates them rather than copying build-info.json, whose older
+    copies may hold commands flattened to text with paths that cannot be redacted."""
+    return {
+        "z6": " ".join(["tippecanoe", *TIPPECANOE_FLAGS, "-o", "<work>/parts/z6-7.mbtiles", "<slim.ndjson>"]) + " (only z6 is kept)",
+        "z7": " ".join(["tippecanoe", *SAMPLE_FLAGS, "-o", "<work>/parts/z7.mbtiles", "<z7-sample.ndjson>"]),
+        "copy": f"sqlite insert into tiles select ... from places.mbtiles.tiles where zoom_level >= {COPY_FROM_ZOOM} (read-only attach)",
+        "convert": f"pmtiles convert {name(a)}.mbtiles {name(a)}.pmtiles"}
 
 
 def _tile_of(lon, lat, z):
@@ -236,7 +247,6 @@ def cmd_build(a):
     if not settled:
         print("build: the z7 fraction did not settle", file=sys.stderr)
         sys.exit(4)
-    cmd7_text = " ".join(["tippecanoe", *SAMPLE_FLAGS, "-o", "<work>/parts/z7.mbtiles", "<z7-sample.ndjson>"])
 
     merged = out / f"{name(a)}.mbtiles"
     partial = out / f"{name(a)}.mbtiles.partial"
@@ -303,11 +313,7 @@ def cmd_build(a):
         sys.exit(rc)
     (work / "build-info.json").write_text(json.dumps({
         "tippecanoe": tippecanoe_version, "pmtiles_cli": pm_version,
-        "commands": {
-            "z6": " ".join(["tippecanoe", *TIPPECANOE_FLAGS, "-o", "<work>/parts/z6-7.mbtiles", "<slim.ndjson>"]) + " (only z6 is kept)",
-            "z7": cmd7_text,
-            "copy": f"sqlite insert into tiles select ... from places.mbtiles.tiles where zoom_level >= {COPY_FROM_ZOOM} (read-only attach)",
-            "convert": f"pmtiles convert {merged.name} {pm.name}"},
+        "commands": _build_commands(a),
         "z7_briefed_flags_discarded": {"max_tile_bytes": briefed_z7[0], "tiles": briefed_z7[1], "total_bytes": briefed_z7[2]},
         "z7_calibration": {"seed": SAMPLE_SEED, "attempts": trace, "target_bytes": list(SAMPLE_TARGET_BYTES)},
         "thin_tiles_inserted": n_thin, "copied_tiles_inserted": n_copy,
@@ -890,6 +896,7 @@ def cmd_manifest(a):
         print(f"manifest: the validation report says {rep['status']}; no manifest is written", file=sys.stderr)
         sys.exit(6)
     pm = out / f"{name(a)}.pmtiles"
+    cmds = _build_commands(a)
     # the report must describe these files: recompute the digests it recorded and refuse on any difference
     current = {"archive_sha256": _sha256(pm), "source_sha256": _sha256(Path(a.source)), "slim_sha256": _sha256(Path(a.slim))}
     bad = binding_mismatches(rep.get("inputs"), current)
@@ -910,11 +917,11 @@ def cmd_manifest(a):
         "source_sha256": ex["source"]["sha256"], "source_bytes": ex["source"]["bytes"], "slim_sha256": info["slim_sha256"],
         "input_features": stats["total"]}
     files = [{
-        "uri": f"green:{pm.resolve()}", "storage_provider": "other", "format": "pmtiles", "bytes": pm.stat().st_size,
+        "uri": _cache_uri(pm), "storage_provider": "other", "format": "pmtiles", "bytes": pm.stat().st_size,
         "sha256": current["archive_sha256"], "feature_count": None, "privacy": "public", "licence_status": "needs_review",
         "notes": ("public places tier, z6-18, layer places. z6-7 are a fraction-preserving sample of the 2,072,349 input places, "
                   "six attributes, capped at 500,000 bytes per tile; z8-18 are byte-identical to the live places tileset. "
-                  f"commands: {_cmd_text(info['commands']['z6'])}; {_cmd_text(info['commands']['z7'])} (seeded religion-stratified sample, fraction in the parameters);{info['commands']['copy']}; {info['commands']['convert']}. "
+                  f"commands: {cmds['z6']}; {cmds['z7']} (seeded religion-stratified sample, fraction in the parameters);{cmds['copy']}; {cmds['convert']}. "
                   "Location is a machine-local build output on the build machine, a cache and not a durable store; the durable copy is the R2 object, once uploaded and recorded.")}]
     ident = hashlib.sha256(json.dumps({"files": [(pm.name, files[0]["sha256"])], "params": params}, sort_keys=True).encode()).hexdigest()
     manifest = {
@@ -936,7 +943,7 @@ def cmd_manifest(a):
         "source": {
             "provider": "places.mbtiles, the live places tileset built 2026-07-22 (z8-18 copied from it); slim.ndjson of tiles-v2-20260722 (z6-7 input)",
             "licence": None,
-            "local_cache_hint": f"green:{ex['source']['path']}",
+            "local_cache_hint": _cache_uri(ex["source"]["path"]),
             "citation": (f"places.mbtiles sha256 {ex['source']['sha256']}, {ex['source']['bytes']} bytes; slim.ndjson sha256 {info['slim_sha256']}, "
                          f"{stats['total']} features, extracted by build_tiles_v2.py (see the tiles-v2-{SNAPSHOT} manifests). "
                          "This is a new dataset family member, not a replacement of the overview manifest."),
@@ -951,6 +958,13 @@ def cmd_manifest(a):
             "notes": f"full report in tools/tiles-r2/manifests/validation-report-{name(a)}.md",
             "input_features": stats["total"], "criteria_not_met": rep["criteria_not_met"]},
         "downstream_status": "staged"}
+    roots = [(work, "<work>"), (a.extract_work, "<extract-work>"), (Path(str(a.source)).parent, "<source-dir>"),
+             (Path(str(ex["source"]["path"])).parent, "<source-dir>"), (Path(str(a.slim)).parent, "<slim-dir>")]
+    # redact only the fields that can carry local paths; identifiers, the pipeline block and the source
+    # citation are left as written
+    manifest["durable_files"] = _public_paths(manifest["durable_files"], roots)
+    manifest["validation"] = _public_paths(manifest["validation"], roots)
+    rep, meas = _public_paths(rep, roots), _public_paths(meas, roots)
     schema_path = Path(a.schema) if a.schema else Path(__file__).resolve().parents[2] / "schemas/data-manifest.schema.json"
     jsonschema.validate(manifest, json.loads(schema_path.read_text()))
     dest = Path(a.manifest_dir)
