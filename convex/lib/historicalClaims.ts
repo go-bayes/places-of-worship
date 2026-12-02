@@ -48,18 +48,16 @@ export function isHistoricalClaimParentContract(value: string | undefined): bool
 }
 
 // uses the parent evidence date when available and otherwise records the claim date.
-// a parent date the check from before stage 1 accepts counts, as it did; a
-// documentary source's date before 1000 counts only when the parent confirms it
+// a parent date the check from before stage 1 accepts counts, as it did, a
+// stored full date before 1000 included; a year or month before 1000, which
+// that check refused, counts only when the parent confirms it
 export function historicalClaimReferenceDate(
   parentEvidenceDate: string | undefined,
   claimRecordedDate: string,
   parentConfirmed?: readonly ConfirmedDate[],
 ): HistoricalClaimReference {
   const parentDate = parentEvidenceDate?.trim() ?? "";
-  const early = /^[0-9]{4}/.test(parentDate) && Number(parentDate.slice(0, 4)) < 1000;
-  if (parentDate && (early
-    ? isValidHistoricalDate(parentDate) && isConfirmedDate(parentConfirmed, parentDate)
-    : isValidPartialDateBeforeStage1(parentDate))) {
+  if (parentDate && (isValidPartialDateBeforeStage1(parentDate) || (isValidHistoricalDate(parentDate) && isConfirmedDate(parentConfirmed, parentDate)))) {
     return {
       referenceDate: parentDate,
       referenceDateBasis: "parent_evidence_date",

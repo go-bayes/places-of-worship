@@ -97,9 +97,10 @@ export const CAPTURE_SOURCE_TYPES: ReadonlySet<string> = new Set([
   "aerial_or_street_imagery",
 ]);
 
-// the type is read trimmed, as a free-text import may store it with spaces
+// the type is read trimmed and in lower case, as a free-text import may
+// store it with spaces or capitals
 export function isCaptureSource(sourceType: string | undefined): boolean {
-  return sourceType !== undefined && CAPTURE_SOURCE_TYPES.has(sourceType.trim());
+  return sourceType !== undefined && CAPTURE_SOURCE_TYPES.has(sourceType.trim().toLowerCase());
 }
 
 // the entries of a list whose dates are among the given ones, or undefined

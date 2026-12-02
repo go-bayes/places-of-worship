@@ -238,16 +238,15 @@ test("target years before 1000: the function and legal-standing derivations pad 
 });
 
 
-test("review rejection: rejecting a never-submitted draft meets the stage 1 checks too", async () => {
+test("review rejection: a never-submitted draft may be rejected, and stays unsubmitted", async () => {
   const { w, ra, reviewer } = await setup();
   await save(w, ra, "d1", guided());
   await submit(w, ra, "d1");
   await save(w, ra, "d2", guided({ lifecycle_date: "1590" }));
-  await assert.rejects(
-    reviews.recordReviewDecision._handler(w.as(reviewer), { taskId: "task-vu-1", decision: { evidence_draft_id: "d2", decision_status: "rejected", decision_note: "The date is wrong." } }),
-    /lifecycle date 1590 is earlier than 1600/,
-  );
-  assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d2").draft_status, "draft");
+  await reviews.recordReviewDecision._handler(w.as(reviewer), { taskId: "task-vu-1", decision: { evidence_draft_id: "d2", decision_status: "rejected", decision_note: "The date is wrong." } });
+  assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d2").draft_status, "rejected");
+  // a later submission of it is still its first
+  await assert.rejects(submit(w, ra, "d2"), /lifecycle date 1590 is earlier than 1600/);
 });
 
 test("findings: a finding may carry its passage's stored date or an undated move's fallback, a legacy member included", () => {
@@ -401,7 +400,9 @@ test("a stored parent date the earlier check accepts stays a claim's reference d
   assert.equal(historicalClaimReferenceDate("2101-01-01", "2026-12-02").referenceDateBasis, "parent_evidence_date");
   assert.equal(historicalClaimReferenceDate("0731", "2026-12-02").referenceDateBasis, "claim_recorded_date");
   assert.equal(historicalClaimReferenceDate("0731", "2026-12-02", [{ date: "0731", confirmed_by: "curator" }]).referenceDateBasis, "parent_evidence_date");
-  assert.equal(historicalClaimReferenceDate("0731-05-01", "2026-12-02").referenceDateBasis, "claim_recorded_date");
+  // a stored full date the earlier check accepted stays the reference
+  assert.equal(historicalClaimReferenceDate("0731-05-01", "2026-12-02").referenceDateBasis, "parent_evidence_date");
+  assert.equal(historicalClaimReferenceDate("0731-05", "2026-12-02").referenceDateBasis, "claim_recorded_date");
 });
 
 test("a period request on another contributor's record is refused for ownership before any date is read", async () => {
@@ -437,8 +438,21 @@ test("a save naming another contributor's record is refused for ownership before
   }
 });
 
-test("a capture source type stored with spaces keeps its date an observation date", async () => {
+test("a capture source type stored with spaces or capitals keeps its date an observation date", async () => {
   const { w, ra } = await setup();
-  await save(w, ra, "d1", guided({ source_type: "street_imagery ", source_date_or_capture_date: "0920", confirmed_dates: [{ date: "0920", confirmed_by: "contributor" }] }));
-  await assert.rejects(submit(w, ra, "d1"), /from 1000 to 2100 for an observation or capture date/);
+  for (const [index, source_type] of ["street_imagery ", "STREET_IMAGERY", "Street_Imagery"].entries()) {
+    await save(w, ra, `d${index}`, guided({ source_type, source_date_or_capture_date: "0920", confirmed_dates: [{ date: "0920", confirmed_by: "contributor" }] }));
+    await assert.rejects(submit(w, ra, `d${index}`), /from 1000 to 2100 for an observation or capture date/);
+  }
+});
+
+test("a country code re-imported with spaces keeps the country's floor", async () => {
+  const { w, ra, service } = await setup();
+  await w.addTask({ task_id: "task-cz-open", country_code: "CZ", target_years: [2021] });
+  await tasksModule.upsertTasksFromStaticMap._handler(w.as(service), {
+    batch: { batch_id: "static-cz", country_code: "CZ", source_kind: "static_map", target_years: [2021] },
+    tasks: [{ ...vuTask("task-cz-open", " CZ "), target_years: [2021] }],
+  });
+  await save(w, ra, "c1", guided({ lifecycle_date: "1200" }), "task-cz-open");
+  await submit(w, ra, "c1");
 });
