@@ -712,6 +712,7 @@ const MAP_PIN_WAIT_REASONS = {
     unsaved: "You have unsaved changes; save or cancel them first.",
     saved: "Work you started is saved on this device; finish it from the place where you started it.",
     task: "A task, form or finished entry is open in the work pane; close it first.",
+    retry: "Periods from your last submission were not saved and are kept only in this tab; record them with Add where and when first.",
     unavailable: "The nomination could not open here yet.",
 };
 
@@ -5868,6 +5869,8 @@ class NzVerificationMap {
             return;
         }
         this.map.closePopup();
+        // counted, so a map-pin link waits for the reopened task to land
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             await this.backend.reopenTask({
                 taskId,
@@ -5888,6 +5891,8 @@ class NzVerificationMap {
             this.selectTaskById(taskId, { focusDetail: true });
             const status = document.getElementById("copyStatus");
             if (status) status.textContent = `${error.message || "Could not reopen the task."}`;
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -7306,15 +7311,15 @@ class NzVerificationMap {
             const files = pendingFiles?.files || [];
             // the files chosen in the form upload now, against the task the
             // save just created, once the block has confirmed storage is on
-            // files waiting for the storage check count as attachment work
-            // from now until their upload starts
-            if (files.length) this.attachmentUploadsQueued = (this.attachmentUploadsQueued || 0) + 1;
+            // the storage check and the attachment list, and any files waiting
+            // for them, count as attachment work until the upload starts
+            this.attachmentUploadsQueued = (this.attachmentUploadsQueued || 0) + 1;
             this.initAttachmentsBlock(props, block, { prominent: nomination || files.length > 0 }).then(() => {
                 if (files.length && block && !block.hidden) {
                     this.uploadFiles(props.task_id, block, files, pendingFiles.caption || "");
                 }
             }).finally(() => {
-                if (files.length) this.attachmentUploadsQueued = Math.max((this.attachmentUploadsQueued || 1) - 1, 0);
+                this.attachmentUploadsQueued = Math.max((this.attachmentUploadsQueued || 1) - 1, 0);
             });
         }
         if (canWithdraw) {
@@ -7357,6 +7362,11 @@ class NzVerificationMap {
             const taskId = props.task_id;
             this.withdrawnNominationTaskIds.add(taskId);
             this.pendingEvidenceAttachTaskId = null;
+            // the withdrawn candidate's unsaved periods go with it
+            if (this.occupancyDraft?.taskId === taskId) {
+                this.occupancyDraft = null;
+                this.periodsRetryPending = false;
+            }
             this.manualTasksById.delete(taskId);
             this.backendTasksById.delete(taskId);
             this.latestDraftsByTaskId.delete(taskId);
@@ -7662,7 +7672,7 @@ class NzVerificationMap {
         // known-history or period form, or the confirmation of a finished
         // entry all replace it
         // periods that failed to save and wait for their retry are kept work
-        if (this.periodsRetryPending && this.occupancyDraft) return "saved";
+        if (this.periodsRetryPending && this.occupancyDraft) return "retry";
         if (!ignorePane && (this.selectedTask || document.body?.classList?.contains?.("entry-open") || !this.detailPanelAtRest())) return "task";
         if (RAPID_NOMINATION_ENTRY && (this.keptRapidDraft() || this.keptRapidPeriods())) return "saved";
         return null;
@@ -11880,6 +11890,9 @@ class NzVerificationMap {
 
     finishOccupancyEntry(context) {
         if (this.formDirty && !window.confirm("Discard these unfinished periods?")) return;
+        // cards from a failed save stay mounted behind the blank placement,
+        // as before; the waiting link does not replace them
+        const retrying = Boolean(this.periodsRetryPending && this.occupancyDraft);
         this.clearFormDirty();
         this.occupancyDraft = null;
         if (context.fromRecord) {
@@ -11887,7 +11900,8 @@ class NzVerificationMap {
             this.latestDraftsByTaskId.delete(context.taskId);
             this.selectTaskById(context.taskId, { focusDetail: true });
         } else if (context.nomination) {
-            this.nominateAnother();
+            if (retrying) this.enterPinMode();
+            else this.nominateAnother();
         } else {
             this.openNextAvailableTask();
         }

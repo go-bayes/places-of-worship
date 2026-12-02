@@ -1348,4 +1348,31 @@ for (const [label, setup] of [
   }
 }
 
+// a failed period save keeps the link waiting with its own reason, and
+// "Done — nominate another PoW" on those cards keeps them behind a blank
+// placement as before
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.periodsRetryPending = true;
+  app.occupancyDraft = { taskId: "task_5" };
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(waitingReason(loaded), "retry");
+  assert.ok(noticeText(loaded).includes("kept only in this tab"), "the notice did not say where the periods are kept");
+  let repaints = 0;
+  app.renderInitialDetail = () => { repaints += 1; };
+  app.finishOccupancyEntry({ nomination: true, taskId: "task_5" });
+  assert.strictEqual(repaints, 0, "Done replaced the retry cards");
+  assert.deepStrictEqual(callNames(loaded), ["enterPinMode"], "Done opened the waiting link over the retry cards");
+  assert.strictEqual(app.mapPinRequest.startedEntry, false);
+}
+// withdrawing the candidate retires its retry; reopening an issue is counted
+{
+  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+  const start = source.indexOf("async withdrawFreshSubmission(");
+  assert.ok(/this\.occupancyDraft\?\.taskId === taskId\) \{\s*this\.occupancyDraft = null;\s*this\.periodsRetryPending = false;/.test(source.slice(start, start + 3000)), "the withdrawal keeps the candidate's retry");
+  const reopen = source.indexOf("async reopenIssueFromContext(");
+  assert.ok(/detailLoadsInFlight = \(this\.detailLoadsInFlight \|\| 0\) \+ 1;[\s\S]{0,2000}finally \{\s*this\.detailLoadsInFlight = Math\.max/.test(source.slice(reopen, reopen + 3000)), "reopening an issue is not counted");
+}
+
 console.log("map-pin-nomination-dom tests passed");
