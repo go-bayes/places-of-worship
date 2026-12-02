@@ -123,6 +123,23 @@
         }
     }
 
+    // the vendored authkit build, loaded on first workos use only, so the
+    // portals load nothing more in google mode. the path runs from the
+    // portal pages in apps/regions/nz/ to apps/vendor/; the callback page
+    // loads the same file with a script tag of the same address
+    const WORKOS_LIBRARY_SRC = "../../vendor/authkit-js@0.20.5/dist/authkit.iife.min.js?v=20261103a";
+
+    async function loadWorkosLibrary() {
+        if (!window.WorkOSAuthKit?.createClient) {
+            try {
+                await loadScriptOnce(WORKOS_LIBRARY_SRC);
+            } catch (error) {
+                // reported by workosLibrary() below
+            }
+        }
+        return workosLibrary();
+    }
+
     function workosLibrary() {
         const library = window.WorkOSAuthKit;
         if (!library?.createClient) {
@@ -327,7 +344,8 @@
             if (!this.usesWorkos) return null;
             if (!this.authkitPromise) {
                 this.authkitPromise = Promise.resolve()
-                    .then(() => workosLibrary().createClient(this.config.workosClientId, {
+                    .then(() => loadWorkosLibrary())
+                    .then((library) => library.createClient(this.config.workosClientId, {
                         devMode: true,
                         redirectUri: this.workosRedirectUri(),
                         onRefresh: ({ accessToken }) => {
@@ -430,6 +448,9 @@
                     await this.claimInvite(completed?.initials || "");
                     recordWorkosClaim(workosUserId);
                 } catch (error) {
+                    // a claim that failed in transit keeps the hand-off, and
+                    // with it the ra's initials, for the retry
+                    if (completed && (error?.network || error?.transient)) writeWorkosReturn(completed);
                     this.endRestoreWithError(error);
                     return false;
                 }
@@ -800,12 +821,13 @@
             }
             let payload = null;
             try {
-                payload = text ? JSON.parse(text) : {};
+                payload = text ? JSON.parse(text) : null;
             } catch (error) {
                 payload = null;
             }
             // workos mode: the backend or something in front of it did not
-            // answer: a rate limit, a 5xx, or a body that is not convex's json.
+            // answer: a rate limit, a 5xx, or an empty body or one that is not
+            // convex's json.
             // convex answers a function that throws with 560 and a json error,
             // which stays a refusal. transient failures keep a workos session
             // and its claim for a retry, as an offline request does
@@ -817,11 +839,37 @@
                 transient.transient = true;
                 throw transient;
             }
-            return this.readConvexAnswer(kind, response, text, payload && typeof payload === "object" ? payload : {});
+            return this.readWorkosAnswer(kind, response, text, payload && typeof payload === "object" ? payload : {});
         }
 
-        // convex's answer, read the same way in both modes: an expired
-        // sign-in signs out, a failed function throws its message
+        // convex's answer in workos mode. a successful answer is returned
+        // before anything is read as an expiry, since a result may carry
+        // contributor text that says "token"; only a 401 or convex's own
+        // error message ends the workos session. an ok answer that is
+        // neither a success nor an error is not convex's, and is transient
+        readWorkosAnswer(kind, response, text, payload) {
+            if (response.ok && payload.status === "success") return payload.value;
+            const message = payload.errorMessage || text || `Convex ${kind} failed.`;
+            if (
+                response.status === 401
+                || /Authentication required|Unauthenticated|JWT|token/i.test(payload.errorMessage || "")
+            ) {
+                this.signOut();
+                throw expiredSignInError();
+            }
+            if (!response.ok && response.status !== 560) {
+                throw new Error(message);
+            }
+            if (payload.status === "error") {
+                throw new Error(message);
+            }
+            const transient = new Error(`The project backend did not answer (HTTP ${response.status}). Check the connection, then retry.`);
+            transient.transient = true;
+            throw transient;
+        }
+
+        // convex's answer in google mode, read exactly as before workos: an
+        // expired sign-in signs out, a failed function throws its message
         readConvexAnswer(kind, response, text, payload) {
             const message = payload.errorMessage || text || `Convex ${kind} failed.`;
             if (
@@ -1141,7 +1189,7 @@
         }
         let exchanged = false;
         try {
-            await workosLibrary().createClient(settings.workosClientId, {
+            await (await loadWorkosLibrary()).createClient(settings.workosClientId, {
                 devMode: true,
                 redirectUri: `${window.location.origin}${window.location.pathname}`,
                 onRedirectCallback: () => {

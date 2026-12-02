@@ -58,7 +58,7 @@ and export bundles. Accepted changes become research data only after export,
 
 | Function | Kind | Roles | Purpose | Writes |
 | --- | --- | --- | --- | --- |
-| `me` | query | signed-in user or anonymous | Return the current project user record, or `null` if not signed in. A Google identity is matched by `auth_subject`; a WorkOS identity only by the row linked to its WorkOS user ID (`workos_subject`), and never a disabled row. WorkOS identities are refused unless the deployment sets `POW_AUTH_WORKOS=1` (`convex/lib/auth.ts`, `findUserForIdentity`; `docs/development/workos-sessions.md`). | None |
+| `me` | query | signed-in user or anonymous | Return the current project user record, or `null` if not signed in. A Google identity is matched by `auth_subject`; a WorkOS identity only by the row linked to its WorkOS user ID (`workos_subject`), and never a disabled row. WorkOS identities are refused unless the deployment sets `POW_AUTH_WORKOS=1`; once it does, Google identities are refused unless `POW_AUTH_GOOGLE_ROLLBACK=1` (`convex/lib/auth.ts`, `findUserForIdentity`; `docs/development/workos-sessions.md`). | None |
 | `bootstrapFirstAdmin` | mutation | setup token plus authenticated user | Create the first active admin when the deployment has no users. Refuses a WorkOS identity: the first admin is made through Google. | `users` |
 | `bootstrapPendingInvites` | mutation | setup token | Create the initial pending admin and RA invites before users claim them. | `users` |
 | `inviteUser` | mutation | `admin` | Create or update a pending invitation and assigned roles. | `users` |

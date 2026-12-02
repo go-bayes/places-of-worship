@@ -68,7 +68,7 @@ function makePage({ config, files, search = "?batch=nz-temporal-ra-workpack-001"
   const elements = new Map();
   const element = (id) => { const el = makeElement(id); elements.set(id, el); return el; };
   ids.forEach(element);
-  const log = { fetches: [], googleRendered: [], googleInitialised: 0, disableAutoSelect: 0, created: [], tokenCalls: 0, signIns: 0, signOuts: [], replaced: [] };
+  const log = { fetches: [], googleRendered: [], googleInitialised: 0, disableAutoSelect: 0, created: [], tokenCalls: 0, signIns: 0, signOuts: [], replaced: [], appended: [] };
   const authkitState = { user: null, tokens: [], tokenError: null, exchange: false, createError: null };
   const authkit = {
     getUser: () => authkitState.user,
@@ -125,7 +125,7 @@ function makePage({ config, files, search = "?batch=nz-temporal-ra-workpack-001"
     querySelector: (selector) => (selector.includes("gsi/client") ? {} : null),
     querySelectorAll: () => [],
     createElement: (tag) => makeElement(`${tag}-${elements.size}`),
-    head: { appendChild() {} },
+    head: { appendChild(node) { log.appended.push(node); } },
   };
   const context = vm.createContext({
     window, document, localStorage, sessionStorage, location, navigator: { geolocation: null },
@@ -183,6 +183,11 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     client.signOut({ deliberate: true });
     assert.equal(page.log.disableAutoSelect, 1);
     assert.equal(page.log.signOuts.length, 0);
+    assert.equal(page.log.appended.filter((node) => /authkit/.test(node.src || "")).length, 0, "the authkit bundle is never requested in google mode");
+    // and neither portal page loads it with a tag of its own
+    for (const portal of ["verification.html", "review.html"]) {
+      assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", portal), "utf8"), /authkit\.iife/, `${portal} loads no authkit tag`);
+    }
     // without either id the client is unconfigured
     assert.equal(new page.window.PowConvexTaskClient({ enabled: true, url: "https://example.convex.cloud" }).configured, false);
   }
@@ -570,6 +575,76 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     const signedOut = new expired.window.PowConvexTaskClient(googleConfig);
     await assert.rejects(signedOut.listMyTasks({}), (error) => error.authExpired === true);
     assert.equal(signedOut.authToken, "");
+  }
+
+  // 10h. workos mode loads the authkit bundle on first use, from the vendor
+  // folder, and only once
+  {
+    const page = makePage({ config: workosConfig, files: ["convex-task-client.js"] });
+    const library = page.window.WorkOSAuthKit;
+    delete page.window.WorkOSAuthKit;
+    const client = new page.window.PowConvexTaskClient(workosConfig);
+    const made = client.ensureAuthKit();
+    await tick();
+    const scripts = page.log.appended.filter((node) => /authkit/.test(node.src || ""));
+    assert.equal(scripts.length, 1);
+    assert.equal(scripts[0].src, "../../vendor/authkit-js@0.20.5/dist/authkit.iife.min.js?v=20261103a");
+    page.window.WorkOSAuthKit = library;
+    scripts[0].onload();
+    await made;
+    assert.equal(page.log.created.length, 1);
+    await client.ensureAuthKit();
+    assert.equal(page.log.appended.filter((node) => /authkit/.test(node.src || "")).length, 1, "loaded once");
+    // a bundle that fails to load is reported; the message asks for a reload
+    const failing = makePage({ config: workosConfig, files: ["convex-task-client.js"] });
+    delete failing.window.WorkOSAuthKit;
+    const second = new failing.window.PowConvexTaskClient(workosConfig);
+    const attempt = second.ensureAuthKit();
+    await tick();
+    failing.log.appended.at(-1).onerror();
+    await assert.rejects(attempt, /WorkOS sign-in did not load/);
+  }
+
+  // 10i. in workos mode a successful answer is returned whatever its text:
+  // contributor content that says "token" does not end the session. an
+  // empty answer is transient, not "no account"
+  {
+    const queue = [{ _id: "draft_1", note: "the parish token book, 1888; JWT unrelated" }];
+    const answers = { "tasks:raLanding": landing, "tasks:listMyTasks": queue, "users:me": { __status: 200, __raw: "" } };
+    const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers });
+    page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    page.localStorage.setItem("powWorkosClaimed:v1", "user_01");
+    page.authkitState.user = { id: "user_01" };
+    page.authkitState.tokens = [jwtWithExpIn(300)];
+    const client = new page.window.PowConvexTaskClient(workosConfig);
+    await client.restoreSessionWithLanding(landingArgs);
+    assert.equal(JSON.stringify(await client.listMyTasks({})), JSON.stringify(queue));
+    assert.equal(page.log.signOuts.length, 0, "the workos session is kept");
+    assert.equal(client.signedIn, true);
+    await assert.rejects(client.me(), (error) => error.transient === true);
+    assert.equal(page.log.signOuts.length, 0);
+    // convex's own error naming an expired sign-in still ends it
+    answers["tasks:listMyTasks"] = { __error: "Unauthenticated call to function" };
+    await assert.rejects(client.listMyTasks({}), (error) => error.authExpired === true);
+    assert.equal(page.log.signOuts.length, 1);
+  }
+
+  // 10j. a first claim that fails in transit keeps the hand-off, so the
+  // retry claims with the ra's initials
+  {
+    const answers = { "users:claimInvite": "offline", "tasks:raLanding": landing };
+    const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers });
+    page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    page.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: PORTAL_PATH, initials: "JB", signedInAt: Date.now() }));
+    page.authkitState.user = { id: "user_01" };
+    page.authkitState.tokens = [jwtWithExpIn(300)];
+    const client = new page.window.PowConvexTaskClient(workosConfig);
+    assert.equal((await client.restoreSessionWithLanding(landingArgs)).user, null);
+    answers["users:claimInvite"] = "user_1";
+    assert.equal((await client.restoreSessionWithLanding(landingArgs)).user._id, "user_1");
+    const claims = page.log.fetches.filter((entry) => entry.path === "users:claimInvite");
+    assert.equal(claims.length, 2);
+    assert.deepEqual(claims[1].args, { initials: "JB" });
   }
 
   // 11. the sign-in button: "Sign in with Google", which records where to
