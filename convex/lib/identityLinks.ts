@@ -1,5 +1,6 @@
 import type { QueryCtx } from "../_generated/server";
-import { isValidPartialDate } from "./limits.ts";
+// deep-time stage 1 (ruling 3): a place link's dates are historical dates
+import { isValidHistoricalDate } from "./partialDates.ts";
 import { partialDateLower, partialDateUpper } from "./historicalClaims.ts";
 import { MINTED_SITE_ID_PATTERN } from "./portalContracts.ts";
 import type { AssertPlaceLinksFn, ChainDate, IdentityDecision, PlaceLinkInput, PlaceLinkType } from "./portalContracts.ts";
@@ -375,7 +376,7 @@ const BASIS_LABELS: Record<string, string> = {
 
 function placeLinkDateBounds(date: ChainDate): { lower?: string; upper?: string } {
   const text = (value: string | undefined) => (value ?? "").trim();
-  const valid = (value: string | undefined) => isValidPartialDate(text(value));
+  const valid = (value: string | undefined) => isValidHistoricalDate(text(value));
   if (date.mode === "known" && valid(date.date)) return { lower: partialDateLower(text(date.date)), upper: partialDateUpper(text(date.date)) };
   if (date.mode === "between" && valid(date.not_earlier_than) && valid(date.not_later_than)) {
     return { lower: partialDateLower(text(date.not_earlier_than)), upper: partialDateUpper(text(date.not_later_than)) };
