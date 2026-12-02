@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-8vR3B7qvuRM3GZoAPuLvZTAvzZc+4uZeYrH3aJY7uGs='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-eO1sJ/H3MGMVniCEyACZwOWuIPvt28j/uqpHNAdvIvw='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Vanuatu · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,8 +11,9 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Vanuatu research map; every string traces to
-    // research/countries/vu/README.md, the manifest, or the live REGION_CONFIG.
+    // public record for the Vanuatu research map; every string traces to the
+    // census source, the data manifest, or the live REGION_CONFIG in
+    // apps/regions/vu/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "VU",
       countryName: "Vanuatu",
@@ -37,7 +38,7 @@
           href: "https://vbos.gov.vu/",
           construct: "Census religious affiliation and denomination",
           years: "1999, 2009, 2020",
-          licence: "No explicit licence on Basic Tables volumes; 2020 Analytical Report authorises research/educational reproduction with acknowledgement of SPC and VBoS; project-approved attributed use, 2026-07-04"
+          licence: "No explicit licence on Basic Tables volumes; 2020 Analytical Report authorises research/educational reproduction with acknowledgement of SPC and VBoS; published as attributed map products"
         },
         {
           name: "McArthur & Yaxley (1968), 1967 first census Table A",
@@ -64,7 +65,7 @@
       accessData: {
         sourceOfRecord: "Vanuatu Bureau of Statistics (VBoS) / Vanuatu National Statistics Office (VNSO), via SPC Digital Library, <a href=\"https://www.spc.int/digitallibrary/get/2dwwa\" target=\"_blank\" rel=\"noopener\">2dwwa</a> and <a href=\"https://www.spc.int/digitallibrary/get/aazaf\" target=\"_blank\" rel=\"noopener\">aazaf</a>.",
         tables: "VNSO 1999 Main Report <code>T2.10</code>, VBoS 2020 Basic Tables Volume 1 <code>T3.5</code>, VNSO 2009 Basic Tables Volume 1 <code>T3.5</code>, 2020 Analytical Report Volume 2 <code>T30</code> and <code>T31</code>, and derived <code>vu-2020-province-incl-urban-derived</code>.",
-        licence: "No explicit licence on Basic Tables volumes; the 2020 Analytical Report authorises research/educational reproduction with acknowledgement of SPC and VBoS. The project reviewed and approved the attributed-use position on 2026-07-04: publication as attributed map products (VBoS & SPC credited on the map and in this manifest) is approved; any redistribution beyond that returns for review.",
+        licence: "No explicit licence on Basic Tables volumes; the 2020 Analytical Report authorises research/educational reproduction with acknowledgement of SPC and VBoS. The derived summaries are published as attributed map products, with VBoS and SPC credited on the map and in the data manifest; reuse beyond attributed research use has not been confirmed by VBoS or SPC.",
         note: "VU census source extracts live in the project's private research tier and are not redistributed; the retrieval recipe remains public.",
         script: ["scripts/extract_vu_census_religion.py", "scripts/build_vu_area_summary.R"],
         manifests: [

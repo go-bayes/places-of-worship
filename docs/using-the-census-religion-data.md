@@ -87,7 +87,7 @@ The fifth hazard is the falling line: a falling no-religion share can reflect in
 
 ## Licences and attribution
 
-Licence positions differ by statistics office and are recorded per manifest in the `licence` blocks, together with the attribution strings the source requires. Derived summaries ship with full attribution under the project's build-then-ask stance; some products are staged while reuse confirmations are pending, and the manifest's `dataset_role` says which. Before republishing any table, copy the attribution from the manifest and keep the manifest citation beside it.
+Licence positions differ by statistics office and are recorded per manifest in the `licence` blocks, together with the attribution strings the source requires. Derived summaries are published with full attribution; where an office states no open licence, the licence position stays under review until its reuse terms are confirmed. Some products are held back from the map until then, and the manifest's `dataset_role` says which. Before republishing any table, copy the attribution from the manifest and keep the manifest citation beside it.
 
 ## Related documents
 
@@ -95,4 +95,3 @@ Licence positions differ by statistics office and are recorded per manifest in t
 - [Religious change in the census-religion corpus](religious-change-highlights.md) — what the shipped products document, with figures.
 - [Measurement diversity principle](development/measurement-diversity-principle.md) — why regimes are displayed rather than harmonised away.
 - [Data storage pipeline](data-storage-pipeline.md) — how products and manifests are governed.
-- [Minority-share metric design](development/minority-share-metric.md) — the two-slot variant in full.

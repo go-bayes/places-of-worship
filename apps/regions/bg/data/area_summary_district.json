@@ -31,7 +31,7 @@
       },
       "citation": "National Statistical Institute of Bulgaria, Census 2001 district table and Structure of the population by religious denomination, https://www.nsi.bg/Census/StrReligion.htm.",
       "access_limits": "Legacy Windows-1251 HTML table; no bulk API.",
-      "redistribution_limits": "NSI Licence v2.0 states that derivative and collective works may not be distributed; publication requires conductor review.",
+      "redistribution_limits": "NSI Licence v2.0 states that derivative and collective works may not be distributed; the application of that clause to these derived summaries is under review.",
       "notes": "NSI's presentation reports Eastern Orthodox as 6,552,751 people or 82.6% of the full population of 7,928,901; the product uses that full-population basis."
     },
     {
@@ -48,7 +48,7 @@
       },
       "citation": "National Statistical Institute of Bulgaria, Census 2011 final results, report R10 and district population report R15.",
       "access_limits": "One cached HTML response per district; requests are serialised and reused from cache.",
-      "redistribution_limits": "NSI Licence v2.0 states that derivative and collective works may not be distributed; publication requires conductor review.",
+      "redistribution_limits": "NSI Licence v2.0 states that derivative and collective works may not be distributed; the application of that clause to these derived summaries is under review.",
       "notes": "R10 publishes 5,758,301 voluntary-question respondents and the religion categories; R15 supplies the full census population of 7,364,570 for disclosure."
     },
     {
@@ -65,7 +65,7 @@
       },
       "citation": "National Statistical Institute of Bulgaria, Infostat definition 2001, Census 2021 religious denomination by district.",
       "access_limits": "Form POST route; one cached response contains the country and all 28 districts.",
-      "redistribution_limits": "NSI Licence v2.0 states that derivative and collective works may not be distributed; publication requires conductor review.",
+      "redistribution_limits": "NSI Licence v2.0 states that derivative and collective works may not be distributed; the application of that clause to these derived summaries is under review.",
       "notes": "The Census 2021 release calculates shares among 5,903,108 people with religion information after excluding 616,681 administrative additions with no religion information from 6,519,789 residents. The municipality route is Infostat definition 2024, but only the 2021 wave is available there."
     },
     {

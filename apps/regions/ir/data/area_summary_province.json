@@ -30,8 +30,8 @@
         "attribution": "Source: Statistical Centre of Iran (SCI)"
       },
       "citation": "Statistical Centre of Iran, 1385 (2006) Census, table 18, Population by Religion and Ostan.",
-      "access_limits": "SCI portal amar.org.ir was unreachable during the probe; served by the Iran Data Portal mirror.",
-      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI). Written SCI confirmation of reuse terms is pending.",
+      "access_limits": "SCI portal amar.org.ir was unreachable at retrieval; served by the Iran Data Portal mirror.",
+      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI); reuse terms have not been confirmed by the SCI.",
       "notes": "Thirty province rows and a national total; category order Total, Muslim, Zoroastrian, Christian, Jew, Other, Not stated."
     },
     {
@@ -47,8 +47,8 @@
         "attribution": "Source: Statistical Centre of Iran (SCI)"
       },
       "citation": "Statistical Centre of Iran, Statistical Yearbook 1390, table 2.18.",
-      "access_limits": "Served by the istmat.org mirror; SCI portal unreachable during the probe.",
-      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI). Written SCI confirmation of reuse terms is pending.",
+      "access_limits": "Served by the istmat.org mirror; SCI portal unreachable at retrieval.",
+      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI); reuse terms have not been confirmed by the SCI.",
       "notes": "Thirty-one province rows and the national row. The archived UN Statistics Division PDF contains a national religion table but no provincial religion-category table; no machine comparison against the 2011 province rows was performed."
     },
     {
@@ -65,7 +65,7 @@
       },
       "citation": "United Nations Statistics Division, Iran 2011 Census Results (SCI source), national Population by Religion 2006-2011.",
       "access_limits": null,
-      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI). Written SCI confirmation of reuse terms is pending.",
+      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI); reuse terms have not been confirmed by the SCI.",
       "notes": "Archived supporting copy with a recorded SHA-256 hash. No machine comparison was performed because the PDF contains no provincial religion-category table; the build reconciles the 2011 province rows to the SCI yearbook national row."
     },
     {
@@ -81,8 +81,8 @@
         "attribution": "Source: Statistical Centre of Iran (SCI)"
       },
       "citation": "Statistical Centre of Iran, Statistical Yearbook 1395 (2016-2017), population chapter, table 3-18, Population by Religion and Ostan.",
-      "access_limits": "The probe's pinned 2016 mirror (Iran Open Data iod451.pdf, SCI Statistical Yearbook 1399) is behind a Cloudflare bot challenge and was unreachable from this sandbox. The reachable substitute is the SCI Statistical Yearbook 1395 population chapter (same 1395 census, same table), mirrored by the Iran Data Portal. Pinned but unreachable: https://www.iranopendata.org/res/get/datasets/Sources/iod451.pdf.",
-      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI). Written SCI confirmation of reuse terms is pending.",
+      "access_limits": "The originally pinned 2016 mirror (Iran Open Data iod451.pdf, SCI Statistical Yearbook 1399) is behind a Cloudflare bot challenge and was unreachable at retrieval. The reachable substitute is the SCI Statistical Yearbook 1395 population chapter (same 1395 census, same table), mirrored by the Iran Data Portal. Pinned but unreachable: https://www.iranopendata.org/res/get/datasets/Sources/iod451.pdf.",
+      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI); reuse terms have not been confirmed by the SCI.",
       "notes": "Thirty-one province rows in the Persian yearbook; Persian province labels transliterated for mapping and recorded in construct notes."
     },
     {
@@ -99,7 +99,7 @@
       },
       "citation": "United Nations data (data.un.org), table 28, Iran 2016 census Population by Religion, national totals (SCI source).",
       "access_limits": null,
-      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI). Written SCI confirmation of reuse terms is pending.",
+      "redistribution_limits": "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI); reuse terms have not been confirmed by the SCI.",
       "notes": "The build machine-compares the seven UN table 28 national category totals with the sums of the 31 SCI yearbook province rows after concordance. The 1395 yearbook national row was not in the mirror's text layer; the UN totals supply the 2016 national reconciliation values."
     },
     {

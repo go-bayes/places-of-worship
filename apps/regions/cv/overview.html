@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-4s2ua4+Sle31qhGd722/TJnNuxxTNxlmnAlVce38Cmg='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-vUWqjNDQzn8wf/mMgaiQDyQ7Y6TRDCCzvgYnIcQLSj0='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Cabo Verde · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -12,10 +12,8 @@
   <div id="overview-root"></div>
   <script>
     // public record for the Cabo Verde research map; every string traces to
-    // research/countries/cv/route-probe.md, the manifest
-    // docs/manifests/cv-census-religion-2010-2021.json, the data product
-    // apps/regions/cv/data/area_summary_concelho.json, or the live
-    // REGION_CONFIG in apps/regions/cv/index.html. authors nothing.
+    // the data product apps/regions/cv/data/area_summary_concelho.json or the
+    // live REGION_CONFIG in apps/regions/cv/index.html. authors nothing.
     window.OVERVIEW_CONFIG = {
       countryCode: "CV",
       countryName: "Cabo Verde",
@@ -41,14 +39,14 @@
           href: "https://ine.cv/",
           construct: "Census religion by concelho, resident population aged 15 and over, 14 categories; integer counts, national total 336,049",
           years: "2010",
-          licence: "INE publishes no explicit open-data reuse licence and asserts no explicit all-rights-reserved copyright. Its Política de Difusão states free and universal access to published statistics at www.ine.cv, and statistical confidentiality protects only individual microdata. Derived concelho summaries ship with attribution to INE under a build-then-ask stance; licence status needs review, and an INE reuse-confirmation ask is recorded for the project lead"
+          licence: "INE publishes no explicit open-data reuse licence and asserts no explicit all-rights-reserved copyright. Its Política de Difusão states free and universal access to published statistics at www.ine.cv, and statistical confidentiality protects only individual microdata. Derived concelho summaries are published with attribution to INE; licence status needs review, as reuse terms have not been confirmed by INE"
         },
         {
           name: "INE Cabo Verde, Censo 2021 (RGPH 2021), Quadros por Concelho workbooks (22 files), Tabela 54: População residente com 15 anos ou mais segundo religião ou espiritualidade pelo meio de residência e o sexo",
           href: "https://ine.cv/",
           construct: "Census religion or spirituality by concelho, resident population aged 15 and over, 15 categories; integer counts, national total 352,494 (national control totals from the Cabo Verde em Números 2021 workbook, Tabela 52)",
           years: "2021",
-          licence: "INE publishes no explicit open-data reuse licence. Derived concelho summaries ship with attribution to INE under a build-then-ask stance; licence status needs review, and an INE reuse-confirmation ask is recorded for the project lead"
+          licence: "INE publishes no explicit open-data reuse licence. Derived concelho summaries are published with attribution to INE; licence status needs review, as reuse terms have not been confirmed by INE"
         },
         {
           name: "geoBoundaries Cabo Verde ADM1 boundaries",
@@ -59,10 +57,10 @@
         }
       ],
       accessData: {
-        note: "INE publishes no explicit reuse licence on its statistical tables; the product therefore ships STAGED with licence status needs_review under a build-then-ask stance, and an INE reuse-confirmation ask is recorded for the project lead. The committed products are the derived 22-concelho area summary (44 rows across 2010 and 2021) and the simplified geoBoundaries CPV ADM1 boundary; the raw census workbooks and the source GeoJSON are not committed.",
+        note: "INE publishes no explicit reuse licence on its statistical tables; the product is therefore published with licence status needs_review, as reuse terms have not been confirmed by INE. The committed products are the derived 22-concelho area summary (44 rows across 2010 and 2021) and the simplified geoBoundaries CPV ADM1 boundary; the raw census workbooks and the source GeoJSON are not committed.",
         sourceOfRecord: "Instituto Nacional de Estatística, <a href=\"https://ine.cv/\" target=\"_blank\" rel=\"noopener\">INE</a>: the Censo 2010 Tabela 12 (Cabo Verde em Números national workbook) and the Censo 2021 Tabela 54 (22 Quadros por Concelho workbooks), religion or spirituality by concelho, resident population aged 15 and over; boundaries from <a href=\"https://www.geoboundaries.org/api/current/gbOpen/CPV/ADM1/\" target=\"_blank\" rel=\"noopener\">geoBoundaries CPV ADM1</a>.",
         tables: "The concelho religion tables are the source of record: 22 concelhos by two waves. The area-summary religious_affiliation_percent field is each concelho's printed 15+ Total minus the Sem religião line and minus the non-response line; no_religion_percent carries the single Sem religião line; each row's quality_flag carries the verbatim per-category composition. Both waves reconcile integer-exact at every margin: the 2010 concelho Totals sum to 336,049 and every Tabela 12 category sums to its national total; the 2021 concelho Totals sum to 352,494 and every Tabela 54 category sums to its Tabela 52 national total. The non-response line rides in the denominator and in neither share, and fine-category change is withheld across the 2010-2021 instrument break.",
-        licence: "INE publishes the 2010 and 2021 census results openly on its portal (www.ine.cv) but states no explicit open-data reuse licence and asserts no explicit all-rights-reserved copyright. Its Política de Difusão (principle 10) states that access to published statistics is generally free and universal; statistical confidentiality (Lei n.º 48/IX/2019, art. 10) protects only individual microdata, which this aggregate product never touches. Under a build-then-ask stance the derived concelho summaries ship with attribution to INE (Fonte: INE, Censo 2010 / Censo 2021) and licence status needs_review; an INE reuse-confirmation ask is recorded for the project lead. The geoBoundaries CPV ADM1 boundary is Open Data Commons Open Database License 1.0 (OpenStreetMap contributors) and ships share-alike under ODbL.",
+        licence: "INE publishes the 2010 and 2021 census results openly on its portal (www.ine.cv) but states no explicit open-data reuse licence and asserts no explicit all-rights-reserved copyright. Its Política de Difusão (principle 10) states that access to published statistics is generally free and universal; statistical confidentiality (Lei n.º 48/IX/2019, art. 10) protects only individual microdata, which this aggregate product never touches. The derived concelho summaries are published with attribution to INE (Fonte: INE, Censo 2010 / Censo 2021) and licence status needs_review; reuse terms have not been confirmed by INE. The geoBoundaries CPV ADM1 boundary is Open Data Commons Open Database License 1.0 (OpenStreetMap contributors) and ships share-alike under ODbL.",
         script: "scripts/build_cv_area_summary.R",
         manifests: [
           { label: "cv-census-religion-2010-2021", href: "docs/manifests/cv-census-religion-2010-2021.json" }

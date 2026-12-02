@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-vPQTm08aRykVFkqC55cP8AGNg22y2T4VhfjpDvLVgCA='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-G+EHeAKW/Yt2jUoc99kto+6hbjvLF5dpU2V7K7KGtd8='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · United States · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -12,9 +12,9 @@
   <div id="overview-root"></div>
   <script>
     // public record for the United States research map; every string traces to
-    // research/countries/us/README.md, the manifests, or the live REGION_CONFIG.
-    // licence position resolved: IPUMS NHGIS confirmed conformance 2026-07-14
-    // and asked for a reuse note beside the citation; the page carries both.
+    // the provenance manifests or the live REGION_CONFIG. IPUMS NHGIS confirmed
+    // on 2026-07-14 that this use conforms with its licence and asked for a
+    // reuse note beside the citation; the page carries both.
     window.OVERVIEW_CONFIG = {
       countryCode: "US",
       countryName: "United States",
@@ -46,7 +46,7 @@
           href: "https://www.nhgis.org/",
           construct: "Members reported by religious bodies",
           years: "1906, 1916, 1926, 1936",
-          licence: "Same NHGIS terms and project licence position (IPUMS NHGIS confirmed conformance, 14 July 2026)"
+          licence: "Same NHGIS terms and publication basis (IPUMS NHGIS confirmed conformance, 14 July 2026)"
         },
         {
           name: "Churches and Church Membership / U.S. Religion Census (RCMS), ARDA",

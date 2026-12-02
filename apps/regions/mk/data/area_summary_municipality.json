@@ -25,13 +25,13 @@
       "retrieval_date": "2026-07-12",
       "local_path": "data/raw/mk_census/mk_2021_census_book_en.pdf",
       "licence": {
-        "name": "State Statistical Office of the Republic of North Macedonia. The SSO asserts copyright ('© Државен завод за статистика' / '© State Statistical Office', stat.gov.mk/KopjrajtStatistika_en.aspx, retrieved 2026-07-12) with no stated open-data licence; each census book carries the instruction 'When using data contained here, please cite the source'. Under the project BUILD-THEN-ASK ruling the derived municipality summaries ship with attribution to the State Statistical Office; an SSO reuse-confirmation email is the clean courtesy unblock, recorded for the PI.",
+        "name": "State Statistical Office of the Republic of North Macedonia. The SSO asserts copyright ('© Државен завод за статистика' / '© State Statistical Office', stat.gov.mk/KopjrajtStatistika_en.aspx, retrieved 2026-07-12) with no stated open-data licence; each census book carries the instruction 'When using data contained here, please cite the source'. The derived municipality summaries are published with attribution to the State Statistical Office; reuse terms have not been confirmed by the SSO.",
         "url": "https://www.stat.gov.mk/KopjrajtStatistika_en.aspx",
         "attribution": "State Statistical Office of the Republic of North Macedonia, Census of Population, Households and Dwellings 2021"
       },
       "citation": "State Statistical Office of the Republic of North Macedonia, Census of Population, Households and Dwellings, 2021 (book, table T-06).",
       "access_limits": null,
-      "redistribution_limits": "SSO asserts copyright with no open-data licence; derived municipality summaries ship with attribution under BUILD-THEN-ASK. The census book PDF is not committed.",
+      "redistribution_limits": "SSO asserts copyright with no open-data licence; derived municipality summaries are published with attribution; reuse terms have not been confirmed by the SSO. The census book PDF is not committed.",
       "notes": "Total resident population universe (1,836,713), including 132,260 persons whose data were taken from administrative sources. Thirteen religion categories; both margins close exactly. English edition parsed; Macedonian category names taken verbatim from the Macedonian edition (POPIS_DZS_web_MK.pdf)."
     },
     {
@@ -106,7 +106,7 @@
       "aggregation_rule": "reported municipality value",
       "uncertainty_display": "quality_flag",
       "default_visibility": true,
-      "notes": "Census affiliation, not practice or membership. Single 2021 wave (2002 is HELD; see the manifest and route probe)."
+      "notes": "Census affiliation, not practice or membership. Single 2021 wave (the 2002 religion table is on the pre-2004 123-municipality frame, for which no licensed boundary exists)."
     },
     {
       "visual_layer_id": "mk-municipality-no-religion",
@@ -154,7 +154,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=57492;Муслимани (ислам)=2184;Католици=455;Христијани=10096;Протестанти=76;Евангелисти=44;Евангелисти-методисти=24;Јеховини сведоци=44;Друго=140;Не е верник (атеист)=1525;Не се изјаснил=303;Непознато=104;Лица за кои податоците се преземени од административни извори=5248"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=57492;Муслимани (ислам)=2184;Католици=455;Христијани=10096;Протестанти=76;Евангелисти=44;Евангелисти-методисти=24;Јеховини сведоци=44;Друго=140;Не е верник (атеист)=1525;Не се изјаснил=303;Непознато=104;Лица за кои податоците се преземени од административни извори=5248"
     },
     {
       "country_code": "MK",
@@ -180,7 +180,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=1;Муслимани (ислам)=12363;Католици=1;Христијани=0;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=310"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=1;Муслимани (ислам)=12363;Католици=1;Христијани=0;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=310"
     },
     {
       "country_code": "MK",
@@ -206,7 +206,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=6272;Муслимани (ислам)=514;Католици=4;Христијани=3575;Протестанти=2;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=9;Друго=0;Не е верник (атеист)=8;Не се изјаснил=1;Непознато=2;Лица за кои податоците се преземени од административни извори=502"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=6272;Муслимани (ислам)=514;Католици=4;Христијани=3575;Протестанти=2;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=9;Друго=0;Не е верник (атеист)=8;Не се изјаснил=1;Непознато=2;Лица за кои податоците се преземени од административни извори=502"
     },
     {
       "country_code": "MK",
@@ -232,7 +232,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=57143;Муслимани (ислам)=8232;Католици=193;Христијани=13496;Протестанти=28;Евангелисти=8;Евангелисти-методисти=1;Јеховини сведоци=36;Друго=66;Не е верник (атеист)=357;Не се изјаснил=72;Непознато=27;Лица за кои податоците се преземени од административни извори=5505"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=57143;Муслимани (ислам)=8232;Католици=193;Христијани=13496;Протестанти=28;Евангелисти=8;Евангелисти-методисти=1;Јеховини сведоци=36;Друго=66;Не е верник (атеист)=357;Не се изјаснил=72;Непознато=27;Лица за кои податоците се преземени од административни извори=5505"
     },
     {
       "country_code": "MK",
@@ -258,7 +258,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=5477;Муслимани (ислам)=52;Католици=152;Христијани=1321;Протестанти=6;Евангелисти=2;Евангелисти-методисти=0;Јеховини сведоци=2;Друго=5;Не е верник (атеист)=16;Не се изјаснил=10;Непознато=1;Лица за кои податоците се преземени од административни извори=295"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=5477;Муслимани (ислам)=52;Католици=152;Христијани=1321;Протестанти=6;Евангелисти=2;Евангелисти-методисти=0;Јеховини сведоци=2;Друго=5;Не е верник (атеист)=16;Не се изјаснил=10;Непознато=1;Лица за кои податоците се преземени од административни извори=295"
     },
     {
       "country_code": "MK",
@@ -284,7 +284,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3;Муслимани (ислам)=21329;Католици=2;Христијани=0;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=1;Не се изјаснил=2;Непознато=1;Лица за кои податоците се преземени од административни извори=1567"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3;Муслимани (ислам)=21329;Католици=2;Христијани=0;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=1;Не се изјаснил=2;Непознато=1;Лица за кои податоците се преземени од административни извори=1567"
     },
     {
       "country_code": "MK",
@@ -310,7 +310,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=6748;Муслимани (ислам)=702;Католици=927;Христијани=1919;Протестанти=17;Евангелисти=16;Евангелисти-методисти=141;Јеховини сведоци=2;Друго=0;Не е верник (атеист)=11;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=1025"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=6748;Муслимани (ислам)=702;Католици=927;Христијани=1919;Протестанти=17;Евангелисти=16;Евангелисти-методисти=141;Јеховини сведоци=2;Друго=0;Не е верник (атеист)=11;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=1025"
     },
     {
       "country_code": "MK",
@@ -336,7 +336,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=5571;Муслимани (ислам)=7386;Католици=28;Христијани=173;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=3;Друго=3;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=477"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=5571;Муслимани (ислам)=7386;Католици=28;Христијани=173;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=3;Друго=3;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=477"
     },
     {
       "country_code": "MK",
@@ -362,7 +362,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=13564;Муслимани (ислам)=17438;Католици=89;Христијани=3936;Протестанти=4;Евангелисти=14;Евангелисти-методисти=11;Јеховини сведоци=12;Друго=33;Не е верник (атеист)=157;Не се изјаснил=31;Непознато=26;Лица за кои податоците се преземени од административни извори=2653"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=13564;Муслимани (ислам)=17438;Католици=89;Христијани=3936;Протестанти=4;Евангелисти=14;Евангелисти-методисти=11;Јеховини сведоци=12;Друго=33;Не е верник (атеист)=157;Не се изјаснил=31;Непознато=26;Лица за кои податоците се преземени од административни извори=2653"
     },
     {
       "country_code": "MK",
@@ -388,7 +388,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=29412;Муслимани (ислам)=2507;Католици=324;Христијани=3941;Протестанти=35;Евангелисти=34;Евангелисти-методисти=17;Јеховини сведоци=25;Друго=95;Не е верник (атеист)=1957;Не се изјаснил=406;Непознато=127;Лица за кои податоците се преземени од административни извори=5013"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=29412;Муслимани (ислам)=2507;Католици=324;Христијани=3941;Протестанти=35;Евангелисти=34;Евангелисти-методисти=17;Јеховини сведоци=25;Друго=95;Не е верник (атеист)=1957;Не се изјаснил=406;Непознато=127;Лица за кои податоците се преземени од административни извори=5013"
     },
     {
       "country_code": "MK",
@@ -414,7 +414,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=18;Муслимани (ислам)=3346;Католици=1;Христијани=0;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=354"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=18;Муслимани (ислам)=3346;Католици=1;Христијани=0;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=354"
     },
     {
       "country_code": "MK",
@@ -440,7 +440,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3050;Муслимани (ислам)=50755;Католици=151;Христијани=2121;Протестанти=61;Евангелисти=5;Евангелисти-методисти=0;Јеховини сведоци=69;Друго=19;Не е верник (атеист)=73;Не се изјаснил=40;Непознато=16;Лица за кои податоците се преземени од административни извори=6226"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3050;Муслимани (ислам)=50755;Католици=151;Христијани=2121;Протестанти=61;Евангелисти=5;Евангелисти-методисти=0;Јеховини сведоци=69;Друго=19;Не е верник (атеист)=73;Не се изјаснил=40;Непознато=16;Лица за кои податоците се преземени од административни извори=6226"
     },
     {
       "country_code": "MK",
@@ -466,7 +466,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=909;Муслимани (ислам)=4710;Католици=10;Христијани=1994;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=3;Не е верник (атеист)=3;Не се изјаснил=3;Непознато=8;Лица за кои податоците се преземени од административни извори=302"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=909;Муслимани (ислам)=4710;Католици=10;Христијани=1994;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=3;Не е верник (атеист)=3;Не се изјаснил=3;Непознато=8;Лица за кои податоците се преземени од административни извори=302"
     },
     {
       "country_code": "MK",
@@ -492,7 +492,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=4343;Муслимани (ислам)=5;Католици=2;Христијани=887;Протестанти=1;Евангелисти=2;Евангелисти-методисти=0;Јеховини сведоци=4;Друго=1;Не е верник (атеист)=3;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=223"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=4343;Муслимани (ислам)=5;Католици=2;Христијани=887;Протестанти=1;Евангелисти=2;Евангелисти-методисти=0;Јеховини сведоци=4;Друго=1;Не е верник (атеист)=3;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=223"
     },
     {
       "country_code": "MK",
@@ -518,7 +518,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=5354;Муслимани (ислам)=1363;Католици=15;Христијани=1675;Протестанти=2;Евангелисти=5;Евангелисти-методисти=2;Јеховини сведоци=1;Друго=4;Не е верник (атеист)=11;Не се изјаснил=3;Непознато=1;Лица за кои податоците се преземени од административни извори=764"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=5354;Муслимани (ислам)=1363;Католици=15;Христијани=1675;Протестанти=2;Евангелисти=5;Евангелисти-методисти=2;Јеховини сведоци=1;Друго=4;Не е верник (атеист)=11;Не се изјаснил=3;Непознато=1;Лица за кои податоците се преземени од административни извори=764"
     },
     {
       "country_code": "MK",
@@ -544,7 +544,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=220;Муслимани (ислам)=13611;Католици=2;Христијани=61;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=1;Друго=3;Не е верник (атеист)=1;Не се изјаснил=4;Непознато=9;Лица за кои податоците се преземени од административни извори=1499"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=220;Муслимани (ислам)=13611;Католици=2;Христијани=61;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=1;Друго=3;Не е верник (атеист)=1;Не се изјаснил=4;Непознато=9;Лица за кои податоците се преземени од административни извори=1499"
     },
     {
       "country_code": "MK",
@@ -570,7 +570,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=2893;Муслимани (ислам)=76;Католици=5;Христијани=428;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=316"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=2893;Муслимани (ислам)=76;Католици=5;Христијани=428;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=316"
     },
     {
       "country_code": "MK",
@@ -596,7 +596,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=5709;Муслимани (ислам)=694;Католици=4;Христијани=6253;Протестанти=0;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=2;Не е верник (атеист)=11;Не се изјаснил=3;Непознато=3;Лица за кои податоците се преземени од административни извори=905"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=5709;Муслимани (ислам)=694;Католици=4;Христијани=6253;Протестанти=0;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=2;Не е верник (атеист)=11;Не се изјаснил=3;Непознато=3;Лица за кои податоците се преземени од административни извори=905"
     },
     {
       "country_code": "MK",
@@ -622,7 +622,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3873;Муслимани (ислам)=244;Католици=19;Христијани=2850;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=4;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=269"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3873;Муслимани (ислам)=244;Католици=19;Христијани=2850;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=4;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=269"
     },
     {
       "country_code": "MK",
@@ -648,7 +648,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3032;Муслимани (ислам)=419;Католици=23;Христијани=161;Протестанти=2;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=8;Не е верник (атеист)=2;Не се изјаснил=3;Непознато=12;Лица за кои податоците се преземени од административни извори=115"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3032;Муслимани (ислам)=419;Католици=23;Христијани=161;Протестанти=2;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=8;Не е верник (атеист)=2;Не се изјаснил=3;Непознато=12;Лица за кои податоците се преземени од административни извори=115"
     },
     {
       "country_code": "MK",
@@ -674,7 +674,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=535;Муслимани (ислам)=309;Католици=8;Христијани=2101;Протестанти=1;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=8;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=120"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=535;Муслимани (ислам)=309;Католици=8;Христијани=2101;Протестанти=1;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=8;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=120"
     },
     {
       "country_code": "MK",
@@ -700,7 +700,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3585;Муслимани (ислам)=8873;Католици=32;Христијани=258;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=4;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=372"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3585;Муслимани (ислам)=8873;Католици=32;Христијани=258;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=4;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=372"
     },
     {
       "country_code": "MK",
@@ -726,7 +726,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=38116;Муслимани (ислам)=17476;Католици=148;Христијани=8351;Протестанти=34;Евангелисти=30;Евангелисти-методисти=17;Јеховини сведоци=86;Друго=36;Не е верник (атеист)=253;Не се изјаснил=49;Непознато=28;Лица за кои податоците се преземени од административни извори=5002"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=38116;Муслимани (ислам)=17476;Католици=148;Христијани=8351;Протестанти=34;Евангелисти=30;Евангелисти-методисти=17;Јеховини сведоци=86;Друго=36;Не е верник (атеист)=253;Не се изјаснил=49;Непознато=28;Лица за кои податоците се преземени од административни извори=5002"
     },
     {
       "country_code": "MK",
@@ -752,7 +752,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=14542;Муслимани (ислам)=104;Католици=109;Христијани=5623;Протестанти=12;Евангелисти=3;Евангелисти-методисти=3;Јеховини сведоци=19;Друго=25;Не е верник (атеист)=72;Не се изјаснил=17;Непознато=6;Лица за кои податоците се преземени од административни извори=1047"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=14542;Муслимани (ислам)=104;Католици=109;Христијани=5623;Протестанти=12;Евангелисти=3;Евангелисти-методисти=3;Јеховини сведоци=19;Друго=25;Не е верник (атеист)=72;Не се изјаснил=17;Непознато=6;Лица за кои податоците се преземени од административни извори=1047"
     },
     {
       "country_code": "MK",
@@ -778,7 +778,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=32319;Муслимани (ислам)=3680;Католици=189;Христијани=4755;Протестанти=20;Евангелисти=27;Евангелисти-методисти=5;Јеховини сведоци=27;Друго=69;Не е верник (атеист)=321;Не се изјаснил=97;Непознато=24;Лица за кои податоците се преземени од административни извори=3311"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=32319;Муслимани (ислам)=3680;Католици=189;Христијани=4755;Протестанти=20;Евангелисти=27;Евангелисти-методисти=5;Јеховини сведоци=27;Друго=69;Не е верник (атеист)=321;Не се изјаснил=97;Непознато=24;Лица за кои податоците се преземени од административни извори=3311"
     },
     {
       "country_code": "MK",
@@ -804,7 +804,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=8823;Муслимани (ислам)=43459;Католици=187;Христијани=3838;Протестанти=6;Евангелисти=0;Евангелисти-методисти=1;Јеховини сведоци=0;Друго=28;Не е верник (атеист)=6;Не се изјаснил=5;Непознато=8;Лица за кои податоците се преземени од административни извори=3409"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=8823;Муслимани (ислам)=43459;Католици=187;Христијани=3838;Протестанти=6;Евангелисти=0;Евангелисти-методисти=1;Јеховини сведоци=0;Друго=28;Не е верник (атеист)=6;Не се изјаснил=5;Непознато=8;Лица за кои податоците се преземени од административни извори=3409"
     },
     {
       "country_code": "MK",
@@ -830,7 +830,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=965;Муслимани (ислам)=740;Католици=7;Христијани=1386;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=2;Непознато=0;Лица за кои податоците се преземени од административни извори=133"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=965;Муслимани (ислам)=740;Католици=7;Христијани=1386;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=2;Непознато=0;Лица за кои податоците се преземени од административни извори=133"
     },
     {
       "country_code": "MK",
@@ -856,7 +856,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=14538;Муслимани (ислам)=855;Католици=27;Христијани=912;Протестанти=7;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=3;Друго=5;Не е верник (атеист)=18;Не се изјаснил=11;Непознато=8;Лица за кои податоците се преземени од административни извори=1050"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=14538;Муслимани (ислам)=855;Католици=27;Христијани=912;Протестанти=7;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=3;Друго=5;Не е верник (атеист)=18;Не се изјаснил=11;Непознато=8;Лица за кои податоците се преземени од административни извори=1050"
     },
     {
       "country_code": "MK",
@@ -882,7 +882,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3795;Муслимани (ислам)=3522;Католици=21;Христијани=1026;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=11;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=518"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3795;Муслимани (ислам)=3522;Католици=21;Христијани=1026;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=11;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=518"
     },
     {
       "country_code": "MK",
@@ -908,7 +908,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=113;Муслимани (ислам)=865;Католици=0;Христијани=2069;Протестанти=3;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=368"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=113;Муслимани (ислам)=865;Католици=0;Христијани=2069;Протестанти=3;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=368"
     },
     {
       "country_code": "MK",
@@ -934,7 +934,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=44939;Муслимани (ислам)=3629;Католици=410;Христијани=6772;Протестанти=92;Евангелисти=44;Евангелисти-методисти=23;Јеховини сведоци=50;Друго=124;Не е верник (атеист)=1794;Не се изјаснил=393;Непознато=142;Лица за кои податоците се преземени од административни извори=5348"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=44939;Муслимани (ислам)=3629;Католици=410;Христијани=6772;Протестанти=92;Евангелисти=44;Евангелисти-методисти=23;Јеховини сведоци=50;Друго=124;Не е верник (атеист)=1794;Не се изјаснил=393;Непознато=142;Лица за кои податоците се преземени од административни извори=5348"
     },
     {
       "country_code": "MK",
@@ -960,7 +960,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=22060;Муслимани (ислам)=1157;Католици=25;Христијани=9859;Протестанти=24;Евангелисти=13;Евангелисти-методисти=1;Јеховини сведоци=12;Друго=31;Не е верник (атеист)=86;Не се изјаснил=9;Непознато=28;Лица за кои податоците се преземени од административни извори=2428"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=22060;Муслимани (ислам)=1157;Католици=25;Христијани=9859;Протестанти=24;Евангелисти=13;Евангелисти-методисти=1;Јеховини сведоци=12;Друго=31;Не е верник (атеист)=86;Не се изјаснил=9;Непознато=28;Лица за кои податоците се преземени од административни извори=2428"
     },
     {
       "country_code": "MK",
@@ -986,7 +986,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=12503;Муслимани (ислам)=21056;Католици=59;Христијани=3606;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=3;Друго=4;Не е верник (атеист)=22;Не се изјаснил=6;Непознато=4;Лица за кои податоците се преземени од административни извори=2405"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=12503;Муслимани (ислам)=21056;Католици=59;Христијани=3606;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=3;Друго=4;Не е верник (атеист)=22;Не се изјаснил=6;Непознато=4;Лица за кои податоците се преземени од административни извори=2405"
     },
     {
       "country_code": "MK",
@@ -1012,7 +1012,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=44426;Муслимани (ислам)=2267;Католици=233;Христијани=8511;Протестанти=43;Евангелисти=26;Евангелисти-методисти=15;Јеховини сведоци=29;Друго=53;Не е верник (атеист)=718;Не се изјаснил=153;Непознато=52;Лица за кои податоците се преземени од административни извори=5439"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=44426;Муслимани (ислам)=2267;Католици=233;Христијани=8511;Протестанти=43;Евангелисти=26;Евангелисти-методисти=15;Јеховини сведоци=29;Друго=53;Не е верник (атеист)=718;Не се изјаснил=153;Непознато=52;Лица за кои податоците се преземени од административни извори=5439"
     },
     {
       "country_code": "MK",
@@ -1038,7 +1038,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=16982;Муслимани (ислам)=2069;Католици=12;Христијани=9976;Протестанти=19;Евангелисти=31;Евангелисти-методисти=7;Јеховини сведоци=35;Друго=20;Не е верник (атеист)=45;Не се изјаснил=4;Непознато=3;Лица за кои податоците се преземени од административни извори=2399"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=16982;Муслимани (ислам)=2069;Католици=12;Христијани=9976;Протестанти=19;Евангелисти=31;Евангелисти-методисти=7;Јеховини сведоци=35;Друго=20;Не е верник (атеист)=45;Не се изјаснил=4;Непознато=3;Лица за кои податоците се преземени од административни извори=2399"
     },
     {
       "country_code": "MK",
@@ -1064,7 +1064,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=1947;Муслимани (ислам)=607;Католици=3;Христијани=2;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=166"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=1947;Муслимани (ислам)=607;Католици=3;Христијани=2;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=166"
     },
     {
       "country_code": "MK",
@@ -1090,7 +1090,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=6059;Муслимани (ислам)=108;Католици=4;Христијани=904;Протестанти=0;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=13;Друго=1;Не е верник (атеист)=12;Не се изјаснил=4;Непознато=2;Лица за кои податоците се преземени од административни извори=437"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=6059;Муслимани (ислам)=108;Католици=4;Христијани=904;Протестанти=0;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=13;Друго=1;Не е верник (атеист)=12;Не се изјаснил=4;Непознато=2;Лица за кои податоците се преземени од административни извори=437"
     },
     {
       "country_code": "MK",
@@ -1116,7 +1116,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=13431;Муслимани (ислам)=418;Католици=12;Христијани=3341;Протестанти=6;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=52;Друго=1;Не е верник (атеист)=20;Не се изјаснил=12;Непознато=2;Лица за кои податоците се преземени од административни извори=764"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=13431;Муслимани (ислам)=418;Католици=12;Христијани=3341;Протестанти=6;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=52;Друго=1;Не е верник (атеист)=20;Не се изјаснил=12;Непознато=2;Лица за кои податоците се преземени од административни извори=764"
     },
     {
       "country_code": "MK",
@@ -1142,7 +1142,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=5022;Муслимани (ислам)=8;Католици=23;Христијани=0;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=111"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=5022;Муслимани (ислам)=8;Католици=23;Христијани=0;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=111"
     },
     {
       "country_code": "MK",
@@ -1168,7 +1168,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3351;Муслимани (ислам)=2859;Католици=11;Христијани=1843;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=2;Не е верник (атеист)=16;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=302"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3351;Муслимани (ислам)=2859;Католици=11;Христијани=1843;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=2;Не е верник (атеист)=16;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=302"
     },
     {
       "country_code": "MK",
@@ -1194,7 +1194,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=47908;Муслимани (ислам)=28528;Католици=157;Христијани=13164;Протестанти=374;Евангелисти=19;Евангелисти-методисти=0;Јеховини сведоци=23;Друго=21;Не е верник (атеист)=212;Не се изјаснил=36;Непознато=46;Лица за кои податоците се преземени од административни извори=7616"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=47908;Муслимани (ислам)=28528;Католици=157;Христијани=13164;Протестанти=374;Евангелисти=19;Евангелисти-методисти=0;Јеховини сведоци=23;Друго=21;Не е верник (атеист)=212;Не се изјаснил=36;Непознато=46;Лица за кои податоците се преземени од административни извори=7616"
     },
     {
       "country_code": "MK",
@@ -1220,7 +1220,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=32;Муслимани (ислам)=21570;Католици=1;Христијани=4;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=701"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=32;Муслимани (ислам)=21570;Католици=1;Христијани=4;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=701"
     },
     {
       "country_code": "MK",
@@ -1246,7 +1246,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=1176;Муслимани (ислам)=236;Католици=1;Христијани=779;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=70"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=1176;Муслимани (ислам)=236;Католици=1;Христијани=779;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=70"
     },
     {
       "country_code": "MK",
@@ -1272,7 +1272,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=1742;Муслимани (ислам)=18;Католици=5;Христијани=4238;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=4;Друго=1;Не е верник (атеист)=7;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=423"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=1742;Муслимани (ислам)=18;Католици=5;Христијани=4238;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=4;Друго=1;Не е верник (атеист)=7;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=423"
     },
     {
       "country_code": "MK",
@@ -1298,7 +1298,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=2880;Муслимани (ислам)=259;Католици=47;Христијани=2497;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=204"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=2880;Муслимани (ислам)=259;Католици=47;Христијани=2497;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=204"
     },
     {
       "country_code": "MK",
@@ -1324,7 +1324,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=700;Муслимани (ислам)=3669;Католици=1;Христијани=253;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=9;Не се изјаснил=2;Непознато=2;Лица за кои податоците се преземени од административни извори=405"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=700;Муслимани (ислам)=3669;Католици=1;Христијани=253;Протестанти=1;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=9;Не се изјаснил=2;Непознато=2;Лица за кои податоците се преземени од административни извори=405"
     },
     {
       "country_code": "MK",
@@ -1350,7 +1350,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3823;Муслимани (ислам)=336;Католици=50;Христијани=810;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=2;Друго=4;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=256"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3823;Муслимани (ислам)=336;Католици=50;Христијани=810;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=2;Друго=4;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=256"
     },
     {
       "country_code": "MK",
@@ -1376,7 +1376,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=7139;Муслимани (ислам)=1105;Католици=26;Христијани=8784;Протестанти=4;Евангелисти=16;Евангелисти-методисти=0;Јеховини сведоци=19;Друго=31;Не е верник (атеист)=52;Не се изјаснил=8;Непознато=12;Лица за кои податоците се преземени од административни извори=998"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=7139;Муслимани (ислам)=1105;Католици=26;Христијани=8784;Протестанти=4;Евангелисти=16;Евангелисти-методисти=0;Јеховини сведоци=19;Друго=31;Не е верник (атеист)=52;Не се изјаснил=8;Непознато=12;Лица за кои податоците се преземени од административни извори=998"
     },
     {
       "country_code": "MK",
@@ -1402,7 +1402,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=1748;Муслимани (ислам)=35;Католици=21;Христијани=679;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=5;Не се изјаснил=2;Непознато=4;Лица за кои податоците се преземени од административни извори=154"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=1748;Муслимани (ислам)=35;Католици=21;Христијани=679;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=5;Не се изјаснил=2;Непознато=4;Лица за кои податоците се преземени од административни извори=154"
     },
     {
       "country_code": "MK",
@@ -1428,7 +1428,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=5421;Муслимани (ислам)=3;Католици=6;Христијани=785;Протестанти=19;Евангелисти=3;Евангелисти-методисти=125;Јеховини сведоци=6;Друго=33;Не е верник (атеист)=4;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=567"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=5421;Муслимани (ислам)=3;Католици=6;Христијани=785;Протестанти=19;Евангелисти=3;Евангелисти-методисти=125;Јеховини сведоци=6;Друго=33;Не е верник (атеист)=4;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=567"
     },
     {
       "country_code": "MK",
@@ -1454,7 +1454,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=34868;Муслимани (ислам)=5908;Католици=113;Христијани=5990;Протестанти=14;Евангелисти=4;Евангелисти-методисти=7;Јеховини сведоци=30;Друго=25;Не е верник (атеист)=133;Не се изјаснил=29;Непознато=18;Лица за кои податоците се преземени од административни извори=4289"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=34868;Муслимани (ислам)=5908;Католици=113;Христијани=5990;Протестанти=14;Евангелисти=4;Евангелисти-методисти=7;Јеховини сведоци=30;Друго=25;Не е верник (атеист)=133;Не се изјаснил=29;Непознато=18;Лица за кои податоците се преземени од административни извори=4289"
     },
     {
       "country_code": "MK",
@@ -1480,7 +1480,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=2818;Муслимани (ислам)=597;Католици=1;Христијани=393;Протестанти=2;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=2;Друго=0;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=169"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=2818;Муслимани (ислам)=597;Католици=1;Христијани=393;Протестанти=2;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=2;Друго=0;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=169"
     },
     {
       "country_code": "MK",
@@ -1506,7 +1506,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3487;Муслимани (ислам)=3588;Католици=5;Христијани=1458;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=5;Друго=0;Не е верник (атеист)=4;Не се изјаснил=1;Непознато=2;Лица за кои податоците се преземени од административни извори=600"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3487;Муслимани (ислам)=3588;Католици=5;Христијани=1458;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=5;Друго=0;Не е верник (атеист)=4;Не се изјаснил=1;Непознато=2;Лица за кои податоците се преземени од административни извори=600"
     },
     {
       "country_code": "MK",
@@ -1532,7 +1532,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=9;Муслимани (ислам)=4115;Католици=0;Христијани=0;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=97"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=9;Муслимани (ислам)=4115;Католици=0;Христијани=0;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=97"
     },
     {
       "country_code": "MK",
@@ -1558,7 +1558,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=50869;Муслимани (ислам)=5063;Католици=150;Христијани=7550;Протестанти=45;Евангелисти=116;Евангелисти-методисти=15;Јеховини сведоци=29;Друго=31;Не е верник (атеист)=137;Не се изјаснил=32;Непознато=29;Лица за кои податоците се преземени од административни извори=4959"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=50869;Муслимани (ислам)=5063;Католици=150;Христијани=7550;Протестанти=45;Евангелисти=116;Евангелисти-методисти=15;Јеховини сведоци=29;Друго=31;Не е верник (атеист)=137;Не се изјаснил=32;Непознато=29;Лица за кои податоците се преземени од административни извори=4959"
     },
     {
       "country_code": "MK",
@@ -1584,7 +1584,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=9338;Муслимани (ислам)=57;Католици=9;Христијани=3422;Протестанти=9;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=8;Друго=5;Не е верник (атеист)=19;Не се изјаснил=5;Непознато=1;Лица за кои податоците се преземени од административни извори=543"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=9338;Муслимани (ислам)=57;Католици=9;Христијани=3422;Протестанти=9;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=8;Друго=5;Не е верник (атеист)=19;Не се изјаснил=5;Непознато=1;Лица за кои податоците се преземени од административни извори=543"
     },
     {
       "country_code": "MK",
@@ -1610,7 +1610,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=11008;Муслимани (ислам)=4470;Католици=24;Христијани=6137;Протестанти=2;Евангелисти=2;Евангелисти-методисти=18;Јеховини сведоци=0;Друго=13;Не е верник (атеист)=6;Не се изјаснил=2;Непознато=9;Лица за кои податоците се преземени од административни извори=2431"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=11008;Муслимани (ислам)=4470;Католици=24;Христијани=6137;Протестанти=2;Евангелисти=2;Евангелисти-методисти=18;Јеховини сведоци=0;Друго=13;Не е верник (атеист)=6;Не се изјаснил=2;Непознато=9;Лица за кои податоците се преземени од административни извори=2431"
     },
     {
       "country_code": "MK",
@@ -1636,7 +1636,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=979;Муслимани (ислам)=52;Католици=1;Христијани=2181;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=4;Друго=0;Не е верник (атеист)=0;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=247"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=979;Муслимани (ислам)=52;Католици=1;Христијани=2181;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=4;Друго=0;Не е верник (атеист)=0;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=247"
     },
     {
       "country_code": "MK",
@@ -1662,7 +1662,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=5085;Муслимани (ислам)=3423;Католици=14;Христијани=5102;Протестанти=2;Евангелисти=1;Евангелисти-методисти=1;Јеховини сведоци=0;Друго=4;Не е верник (атеист)=19;Не се изјаснил=1;Непознато=10;Лица за кои податоците се преземени од административни извори=711"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=5085;Муслимани (ислам)=3423;Католици=14;Христијани=5102;Протестанти=2;Евангелисти=1;Евангелисти-методисти=1;Јеховини сведоци=0;Друго=4;Не е верник (атеист)=19;Не се изјаснил=1;Непознато=10;Лица за кои податоците се преземени од административни извори=711"
     },
     {
       "country_code": "MK",
@@ -1688,7 +1688,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=826;Муслимани (ислам)=36;Католици=5;Христијани=2815;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=2;Не се изјаснил=3;Непознато=0;Лица за кои податоците се преземени од административни извори=109"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=826;Муслимани (ислам)=36;Католици=5;Христијани=2815;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=2;Не се изјаснил=3;Непознато=0;Лица за кои податоците се преземени од административни извори=109"
     },
     {
       "country_code": "MK",
@@ -1714,7 +1714,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=853;Муслимани (ислам)=35959;Католици=11;Христијани=117;Протестанти=5;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=3;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=1450"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=853;Муслимани (ислам)=35959;Католици=11;Христијани=117;Протестанти=5;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=3;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=1450"
     },
     {
       "country_code": "MK",
@@ -1740,7 +1740,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=26166;Муслимани (ислам)=3798;Католици=71;Христијани=10181;Протестанти=17;Евангелисти=40;Евангелисти-методисти=0;Јеховини сведоци=33;Друго=48;Не е верник (атеист)=96;Не се изјаснил=18;Непознато=13;Лица за кои податоците се преземени од административни извори=4385"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=26166;Муслимани (ислам)=3798;Католици=71;Христијани=10181;Протестанти=17;Евангелисти=40;Евангелисти-методисти=0;Јеховини сведоци=33;Друго=48;Не е верник (атеист)=96;Не се изјаснил=18;Непознато=13;Лица за кои податоците се преземени од административни извори=4385"
     },
     {
       "country_code": "MK",
@@ -1766,7 +1766,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=701;Муслимани (ислам)=19350;Католици=34;Христијани=533;Протестанти=3;Евангелисти=98;Евангелисти-методисти=0;Јеховини сведоци=342;Друго=69;Не е верник (атеист)=42;Не се изјаснил=51;Непознато=18;Лица за кои податоците се преземени од административни извори=4485"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=701;Муслимани (ислам)=19350;Католици=34;Христијани=533;Протестанти=3;Евангелисти=98;Евангелисти-методисти=0;Јеховини сведоци=342;Друго=69;Не е верник (атеист)=42;Не се изјаснил=51;Непознато=18;Лица за кои податоците се преземени од административни извори=4485"
     },
     {
       "country_code": "MK",
@@ -1792,7 +1792,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=3759;Муслимани (ислам)=2159;Католици=7;Христијани=316;Протестанти=5;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=1;Друго=9;Не е верник (атеист)=38;Не се изјаснил=3;Непознато=6;Лица за кои податоците се преземени од административни извори=410"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=3759;Муслимани (ислам)=2159;Католици=7;Христијани=316;Протестанти=5;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=1;Друго=9;Не е верник (атеист)=38;Не се изјаснил=3;Непознато=6;Лица за кои податоците се преземени од административни извори=410"
     },
     {
       "country_code": "MK",
@@ -1818,7 +1818,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=2897;Муслимани (ислам)=14;Католици=6;Христијани=199;Протестанти=0;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=5;Друго=0;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=378"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=2897;Муслимани (ислам)=14;Католици=6;Христијани=199;Протестанти=0;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=5;Друго=0;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=378"
     },
     {
       "country_code": "MK",
@@ -1844,7 +1844,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=11556;Муслимани (ислам)=32231;Католици=42;Христијани=3527;Протестанти=15;Евангелисти=6;Евангелисти-методисти=0;Јеховини сведоци=8;Друго=14;Не е верник (атеист)=28;Не се изјаснил=12;Непознато=11;Лица за кои податоците се преземени од административни извори=3530"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=11556;Муслимани (ислам)=32231;Католици=42;Христијани=3527;Протестанти=15;Евангелисти=6;Евангелисти-методисти=0;Јеховини сведоци=8;Друго=14;Не е верник (атеист)=28;Не се изјаснил=12;Непознато=11;Лица за кои податоците се преземени од административни извори=3530"
     },
     {
       "country_code": "MK",
@@ -1870,7 +1870,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=34356;Муслимани (ислам)=4331;Католици=1222;Христијани=2722;Протестанти=185;Евангелисти=24;Евангелисти-методисти=454;Јеховини сведоци=37;Друго=31;Не е верник (атеист)=104;Не се изјаснил=39;Непознато=10;Лица за кои податоците се преземени од административни извори=6480"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=34356;Муслимани (ислам)=4331;Католици=1222;Христијани=2722;Протестанти=185;Евангелисти=24;Евангелисти-методисти=454;Јеховини сведоци=37;Друго=31;Не е верник (атеист)=104;Не се изјаснил=39;Непознато=10;Лица за кои податоците се преземени од административни извори=6480"
     },
     {
       "country_code": "MK",
@@ -1896,7 +1896,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=388;Муслимани (ислам)=19968;Католици=12;Христијани=58;Протестанти=5;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=2;Не е верник (атеист)=0;Не се изјаснил=1;Непознато=1;Лица за кои податоците се преземени од административни извори=1534"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=388;Муслимани (ислам)=19968;Католици=12;Христијани=58;Протестанти=5;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=2;Не е верник (атеист)=0;Не се изјаснил=1;Непознато=1;Лица за кои податоците се преземени од административни извори=1534"
     },
     {
       "country_code": "MK",
@@ -1922,7 +1922,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=6857;Муслимани (ислам)=92;Католици=15;Христијани=7484;Протестанти=5;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=2;Друго=6;Не е верник (атеист)=35;Не се изјаснил=0;Непознато=6;Лица за кои податоците се преземени од административни извори=817"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=6857;Муслимани (ислам)=92;Католици=15;Христијани=7484;Протестанти=5;Евангелисти=1;Евангелисти-методисти=0;Јеховини сведоци=2;Друго=6;Не е верник (атеист)=35;Не се изјаснил=0;Непознато=6;Лица за кои податоците се преземени од административни извори=817"
     },
     {
       "country_code": "MK",
@@ -1948,7 +1948,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=1723;Муслимани (ислам)=15144;Католици=13;Христијани=373;Протестанти=40;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=398"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=1723;Муслимани (ислам)=15144;Католици=13;Христијани=373;Протестанти=40;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=1;Не е верник (атеист)=1;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=398"
     },
     {
       "country_code": "MK",
@@ -1974,7 +1974,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=13187;Муслимани (ислам)=64468;Католици=191;Христијани=2370;Протестанти=38;Евангелисти=8;Евангелисти-методисти=0;Јеховини сведоци=10;Друго=13;Не е верник (атеист)=75;Не се изјаснил=28;Непознато=14;Лица за кои податоците се преземени од административни извори=4368"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=13187;Муслимани (ислам)=64468;Католици=191;Христијани=2370;Протестанти=38;Евангелисти=8;Евангелисти-методисти=0;Јеховини сведоци=10;Друго=13;Не е верник (атеист)=75;Не се изјаснил=28;Непознато=14;Лица за кои податоците се преземени од административни извори=4368"
     },
     {
       "country_code": "MK",
@@ -2000,7 +2000,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=8599;Муслимани (ислам)=1435;Католици=19;Христијани=67;Протестанти=2;Евангелисти=9;Евангелисти-методисти=0;Јеховини сведоци=1;Друго=2;Не е верник (атеист)=8;Не се изјаснил=1;Непознато=1;Лица за кои податоците се преземени од административни извори=364"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=8599;Муслимани (ислам)=1435;Католици=19;Христијани=67;Протестанти=2;Евангелисти=9;Евангелисти-методисти=0;Јеховини сведоци=1;Друго=2;Не е верник (атеист)=8;Не се изјаснил=1;Непознато=1;Лица за кои податоците се преземени од административни извори=364"
     },
     {
       "country_code": "MK",
@@ -2026,7 +2026,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=5059;Муслимани (ислам)=2557;Католици=468;Христијани=1126;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=4;Не е верник (атеист)=0;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=1337"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=5059;Муслимани (ислам)=2557;Католици=468;Христијани=1126;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=4;Не е верник (атеист)=0;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=1337"
     },
     {
       "country_code": "MK",
@@ -2052,7 +2052,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=24107;Муслимани (ислам)=6286;Католици=50;Христијани=13008;Протестанти=8;Евангелисти=19;Евангелисти-методисти=1;Јеховини сведоци=22;Друго=45;Не е верник (атеист)=143;Не се изјаснил=28;Непознато=28;Лица за кои податоците се преземени од административни извори=4718"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=24107;Муслимани (ислам)=6286;Католици=50;Христијани=13008;Протестанти=8;Евангелисти=19;Евангелисти-методисти=1;Јеховини сведоци=22;Друго=45;Не е верник (атеист)=143;Не се изјаснил=28;Непознато=28;Лица за кои податоците се преземени од административни извори=4718"
     },
     {
       "country_code": "MK",
@@ -2078,7 +2078,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=2161;Муслимани (ислам)=10;Католици=2;Христијани=104;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=80"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=2161;Муслимани (ислам)=10;Католици=2;Христијани=104;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=2;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=80"
     },
     {
       "country_code": "MK",
@@ -2104,7 +2104,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=10530;Муслимани (ислам)=942;Католици=9;Христијани=1504;Протестанти=3;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=7;Друго=15;Не е верник (атеист)=16;Не се изјаснил=12;Непознато=0;Лица за кои податоците се преземени од административни извори=1437"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=10530;Муслимани (ислам)=942;Католици=9;Христијани=1504;Протестанти=3;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=7;Друго=15;Не е верник (атеист)=16;Не се изјаснил=12;Непознато=0;Лица за кои податоците се преземени од административни извори=1437"
     },
     {
       "country_code": "MK",
@@ -2130,7 +2130,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=651;Муслимани (ислам)=18224;Католици=5;Христијани=224;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=3;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=734"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=651;Муслимани (ислам)=18224;Католици=5;Христијани=224;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=3;Не се изјаснил=0;Непознато=1;Лица за кои податоците се преземени од административни извори=734"
     },
     {
       "country_code": "MK",
@@ -2156,7 +2156,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=875;Муслимани (ислам)=654;Католици=2;Христијани=1572;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=9;Не се изјаснил=2;Непознато=2;Лица за кои податоците се преземени од административни извори=245"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=875;Муслимани (ислам)=654;Католици=2;Христијани=1572;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=9;Не се изјаснил=2;Непознато=2;Лица за кои податоците се преземени од административни извори=245"
     },
     {
       "country_code": "MK",
@@ -2182,7 +2182,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=0;Муслимани (ислам)=18193;Католици=1;Христијани=7;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=2;Не е верник (атеист)=0;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=784"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=0;Муслимани (ислам)=18193;Католици=1;Христијани=7;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=2;Не е верник (атеист)=0;Не се изјаснил=1;Непознато=0;Лица за кои податоците се преземени од административни извори=784"
     },
     {
       "country_code": "MK",
@@ -2208,7 +2208,7 @@
         "mk-census-2021-book-t06-religion-by-municipality",
         "ocha-codab-mkd-adm2-2025"
       ],
-      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution_courtesy_ask_recorded;source_categories_verbatim=Православни=1974;Муслимани (ислам)=4;Католици=2;Христијани=26;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=80"
+      "quality_flag": "census_affiliation;total_resident_population_universe;single_select_reported_religion;religious_affiliation_percent_is_summed_affiliation_share;no_religion_percent_is_non_believer_atheist_line_only;undeclared_unknown_admin_sources_residuals_in_denominator_neither_slot;administratively_sourced_component_rendered_as_published_never_repaired;shares_need_not_sum_to_100;single_wave_2002_held_frame_break_no_cross_wave_change;sso_copyright_ships_with_attribution;source_categories_verbatim=Православни=1974;Муслимани (ислам)=4;Католици=2;Христијани=26;Протестанти=0;Евангелисти=0;Евангелисти-методисти=0;Јеховини сведоци=0;Друго=0;Не е верник (атеист)=0;Не се изјаснил=0;Непознато=0;Лица за кои податоците се преземени од административни извори=80"
     }
   ]
 }

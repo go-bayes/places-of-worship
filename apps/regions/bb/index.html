@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-NqhLdsL03GxjaEvAbnBclVWbXHOAdrxwTYXtMFDXmnc='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-ilOXbiWX34+sPKTZCp9oLEli1JBYtPLvjcsP0apAmLI='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Barbados</title>
   <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
@@ -23,7 +23,7 @@
     // Every parish column and every one of the twenty-three religion rows closes
     // exactly to the printed national total; there is no cell suppression.
     //
-    // Slot design is the ordinary two-slot (SB/FM/KI precedent):
+    // Slot design is the ordinary two-slot:
     // religious_affiliation_percent is the parish population minus the None and
     // Not Stated lines; no_religion_percent is the single census None line.
     // The Not Stated non-response line stays in the denominator and in neither
@@ -42,10 +42,9 @@
     //
     // Single wave only. The 2021 census collected religion (questionnaire P11)
     // but published no religion table in any geography; 1990 and 2000 religion
-    // are national only (2000 Report Table 2.7). The single-wave parish page
-    // proceeds under the Guinea task-8 precedent.
+    // are national only (2000 Report Table 2.7).
     //
-    // Licence accepted: the BSS Open Licence Agreement grants free reuse with an
+    // Licence: the BSS Open Licence Agreement grants free reuse with an
     // acknowledgement-of-source notice, carried verbatim below. Boundaries are
     // geoBoundaries BRB ADM1 (Creative Commons Attribution 2.5 Generic), source
     // Wikimedia Commons, joined one-to-one via a St. -> Saint name crosswalk.

@@ -32,7 +32,7 @@ const ALLOWED_EMAIL_DOMAINS = [
   "religionmap.org", "places-of-worship.pages.dev", "users.noreply.github.com", "anthropic.com",
 ];
 const ALLOWED_EMAILS = new Set([
-  "nhgis@umn.edu", "ipums@umn.edu", "ceo@nbs.gov.sc", "nso@gov.mt", "info.stats@ab.gov.ag",
+  "nhgis@umn.edu", "ipums@umn.edu", "nso@gov.mt", "info.stats@ab.gov.ag",
   "information@heritage.org.nz", "info@heritage.org.nz", "support@thearda.com", "sales@brill.com",
   "cor-intellectualproperty@churchofjesuschrist.org", "ivan@sanchezortega.es", "info@stpatricks.org.nz",
 ]);

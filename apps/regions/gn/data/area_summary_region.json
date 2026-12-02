@@ -14,7 +14,7 @@
     "source_dataset_id": null,
     "snapshot_date": null,
     "basis": "no governed Guinea place-of-worship snapshot is included in this census-religion release",
-    "notes": "The Guinea lane ships census-religion percentage metrics only."
+    "notes": "This Guinea product carries census-religion percentage metrics only."
   },
   "source_datasets": [
     {
@@ -31,7 +31,7 @@
       },
       "citation": "INS, Recensement Général de la Population et de l'Habitation 2014 (RGPH-3), État et structure de la population, Table 5.10 (religion by administrative region).",
       "access_limits": "Open web PDF.",
-      "redistribution_limits": "CC BY 4.0 via the INS Accord de licence de données ouvertes permits redistribution and derivatives with attribution. The INS website terms (data/raw/gn_census/conditions_generales.html) route reuse of \"les Données publiées par l'Institut national de la statistique, y compris les Données mises à disposition sur ce site web et sur https://guinea.opendataforafrica.org\" to this Accord, extending the CC BY 4.0 grant to the website-published Données, which includes the thematic-report tables transcribed here (conductor ruling 2026-07-11).",
+      "redistribution_limits": "CC BY 4.0 via the INS Accord de licence de données ouvertes permits redistribution and derivatives with attribution. The INS website terms (data/raw/gn_census/conditions_generales.html) route reuse of \"les Données publiées par l'Institut national de la statistique, y compris les Données mises à disposition sur ce site web et sur https://guinea.opendataforafrica.org\" to this Accord, extending the CC BY 4.0 grant to the website-published Données, which includes the thematic-report tables transcribed here.",
       "notes": "Eight administrative regions, one-decimal percentages, five categories, no counts. The Faranah row's five cells sum to 99.9 by the source's own rounding (within the 0.25 pp derived bound); no percentage was altered."
     },
     {

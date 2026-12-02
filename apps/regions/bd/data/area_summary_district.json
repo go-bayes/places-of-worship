@@ -31,8 +31,8 @@
       },
       "citation": "Bangladesh Bureau of Statistics, Population and Housing Census 2011, Community Report series (one report per zila), Table C-13.",
       "access_limits": "The BBS canonical hosts are TLS-blocked in the local environment; the 64 Community Reports were retrieved over plain HTTP from the National Statistical Data System (nsds.bbs.gov.bd), each linked from an individual publication post pointing to the PHC_2011 Community Report storage folder. Source filenames are inconsistent across zilas and are recorded verbatim per zila in phc2011_community_index.json.",
-      "redistribution_limits": "BBS asserts copyright with no open-reuse licence located. The raw PDFs are not committed; this derived product is held in staging until BBS reuse terms are established.",
-      "notes": "Each report's Table C-13 prints a '[Zila] Total' line with the five categories Muslim, Hindu, Christian, Buddhist, Others in the identical column order as the 2022 Table P08. 62 of the 64 reports yield this line from a clean text layer, and every extracted zila's five categories sum exactly to its printed total. Two copies are defective (confirmed on byte-identical fresh re-downloads): Bhola omits printed pages 229-240 (the C-13 zila-total religion pages) and Lalmonirhat is a scanned image with no text layer for C-13; Lalmonirhat is recovered from the Zila Series report (authorized source swap) and Bhola is withheld. The 2011 wave is the full enumerated population (no third-gender enumeration, no not-stated category)."
+      "redistribution_limits": "BBS asserts copyright with no open-reuse licence located. The raw PDFs are not committed; BBS has not confirmed reuse terms for this derived product.",
+      "notes": "Each report's Table C-13 prints a '[Zila] Total' line with the five categories Muslim, Hindu, Christian, Buddhist, Others in the identical column order as the 2022 Table P08. 62 of the 64 reports yield this line from a clean text layer, and every extracted zila's five categories sum exactly to its printed total. Two copies are defective (confirmed on byte-identical fresh re-downloads): Bhola omits printed pages 229-240 (the C-13 zila-total religion pages) and Lalmonirhat is a scanned image with no text layer for C-13; Lalmonirhat is recovered from the Zila Series report (source substitution) and Bhola is withheld. The 2011 wave is the full enumerated population (no third-gender enumeration, no not-stated category)."
     },
     {
       "source_dataset_id": "bbs-phc-2011-zila-report-lalmonirhat-table-p05-religion",
@@ -48,8 +48,8 @@
       },
       "citation": "Bangladesh Bureau of Statistics, Population and Housing Census 2011, Zila Report: Lalmonirhat, Table P05 (and Table PT14).",
       "access_limits": "Retrieved over plain HTTP from nsds.bbs.gov.bd (PHC_Zila_2011 storage folder, publication post 390); BBS canonical hosts are TLS-blocked locally.",
-      "redistribution_limits": "BBS asserts copyright with no open-reuse licence located. The raw PDF is not committed; this derived product is held in staging until BBS reuse terms are established.",
-      "notes": "Authorized source swap (conductor ruling 2026-07-12) for the single Lalmonirhat 2011 row: the Community Report copy for Lalmonirhat is a scanned image with no text layer for its C-13 religion pages, so this Zila Series report (a different official BBS publication of the same census) supplies the zila-total religion line from its text layer. Identical five-category frame and column order as C-13 (Total, Muslim, Hindu, Christian, Buddhist, Others); the zila total (1,256,099) equals the Vol-2 enumerated total exactly; Table PT14 of the same report prints the identical 2011 counts. The defective Community Report copy remains cached and documented."
+      "redistribution_limits": "BBS asserts copyright with no open-reuse licence located. The raw PDF is not committed; BBS has not confirmed reuse terms for this derived product.",
+      "notes": "Source substitution for the single Lalmonirhat 2011 row: the Community Report copy for Lalmonirhat is a scanned image with no text layer for its C-13 religion pages, so this Zila Series report (a different official BBS publication of the same census) supplies the zila-total religion line from its text layer. Identical five-category frame and column order as C-13 (Total, Muslim, Hindu, Christian, Buddhist, Others); the zila total (1,256,099) equals the Vol-2 enumerated total exactly; Table PT14 of the same report prints the identical 2011 counts. The defective Community Report copy remains cached and documented."
     },
     {
       "source_dataset_id": "bbs-phc-2022-table-p08-religion-district",
@@ -65,7 +65,7 @@
       },
       "citation": "Bangladesh Bureau of Statistics, Population and Housing Census 2022, National Report (Volume I), November 2023 (revised January 2024), ISBN 978-984-475-201-6, Table P08.",
       "access_limits": "The canonical bbs.portal.gov.bd host was unreachable; the report was retrieved from the BBS Oracle Cloud object-storage mirror. TLS chain validation failed for the bbs.gov.bd hosts in the local environment.",
-      "redistribution_limits": "The report front matter asserts copyright (c) BBS with no open-reuse licence located. The raw PDF is not committed; this derived product is held in staging until BBS reuse terms are established.",
+      "redistribution_limits": "The report front matter asserts copyright (c) BBS with no open-reuse licence located. The raw PDF is not committed; BBS has not confirmed reuse terms for this derived product.",
       "notes": "Table P08 reports Muslim, Hindu, Christian, Buddhist, and Others by Total, Male and Female for 64 districts in 8 divisions plus a national row. The sex-classified table excludes the 8,124 hijra (third-gender) persons who are religion-classified only in Table 3.2.15; the district table therefore sums to 165,150,492 rather than the full 165,158,616 population."
     },
     {
@@ -93,7 +93,7 @@
       "description": "Sum of the five religion categories in the district. 2011: the full enumerated population (Table C-13 zila total). 2022: the sex-classified population (Table P08, male + female).",
       "unit": "count",
       "denominator_indicator_id": null,
-      "method": "2011: sum of the five Table C-13 categories at the zila-total line (Lalmonirhat: the Zila Series report's Table P05 zila-total line, an authorized source swap with the identical frame and column order). 2022: sum of the five Table P08 Total columns.",
+      "method": "2011: sum of the five Table C-13 categories at the zila-total line (Lalmonirhat: the Zila Series report's Table P05 zila-total line, a source substitution with the identical frame and column order). 2022: sum of the five Table P08 Total columns.",
       "temporal_coverage": "2011; 2022",
       "spatial_coverage": "Bangladesh districts (zila), 64 units",
       "quality_notes": "Per-wave universe difference: the 2011 wave is the full enumerated population (the 2011 census carried no third-gender enumeration and Table C-13 has no not-stated category); the 2022 wave is the sex-classified population, which excludes the 8,124 hijra (third gender) persons nationally, who are religion-classified only in the division-level Table 3.2.15. The 8,124-person national exclusion is immaterial to the district minority shares. Neither wave has a not-stated or non-response category."
@@ -101,7 +101,7 @@
     {
       "indicator_id": "religious_affiliation_percent",
       "label": "Muslim (%)",
-      "description": "Reference-group share: the share of the district's classified population reporting the reference group, Muslim. Declared construct under the minority-share design (project-lead ruling 2026-07-11): the reference group is Bangladesh's largest published category at the national level in the most recent wave (2022), held constant across every district and both waves. The value is that group's share of the census frame, never a measure of affiliation versus non-affiliation.",
+      "description": "Reference-group share: the share of the district's classified population reporting the reference group, Muslim. Declared construct under the minority-share design: the reference group is Bangladesh's largest published category at the national level in the most recent wave (2022), held constant across every district and both waves. The value is that group's share of the census frame, never a measure of affiliation versus non-affiliation.",
       "unit": "percent",
       "denominator_indicator_id": "population_total",
       "method": "100 * Muslim / population_total, where population_total is the sum of the five religion categories in the wave's district table.",
@@ -118,7 +118,7 @@
       "method": "100 * (Hindu + Christian + Buddhist + Others) / population_total; equivalently 100 minus religious_affiliation_percent. The two slots are exact complements in every row and wave.",
       "temporal_coverage": "2011; 2022",
       "spatial_coverage": "Bangladesh districts (zila), 64 units",
-      "quality_notes": "The no_religion slot carries the minority share under the minority-share design; the field name is the legacy slot key and carries no no-religion semantics. Small-cell rule (ratified 2026-07-12): rows whose smallest published category cell is under 10 persons carry a small_cell_under_10 token naming the affected categories; no zila denominator falls under 100, so the small_denominator_under_100 token is not triggered. Change across 2011-2022 differences the reference-group (Muslim) share on the stable 64-zila frame."
+      "quality_notes": "The no_religion slot carries the minority share under the minority-share design; the field name is the legacy slot key and carries no no-religion semantics. Small-cell rule: rows whose smallest published category cell is under 10 persons carry a small_cell_under_10 token naming the affected categories; no zila denominator falls under 100, so the small_denominator_under_100 token is not triggered. Change across 2011-2022 differences the reference-group (Muslim) share on the stable 64-zila frame."
     }
   ],
   "visual_layers": [
@@ -559,7 +559,7 @@
       "area_name": "Bhola",
       "year": 2011,
       "population_total": null,
-      "population_total_basis": "WITHHELD: the 2011 record for Bhola is unrecoverable from a text layer (the Community Report PDF omits printed pages 229-240 (the Table C-13 zila-total religion line and five upazilas' breakdown), and the authorized Zila-Series recovery failed because Zila_BHOLA.pdf is a scanned document whose religion tables carry no text layer (text layer required, never optical character recognition, per the conductor ruling 2026-07-12)); the religion composition is withheld and never substituted, estimated, or interpolated. The enumerated Bhola zila population is independently published in the Vol-2 union statistics as 1776795, used only to confirm the national frame closes.",
+      "population_total_basis": "WITHHELD: the 2011 record for Bhola is unrecoverable from a text layer (the Community Report PDF omits printed pages 229-240 (the Table C-13 zila-total religion line and five upazilas' breakdown), and recovery from the Zila Series report failed because Zila_BHOLA.pdf is a scanned document whose religion tables carry no text layer (only text layers are used, never optical character recognition)); the religion composition is withheld and never substituted, estimated, or interpolated. The enumerated Bhola zila population is independently published in the Vol-2 union statistics as 1776795, used only to confirm the national frame closes.",
       "religious_affiliation_count": null,
       "religious_affiliation_percent": null,
       "no_religion_count": null,
@@ -3277,7 +3277,7 @@
       "area_name": "Lalmonirhat",
       "year": 2011,
       "population_total": 1256099,
-      "population_total_basis": "Sum of the five Table C-13 religion categories (Muslim, Hindu, Christian, Buddhist, Others) at the zila-total line of the 2011 Community Report; the full enumerated population. The 2011 census carried no third-gender (hijra) enumeration and Table C-13 has no not-stated category, so this is the complete enumerated zila population. Under the minority-share design the two metric slots carry the reference-group (Muslim) share and its exact complement, the minority share. SOURCE SWAP (authorized, conductor ruling 2026-07-12): the Community Report copy for Lalmonirhat is defective (scanned image, no text layer for the C-13 religion pages), so this row's counts come from the 2011 Zila Series report (Zila Report: Lalmonirhat), Table P05 'Population by Age group, Religion and Residence' zila-total line, a different official BBS publication of the same census, identical five-category frame and column order; the zila total equals the Vol-2 enumerated total (1,256,099) exactly, and Table PT14 of the same report prints the identical 2011 counts.",
+      "population_total_basis": "Sum of the five Table C-13 religion categories (Muslim, Hindu, Christian, Buddhist, Others) at the zila-total line of the 2011 Community Report; the full enumerated population. The 2011 census carried no third-gender (hijra) enumeration and Table C-13 has no not-stated category, so this is the complete enumerated zila population. Under the minority-share design the two metric slots carry the reference-group (Muslim) share and its exact complement, the minority share. SOURCE SWAP: the Community Report copy for Lalmonirhat is defective (scanned image, no text layer for the C-13 religion pages), so this row's counts come from the 2011 Zila Series report (Zila Report: Lalmonirhat), Table P05 'Population by Age group, Religion and Residence' zila-total line, a different official BBS publication of the same census, identical five-category frame and column order; the zila total equals the Vol-2 enumerated total (1,256,099) exactly, and Table PT14 of the same report prints the identical 2011 counts.",
       "religious_affiliation_count": 1080512,
       "religious_affiliation_percent": 86.0212,
       "no_religion_count": 175587,

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-ekeleNJESo8CRNBNgd2Or5u08vRNuzN5uyQr5CbZTek='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-jIId1kH2XcrpiZ2hrYUBOYfWFtkqt1pxJpIPVhFbHi8='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Cabo Verde</title>
   <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
@@ -34,7 +34,7 @@
     // Mormon line, renamed Islamica / Muculmano and the non-response line) and
     // renamed the construct from religiao to religiao ou espiritualidade;
     // fine-category change is therefore withheld across that instrument break.
-    // The staged rows carry the token
+    // The rows carry the token
     // religious_change_withheld_across_2010_2021_instrument_break, which the
     // runtime's changeWithheld() guard reads to null any cross-wave change
     // metric. No religious_change metric ships; the trend is read on the year
@@ -48,12 +48,11 @@
     // Santiago interior near universal affiliation (Sao Domingos 0.4% no
     // religion in 2010; Sao Salvador do Mundo 0.8% in 2021).
     //
-    // Licence needs_review (build-then-ask): INE publishes no explicit reuse
-    // grant. Its Politica de Difusao states that published statistics are freely
-    // and universally accessible at www.ine.cv, and statistical confidentiality
-    // protects only individual microdata. The derived concelho summaries ship
-    // with attribution to INE under a build-then-ask stance; an INE
-    // reuse-confirmation ask is recorded for the project lead. Boundaries are
+    // Licence needs_review: INE publishes no explicit reuse grant. Its Politica
+    // de Difusao states that published statistics are freely and universally
+    // accessible at www.ine.cv, and statistical confidentiality protects only
+    // individual microdata. The derived concelho summaries are published with
+    // attribution to INE; reuse terms have not been confirmed by INE. Boundaries are
     // geoBoundaries CPV ADM1 (Open Data Commons Open Database License 1.0,
     // OpenStreetMap), 22 concelhos joining one-to-one by area_code.
     window.REGION_CONFIG = {
@@ -63,8 +62,8 @@
       // lon -25.36..-22.67, lat 14.80..17.21; geographic centroid -24.01, 16.00.
       // The camera is biased north-west of the centroid so the ten-island
       // archipelago opens centre-right, clear of the top-left census panel and
-      // key (Bahamas precedent); zoom 6.7 fits the full 2.7 deg lon by 2.4 deg
-      // lat extent beside the panels.
+      // key; zoom 6.7 fits the full 2.7 deg lon by 2.4 deg lat extent beside
+      // the panels.
       center: [-24.4, 16.2],
       initialZoom: 6.7,
       censusLevels: {
@@ -88,7 +87,7 @@
         "no_religion_percent"
       ],
       // a lighter wash for the archipelago that keeps the small island
-      // features visible beneath the census choropleth (Bahamas precedent)
+      // features visible beneath the census choropleth
       censusFillOpacity: 0.5,
       metricLabels: {
         religious_affiliation_percent: {
@@ -130,8 +129,8 @@
       wordmarkLinks: [
         { id: "wordmark-global", label: "religionmap.org", href: "../../global/", title: "Open the global map" }
       ],
-      censusSourceAttribution: 'Census religion &copy; <a href="https://ine.cv/" target="_blank" rel="noopener">Instituto Nacional de Estatística (INE), Cabo Verde</a>, Censo 2010 (Tabela 12) and Censo 2021 (Tabela 54, Quadros por Concelho), resident population aged 15 and over, voluntary religion or spirituality question. INE publishes no explicit open-data reuse licence; its Política de Difusão states that published statistics are freely and universally accessible at www.ine.cv, and statistical confidentiality protects only individual microdata. Under a build-then-ask stance the derived concelho summaries ship with attribution to INE, and the licence position remains under review. Fonte: INE, Censo 2010 / Censo 2021. &middot; Boundaries &copy; <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> CPV ADM1 (Open Data Commons Open Database License 1.0, ODbL 1.0, &copy; OpenStreetMap contributors), 22 concelhos',
-      censusFlagNote: "* Universe: resident population aged 15 and over in both waves; the religion or spirituality question is voluntary. Religious affiliation % is each concelho's printed 15+ Total minus the Sem religião line and minus the non-response line; no religion % is the single Sem religião line. The non-response line (2010 ND; 2021 Não sabe / Não respondeu) rides in the denominator and in neither share; the two shares therefore need not sum to 100. Both waves reconcile integer-exact to the published national 15+ totals (336,049 in 2010; 352,494 in 2021). The 2010 and 2021 waves are read on the year selector; the 2021 census renamed and split several fine categories and renamed the construct from religião to religião ou espiritualidade; fine-category change is therefore withheld across the instrument break, while the headline affiliation and no-religion shares stay comparable. INE publishes no explicit reuse licence; the derived concelho summaries ship with attribution to INE under a build-then-ask stance while the licence position is reviewed. Boundaries are geoBoundaries CPV ADM1, Open Data Commons Open Database License 1.0 (OpenStreetMap contributors)."
+      censusSourceAttribution: 'Census religion &copy; <a href="https://ine.cv/" target="_blank" rel="noopener">Instituto Nacional de Estatística (INE), Cabo Verde</a>, Censo 2010 (Tabela 12) and Censo 2021 (Tabela 54, Quadros por Concelho), resident population aged 15 and over, voluntary religion or spirituality question. INE publishes no explicit open-data reuse licence; its Política de Difusão states that published statistics are freely and universally accessible at www.ine.cv, and statistical confidentiality protects only individual microdata. The derived concelho summaries are published with attribution to INE; reuse terms have not been confirmed by INE, and the licence position remains under review. Fonte: INE, Censo 2010 / Censo 2021. &middot; Boundaries &copy; <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> CPV ADM1 (Open Data Commons Open Database License 1.0, ODbL 1.0, &copy; OpenStreetMap contributors), 22 concelhos',
+      censusFlagNote: "* Universe: resident population aged 15 and over in both waves; the religion or spirituality question is voluntary. Religious affiliation % is each concelho's printed 15+ Total minus the Sem religião line and minus the non-response line; no religion % is the single Sem religião line. The non-response line (2010 ND; 2021 Não sabe / Não respondeu) rides in the denominator and in neither share; the two shares therefore need not sum to 100. Both waves reconcile integer-exact to the published national 15+ totals (336,049 in 2010; 352,494 in 2021). The 2010 and 2021 waves are read on the year selector; the 2021 census renamed and split several fine categories and renamed the construct from religião to religião ou espiritualidade; fine-category change is therefore withheld across the instrument break, while the headline affiliation and no-religion shares stay comparable. INE publishes no explicit reuse licence; the derived concelho summaries are published with attribution to INE while the licence position is reviewed. Boundaries are geoBoundaries CPV ADM1, Open Data Commons Open Database License 1.0 (OpenStreetMap contributors)."
     };
   </script>
   <script src="../../shared/region-resolve.js?v=20260904a"></script>
