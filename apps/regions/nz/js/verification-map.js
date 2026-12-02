@@ -2724,10 +2724,13 @@ class NzVerificationMap {
     // what the signed-out card says of a held nominate link: the pin's point
     // from the parsed numbers, or why the RA will drop the pin by hand
     nominateSignInNoteText(link) {
+        // outside assignment mode the nomination opens in the standard
+        // portal, through a link shown after sign-in
+        const after = ASSIGNMENT_MODE ? "it opens here after sign-in" : "after sign-in, a link opens it in the standard portal in a new tab";
         if (!link?.hasCoords) {
-            return "Sign in to nominate a missing place of worship; the link held no usable location, so you will drop the pin yourself.";
+            return `Sign in to nominate a missing place of worship; the link held no usable location, so you will drop the pin yourself${ASSIGNMENT_MODE ? "" : `; ${after}`}.`;
         }
-        return `Sign in to nominate the place at the pin (${link.latitude.toFixed(5)}, ${link.longitude.toFixed(5)}); it opens here after sign-in`;
+        return `Sign in to nominate the place at the pin (${link.latitude.toFixed(5)}, ${link.longitude.toFixed(5)}); ${after}`;
     }
 
     // removes the map pin's parameters from the address and keeps every
@@ -7787,14 +7790,22 @@ class NzVerificationMap {
             this.renderMapPinNotice("standard_portal");
             return;
         }
+        // every opening path checks the session: an expired one holds the
+        // request behind sign-in
+        if (!this.backendUser || this.endStaleSignIn()) {
+            if (!this.backendUser) this.holdMapPinRequestForSignIn();
+            return;
+        }
         const busy = this.mapPinBusyReason();
         if (busy) {
             this.renderMapPinNotice("waiting", busy);
             return;
         }
-        // idle: the mode change has nothing to ask about and nothing to resume
+        // idle: the mode change has nothing to ask about and nothing to
+        // resume; if it opened something after all (a draft written since the
+        // check), the link waits
         this.setPortalMode("add");
-        if (this.portalMode !== "add") {
+        if (this.portalMode !== "add" || this.pinMode || this.quickPhoto) {
             this.renderMapPinNotice("waiting", this.mapPinBusyReason() || "unavailable");
             return;
         }
@@ -8053,7 +8064,15 @@ class NzVerificationMap {
     // opens as before
     nominateAnother() {
         const request = this.mapPinRequest;
-        if (request && !request.startedEntry) {
+        // files or a caption chosen on the confirmation stay mounted: the
+        // blank placement opens beside them, as before
+        if (request && !request.startedEntry && !this.attachmentFilesChosen()) {
+            // an ended session puts the request behind sign-in and opens
+            // nothing
+            if (!this.backendUser || this.endStaleSignIn()) {
+                if (!this.backendUser) this.holdMapPinRequestForSignIn();
+                return;
+            }
             this.selectedTask = null;
             this.issueFormOpenTaskId = null;
             this.renderInitialDetail();

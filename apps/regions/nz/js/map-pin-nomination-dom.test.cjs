@@ -1258,4 +1258,50 @@ for (const [label, setup] of [["a queued upload", app => { app.attachmentUploads
   assert.strictEqual(app.finishConfirmation(), false, `${label}: Done left`);
 }
 
+// "nominate another" leaves chosen files mounted and opens a blank placement
+{
+  const loaded = branchPortal();
+  const { app, document } = loaded;
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  app.quickPhoto = null;
+  document.querySelectorAll = selector => (selector.includes('input[type="file"]') ? [{ files: [{ name: "a.jpg" }] }] : []);
+  let repaints = 0;
+  app.renderInitialDetail = () => { repaints += 1; };
+  app.nominateAnother();
+  assert.strictEqual(repaints, 0, "nominate another replaced a pane with chosen files");
+  assert.deepStrictEqual(callNames(loaded), ["enterPinMode"]);
+  assert.strictEqual(app.mapPinRequest.startedEntry, false);
+}
+// ... and with the session ended it opens nothing
+for (const [label, setup] of [["an expired token", app => { app.backend = { authExpiresAt: Date.now() - 1000 }; }], ["a signed-out client", app => { app.backend = { signedIn: false }; }]]) {
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  app.quickPhoto = null;
+  setup(app);
+  app.renderBackendPanel = () => {};
+  app.nominateAnother();
+  assert.deepStrictEqual(callNames(loaded), [], `${label}: nominate another opened a placement`);
+  assert.strictEqual(app.backendUser, null);
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
+}
+// a mode change that opens an entry after the idle check leaves the link waiting
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.portalMode = "assigned";
+  app.setPortalMode = mode => { loaded.calls.push(["setPortalMode", mode]); app.portalMode = mode; app.pinMode = true; };
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode"], "the link moved the map or placed a pin over the resumed entry");
+  assert.strictEqual(app.mapPinRequest.startedEntry, false);
+  assert.strictEqual(waitingReason(loaded), "entry");
+}
+// outside assignment mode the sign-in card names the new-tab step
+{
+  const loaded = constructPortal({ search: "?nominate=1&lat=-41.2865&lng=174.7762" });
+  assert.ok(loaded.app.nominateSignInNoteText(loaded.app.pendingDeepLink).endsWith("after sign-in, a link opens it in the standard portal in a new tab"));
+}
+
 console.log("map-pin-nomination-dom tests passed");
