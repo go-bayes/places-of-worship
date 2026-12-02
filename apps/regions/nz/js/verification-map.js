@@ -8112,11 +8112,21 @@ class NzVerificationMap {
         this.enterPinMode();
     }
 
-    // any text typed in the work pane's fields (an issue note, its source
-    // title or link), which do not all mark the form dirty
+    // any field in the work pane changed from how it was drawn (an issue
+    // note, its source title or link, the issue type, a tick box), since
+    // not all of them mark the form dirty
     detailPaneTextTyped() {
-        const fields = document.querySelectorAll?.("#detailPanel textarea, #detailPanel input[type='text'], #detailPanel input[type='url'], #detailPanel input:not([type])") || [];
-        return Array.from(fields).some(field => !field.readOnly && !field.disabled && String(field.value || "").trim() !== "" && field.value !== field.defaultValue);
+        const fields = Array.from(document.querySelectorAll?.("#detailPanel textarea, #detailPanel input, #detailPanel select") || []);
+        return fields.some(field => {
+            if (!field || field.readOnly || field.disabled) return false;
+            const type = String(field.type || "").toLowerCase();
+            if (["button", "submit", "reset", "hidden", "file"].includes(type)) return false;
+            if (type === "checkbox" || type === "radio") return Boolean(field.checked) !== Boolean(field.defaultChecked);
+            if (field.tagName === "SELECT" || type.startsWith("select")) {
+                return Array.from(field.options || []).some(option => Boolean(option.selected) !== Boolean(option.defaultSelected));
+            }
+            return String(field.value || "") !== String(field.defaultValue || "");
+        });
     }
 
     // "Back to the map" on a task opened in Add / Revise: unsaved changes are
@@ -8126,7 +8136,7 @@ class NzVerificationMap {
         // backend call) settles on this pane first
         if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0
             || this.detailLoadsInFlight > 0 || this.backend?.requestsInFlight > 0) {
-            const status = document.getElementById("copyStatus");
+            const status = document.getElementById("taskBackStatus");
             if (status) status.textContent = "Wait for the current step to finish, then go back to the map.";
             return false;
         }
@@ -8143,13 +8153,15 @@ class NzVerificationMap {
         // a withdrawal, undo or request, a queued upload or a removal still
         // running shows its outcome on this pane first
         if (this.detailLoadsInFlight > 0 || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0 || this.attachmentUploadInFlight) {
-            const statusEl = document.getElementById("confirmPaneStatus");
+            const statusEl = document.getElementById("confirmPaneStatus") || document.getElementById("taskBackStatus");
             if (statusEl) statusEl.textContent = "Wait for the current step to finish, then press Done.";
             return false;
         }
         if (this.attachmentFilesChosen()
             && !window.confirm("Leave without adding the chosen files? They have not been uploaded.")) return false;
-        if (!this.confirmLeavePendingAttachments()) return false;
+        // the promised-files question belongs to the confirmation that made
+        // the promise; on another pane the reminder is stale
+        if (document.getElementById("confirmAttachmentsBlock") && !this.confirmLeavePendingAttachments()) return false;
         this.selectedTask = null;
         this.issueFormOpenTaskId = null;
         this.renderInitialDetail();
@@ -8523,7 +8535,7 @@ class NzVerificationMap {
 
         panel.innerHTML = `
             <h2>${escapeHtml(props.name || "Unnamed site")}</h2>
-            ${ASSIGNMENT_MODE && this.portalMode === "add" ? `<div class="button-row"><button id="taskBackToMapButton" type="button" class="secondary">Back to the map</button></div>` : ""}
+            ${ASSIGNMENT_MODE && this.portalMode === "add" ? `<div class="button-row"><button id="taskBackToMapButton" type="button" class="secondary">Back to the map</button><span id="taskBackStatus" class="copy-status" aria-live="polite"></span></div>` : ""}
             ${this.detailStateHtml(props.task_id)}
             ${this.backendStatusHtml(props)}
             ${INTAKE_ENABLED ? this.workflowStepsHtml("inspect") : ""}
@@ -9047,7 +9059,7 @@ class NzVerificationMap {
         url.searchParams.set("detailed", "1");
         // a map-pin link belongs to this page's notice, not to the form;
         // other routes (a revise link) keep their coordinates
-        if (url.searchParams.get("nominate") === "1") {
+        if (deepLinkContextFromParams(url.searchParams)?.mode === "nominate") {
             for (const name of ["nominate", "lat", "lng"]) url.searchParams.delete(name);
         }
         return url.toString();

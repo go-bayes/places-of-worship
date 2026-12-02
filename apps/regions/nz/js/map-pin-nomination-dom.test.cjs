@@ -1537,6 +1537,44 @@ for (const order of [[0, 1], [1, 0]]) {
   assert.strictEqual(url.searchParams.get("revise"), "1");
 }
 
+// "Back to the map" asks about a changed issue type and a tick box too, and
+// says why it waits
+{
+  const loaded = branchPortal();
+  const { app, document, window: win, element } = loaded;
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  const select = { tagName: "SELECT", type: "select-one", options: [{ selected: false, defaultSelected: true }, { selected: true, defaultSelected: false }] };
+  document.querySelectorAll = selector => (selector.includes("#detailPanel select") ? [select] : []);
+  const asked = [];
+  win.confirm = message => { asked.push(message); return false; };
+  assert.strictEqual(app.leaveTaskView(), false, "a changed issue type was left without asking");
+  assert.strictEqual(asked.length, 1);
+  document.querySelectorAll = selector => (selector.includes("#detailPanel input") ? [{ type: "checkbox", checked: true, defaultChecked: false }] : []);
+  assert.strictEqual(app.leaveTaskView(), false, "a ticked box was left without asking");
+  assert.strictEqual(asked.length, 2);
+  document.querySelectorAll = () => [];
+  const status = element("taskBackStatus", {});
+  app.backend = { requestsInFlight: 1 };
+  assert.strictEqual(app.leaveTaskView(), false);
+  assert.ok(status.textContent.startsWith("Wait for the current step"), "the wait was silent");
+}
+// a revise link that also carries nominate keeps its coordinates
+{
+  const loaded = branchPortal();
+  loaded.window.location.href = "https://example.org/apps/regions/nz/verification.html?batch=nz-test&revise=1&nominate=1&lat=-41.2&lng=174.7";
+  const url = new URL(loaded.app.detailedEntryUrl());
+  assert.strictEqual(url.searchParams.get("lat"), "-41.2", "the revise link lost its coordinates");
+}
+// a stale promised-files reminder is not asked about on another pane
+{
+  const loaded = branchPortal();
+  const { app, window: win } = loaded;
+  app.pendingEvidenceAttachTaskId = "task_old";
+  app.selectedTask = { properties: { task_id: "task_new" } };
+  win.confirm = () => { throw new Error("asked about another place's files"); };
+  assert.strictEqual(app.leaveTaskView(), true);
+}
+
 console.log("map-pin-nomination-dom tests passed");
 })().catch(error => {
   console.error(error);
