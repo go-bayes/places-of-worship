@@ -1,6 +1,6 @@
 # AI assistance in the research pipeline
 
-**Models recommend; people decide.** That is how the pipeline works today. The project lead's rulings of 2026-11-16, stated under Roles, will let an agent author and review some records once the planned pipeline work is built, with a person still authorising every release. This page summarises how the project uses AI models in its research, what it records about every model output, and where people make the decisions. It is the public, standing account; the private research tier holds the working detail. Each item below states when the project lead adopted it and whether it is built.
+**Models recommend; people decide.** That is how the pipeline works today. The project lead's rulings of 2026-11-16, stated under Roles, will let an agent author and review some records once the planned pipeline work is built, with a person still authorising every release. This page summarises how the project uses AI models in its research, what it records about every model output, and where people make the decisions. It is the public, standing account; the project's private records hold the working detail. Each item below states when the project lead adopted it and whether it is built.
 
 ## Roles
 

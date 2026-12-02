@@ -103,7 +103,7 @@ generation.
 
 ## Planning Source of Truth
 
-Data tracking and diff strategy decisions live in the private `pow-research/PLANNING.md`. The active storage workflow lives in `docs/data-storage-pipeline.md`. This document is an inventory reference.
+Data tracking and diff strategy decisions live in the project's private planning records. The active storage workflow lives in `docs/data-storage-pipeline.md`. This document is an inventory reference.
 
 Related templates:
 - `docs/data-manifest-template.snapshot.json`
