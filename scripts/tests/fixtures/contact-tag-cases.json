@@ -1,0 +1,215 @@
+{
+  "about": "Cases for the contact-tag rule shared by scripts/contact_tags.R and the private place cleaners. Each case gives one OpenStreetMap tag and whether the rule drops it. Numbers and addresses here are synthetic.",
+  "cases": [
+    {
+      "key": "phone",
+      "value": "+64 9 000 0000",
+      "drop": true
+    },
+    {
+      "key": "phone_1",
+      "value": "09 000 0000",
+      "drop": true
+    },
+    {
+      "key": "phone:mnemonic",
+      "value": "0800 CHURCH",
+      "drop": true
+    },
+    {
+      "key": "mobile",
+      "value": "021 000 0000",
+      "drop": true
+    },
+    {
+      "key": "fax",
+      "value": "09 000 0001",
+      "drop": true
+    },
+    {
+      "key": "email",
+      "value": "office@example.org",
+      "drop": true
+    },
+    {
+      "key": "e-mail",
+      "value": "office@example.org",
+      "drop": true
+    },
+    {
+      "key": "contact:phone",
+      "value": "+64 21 000 0000",
+      "drop": true
+    },
+    {
+      "key": "contact:email",
+      "value": "office@example.org",
+      "drop": true
+    },
+    {
+      "key": "contact:facebook",
+      "value": "https://www.facebook.com/example",
+      "drop": true
+    },
+    {
+      "key": "contact:website",
+      "value": "https://example.org",
+      "drop": true
+    },
+    {
+      "key": "facebook",
+      "value": "https://www.facebook.com/example",
+      "drop": true
+    },
+    {
+      "key": "operator:email",
+      "value": "office@example.org",
+      "drop": true
+    },
+    {
+      "key": "Phone",
+      "value": "09 000 0000",
+      "drop": true
+    },
+    {
+      "key": "mobile_network",
+      "value": "yes",
+      "drop": false
+    },
+    {
+      "key": "telephone_exchange",
+      "value": "yes",
+      "drop": false
+    },
+    {
+      "key": "website",
+      "value": "https://example.org",
+      "drop": false
+    },
+    {
+      "key": "name",
+      "value": "St Example's Church",
+      "drop": false
+    },
+    {
+      "key": "addr:street",
+      "value": "Example Street",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "Ring 0210000000 for the key",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Office 021.000.0000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Office (021) 000 0000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "call 027 000 0000 for how to attend",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "a/hours +640000000000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "office 07 0000000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "office 000 0000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "email office@example.org for prayer times",
+      "drop": true
+    },
+    {
+      "key": "description",
+      "value": "office@example.org telephone 07 0000000",
+      "drop": true
+    },
+    {
+      "key": "note:en",
+      "value": "write to office@example.org",
+      "drop": true
+    },
+    {
+      "key": "comment",
+      "value": "phone 09 000 0000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Entrance from the car park. Current Imam is Example. August 2015",
+      "drop": true
+    },
+    {
+      "key": "description",
+      "value": "Pastor Example leads the congregation",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Rev. Example took the first service",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Capacity increased by +20 seats",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "Coordinates +12.5, +23.5",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "The western half of the church is an addition made in 1975-1977.",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "Postal address: PO Box 00-000, Example, Auckland 0000",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "Original church 1841, replaced 1848",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "Sundays 4.30pm. https://example.org/",
+      "drop": false
+    },
+    {
+      "key": "description",
+      "value": "Established by Bishop Example in 1843, rebuilt in 1954",
+      "drop": false
+    },
+    {
+      "key": "note:start_date",
+      "value": "1841 is the inception of the congregation",
+      "drop": false
+    },
+    {
+      "key": "service_times",
+      "value": "Su 10:00",
+      "drop": false
+    }
+  ]
+}

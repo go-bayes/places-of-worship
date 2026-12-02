@@ -4,7 +4,7 @@
 Input: the transcription below (one record per worship site named in Part Two of the
 survey, cross-referenced to the Part One alphabetic number) plus a locality gazetteer of
 OSM centroids. Output: apps/regions/vu/data/source/vu_port_vila_churches_2010.csv with the
-curator batch-import header (docs/portal-batch-import-and-corrections.md), ready for Guy's
+curator batch-import header (docs/portal-batch-import-and-corrections.md), ready for
 field verification and for scripts/build_vu_survey_tasks.py.
 
 Transcription rules: names and localities as the survey gives them; founding years go to
@@ -12,7 +12,7 @@ first_date (organisation founding per interview, date_confidence medium); the in
 survey date goes to last_date (the survey attests the site then); pastors' names are not
 transcribed (project rule on office-holder names; they remain in the PDF via the locator);
 denomination_code is left blank where the project taxonomy has no code and the body is
-listed for Guy to rule on.
+listed for a ruling.
 """
 
 from __future__ import annotations

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Seed Vanuatu verification tasks from the Vanuatu Christian Council's list of Port Vila churches.
 
-Input: the council's list as Guy Lavender Forsyth transcribed it ("Churches in Port Vila and
-Their Locations.docx", email of 2026-09-04; filed off-Git in the project's private records as
+Input: the council's list as a project collaborator transcribed it ("Churches in Port Vila and
+Their Locations.docx", received 2026-09-04; filed off-Git in the project's private records as
 vcc_churches_in_port_vila_2026.docx). Pass the file's path as the
 first argument, or set POW_PRIVATE_DATA_DIR to the private data directory. The list names 61
 churches said to be operating in Port Vila in September 2026, each with a rough location
-phrase. Names and location phrases are kept verbatim, typos included, per Guy's note.
+phrase. Names and location phrases are kept verbatim, typos included, as transcribed.
 
 Outputs:
   apps/regions/vu/data/source/vu_port_vila_council_list_2026.csv  (batch-import format, committed)
@@ -20,9 +20,9 @@ a building a contributor has already pinned (manual_match), or the Port Vila cen
 phrase gives no locality (regional_only). The location table below records that reading; the
 verbatim phrase travels with the task as location_as_given.
 
-Rulings from Guy (email of 2026-09-14): "(VCC)" means the council's conference building, which he
-pinned on 2026-08-31 at plus code 78F8+XWH; and the list is to be credited as a personal
-communication of the council, not as an official publication or internal report.
+"(VCC)" means the council's conference building, which a contributor pinned on 2026-08-31 at
+plus code 78F8+XWH. The list is credited as a personal communication of the council, not as an
+official publication or internal report.
 
 Run: python3 scripts/build_vu_council_list_tasks.py [path/to/docx]
 Then, as the seeding service user (docs/development/convex-task-layer-setup.md):
@@ -57,9 +57,9 @@ TAXONOMY_VERSION = "2026-06-12.1"
 TARGET_YEARS = [1989, 1999, 2009, 2020]
 SOURCE_CITATION = (
     "Vanuatu Christian Council (2026). Churches in Port Vila and their locations. Personal communication "
-    "to Guy Lavender Forsyth, September 2026: a list of churches operating in Port Vila brainstormed by "
-    "council staff, not an official council publication or internal report; transcribed verbatim by Guy "
-    "(email to J. Bulbulia, 2026-09-04). Attribution form ruled by Guy, 2026-09-14."
+    "to a project collaborator, September 2026: a list of churches operating in Port Vila brainstormed by "
+    "council staff, not an official council publication or internal report; transcribed verbatim by the "
+    "collaborator, 2026-09-04."
 )
 PORT_VILA_CENTROID = (-17.7415, 168.3150)
 
@@ -73,9 +73,9 @@ CONTRIBUTOR_RECORDS = {
         "lat": -17.724933,
         "lng": 168.317207,
         "plus_code": "78F8+XWH",
-        "contributor": "Guy Lavender Forsyth",
+        "contributor": "a project contributor",
         "observed": "2026-08-31",
-        # guy's field note on that record: the sda english congregation uses the building on
+        # the contributor's field note on that record: the sda english congregation uses the building on
         # saturdays, a tongan congregation on sundays, and a chinese christian group a second
         # room at the same time on sunday
     },
@@ -489,7 +489,7 @@ def build(docx: Path) -> dict:
             "task_brief": brief_for(row),
             "source_context": {
                 "case_type": "council_list_lead",
-                "selection_reason": "Seeded from the Vanuatu Christian Council's September 2026 list of Port Vila churches for Guy Lavender Forsyth's field verification.",
+                "selection_reason": "Seeded from the Vanuatu Christian Council's September 2026 list of Port Vila churches for field verification by a project collaborator.",
                 "council_list": {
                     "citation": SOURCE_CITATION,
                     "locator": row["source_locator"],

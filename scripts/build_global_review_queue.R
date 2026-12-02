@@ -10,6 +10,9 @@ suppressPackageStartupMessages({
   library(purrr)
 })
 
+# drop_contact_tags()
+source(file.path("scripts", "contact_tags.R"))
+
 category_order <- c(
   "placeholder_name" = 1,
   "generic_worship_label" = 1,
@@ -61,28 +64,6 @@ iter_input_files <- function(input_path) {
     pattern = "_places_cleaned\\.json$",
     full.names = TRUE
   ))
-}
-
-# contact details copied from openstreetmap (telephone numbers, email
-# addresses, social-media handles, and free-text notes that carry either) stay
-# out of every product built here: the outputs can be published, and some of
-# the numbers are personal mobiles. scripts/build_global_review_queue.R and
-# scripts/normalize_global_places.R carry the same rule.
-contact_tag_pattern <- "^(contact:|phone|mobile|fax|e-?mail|facebook|instagram|twitter)|:(phone|mobile|fax|e-?mail)$"
-free_text_tags <- c("note", "description", "comment", "fixme")
-contact_value_pattern <- "[\\w.+-]+@[\\w-]+\\.[\\w.-]+|\\+\\d{1,3}[\\s-]?\\(?\\d|\\b0\\d{1,2}[\\s-]\\d{3}[\\s-]?\\d{3,4}\\b|\\(0\\d\\)\\s?\\d{3}"
-
-drop_contact_tags <- function(tags) {
-  if (length(tags) == 0) {
-    return(tags)
-  }
-  keys <- names(tags)
-  by_key <- grepl(contact_tag_pattern, keys, perl = TRUE, ignore.case = TRUE)
-  in_free_text <- tolower(sub(":.*$", "", keys)) %in% free_text_tags
-  by_value <- in_free_text & vapply(tags, function(value) {
-    is.character(value) && length(value) == 1 && grepl(contact_value_pattern, value, perl = TRUE)
-  }, logical(1))
-  tags[!(by_key | by_value)]
 }
 
 matches_pattern <- function(pattern, value) {
