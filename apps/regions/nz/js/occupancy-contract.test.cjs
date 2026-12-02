@@ -154,7 +154,9 @@ check("a move within the site followed by its new position passes", occupancy.va
 check("a move within the site followed by the same pin fails", /new position/.test(occupancy.validateSet([first, { ...valid, startDate: "1981" }], REFERENCE, TASK_POINT)));
 check("a move within the site as the last period fails", /following period at its new position/.test(occupancy.validateSet([first], REFERENCE, TASK_POINT)));
 check("a move to a different property may end the record", occupancy.validateSet([offSite], REFERENCE, TASK_POINT) === "");
-check("a move to a different property cannot continue at the new place", /starts a new place of worship/.test(occupancy.validateSet([offSite, second], REFERENCE, TASK_POINT)));
+check("a move to a different property cannot continue at the new place", /identifier stays with this site/.test(occupancy.validateSet([offSite, second], REFERENCE, TASK_POINT)));
+check("the move message allows a destination that is already a place of worship", /may already be a place of worship; name it as the linked place/.test(occupancy.validateSet([offSite, second], REFERENCE, TASK_POINT)) && !/starts a new place of worship/.test(occupancy.validateSet([offSite, second], REFERENCE, TASK_POINT)));
+check("a move to a place already in the registry may end the record", occupancy.validateSet([{ ...offSite, successorSiteId: "pow:aaaaaaaaaaaaaaaaaaaaaaaaaa" }], REFERENCE, TASK_POINT) === "");
 check("worship resumed at the old site follows a move off it", occupancy.validateSet([offSite, { ...valid, startDate: "2001", startBasis: "reopening_stated" }], REFERENCE, TASK_POINT) === "");
 check("more than 20 periods fail", /at most 20/.test(occupancy.validateSet(new Array(21).fill(closed), REFERENCE, TASK_POINT)));
 

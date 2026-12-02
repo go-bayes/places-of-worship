@@ -154,6 +154,10 @@ export async function submitHistoricalClaimHandler(ctx: MutationCtx, args: typeo
       created_at: now,
       updated_at: now,
       claim_kind: args.claim.claim_kind,
+      // definition 0.1.7: the coded value of a dated-attribute claim, and
+      // the authority behind a classification
+      ...(args.claim.value_code?.trim() ? { value_code: args.claim.value_code.trim() } : {}),
+      ...(args.claim.issuing_authority?.trim() ? { issuing_authority: args.claim.issuing_authority.trim() } : {}),
       claim_timing: args.claim.claim_timing,
       claim_text: args.claim.claim_text.trim(),
       reference_date: referenceDate,

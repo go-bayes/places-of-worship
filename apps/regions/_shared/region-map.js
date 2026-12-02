@@ -887,13 +887,19 @@ function datedPlacePopupHtml(pr, coords) {
   const [lng, lat] = coords;
   const name = pr.name || UNNAMED_PLACE;
   const reviewed = pr.source === "reviewed_occupancy";
+  // a v2 place's annual record stands for one counted year: its start_year
+  // and end_year are that year, so the dated span and the founding are read
+  // from the cited period and the place's founding_year instead
+  const annual = reviewed && Number.isFinite(pr.target_year);
+  const shownStart = annual ? pr.period_start_year : pr.start_year;
+  const shownEnd = annual ? pr.period_end_year : pr.end_year;
   // a reviewed period states its windows: "1899–1901 to 1960" reads
   // as a start somewhere in 1899–1901 and an end in 1960
   const startWords = reviewed && Number.isFinite(pr.start_lower) && Number.isFinite(pr.start_upper) && pr.start_lower !== pr.start_upper
     ? `${pr.start_lower}–${pr.start_upper}`
     : reviewed && !Number.isFinite(pr.start_lower) && Number.isFinite(pr.start_upper)
       ? `by ${pr.start_upper}`
-      : `${pr.start_year || "?"}`;
+      : `${shownStart || "?"}`;
   const endWords = reviewed && pr.end_unknown
     ? "end undated"
     : reviewed && Number.isFinite(pr.end_lower) && Number.isFinite(pr.end_upper) && pr.end_lower !== pr.end_upper
@@ -902,16 +908,18 @@ function datedPlacePopupHtml(pr, coords) {
         ? `after ${pr.end_lower}`
         : reviewed && pr.still_active_asof
           ? `in use as of ${pr.still_active_asof}`
-          : `${pr.end_year || "present"}`;
+          : `${shownEnd || "present"}`;
   const span = reviewed ? `${startWords} to ${endWords}` : `${pr.start_year || "?"}–${pr.end_year || "present"}`;
+  const founded = annual ? pr.founding_year : pr.start_year;
   const prospective = censusState.enabled &&
-    Number.isFinite(pr.start_year) && pr.start_year > censusState.year;
+    Number.isFinite(founded) && founded > censusState.year;
   const osmUrl = osmObjectUrl(pr.osm_type, pr.osm_id);
   return `<div class="popup-header"><span class="popup-title">${escText(name)}</span></div>` +
     `<div class="place-attrs">` +
     (pr.religion ? `<div class="place-attr"><span class="place-attr-key">Religion</span><span class="place-attr-val">${escText(pr.religion)}</span></div>` : "") +
     (pr.denomination ? `<div class="place-attr"><span class="place-attr-key">Denomination</span><span class="place-attr-val">${escText(pr.denomination)}</span></div>` : "") +
     `<div class="place-attr"><span class="place-attr-key">Dated</span><span class="place-attr-val">${escText(span)}</span></div>` +
+    (annual ? `<div class="place-attr"><span class="place-attr-key">Counted</span><span class="place-attr-val">in use in ${escText(pr.target_year)}</span></div>` : "") +
     (reviewed && Number.isFinite(pr.radius_m) ? `<div class="place-attr"><span class="place-attr-key">Location</span><span class="place-attr-val">approximate, within ${pr.radius_m >= 1000 ? `${pr.radius_m / 1000} km` : `${pr.radius_m} m`}</span></div>` : "") +
     (reviewed && pr.end_reason ? `<div class="place-attr"><span class="place-attr-key">Ended</span><span class="place-attr-val">${escText(String(pr.end_reason).replace(/_/g, " "))}</span></div>` : "") +
     `</div>` +
@@ -5107,7 +5115,8 @@ function ensureDashedRingImage() {
 // the predicate for a place alive at year Y (identical on every surface,
 // docs/development/temporal-place-layer.md): start_year present and <= Y,
 // end_year absent, null, or >= Y. point geometry only: transition lines
-// share the source
+// share the source. a v2 place's annual record has start_year and end_year
+// both at its counted year, so it passes in exactly the years it is counted
 function datedAliveFilter(year) {
   return ["all",
     ["==", ["geometry-type"], "Point"],
@@ -5129,6 +5138,32 @@ function datedWindowFilter(year) {
     ["all", ["==", ["get", "end_unknown"], true], ["has", "start_upper"], [">", year, ["get", "start_upper"]]]
   ];
 }
+// the founding years the later-foundations count reads: a dot's start_year,
+// except a v2 place's annual records, whose start_year is the counted year.
+// such a place is read once, from the record marked founding_record, at its
+// founding_year (the earliest start of its periods)
+function datedFoundingYears(features) {
+  const out = [];
+  for (const f of features) {
+    const pr = (f && f.properties) || {};
+    if (Number.isFinite(pr.target_year)) {
+      if (pr.founding_record === true && Number.isFinite(pr.founding_year)) out.push(pr.founding_year);
+    } else if (Number.isFinite(pr.start_year)) {
+      out.push(pr.start_year);
+    }
+  }
+  return out;
+}
+// the later-foundations tier: dots founded after the selected year, with a
+// v2 place drawn once, at its founding record, from its founding_year
+function datedFutureFilter(year) {
+  return ["all",
+    ["==", ["geometry-type"], "Point"],
+    ["any",
+      ["all", ["!", ["has", "target_year"]], ["has", "start_year"], [">", ["get", "start_year"], year]],
+      ["all", ["==", ["get", "founding_record"], true], ["has", "founding_year"], [">", ["get", "founding_year"], year]]]
+  ];
+}
 // one fetch serves both the source and the legend's counts; a failed fetch
 // clears the in-flight promise so the next show retries
 function loadDatedPlaces() {
@@ -5143,9 +5178,7 @@ function loadDatedPlaces() {
         // the future count feeds the legend: an honest "2 places founded
         // after 2018" stops an almost-empty layer reading as a broken control
         const features = geo.features || [];
-        datedStartYears = features
-          .map((f) => f.properties && f.properties.start_year)
-          .filter((y) => Number.isFinite(y));
+        datedStartYears = datedFoundingYears(features);
         datedHasReviewed = features.some((f) => f.properties && f.properties.source === "reviewed_occupancy");
         datedGeojson = geo;
         return geo;
@@ -5315,11 +5348,7 @@ function syncDatedPlaces(showAlive, showFuture) {
   setVisible(DATED.transitionLayer, showAlive);
   if (!map.getLayer(DATED.futureLayer)) return;
   if (showFuture) {
-    map.setFilter(DATED.futureLayer, ["all",
-      ["==", ["geometry-type"], "Point"],
-      ["has", "start_year"],
-      [">", ["get", "start_year"], censusState.year]
-    ]);
+    map.setFilter(DATED.futureLayer, datedFutureFilter(censusState.year));
     map.setLayoutProperty(DATED.futureLayer, "visibility", "visible");
   } else {
     map.setLayoutProperty(DATED.futureLayer, "visibility", "none");
