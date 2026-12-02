@@ -567,10 +567,13 @@ const waitingText = "A nomination from the map is waiting at (-41.28650, 174.776
   assert.strictEqual(loaded.calls.slice(before).filter(call => call[0] === "placePin").length, 0);
 }
 
-// signing out hides the notice, forgets the request and leaves the device record
+// signing out hides the notice, forgets the request, retires the link's
+// parameters and leaves the device record
 {
   const loaded = branchPortal({ storage: savedStorage() });
   const { app } = loaded;
+  const urls = [];
+  loaded.window.history = { state: null, replaceState: (state, title, url) => urls.push(url) };
   app.portalMode = "add";
   app.applyNominateLink(app.pendingDeepLink);
   assert.strictEqual(noticeKind(loaded), "waiting");
@@ -579,6 +582,8 @@ const waitingText = "A nomination from the map is waiting at (-41.28650, 174.776
   app.signOutBackend();
   assert.strictEqual(loaded.notice.hidden, true);
   assert.strictEqual(app.mapPinRequest, null);
+  assert.strictEqual(urls.length, 1, "sign-out did not retire the waiting link");
+  assert.ok(!new URL(urls[0], "https://example.org").searchParams.has("nominate"), "sign-out left nominate in the address");
   // existing sign-out policy for a shared computer: period cards leave with
   // the session. the rapid-pin record is untouched unless pin mode was open
   // (exitPinMode), which it was not here
@@ -876,6 +881,115 @@ const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsS
   const held = JSON.parse(storage.getItem(periodsKey));
   assert.strictEqual(held.placeKey, "new-place", "quick-entry lane: entering did not reconcile the cards' place");
   assert.ok(!(held.segments || []).some(segment => segment.id === "segment_1"), "quick-entry lane: another place's cards were kept");
+}
+
+
+// --- review repairs (pr #201, 2026-12-02) -------------------------------------
+
+// signing out before confirming the pin of a link-started entry retires the
+// link: sign-out releases the request before exitPinMode, which would
+// otherwise no longer see it and leave nominate, lat and lng in the address
+{
+  const loaded = retiringPortal();
+  const { app } = loaded;
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(app.mapPinRequest.startedEntry, true);
+  app.backend = { signOut() {}, configured: true };
+  app.applyFilters = () => {};
+  app.signOutBackend();
+  assert.strictEqual(app.pinMode, false, "sign-out left pin mode open");
+  assertRetired(loaded, "sign-out before confirmation");
+  const reloaded = constructPortal({ search: new URL(loaded.urls[0], "https://example.org").search });
+  assert.strictEqual(reloaded.app.pendingDeepLink, null, "a reload after sign-out restored the link");
+}
+
+// an expired session with a request waiting: the sign-in card takes the
+// request back as a held link, the notice hides, and nothing on it can act
+// while signed out; the next sign-in applies the link again
+{
+  const loaded = branchPortal({ storage: savedStorage() });
+  const { app } = loaded;
+  app.portalMode = "add";
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(noticeKind(loaded), "waiting");
+  const waitingButton = findNodes(loaded.notice, node => node.tagName === "button")[0];
+  // the expiry path: backendUser cleared, then the panel repainted
+  delete app.renderBackendPanel;
+  mountSignInCard(loaded);
+  app.renderBackendPanel();
+  assert.strictEqual(noticeKind(loaded), null, "the notice stayed after the session expired");
+  assert.strictEqual(app.mapPinRequest, null, "the request stayed outside sign-in");
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate", "the request was not held for sign-in");
+  assert.strictEqual(
+    loaded.elements.get("pendingLinkNote").textContent,
+    "Sign in to nominate the place at the pin (-41.28650, 174.77620); it opens here after sign-in",
+    "the sign-in card did not name the held point",
+  );
+  // a stale press on the old button (confirm throws if asked) does nothing
+  const before = loaded.calls.length;
+  waitingButton.click();
+  assert.strictEqual(loaded.calls.length, before, "the stale button acted while signed out");
+  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed, "the device record changed while signed out");
+  // and a request present while signed out is held, never applied
+  app.mapPinRequest = { latitude: -41.2865, longitude: 174.7762, hasCoords: true, startedEntry: false };
+  app.pendingDeepLink = null;
+  app.nominateAtMapPin();
+  assert.strictEqual(loaded.calls.length, before, "nominateAtMapPin acted while signed out");
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
+  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed);
+  // signing in again applies the held link: the saved entry still comes first
+  app.backendUser = { _id: "user_1" };
+  app.applyPendingDeepLink();
+  assert.strictEqual(noticeKind(loaded), "waiting", "the held link did not wait again after sign-in");
+}
+
+// already in add with unsaved changes: the link asks before it replaces them
+{
+  const loaded = branchPortal({ real: ["setPortalMode"] });
+  const { app, window: win } = loaded;
+  app.portalMode = "add";
+  app.formDirty = true;
+  app.formDirtyTaskId = "task_7";
+  const asked = [];
+  win.confirm = message => { asked.push(message); return false; };
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.deepStrictEqual(asked, ["You have unsaved entries. Discard them and nominate at the map pin?"]);
+  assert.strictEqual(noticeKind(loaded), "unsaved", "refusing the prompt did not leave the link waiting");
+  assert.deepStrictEqual(callNames(loaded), [], "refusing the prompt still opened the link's entry");
+  assert.strictEqual(app.formDirty, true, "refusing the prompt cleared the unsaved changes");
+  // the notice's button asks again; accepted, the link's entry opens
+  win.confirm = message => { asked.push(message); return true; };
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.strictEqual(asked.length, 2, "the notice button did not ask about unsaved changes");
+  assert.deepStrictEqual(callNames(loaded), ["setView", "enterPinMode", "placePin"]);
+  assert.strictEqual(app.formDirty, false);
+  assert.strictEqual(app.mapPinRequest.startedEntry, true);
+  assert.strictEqual(noticeKind(loaded), null);
+}
+
+// a saved entry keeps the map on its own pin: whether the resume runs now or
+// ran before (a kept sign-in) the map is set on the saved pin, not the link
+for (const [label, resumedBefore] of [["resumed now", false], ["resumed before", true]]) {
+  const loaded = branchPortal({ storage: savedStorage() });
+  const { app } = loaded;
+  const savedPoint = { lat: -45.8788, lng: 170.5028 };
+  const savedMarker = { getLatLng: () => savedPoint };
+  app.portalMode = "add";
+  if (resumedBefore) {
+    app.pinMode = true;
+    app.pinMarker = savedMarker;
+  }
+  app.resumeRapidPinFromDevice = () => {
+    loaded.calls.push(["resume"]);
+    if (app.pinMode) return false;
+    app.pinMode = true;
+    app.pinMarker = savedMarker;
+    return true;
+  };
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.deepStrictEqual(callNames(loaded), ["resume", "setView"], `${label}: unexpected calls`);
+  assert.strictEqual(loaded.calls[1][1], savedPoint, `${label}: the map was not set on the saved pin`);
+  assert.strictEqual(noticeKind(loaded), "waiting");
 }
 
 console.log("map-pin-nomination-dom tests passed");

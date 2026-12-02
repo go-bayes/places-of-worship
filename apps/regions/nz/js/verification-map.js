@@ -2762,6 +2762,8 @@ class NzVerificationMap {
         }
 
         if (!this.backendUser) {
+            // an expired session leaves no nomination waiting in the notice
+            this.holdMapPinRequestForSignIn();
             // fewer words (jb 2026-09-19): the google button, one line to
             // ask for access, and the account help folded away. the batch
             // id already sits in the header; the invited address shows only
@@ -3035,10 +3037,16 @@ class NzVerificationMap {
         this.backend?.signOut({ deliberate: true });
         this.backendUser = null;
         this.signedOutDeliberately = true;
-        // a held request belongs to the session that opened it; the device
-        // record stays for the next sign-in
-        this.renderMapPinNotice(null);
-        this.mapPinRequest = null;
+        // a held request belongs to the session that opened it, so a
+        // deliberate sign-out uses the link up: its parameters leave the
+        // address before exitPinMode below, which no longer sees the request,
+        // and a reload cannot offer it to the next person. the device record
+        // stays for the next sign-in
+        if (this.mapPinRequest) {
+            this.releaseMapPinRequest();
+        } else {
+            this.renderMapPinNotice(null);
+        }
         // a deliberate sign-out forgets the chosen activity; an expired
         // session (backendUser cleared elsewhere) keeps it for the return
         if (this.pinMode) this.exitPinMode();
@@ -7566,8 +7574,22 @@ class NzVerificationMap {
             } else {
                 this.setPortalMode("add");
             }
+            // the map shows the saved entry's pin, not the waiting point: a
+            // kept sign-in may have resumed the entry before
+            // maybeOpenIssueDeepLink centred the map on the link
+            const savedLatLng = this.pinMode ? this.pinMarker?.getLatLng?.() : null;
+            if (savedLatLng) this.map.setView(savedLatLng, this.map.getZoom(), { animate: false });
             this.renderMapPinNotice(this.portalMode === "add" ? "waiting" : "unsaved");
             return;
+        }
+        // already in add, setPortalMode returns before its question about
+        // unsaved changes, so it is asked here; refused, the link waits
+        if (this.portalMode === "add" && this.formDirty) {
+            if (!window.confirm("You have unsaved entries. Discard them and nominate at the map pin?")) {
+                this.renderMapPinNotice("unsaved");
+                return;
+            }
+            this.clearFormDirty();
         }
         this.setPortalMode("add");
         if (this.portalMode !== "add") {
@@ -7640,6 +7662,28 @@ class NzVerificationMap {
         notice.hidden = false;
     }
 
+    // signed out with a request still waiting (an expired session; a
+    // deliberate sign-out has already released it): the request goes back
+    // behind sign-in as a held link, so the sign-in card names its point
+    // again, onBackendSignedIn applies it after the next sign-in, and the
+    // notice, whose button could otherwise discard the device record and
+    // open placement while signed out, is hidden. an entry the request has
+    // already started stays as it is
+    holdMapPinRequestForSignIn() {
+        const request = this.mapPinRequest;
+        if (!request || request.startedEntry) return;
+        if (!this.pendingDeepLink) {
+            this.pendingDeepLink = {
+                mode: "nominate",
+                latitude: request.latitude,
+                longitude: request.longitude,
+                hasCoords: request.hasCoords,
+            };
+        }
+        this.mapPinRequest = null;
+        this.renderMapPinNotice(null);
+    }
+
     // the link is used up: its parameters leave the address, the request is
     // forgotten and the notice is hidden (brief 3.2, change 6)
     releaseMapPinRequest() {
@@ -7657,6 +7701,11 @@ class NzVerificationMap {
     nominateAtMapPin() {
         const request = this.mapPinRequest;
         if (!request) return;
+        // nominating needs an account, as the held link does (r-h4)
+        if (!this.backendUser) {
+            this.holdMapPinRequestForSignIn();
+            return;
+        }
         const precedence = mapPinPrecedence({
             rapidLane: RAPID_NOMINATION_ENTRY,
             savedPin: this.readRapidDraft("rapid-pin")?.pin,
