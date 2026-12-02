@@ -188,7 +188,7 @@ ROWS = [
     ("Vanuatu Indigenous Seventh Day Adventist Church (Self-Supporting SDA), Pango headquarters", "Seventh-day Adventist (self-supporting breakaway)", SDA, "Pango", "Part Two p.29 (Half road Pango); Part One no. 46", "1997", "2010-02", "Broke away from SDA 1997 over tithing; headquarters and first self-supporting ministry at Pango; signage 'Eselpako Seventh Day Adventist Church'; clinic at Pango."),
     ("Self-Supporting SDA, Erakor", "Seventh-day Adventist (self-supporting breakaway)", SDA, "Erakor", "Part Two p.29 (Half road Pango); Part One no. 46", None, "2010-02", ""),
     ("Self-Supporting SDA, Teouma", "Seventh-day Adventist (self-supporting breakaway)", SDA, "Teouma", "Part Two p.29 (Half road Pango); Part One no. 46", None, "2010-02", ""),
-    ("Self-Supporting SDA, Roundabout bridge", "Seventh-day Adventist (self-supporting breakaway)", SDA, "Roundabout bridge", "Part Two p.29 (Half road Pango); Part One no. 46", None, "2010-02", "'Roundabout bridge' not located; ask Guy."),
+    ("Self-Supporting SDA, Roundabout bridge", "Seventh-day Adventist (self-supporting breakaway)", SDA, "Roundabout bridge", "Part Two p.29 (Half road Pango); Part One no. 46", None, "2010-02", "'Roundabout bridge' not located; to be confirmed in the field."),
     ("Self-Supporting SDA, Blacksands", "Seventh-day Adventist (self-supporting breakaway)", SDA, "Blacksands", "Part Two p.29 (Half road Pango); Part One no. 46", None, "2010-02", ""),
     ("United Pentecostal Church International, Half road Pango", "United Pentecostal Church International", P, "Half road Pango", "Part Two p.30 (Half road Pango); Part One no. 43", None, SURVEY_DATE, "About 100 members."),
     # Erakor half road, p. 30

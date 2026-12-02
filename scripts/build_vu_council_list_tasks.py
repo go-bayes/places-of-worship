@@ -154,11 +154,11 @@ _e(25, "Church of Christ", "christian.church_of_christ", "Vila Central Hospital,
 _e(26, "Presbyterian Reformed", "christian.reformed", "Freswota 5", "described_locality", "low")
 _e(27, "Assemblies of God", "christian.pentecostal", "Freswota 5", "described_locality", "low")
 _e(28, "Christian (affiliation not stated)", "christian", None, "manual_match", "medium", record="vcc_conference_room",
-   note="'(VCC)' is the Vanuatu Christian Council conference building (Guy, 2026-09-14). Guy's field note of 2026-08-31 records a Chinese Christian group worshipping in its second room on Sundays.")
+   note="'(VCC)' is the Vanuatu Christian Council conference building (project collaborator, 2026-09-14). A contributor's field note of 2026-08-31 records a Chinese Christian group worshipping in its second room on Sundays.")
 _e(29, "Seventh-day Adventist", "christian.seventh_day_adventist", None, "manual_match", "medium", record="vcc_conference_room",
-   note="'(VCC)' is the Vanuatu Christian Council conference building (Guy, 2026-09-14). Guy's field note of 2026-08-31 records the SDA English congregation worshipping there on Saturdays.")
+   note="'(VCC)' is the Vanuatu Christian Council conference building (project collaborator, 2026-09-14). A contributor's field note of 2026-08-31 records the SDA English congregation worshipping there on Saturdays.")
 _e(30, "Christian (affiliation not stated)", "christian", None, "manual_match", "low", record="vcc_conference_room",
-   note="'(VCC)' is the Vanuatu Christian Council conference building (Guy, 2026-09-14). Guy's field note of 2026-08-31 names a Tongan congregation on Sundays but not Christ Embassy; confirm whether they are the same group.")
+   note="'(VCC)' is the Vanuatu Christian Council conference building (project collaborator, 2026-09-14). A contributor's field note of 2026-08-31 names a Tongan congregation on Sundays but not Christ Embassy; confirm whether they are the same group.")
 _e(31, "Presbyterian", "christian.presbyterian", "Beverly Hills", "described_locality", "low")
 _e(32, "Assemblies of God", "christian.pentecostal", "Beverly Hills", "described_locality", "low")
 _e(33, "Presbyterian", "christian.presbyterian", "Beverly Hills", "described_locality", "low")

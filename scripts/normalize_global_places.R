@@ -68,6 +68,28 @@ extract_address <- function(tags) {
   paste(address_parts, collapse = ", ")
 }
 
+# contact details copied from openstreetmap (telephone numbers, email
+# addresses, social-media handles, and free-text notes that carry either) stay
+# out of every product built here: the outputs can be published, and some of
+# the numbers are personal mobiles. scripts/build_global_review_queue.R and
+# scripts/normalize_global_places.R carry the same rule.
+contact_tag_pattern <- "^(contact:|phone|mobile|fax|e-?mail|facebook|instagram|twitter)|:(phone|mobile|fax|e-?mail)$"
+free_text_tags <- c("note", "description", "comment", "fixme")
+contact_value_pattern <- "[\\w.+-]+@[\\w-]+\\.[\\w.-]+|\\+\\d{1,3}[\\s-]?\\(?\\d|\\b0\\d{1,2}[\\s-]\\d{3}[\\s-]?\\d{3,4}\\b|\\(0\\d\\)\\s?\\d{3}"
+
+drop_contact_tags <- function(tags) {
+  if (length(tags) == 0) {
+    return(tags)
+  }
+  keys <- names(tags)
+  by_key <- grepl(contact_tag_pattern, keys, perl = TRUE, ignore.case = TRUE)
+  in_free_text <- tolower(sub(":.*$", "", keys)) %in% free_text_tags
+  by_value <- in_free_text & vapply(tags, function(value) {
+    is.character(value) && length(value) == 1 && grepl(contact_value_pattern, value, perl = TRUE)
+  }, logical(1))
+  tags[!(by_key | by_value)]
+}
+
 normalize_religion <- function(religion_value) {
   if (is.null(religion_value) || is.na(religion_value) || religion_value == "") {
     return("unknown")
@@ -167,12 +189,11 @@ normalize_record <- function(record, payload) {
     country_code = payload$country_code,
     type = "churches",
     website = tags[["website"]] %||% "",
-    phone = tags[["phone"]] %||% "",
     address = extract_address(tags),
     start_date = tags[["start_date"]] %||% NA_character_,
     snapshot_date = payload$snapshot_date %||% "undated",
     source_bundle = payload$source_bundle %||% "unknown",
-    tags_raw = tags
+    tags_raw = drop_contact_tags(tags)
   )
 }
 
