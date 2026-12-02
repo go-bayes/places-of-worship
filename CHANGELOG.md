@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-12-03 (the public boundary check runs on pull_request)
+
+- `.github/workflows/public-boundary.yml` now runs on `pull_request` in place of `pull_request_target`. Since 2 December 2026 GitHub blocks `pull_request_target` on public repositories unless an Actions policy allows it, so the check stopped starting and every pull request waited on a required check that never ran. The check reads no secret and needs no write token, so it loses nothing by the change. The scanner is still taken from the base branch, now by checking out the pull request's base commit, and the job still reads the pull request's commits as data without checking them out or running them. One difference remains: the workflow file itself now comes from the pull request, so a change to it appears in that pull request's diff.
+- Files: `.github/workflows/public-boundary.yml`.
+
 ### 2026-12-02 (wording edits to definition 0.1.7 from the prose linter)
 
 - Proposed copy edits to `docs/operational-definition.md` and its dated 0.1.7 snapshot, drawn from a prose-linter pass: 29 edits restore omitted relative pronouns, name the referents of "the two" and bring subjects closer to their verbs. Four further plain-language edits state that each community has an identifier separate from that of the place where it worships, with examples of what counts as a community and the dated changes recorded for it; name the two kinds of uncertainty in the Göbekli Tepe example; say *communal places of worship* in place of *shared sites* in the passage on Fustel; and say the shift would be obscured rather than invisible. No rule changes. Copy-edited ruling sentences keep their register ids; the definition stamp, the generated register copies, `apps/guides/definition.html` and the export fixtures are regenerated.

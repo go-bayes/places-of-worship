@@ -2,16 +2,20 @@
 #
 # no secret is read here: project-specific patterns stay out of public CI, and maintainers run them
 # locally before pushing (node scripts/check_public_boundary.mjs --help). the job runs on
-# pull_request_target so that the scanner comes from the base branch (trusted/), not from the pull
-# request, and it never executes or checks out pull-request code: the commits to scan are fetched
-# quietly into an empty repository (subject/) and read as git objects, so neither branch names nor
-# commit subjects reach the log. the log names where a finding is and which built-in rule fired,
-# never the matched text. opaque files missing from the base branch's review list are printed as an
-# advisory. the job blocks a merge only if main requires this check (branch protection).
+# pull_request: since 2 December 2026 github blocks pull_request_target on public repositories unless
+# an actions policy allows it, and this job needs nothing that trigger gives (no secret, no write
+# token). the scanner still comes from the base branch (trusted/), checked out at the pull request's
+# base commit, and the job never executes or checks out pull-request code: the commits to scan are
+# fetched quietly into an empty repository (subject/) and read as git objects, so neither branch
+# names nor commit subjects reach the log. the log names where a finding is and which built-in rule
+# fired, never the matched text. opaque files missing from the base branch's review list are printed
+# as an advisory. one thing does come from the pull request under this trigger: this workflow file,
+# so a change to it shows in the pull request's diff and is reviewed there. the job blocks a merge
+# only if main requires this check (branch protection).
 name: public boundary
 
 on:
-  pull_request_target:
+  pull_request:
   push:
     branches: [main]
 
@@ -22,9 +26,10 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - name: check out the trusted scanner (base branch, or main on push)
+      - name: check out the trusted scanner (the pull request's base commit, or main on push)
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
           path: trusted
           persist-credentials: false
       - uses: actions/setup-node@v4
