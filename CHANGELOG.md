@@ -105,8 +105,8 @@
 
 ### 2026-11-20 (country overview footer and the Germany map)
 
-- Country overviews no longer show the "Country card on GitHub" footer link. The link pointed at `research/countries/`, which moved to the private research tier in July, so it returned a 404 on all 102 overviews. The hub and global-map links are unchanged.
-- The Germany map no longer offers "Points: period". Its configuration declared a dated-places file that was never shipped, so the option failed silently. A new test, `apps/regions/_shared/country-data-paths.test.cjs`, fails when any country configuration declares a local data file that is absent.
+- Country overviews no longer show the "Country card on GitHub" footer link. The link pointed at country-card pages that this repository no longer contains, so it returned a 404 on all 102 overviews. The hub and global-map links are unchanged.
+- The Germany map no longer offers "Points: period". Its configuration declared a dated-places file that was never shipped, so the option failed silently. A new test, `apps/regions/_shared/country-data-paths.test.cjs`, fails when a country configuration declares a local boundary, summary, columnar or dated-places file that is absent.
 
 ### 2026-11-16 (review rulings carried into the standing documents)
 
