@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-pGMmup97rV3BsK/amMYnaRRm5jbZlv4NDj9FURd8Dzo='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-MtioFQi6wykKj/iFgFGQEnLhb6tLZL2zXA7ScgblJak='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Trinidad and Tobago</title>
   <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261103d" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261202a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261123c" rel="stylesheet">
   <link href="../_shared/region-map.css?v=20261103c" rel="stylesheet">
 </head>
@@ -29,8 +29,7 @@
     // columns +-1, religion rows +-2, national total -1). This is a source
     // property, not an extraction error: two independent extractors agree on
     // all 255 cells, and the published national row itself sums to 1,322,547
-    // against a printed 1,322,546. Under the documented-discrepancy ruling
-    // (Saint Lucia / Cote d'Ivoire), every cell is transcribed verbatim and
+    // against a printed 1,322,546. Every cell is transcribed verbatim and
     // every residual is recorded, never repaired.
     //
     // The denominator is the NON-INSTITUTIONAL population (1,322,546), the
@@ -38,8 +37,8 @@
     // population (1,328,019); the institutional population is tabulated
     // separately and is not cross-tabbed by religion.
     //
-    // Slot design is the ordinary two-slot (SB/FM/KI precedent, verbatim-cell
-    // variant): religious_affiliation_percent is the sum of the fifteen
+    // Slot design is the ordinary two-slot (verbatim-cell variant):
+    // religious_affiliation_percent is the sum of the fifteen
     // named-religion cells plus the residual Other line, over the printed
     // municipality Total; no_religion_percent is the single census None line.
     // The Not Stated non-response line stays in the denominator and in neither
@@ -52,16 +51,15 @@
     // Single wave only. The 2000 National Census Report publishes religion
     // nationally only (Table 2.6, prorated, tabulable-households base); no
     // post-2011 census exists (COVID-delayed; the census is planned for 2027).
-    // The single-wave municipality page proceeds under the Guinea precedent.
     //
     // Licence needs_review. The CSO asserts copyright and permits reproduction
     // of extracts only for "personal, non-commercial use with permission" with
     // full acknowledgement; its website footer asserts All Rights Reserved, and
-    // no open-data licence is stated. The derived aggregate summary ships with
-    // CSO attribution under BUILD-THEN-ASK, pending a CSO reuse confirmation
-    // (courtesy ask recorded for the PI); nothing here implies the licence is
-    // settled. Boundaries are OCHA COD-AB TTO ADM1 (Creative Commons
-    // Attribution for Intergovernmental Organisations, CC BY-IGO), geometry
+    // no open-data licence is stated. The derived aggregate summary is
+    // published with CSO attribution; reuse terms have not been confirmed by
+    // the CSO, and nothing here implies the licence is settled. Boundaries are
+    // OCHA COD-AB TTO ADM1 (Creative Commons Attribution for
+    // Intergovernmental Organisations, CC BY-IGO), geometry
     // from GADM, joined one-to-one via a name crosswalk; geoBoundaries was
     // rejected because it omits the Borough of Arima (fourteen units).
     window.REGION_CONFIG = {
@@ -130,12 +128,12 @@
       wordmarkLinks: [
         { id: "wordmark-global", label: "religionmap.org", href: "../../global/", title: "Open the global map" }
       ],
-      censusSourceAttribution: 'Census religion © <a href="https://cso.gov.tt/" target="_blank" rel="noopener">Central Statistical Office of Trinidad and Tobago (CSO)</a>, 2011 Population and Housing Census Demographic Report, Table 8 (Non-Institutional Population by Sex, Age Group, Religion and Municipality). Source: Central Statistical Office of Trinidad and Tobago, 2011 Population and Housing Census Demographic Report. Reproduced with acknowledgement of source. The CSO asserts copyright and states no open-data licence; a reuse confirmation is pending and the licence status is under review. &middot; Boundaries © <a href="https://data.humdata.org/dataset/cod-ab-tto" target="_blank" rel="noopener">OCHA COD-AB</a> TTO ADM1 (Creative Commons Attribution for Intergovernmental Organisations, CC BY-IGO), geometry from GADM',
-      censusFlagNote: "* Counts are the 2011 Demographic Report Table 8 verbatim cells (Non-Institutional Population, Both Sexes, All Ages). The published table does not close integer-exact: printed marginals differ from the printed-cell sums by up to ±2 (municipality columns ±1, religion rows ±2, national total −1); every residual is recorded, never repaired, and printed '-' is transcribed as 0. Religious affiliation is the fifteen named categories plus Other; No religion is the single None line; the Not Stated non-response line stays in the denominator and in neither share; the two therefore need not sum to 100. Single wave (2011), municipality level; no change metric. Census data ship with CSO attribution under a build-then-ask posture, licence needs review; boundaries CC BY-IGO."
+      censusSourceAttribution: 'Census religion © <a href="https://cso.gov.tt/" target="_blank" rel="noopener">Central Statistical Office of Trinidad and Tobago (CSO)</a>, 2011 Population and Housing Census Demographic Report, Table 8 (Non-Institutional Population by Sex, Age Group, Religion and Municipality). Source: Central Statistical Office of Trinidad and Tobago, 2011 Population and Housing Census Demographic Report. Reproduced with acknowledgement of source. The CSO asserts copyright and states no open-data licence; reuse terms have not been confirmed by the CSO and the licence status is under review. &middot; Boundaries © <a href="https://data.humdata.org/dataset/cod-ab-tto" target="_blank" rel="noopener">OCHA COD-AB</a> TTO ADM1 (Creative Commons Attribution for Intergovernmental Organisations, CC BY-IGO), geometry from GADM',
+      censusFlagNote: "* Counts are the 2011 Demographic Report Table 8 verbatim cells (Non-Institutional Population, Both Sexes, All Ages). The published table does not close integer-exact: printed marginals differ from the printed-cell sums by up to ±2 (municipality columns ±1, religion rows ±2, national total −1); every residual is recorded, never repaired, and printed '-' is transcribed as 0. Religious affiliation is the fifteen named categories plus Other; No religion is the single None line; the Not Stated non-response line stays in the denominator and in neither share; the two therefore need not sum to 100. Single wave (2011), municipality level; no change metric. Census data are published with CSO attribution; licence needs review; boundaries CC BY-IGO."
     };
   </script>
   <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261202u"></script>
+  <script src="../_shared/region-map.js?v=20261202w"></script>
   <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
 </body>
 </html>

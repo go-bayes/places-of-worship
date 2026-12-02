@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-1y7X6ihcPokMYrkORLgHCpm1d1YsOpuxbRz/xHOZdT8='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-sqmh9Z/2v3Ku0kCTq8jByCcUdQFK9FZTcnJ2guTML8U='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Cambodia · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,10 +11,9 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Cambodia research map; every string traces to
-    // research/countries/kh/route-probe.md (build and re-emit appendices), the
-    // manifest docs/manifests/kh-census-religion-2008-2019.json (construct
-    // notes, validation, and source), or the live REGION_CONFIG in
+    // public record for the Cambodia research map; every string traces to the
+    // provenance manifest kh-census-religion-2008-2019 (construct notes,
+    // validation, and source), or the live REGION_CONFIG in
     // apps/regions/kh/index.html. the minority-share design declarations, the
     // derived-bound wording, and the licence position carry the manifest text,
     // no more and no less. authors nothing.
@@ -43,7 +42,7 @@
           href: "https://nis.gov.kh/en/general-population-census-of-cambodia/",
           construct: "Census religion distribution, one-decimal percentage shares in four categories (Buddhist, Muslims, Christians, Other) by province, re-based to 100 percent; both waves (2008 retabulated, 2019) on the current 25-province frame. The 2019 national counts (priority-table workbook, Table A4) are the reconciliation anchor",
           years: "2008, 2019",
-          licence: "NIS asserts all rights reserved (website footer, quoted verbatim in the manifest); no open-data licence located. The project lead confirmed on 2026-07-11 (PI task 9) that the derived-summaries-with-attribution stance extends to Cambodia; the derived category summaries ship with NIS / Ministry of Planning attribution and the raw report PDFs and workbook stay git-ignored"
+          licence: "NIS asserts all rights reserved (website footer, quoted verbatim in the manifest); no open-data licence located. The derived category summaries ship with NIS / Ministry of Planning attribution; reuse terms have not been confirmed by NIS. The raw report PDFs and workbook stay git-ignored"
         },
         {
           name: "geoBoundaries gbOpen KHM ADM1 (province) boundaries",
@@ -57,7 +56,7 @@
         note: "The committed products are the derived area summary and a simplified province boundary only; the raw census report PDFs, the priority-table workbook, and the boundary GeoJSON are not committed.",
         sourceOfRecord: "National Institute of Statistics (NIS), Ministry of Planning, <a href=\"https://nis.gov.kh/en/general-population-census-of-cambodia/\" target=\"_blank\" rel=\"noopener\">General Population Census of Cambodia 2019</a>, final report Table 2.5.1 (province percentages) with the priority-table workbook Table A4 (2019 national counts) as the anchor; boundaries from <a href=\"https://www.geoboundaries.org/api/current/gbOpen/KHM/ADM1/\" target=\"_blank\" rel=\"noopener\">geoBoundaries KHM ADM1</a>.",
         tables: "Table 2.5.1 is the source of record: one Total, Urban and Rural context block and 25 province rows, each printing Buddhist, Muslims, Christians and Other as one-decimal percentages for 2008 and for 2019, re-based to 100 percent (no Not Stated column). Every row reconciles to 100 within the derived 0.20 pp rounding bound (observed maximum deviation 0.1 pp). The 2019 national row (97.1 / 2.0 / 0.3 / 0.5) is anchored to the Table A4 counts (15,552,211 total; Buddhism 15,096,757), which re-based to exclude the 3,202 Not Stated reproduce the printed shares. The area-summary religious_affiliation_percent field carries the Buddhist reference-group share and no_religion_percent carries its exact complement, the minority share; each row's quality_flag carries the verbatim four-category composition.",
-        licence: "NIS asserts all rights reserved with no open-data licence located; the project lead confirmed on 2026-07-11 (PI task 9) that the derived-summaries-with-attribution stance extends to Cambodia. The derived category summaries therefore ship with NIS / Ministry of Planning attribution and the raw sources stay git-ignored. The geoBoundaries KHM ADM1 geometry is ODbL with attribution and share-alike, © OpenStreetMap contributors.",
+        licence: "NIS asserts all rights reserved with no open-data licence located. The derived category summaries ship with NIS / Ministry of Planning attribution, reuse terms have not been confirmed by NIS, and the raw sources stay git-ignored. The geoBoundaries KHM ADM1 geometry is ODbL with attribution and share-alike, © OpenStreetMap contributors.",
         script: "scripts/build_kh_area_summary.R",
         manifests: [
           { label: "kh-census-religion-2008-2019", href: "docs/manifests/kh-census-religion-2008-2019.json" }

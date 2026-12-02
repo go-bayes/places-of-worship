@@ -14,7 +14,7 @@
     "source_dataset_id": null,
     "snapshot_date": null,
     "basis": "no governed Denmark place-of-worship snapshot is included in this membership data-map release",
-    "notes": "The Denmark membership lane exposes administrative membership metrics only; place-density metrics are hidden until a governed Denmark place layer is built."
+    "notes": "The Denmark membership product exposes administrative membership metrics only; place-density metrics are hidden until a governed Denmark place layer is built."
   },
   "source_datasets": [
     {

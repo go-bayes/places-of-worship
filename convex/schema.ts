@@ -93,6 +93,7 @@ import {
   placeLinkType,
   functionChainDateInput,
   occupancyBridgeStatus,
+  confirmedDates,
 } from "./model";
 import {
   judgmentAccessMethod,
@@ -137,6 +138,10 @@ export default defineSchema({
 
   users: defineTable({
     auth_subject: v.optional(v.string()),
+    // the workos user id (the token's sub) an admin linked to this row
+    // (users:adminLinkWorkosSubject); a workos sign-in reaches the row only
+    // by this id (convex/lib/auth.ts)
+    workos_subject: v.optional(v.string()),
     email: v.optional(v.string()),
     display_name: v.optional(v.string()),
     initials: v.string(),
@@ -146,8 +151,23 @@ export default defineSchema({
     updated_at: v.number(),
   })
     .index("by_auth_subject", ["auth_subject"])
+    .index("by_workos_subject", ["workos_subject"])
     .index("by_email", ["email"])
     .index("by_status", ["status"]),
+
+  // each link and unlink of a person's workos account, written only by the
+  // admin-key mutations users:adminLinkWorkosSubject and
+  // users:adminUnlinkWorkosSubject (docs/development/workos-sessions.md)
+  user_auth_events: defineTable({
+    user_id: v.id("users"),
+    action: v.union(v.literal("link_workos"), v.literal("unlink_workos")),
+    workos_subject: v.string(),
+    note: v.string(),
+    // true when the project lead verified this link by hand, which a row
+    // that reviews, curates or administers needs (convex/lib/auth.ts)
+    hand_linked: v.optional(v.boolean()),
+    created_at: v.number(),
+  }).index("by_user", ["user_id"]),
 
   task_batches: defineTable({
     batch_id: v.string(),
@@ -252,7 +272,10 @@ export default defineSchema({
   })
     .index("by_task_time", ["task_id", "occurred_at"])
     .index("by_actor_time", ["actor_user_id", "occurred_at"])
-    .index("by_event_type_time", ["event_type", "occurred_at"]),
+    .index("by_event_type_time", ["event_type", "occurred_at"])
+    // deep-time stage 1: whether an evidence record was ever submitted
+    // (lib/firstSubmission.ts)
+    .index("by_draft_event", ["evidence_draft_id", "event_type"]),
 
   evidence_drafts: defineTable({
     evidence_draft_id: v.string(),
@@ -346,6 +369,10 @@ export default defineSchema({
     // version when the revision opened (a pre-contract submission)
     revision_of_version_hash: v.optional(v.string()),
     revision_intent: v.optional(revisionIntent),
+    // deep-time stage 1 (ruling 7): the dates of this record a contributor
+    // or curator confirmed below the floor or the observation range; absent
+    // on every record without one, so existing hashes are unchanged
+    confirmed_dates: v.optional(confirmedDates),
   })
     .index("by_evidence_draft_id", ["evidence_draft_id"])
     .index("by_task_status", ["task_id", "draft_status"])
@@ -394,6 +421,8 @@ export default defineSchema({
     // authority behind a legal classification
     value_code: v.optional(v.string()),
     issuing_authority: v.optional(v.string()),
+    // deep-time stage 1 (ruling 7): confirmed dates below the floor
+    confirmed_dates: v.optional(confirmedDates),
   })
     .index("by_historical_claim_id", ["historical_claim_id"])
     .index("by_parent_evidence_draft_id", ["parent_evidence_draft_id"])
@@ -455,6 +484,8 @@ export default defineSchema({
     created_by: v.id("users"),
     created_at: v.number(),
     updated_at: v.number(),
+    // deep-time stage 1 (ruling 7): confirmed dates below the floor
+    confirmed_dates: v.optional(confirmedDates),
   })
     .index("by_occupancy_id", ["occupancy_id"])
     .index("by_parent_evidence_draft_id", ["parent_evidence_draft_id"])
@@ -990,6 +1021,9 @@ export default defineSchema({
   })
     .index("by_object_hash", ["object_hash"])
     .index("by_draft_version", ["evidence_draft_id", "version_index"])
+    // deep-time stage 1: whether a submission route versioned a record
+    // (lib/firstSubmission.ts)
+    .index("by_draft_kind", ["evidence_draft_id", "version_kind"])
     .index("by_family_version", ["evidence_family_id", "version_index"])
     .index("by_task", ["task_id"]),
 
@@ -1013,7 +1047,10 @@ export default defineSchema({
     recorded_at: v.number(),
   })
     .index("by_submission_key", ["submission_key"])
-    .index("by_draft", ["evidence_draft_id"]),
+    .index("by_draft", ["evidence_draft_id"])
+    // deep-time stage 1: whether a submission route receipted a record
+    // (lib/firstSubmission.ts)
+    .index("by_draft_route", ["evidence_draft_id", "route"]),
 
   // append-only ledger of changes to a draft row's current version or
   // activity status (docs/development/evidence-versions.md, retirement and

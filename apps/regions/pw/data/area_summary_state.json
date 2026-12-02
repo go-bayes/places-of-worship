@@ -25,13 +25,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/pw_census/pw_2005_census_monograph.pdf",
       "licence": {
-        "name": "No reuse licence is stated in any Palau Office of Planning and Statistics report or on the Pacific Data Hub. The derived state summaries carry attribution to the Palau Office of Planning and Statistics and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance).",
+        "name": "No reuse licence is stated in any Palau Office of Planning and Statistics report or on the Pacific Data Hub. The derived state summaries carry attribution to the Palau Office of Planning and Statistics and are published as summaries only, not raw data; reuse terms have not been confirmed by the Office of Planning and Statistics.",
         "url": "https://www.palaugov.pw/executive-branch/ministries/finance/budgetandplanning/census-of-population-and-housing/",
         "attribution": "Palau Office of Planning and Statistics, 2005 Census of Population and Housing"
       },
       "citation": "Palau Office of Planning and Statistics, 2005 Census of Population and Housing, Volume II Monograph, Table 10.1.",
       "access_limits": null,
-      "redistribution_limits": "Derived state summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived state summaries only; no reuse licence is stated, and the licence position is under review.",
       "notes": "All persons, all ages; nine-way frame with a distinct None or refused column (222 nationally). Both margins close exactly to the printed national Total of 19,907."
     },
     {
@@ -42,13 +42,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/pw_census/pw_2015_census_vol1.pdf",
       "licence": {
-        "name": "No reuse licence is stated in any Palau Office of Planning and Statistics report or on the Pacific Data Hub. The derived state summaries carry attribution to the Palau Office of Planning and Statistics and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance).",
+        "name": "No reuse licence is stated in any Palau Office of Planning and Statistics report or on the Pacific Data Hub. The derived state summaries carry attribution to the Palau Office of Planning and Statistics and are published as summaries only, not raw data; reuse terms have not been confirmed by the Office of Planning and Statistics.",
         "url": "https://www.palaugov.pw/executive-branch/ministries/finance/budgetandplanning/census-of-population-and-housing/",
         "attribution": "Palau Office of Planning and Statistics, 2015 Census of Population, Housing and Agriculture"
       },
       "citation": "Palau Office of Planning and Statistics, 2015 Census of Population, Housing and Agriculture, Volume I Basic Tables, Table 42.",
       "access_limits": null,
-      "redistribution_limits": "Derived state summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived state summaries only; no reuse licence is stated, and the licence position is under review.",
       "notes": "Persons 18 and over; image-based table transcribed at 150 dpi and reconciled. The nine categories on the printed Palau Total column and the 16 state columns both sum to 8,376."
     },
     {
@@ -59,13 +59,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/pw_census/pw_2020_census_vol1.pdf",
       "licence": {
-        "name": "No reuse licence is stated in any Palau Office of Planning and Statistics report or on the Pacific Data Hub. The derived state summaries carry attribution to the Palau Office of Planning and Statistics and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance).",
+        "name": "No reuse licence is stated in any Palau Office of Planning and Statistics report or on the Pacific Data Hub. The derived state summaries carry attribution to the Palau Office of Planning and Statistics and are published as summaries only, not raw data; reuse terms have not been confirmed by the Office of Planning and Statistics.",
         "url": "https://www.palaugov.pw/executive-branch/ministries/finance/budgetandplanning/census-of-population-and-housing/",
         "attribution": "Palau Office of Planning and Statistics, 2020 Census of Population and Housing"
       },
       "citation": "Palau Office of Planning and Statistics, 2020 Census of Population and Housing, Volume I Basic Tables, Table 42.",
       "access_limits": null,
-      "redistribution_limits": "Derived state summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived state summaries only; no reuse licence is stated, and the licence position is under review.",
       "notes": "Persons 18 and over; image-based table transcribed at 150 dpi and reconciled. No printed Palau subtotal; the 16 state columns sum to 9,303 and the overall Total column (13,576, including overseas legal-residence columns) is a transcription control, never the state denominator."
     },
     {
@@ -188,7 +188,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -214,7 +214,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -240,7 +240,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -266,7 +266,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -292,7 +292,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -318,7 +318,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -344,7 +344,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -370,7 +370,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -396,7 +396,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -422,7 +422,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -448,7 +448,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -474,7 +474,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -500,7 +500,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -526,7 +526,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -552,7 +552,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -578,7 +578,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -604,7 +604,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -630,7 +630,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -656,7 +656,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -682,7 +682,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -708,7 +708,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -734,7 +734,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -760,7 +760,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -786,7 +786,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -812,7 +812,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -838,7 +838,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -864,7 +864,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -890,7 +890,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -916,7 +916,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -942,7 +942,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -968,7 +968,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -994,7 +994,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1020,7 +1020,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -1046,7 +1046,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1072,7 +1072,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1098,7 +1098,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -1124,7 +1124,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1150,7 +1150,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1176,7 +1176,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -1202,7 +1202,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1228,7 +1228,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1254,7 +1254,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -1280,7 +1280,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1306,7 +1306,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1332,7 +1332,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     },
     {
       "country_code": "PW",
@@ -1358,7 +1358,7 @@
         "pw-census-2005-monograph-table-10-1",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;frame_2005_nine_way;no_religion_is_none_or_refused_mixes_none_with_nonresponse;change_withheld_universe_and_frame_break_vs_2015_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1384,7 +1384,7 @@
         "pw-census-2015-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "PW",
@@ -1410,7 +1410,7 @@
         "pw-census-2020-basic-tables-table-42",
         "geoboundaries-plw-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review_pending_pi_ruling;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
+      "quality_flag": "census_affiliation;persons_18_and_over_universe;frame_2015_2020_nine_way;no_religion_folded_into_other_no_separable_none;affiliation_flat_by_construction_100_percent;change_withheld_vs_2005_computable_2015_to_2020;licence_needs_review;boundary_odbl_1_0;no_printed_palau_subtotal_16_state_denominator"
     }
   ]
 }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-kaaaH9r2W1VuYO9R7JV9waoRVqJe1eoRa+wK86B6+04='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-AAZoWiwoTGHVSNTYg2XbgGp77+hJWX5QP8enUaviGHI='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Montenegro · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -12,9 +12,8 @@
   <div id="overview-root"></div>
   <script>
     // public record for the Montenegro research map; every string traces to
-    // research/countries/me/route-probe.md (build appendix), the manifest
-    // docs/manifests/me-census-religion-2003-2023.json (construct notes and
-    // source), or the live REGION_CONFIG in apps/regions/me/index.html. the
+    // the source manifest (me-census-religion-2003-2023: construct notes and
+    // source) or the live REGION_CONFIG in apps/regions/me/index.html. the
     // territorial-scope and suppression wording carry the manifest text, no
     // more and no less.
     window.OVERVIEW_CONFIG = {
@@ -42,7 +41,7 @@
           href: "https://www.monstat.org/eng/",
           construct: "Census self-declared religious affiliation, total-population denominator, 21 municipalities on the 2003–2011 frame",
           years: "2003, 2011, 2023",
-          licence: "MONSTAT reserves all rights; no open-data licence located. The project lead confirmed the derived-summaries-with-attribution stance for MONSTAT on 2026-07-11 (PI task 11); derived category summaries ship with MONSTAT attribution and the raw sources stay git-ignored"
+          licence: "MONSTAT reserves all rights; no open-data licence located. Derived category summaries are published with MONSTAT attribution and the raw sources stay git-ignored"
         },
         {
           name: "geoBoundaries MNE ADM1 (23 features), dissolved to 21 municipalities",
@@ -55,7 +54,7 @@
       accessData: {
         sourceOfRecord: "Statistical Office of Montenegro (MONSTAT), <a href=\"https://www.monstat.org/eng/\" target=\"_blank\" rel=\"noopener\">census releases</a> for 2003 (Book 3), 2011 (Table O19), and 2023 (Release II, Table 2); boundaries from <a href=\"https://www.geoboundaries.org/\" target=\"_blank\" rel=\"noopener\">geoBoundaries</a> MNE ADM1 (2017), dissolved to 21 municipalities.",
         tables: "Religion-by-municipality tables for 2003, 2011 and 2023. The area-summary religious_affiliation fields sum the published named-religion categories and the no_religion fields carry the wave-specific no-religion categories; the total census population is the denominator. Category frames are preserved verbatim per wave; the 2023 municipal table carries statistical-confidentiality suppression on small cells; its affiliation and no-religion counts are therefore published-cell lower bounds, disclosed and never redistributed.",
-        licence: "MONSTAT reserves all rights, with no open-data licence or reproduction clause located; the project lead confirmed the derived-summaries-with-attribution stance for MONSTAT on 2026-07-11 (PI task 11); the derived category summaries therefore ship with MONSTAT attribution and the raw sources stay git-ignored. The geoBoundaries MNE ADM1 geometry is ODbL with attribution and share-alike, © OpenStreetMap contributors.",
+        licence: "MONSTAT reserves all rights, with no open-data licence or reproduction clause located; the derived category summaries are published with MONSTAT attribution and the raw sources stay git-ignored. The geoBoundaries MNE ADM1 geometry is ODbL with attribution and share-alike, © OpenStreetMap contributors.",
         script: "scripts/build_me_area_summary.R",
         manifests: [
           { label: "me-census-religion-2003-2023", href: "docs/manifests/me-census-religion-2003-2023.json" }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-N6EcYngIb2B33Ckj3bWvuTTCGDEPjabX0pBpSueIeyo='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-rHA12gH19/QD8CXV3rVxGynqRok08n51Zqml6cBWEGg='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Antigua and Barbuda · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,8 +11,9 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Antigua and Barbuda research map; the private
-    // research tier holds the route probe, builder, and provenance manifest
+    // public record for the Antigua and Barbuda research map; every string
+    // traces to the census source, the data manifest, or the live
+    // REGION_CONFIG in apps/regions/ag/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "AG",
       countryName: "Antigua and Barbuda",
@@ -29,7 +30,7 @@
         "Two waves carry a documented arithmetic discrepancy in the source. The 2001 Table 14 lines sum to 76,889 against the printed total of 76,886 (+3). The 2011 Table 5.10 lines sum to 84,804 against the printed total of 84,816 (−12). The map carries the printed lines and the printed totals exactly as published and does not repair, rescale, or redistribute either deviation. The 2001 report's Table 15 prints a Both Sexes row that closes exactly to 76,886 but differs from Table 14 in fourteen of 21 lines; Table 14 remains the source of record.",
         "The 1991 Summary Report is a scanned document with no text layer. Its eighteen lines were transcribed from the page image and verified by three column closures (Total 59,355; Male 28,612; Female 30,743) and eighteen row identities. The report distinguishes this tabulated population from the enumerated population of 62,929 and the resident population of 60,847.",
         "The three category frames differ (18, 21, and 24 lines; Seventh Day Adventist becomes Adventist; the 2011 Not stated line prints as Don't know/Not stated). Every wave retains its printed frame; the religious-affiliation change series compares count-derived shares on the headline spine only.",
-        "The 2011 religion table covers the non-institutional population of 84,816; the total resident population is 85,567, a gap of 751 institutional persons. The 2011 census microdata cross religion with parish through the CELADE REDATAM engine, but the engine does not serve its result outside a live session. The parish layer is held pending the Statistics Division and will supersede this national view when supplied."
+        "The 2011 religion table covers the non-institutional population of 84,816; the total resident population is 85,567, a gap of 751 institutional persons. The 2011 census microdata cross religion with parish through the CELADE REDATAM engine, but the engine does not serve its result outside a live session. A parish layer will supersede this national view if the Statistics Division makes the 2011 parish cross-tabulation available."
       ],
       sources: [
         {
@@ -37,14 +38,14 @@
           href: "https://statistics.gov.ag/wp-content/uploads/2017/12/1991-Population-and-Housing-Census.pdf",
           construct: "National census religious affiliation by sex and total, 18 category lines (scanned document, transcribed from the page image)",
           years: "1991",
-          licence: "No printed reuse terms; carried under the Statistics Division data-user permission and the build-then-ask standing ruling"
+          licence: "No printed reuse terms; published with attribution under the Statistics Division data-user permission printed in the 2011 report; reuse terms for this wave have not been confirmed by the Statistics Division"
         },
         {
           name: "Statistics Division, 2001 Census of Population and Housing Summary Volume I, Table 14",
           href: "https://statistics.gov.ag/wp-content/uploads/2017/11/2001-Census-of-Population-and-Housing.pdf",
           construct: "National census religious affiliation by sex and total, 21 category lines",
           years: "2001",
-          licence: "No printed reuse terms; carried under the Statistics Division data-user permission and the build-then-ask standing ruling"
+          licence: "No printed reuse terms; published with attribution under the Statistics Division data-user permission printed in the 2011 report; reuse terms for this wave have not been confirmed by the Statistics Division"
         },
         {
           name: "Statistics Division, 2011 Population and Housing Census Book of Statistical Tables I, Table 5.10",

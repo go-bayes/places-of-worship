@@ -27,13 +27,13 @@
       "retrieval_date": "2026-07-13",
       "local_path": null,
       "licence": {
-        "name": "No stated reuse licence; needs review under build-then-ask posture",
+        "name": "No stated reuse licence; needs review",
         "url": null,
-        "attribution": "Source: Church of Sweden (Svenska kyrkan), svenskakyrkan.se/statistik, 'Medlemmar i Svenska kyrkan 1972-2025', retrieved 2026-07-13. No reuse licence stated; used with attribution under the project's build-then-ask posture pending confirmation."
+        "attribution": "Source: Church of Sweden (Svenska kyrkan), svenskakyrkan.se/statistik, 'Medlemmar i Svenska kyrkan 1972-2025', retrieved 2026-07-13."
       },
       "citation": "Church of Sweden, Medlemmar i Svenska kyrkan 1972-2025.",
       "access_limits": null,
-      "redistribution_limits": "No reuse licence is stated; licence review remains open.",
+      "redistribution_limits": "No reuse licence stated; used with attribution, and reuse terms have not been confirmed by the Church of Sweden.",
       "notes": "Administrative Church of Sweden membership register. The source is not a census measure of affiliation, belief, practice, or attendance. A non-member does not support a no-religion claim."
     },
     {
@@ -124,7 +124,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -150,7 +150,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -176,7 +176,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -202,7 +202,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -228,7 +228,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -254,7 +254,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -280,7 +280,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -306,7 +306,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -332,7 +332,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -358,7 +358,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0;no_population_base_1981_source_blank"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0;no_population_base_1981_source_blank"
     },
     {
       "country_code": "SE",
@@ -384,7 +384,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -410,7 +410,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -436,7 +436,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -462,7 +462,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -488,7 +488,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -514,7 +514,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -540,7 +540,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -566,7 +566,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -592,7 +592,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -618,7 +618,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -644,7 +644,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -670,7 +670,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -696,7 +696,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -722,7 +722,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -748,7 +748,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -774,7 +774,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -800,7 +800,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -826,7 +826,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -852,7 +852,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -878,7 +878,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -904,7 +904,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -930,7 +930,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -956,7 +956,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -982,7 +982,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1008,7 +1008,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1034,7 +1034,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1060,7 +1060,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1086,7 +1086,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1112,7 +1112,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1138,7 +1138,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1164,7 +1164,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1190,7 +1190,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1216,7 +1216,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1242,7 +1242,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1268,7 +1268,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1294,7 +1294,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1320,7 +1320,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1346,7 +1346,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1372,7 +1372,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1398,7 +1398,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1424,7 +1424,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1450,7 +1450,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1476,7 +1476,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     },
     {
       "country_code": "SE",
@@ -1502,7 +1502,7 @@
         "church-of-sweden-membership-1972-2025",
         "geoboundaries-gbopen-swe-adm0-32631220"
       ],
-      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review_build_then_ask;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
+      "quality_flag": "administrative_membership_register;church_of_sweden_membership_not_census_affiliation_not_belief_not_practice;national_only_adm0;percent_printed_verbatim_no_recompute;licence_needs_review;boundary_geoboundaries_swe_adm0_2019_ogl_3_0"
     }
   ]
 }

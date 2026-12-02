@@ -25,13 +25,13 @@
       "retrieval_date": "2026-07-12",
       "local_path": "data/raw/th_census/reports2010",
       "licence": {
-        "name": "No reuse licence is stated on the 2010 census provincial final-report PDFs; the front matter records only the publisher (National Statistical Office, Social Statistics Bureau). The NSO open-data catalogue (catalog.nso.go.th) labels its published datasets 'Creative Commons Attributions' (fetched verbatim from the CKAN package_show API, 2026-07-12), which governs the catalogue's survey datasets rather than these archived census reports. The derived province summaries carry attribution to the National Statistical Office of Thailand and ship STAGED under the BUILD-THEN-ASK ruling (summaries-with-attribution stance, RO/SK/CI/MONSTAT/LK line); an NSO reuse-confirmation is the clean courtesy unblock. The boundary is Open Data Commons Open Database License 1.0 (ODbL; attribution and share-alike to OpenStreetMap).",
+        "name": "No reuse licence is stated on the 2010 census provincial final-report PDFs; the front matter records only the publisher (National Statistical Office, Social Statistics Bureau). The NSO open-data catalogue (catalog.nso.go.th) labels its published datasets 'Creative Commons Attributions' (fetched verbatim from the CKAN package_show API, 2026-07-12), which governs the catalogue's survey datasets rather than these archived census reports. The derived province summaries carry attribution to the National Statistical Office of Thailand; reuse terms have not been confirmed by the NSO. The boundary is Open Data Commons Open Database License 1.0 (ODbL; attribution and share-alike to OpenStreetMap).",
         "url": "https://www.nso.go.th",
         "attribution": "National Statistical Office of Thailand, 2010 Population and Housing Census"
       },
       "citation": "National Statistical Office of Thailand, 2010 Population and Housing Census, Provincial Reports, Table 4 (Population by religion, sex and area).",
       "access_limits": "The live NSO hosts are WAF/Cloudflare-blocked to automation and the statbbi/nsoweb portals are decommissioned; the report PDFs were retrieved from Internet Archive replays of the NSO originals.",
-      "redistribution_limits": "Derived province summaries only; no open-data licence is stated on the census reports. Ships STAGED under BUILD-THEN-ASK with attribution.",
+      "redistribution_limits": "Derived province summaries only; no open-data licence is stated on the census reports. Published with attribution to the NSO; reuse terms have not been confirmed by the NSO.",
       "notes": "77 provincial final reports cached (full-count enumeration); 76 ship on the 2010 frame (the BuengKan report is a deferred re-tabulation of eight old-Nong-Khai amphoes). One Table 4 per province, nine verbatim categories (Buddhism, Islam, Christianity, Hindus, Confucious, Sikh, Others, No religion, Unknown). Category counts sum to the printed province Total exactly or within a +-1 to +-3 person NSO independent-rounding residual, disclosed per province. WholeKingdom and the four regional reports carry the same Table 4 as cross-source controls."
     },
     {
@@ -106,7 +106,7 @@
       "aggregation_rule": "reported province value",
       "uncertainty_display": "quality_flag",
       "default_visibility": true,
-      "notes": "Census affiliation, not practice, attendance, or membership. The deep-South provinces (Pattani, Yala, Narathiwat, Satun) are Muslim-majority and sensitive; render neutrally per the country README."
+      "notes": "Census affiliation, not practice, attendance, or membership. The deep-South provinces (Pattani, Yala, Narathiwat, Satun) are Muslim-majority and sensitive; the NSO record is rendered neutrally."
     },
     {
       "visual_layer_id": "th-province-no-religion",
@@ -154,7 +154,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-37;source_categories_verbatim=Buddhism[พุทธ]=281675;Islam[อิสลาม]=267;Christianity[คริสต์]=1649;Hindus[ฮินดู]=59;Confucious[ขงจื้อ]=13;Sikh[ซิกข์]=13;Others[อื่น ๆ]=53;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-37;source_categories_verbatim=Buddhism[พุทธ]=281675;Islam[อิสลาม]=267;Christianity[คริสต์]=1649;Hindus[ฮินดู]=59;Confucious[ขงจื้อ]=13;Sikh[ซิกข์]=13;Others[อื่น ๆ]=53;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -180,7 +180,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-15;source_categories_verbatim=Buddhism[พุทธ]=249847;Islam[อิสลาม]=3994;Christianity[คริสต์]=213;Hindus[ฮินดู]=172;Confucious[ขงจื้อ]=7;Sikh[ซิกข์]=7;Others[อื่น ๆ]=42;No religion[ไม่มีศาสนา]=9;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-15;source_categories_verbatim=Buddhism[พุทธ]=249847;Islam[อิสลาม]=3994;Christianity[คริสต์]=213;Hindus[ฮินดู]=172;Confucious[ขงจื้อ]=7;Sikh[ซิกข์]=7;Others[อื่น ๆ]=42;No religion[ไม่มีศาสนา]=9;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -206,7 +206,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-10;source_categories_verbatim=Buddhism[พุทธ]=7686022;Islam[อิสลาม]=382385;Christianity[คริสต์]=157534;Hindus[ฮินดู]=22820;Confucious[ขงจื้อ]=6800;Sikh[ซิกข์]=7183;Others[อื่น ๆ]=24330;No religion[ไม่มีศาสนา]=17091;Unknown[ไม่ทราบ]=1053"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-10;source_categories_verbatim=Buddhism[พุทธ]=7686022;Islam[อิสลาม]=382385;Christianity[คริสต์]=157534;Hindus[ฮินดู]=22820;Confucious[ขงจื้อ]=6800;Sikh[ซิกข์]=7183;Others[อื่น ๆ]=24330;No religion[ไม่มีศาสนา]=17091;Unknown[ไม่ทราบ]=1053"
     },
     {
       "country_code": "TH",
@@ -232,7 +232,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-31;source_categories_verbatim=Buddhism[พุทธ]=1261658;Islam[อิสลาม]=1911;Christianity[คริสต์]=7508;Hindus[ฮินดู]=745;Confucious[ขงจื้อ]=278;Sikh[ซิกข์]=131;Others[อื่น ๆ]=1746;No religion[ไม่มีศาสนา]=911;Unknown[ไม่ทราบ]=25"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-31;source_categories_verbatim=Buddhism[พุทธ]=1261658;Islam[อิสลาม]=1911;Christianity[คริสต์]=7508;Hindus[ฮินดู]=745;Confucious[ขงจื้อ]=278;Sikh[ซิกข์]=131;Others[อื่น ๆ]=1746;No religion[ไม่มีศาสนา]=911;Unknown[ไม่ทราบ]=25"
     },
     {
       "country_code": "TH",
@@ -258,7 +258,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-24;source_categories_verbatim=Buddhism[พุทธ]=663790;Islam[อิสลาม]=46041;Christianity[คริสต์]=4457;Hindus[ฮินดู]=231;Confucious[ขงจื้อ]=43;Sikh[ซิกข์]=55;Others[อื่น ๆ]=626;No religion[ไม่มีศาสนา]=360;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-24;source_categories_verbatim=Buddhism[พุทธ]=663790;Islam[อิสลาม]=46041;Christianity[คริสต์]=4457;Hindus[ฮินดู]=231;Confucious[ขงจื้อ]=43;Sikh[ซิกข์]=55;Others[อื่น ๆ]=626;No religion[ไม่มีศาสนา]=360;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -284,7 +284,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-18;source_categories_verbatim=Buddhism[พุทธ]=304407;Islam[อิสลาม]=592;Christianity[คริสต์]=424;Hindus[ฮินดู]=35;Confucious[ขงจื้อ]=23;Sikh[ซิกข์]=18;Others[อื่น ๆ]=47;No religion[ไม่มีศาสนา]=41;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-18;source_categories_verbatim=Buddhism[พุทธ]=304407;Islam[อิสลาม]=592;Christianity[คริสต์]=424;Hindus[ฮินดู]=35;Confucious[ขงจื้อ]=23;Sikh[ซิกข์]=18;Others[อื่น ๆ]=47;No religion[ไม่มีศาสนา]=41;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -310,7 +310,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-36;source_categories_verbatim=Buddhism[พุทธ]=961401;Islam[อิสลาม]=944;Christianity[คริสต์]=1185;Hindus[ฮินดู]=227;Confucious[ขงจื้อ]=59;Sikh[ซิกข์]=57;Others[อื่น ๆ]=9;No religion[ไม่มีศาสนา]=16;Unknown[ไม่ทราบ]=9"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-36;source_categories_verbatim=Buddhism[พุทธ]=961401;Islam[อิสลาม]=944;Christianity[คริสต์]=1185;Hindus[ฮินดู]=227;Confucious[ขงจื้อ]=59;Sikh[ซิกข์]=57;Others[อื่น ๆ]=9;No religion[ไม่มีศาสนา]=16;Unknown[ไม่ทราบ]=9"
     },
     {
       "country_code": "TH",
@@ -336,7 +336,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-22;source_categories_verbatim=Buddhism[พุทธ]=475653;Islam[อิสลาม]=1937;Christianity[คริสต์]=5922;Hindus[ฮินดู]=129;Confucious[ขงจื้อ]=65;Sikh[ซิกข์]=40;Others[อื่น ๆ]=1016;No religion[ไม่มีศาสนา]=849;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-22;source_categories_verbatim=Buddhism[พุทธ]=475653;Islam[อิสลาม]=1937;Christianity[คริสต์]=5922;Hindus[ฮินดู]=129;Confucious[ขงจื้อ]=65;Sikh[ซิกข์]=40;Others[อื่น ๆ]=1016;No religion[ไม่มีศาสนา]=849;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -362,7 +362,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-50;source_categories_verbatim=Buddhism[พุทธ]=1592164;Islam[อิสลาม]=6789;Christianity[คริสต์]=133761;Hindus[ฮินดู]=790;Confucious[ขงจื้อ]=365;Sikh[ซิกข์]=189;Others[อื่น ๆ]=546;No religion[ไม่มีศาสนา]=2420;Unknown[ไม่ทราบ]=17"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-50;source_categories_verbatim=Buddhism[พุทธ]=1592164;Islam[อิสลาม]=6789;Christianity[คริสต์]=133761;Hindus[ฮินดู]=790;Confucious[ขงจื้อ]=365;Sikh[ซิกข์]=189;Others[อื่น ๆ]=546;No religion[ไม่มีศาสนา]=2420;Unknown[ไม่ทราบ]=17"
     },
     {
       "country_code": "TH",
@@ -388,7 +388,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-57;source_categories_verbatim=Buddhism[พุทธ]=1065170;Islam[อิสลาม]=3167;Christianity[คริสต์]=103450;Hindus[ฮินดู]=478;Confucious[ขงจื้อ]=212;Sikh[ซิกข์]=52;Others[อื่น ๆ]=139;No religion[ไม่มีศาสนา]=245;Unknown[ไม่ทราบ]=15"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-57;source_categories_verbatim=Buddhism[พุทธ]=1065170;Islam[อิสลาม]=3167;Christianity[คริสต์]=103450;Hindus[ฮินดู]=478;Confucious[ขงจื้อ]=212;Sikh[ซิกข์]=52;Others[อื่น ๆ]=139;No religion[ไม่มีศาสนา]=245;Unknown[ไม่ทราบ]=15"
     },
     {
       "country_code": "TH",
@@ -414,7 +414,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-20;source_categories_verbatim=Buddhism[พุทธ]=1463280;Islam[อิสลาม]=23269;Christianity[คริสต์]=56878;Hindus[ฮินดู]=1155;Confucious[ขงจื้อ]=610;Sikh[ซิกข์]=426;Others[อื่น ๆ]=6139;No religion[ไม่มีศาสนา]=3601;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-20;source_categories_verbatim=Buddhism[พุทธ]=1463280;Islam[อิสลาม]=23269;Christianity[คริสต์]=56878;Hindus[ฮินดู]=1155;Confucious[ขงจื้อ]=610;Sikh[ซิกข์]=426;Others[อื่น ๆ]=6139;No religion[ไม่มีศาสนา]=3601;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -440,7 +440,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-86;source_categories_verbatim=Buddhism[พุทธ]=462822;Islam[อิสลาม]=3545;Christianity[คริสต์]=1040;Hindus[ฮินดู]=115;Confucious[ขงจื้อ]=88;Sikh[ซิกข์]=11;Others[อื่น ๆ]=79;No religion[ไม่มีศาสนา]=101;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-86;source_categories_verbatim=Buddhism[พุทธ]=462822;Islam[อิสลาม]=3545;Christianity[คริสต์]=1040;Hindus[ฮินดู]=115;Confucious[ขงจื้อ]=88;Sikh[ซิกข์]=11;Others[อื่น ๆ]=79;No religion[ไม่มีศาสนา]=101;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -466,7 +466,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-46;source_categories_verbatim=Buddhism[พุทธ]=821714;Islam[อิสลาม]=1058;Christianity[คริสต์]=1348;Hindus[ฮินดู]=72;Confucious[ขงจื้อ]=30;Sikh[ซิกข์]=33;Others[อื่น ๆ]=203;No religion[ไม่มีศาสนา]=76;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-46;source_categories_verbatim=Buddhism[พุทธ]=821714;Islam[อิสลาม]=1058;Christianity[คริสต์]=1348;Hindus[ฮินดู]=72;Confucious[ขงจื้อ]=30;Sikh[ซิกข์]=33;Others[อื่น ๆ]=203;No religion[ไม่มีศาสนา]=76;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -492,7 +492,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-62;source_categories_verbatim=Buddhism[พุทธ]=790017;Islam[อิสลาม]=1571;Christianity[คริสต์]=3775;Hindus[ฮินดู]=226;Confucious[ขงจื้อ]=124;Sikh[ซิกข์]=94;Others[อื่น ๆ]=746;No religion[ไม่มีศาสนา]=838;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-62;source_categories_verbatim=Buddhism[พุทธ]=790017;Islam[อิสลาม]=1571;Christianity[คริสต์]=3775;Hindus[ฮินดู]=226;Confucious[ขงจื้อ]=124;Sikh[ซิกข์]=94;Others[อื่น ๆ]=746;No religion[ไม่มีศาสนา]=838;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -518,7 +518,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-71;source_categories_verbatim=Buddhism[พุทธ]=789692;Islam[อิสลาม]=2849;Christianity[คริสต์]=7833;Hindus[ฮินดู]=203;Confucious[ขงจื้อ]=204;Sikh[ซิกข์]=20;Others[อื่น ๆ]=145;No religion[ไม่มีศาสนา]=573;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-71;source_categories_verbatim=Buddhism[พุทธ]=789692;Islam[อิสลาม]=2849;Christianity[คริสต์]=7833;Hindus[ฮินดู]=203;Confucious[ขงจื้อ]=204;Sikh[ซิกข์]=20;Others[อื่น ๆ]=145;No religion[ไม่มีศาสนา]=573;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -544,7 +544,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-40;source_categories_verbatim=Buddhism[พุทธ]=1731964;Islam[อิสลาม]=2593;Christianity[คริสต์]=6251;Hindus[ฮินดู]=517;Confucious[ขงจื้อ]=232;Sikh[ซิกข์]=370;Others[อื่น ๆ]=39;No religion[ไม่มีศาสนา]=2;Unknown[ไม่ทราบ]=2"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-40;source_categories_verbatim=Buddhism[พุทธ]=1731964;Islam[อิสลาม]=2593;Christianity[คริสต์]=6251;Hindus[ฮินดู]=517;Confucious[ขงจื้อ]=232;Sikh[ซิกข์]=370;Others[อื่น ๆ]=39;No religion[ไม่มีศาสนา]=2;Unknown[ไม่ทราบ]=2"
     },
     {
       "country_code": "TH",
@@ -570,7 +570,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-81;source_categories_verbatim=Buddhism[พุทธ]=235594;Islam[อิสลาม]=125476;Christianity[คริสต์]=517;Hindus[ฮินดู]=120;Confucious[ขงจื้อ]=59;Sikh[ซิกข์]=34;Others[อื่น ๆ]=305;No religion[ไม่มีศาสนา]=93;Unknown[ไม่ทราบ]=5"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-81;source_categories_verbatim=Buddhism[พุทธ]=235594;Islam[อิสลาม]=125476;Christianity[คริสต์]=517;Hindus[ฮินดู]=120;Confucious[ขงจื้อ]=59;Sikh[ซิกข์]=34;Others[อื่น ๆ]=305;No religion[ไม่มีศาสนา]=93;Unknown[ไม่ทราบ]=5"
     },
     {
       "country_code": "TH",
@@ -596,7 +596,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-52;source_categories_verbatim=Buddhism[พุทธ]=729866;Islam[อิสลาม]=1422;Christianity[คริสต์]=10730;Hindus[ฮินดู]=68;Confucious[ขงจื้อ]=108;Sikh[ซิกข์]=37;Others[อื่น ๆ]=665;No religion[ไม่มีศาสนา]=243;Unknown[ไม่ทราบ]=3"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-52;source_categories_verbatim=Buddhism[พุทธ]=729866;Islam[อิสลาม]=1422;Christianity[คริสต์]=10730;Hindus[ฮินดู]=68;Confucious[ขงจื้อ]=108;Sikh[ซิกข์]=37;Others[อื่น ๆ]=665;No religion[ไม่มีศาสนา]=243;Unknown[ไม่ทราบ]=3"
     },
     {
       "country_code": "TH",
@@ -622,7 +622,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-51;source_categories_verbatim=Buddhism[พุทธ]=410259;Islam[อิสลาม]=631;Christianity[คริสต์]=1698;Hindus[ฮินดู]=30;Confucious[ขงจื้อ]=12;Sikh[ซิกข์]=16;Others[อื่น ๆ]=96;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-51;source_categories_verbatim=Buddhism[พุทธ]=410259;Islam[อิสลาม]=631;Christianity[คริสต์]=1698;Hindus[ฮินดู]=30;Confucious[ขงจื้อ]=12;Sikh[ซิกข์]=16;Others[อื่น ๆ]=96;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -648,7 +648,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-42;source_categories_verbatim=Buddhism[พุทธ]=543592;Islam[อิสลาม]=544;Christianity[คริสต์]=1778;Hindus[ฮินดู]=0;Confucious[ขงจื้อ]=12;Sikh[ซิกข์]=17;Others[อื่น ๆ]=73;No religion[ไม่มีศาสนา]=16;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-42;source_categories_verbatim=Buddhism[พุทธ]=543592;Islam[อิสลาม]=544;Christianity[คริสต์]=1778;Hindus[ฮินดู]=0;Confucious[ขงจื้อ]=12;Sikh[ซิกข์]=17;Others[อื่น ๆ]=73;No religion[ไม่มีศาสนา]=16;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -674,7 +674,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-16;source_categories_verbatim=Buddhism[พุทธ]=765821;Islam[อิสลาม]=1525;Christianity[คริสต์]=1304;Hindus[ฮินดู]=141;Confucious[ขงจื้อ]=55;Sikh[ซิกข์]=51;Others[อื่น ๆ]=294;No religion[ไม่มีศาสนา]=733;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-16;source_categories_verbatim=Buddhism[พุทธ]=765821;Islam[อิสลาม]=1525;Christianity[คริสต์]=1304;Hindus[ฮินดู]=141;Confucious[ขงจื้อ]=55;Sikh[ซิกข์]=51;Others[อื่น ๆ]=294;No religion[ไม่มีศาสนา]=733;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -700,7 +700,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-58;source_categories_verbatim=Buddhism[พุทธ]=159448;Islam[อิสลาม]=1313;Christianity[คริสต์]=47755;Hindus[ฮินดู]=24;Confucious[ขงจื้อ]=72;Sikh[ซิกข์]=4;Others[อื่น ๆ]=422;No religion[ไม่มีศาสนา]=116;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-58;source_categories_verbatim=Buddhism[พุทธ]=159448;Islam[อิสลาม]=1313;Christianity[คริสต์]=47755;Hindus[ฮินดู]=24;Confucious[ขงจื้อ]=72;Sikh[ซิกข์]=4;Others[อื่น ๆ]=422;No religion[ไม่มีศาสนา]=116;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -726,7 +726,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-44;source_categories_verbatim=Buddhism[พุทธ]=822847;Islam[อิสลาม]=1446;Christianity[คริสต์]=2690;Hindus[ฮินดู]=215;Confucious[ขงจื้อ]=23;Sikh[ซิกข์]=29;Others[อื่น ๆ]=388;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-44;source_categories_verbatim=Buddhism[พุทธ]=822847;Islam[อิสลาม]=1446;Christianity[คริสต์]=2690;Hindus[ฮินดู]=215;Confucious[ขงจื้อ]=23;Sikh[ซิกข์]=29;Others[อื่น ๆ]=388;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -752,7 +752,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-49;source_categories_verbatim=Buddhism[พุทธ]=354667;Islam[อิสลาม]=379;Christianity[คริสต์]=2213;Hindus[ฮินดู]=10;Confucious[ขงจื้อ]=6;Sikh[ซิกข์]=12;Others[อื่น ๆ]=40;No religion[ไม่มีศาสนา]=12;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-49;source_categories_verbatim=Buddhism[พุทธ]=354667;Islam[อิสลาม]=379;Christianity[คริสต์]=2213;Hindus[ฮินดู]=10;Confucious[ขงจื้อ]=6;Sikh[ซิกข์]=12;Others[อื่น ๆ]=40;No religion[ไม่มีศาสนา]=12;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -778,7 +778,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-26;source_categories_verbatim=Buddhism[พุทธ]=229282;Islam[อิสลาม]=15668;Christianity[คริสต์]=1579;Hindus[ฮินดู]=85;Confucious[ขงจื้อ]=44;Sikh[ซิกข์]=4;Others[อื่น ๆ]=118;No religion[ไม่มีศาสนา]=73;Unknown[ไม่ทราบ]=14"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-26;source_categories_verbatim=Buddhism[พุทธ]=229282;Islam[อิสลาม]=15668;Christianity[คริสต์]=1579;Hindus[ฮินดู]=85;Confucious[ขงจื้อ]=44;Sikh[ซิกข์]=4;Others[อื่น ๆ]=118;No religion[ไม่มีศาสนา]=73;Unknown[ไม่ทราบ]=14"
     },
     {
       "country_code": "TH",
@@ -804,7 +804,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-73;source_categories_verbatim=Buddhism[พุทธ]=928954;Islam[อิสลาม]=2162;Christianity[คริสต์]=9803;Hindus[ฮินดู]=444;Confucious[ขงจื้อ]=108;Sikh[ซิกข์]=38;Others[อื่น ๆ]=1574;No religion[ไม่มีศาสนา]=810;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-73;source_categories_verbatim=Buddhism[พุทธ]=928954;Islam[อิสลาม]=2162;Christianity[คริสต์]=9803;Hindus[ฮินดู]=444;Confucious[ขงจื้อ]=108;Sikh[ซิกข์]=38;Others[อื่น ๆ]=1574;No religion[ไม่มีศาสนา]=810;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -830,7 +830,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-48;source_categories_verbatim=Buddhism[พุทธ]=578682;Islam[อิสลาม]=357;Christianity[คริสต์]=4404;Hindus[ฮินดู]=67;Confucious[ขงจื้อ]=15;Sikh[ซิกข์]=8;Others[อื่น ๆ]=163;No religion[ไม่มีศาสนา]=30;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-48;source_categories_verbatim=Buddhism[พุทธ]=578682;Islam[อิสลาม]=357;Christianity[คริสต์]=4404;Hindus[ฮินดู]=67;Confucious[ขงจื้อ]=15;Sikh[ซิกข์]=8;Others[อื่น ๆ]=163;No religion[ไม่มีศาสนา]=30;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -856,7 +856,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-30;source_categories_verbatim=Buddhism[พุทธ]=2509891;Islam[อิสลาม]=5031;Christianity[คริสต์]=6314;Hindus[ฮินดู]=404;Confucious[ขงจื้อ]=275;Sikh[ซิกข์]=194;Others[อื่น ๆ]=3583;No religion[ไม่มีศาสนา]=295;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-30;source_categories_verbatim=Buddhism[พุทธ]=2509891;Islam[อิสลาม]=5031;Christianity[คริสต์]=6314;Hindus[ฮินดู]=404;Confucious[ขงจื้อ]=275;Sikh[ซิกข์]=194;Others[อื่น ๆ]=3583;No religion[ไม่มีศาสนา]=295;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -882,7 +882,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-60;source_categories_verbatim=Buddhism[พุทธ]=988678;Islam[อิสลาม]=2252;Christianity[คริสต์]=1417;Hindus[ฮินดู]=35;Confucious[ขงจื้อ]=130;Sikh[ซิกข์]=11;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=225;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-60;source_categories_verbatim=Buddhism[พุทธ]=988678;Islam[อิสลาม]=2252;Christianity[คริสต์]=1417;Hindus[ฮินดู]=35;Confucious[ขงจื้อ]=130;Sikh[ซิกข์]=11;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=225;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -908,7 +908,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-80;source_categories_verbatim=Buddhism[พุทธ]=1353244;Islam[อิสลาม]=94914;Christianity[คริสต์]=1323;Hindus[ฮินดู]=250;Confucious[ขงจื้อ]=167;Sikh[ซิกข์]=29;Others[อื่น ๆ]=538;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-80;source_categories_verbatim=Buddhism[พุทธ]=1353244;Islam[อิสลาม]=94914;Christianity[คริสต์]=1323;Hindus[ฮินดู]=250;Confucious[ขงจื้อ]=167;Sikh[ซิกข์]=29;Others[อื่น ๆ]=538;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -934,7 +934,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-55;source_categories_verbatim=Buddhism[พุทธ]=444201;Islam[อิสลาม]=329;Christianity[คริสต์]=8071;Hindus[ฮินดู]=27;Confucious[ขงจื้อ]=10;Sikh[ซิกข์]=19;Others[อื่น ๆ]=156;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-55;source_categories_verbatim=Buddhism[พุทธ]=444201;Islam[อิสลาม]=329;Christianity[คริสต์]=8071;Hindus[ฮินดู]=27;Confucious[ขงจื้อ]=10;Sikh[ซิกข์]=19;Others[อื่น ๆ]=156;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -960,7 +960,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-96;source_categories_verbatim=Buddhism[พุทธ]=93968;Islam[อิสลาม]=575585;Christianity[คริสต์]=212;Hindus[ฮินดู]=44;Confucious[ขงจื้อ]=161;Sikh[ซิกข์]=30;Others[อื่น ๆ]=2;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-96;source_categories_verbatim=Buddhism[พุทธ]=93968;Islam[อิสลาม]=575585;Christianity[คริสต์]=212;Hindus[ฮินดู]=44;Confucious[ขงจื้อ]=161;Sikh[ซิกข์]=30;Others[อื่น ๆ]=2;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -986,7 +986,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-39;source_categories_verbatim=Buddhism[พุทธ]=484770;Islam[อิสลาม]=448;Christianity[คริสต์]=650;Hindus[ฮินดู]=57;Confucious[ขงจื้อ]=13;Sikh[ซิกข์]=19;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=17;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-39;source_categories_verbatim=Buddhism[พุทธ]=484770;Islam[อิสลาม]=448;Christianity[คริสต์]=650;Hindus[ฮินดู]=57;Confucious[ขงจื้อ]=13;Sikh[ซิกข์]=19;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=17;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1012,7 +1012,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;unit_is_2010_frame_nong_khai_including_later_bueng_kan_iso_th43_plus_th38;category_sum_minus_printed_total=0;area_iso=TH-43;source_categories_verbatim=Buddhism[พุทธ]=817218;Islam[อิสลาม]=575;Christianity[คริสต์]=3416;Hindus[ฮินดู]=214;Confucious[ขงจื้อ]=61;Sikh[ซิกข์]=32;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=10;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;unit_is_2010_frame_nong_khai_including_later_bueng_kan_iso_th43_plus_th38;category_sum_minus_printed_total=0;area_iso=TH-43;source_categories_verbatim=Buddhism[พุทธ]=817218;Islam[อิสลาม]=575;Christianity[คริสต์]=3416;Hindus[ฮินดู]=214;Confucious[ขงจื้อ]=61;Sikh[ซิกข์]=32;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=10;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1038,7 +1038,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-12;source_categories_verbatim=Buddhism[พุทธ]=1282703;Islam[อิสลาม]=41816;Christianity[คริสต์]=7760;Hindus[ฮินดู]=656;Confucious[ขงจื้อ]=373;Sikh[ซิกข์]=89;Others[อื่น ๆ]=172;No religion[ไม่มีศาสนา]=473;Unknown[ไม่ทราบ]=40"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-12;source_categories_verbatim=Buddhism[พุทธ]=1282703;Islam[อิสลาม]=41816;Christianity[คริสต์]=7760;Hindus[ฮินดู]=656;Confucious[ขงจื้อ]=373;Sikh[ซิกข์]=89;Others[อื่น ๆ]=172;No religion[ไม่มีศาสนา]=473;Unknown[ไม่ทราบ]=40"
     },
     {
       "country_code": "TH",
@@ -1064,7 +1064,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-13;source_categories_verbatim=Buddhism[พุทธ]=1271785;Islam[อิสลาม]=35867;Christianity[คริสต์]=9807;Hindus[ฮินดู]=1367;Confucious[ขงจื้อ]=706;Sikh[ซิกข์]=99;Others[อื่น ๆ]=6592;No religion[ไม่มีศาสนา]=845;Unknown[ไม่ทราบ]=78"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-13;source_categories_verbatim=Buddhism[พุทธ]=1271785;Islam[อิสลาม]=35867;Christianity[คริสต์]=9807;Hindus[ฮินดู]=1367;Confucious[ขงจื้อ]=706;Sikh[ซิกข์]=99;Others[อื่น ๆ]=6592;No religion[ไม่มีศาสนา]=845;Unknown[ไม่ทราบ]=78"
     },
     {
       "country_code": "TH",
@@ -1090,7 +1090,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-94;source_categories_verbatim=Buddhism[พุทธ]=94507;Islam[อิสลาม]=513841;Christianity[คริสต์]=221;Hindus[ฮินดู]=77;Confucious[ขงจื้อ]=58;Sikh[ซิกข์]=49;Others[อื่น ๆ]=237;No religion[ไม่มีศาสนา]=23;Unknown[ไม่ทราบ]=3"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-94;source_categories_verbatim=Buddhism[พุทธ]=94507;Islam[อิสลาม]=513841;Christianity[คริสต์]=221;Hindus[ฮินดู]=77;Confucious[ขงจื้อ]=58;Sikh[ซิกข์]=49;Others[อื่น ๆ]=237;No religion[ไม่มีศาสนา]=23;Unknown[ไม่ทราบ]=3"
     },
     {
       "country_code": "TH",
@@ -1116,7 +1116,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-82;source_categories_verbatim=Buddhism[พุทธ]=200324;Islam[อิสลาม]=57081;Christianity[คริสต์]=786;Hindus[ฮินดู]=98;Confucious[ขงจื้อ]=23;Sikh[ซิกข์]=46;Others[อื่น ๆ]=2;No religion[ไม่มีศาสนา]=174;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-82;source_categories_verbatim=Buddhism[พุทธ]=200324;Islam[อิสลาม]=57081;Christianity[คริสต์]=786;Hindus[ฮินดู]=98;Confucious[ขงจื้อ]=23;Sikh[ซิกข์]=46;Others[อื่น ๆ]=2;No religion[ไม่มีศาสนา]=174;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1142,7 +1142,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-93;source_categories_verbatim=Buddhism[พุทธ]=423199;Islam[อิสลาม]=56282;Christianity[คริสต์]=973;Hindus[ฮินดู]=79;Confucious[ขงจื้อ]=109;Sikh[ซิกข์]=24;Others[อื่น ๆ]=248;No religion[ไม่มีศาสนา]=58;Unknown[ไม่ทราบ]=3"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-93;source_categories_verbatim=Buddhism[พุทธ]=423199;Islam[อิสลาม]=56282;Christianity[คริสต์]=973;Hindus[ฮินดู]=79;Confucious[ขงจื้อ]=109;Sikh[ซิกข์]=24;Others[อื่น ๆ]=248;No religion[ไม่มีศาสนา]=58;Unknown[ไม่ทราบ]=3"
     },
     {
       "country_code": "TH",
@@ -1168,7 +1168,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-56;source_categories_verbatim=Buddhism[พุทธ]=412121;Islam[อิสลาม]=487;Christianity[คริสต์]=4275;Hindus[ฮินดู]=35;Confucious[ขงจื้อ]=19;Sikh[ซิกข์]=14;Others[อื่น ๆ]=103;No religion[ไม่มีศาสนา]=321;Unknown[ไม่ทราบ]=4"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-56;source_categories_verbatim=Buddhism[พุทธ]=412121;Islam[อิสลาม]=487;Christianity[คริสต์]=4275;Hindus[ฮินดู]=35;Confucious[ขงจื้อ]=19;Sikh[ซิกข์]=14;Others[อื่น ๆ]=103;No religion[ไม่มีศาสนา]=321;Unknown[ไม่ทราบ]=4"
     },
     {
       "country_code": "TH",
@@ -1194,7 +1194,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-67;source_categories_verbatim=Buddhism[พุทธ]=929722;Islam[อิสลาม]=2774;Christianity[คริสต์]=5818;Hindus[ฮินดู]=392;Confucious[ขงจื้อ]=499;Sikh[ซิกข์]=57;Others[อื่น ๆ]=407;No religion[ไม่มีศาสนา]=400;Unknown[ไม่ทราบ]=7"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-67;source_categories_verbatim=Buddhism[พุทธ]=929722;Islam[อิสลาม]=2774;Christianity[คริสต์]=5818;Hindus[ฮินดู]=392;Confucious[ขงจื้อ]=499;Sikh[ซิกข์]=57;Others[อื่น ๆ]=407;No religion[ไม่มีศาสนา]=400;Unknown[ไม่ทราบ]=7"
     },
     {
       "country_code": "TH",
@@ -1220,7 +1220,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-76;source_categories_verbatim=Buddhism[พุทธ]=460298;Islam[อิสลาม]=10423;Christianity[คริสต์]=1414;Hindus[ฮินดู]=61;Confucious[ขงจื้อ]=53;Sikh[ซิกข์]=5;Others[อื่น ๆ]=129;No religion[ไม่มีศาสนา]=206;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-76;source_categories_verbatim=Buddhism[พุทธ]=460298;Islam[อิสลาม]=10423;Christianity[คริสต์]=1414;Hindus[ฮินดู]=61;Confucious[ขงจื้อ]=53;Sikh[ซิกข์]=5;Others[อื่น ๆ]=129;No religion[ไม่มีศาสนา]=206;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1246,7 +1246,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-66;source_categories_verbatim=Buddhism[พุทธ]=546908;Islam[อิสลาม]=751;Christianity[คริสต์]=368;Hindus[ฮินดู]=43;Confucious[ขงจื้อ]=53;Sikh[ซิกข์]=21;Others[อื่น ๆ]=81;No religion[ไม่มีศาสนา]=18;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-66;source_categories_verbatim=Buddhism[พุทธ]=546908;Islam[อิสลาม]=751;Christianity[คริสต์]=368;Hindus[ฮินดู]=43;Confucious[ขงจื้อ]=53;Sikh[ซิกข์]=21;Others[อื่น ๆ]=81;No religion[ไม่มีศาสนา]=18;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1272,7 +1272,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-65;source_categories_verbatim=Buddhism[พุทธ]=904276;Islam[อิสลาม]=1614;Christianity[คริสต์]=5062;Hindus[ฮินดู]=421;Confucious[ขงจื้อ]=606;Sikh[ซิกข์]=143;Others[อื่น ๆ]=155;No religion[ไม่มีศาสนา]=550;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-65;source_categories_verbatim=Buddhism[พุทธ]=904276;Islam[อิสลาม]=1614;Christianity[คริสต์]=5062;Hindus[ฮินดู]=421;Confucious[ขงจื้อ]=606;Sikh[ซิกข์]=143;Others[อื่น ๆ]=155;No religion[ไม่มีศาสนา]=550;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1298,7 +1298,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-14;source_categories_verbatim=Buddhism[พุทธ]=827251;Islam[อิสลาม]=37056;Christianity[คริสต์]=3024;Hindus[ฮินดู]=330;Confucious[ขงจื้อ]=78;Sikh[ซิกข์]=44;Others[อื่น ๆ]=458;No religion[ไม่มีศาสนา]=57;Unknown[ไม่ทราบ]=2373"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-14;source_categories_verbatim=Buddhism[พุทธ]=827251;Islam[อิสลาม]=37056;Christianity[คริสต์]=3024;Hindus[ฮินดู]=330;Confucious[ขงจื้อ]=78;Sikh[ซิกข์]=44;Others[อื่น ๆ]=458;No religion[ไม่มีศาสนา]=57;Unknown[ไม่ทราบ]=2373"
     },
     {
       "country_code": "TH",
@@ -1324,7 +1324,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-54;source_categories_verbatim=Buddhism[พุทธ]=423310;Islam[อิสลาม]=551;Christianity[คริสต์]=3118;Hindus[ฮินดู]=45;Confucious[ขงจื้อ]=52;Sikh[ซิกข์]=35;Others[อื่น ๆ]=184;No religion[ไม่มีศาสนา]=101;Unknown[ไม่ทราบ]=2"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-54;source_categories_verbatim=Buddhism[พุทธ]=423310;Islam[อิสลาม]=551;Christianity[คริสต์]=3118;Hindus[ฮินดู]=45;Confucious[ขงจื้อ]=52;Sikh[ซิกข์]=35;Others[อื่น ๆ]=184;No religion[ไม่มีศาสนา]=101;Unknown[ไม่ทราบ]=2"
     },
     {
       "country_code": "TH",
@@ -1350,7 +1350,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-83;source_categories_verbatim=Buddhism[พุทธ]=418025;Islam[อิสลาม]=83969;Christianity[คริสต์]=19058;Hindus[ฮินดู]=1011;Confucious[ขงจื้อ]=67;Sikh[ซิกข์]=104;Others[อื่น ๆ]=930;No religion[ไม่มีศาสนา]=2453;Unknown[ไม่ทราบ]=91"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-83;source_categories_verbatim=Buddhism[พุทธ]=418025;Islam[อิสลาม]=83969;Christianity[คริสต์]=19058;Hindus[ฮินดู]=1011;Confucious[ขงจื้อ]=67;Sikh[ซิกข์]=104;Others[อื่น ๆ]=930;No religion[ไม่มีศาสนา]=2453;Unknown[ไม่ทราบ]=91"
     },
     {
       "country_code": "TH",
@@ -1376,7 +1376,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-25;source_categories_verbatim=Buddhism[พุทธ]=542135;Islam[อิสลาม]=1382;Christianity[คริสต์]=2282;Hindus[ฮินดู]=182;Confucious[ขงจื้อ]=53;Sikh[ซิกข์]=18;Others[อื่น ๆ]=692;No religion[ไม่มีศาสนา]=253;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-25;source_categories_verbatim=Buddhism[พุทธ]=542135;Islam[อิสลาม]=1382;Christianity[คริสต์]=2282;Hindus[ฮินดู]=182;Confucious[ขงจื้อ]=53;Sikh[ซิกข์]=18;Others[อื่น ๆ]=692;No religion[ไม่มีศาสนา]=253;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1402,7 +1402,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-77;source_categories_verbatim=Buddhism[พุทธ]=456317;Islam[อิสลาม]=6105;Christianity[คริสต์]=3962;Hindus[ฮินดู]=198;Confucious[ขงจื้อ]=57;Sikh[ซิกข์]=30;Others[อื่น ๆ]=541;No religion[ไม่มีศาสนา]=257;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-77;source_categories_verbatim=Buddhism[พุทธ]=456317;Islam[อิสลาม]=6105;Christianity[คริสต์]=3962;Hindus[ฮินดู]=198;Confucious[ขงจื้อ]=57;Sikh[ซิกข์]=30;Others[อื่น ๆ]=541;No religion[ไม่มีศาสนา]=257;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1428,7 +1428,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-85;source_categories_verbatim=Buddhism[พุทธ]=217686;Islam[อิสลาม]=29950;Christianity[คริสต์]=586;Hindus[ฮินดู]=47;Confucious[ขงจื้อ]=12;Sikh[ซิกข์]=35;Others[อื่น ๆ]=25;No religion[ไม่มีศาสนา]=677;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-85;source_categories_verbatim=Buddhism[พุทธ]=217686;Islam[อิสลาม]=29950;Christianity[คริสต์]=586;Hindus[ฮินดู]=47;Confucious[ขงจื้อ]=12;Sikh[ซิกข์]=35;Others[อื่น ๆ]=25;No religion[ไม่มีศาสนา]=677;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1454,7 +1454,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-70;source_categories_verbatim=Buddhism[พุทธ]=781901;Islam[อิสลาม]=2802;Christianity[คริสต์]=10108;Hindus[ฮินดู]=411;Confucious[ขงจื้อ]=205;Sikh[ซิกข์]=90;Others[อื่น ๆ]=474;No religion[ไม่มีศาสนา]=757;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-70;source_categories_verbatim=Buddhism[พุทธ]=781901;Islam[อิสลาม]=2802;Christianity[คริสต์]=10108;Hindus[ฮินดู]=411;Confucious[ขงจื้อ]=205;Sikh[ซิกข์]=90;Others[อื่น ๆ]=474;No religion[ไม่มีศาสนา]=757;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1480,7 +1480,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-21;source_categories_verbatim=Buddhism[พุทธ]=807532;Islam[อิสลาม]=8794;Christianity[คริสต์]=3882;Hindus[ฮินดู]=210;Confucious[ขงจื้อ]=605;Sikh[ซิกข์]=49;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-21;source_categories_verbatim=Buddhism[พุทธ]=807532;Islam[อิสลาม]=8794;Christianity[คริสต์]=3882;Hindus[ฮินดู]=210;Confucious[ขงจื้อ]=605;Sikh[ซิกข์]=49;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1506,7 +1506,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-3;area_iso=TH-45;source_categories_verbatim=Buddhism[พุทธ]=1081621;Islam[อิสลาม]=1172;Christianity[คริสต์]=1880;Hindus[ฮินดู]=100;Confucious[ขงจื้อ]=46;Sikh[ซิกข์]=33;Others[อื่น ๆ]=39;No religion[ไม่มีศาสนา]=94;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-3;area_iso=TH-45;source_categories_verbatim=Buddhism[พุทธ]=1081621;Islam[อิสลาม]=1172;Christianity[คริสต์]=1880;Hindus[ฮินดู]=100;Confucious[ขงจื้อ]=46;Sikh[ซิกข์]=33;Others[อื่น ๆ]=39;No religion[ไม่มีศาสนา]=94;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1532,7 +1532,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-27;source_categories_verbatim=Buddhism[พุทธ]=553526;Islam[อิสลาม]=721;Christianity[คริสต์]=1393;Hindus[ฮินดู]=90;Confucious[ขงจื้อ]=31;Sikh[ซิกข์]=14;Others[อื่น ๆ]=54;No religion[ไม่มีศาสนา]=132;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-27;source_categories_verbatim=Buddhism[พุทธ]=553526;Islam[อิสลาม]=721;Christianity[คริสต์]=1393;Hindus[ฮินดู]=90;Confucious[ขงจื้อ]=31;Sikh[ซิกข์]=14;Others[อื่น ๆ]=54;No religion[ไม่มีศาสนา]=132;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1558,7 +1558,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-47;source_categories_verbatim=Buddhism[พุทธ]=915976;Islam[อิสลาม]=877;Christianity[คริสต์]=24790;Hindus[ฮินดู]=36;Confucious[ขงจื้อ]=11;Sikh[ซิกข์]=17;Others[อื่น ๆ]=36;No religion[ไม่มีศาสนา]=68;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-47;source_categories_verbatim=Buddhism[พุทธ]=915976;Islam[อิสลาม]=877;Christianity[คริสต์]=24790;Hindus[ฮินดู]=36;Confucious[ขงจื้อ]=11;Sikh[ซิกข์]=17;Others[อื่น ๆ]=36;No religion[ไม่มีศาสนา]=68;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1584,7 +1584,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-2;area_iso=TH-11;source_categories_verbatim=Buddhism[พุทธ]=1788280;Islam[อิสลาม]=22785;Christianity[คริสต์]=9444;Hindus[ฮินดู]=2128;Confucious[ขงจื้อ]=774;Sikh[ซิกข์]=99;Others[อื่น ๆ]=3477;No religion[ไม่มีศาสนา]=1705;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-2;area_iso=TH-11;source_categories_verbatim=Buddhism[พุทธ]=1788280;Islam[อิสลาม]=22785;Christianity[คริสต์]=9444;Hindus[ฮินดู]=2128;Confucious[ขงจื้อ]=774;Sikh[ซิกข์]=99;Others[อื่น ๆ]=3477;No religion[ไม่มีศาสนา]=1705;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1610,7 +1610,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-74;source_categories_verbatim=Buddhism[พุทธ]=880437;Islam[อิสลาม]=2699;Christianity[คริสต์]=1687;Hindus[ฮินดู]=449;Confucious[ขงจื้อ]=102;Sikh[ซิกข์]=105;Others[อื่น ๆ]=425;No religion[ไม่มีศาสนา]=1265;Unknown[ไม่ทราบ]=22"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-74;source_categories_verbatim=Buddhism[พุทธ]=880437;Islam[อิสลาม]=2699;Christianity[คริสต์]=1687;Hindus[ฮินดู]=449;Confucious[ขงจื้อ]=102;Sikh[ซิกข์]=105;Others[อื่น ๆ]=425;No religion[ไม่มีศาสนา]=1265;Unknown[ไม่ทราบ]=22"
     },
     {
       "country_code": "TH",
@@ -1636,7 +1636,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-75;source_categories_verbatim=Buddhism[พุทธ]=182157;Islam[อิสลาม]=894;Christianity[คริสต์]=2233;Hindus[ฮินดู]=70;Confucious[ขงจื้อ]=12;Sikh[ซิกข์]=3;Others[อื่น ๆ]=50;No religion[ไม่มีศาสนา]=146;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-75;source_categories_verbatim=Buddhism[พุทธ]=182157;Islam[อิสลาม]=894;Christianity[คริสต์]=2233;Hindus[ฮินดู]=70;Confucious[ขงจื้อ]=12;Sikh[ซิกข์]=3;Others[อื่น ๆ]=50;No religion[ไม่มีศาสนา]=146;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1662,7 +1662,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-19;source_categories_verbatim=Buddhism[พุทธ]=712193;Islam[อิสลาม]=2668;Christianity[คริสต์]=937;Hindus[ฮินดู]=395;Confucious[ขงจื้อ]=98;Sikh[ซิกข์]=27;Others[อื่น ๆ]=598;No religion[ไม่มีศาสนา]=111;Unknown[ไม่ทราบ]=23"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-19;source_categories_verbatim=Buddhism[พุทธ]=712193;Islam[อิสลาม]=2668;Christianity[คริสต์]=937;Hindus[ฮินดู]=395;Confucious[ขงจื้อ]=98;Sikh[ซิกข์]=27;Others[อื่น ๆ]=598;No religion[ไม่มีศาสนา]=111;Unknown[ไม่ทราบ]=23"
     },
     {
       "country_code": "TH",
@@ -1688,7 +1688,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-91;source_categories_verbatim=Buddhism[พุทธ]=89715;Islam[อิสลาม]=184552;Christianity[คริสต์]=403;Hindus[ฮินดู]=17;Confucious[ขงจื้อ]=152;Sikh[ซิกข์]=16;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=8;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-91;source_categories_verbatim=Buddhism[พุทธ]=89715;Islam[อิสลาม]=184552;Christianity[คริสต์]=403;Hindus[ฮินดู]=17;Confucious[ขงจื้อ]=152;Sikh[ซิกข์]=16;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=8;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1714,7 +1714,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-33;source_categories_verbatim=Buddhism[พุทธ]=1047650;Islam[อิสลาม]=1677;Christianity[คริสต์]=5818;Hindus[ฮินดู]=196;Confucious[ขงจื้อ]=30;Sikh[ซิกข์]=41;Others[อื่น ๆ]=312;No religion[ไม่มีศาสนา]=255;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-33;source_categories_verbatim=Buddhism[พุทธ]=1047650;Islam[อิสลาม]=1677;Christianity[คริสต์]=5818;Hindus[ฮินดู]=196;Confucious[ขงจื้อ]=30;Sikh[ซิกข์]=41;Others[อื่น ๆ]=312;No religion[ไม่มีศาสนา]=255;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1740,7 +1740,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-17;source_categories_verbatim=Buddhism[พุทธ]=197857;Islam[อิสลาม]=891;Christianity[คริสต์]=1149;Hindus[ฮินดู]=50;Confucious[ขงจื้อ]=3;Sikh[ซิกข์]=7;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=23;Unknown[ไม่ทราบ]=2"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-17;source_categories_verbatim=Buddhism[พุทธ]=197857;Islam[อิสลาม]=891;Christianity[คริสต์]=1149;Hindus[ฮินดู]=50;Confucious[ขงจื้อ]=3;Sikh[ซิกข์]=7;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=23;Unknown[ไม่ทราบ]=2"
     },
     {
       "country_code": "TH",
@@ -1766,7 +1766,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-90;source_categories_verbatim=Buddhism[พุทธ]=1102830;Islam[อิสลาม]=374728;Christianity[คริสต์]=2635;Hindus[ฮินดู]=218;Confucious[ขงจื้อ]=214;Sikh[ซิกข์]=37;Others[อื่น ๆ]=271;No religion[ไม่มีศาสนา]=88;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-90;source_categories_verbatim=Buddhism[พุทธ]=1102830;Islam[อิสลาม]=374728;Christianity[คริสต์]=2635;Hindus[ฮินดู]=218;Confucious[ขงจื้อ]=214;Sikh[ซิกข์]=37;Others[อื่น ๆ]=271;No religion[ไม่มีศาสนา]=88;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1792,7 +1792,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-64;source_categories_verbatim=Buddhism[พุทธ]=626631;Islam[อิสลาม]=833;Christianity[คริสต์]=1490;Hindus[ฮินดู]=27;Confucious[ขงจื้อ]=203;Sikh[ซิกข์]=13;Others[อื่น ๆ]=157;No religion[ไม่มีศาสนา]=352;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-64;source_categories_verbatim=Buddhism[พุทธ]=626631;Islam[อิสลาม]=833;Christianity[คริสต์]=1490;Hindus[ฮินดู]=27;Confucious[ขงจื้อ]=203;Sikh[ซิกข์]=13;Others[อื่น ๆ]=157;No religion[ไม่มีศาสนา]=352;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1818,7 +1818,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-72;source_categories_verbatim=Buddhism[พุทธ]=842659;Islam[อิสลาม]=1439;Christianity[คริสต์]=1012;Hindus[ฮินดู]=90;Confucious[ขงจื้อ]=4;Sikh[ซิกข์]=19;Others[อื่น ๆ]=216;No religion[ไม่มีศาสนา]=123;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-72;source_categories_verbatim=Buddhism[พุทธ]=842659;Islam[อิสลาม]=1439;Christianity[คริสต์]=1012;Hindus[ฮินดู]=90;Confucious[ขงจื้อ]=4;Sikh[ซิกข์]=19;Others[อื่น ๆ]=216;No religion[ไม่มีศาสนา]=123;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1844,7 +1844,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-84;source_categories_verbatim=Buddhism[พุทธ]=978368;Islam[อิสลาม]=22521;Christianity[คริสต์]=2313;Hindus[ฮินดู]=460;Confucious[ขงจื้อ]=238;Sikh[ซิกข์]=42;Others[อื่น ๆ]=2469;No religion[ไม่มีศาสนา]=2940;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-84;source_categories_verbatim=Buddhism[พุทธ]=978368;Islam[อิสลาม]=22521;Christianity[คริสต์]=2313;Hindus[ฮินดู]=460;Confucious[ขงจื้อ]=238;Sikh[ซิกข์]=42;Others[อื่น ๆ]=2469;No religion[ไม่มีศาสนา]=2940;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1870,7 +1870,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=2;area_iso=TH-32;source_categories_verbatim=Buddhism[พุทธ]=1118193;Islam[อิสลาม]=1493;Christianity[คริสต์]=2256;Hindus[ฮินดู]=247;Confucious[ขงจื้อ]=204;Sikh[ซิกข์]=50;Others[อื่น ๆ]=262;No religion[ไม่มีศาสนา]=197;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=2;area_iso=TH-32;source_categories_verbatim=Buddhism[พุทธ]=1118193;Islam[อิสลาม]=1493;Christianity[คริสต์]=2256;Hindus[ฮินดู]=247;Confucious[ขงจื้อ]=204;Sikh[ซิกข์]=50;Others[อื่น ๆ]=262;No religion[ไม่มีศาสนา]=197;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1896,7 +1896,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-63;source_categories_verbatim=Buddhism[พุทธ]=495044;Islam[อิสลาม]=6586;Christianity[คริสต์]=22903;Hindus[ฮินดู]=72;Confucious[ขงจื้อ]=69;Sikh[ซิกข์]=38;Others[อื่น ๆ]=1322;No religion[ไม่มีศาสนา]=347;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-63;source_categories_verbatim=Buddhism[พุทธ]=495044;Islam[อิสลาม]=6586;Christianity[คริสต์]=22903;Hindus[ฮินดู]=72;Confucious[ขงจื้อ]=69;Sikh[ซิกข์]=38;Others[อื่น ๆ]=1322;No religion[ไม่มีศาสนา]=347;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1922,7 +1922,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-92;source_categories_verbatim=Buddhism[พุทธ]=511698;Islam[อิสลาม]=85609;Christianity[คริสต์]=1216;Hindus[ฮินดู]=74;Confucious[ขงจื้อ]=13;Sikh[ซิกข์]=26;Others[อื่น ๆ]=200;No religion[ไม่มีศาสนา]=40;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-92;source_categories_verbatim=Buddhism[พุทธ]=511698;Islam[อิสลาม]=85609;Christianity[คริสต์]=1216;Hindus[ฮินดู]=74;Confucious[ขงจื้อ]=13;Sikh[ซิกข์]=26;Others[อื่น ๆ]=200;No religion[ไม่มีศาสนา]=40;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1948,7 +1948,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-23;source_categories_verbatim=Buddhism[พุทธ]=239943;Islam[อิสลาม]=6373;Christianity[คริสต์]=744;Hindus[ฮินดู]=73;Confucious[ขงจื้อ]=2;Sikh[ซิกข์]=3;Others[อื่น ๆ]=299;No religion[ไม่มีศาสนา]=438;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=-1;area_iso=TH-23;source_categories_verbatim=Buddhism[พุทธ]=239943;Islam[อิสลาม]=6373;Christianity[คริสต์]=744;Hindus[ฮินดู]=73;Confucious[ขงจื้อ]=2;Sikh[ซิกข์]=3;Others[อื่น ๆ]=299;No religion[ไม่มีศาสนา]=438;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -1974,7 +1974,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-34;source_categories_verbatim=Buddhism[พุทธ]=1733845;Islam[อิสลาม]=1898;Christianity[คริสต์]=9850;Hindus[ฮินดู]=539;Confucious[ขงจื้อ]=140;Sikh[ซิกข์]=150;Others[อื่น ๆ]=107;No religion[ไม่มีศาสนา]=264;Unknown[ไม่ทราบ]=1"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-34;source_categories_verbatim=Buddhism[พุทธ]=1733845;Islam[อิสลาม]=1898;Christianity[คริสต์]=9850;Hindus[ฮินดู]=539;Confucious[ขงจื้อ]=140;Sikh[ซิกข์]=150;Others[อื่น ๆ]=107;No religion[ไม่มีศาสนา]=264;Unknown[ไม่ทราบ]=1"
     },
     {
       "country_code": "TH",
@@ -2000,7 +2000,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-41;source_categories_verbatim=Buddhism[พุทธ]=1279494;Islam[อิสลาม]=1080;Christianity[คริสต์]=6554;Hindus[ฮินดู]=263;Confucious[ขงจื้อ]=64;Sikh[ซิกข์]=45;Others[อื่น ๆ]=866;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=1;area_iso=TH-41;source_categories_verbatim=Buddhism[พุทธ]=1279494;Islam[อิสลาม]=1080;Christianity[คริสต์]=6554;Hindus[ฮินดู]=263;Confucious[ขงจื้อ]=64;Sikh[ซิกข์]=45;Others[อื่น ๆ]=866;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -2026,7 +2026,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=2;area_iso=TH-61;source_categories_verbatim=Buddhism[พุทธ]=296187;Islam[อิสลาม]=467;Christianity[คริสต์]=728;Hindus[ฮินดู]=19;Confucious[ขงจื้อ]=7;Sikh[ซิกข์]=15;Others[อื่น ๆ]=12;No religion[ไม่มีศาสนา]=60;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=2;area_iso=TH-61;source_categories_verbatim=Buddhism[พุทธ]=296187;Islam[อิสลาม]=467;Christianity[คริสต์]=728;Hindus[ฮินดู]=19;Confucious[ขงจื้อ]=7;Sikh[ซิกข์]=15;Others[อื่น ๆ]=12;No religion[ไม่มีศาสนา]=60;Unknown[ไม่ทราบ]=0"
     },
     {
       "country_code": "TH",
@@ -2052,7 +2052,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-53;source_categories_verbatim=Buddhism[พุทธ]=436424;Islam[อิสลาม]=664;Christianity[คริสต์]=1200;Hindus[ฮินดู]=115;Confucious[ขงจื้อ]=98;Sikh[ซิกข์]=32;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=18;Unknown[ไม่ทราบ]=27"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-53;source_categories_verbatim=Buddhism[พุทธ]=436424;Islam[อิสลาม]=664;Christianity[คริสต์]=1200;Hindus[ฮินดู]=115;Confucious[ขงจื้อ]=98;Sikh[ซิกข์]=32;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=18;Unknown[ไม่ทราบ]=27"
     },
     {
       "country_code": "TH",
@@ -2078,7 +2078,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-95;source_categories_verbatim=Buddhism[พุทธ]=100778;Islam[อิสลาม]=331747;Christianity[คริสต์]=453;Hindus[ฮินดู]=69;Confucious[ขงจื้อ]=61;Sikh[ซิกข์]=40;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=16;Unknown[ไม่ทราบ]=3"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-95;source_categories_verbatim=Buddhism[พุทธ]=100778;Islam[อิสลาม]=331747;Christianity[คริสต์]=453;Hindus[ฮินดู]=69;Confucious[ขงจื้อ]=61;Sikh[ซิกข์]=40;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=16;Unknown[ไม่ทราบ]=3"
     },
     {
       "country_code": "TH",
@@ -2104,7 +2104,7 @@
         "th-census-2010-provincial-report-table4-religion-by-province",
         "geoboundaries-tha-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_build_then_ask_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-35;source_categories_verbatim=Buddhism[พุทธ]=482651;Islam[อิสลาม]=453;Christianity[คริสต์]=4689;Hindus[ฮินดู]=140;Confucious[ขงจื้อ]=28;Sikh[ซิกข์]=15;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
+      "quality_flag": "census_affiliation;all_persons_universe;single_select_reported_religion;wave_2010_full_count_provincial_report_table4;frame_2010_census_76_provinces_bueng_kan_within_nong_khai;religious_affiliation_percent_is_named_religion_share;no_religion_percent_is_no_religion_line_only;unknown_nonresponse_in_denominator_neither_slot;shares_need_not_sum_to_100;no_cross_wave_change_single_wave;licence_needs_review_nso_attribution;boundary_odbl_1_0_share_alike;category_sum_minus_printed_total=0;area_iso=TH-35;source_categories_verbatim=Buddhism[พุทธ]=482651;Islam[อิสลาม]=453;Christianity[คริสต์]=4689;Hindus[ฮินดู]=140;Confucious[ขงจื้อ]=28;Sikh[ซิกข์]=15;Others[อื่น ๆ]=0;No religion[ไม่มีศาสนา]=0;Unknown[ไม่ทราบ]=0"
     }
   ]
 }

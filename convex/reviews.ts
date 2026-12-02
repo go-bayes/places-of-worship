@@ -10,11 +10,15 @@ import {
   MEDIUM_TEXT_MAX,
   TASK_REASON_MAX,
   VALIDATION_SUMMARY_MAX,
+  assertEvidenceDraftDates,
   assertMaxJson,
   assertMaxString,
 } from "./lib/limits";
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { appendTaskEvent } from "./lib/taskEvents";
+import { isFirstSubmission } from "./lib/firstSubmission";
+import { assertCitedSourcePurpose } from "./lib/sources";
+import { dateFloorYear } from "./lib/countryYears";
 import { assertLocationOutcome } from "./lib/locationOutcome";
 import { assertIdentityLinks, assertPlaceLinks, distinctPlaceLinkRefs, resolveIdentityLinks } from "./lib/identityLinks";
 import { assertIdentityFindings, listIdentityPassages, passageLabel, type PassageSegmentRow } from "./lib/identityFindings";
@@ -280,6 +284,19 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
     }
     if (args.decision.decision_status === "accepted_for_export" && draft === null) {
       throw new Error("Accepted-for-export decisions require an evidence draft.");
+    }
+    // deep-time stage 1: a decision that makes a record never yet submitted
+    // active (submitted or accepted) meets the date checks stage 1 adds, as
+    // its first submission would. a rejection makes nothing active, and the
+    // record stays unsubmitted (lib/firstSubmission.ts), so any later
+    // submission meets every check
+    if (
+      draft !== null
+      && draftStatusForDecision(args.decision.decision_status) !== "rejected"
+      && await isFirstSubmission(ctx, draft)
+    ) {
+      assertEvidenceDraftDates(draft, dateFloorYear(task.country_code));
+      await assertCitedSourcePurpose(ctx, null, draft);
     }
     if (args.decision.decision_status === "accepted_for_export" && draft?.agent_intake_only === true) {
       throw new Error("Internal agent intake drafts require ordinary human evidence submission before acceptance for export.");

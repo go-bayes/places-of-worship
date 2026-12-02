@@ -359,7 +359,18 @@
             });
         }
 
+        // every call is counted while it runs, so the portal can tell when
+        // something it started has not settled yet
         async request(kind, path, args = {}) {
+            this.requestsInFlight = (this.requestsInFlight || 0) + 1;
+            try {
+                return await this.sendRequest(kind, path, args);
+            } finally {
+                this.requestsInFlight = Math.max((this.requestsInFlight || 1) - 1, 0);
+            }
+        }
+
+        async sendRequest(kind, path, args = {}) {
             if (!this.configured) {
                 throw new Error("Convex is not configured for this map.");
             }

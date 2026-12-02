@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-VypJowstbawNf9r6TMSABfJE6oJB7B4opTmaIITdNu0='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-H58csQoLBLgS8rNxIVAV/Gsw1fA5uL1gGKQ/0sZjBq0='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Pakistan</title>
   <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261103d" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261202a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261123c" rel="stylesheet">
   <link href="../_shared/region-map.css?v=20261103c" rel="stylesheet">
 </head>
@@ -23,7 +23,7 @@
     // Others) are carried verbatim; nothing is combined and no small-cell count
     // is suppressed. It does not measure belief, practice, or attendance.
     //
-    // PI RULING 2026-07-11 (render the record and report the contest): the page
+    // Render the record and report the contest: the page
     // renders the PBS record verbatim and states, neutrally and with sources,
     // that the classification is contested by affected communities. Qadiani/
     // Ahmadi is the state's enumeration label for the Ahmadiyya community,
@@ -33,7 +33,7 @@
     // verbatim as the official record and is not the project's description of
     // any community's self-understanding.
     //
-    // Minority-share design (minority-share-metric.md, ratified 2026-07-11).
+    // Minority-share design.
     // The census religion frame partitions every enumerated person into one of
     // eight published categories, with no no-religion and no not-stated
     // category; the frame sums to 100 by construction. The two legacy slots
@@ -48,20 +48,21 @@
     // 2017 census used a different six-category frame that is not category-
     // comparable.
     //
-    // COVERAGE SCOPE (Israel/Palestine precedent, stated neutrally): the 2023
+    // COVERAGE SCOPE (stated neutrally): the 2023
     // Table 9 religion tables cover the four provinces (Khyber Pakhtunkhwa,
     // Punjab, Sindh, Balochistan) and the Islamabad Capital Territory as
     // published; Azad Jammu and Kashmir and Gilgit-Baltistan are outside the
     // published religion tables and are not mapped. The map renders the
     // published coverage and makes no territorial claim.
     //
-    // KARACHI COMBINE (PI-ratified): Karachi West and Keamari districts render
-    // as one combined display unit because the licensed COD-AB boundary vintage
-    // (2022) pre-dates the 21 August 2020 split that carved Keamari out of
-    // Karachi West. The two published census rows (sd-karachi-west, sd-keamari)
-    // stay verbatim in the downloadable data and carry their own composition; a
-    // derived combined row (sd-karachi-west-keamari-combined) sums them for the
-    // fused polygon. No geometry is invented or split.
+    // KARACHI COMBINE: Karachi West and Keamari districts render
+    // as one combined display unit because the 2022 COD-AB boundary release
+    // depicts them as one polygon, matching the district geography before
+    // Keamari was created from Karachi West on 21 August 2020. The two published
+    // census rows (sd-karachi-west, sd-keamari) stay verbatim in the downloadable
+    // data and carry their own composition; a derived combined row
+    // (sd-karachi-west-keamari-combined) sums them for the fused polygon. No
+    // geometry is invented or split.
     window.REGION_CONFIG = {
       countryCode: "PK",
       title: "religionmap.org · Pakistan",
@@ -101,7 +102,7 @@
           note: "share outside Pakistan's largest published category, Muslim: the summed share of Christian, Hindu Jati, Qadiani/Ahmadi, Scheduled Castes, Sikh, Parsi and Others, the exact complement of the Muslim share. This is arithmetic on the published census categories; it is not a measure of no religion, belief, practice, or secularity."
         }
       },
-      popupDenominatorNote: "Percentages use the district's PBS census religion population (the sum of the eight published categories: Muslim, Christian, Hindu Jati, Qadiani/Ahmadi, Scheduled Castes, Sikh, Parsi, Others) as the denominator. The Muslim (%) metric is the reference-group share; the Minority share (%) metric is its exact complement, the share outside the reference group. The census religion frame has no no-religion and no not-stated category; the frame sums to 100 by construction. Karachi West and Keamari render as one combined display unit because the licensed 2022 boundary vintage pre-dates the 2020 split; the two published census rows stay verbatim in the downloadable data. These are census enumerations rendered exactly as printed; they do not measure belief, practice, or attendance.",
+      popupDenominatorNote: "Percentages use the district's PBS census religion population (the sum of the eight published categories: Muslim, Christian, Hindu Jati, Qadiani/Ahmadi, Scheduled Castes, Sikh, Parsi, Others) as the denominator. The Muslim (%) metric is the reference-group share; the Minority share (%) metric is its exact complement, the share outside the reference group. The census religion frame has no no-religion and no not-stated category; the frame sums to 100 by construction. Karachi West and Keamari render as one combined display unit because the 2022 boundary release depicts them as one polygon, the district geography before the 2020 split; the two published census rows stay verbatim in the downloadable data. These are census enumerations rendered exactly as printed; they do not measure belief, practice, or attendance.",
       cityPresets: [
         { label: "Karachi", coords: [67.01, 24.86], zoom: 9 },
         { label: "Lahore", coords: [74.35, 31.55], zoom: 10 },
@@ -122,7 +123,7 @@
           "The minority share is arithmetic on the published census categories; it is not a measure of no religion, belief, practice, or secularity. Tap a district for its Muslim share and minority share; the verbatim eight-category counts ride every row of the downloadable area summary (see About this map).",
           "Qadiani/Ahmadi is the state's enumeration label for the Ahmadiyya community, applied after the 1974 constitutional amendment that declared Ahmadis non-Muslim; the label is regarded by many Ahmadis as pejorative and the classification is contested by the community. The label is carried verbatim as the official record and is not the project's description of any community's self-understanding.",
           "Religion is highly sensitive in Pakistan for the Ahmadiyya, Hindu, Christian, Sikh, and Scheduled Castes (Dalit) communities. This is a district-level product, chosen to reduce very small cells while rendering the official record. The Table 9 religion tables cover the four provinces (Khyber Pakhtunkhwa, Punjab, Sindh, Balochistan) and the Islamabad Capital Territory; Azad Jammu and Kashmir and Gilgit-Baltistan are outside the published religion tables and are not mapped.",
-          "Karachi West and Keamari render as one combined display unit because the licensed 2022 boundary vintage pre-dates the 2020 split; the two published census rows stay verbatim in the downloadable data. Open <strong>Show Census Data</strong> (top centre) for the geography and metric controls."
+          "Karachi West and Keamari render as one combined display unit because the 2022 boundary release depicts them as one polygon, the district geography before the 2020 split; the two published census rows stay verbatim in the downloadable data. Open <strong>Show Census Data</strong> (top centre) for the geography and metric controls."
         ],
         links: [
           { label: "About this map", href: "overview.html" },
@@ -132,12 +133,12 @@
       wordmarkLinks: [
         { id: "wordmark-global", label: "religionmap.org", href: "../../global/", title: "Open the global map" }
       ],
-      censusSourceAttribution: 'Census religion &copy; <a href="https://www.pbs.gov.pk/" target="_blank" rel="noopener">Pakistan Bureau of Statistics</a>, Population and Housing Census 2023, Table 9 (Population by Sex, Religion and Rural/Urban) &middot; Derived rates reproduced with PBS attribution, confirmed in writing by PBS (14 July 2026) &middot; Boundaries &copy; <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a>; OCHA COD-AB PAK ADM2 (WFP SDI / HDX), CC BY 3.0 IGO',
-      censusFlagNote: "* This product renders the religion categories of the 2023 Population and Housing Census of Pakistan exactly as PBS prints them in Table 9: Muslim, Christian, Hindu Jati, Qadiani/Ahmadi, Scheduled Castes, Sikh, Parsi and Others, with no no-religion and no not-stated category; the frame sums to 100 by construction. The map shades the reference-group (Muslim) share and its exact complement, the minority share; the no-religion slot label carries the minority share and no no-religion meaning. Nothing is combined: Hindu Jati and Scheduled Castes stay separate as printed, and every published category count is rendered as printed with no small-cell suppression. Qadiani/Ahmadi is the state's enumeration label for the Ahmadiyya community, applied after the 1974 constitutional amendment that declared Ahmadis non-Muslim; many Ahmadis regard the label as pejorative and the community contests the classification. The label is carried verbatim as the official record and is not the project's description of any community's self-understanding; the U.S. State Department religious-freedom reporting records the separate enumeration. Religion is highly sensitive in Pakistan for the Ahmadiyya, Hindu, Christian, Sikh, and Scheduled Castes (Dalit) communities. The Table 9 religion tables cover the four provinces (Khyber Pakhtunkhwa, Punjab, Sindh, Balochistan) and the Islamabad Capital Territory; Azad Jammu and Kashmir and Gilgit-Baltistan are outside the published religion tables and are not mapped. The PBS headline 2023 population for the four provinces and ICT (241,499,431) exceeds the Table 9 religion enumeration (240,458,089) by 1,041,342 persons; the difference is rendered as the record and not reconciled here. Karachi West and Keamari render as one combined display unit because the licensed COD-AB boundary vintage (2022) pre-dates the 21 August 2020 split; the two published census rows stay verbatim in the downloadable data and a derived combined row sums them for the fused polygon, with no geometry invented or split. PBS disseminates aggregate tabulations free and requires attribution, and asserts no open licence; the derived district rates ship with PBS attribution and PBS confirmed the use in writing on 14 July 2026, requesting the citation 'Pakistan Bureau of Statistics (PBS), Population and Housing Census 2023', which every surface carries. Boundaries are OCHA COD-AB PAK ADM2 via the geoBoundaries gbHumanitarian mirror, CC BY 3.0 IGO, World Food Programme SDI lineage."
+      censusSourceAttribution: 'Census religion &copy; <a href="https://www.pbs.gov.pk/" target="_blank" rel="noopener">Pakistan Bureau of Statistics</a>, Population and Housing Census 2023, Table 9 (Population by Sex, Religion and Rural/Urban) &middot; Derived rates reproduced with PBS attribution; PBS acknowledged this use in writing on 14 July 2026 &middot; Boundaries &copy; <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a>; OCHA COD-AB PAK ADM2 (WFP SDI / HDX), CC BY 3.0 IGO',
+      censusFlagNote: "* This product renders the religion categories of the 2023 Population and Housing Census of Pakistan exactly as PBS prints them in Table 9: Muslim, Christian, Hindu Jati, Qadiani/Ahmadi, Scheduled Castes, Sikh, Parsi and Others, with no no-religion and no not-stated category; the frame sums to 100 by construction. The map shades the reference-group (Muslim) share and its exact complement, the minority share; the no-religion slot label carries the minority share and no no-religion meaning. Nothing is combined: Hindu Jati and Scheduled Castes stay separate as printed, and every published category count is rendered as printed with no small-cell suppression. Qadiani/Ahmadi is the state's enumeration label for the Ahmadiyya community, applied after the 1974 constitutional amendment that declared Ahmadis non-Muslim; many Ahmadis regard the label as pejorative and the community contests the classification. The label is carried verbatim as the official record and is not the project's description of any community's self-understanding; the U.S. State Department religious-freedom reporting records the separate enumeration. Religion is highly sensitive in Pakistan for the Ahmadiyya, Hindu, Christian, Sikh, and Scheduled Castes (Dalit) communities. The Table 9 religion tables cover the four provinces (Khyber Pakhtunkhwa, Punjab, Sindh, Balochistan) and the Islamabad Capital Territory; Azad Jammu and Kashmir and Gilgit-Baltistan are outside the published religion tables and are not mapped. The PBS headline 2023 population for the four provinces and ICT (241,499,431) exceeds the Table 9 religion enumeration (240,458,089) by 1,041,342 persons; the difference is rendered as the record and not reconciled here. Karachi West and Keamari render as one combined display unit because the 2022 COD-AB boundary release depicts them as one polygon, the district geography before the 21 August 2020 split; the two published census rows stay verbatim in the downloadable data and a derived combined row sums them for the fused polygon, with no geometry invented or split. PBS disseminates aggregate tabulations free and requires attribution, and asserts no open licence; the derived district rates ship with PBS attribution. On 14 July 2026 PBS acknowledged in writing the use of the Table 9 aggregates and asked that the source be cited as 'Pakistan Bureau of Statistics (PBS), Population and Housing Census 2023' wherever the data are reproduced or presented; the map credit and the area summary carry that citation. Boundaries are OCHA COD-AB PAK ADM2 via the geoBoundaries gbHumanitarian mirror, CC BY 3.0 IGO, World Food Programme SDI lineage."
     };
   </script>
   <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261202u"></script>
+  <script src="../_shared/region-map.js?v=20261202w"></script>
   <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
 </body>
 </html>

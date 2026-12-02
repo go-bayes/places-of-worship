@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Seed Vanuatu verification tasks from the Vanuatu Christian Council's list of Port Vila churches.
 
-Input: the council's list as Guy Lavender Forsyth transcribed it ("Churches in Port Vila and
-Their Locations.docx", email of 2026-09-04; filed off-Git in the project's private records as
-vcc_churches_in_port_vila_2026.docx). Pass the file's path as the
+Input: the council's list as a project collaborator transcribed it ("Churches in Port Vila and
+Their Locations.docx", kept outside the repository as vcc_churches_in_port_vila_2026.docx).
+Pass the file's path as the
 first argument, or set POW_PRIVATE_DATA_DIR to the private data directory. The list names 61
 churches said to be operating in Port Vila in September 2026, each with a rough location
-phrase. Names and location phrases are kept verbatim, typos included, per Guy's note.
+phrase. Names and location phrases are kept verbatim, typos included, as transcribed.
 
 Outputs:
   apps/regions/vu/data/source/vu_port_vila_council_list_2026.csv  (batch-import format, committed)
@@ -20,9 +20,9 @@ a building a contributor has already pinned (manual_match), or the Port Vila cen
 phrase gives no locality (regional_only). The location table below records that reading; the
 verbatim phrase travels with the task as location_as_given.
 
-Rulings from Guy (email of 2026-09-14): "(VCC)" means the council's conference building, which he
-pinned on 2026-08-31 at plus code 78F8+XWH; and the list is to be credited as a personal
-communication of the council, not as an official publication or internal report.
+"(VCC)" means the council's conference building, which a contributor pinned on 2026-08-31 at
+plus code 78F8+XWH. The list is credited as a personal communication of the council, not as an
+official publication or internal report.
 
 Run: python3 scripts/build_vu_council_list_tasks.py [path/to/docx]
 Then, as the seeding service user (docs/development/convex-task-layer-setup.md):
@@ -56,10 +56,9 @@ TAXONOMY_VERSION = "2026-06-12.1"
 # the council attests 2026 only, earlier years stay not_assessed unless the RA learns more
 TARGET_YEARS = [1989, 1999, 2009, 2020]
 SOURCE_CITATION = (
-    "Vanuatu Christian Council (2026). Churches in Port Vila and their locations. Personal communication "
-    "to Guy Lavender Forsyth, September 2026: a list of churches operating in Port Vila brainstormed by "
-    "council staff, not an official council publication or internal report; transcribed verbatim by Guy "
-    "(email to J. Bulbulia, 2026-09-04). Attribution form ruled by Guy, 2026-09-14."
+    "Vanuatu Christian Council (2026). Churches in Port Vila and their locations. Personal communication, "
+    "September 2026: a list of churches operating in Port Vila brainstormed by council staff, not an "
+    "official council publication or internal report; typed up verbatim by a project collaborator."
 )
 PORT_VILA_CENTROID = (-17.7415, 168.3150)
 
@@ -73,9 +72,9 @@ CONTRIBUTOR_RECORDS = {
         "lat": -17.724933,
         "lng": 168.317207,
         "plus_code": "78F8+XWH",
-        "contributor": "Guy Lavender Forsyth",
+        "contributor": "a project contributor",
         "observed": "2026-08-31",
-        # guy's field note on that record: the sda english congregation uses the building on
+        # the contributor's field note on that record: the sda english congregation uses the building on
         # saturdays, a tongan congregation on sundays, and a chinese christian group a second
         # room at the same time on sunday
     },
@@ -120,14 +119,14 @@ def _e(n, religion, code, locality, basis, confidence, osm=None, note="", record
 
 _e(1, "Apostolic", "", "Freswota 3", "described_locality", "low")
 _e(2, "United Pentecostal Church", "christian.pentecostal", None, "osm_name_match", "medium", "node/5349063832",
-   "Location phrase names the Lycée Antoine de Bougainville (not in OSM). Point is OSM 'United Pentecostal Church' near Anabrou; the name match is partial, confirm.")
+   "Location phrase names the Lycée Antoine de Bougainville (not in OSM). Point is OSM 'United Pentecostal Church' near Anabrou; the name match is partial.")
 _e(3, "Christian (affiliation not stated)", "christian", "Nambatu", "described_locality", "low")
 _e(4, "Christian (affiliation not stated)", "christian", "Pango", "described_locality", "low")
 _e(5, "Pentecostal", "christian.pentecostal", "Ohlen Freswind", "described_locality", "low")
 _e(6, "Anglican", "christian.anglican", "Seaside", "described_locality", "low")
 _e(7, "Presbyterian", "christian.presbyterian", "Erakor", "described_locality", "low")
 _e(8, "Presbyterian (youth)", "christian.presbyterian", None, "osm_name_match", "medium", "node/5349175323",
-   "Council gives 'Port Vila' only. Point is OSM 'Malasitapu' in Freswota; the survey batch has a Freswota site at the same point. Confirm this is a worship site, not only a youth programme.")
+   "Council gives 'Port Vila' only. Point is OSM 'Malasitapu' in Freswota; the survey batch has a Freswota site at the same point. Whether this is a worship site or only a youth programme is not established.")
 _e(9, "Christian (affiliation not stated)", "christian", "Tebakor", "described_locality", "low")
 _e(10, "Christian Mission Fellowship International", "christian.pentecostal", "Simbolo", "described_locality", "low",
    note="See entry 53, also CMFI at Simbolo; possibly the same congregation.")
@@ -154,11 +153,11 @@ _e(25, "Church of Christ", "christian.church_of_christ", "Vila Central Hospital,
 _e(26, "Presbyterian Reformed", "christian.reformed", "Freswota 5", "described_locality", "low")
 _e(27, "Assemblies of God", "christian.pentecostal", "Freswota 5", "described_locality", "low")
 _e(28, "Christian (affiliation not stated)", "christian", None, "manual_match", "medium", record="vcc_conference_room",
-   note="'(VCC)' is the Vanuatu Christian Council conference building (Guy, 2026-09-14). Guy's field note of 2026-08-31 records a Chinese Christian group worshipping in its second room on Sundays.")
+   note="'(VCC)' is the Vanuatu Christian Council conference building. A field observation of 2026-08-31 records a Chinese Christian group worshipping in its second room on Sundays.")
 _e(29, "Seventh-day Adventist", "christian.seventh_day_adventist", None, "manual_match", "medium", record="vcc_conference_room",
-   note="'(VCC)' is the Vanuatu Christian Council conference building (Guy, 2026-09-14). Guy's field note of 2026-08-31 records the SDA English congregation worshipping there on Saturdays.")
+   note="'(VCC)' is the Vanuatu Christian Council conference building. A field observation of 2026-08-31 records the SDA English congregation worshipping there on Saturdays.")
 _e(30, "Christian (affiliation not stated)", "christian", None, "manual_match", "low", record="vcc_conference_room",
-   note="'(VCC)' is the Vanuatu Christian Council conference building (Guy, 2026-09-14). Guy's field note of 2026-08-31 names a Tongan congregation on Sundays but not Christ Embassy; confirm whether they are the same group.")
+   note="'(VCC)' is the Vanuatu Christian Council conference building. A field observation of 2026-08-31 records a Tongan congregation there on Sundays but does not name Christ Embassy; whether they are the same group is not known.")
 _e(31, "Presbyterian", "christian.presbyterian", "Beverly Hills", "described_locality", "low")
 _e(32, "Assemblies of God", "christian.pentecostal", "Beverly Hills", "described_locality", "low")
 _e(33, "Presbyterian", "christian.presbyterian", "Beverly Hills", "described_locality", "low")
@@ -489,7 +488,7 @@ def build(docx: Path) -> dict:
             "task_brief": brief_for(row),
             "source_context": {
                 "case_type": "council_list_lead",
-                "selection_reason": "Seeded from the Vanuatu Christian Council's September 2026 list of Port Vila churches for Guy Lavender Forsyth's field verification.",
+                "selection_reason": "Seeded from the Vanuatu Christian Council's September 2026 list of Port Vila churches for field verification by a project collaborator.",
                 "council_list": {
                     "citation": SOURCE_CITATION,
                     "locator": row["source_locator"],

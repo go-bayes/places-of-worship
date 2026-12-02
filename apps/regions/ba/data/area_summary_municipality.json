@@ -25,13 +25,13 @@
       "retrieval_date": "2026-07-12",
       "local_path": "data/raw/ba_census/K2_T5-1_B.xlsx",
       "licence": {
-        "name": "Agency for Statistics of Bosnia and Herzegovina (BHAS) attribution request. The 2013 Census Book 2 front matter (K2_B_E.pdf, retrieved 2026-07-12) states, in the Director's foreword: 'Molimo korisnike da prilikom upotrebe podataka obavezno navedu izvor.' / 'Users are kindly requested to mention data source.' Publisher: Agencija za statistiku Bosne i Hercegovine / Agency for Statistics of Bosnia and Herzegovina, Zelenih beretki 26, Sarajevo. No open-data licence is stated; derived municipality summaries ship with attribution to BHAS under the standing BUILD-THEN-ASK ruling.",
+        "name": "Agency for Statistics of Bosnia and Herzegovina (BHAS) attribution request. The 2013 Census Book 2 front matter (K2_B_E.pdf, retrieved 2026-07-12) states, in the Director's foreword: 'Molimo korisnike da prilikom upotrebe podataka obavezno navedu izvor.' / 'Users are kindly requested to mention data source.' Publisher: Agencija za statistiku Bosne i Hercegovine / Agency for Statistics of Bosnia and Herzegovina, Zelenih beretki 26, Sarajevo. No open-data licence is stated; derived municipality summaries are published with attribution to BHAS.",
         "url": "https://www.popis.gov.ba/popis2013/doc/Knjiga2/K2_B_E.pdf",
         "attribution": "Agency for Statistics of Bosnia and Herzegovina, 2013 Census of Population, Households and Dwellings"
       },
       "citation": "Agency for Statistics of Bosnia and Herzegovina, Census of Population, Households and Dwellings in Bosnia and Herzegovina 2013, Final Results, Book 2, Table 5.1 (Population by religion and sex, by municipalities/cities).",
       "access_limits": null,
-      "redistribution_limits": "No open-data licence stated; BHAS requests source attribution. Derived municipality summaries ship with attribution to BHAS (BUILD-THEN-ASK); a BHAS reuse-confirmation courtesy ask is recorded for the PI.",
+      "redistribution_limits": "No open-data licence stated; BHAS requests source attribution. Derived municipality summaries are published with attribution to BHAS; reuse terms have not been confirmed by BHAS.",
       "notes": "All persons, all ages; 142 municipal units (141 level-3 municipalities + Brčko District). Both margins close exactly to the BHAS resident-population total 3,531,159. 21 verbatim religion categories; dash '-' reads as nil. No cell suppression. The 2013 census was politically disputed: the Republika Srpska institute of statistics (RZS) rejected the BHAS residence methodology and published its own entity results; this product renders the BHAS state-level publication as the official record and takes no position on the dispute."
     },
     {

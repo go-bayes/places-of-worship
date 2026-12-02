@@ -125,7 +125,7 @@
       "aggregation_rule": "use the published county/city register counts; provincial subtotals are national-reconciliation context only",
       "uncertainty_display": "quality_flag",
       "default_visibility": true,
-      "notes": "Administrative-register construct. Metric relabelling to the register wording is deferred to the region page."
+      "notes": "Administrative-register construct; the page labels the metric in register terms."
     }
   ],
   "rows": [

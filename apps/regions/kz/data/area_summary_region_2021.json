@@ -1,7 +1,7 @@
 {
   "schema_version": "area-summary.v1",
   "generated_at": "2026-07-12T00:00:00Z",
-  "generated_by": "derived view of area_summary_region.json (rows filtered to year=2021 for the per-vintage census level; page lane 2026-07-12)",
+  "generated_by": "derived view of area_summary_region.json (rows filtered to year=2021 for the per-vintage census level)",
   "country_code": "KZ",
   "boundary_set": {
     "boundary_set_id": "kz-region-2021-ocha-codab-adm1",
@@ -83,7 +83,7 @@
       "citation": "OCHA COD-AB Kazakhstan ADM1 (UNHCR from OpenStreetMap, 2023), dissolved to the pre-2022 17-region frame.",
       "access_limits": null,
       "redistribution_limits": "The simplified derived boundary is committed under CC BY-IGO with attribution to OCHA/UNHCR.",
-      "notes": "The 2023 COD carries 20 ADM1 units (post-2022 reorg). The three 2022-created regions are dissolved into their single pre-2022 parents (Abay->East Kazakhstan, Jetisu->Almaty Region, Ulytau->Karaganda) to reconstruct the 17-unit 2021 census frame by exact complete-unit partition (Montenegro precedent)."
+      "notes": "The 2023 COD carries 20 ADM1 units (post-2022 reorg). The three 2022-created regions are dissolved into their single pre-2022 parents (Abay->East Kazakhstan, Jetisu->Almaty Region, Ulytau->Karaganda) to reconstruct the 17-unit 2021 census frame by exact complete-unit partition (the same method as the Montenegro map)."
     }
   ],
   "indicators": [
