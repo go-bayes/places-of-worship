@@ -7214,6 +7214,8 @@ class NzVerificationMap {
     } = {}) {
         const panel = document.getElementById("detailPanel");
         if (!panel) return;
+        // periods that failed to save wait in memory for Add where and when
+        this.periodsRetryPending = Boolean(periodsError);
         this.setEntryOpen(false);
         // stage two can still cancel the candidate (jb 2026-09-04): the
         // audited withdraw, offered only for the submission just made
@@ -7647,7 +7649,7 @@ class NzVerificationMap {
     // entry or revision, a quick photo open or being sent, a submission, an
     // attachment step or a location request in flight, unsaved changes, and
     // (quick-entry lane) an entry or period cards kept on this device
-    mapPinBusyReason() {
+    mapPinBusyReason({ ignorePane = false } = {}) {
         if (this.reviseContext) return "revision";
         if (this.pinMode) return "entry";
         if (this.quickPhoto || this.quickPhotoPicking || this.quickPhotoSendsInFlight > 0) return "photo";
@@ -7659,7 +7661,9 @@ class NzVerificationMap {
         // the work pane must show its resting card: an open task, an issue,
         // known-history or period form, or the confirmation of a finished
         // entry all replace it
-        if (this.selectedTask || document.body?.classList?.contains?.("entry-open") || !this.detailPanelAtRest()) return "task";
+        // periods that failed to save and wait for their retry are kept work
+        if (this.periodsRetryPending && this.occupancyDraft) return "saved";
+        if (!ignorePane && (this.selectedTask || document.body?.classList?.contains?.("entry-open") || !this.detailPanelAtRest())) return "task";
         if (RAPID_NOMINATION_ENTRY && (this.keptRapidDraft() || this.keptRapidPeriods())) return "saved";
         return null;
     }
@@ -8064,20 +8068,24 @@ class NzVerificationMap {
     // opens as before
     nominateAnother() {
         const request = this.mapPinRequest;
-        // files or a caption chosen on the confirmation stay mounted: the
-        // blank placement opens beside them, as before
-        if (request && !request.startedEntry && !this.attachmentFilesChosen()) {
+        if (request && !request.startedEntry) {
             // an ended session puts the request behind sign-in and opens
             // nothing
             if (!this.backendUser || this.endStaleSignIn()) {
                 if (!this.backendUser) this.holdMapPinRequestForSignIn();
                 return;
             }
-            this.selectedTask = null;
-            this.issueFormOpenTaskId = null;
-            this.renderInitialDetail();
-            this.openMapPinWhenIdle();
-            if (this.pinMode) return;
+            // the finished pane is left only when it is all that stands in
+            // the way: chosen files, a retry, a request or save in flight and
+            // the rest keep it mounted, and the blank placement opens beside
+            // it as before
+            if (!this.mapPinBusyReason({ ignorePane: true })) {
+                this.selectedTask = null;
+                this.issueFormOpenTaskId = null;
+                this.renderInitialDetail();
+                this.openMapPinWhenIdle();
+                if (this.pinMode) return;
+            }
         }
         this.enterPinMode();
     }
@@ -10170,6 +10178,7 @@ class NzVerificationMap {
         }
         submitButton.disabled = true;
         if (status) status.textContent = "Recording this historical claim for review...";
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         try {
             const result = await this.backend.submitHistoricalClaim({
                 clientSubmissionId: form.dataset.submissionId,
@@ -10196,6 +10205,8 @@ class NzVerificationMap {
             }
             submitButton.disabled = false;
             if (status) status.textContent = `${error.message || "Could not record the historical claim."} Your entries remain here; try again.`;
+        } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
         }
     }
 
@@ -11919,6 +11930,7 @@ class NzVerificationMap {
         }
         submitButton.disabled = true;
         if (status) status.textContent = "Recording these periods for review...";
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         try {
             const result = await this.backend.submitOccupancies({
                 clientSubmissionId: draft.submissionId,
@@ -11941,10 +11953,13 @@ class NzVerificationMap {
             }
             submitButton.disabled = false;
             if (status) status.textContent = `${error.message || "Could not record the periods."} Your entries remain here; try again.`;
+        } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
         }
     }
 
     renderOccupancyRecorded(context, result, count) {
+        this.periodsRetryPending = false;
         const panel = document.getElementById("detailPanel");
         if (!panel) return;
         const years = Array.isArray(result?.derived_years) ? result.derived_years : [];

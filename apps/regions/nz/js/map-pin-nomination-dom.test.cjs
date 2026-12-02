@@ -1304,4 +1304,48 @@ for (const [label, setup] of [["an expired token", app => { app.backend = { auth
   assert.ok(loaded.app.nominateSignInNoteText(loaded.app.pendingDeepLink).endsWith("after sign-in, a link opens it in the standard portal in a new tab"));
 }
 
+// "nominate another" leaves the finished pane mounted while anything besides
+// the pane is pending, and opens a blank placement beside it as before
+for (const [label, setup] of [
+  ["periods waiting for their retry", app => { app.periodsRetryPending = true; app.occupancyDraft = { taskId: "task_5" }; }],
+  ["a second-opinion request in flight", app => { app.detailLoadsInFlight = 1; }],
+  ["a claim or periods submission in flight", app => { app.entrySubmitsInFlight = 1; }],
+]) {
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  app.quickPhoto = null;
+  setup(app);
+  let repaints = 0;
+  app.renderInitialDetail = () => { repaints += 1; };
+  app.nominateAnother();
+  assert.strictEqual(repaints, 0, `${label}: the finished pane was replaced`);
+  assert.deepStrictEqual(callNames(loaded), ["enterPinMode"], `${label}: unexpected calls`);
+  assert.strictEqual(app.mapPinRequest.startedEntry, false);
+}
+// with files chosen and the session ended, nothing opens
+{
+  const loaded = branchPortal();
+  const { app, document } = loaded;
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  app.quickPhoto = null;
+  document.querySelectorAll = selector => (selector.includes(".attachment-caption-input") ? [{ value: "Front" }] : []);
+  app.backend = { signedIn: false };
+  app.renderBackendPanel = () => {};
+  app.nominateAnother();
+  assert.deepStrictEqual(callNames(loaded), [], "a placement opened with the session ended");
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
+}
+// claim and periods submissions are counted while they run
+{
+  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+  for (const name of ["async submitHistoricalClaim(", "async submitOccupancies("]) {
+    const start = source.indexOf(name);
+    const body = source.slice(start, start + 4000);
+    assert.ok(body.includes("this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;") && /finally \{\s*this\.entrySubmitsInFlight = Math\.max/.test(body), `${name} is not counted`);
+  }
+}
+
 console.log("map-pin-nomination-dom tests passed");
