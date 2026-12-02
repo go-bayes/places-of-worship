@@ -1577,7 +1577,14 @@ export async function applyYearDecision(
     if (fresh === undefined && presence.pending_rederivation !== undefined) {
       throw new Error(`The newer derivation gives no ${year} state; reject this year, or re-derive the record before deciding it.`);
     }
-    if (fresh !== undefined && (presence.pending_rederivation !== undefined || !wouldChange(presence, fresh))) {
+    const freshLocations = deriveLocations(inputs.segments, presences, targetYears).filter((l) => l.target_year === year);
+    // a year from an earlier version settles only when the current
+    // derivation repeats both its status and its location results, so a
+    // kept location row never carries a label it was not derived under
+    const locationKey = (rows: readonly { occupancy_id: string; rule_id: string; location_status: string }[]) =>
+      rows.map((l) => `${l.occupancy_id}|${l.rule_id}|${l.location_status}`).sort().join(",");
+    const repeats = fresh !== undefined && !wouldChange(presence, fresh) && locationKey(freshLocations) === locationKey(yearLocations);
+    if (fresh !== undefined && (presence.pending_rederivation !== undefined || repeats)) {
       settledUnderCurrent = true;
       // the contributor's own reading of the year, restored from beneath an
       // earlier reviewer decision, as rederive reads it
@@ -1604,7 +1611,6 @@ export async function applyYearDecision(
         bridgeable: fresh.bridgeable,
         bridgeable_gaps: fresh.bridgeable_gaps,
       };
-      const freshLocations = deriveLocations(inputs.segments, presences, targetYears).filter((l) => l.target_year === year);
       // checked before any write: a point or radius needs a location row
       if (action === "override" && override !== undefined && (override.latitude !== undefined || override.uncertainty_radius_m !== undefined)
         && (presence.pending_rederivation !== undefined ? freshLocations.length : yearLocations.length) === 0) {
@@ -1616,6 +1622,22 @@ export async function applyYearDecision(
           await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
         }
         await insertYearLocations(ctx, task, parent, year, freshLocations, inputsHash, "reviewer_confirmed", now);
+        // an override keeps an earlier reviewer correction of a period's
+        // location ("leave blank to keep"); the fields it supplies apply on top
+        if (action === "override") {
+          const corrected = new Map(yearLocations
+            .filter((l) => l.override_latitude !== undefined || l.override_uncertainty_radius_m !== undefined)
+            .map((l) => [l.occupancy_id, l]));
+          for (const row of await currentYearLocations()) {
+            const earlier = corrected.get(row.occupancy_id);
+            if (earlier === undefined) continue;
+            await ctx.db.patch(row._id, {
+              ...(earlier.override_latitude !== undefined ? { override_latitude: earlier.override_latitude, override_longitude: earlier.override_longitude } : {}),
+              ...(earlier.override_uncertainty_radius_m !== undefined ? { override_uncertainty_radius_m: earlier.override_uncertainty_radius_m } : {}),
+              updated_at: now,
+            });
+          }
+        }
       } else {
         // the same result under the current version: the year's location
         // rows, with any earlier reviewer correction, stay; only their
