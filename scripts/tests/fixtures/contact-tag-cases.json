@@ -210,6 +210,91 @@
       "key": "service_times",
       "value": "Su 10:00",
       "drop": false
+    },
+    {
+      "key": "telephone",
+      "value": "09 000 0000",
+      "drop": true
+    },
+    {
+      "key": "whatsapp",
+      "value": "+64 21 000 0000",
+      "drop": true
+    },
+    {
+      "key": "operator:phone:after_hours",
+      "value": "09 000 0000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Call (021) 000 0000.",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Ring (09) 000 0000.",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Ring 0210000000.",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Phone: 0000000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Vicar Émile Example took the services",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Rev. Émile leads services",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Pastor J. Example leads",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Pastor O’Example leads services",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Imam Ātene leads Friday prayers",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Location +174.765432, -41.2",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "Location +174.765432, -41.2; call +64 21 000 0000",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Area 123.4567 ha",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "Text 1 Corinthians 13",
+      "drop": false
+    },
+    {
+      "key": "note",
+      "value": "Father and son built the hall",
+      "drop": false
     }
   ]
 }

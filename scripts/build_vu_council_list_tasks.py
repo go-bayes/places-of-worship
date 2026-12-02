@@ -58,8 +58,8 @@ TARGET_YEARS = [1989, 1999, 2009, 2020]
 SOURCE_CITATION = (
     "Vanuatu Christian Council (2026). Churches in Port Vila and their locations. Personal communication "
     "to a project collaborator, September 2026: a list of churches operating in Port Vila brainstormed by "
-    "council staff, not an official council publication or internal report; transcribed verbatim by the "
-    "collaborator, 2026-09-04."
+    "council staff, not an official council publication or internal report; transcribed verbatim by a "
+    "project collaborator and received on 2026-09-04."
 )
 PORT_VILA_CENTROID = (-17.7415, 168.3150)
 
