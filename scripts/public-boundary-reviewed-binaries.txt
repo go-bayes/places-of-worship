@@ -1,0 +1,31 @@
+# opaque files reviewed for the public information boundary.
+# one line per file: the git object id, a space, and the path. scripts/check_public_boundary.mjs
+# prints, as an advisory, every binary blob, Git LFS pointer, non-UTF-8 file or submodule link whose
+# object id and path are not listed here, so a person can review a new or changed image, PDF, font
+# or fixture (visible content, metadata, embedded text) before adding it. In CI the list is read
+# from the base branch. reviewed 2026-12-02: images and the PDF were checked for metadata (no GPS,
+# camera, user name or path; screenshots show only the signed-in initials), and every file's
+# printable strings were checked against the patterns. The Git LFS pointer is listed after its
+# payload was fetched, its SHA-256 and size matched the pointer, and its text passed the built-in
+# patterns.
+c27f80e73d1c7ce93af6ccf5dee30d1d16d5fdce apps/labs/relief/engine/fixtures/wellington-z12-4036-2564.pbf
+cb690f5dd6387f6ccfbec39700c0c323b145dcc3 apps/labs/relief/engine/fixtures/wellington-z12-4036-2565.pbf
+a987cb0f664f25a54412b6268c7a5a2d03c3356d apps/labs/relief/engine/fixtures/wellington-z12-4037-2564.pbf
+025d4d7d0870163aa083818bb1060baf83f9d2d7 apps/labs/relief/engine/fixtures/wellington-z12-4037-2565.pbf
+7f78ca99b433c5e3ef9a72779397c30efa5c3169 apps/labs/shared/fonts/source-sans-3-latin-ext-wght-normal.woff2
+2622b1332b25c5a6f41264d563c43498b19c1c0d apps/labs/shared/fonts/source-sans-3-latin-wght-normal.woff2
+daa46c7f2bb0c4380fe84b9ecba483104bfd8f1f apps/labs/shared/fonts/source-serif-4-latin-ext-wght-italic.woff2
+dfb754d4743e701e08b4b45c04d3e3f0eb06c995 apps/labs/shared/fonts/source-serif-4-latin-wght-italic.woff2
+200c333dca9652ac4cba004d609e5af4eee168c1 apps/vendor/leaflet@1.9.4/dist/images/layers-2x.png
+1a72e5784b2b456eac5d7670738db80697af3377 apps/vendor/leaflet@1.9.4/dist/images/layers.png
+88f9e501888c9c6cb29ad340d9a888627dd1b6d8 apps/vendor/leaflet@1.9.4/dist/images/marker-icon-2x.png
+950edf24677ded147df13b26f91baa2b0fa70513 apps/vendor/leaflet@1.9.4/dist/images/marker-icon.png
+9fd2979532a19a15b824ce763c76e04a8dafadfb apps/vendor/leaflet@1.9.4/dist/images/marker-shadow.png
+8a725fdf7371b4f8c004c7172943a848e2f0c823 archive/statsnz-territorial-authority-2025-SHP/territorial-authority-2025-ISO.pdf
+0f1c909f51740099e59d484562a0e4c29484cfe6 data/nz_places_optimized.geojson
+ec62dd59ce6e04f0c00ffed0407ea1cf7c287a20 docs/reviews/2026-09-04/img/fiji-page-contribute-panel.jpg
+b571c982f1cd7b36072b96847fb34a14eb2d12ce docs/reviews/2026-09-04/img/fiji-portal-signed-out.jpg
+96d02b24bbeab67aa5f3adf5b09d9458894825bb docs/reviews/2026-09-04/img/fiji-sign-in-names-place.jpg
+d0f998e4c18dcf126afaf2692980d64093ba524e docs/reviews/2026-09-04/img/nz-popup-revise-crop.jpg
+938c6938d65b2dcfaed01901ba30bfb0ec12d5ba docs/reviews/2026-09-04/img/portal-add-place-options.jpg
+1286ad6517bd353f95e9947fb6e2ee31c095fa08 docs/reviews/2026-09-04/img/portal-periods.jpg

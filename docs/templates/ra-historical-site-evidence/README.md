@@ -26,6 +26,7 @@ validation for the main controlled fields in `site_evidence_wide`.
 The generated workbook includes:
 
 - `site_evidence_wide.csv`, the main RA working tab. Its header is held equal to the shared column list in `convex/lib/wideEvidenceFields.ts` (and the portal mirror `apps/regions/nz/js/wide-evidence-fields.js`) by `convex/lib/wideEvidenceFields.node-test.mjs`; change all three together.
+- `site_evidence_wide.pre-0.1.7.csv`, the header before definition 0.1.7 (no `site_id`, `map_ref`, per-year v2 columns or `definition_sha256`). `pow validate` and `pow stage` accept it for one release.
 - `controlled_vocabularies.csv`
 - `sources.csv`
 - `site_observations.csv`

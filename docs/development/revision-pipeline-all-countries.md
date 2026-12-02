@@ -1,6 +1,6 @@
 # Revision pipeline for all countries — design
 
-Status: DRAFT for PI ratification, 2026-07-10. Author: conductor session.
+Status: DRAFT for PI ratification, 2026-07-10.
 Grounded in the shipped backend (`convex/schema.ts`, `convex/model.ts`) and
 the ratified docs (`portal-ra-issues-and-pin-drops.md`,
 `portal-ra-feedback-and-training.md`, `portal-claude-batch-review.md`,
@@ -103,7 +103,7 @@ pipeline and the Points: period layer.
 ## Phase R5 — deployment governance (PI ruling required before scale)
 
 Correction from the R1 build (2026-07-10): a prod deployment already
-exists (`prod:valiant-octopus-914`) with an empty users table by design;
+exists (the production deployment) with an empty users table by design;
 the portals and all data live on the dev deployment
 (`pastel-goshawk-398`). The ruling is therefore a CUTOVER question, not a
 creation question. Before tranche-two seeding or any additional RA beyond
@@ -123,7 +123,7 @@ waits.
 | Step | Depends on | Owner |
 |---|---|---|
 | R1 seeding (NZ + VU tranche) | nothing | backend agent, curator promotion by PI |
-| R2 status rings (portal) | nothing | UI agent (Opus), per phase-6 spec |
+| R2 status rings (portal) | nothing | UI agent, per phase-6 spec |
 | R3 advisory activation | R1 pilot batch | PI gate at each step |
 | R4 first freeze + public tier | R1–R3 on NZ | PI freeze decision |
 | R5 prod deployment | before tranche two | PI ruling, then backend agent |

@@ -12,7 +12,7 @@ country and subnational religion data (exists); economic/political/
 demographic/social variables on the same area units (vocabulary deliberately
 loose); and specialist within-country "submaps" of PoW and religious history
 (NZ Anglican parish series, consent-gated; Bob Woodberry's Vanuatu mission
-data). Data is built in `pow-research` and shipped as static products; Convex
+data). Data is built in the private research tier and shipped as static products; Convex
 is the task/evidence layer; Cloudflare = R2 tiles + workers. Question: what is
 general, what is specialist, and what to fix now so later layers are config,
 not runtime rewrites.
@@ -51,8 +51,7 @@ Protestant station locations from atlases; Catholic mission stations (Jan
   (`temporal-place-layer.md`): keyed to the *census* year, destined to be
   replaced by the `pow` per-year site-state export — it is tier 2 of the
   PoW family, not a collection.
-- **Anglican prototype** (pow-research `research/countries/nz/anglican-poc/
-  map-proto/`): standalone Access-gated page, contract
+- **Anglican prototype** (in the private research tier): standalone Access-gated page, contract
   `pow.unit-time-series.v1`; both 2026-07-19 design consultants agreed:
   stay standalone, design the contract so an engine mode can adopt it once
   consent clears and *a second dataset proves the abstraction*. Its grammar
@@ -68,7 +67,7 @@ Protestant station locations from atlases; Catholic mission stations (Jan
   L2603-2620, L3222-3235); query params are tile overrides only. Under
   Pulotu `d=` is dropped and nothing carries source/stage — a Pulotu view is
   not shareable today.
-- **Governance:** product = pow-research build script + `manifests/*.json`
+- **Governance:** product = private-tier build script + `manifests/*.json`
   + licence line; measurement-diversity principle (kinds displayed side by
   side, never blended); build-then-ask licence posture.
 
@@ -93,7 +92,7 @@ in this document.
 Unit × time × attribute. The research tier already carries this shape:
 `site`, `site_snapshot`, `indicator`, and `indicator_observation` — the last
 attaching a value to a site, a snapshot, an area unit, a country, or a grid
-cell for a period (`pow-research/PLANNING.md`, "Country backend scheme").
+cell for a period (the project's private planning records, "Country backend scheme").
 Learning something new about places of worship therefore adds a **declared
 indicator**, never a schema change. The schema is fixed; the vocabulary
 grows. This is the same principle already ruled for area domains, applied one
@@ -232,14 +231,14 @@ and in the region catalog. Consent-gated or grammar-specific data
 ## Build sequence (each a PR; no behaviour change for non-opted-in pages)
 
 Pilot 1 — Woodberry collection (proves Family 2):
-1. pow-research: quarantine the four xlsx under `data/raw/vu_woodberry/`
+1. Private records: quarantine the four xlsx
    with `sources.csv` (SHA-256, permission text) per
-   `docs/playbooks/guy-vu-spreadsheets.md`; profile in
-   `research/countries/vu/woodberry-data-profile.md` (date columns,
+   `docs/playbooks/guy-vu-spreadsheets.md`; profile in the project's
+   private records (date columns,
    georeference source, atlas licences, station↔missionary join).
 2. places-of-worship: `schemas/collection.v1.schema.json`; fixtures from
    the Anglican feed and Bob's data; `schemas/README.md`.
-3. pow-research: `pipeline/build_vu_woodberry_missions.R` (model:
+3. Private records: `build_vu_woodberry_missions.R` (model:
    `build_pulotu_cultures.R`) → `apps/regions/vu/data/collections/
    woodberry_missions.geojson` + `manifests/vu-woodberry-missions-*.json`
    + bulk-import CSV.
@@ -257,7 +256,7 @@ Pilot 1 — Woodberry collection (proves Family 2):
 
 Pilot 2 — VU language domain (proves Family 1 beyond religion):
 8. `area-summary.v3` schema (or sibling) — JB rules first.
-9. pow-research: `pipeline/build_vu_language_area_summary.R` → 
+9. Private records: `build_vu_language_area_summary.R` →
    `area_summary_<level>_language.json` + manifest crediting Guy.
 10. Runtime `metricsFromProduct` + per-domain popup; gate: NZ/BR/VU
     byte-identical for religion.
@@ -364,11 +363,9 @@ recording it in the design note is an interim measure.
   only on entry → chooser (Assigned tasks | Add places) → separate portal
   modes; the add-place map offers address search, lat/long entry, and pin
   drop, with satellite imagery (MapTiler, paid plan authorised) so
-  contributors can guide pins onto structures. Build lane opened
-  2026-08-29 (branch `codex/portal-signin-chooser`).
-- Collaborator communication: Claude may write to Guy and Bob from JB's
-  email, identifying itself as Claude, sending clear HTML documents or
-  links that describe the plans and their work and seek their feedback.
+  contributors can guide pins onto structures. Build opened 2026-08-29.
+- Collaborator communication: the project sends Guy and Bob clear documents
+  or links that describe the plans and their work and seek their feedback.
 
 ## Decisions still reserved for JB
 
