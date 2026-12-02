@@ -248,8 +248,10 @@ function assertAddedDateChecks(
 // the guided record's date check before stage 1, kept on every write: a year
 // or year-month from 1000 to 2100, or a real full date. a value the stage 1
 // checks accept passes too, since stage 1 widens historical dates (ruling 3).
-// partialDates.node-test.mjs lets this one function keep its old pattern
-function isValidPartialDateBeforeStage1(value: string): boolean {
+// partialDates.node-test.mjs lets this one function keep its old pattern.
+// the review_v2 identity findings and place links of definition 0.1.7 keep it
+// too until a later step gives a reviewer's dates a floor and confirmations
+export function isValidPartialDateBeforeStage1(value: string): boolean {
   if (/^(?:1\d{3}|20\d{2}|2100)$/.test(value)) return true;
   if (/^(?:1\d{3}|20\d{2}|2100)-(?:0[1-9]|1[0-2])$/.test(value)) return true;
   const parts = value.match(/^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);

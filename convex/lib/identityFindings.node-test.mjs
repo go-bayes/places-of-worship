@@ -167,8 +167,9 @@ test("each relation carries what it needs", () => {
   assert.doesNotThrow(() => check([passage], [uncertain], { identityDecision: "uncertain", placeLinks: [{ link_type: "possible_continuation", other_place_ref: "n1" }] }));
   assert.throws(() => check([passage], [finding(passage, { move_distance_m: -1 })]), /distance moved/);
   assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "19x0" } })]), /YYYY/);
-  // deep-time stage 1: a passage date is a historical date, from the year 1 in four digits
-  assert.doesNotThrow(() => check([passage], [finding(passage, { relation: "succeeds", manner_of_passage: "sale", passage_date: { mode: "known", date: "0920" } })]));
+  // a finding keeps the date check from before deep-time stage 1 until a
+  // later step gives a reviewer's dates a floor and confirmations
+  assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "0920" } })]), /YYYY/);
   assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "0000" } })]), /YYYY/);
   assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "920" } })]), /YYYY/);
 });

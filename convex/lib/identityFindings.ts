@@ -14,10 +14,9 @@
 // census years a country uses.
 import type { FunctionChainInput } from "./functionChain.ts";
 import { chainDateBounds, chainDateText } from "./functionChain.ts";
-import { LONG_TEXT_MAX, MEDIUM_TEXT_MAX } from "./limits.ts";
-// deep-time stage 1 (ruling 3): a passage's dates are historical dates, as
-// in the function chain they come from
-import { isValidHistoricalDate } from "./partialDates.ts";
+// a finding's dates keep the check from before deep-time stage 1 (1000 to
+// 2100) until a later step gives a reviewer's dates a floor and confirmations
+import { LONG_TEXT_MAX, MEDIUM_TEXT_MAX, isValidPartialDateBeforeStage1 } from "./limits.ts";
 import type { OccupancySegment } from "./occupancies.ts";
 import { segmentBounds } from "./occupancies.ts";
 import type {
@@ -311,7 +310,7 @@ export function worshipContinuesAcross(segments: readonly PassageSegmentRow[], d
 
 function assertChainDateShape(label: string, date: ChainDate): void {
   const check = (name: string, value: string | undefined) => {
-    if (!isValidHistoricalDate(t(value))) throw new Error(`${label}: ${name} must be a date as YYYY, YYYY-MM, or YYYY-MM-DD.`);
+    if (!isValidPartialDateBeforeStage1(t(value))) throw new Error(`${label}: ${name} must be a date as YYYY, YYYY-MM, or YYYY-MM-DD.`);
   };
   if (date.mode === "known") check("the date", date.date);
   else if (date.mode === "between") {
