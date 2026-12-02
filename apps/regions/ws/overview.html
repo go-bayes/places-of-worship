@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-CwvRxuzllzN14HK7R5XepFSb8zLob5rhQVZN8aKq9lw='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-m3ABVXTQyWYdw6WuGcsFJ7RKHxf6XMRe+bXmoMyfxHY='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Samoa · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -12,7 +12,7 @@
   <div id="overview-root"></div>
   <script>
     // public record for the samoa research map; every claim follows the
-    // committed summaries, private manifests, or source records.
+    // committed summaries or source records.
     window.OVERVIEW_CONFIG = {
       countryCode: "WS",
       countryName: "Samoa",
@@ -25,7 +25,7 @@
         placeDots: "OpenStreetMap supplies the separate place dots"
       },
       reading: [
-        "The map hatches the census layer and tags it Partial layer because it shows the four statistical regions rather than the 51 electoral constituencies. The full constituency table remains in the committed data product and will supersede this region wash when the Samoa Bureau of Statistics supplies a licensed constituency vector.",
+        "The map hatches the census layer and tags it Partial layer because it shows the four statistical regions rather than the 51 electoral constituencies. The full constituency table remains in the committed data product and will supersede this region wash when a licensed constituency boundary layer is available.",
         "The 2021 census frame contains 26 printed categories, including NO RELIGION. The 26 categories sum exactly to the enumerated resident population. Religious affiliation is the sum of the other 25 categories, and both displayed percentages use total resident population as their denominator.",
         "The four region rows close exactly to the 51 constituency rows. Apia Urban Area contains 35,974 residents, North West Upolu 75,307, Rest of Upolu 49,101, and Savaii 45,175. The four counts sum to the national total of 205,557.",
         "The boundary layer uses the 2011 Population and Housing Census dissemination geography. Its four statistical regions are the same frame used by the 2021 workbook roll-up. The source notes that upper-level administrative units may differ slightly from official boundaries.",
@@ -37,7 +37,7 @@
           href: "https://www.sbs.gov.ws/wp-content/uploads/2022/12/CensusTablesEXCELFiles.xlsx",
           construct: "Total resident population by stated church or religion and place of residence",
           years: "2021",
-          licence: "Copyright © Samoa Bureau of Statistics. Derived summaries are used with attribution under the project-lead use-for-now ruling while an SBS reuse ask is outgoing. The page reverts in a single commit if SBS objects."
+          licence: "Copyright © Samoa Bureau of Statistics. Derived summaries are published with attribution to SBS; reuse terms have not been confirmed by SBS."
         },
         {
           name: "Pacific Community Statistics for Development Division, Pacific Data Hub, Samoa 2011 PHC region boundaries",
@@ -51,19 +51,18 @@
           href: "data/area_summary_constituency.json",
           construct: "Finer table of 51 electoral constituencies used as the governed aggregation input",
           years: "2021",
-          licence: "Derived SBS summary used with attribution under the project-lead use-for-now ruling; licence status needs review."
+          licence: "Derived SBS summary published with attribution to SBS; reuse terms have not been confirmed by SBS."
         }
       ],
       accessData: {
         sourceOfRecord: "The census source of record is the Samoa Bureau of Statistics <a href=\"https://www.sbs.gov.ws/wp-content/uploads/2022/12/CensusTablesEXCELFiles.xlsx\" target=\"_blank\" rel=\"noopener\">2021 Census tables workbook, Table 2</a>. The governed aggregation input is the committed <a href=\"data/area_summary_constituency.json\">51-constituency summary</a>. Boundaries come from the <a href=\"https://pacificdata.org/data/dataset/2011_wsm_phc_admin_boundaries\" target=\"_blank\" rel=\"noopener\">Pacific Data Hub 2011 PHC region layer</a>.",
         tables: "The builder sums every committed constituency count by the aua, nwu, rou, and sav area-code prefixes. The prefix map is the census workbook's own four-region hierarchy. Percentages are derived only after the counts are summed.",
-        licence: "The census summaries are used with SBS attribution under the project-lead use-for-now ruling while a reuse ask is outgoing. The page reverts in a single commit if SBS objects. The boundary licence is Creative Commons Attribution, with attribution to Pacific Community (SPC) Statistics for Development Division, Pacific Data Hub. The project page and code are licensed under CC BY-NC-SA 4.0, subject to the source terms stated here.",
+        licence: "The census summaries are published with attribution to SBS; reuse terms have not been confirmed by SBS. The boundary licence is Creative Commons Attribution, with attribution to Pacific Community (SPC) Statistics for Development Division, Pacific Data Hub. The project page and code are licensed under CC BY-NC-SA 4.0, subject to the source terms stated here.",
         script: "pipeline/build_ws_region_summary.R",
         manifests: [
           { label: "ws-census-religion-2021.json" },
           { label: "ws-census-religion-2021-region.json" }
-        ],
-        note: "The manifests are named here for provenance and are not linked from this public page. They remain in the project's private research tier."
+        ]
       },
       contribute: {
         pendingNote: "The Samoa map has no evidence-submission portal yet. Place-of-worship geometry can still be corrected on OpenStreetMap.",

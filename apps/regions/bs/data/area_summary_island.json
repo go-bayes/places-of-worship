@@ -66,7 +66,7 @@
       "citation": "Bahamas National Statistical Institute, 2022 Census of Population and Housing First Release Report, Table 6.0 (All Bahamas).",
       "access_limits": null,
       "redistribution_limits": "Recorded as national context only. The 2022 census states plainly that religion is reported by age group and sex for All Bahamas, so no 2022 subnational religion table exists to map.",
-      "notes": "National context, not a map layer. 2022 All Bahamas total 398,165; leading denominations Baptist 135,875, Anglican 47,456, Other Christian/Non-Denominational 35,296, Roman Catholic 34,749; none 24,677; not stated 19,075. The report states religion (and other topics) are reported by age group and sex for All Bahamas only, so 2022 cannot be mapped subnationally. A BNSI data request should ask for the 2022 religion tabulation by island (and by supervisory district), the geography the 2022 population tables already use."
+      "notes": "National context, not a map layer. 2022 All Bahamas total 398,165; leading denominations Baptist 135,875, Anglican 47,456, Other Christian/Non-Denominational 35,296, Roman Catholic 34,749; none 24,677; not stated 19,075. The report states religion (and other topics) are reported by age group and sex for All Bahamas only, so 2022 cannot be mapped subnationally. Mapping 2022 by island would need a religion tabulation by island (or supervisory district), the geography the 2022 population tables already use."
     },
     {
       "source_dataset_id": "geoboundaries-bhs-adm1-2020",

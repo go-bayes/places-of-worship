@@ -25,13 +25,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/fm_census/fm_2000_kosrae.pdf",
       "licence": {
-        "name": "No reuse licence is stated on the FSM census religion tables in any wave (2000 state reports, 2010 Basic Tabulation, 2023 Basic Tables). The derived state summaries carry attribution to the FSM Statistics Division (and SPC SDD for the 2000 reports) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "No reuse licence is stated on the FSM census religion tables in any wave (2000 state reports, 2010 Basic Tabulation, 2023 Basic Tables). The derived state summaries carry attribution to the FSM Statistics Division (and SPC SDD for the 2000 reports) and are published as summaries only, not raw data; reuse terms have not been confirmed by the FSM Statistics Division. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://stats.gov.fm",
         "attribution": "FSM Division of Statistics and SPC SDD, 2000 FSM Census of Population and Housing"
       },
       "citation": "FSM Division of Statistics and SPC SDD, 2000 FSM Census of Population and Housing, state reports (Yap, Chuuk, Pohnpei, Kosrae), Table B10/B10a-d.",
       "access_limits": null,
-      "redistribution_limits": "Derived state summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived state summaries only; no reuse licence is stated, and the licence position is under review.",
       "notes": "All persons, all ages; eight-way frame with distinct No Religion and Refused columns. Each state's religion block closes exactly to its printed All-persons total; the four sum to 107,008. Source label variants: Kosrae prints 'None'/'Other religion'; Yap, Chuuk, Pohnpei print 'No Religion'/'Other Religion'; three reports misspell 'Seveth Day Adventist (SDA)'."
     },
     {
@@ -42,13 +42,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/fm_census/fm_2010_basic_tabulation.xlsx",
       "licence": {
-        "name": "No reuse licence is stated on the FSM census religion tables in any wave (2000 state reports, 2010 Basic Tabulation, 2023 Basic Tables). The derived state summaries carry attribution to the FSM Statistics Division (and SPC SDD for the 2000 reports) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "No reuse licence is stated on the FSM census religion tables in any wave (2000 state reports, 2010 Basic Tabulation, 2023 Basic Tables). The derived state summaries carry attribution to the FSM Statistics Division (and SPC SDD for the 2000 reports) and are published as summaries only, not raw data; reuse terms have not been confirmed by the FSM Statistics Division. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://stats.gov.fm",
         "attribution": "FSM Statistics Division, 2010 FSM Census of Population and Housing"
       },
       "citation": "FSM Statistics Division, Basic Tabulation, 2010 Census of Population and Housing, Table B09.",
       "access_limits": null,
-      "redistribution_limits": "Derived state summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived state summaries only; no reuse licence is stated, and the licence position is under review.",
       "notes": "All persons; twelve-way frame. Both margins close exactly: every religion row and every state column sum to the printed national total of 102,843. The Kosrae Apostolic dash is nil (0)."
     },
     {
@@ -59,13 +59,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/fm_census/fm_2023_basic_tables.xlsx",
       "licence": {
-        "name": "No reuse licence is stated on the FSM census religion tables in any wave (2000 state reports, 2010 Basic Tabulation, 2023 Basic Tables). The derived state summaries carry attribution to the FSM Statistics Division (and SPC SDD for the 2000 reports) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "No reuse licence is stated on the FSM census religion tables in any wave (2000 state reports, 2010 Basic Tabulation, 2023 Basic Tables). The derived state summaries carry attribution to the FSM Statistics Division (and SPC SDD for the 2000 reports) and are published as summaries only, not raw data; reuse terms have not been confirmed by the FSM Statistics Division. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://stats.gov.fm",
         "attribution": "FSM Statistics Division, 2023 FSM Population and Housing Census"
       },
       "citation": "FSM Statistics Division, Basic Tables, 2023 Population and Housing Census, Table B6.",
       "access_limits": null,
-      "redistribution_limits": "Derived state summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived state summaries only; no reuse licence is stated, and the licence position is under review.",
       "notes": "All persons; eleven-way frame with the No religion/Refused line merged. Three documented source discrepancies are disclosed and never repaired: the printed national total (75,817) is one below the sum of the four printed state totals (75,818); the Baptist (913), SDA (511), and Other religion (1,195) row totals are each one above their four-state sum; and small cells (Assembly of God in Chuuk; Apostolic in Yap and Kosrae; Jehovah's Witness in Kosrae; No religion/Refused in Kosrae) are asterisk-suppressed, rendered null."
     },
     {
@@ -188,7 +188,7 @@
         "fm-census-2000-state-reports-table-b10-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2000_eight_way;no_religion_is_no_religion_plus_refused_combined;denominations_assembly_apostolic_pentecostal_jehovah_folded_into_other_religion;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2000_eight_way;no_religion_is_no_religion_plus_refused_combined;denominations_assembly_apostolic_pentecostal_jehovah_folded_into_other_religion;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -214,7 +214,7 @@
         "fm-census-2000-state-reports-table-b10-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2000_eight_way;no_religion_is_no_religion_plus_refused_combined;denominations_assembly_apostolic_pentecostal_jehovah_folded_into_other_religion;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2000_eight_way;no_religion_is_no_religion_plus_refused_combined;denominations_assembly_apostolic_pentecostal_jehovah_folded_into_other_religion;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -240,7 +240,7 @@
         "fm-census-2000-state-reports-table-b10-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2000_eight_way;no_religion_is_no_religion_plus_refused_combined;denominations_assembly_apostolic_pentecostal_jehovah_folded_into_other_religion;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2000_eight_way;no_religion_is_no_religion_plus_refused_combined;denominations_assembly_apostolic_pentecostal_jehovah_folded_into_other_religion;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -266,7 +266,7 @@
         "fm-census-2000-state-reports-table-b10-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2000_eight_way;no_religion_is_no_religion_plus_refused_combined;denominations_assembly_apostolic_pentecostal_jehovah_folded_into_other_religion;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2000_eight_way;no_religion_is_no_religion_plus_refused_combined;denominations_assembly_apostolic_pentecostal_jehovah_folded_into_other_religion;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -292,7 +292,7 @@
         "fm-census-2010-basic-tabulation-table-b09-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2010_twelve_way;no_religion_is_no_religion_plus_refused_combined;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2010_twelve_way;no_religion_is_no_religion_plus_refused_combined;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -318,7 +318,7 @@
         "fm-census-2010-basic-tabulation-table-b09-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2010_twelve_way;no_religion_is_no_religion_plus_refused_combined;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2010_twelve_way;no_religion_is_no_religion_plus_refused_combined;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -344,7 +344,7 @@
         "fm-census-2010-basic-tabulation-table-b09-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2010_twelve_way;no_religion_is_no_religion_plus_refused_combined;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2010_twelve_way;no_religion_is_no_religion_plus_refused_combined;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -370,7 +370,7 @@
         "fm-census-2010-basic-tabulation-table-b09-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2010_twelve_way;no_religion_is_no_religion_plus_refused_combined;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2010_twelve_way;no_religion_is_no_religion_plus_refused_combined;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -396,7 +396,7 @@
         "fm-census-2023-basic-tables-table-b6-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2023_eleven_way;no_religion_is_no_religion_refused_merged_line;source_national_total_one_below_state_sum_disclosed;source_row_totals_baptist_sda_other_religion_one_above_state_sum_disclosed;small_cells_asterisk_suppressed_rendered_null_never_imputed;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2023_eleven_way;no_religion_is_no_religion_refused_merged_line;source_national_total_one_below_state_sum_disclosed;source_row_totals_baptist_sda_other_religion_one_above_state_sum_disclosed;small_cells_asterisk_suppressed_rendered_null_never_imputed;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -422,7 +422,7 @@
         "fm-census-2023-basic-tables-table-b6-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2023_eleven_way;no_religion_is_no_religion_refused_merged_line;source_national_total_one_below_state_sum_disclosed;source_row_totals_baptist_sda_other_religion_one_above_state_sum_disclosed;small_cells_asterisk_suppressed_rendered_null_never_imputed;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2023_eleven_way;no_religion_is_no_religion_refused_merged_line;source_national_total_one_below_state_sum_disclosed;source_row_totals_baptist_sda_other_religion_one_above_state_sum_disclosed;small_cells_asterisk_suppressed_rendered_null_never_imputed;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -448,7 +448,7 @@
         "fm-census-2023-basic-tables-table-b6-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2023_eleven_way;no_religion_is_no_religion_refused_merged_line;source_national_total_one_below_state_sum_disclosed;source_row_totals_baptist_sda_other_religion_one_above_state_sum_disclosed;small_cells_asterisk_suppressed_rendered_null_never_imputed;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo"
+      "quality_flag": "frame_2023_eleven_way;no_religion_is_no_religion_refused_merged_line;source_national_total_one_below_state_sum_disclosed;source_row_totals_baptist_sda_other_religion_one_above_state_sum_disclosed;small_cells_asterisk_suppressed_rendered_null_never_imputed;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo"
     },
     {
       "country_code": "FM",
@@ -474,7 +474,7 @@
         "fm-census-2023-basic-tables-table-b6-religion",
         "geoboundaries-fsm-adm1-2019"
       ],
-      "quality_flag": "frame_2023_eleven_way;no_religion_is_no_religion_refused_merged_line;source_national_total_one_below_state_sum_disclosed;source_row_totals_baptist_sda_other_religion_one_above_state_sum_disclosed;small_cells_asterisk_suppressed_rendered_null_never_imputed;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review_pending_pi_task_15;boundary_ccby30igo;no_religion_cell_suppressed;affiliation_withheld_because_no_religion_suppressed"
+      "quality_flag": "frame_2023_eleven_way;no_religion_is_no_religion_refused_merged_line;source_national_total_one_below_state_sum_disclosed;source_row_totals_baptist_sda_other_religion_one_above_state_sum_disclosed;small_cells_asterisk_suppressed_rendered_null_never_imputed;census_affiliation;all_persons_all_ages_universe;no_universe_break_2000_to_2023;broad_affiliation_comparable_across_all_three_waves;denomination_detail_confined_to_2010_2023;licence_needs_review;boundary_ccby30igo;no_religion_cell_suppressed;affiliation_withheld_because_no_religion_suppressed"
     }
   ]
 }

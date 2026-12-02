@@ -27,13 +27,13 @@
       "retrieval_date": "2026-07-13",
       "local_path": "data/raw/my_census",
       "licence": {
-        "name": "Government Open Data Terms of Use 1.0 under the PI ruling of 2026-07-11",
+        "name": "Government Open Data Terms of Use 1.0",
         "url": "https://www.dosm.gov.my/portal-main/article/term-of-use",
         "attribution": "Source: Department of Statistics Malaysia"
       },
       "citation": "Department of Statistics Malaysia. Key Findings Population and Housing Census of Malaysia 2020: Administrative District and State reports.",
       "access_limits": null,
-      "redistribution_limits": "Reproduction proceeds under DOSM general terms under the PI ruling of 2026-07-11; publication-specific wording and PI follow-up remain disclosed in the manifest.",
+      "redistribution_limits": "Derived summaries are published with attribution under DOSM's general terms of use. The census publications also carry narrower publication-specific wording; reuse under that wording has not been confirmed by DOSM.",
       "notes": "The product uses DOSM's verbatim 'Agama/ Religion' block as the denominator universe."
     },
     {

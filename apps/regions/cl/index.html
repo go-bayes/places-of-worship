@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-DSSYNm/DvTQBYyIFFJYz0VKZMYST5MCxlinII4c7eYc='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-8s4W4wNW1VwIVGhgDaWwFNqZtbXw+SwIAxxhh1j7tvQ='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Chile</title>
   <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261103d" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261202a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261123c" rel="stylesheet">
   <link href="../_shared/region-map.css?v=20261103c" rel="stylesheet">
 </head>
@@ -48,7 +48,7 @@
     // The change metric ships on the 341 comparable pairs. The four
     // 2004-parent communes carry a combined 2002 count that includes their
     // later-created children against a 2024 count that excludes them; the data
-    // product flags those rows change_withheld (added at page review), the
+    // product flags those rows change_withheld, the
     // runtime nulls their change, and the five 2002-null communes
     // null via the finite-operand guard. The secularisation signal is the
     // headline: national no religion rose from 8.3% in 2002 to 25.7% in 2024
@@ -60,14 +60,13 @@
     // The Roman Catholic share fell from 70.0% to 54.0% while Evangélica o
     // Protestante rose from 15.1% to 16.3% across the pair.
     //
-    // Licence accepted: INE CC BY-SA 4.0 (Reconocimiento-CompartirIgual 4.0).
+    // Licence: INE CC BY-SA 4.0 (Reconocimiento-CompartirIgual 4.0).
     // The share-alike notice is carried, and the page states that the mapped
-    // shares are the project's derivation, not INE's own analysis (Kosovo KAS
-    // precedent). Boundaries are the official INE DPA Censal commune layer
+    // shares are the project's derivation, not INE's own analysis. Boundaries are the official INE DPA Censal commune layer
     // (Comunas_Simp16R, 346 communes, CUT-coded), the same INE open-data
     // licence. The Comuna Antártica polygon reaches -89 lat (the Chilean
     // Antarctic claim, rendered as the official record); the continental camera
-    // below keeps it off the default frame (US Alaska precedent).
+    // below keeps it off the default frame.
     window.REGION_CONFIG = {
       countryCode: "CL",
       title: "religionmap.org · Chile",
@@ -152,7 +151,7 @@
     };
   </script>
   <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261202u"></script>
+  <script src="../_shared/region-map.js?v=20261202w"></script>
   <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
 </body>
 </html>

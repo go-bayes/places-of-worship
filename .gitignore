@@ -271,3 +271,10 @@ scripts/agent_research/runs/
 
 # vendored third-party builds (apps/vendor) are tracked
 !apps/vendor/**/dist/
+
+# per-country build manifests are kept in the project's private records; a
+# builder run from this repository writes its manifest under docs/manifests/ or
+# manifests/, so both stay local
+docs/manifests/*.json
+!docs/manifests/area-summary-columns.manifest.json
+/manifests/

@@ -7,7 +7,7 @@
 // vocabulary only through reviewer confirmation in convex/occupancies.ts.
 import { partialDateLower, partialDateUpper } from "./historicalClaims.ts";
 import { DEFAULT_DATE_FLOOR_YEAR } from "./countryYears.ts";
-import { isValidPartialDate } from "./limits.ts";
+import { assertConfirmedDates, assertHistoricalDate, type ConfirmedDate } from "./partialDates.ts";
 import { assertLocationAssertion, type LocationAssertionInput } from "./locationAssertions.ts";
 import { canonicalJson, sha256 } from "./sha256.ts";
 import {
@@ -143,6 +143,7 @@ export type OccupancySegmentInput = OccupancyV2Fields & {
   source_account: string;
   uncertainty_note?: string;
   privacy_flag: string;
+  confirmed_dates?: ConfirmedDate[];
 };
 
 // the stored, self-contained segment the derivation consumes. the v2
@@ -184,11 +185,15 @@ function blank(value: string | undefined): boolean {
   return value === undefined || value.trim() === "";
 }
 
-function assertPartialDate(label: string, value: string | undefined, referenceDate: string, floorYear: number): string {
+function assertPartialDate(
+  label: string,
+  value: string | undefined,
+  referenceDate: string,
+  floorYear: number,
+  confirmed: readonly ConfirmedDate[] | undefined,
+): string {
   const text = (value ?? "").trim();
-  if (!isValidPartialDate(text) || Number(text.slice(0, 4)) < floorYear) {
-    throw new Error(`${label} must be a real date as YYYY, YYYY-MM, or YYYY-MM-DD from ${floorYear} onward.`);
-  }
+  assertHistoricalDate(label, text, floorYear, confirmed);
   if (partialDateLower(text) > partialDateUpper(referenceDate)) {
     throw new Error(`${label} cannot be later than the evidence reference date (${referenceDate}).`);
   }
@@ -235,23 +240,29 @@ export function assertOccupancySegment(
     throw new Error("Each period needs a non-negative segment index.");
   }
   const s = segment;
+  assertConfirmedDates(s.confirmed_dates, [
+    s.start_date, s.start_not_earlier_than, s.start_not_later_than,
+    s.end_date, s.end_not_earlier_than, s.end_not_later_than, s.still_active_asof,
+  ]);
+  const checkDate = (label: string, value: string | undefined) =>
+    assertPartialDate(label, value, referenceDate, floorYear, s.confirmed_dates);
   // start
   switch (s.start_mode) {
     case "known":
-      assertPartialDate("The start date", s.start_date, referenceDate, floorYear);
+      checkDate("The start date", s.start_date);
       assertAbsent("The start bounds", s.start_not_earlier_than, "when the start date is known");
       assertAbsent("The start bounds", s.start_not_later_than, "when the start date is known");
       break;
     case "between":
-      assertPartialDate("The earliest possible start", s.start_not_earlier_than, referenceDate, floorYear);
-      assertPartialDate("The latest possible start", s.start_not_later_than, referenceDate, floorYear);
+      checkDate("The earliest possible start", s.start_not_earlier_than);
+      checkDate("The latest possible start", s.start_not_later_than);
       if (partialDateLower(s.start_not_earlier_than!.trim()) > partialDateUpper(s.start_not_later_than!.trim())) {
         throw new Error("The earliest possible start must not be after the latest possible start.");
       }
       assertAbsent("The start date", s.start_date, "when the start is given as bounds");
       break;
     case "by":
-      assertPartialDate("The latest possible start", s.start_not_later_than, referenceDate, floorYear);
+      checkDate("The latest possible start", s.start_not_later_than);
       assertAbsent("The start date", s.start_date, "when the start is given as a latest date");
       assertAbsent("The earliest possible start", s.start_not_earlier_than, "when the start is given as a latest date");
       break;
@@ -278,7 +289,7 @@ export function assertOccupancySegment(
   // end
   switch (s.end_mode) {
     case "still_active":
-      assertPartialDate("The still-active date", s.still_active_asof, referenceDate, floorYear);
+      checkDate("The still-active date", s.still_active_asof);
       assertAbsent("The end date", s.end_date, "while the place is still active");
       assertAbsent("The end bounds", s.end_not_earlier_than, "while the place is still active");
       assertAbsent("The end bounds", s.end_not_later_than, "while the place is still active");
@@ -290,20 +301,20 @@ export function assertOccupancySegment(
       }
       break;
     case "known":
-      assertPartialDate("The end date", s.end_date, referenceDate, floorYear);
+      checkDate("The end date", s.end_date);
       assertAbsent("The end bounds", s.end_not_earlier_than, "when the end date is known");
       assertAbsent("The end bounds", s.end_not_later_than, "when the end date is known");
       break;
     case "between":
-      assertPartialDate("The earliest possible end", s.end_not_earlier_than, referenceDate, floorYear);
-      assertPartialDate("The latest possible end", s.end_not_later_than, referenceDate, floorYear);
+      checkDate("The earliest possible end", s.end_not_earlier_than);
+      checkDate("The latest possible end", s.end_not_later_than);
       if (partialDateLower(s.end_not_earlier_than!.trim()) > partialDateUpper(s.end_not_later_than!.trim())) {
         throw new Error("The earliest possible end must not be after the latest possible end.");
       }
       assertAbsent("The end date", s.end_date, "when the end is given as bounds");
       break;
     case "after":
-      assertPartialDate("The earliest possible end", s.end_not_earlier_than, referenceDate, floorYear);
+      checkDate("The earliest possible end", s.end_not_earlier_than);
       assertAbsent("The end date", s.end_date, "when the end is given as an earliest date");
       assertAbsent("The latest possible end", s.end_not_later_than, "when the end is given as an earliest date");
       break;
@@ -1003,9 +1014,20 @@ export function segmentCoverage(segment: Pick<OccupancySegment, "contract_versio
 // start, after its end, or past the date a still-active segment was seen;
 // null when the year lies inside the bounds
 export type YearSide = "before" | "after" | "beyond_anchor";
+// the first and last day of a year as stored dates write them, with the year
+// in four digits, so a year before 1000 compares in order as text
+function yearText(year: number): string {
+  return String(year).padStart(4, "0");
+}
+function yearFirstDay(year: number): string {
+  return `${yearText(year)}-01-01`;
+}
+function yearLastDay(year: number): string {
+  return `${yearText(year)}-12-31`;
+}
 export function yearSide(segment: OccupancySegment, year: number): YearSide | null {
-  const yStart = `${year}-01-01`;
-  const yEnd = `${year}-12-31`;
+  const yStart = yearFirstDay(year);
+  const yEnd = yearLastDay(year);
   const b = segmentBounds(segment);
   if (b.startLower !== undefined && yEnd < b.startLower) return "before";
   if (b.endUpper !== undefined && yStart > b.endUpper) return "after";
@@ -1019,13 +1041,13 @@ export function yearSide(segment: OccupancySegment, year: number): YearSide | nu
 // classified in this order; null outside the bounds
 export const temporalRelation: TemporalRelationFn = (segment, year) => {
   if (yearSide(segment, year) !== null) return null;
-  const yStart = `${year}-01-01`;
-  const yEnd = `${year}-12-31`;
+  const yStart = yearFirstDay(year);
+  const yEnd = yearLastDay(year);
   const b = segmentBounds(segment);
   // a still-active record reaches the end of the year that holds its as-of
   // date, so "as of 2024-06" and "as of 2024" read the same
   const endLower = b.open && b.asof !== undefined ? `${b.asof.slice(0, 4)}-12-31` : b.endLower;
-  const y = String(year);
+  const y = yearText(year);
   // a known date (an "around" year is compiled to bounds, so never known)
   if (segment.start_mode === "known" && (segment.start_date ?? "").trim().slice(0, 4) === y) return "START_YEAR";
   if (segment.end_mode === "known" && (segment.end_date ?? "").trim().slice(0, 4) === y) return "END_YEAR";
@@ -1145,8 +1167,8 @@ export function bridgeableGapBetween(
   const from = year4(endUpper) + 1;
   const to = year4(startLower) - 1;
   if (from > to) return null;
-  const gapLower = `${from}-01-01`;
-  const gapUpper = `${to}-12-31`;
+  const gapLower = yearFirstDay(from);
+  const gapUpper = yearLastDay(to);
   for (const other of allSegments) {
     if (segmentClass(other) !== "OTHER") continue;
     const lower = segmentBounds(other).startLower;
@@ -1555,8 +1577,8 @@ function locationRow(segment: OccupancySegment, year: number, rule_id: LocationR
 // years between the census year and the segment's nearest dated bound
 export function gapYears(segment: OccupancySegment, year: number): number {
   const b = segmentBounds(segment);
-  const yStart = `${year}-01-01`;
-  const yEnd = `${year}-12-31`;
+  const yStart = yearFirstDay(year);
+  const yEnd = yearLastDay(year);
   if (b.startLower !== undefined && b.startLower > yEnd) return Number(b.startLower.slice(0, 4)) - year;
   const lastKnown = b.endUpper ?? b.endLower;
   if (lastKnown !== undefined && lastKnown < yStart) return year - Number(lastKnown.slice(0, 4));

@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-tlz9AHyHYsTRZg85sY/BLn4HqCQqt9kJWMdGHqcAVcE='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-79yBbx3VMVYJpZlv/+9tLYrMPX1wu6ZSHO/HvGKePrU='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Kazakhstan</title>
   <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261103d" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261202a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261123c" rel="stylesheet">
   <link href="../_shared/region-map.css?v=20261103c" rel="stylesheet">
 </head>
@@ -23,15 +23,15 @@
     // Region, plus Astana and Almaty cities); the 2021 census used 17 regions,
     // because in June 2018 South Kazakhstan Region was renamed Turkistan Region
     // and Shymkent city was carved out. This is a region-level frame break, so
-    // no cross-wave region change metric is offered (CHANGE-WITHHOLD). Each wave
-    // is its own census level pointed at a per-vintage summary file (Canada and
-    // Germany precedent): area_summary_region_2009.json (16 rows) and
+    // no cross-wave region change metric is offered. Each wave
+    // is its own census level pointed at a per-vintage summary file (as on the
+    // Canada and Germany maps): area_summary_region_2009.json (16 rows) and
     // area_summary_region_2021.json (17 rows), each a filtered view of the
     // committed area_summary_region.json. The timeline switches the boundary
     // vintage with the year: 2009 always renders on the 16-region frame and
     // 2021 on the 17-region frame.
     //
-    // Slot design (ordinary two-slot, SB/FM precedent): the BNS table prints
+    // Slot design (ordinary two-slot): the BNS table prints
     // seven verbatim categories (Islam, Christianity, Judaism, Buddhism, Other,
     // Non-believers, Refused to indicate). religious_affiliation_percent is the
     // summed share of Islam, Christianity, Judaism, Buddhism, and Other;
@@ -45,8 +45,8 @@
     // 19,186,015 in 2021). The construct is census affiliation; it does not
     // measure belief, practice, attendance, or registered membership.
     //
-    // Licence accepted (BNS open reuse-with-attribution grant, verbatim capture;
-    // no ask needed). Boundaries per vintage: 2009 on geoBoundaries KAZ ADM1
+    // Licence: BNS open reuse-with-attribution grant (terms captured verbatim).
+    // Boundaries per vintage: 2009 on geoBoundaries KAZ ADM1
     // (ODbL), 2021 on OCHA COD-AB KAZ ADM1 (CC BY-IGO, 2023) dissolved to the
     // 17-region 2021 frame by exact complete-unit partitions.
     window.REGION_CONFIG = {
@@ -77,7 +77,7 @@
       defaultMetric: "religious_affiliation_percent",
       defaultYear: 2021,
       // one slider across both waves: dragging the year switches the
-      // geography level (boundary vintage) automatically (US precedent)
+      // geography level (boundary vintage) automatically, as on the US map
       timeline: [
         { year: 2009, level: "region_2009" },
         { year: 2021, level: "region_2021" }
@@ -140,7 +140,7 @@
     };
   </script>
   <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261202u"></script>
+  <script src="../_shared/region-map.js?v=20261202w"></script>
   <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-BYfDaeHRID324DdetS7ZnDNHsypePagoqzv/u0h5ei0='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-ifn10xXXJQQk+Jy4p57B0jks2w+0mSEWWQfpSb5M6MA='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Georgia · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,9 +11,8 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Georgia research map; every string traces to
-    // research/countries/ge/route-probe.md, the manifest
-    // docs/manifests/ge-census-religion-2002-2024.json, or the live
+    // public record for the Georgia research map; every string traces to the
+    // census source, the data manifest, or the live
     // REGION_CONFIG in apps/regions/ge/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "GE",
@@ -68,7 +67,7 @@
       accessData: {
         sourceOfRecord: "National Statistics Office of Georgia, <a href=\"https://www.geostat.ge/\" target=\"_blank\" rel=\"noopener\">Geostat</a>: the 2002 census Volume I Table #29, the 2014 Population by regions and religion table, and the 2024 Population by regions, self-governed units, sex and religion table; boundaries from <a href=\"https://www.geoboundaries.org/api/current/gbOpen/GEO/ADM1/\" target=\"_blank\" rel=\"noopener\">geoBoundaries GEO ADM1</a>.",
         tables: "The shipped region rows reconcile exactly at both margins in every wave. In 2002 the twelve region totals sum to 4,371,535 and every religion column closes to its printed national total; the affiliation share is the five named-religion sum (a recorded lower bound) and no religion is null. In 2014 the national row closes exactly over twelve categories to 3,713,804, the two headline shares are exact for every region, and the …(≤10) suppressed cells satisfy the recorded per-row bound. In 2024 the eleven region totals sum to 3,929,581 and every religion column closes to its printed national total, with no suppression. Boundaries join 12 of 12 regions.",
-        licence: "Census reuse is accepted under the National Statistics Office of Georgia (Geostat) Terms of Use open reuse grant, which grants the right to download, use, adapt, modify, create derivative works of, disseminate, copy, and share published statistical data for any purpose, commercial and non-commercial, without restriction, on the condition that users indicate Geostat as a source of information. No reuse ask is needed. The geoBoundaries GEO ADM1 boundary is Creative Commons Attribution 3.0 License (CC BY 3.0) per the release metadata, boundary source geoBoundaries, Wikimedia.",
+        licence: "Census figures are reused under the National Statistics Office of Georgia (Geostat) Terms of Use open reuse grant, which grants the right to download, use, adapt, modify, create derivative works of, disseminate, copy, and share published statistical data for any purpose, commercial and non-commercial, without restriction, on the condition that users indicate Geostat as a source of information. The geoBoundaries GEO ADM1 boundary is Creative Commons Attribution 3.0 License (CC BY 3.0) per the release metadata, boundary source geoBoundaries, Wikimedia.",
         script: "scripts/build_ge_area_summary.R",
         manifests: [
           { label: "ge-census-religion-2002-2024", href: "docs/manifests/ge-census-religion-2002-2024.json" }

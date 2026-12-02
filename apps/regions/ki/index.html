@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-h81JioN6dRzp9nxIKdnli57nrs80oAA91RibjIPlU3E='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-eUBSpdeDbzif7rrI1S0tm/IoDjTVqzbAXy812KNWayo='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Kiribati</title>
   <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261103d" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261202a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261123c" rel="stylesheet">
   <link href="../_shared/region-map.css?v=20261103c" rel="stylesheet">
 </head>
@@ -30,14 +30,13 @@
     // category and any not-stated residual; it is comparable across all six
     // waves. Denomination detail widens over time, from an eight-category frame
     // in 1990 to a fourteen-category frame in 2015, and that composition lives
-    // in the source religion tables and the build manifest's per-wave category
-    // frames, not in the area-summary rows; the popup shows the affiliation and
+    // in the source religion tables, not in the area-summary rows; the popup shows the affiliation and
     // no-religion shares by census year only. The dominant Protestant body is
     // recorded as one category, Kiribati Protestant Church (KPC), through 2015;
     // the Kiribati Uniting Church (KUC) formed in 2014, and the 2020 national
     // frame splits KPC (10,016) and KUC (25,322), which combine to 35,338 (the
-    // Atlas KUC-KPC collapse). That split is carried in the manifest for the
-    // 2020 national context only and is never applied to an island wave.
+    // Atlas KUC-KPC collapse). That split applies to the 2020 national context
+    // only and is never applied to an island wave.
     //
     // No religion is a real but very small source category (national 51 in 2015);
     // both headline shares carry honest signal, and the frame does not sum to 100
@@ -56,13 +55,13 @@
     // residents fall in the South Tarawa count) and enumerated separately in
     // 2015 (17,330). The 1995 Table 10 enumerated the Line Islands and Phoenix
     // in one combined column (5,866); Teeraina, Tabuaeran, Kiritimati and
-    // Kanton are therefore null for 1995; the combined total is recorded in the manifest
-    // and never placed on a single feature. Absent units carry explicit
-    // null-metric rows (the Korea 1995 Sejong precedent) and are never imputed.
+    // Kanton are therefore null for 1995; the combined total is never placed on
+    // a single feature. Absent units carry explicit null-metric rows and are
+    // never imputed.
     // The 2020 census published religion nationally only (Table G-3, 119,438);
     // 2020 island religion exists only as Census Atlas pie charts and in the
-    // licensed microdata; 2020 is therefore carried as national context in the
-    // manifest and never shipped as an island wave. Place and density metrics
+    // licensed microdata; 2020 is therefore carried as national context and
+    // never shipped as an island wave. Place and density metrics
     // are null because no governed Kiribati place-of-worship snapshot ships.
     //
     // Kiribati straddles the antimeridian: the Gilberts and Banaba sit near
@@ -85,13 +84,13 @@
     // (1990-2010) carry no stated reuse licence; the SPC/KINSO Census Atlas 2022
     // carries an explicit partial-reproduction-with-acknowledgement clause,
     // recorded but not relied on (its island pies are not used). KINSO
-    // confirmed and encouraged this use on 2026-07-13 (Republic Statistician
-    // reply to the courtesy ask); the derived island summaries ship with
+    // confirmed and encouraged this use on 2026-07-13 (Republic
+    // Statistician); the derived island summaries ship with
     // attribution to the Kiribati National Statistics Office (and SPC).
     // Boundaries are geoBoundaries KIR ADM2 (ODbL 1.0), source OpenStreetMap.
     window.REGION_CONFIG = {
       countryCode: "KI",
-      // pulotu cultures opt-in (pi directive 2026-07-12: data source with
+      // pulotu cultures opt-in (a data source with
       // its own three-point timeline): the global product filtered to KI
       // by the runtime — 1 culture. attribution rides the pulotu legend
       pulotuCultures: {
@@ -137,7 +136,7 @@
           note: "percentage-point change in the affiliation share since the previous census (1990 to 1995, through 2010 to 2015); the spacing is roughly five-yearly and a wave-to-wave difference is not an annual rate. Null wherever an operand island-wave is a no-data row (Betio through 2010; Teeraina, Tabuaeran, Kiritimati and Kanton in 1995). The substantive cross-wave structure is denominational and widens over time; the broad-affiliation headline does not carry it"
         }
       },
-      popupDenominatorNote: "Percentages use each island's printed census Total (Table 10 Religion by Island for 1990-2010; 2015 Report Vol 1 Table 6). Every wave counts all persons of all ages; there is no universe break; the island denominators are therefore directly comparable across 1990-2015. Broad affiliation is the island population minus the No religion / None category and any not-stated residual; a not-stated or unaccounted residual (the 2000, 2005 and 2010 Not Stated columns, and the disclosed 1990 nine-person unaccounted residual) stays in the denominator and outside both headline numerators, and the two shares do not add to 100. The 1995 frame carries no No religion category; every enumerated island therefore reads 100 percent affiliation and the no-religion share is null that wave. The construct is census affiliation; it does not measure belief, practice, attendance, or registered membership. The substantive subnational structure is denominational (a Roman Catholic south and a KPC/Protestant north), and the denomination detail widens from eight categories in 1990 to fourteen in 2015; that composition lives in the source religion tables and the build manifest's per-wave category frames, not in these rows, and the popup shows the affiliation and no-religion shares by census year only. Betio was enumerated within South Tarawa through 2010 and separately in 2015 (17,330); the four Line and Phoenix islands were enumerated in one combined column in 1995 (5,866). Absent units render as no-data and are never imputed. 2020 religion was published nationally only and is carried as context, never as an island wave.",
+      popupDenominatorNote: "Percentages use each island's printed census Total (Table 10 Religion by Island for 1990-2010; 2015 Report Vol 1 Table 6). Every wave counts all persons of all ages; there is no universe break; the island denominators are therefore directly comparable across 1990-2015. Broad affiliation is the island population minus the No religion / None category and any not-stated residual; a not-stated or unaccounted residual (the 2000, 2005 and 2010 Not Stated columns, and the disclosed 1990 nine-person unaccounted residual) stays in the denominator and outside both headline numerators, and the two shares do not add to 100. The 1995 frame carries no No religion category; every enumerated island therefore reads 100 percent affiliation and the no-religion share is null that wave. The construct is census affiliation; it does not measure belief, practice, attendance, or registered membership. The substantive subnational structure is denominational (a Roman Catholic south and a KPC/Protestant north), and the denomination detail widens from eight categories in 1990 to fourteen in 2015; that composition lives in the source religion tables, not in these rows, and the popup shows the affiliation and no-religion shares by census year only. Betio was enumerated within South Tarawa through 2010 and separately in 2015 (17,330); the four Line and Phoenix islands were enumerated in one combined column in 1995 (5,866). Absent units render as no-data and are never imputed. 2020 religion was published nationally only and is carried as context, never as an island wave.",
       cityPresets: [
         { label: "South Tarawa", aliases: ["Tarawa", "Bairiki"], coords: [173.03, 1.33], zoom: 11 },
         { label: "Kiritimati", aliases: ["Christmas Island", "London"], coords: [-157.36, 1.87], zoom: 10 },
@@ -153,7 +152,7 @@
         bullets: [
           "Islands are shaded by the share reporting affiliation with a named religion, or by the share in the census <code>No religion</code> / <code>None</code> category, shown as No religion %.",
           "Percentages use each island's printed census Total for its own wave. Every wave counts all persons of all ages and there is no universe break; the island denominators are directly comparable across 1990, 1995, 2000, 2005, 2010 and 2015.",
-          "Broad affiliation is comparable across all six waves. The denomination detail widens from eight categories in 1990 to fourteen in 2015; the Kiribati Protestant Church (KPC) is one category through 2015, the Kiribati Uniting Church (KUC) formed in 2014, and the 2020 national frame splits KPC (10,016) and KUC (25,322), combining to 35,338. That composition lives in the source religion tables and the build manifest's per-wave category frames; the broad-affiliation headline does not carry it.",
+          "Broad affiliation is comparable across all six waves. The denomination detail widens from eight categories in 1990 to fourteen in 2015; the Kiribati Protestant Church (KPC) is one category through 2015, the Kiribati Uniting Church (KUC) formed in 2014, and the 2020 national frame splits KPC (10,016) and KUC (25,322), combining to 35,338. That composition lives in the source religion tables; the broad-affiliation headline does not carry it.",
           "No religion is a real but very small category (national 51 in 2015). A not-stated or unaccounted residual (the 2000, 2005 and 2010 Not Stated columns, and the disclosed 1990 nine-person unaccounted residual) stays in the denominator and outside both numerators, and the two shares do not add to 100. The 1995 frame carries no No religion category; every enumerated island therefore reads 100 percent affiliation and the no-religion layer is null that wave.",
           "Nine island-waves render as no-data and are never imputed. Betio was enumerated within South Tarawa through 2010 (null 1990-2010) and separately in 2015; the Line and Phoenix islands Teeraina, Tabuaeran, Kiritimati and Kanton were enumerated in one combined column in 1995 (null that wave).",
           "The 2020 census published religion nationally only (119,438); 2020 island religion exists only as Census Atlas pie charts and in the licensed microdata; 2020 is therefore carried as national context and never shipped as an island wave.",
@@ -170,11 +169,11 @@
         { id: "wordmark-global", label: "religionmap.org", href: "../../global/", title: "Open the global map" }
       ],
       censusSourceAttribution: 'Census religion by island from the <a href="https://nso.gov.ki" target="_blank" rel="noopener">Kiribati National Statistics Office</a> (KINSO), Table 10 Religion by Island (1990, 1995, 2000, 2005, 2010) and 2015 Population Census Report Volume 1 Table 6, six waves 1990-2015. No reuse licence is stated on the KINSO census reports or the historical Excel tables; the SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with-acknowledgement clause, recorded but not relied on. KINSO confirmed and encouraged this use on 2026-07-13 (Republic Statistician); the derived island summaries are reproduced with attribution to the Kiribati National Statistics Office (and SPC) &middot; Boundaries from <a href="https://www.geoboundaries.org/api/current/gbOpen/KIR/ADM2/" target="_blank" rel="noopener">geoBoundaries</a> KIR ADM2, Open Data Commons Open Database License 1.0 (ODbL 1.0), boundary source OpenStreetMap contributors, Wambacher',
-      censusFlagNote: "* Percentages use each island's printed census Total (Table 10 Religion by Island for 1990-2010; 2015 Report Vol 1 Table 6; all persons of all ages, no universe break across 1990-2015; the island denominators are therefore directly comparable). Broad affiliation is the island population minus the No religion / None category and any not-stated residual; a not-stated or unaccounted residual (the 2000, 2005 and 2010 Not Stated columns, national 25, 22 and 212, and the disclosed 1990 nine-person unaccounted residual: South Tarawa 3, Abemama 4, North Tabiteuea 1, South Tabiteuea 1) stays in the denominator and outside both headline numerators; the two shares therefore do not add to 100; the 1990 residual is disclosed and never repaired. The 1995 frame carries no No religion category; every enumerated island therefore reads 100 percent affiliation and the no-religion share is null that wave. The substantive subnational structure is denominational (a Roman Catholic south and a KPC/Protestant north), documented in the source religion tables and the build manifest's per-wave category frames and not carried by these headline metrics; the denomination detail widens from eight categories in 1990 to fourteen in 2015, and the Kiribati Protestant Church is one category through 2015 while the 2020 national frame splits KPC (10,016) and KUC (25,322), combining to 35,338. Nine island-waves render as no-data and are never imputed: Betio was enumerated within South Tarawa through 2010 (null 1990-2010) and separately in 2015 (17,330), and the Line and Phoenix islands Teeraina, Tabuaeran, Kiritimati and Kanton were enumerated in one combined 1995 column (5,866, null that wave). The 2020 census published religion nationally only (119,438); 2020 island religion exists only as Census Atlas pie charts and in the licensed microdata and is carried as national context, never as an island wave. No reuse licence is stated on the KINSO census reports or the historical Excel tables; the Census Atlas 2022 carries an explicit partial-reproduction-with-acknowledgement clause, recorded but not relied on. KINSO confirmed and encouraged this use on 2026-07-13; the derived island summaries ship with KINSO (and SPC) attribution. The boundary is geoBoundaries KIR ADM2, ODbL 1.0, source OpenStreetMap contributors."
+      censusFlagNote: "* Percentages use each island's printed census Total (Table 10 Religion by Island for 1990-2010; 2015 Report Vol 1 Table 6; all persons of all ages, no universe break across 1990-2015; the island denominators are therefore directly comparable). Broad affiliation is the island population minus the No religion / None category and any not-stated residual; a not-stated or unaccounted residual (the 2000, 2005 and 2010 Not Stated columns, national 25, 22 and 212, and the disclosed 1990 nine-person unaccounted residual: South Tarawa 3, Abemama 4, North Tabiteuea 1, South Tabiteuea 1) stays in the denominator and outside both headline numerators; the two shares therefore do not add to 100; the 1990 residual is disclosed and never repaired. The 1995 frame carries no No religion category; every enumerated island therefore reads 100 percent affiliation and the no-religion share is null that wave. The substantive subnational structure is denominational (a Roman Catholic south and a KPC/Protestant north), documented in the source religion tables and not carried by these headline metrics; the denomination detail widens from eight categories in 1990 to fourteen in 2015, and the Kiribati Protestant Church is one category through 2015 while the 2020 national frame splits KPC (10,016) and KUC (25,322), combining to 35,338. Nine island-waves render as no-data and are never imputed: Betio was enumerated within South Tarawa through 2010 (null 1990-2010) and separately in 2015 (17,330), and the Line and Phoenix islands Teeraina, Tabuaeran, Kiritimati and Kanton were enumerated in one combined 1995 column (5,866, null that wave). The 2020 census published religion nationally only (119,438); 2020 island religion exists only as Census Atlas pie charts and in the licensed microdata and is carried as national context, never as an island wave. No reuse licence is stated on the KINSO census reports or the historical Excel tables; the Census Atlas 2022 carries an explicit partial-reproduction-with-acknowledgement clause, recorded but not relied on. KINSO confirmed and encouraged this use on 2026-07-13; the derived island summaries ship with KINSO (and SPC) attribution. The boundary is geoBoundaries KIR ADM2, ODbL 1.0, source OpenStreetMap contributors."
     };
   </script>
   <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261202u"></script>
+  <script src="../_shared/region-map.js?v=20261202w"></script>
   <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
 </body>
 </html>

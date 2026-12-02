@@ -14,7 +14,7 @@
     "source_dataset_id": null,
     "snapshot_date": null,
     "basis": "no governed Cambodia place-of-worship snapshot is included in this census-religion release",
-    "notes": "The Cambodia lane ships census religion-distribution metrics only."
+    "notes": "The Cambodia product ships census religion-distribution metrics only."
   },
   "source_datasets": [
     {
@@ -25,13 +25,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/kh_census/gpc2019_final_en.pdf",
       "licence": {
-        "name": "NIS all-rights-reserved; derived summaries ship with attribution (PI task 9, 2026-07-11)",
+        "name": "NIS all-rights-reserved; derived summaries ship with attribution",
         "url": "https://nis.gov.kh/",
         "attribution": "National Institute of Statistics, Ministry of Planning, Cambodia"
       },
       "citation": "National Institute of Statistics, Ministry of Planning, General Population Census of Cambodia 2019: Final Report, Table 2.5.1.",
       "access_limits": "Open web PDF hosted by NIS.",
-      "redistribution_limits": "NIS asserts bare all-rights-reserved copyright with no permissive licence. The NIS website footer (https://nis.gov.kh/) states, verbatim, “© 2025 វិទ្យាស្ថានជាតិស្ថិតិ ក្រសួងផែនការ នៃរាជរដ្ឋាភិបាលកម្ពុជា។ រក្សាសិទ្ធគ្រប់យ៉ាង។” (“(c) 2025 National Institute of Statistics, Ministry of Planning of the Royal Government of Cambodia. All rights reserved.”); the closing phrase is “all rights reserved”. This is the Cote d'Ivoire / Iran situation: under the ratified precedent (PI, 2026-07-10/11) derived category summaries, not the raw source tables, may publish with NIS / Ministry of Planning attribution under PI approval, with the raw PDF and workbook staying git-ignored. The project lead confirmed that ruling for Cambodia on 2026-07-11 (PI task 9); the derived summaries ship with NIS / Ministry of Planning attribution.",
+      "redistribution_limits": "NIS asserts bare all-rights-reserved copyright with no permissive licence. The NIS website footer (https://nis.gov.kh/) states, verbatim, “© 2025 វិទ្យាស្ថានជាតិស្ថិតិ ក្រសួងផែនការ នៃរាជរដ្ឋាភិបាលកម្ពុជា។ រក្សាសិទ្ធគ្រប់យ៉ាង។” (“(c) 2025 National Institute of Statistics, Ministry of Planning of the Royal Government of Cambodia. All rights reserved.”); the closing phrase is “all rights reserved”. Derived category summaries, not the raw source tables, are published with NIS / Ministry of Planning attribution; the raw PDF and workbook stay git-ignored. Reuse terms have not been confirmed by NIS.",
       "notes": "Table 2.5.1 prints one-decimal percentages for four religion categories (2008 heads: Buddhist, Muslims, Christians, Other; 2019 heads: Buddhist, Muslims, Christian, Other) by province for 2008 and 2019 on the current 25-province frame. The 2008 block is NIS's own retabulation onto the current frame, with Tbong Khmum (created 2013) shown separately. No source publishes religion counts by province; percentages only are extracted."
     },
     {
@@ -42,13 +42,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/kh_census/priority_tables_A-H.xlsx",
       "licence": {
-        "name": "NIS all-rights-reserved; derived summaries ship with attribution (PI task 9, 2026-07-11)",
+        "name": "NIS all-rights-reserved; derived summaries ship with attribution",
         "url": "https://nis.gov.kh/",
         "attribution": "National Institute of Statistics, Ministry of Planning, Cambodia"
       },
       "citation": "National Institute of Statistics, Ministry of Planning, General Population Census of Cambodia 2019: Final Priority Tables A-H, Table A4.",
       "access_limits": "Open web XLSX hosted by NIS.",
-      "redistribution_limits": "NIS asserts bare all-rights-reserved copyright with no permissive licence. The NIS website footer (https://nis.gov.kh/) states, verbatim, “© 2025 វិទ្យាស្ថានជាតិស្ថិតិ ក្រសួងផែនការ នៃរាជរដ្ឋាភិបាលកម្ពុជា។ រក្សាសិទ្ធគ្រប់យ៉ាង។” (“(c) 2025 National Institute of Statistics, Ministry of Planning of the Royal Government of Cambodia. All rights reserved.”); the closing phrase is “all rights reserved”. This is the Cote d'Ivoire / Iran situation: under the ratified precedent (PI, 2026-07-10/11) derived category summaries, not the raw source tables, may publish with NIS / Ministry of Planning attribution under PI approval, with the raw PDF and workbook staying git-ignored. The project lead confirmed that ruling for Cambodia on 2026-07-11 (PI task 9); the derived summaries ship with NIS / Ministry of Planning attribution.",
+      "redistribution_limits": "NIS asserts bare all-rights-reserved copyright with no permissive licence. The NIS website footer (https://nis.gov.kh/) states, verbatim, “© 2025 វិទ្យាស្ថានជាតិស្ថិតិ ក្រសួងផែនការ នៃរាជរដ្ឋាភិបាលកម្ពុជា។ រក្សាសិទ្ធគ្រប់យ៉ាង។” (“(c) 2025 National Institute of Statistics, Ministry of Planning of the Royal Government of Cambodia. All rights reserved.”); the closing phrase is “all rights reserved”. Derived category summaries, not the raw source tables, are published with NIS / Ministry of Planning attribution; the raw PDF and workbook stay git-ignored. Reuse terms have not been confirmed by NIS.",
       "notes": "Table A4 national counts (Buddhism 15,096,757; Islam 317,649; Christianity 49,160; Other 85,443; Not Stated 3,202) sum to 15,552,211 exactly. Re-based to exclude Not Stated (basis 15,549,009), the four categories round to 97.1/2.0/0.3/0.5, matching the Table 2.5.1 national row. Used as the national count anchor; its five-category label set (Buddhism, Islam, Christianity, Other, Not Stated) is the count-anchor frame and is not applied to the Table 2.5.1 source fields."
     },
     {
@@ -65,7 +65,7 @@
       },
       "citation": "Runfola, D. et al. (2020) geoBoundaries: A global database of political administrative boundaries. gbOpen KHM ADM1 (pinned commit 9469f09).",
       "access_limits": null,
-      "redistribution_limits": "ODbL 1.0 is a share-alike open licence: the derived boundary layer carries attribution and share-alike (Ghana / Malaysia OSM-ODbL precedent).",
+      "redistribution_limits": "ODbL 1.0 is a share-alike open licence: the derived boundary layer carries attribution and share-alike.",
       "notes": "25 ADM1 provinces; release metadata records boundary ID KHM-ADM1-37992800, represented year 2017 (after the 2013 Tboung Khmum split), ODbL 1.0, source OpenStreetMap/Wambacher."
     }
   ],
@@ -76,7 +76,7 @@
       "description": "The Buddhist (reference-group) share: the share of the re-based four-category frame reporting Buddhist, relabelled verbatim on the page as “Buddhist (%)”. This slot names the reference group and carries its share of the frame; it is never a measure of affiliation versus non-affiliation.",
       "unit": "percent",
       "denominator_indicator_id": null,
-      "method": "Two-slot minority-share design (minority-share-metric.md, ratified 2026-07-11, PI task 6). The reference group is Buddhist, the product's largest published category at the national level in the most recent wave (2019: 97.1 percent, from the Table A4 counts re-based to exclude Not Stated, reproducing the Table 2.5.1 national row), declared once and held constant across every wave and area. This slot carries that reference group's share of the frame in each province and wave (the printed Table 2.5.1 Buddhist cell). National 2019 reference share: 97.1.",
+      "method": "Two-slot minority-share design. The reference group is Buddhist, the product's largest published category at the national level in the most recent wave (2019: 97.1 percent, from the Table A4 counts re-based to exclude Not Stated, reproducing the Table 2.5.1 national row), declared once and held constant across every wave and area. This slot carries that reference group's share of the frame in each province and wave (the printed Table 2.5.1 Buddhist cell). National 2019 reference share: 97.1.",
       "temporal_coverage": "2008, 2019",
       "spatial_coverage": "Twenty-five ADM1 provinces on the geoBoundaries 2017 boundary, shared by both census waves (2008 retabulated onto the same 25-province frame).",
       "quality_notes": "Printed one-decimal cells; the four categories sum to 99.9-100.1 by rounding, within the derived 0.20 pp bound, and no percentage is altered. The Buddhist share is the exact complement of the minority share carried in no_religion_percent; the two sum to 100.0 in every row."
@@ -90,7 +90,7 @@
       "method": "Arithmetic on published affiliation categories: the exact complement of the Buddhist reference share (100 minus the Buddhist share), equal at the source's one-decimal rounding to the summed Muslims/Christians/Other share. It is not a measure of no religion, belief, practice, or secularity.",
       "temporal_coverage": "2008, 2019",
       "spatial_coverage": "Twenty-five ADM1 provinces on the geoBoundaries 2017 boundary, shared by both census waves (2008 retabulated onto the same 25-province frame).",
-      "quality_notes": "Reuses the no_religion_percent slot for the minority-share construct (the Israel two-slot precedent); the re-based frame has no no-religion category. Highest where the map is most informative (2019: Mondul Kiri 29.6, Ratanak Kiri 26.6, Tbong Khmum 11.9)."
+      "quality_notes": "Reuses the no_religion_percent slot for the minority-share construct; the re-based frame has no no-religion category. Highest where the map is most informative (2019: Mondul Kiri 29.6, Ratanak Kiri 26.6, Tbong Khmum 11.9)."
     },
     {
       "indicator_id": "religious_change",

@@ -837,9 +837,15 @@
         return s.coverage || "throughout";
     }
 
+    // the first and last day of a year as stored dates write them, with the
+    // year in four digits, so a year before 1000 compares in order as text
+    function yearText(year) {
+        return String(year).padStart(4, "0");
+    }
+
     function yearSide(s, year) {
-        const yStart = `${year}-01-01`;
-        const yEnd = `${year}-12-31`;
+        const yStart = `${yearText(year)}-01-01`;
+        const yEnd = `${yearText(year)}-12-31`;
         const b = segmentBounds(s);
         if (b.startLower !== undefined && yEnd < b.startLower) return "before";
         if (b.endUpper !== undefined && yStart > b.endUpper) return "after";
@@ -849,11 +855,11 @@
 
     function temporalRelation(s, year) {
         if (yearSide(s, year) !== null) return null;
-        const yStart = `${year}-01-01`;
-        const yEnd = `${year}-12-31`;
+        const yStart = `${yearText(year)}-01-01`;
+        const yEnd = `${yearText(year)}-12-31`;
         const b = segmentBounds(s);
         const endLower = b.open && b.asof !== undefined ? `${b.asof.slice(0, 4)}-12-31` : b.endLower;
-        const y = String(year);
+        const y = yearText(year);
         if (s.startMode === "known" && s.startDate.slice(0, 4) === y) return "START_YEAR";
         if (s.endMode === "known" && s.endDate.slice(0, 4) === y) return "END_YEAR";
         if (b.startUpper !== undefined && yStart < b.startUpper && (b.startLower === undefined || yEnd >= b.startLower)) return "START_WINDOW";
@@ -945,8 +951,8 @@
         const from = year4(endUpper) + 1;
         const to = year4(startLower) - 1;
         if (from > to) return null;
-        const gapLower = `${from}-01-01`;
-        const gapUpper = `${to}-12-31`;
+        const gapLower = `${yearText(from)}-01-01`;
+        const gapUpper = `${yearText(to)}-12-31`;
         for (const other of all) {
             if (segmentClass(other) !== "OTHER") continue;
             const lower = segmentBounds(other).startLower;

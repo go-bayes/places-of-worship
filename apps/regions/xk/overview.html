@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-VFbrGf6s5aliyMpsmOVu9oOapwsmNlsAjrzM+h6gYnE='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-b1joY7179Bcz73CKiy742f/1zpdgL+IrDaaRRq681Z4='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Kosovo · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,11 +11,9 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Kosovo research map; every string traces to
-    // research/countries/xk/route-probe.md, the manifest
-    // docs/manifests/xk-census-religion-2011-2024.json, the data product
-    // apps/regions/xk/data/area_summary_municipality.json, or the live
-    // REGION_CONFIG in apps/regions/xk/index.html. authors nothing.
+    // public record for the Kosovo research map; every string traces to the
+    // census source, the data manifest, or the live REGION_CONFIG in
+    // apps/regions/xk/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "XK",
       countryName: "Kosovo",
@@ -55,7 +53,7 @@
         note: "The committed products are the derived 38-municipality area summary (76 rows across 2011 and 2024) and the simplified geoBoundaries XKX ADM2 38-municipality boundary; the raw census cube, metadata, PDF, and source GeoJSON are not committed.",
         sourceOfRecord: "Kosovo Agency of Statistics (KAS), <a href=\"https://askdata.rks-gov.net/pxweb/en/ASKdata/ASKdata__Census%20population__1_Demographic_Characteristics/census2024_10.px/\" target=\"_blank\" rel=\"noopener\">ASKdata census2024_10</a>, population by religion and sex at country and municipal level for 2011 and 2024, usually resident population; boundaries from <a href=\"https://www.geoboundaries.org/api/current/gbOpen/XKX/ADM2/\" target=\"_blank\" rel=\"noopener\">geoBoundaries XKX ADM2</a>.",
         tables: "One PxWeb table carries both waves at municipal level (Total-sex slice). The area-summary religious_affiliation_percent field sums Islam, Orthodox, Catholic, and Others; no_religion_percent carries the single No-religious-affiliation line; and each row's quality_flag carries the six verbatim category counts in Albanian, Serbian, and English. The four northern municipalities are carried null in 2011 (unenumerated, never imputed) and as published in 2024. A build gate stops on any blank cell that would break a municipality's reconciliation to its printed total; in 2024, 21 small-category cells are genuine zeros rendered as blanks, and every such row still closes exactly to its total.",
-        licence: "The census data ship under the KAS open reuse grant conditioned only on source acknowledgement ('Reuse is authorised provided the source is acknowledged.', 2024 First Final Results front matter, retrieved 2026-07-12); no reuse ask is needed, and the product ships with attribution to the Kosovo Agency of Statistics. The geoBoundaries XKX ADM2 boundary is Creative Commons Attribution-ShareAlike 2.0 (CC BY-SA 2.0), source OpenStreetMap contributors; the simplified derived boundary is redistributed under the same share-alike.",
+        licence: "The census data ship under the KAS open reuse grant conditioned only on source acknowledgement ('Reuse is authorised provided the source is acknowledged.', 2024 First Final Results front matter, retrieved 2026-07-12); the product ships with attribution to the Kosovo Agency of Statistics. The geoBoundaries XKX ADM2 boundary is Creative Commons Attribution-ShareAlike 2.0 (CC BY-SA 2.0), source OpenStreetMap contributors; the simplified derived boundary is redistributed under the same share-alike.",
         script: "scripts/build_xk_area_summary.R",
         manifests: [
           { label: "xk-census-religion-2011-2024", href: "docs/manifests/xk-census-religion-2011-2024.json" }
