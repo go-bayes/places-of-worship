@@ -30,6 +30,12 @@ function realDateYear(value: string): number | null {
   return day >= 1 && day <= daysInMonth(year, month) ? year : null;
 }
 
+// the form alone (YYYY, YYYY-MM or YYYY-MM-DD in ASCII digits), as the import
+// row check reads it before duplicate detection
+export function isPartialDateForm(value: string): boolean {
+  return PARTIAL_DATE_FORM.test(value);
+}
+
 export function isHistoricalDate(value: string): boolean {
   const year = realDateYear(value);
   return year !== null && year >= 1;
