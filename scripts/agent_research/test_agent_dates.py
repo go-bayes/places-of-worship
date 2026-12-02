@@ -54,6 +54,12 @@ class AgentDatesTest(unittest.TestCase):
         self.assertEqual(self.errors(with_claim(source={'source_date': '0731'}, confirmed_dates=agent('0731'))), [])
         self.assertTrue(any('source_date' in e for e in self.errors(with_claim(source={'source_date': '2101-01-01'}))))
 
+    def test_a_source_date_is_read_whole_before_its_day_is_taken(self):
+        garbage = self.errors(with_claim(source={'source_date': '0731Tgarbage'}, confirmed_dates=agent('0731')))
+        self.assertTrue(any('source_date' in e for e in garbage))
+        self.assertEqual(intake.source_date_day('1999-05-01T10:30:00Z'), '1999-05-01')
+        self.assertIsNone(intake.source_date_day('0731Tgarbage'))
+
     def test_partial_dates_take_ascii_digits_only(self):
         with self.assertRaises(ValueError):
             intake.date_bounds(FULL_WIDTH_0920)

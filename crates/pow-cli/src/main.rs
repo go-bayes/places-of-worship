@@ -662,7 +662,13 @@ fn validate_agent_semantics(value: &Value, errors: &mut Vec<String>) {
             for field in ["source_date", "retrieved_at"] {
                 if let Some(value) = source.get(field).and_then(Value::as_str)
                     && !value.is_empty()
-                    && parse_partial_date(value.split('T').next().unwrap_or(value)).is_none()
+                    && (if field == "source_date" {
+                        source_date_day(value)
+                    } else {
+                        value.split('T').next()
+                    })
+                    .and_then(parse_partial_date)
+                    .is_none()
                 {
                     errors.push(format!("{path}/source/{field}: invalid calendar date"));
                 }
@@ -1097,6 +1103,23 @@ fn agent_floor_year(country_code: Option<&str>) -> i32 {
 }
 
 /// Deep-time stage 1, as the agent intake applies it (convex/lib/agentIntake.ts): a claim's
+/// The day a source's own date names: the date as written, or the day of a well-formed ISO 8601
+/// timestamp; None for any other text after the day, which is refused whole. agentIntake.ts
+/// and intake.py read it the same way.
+fn source_date_day(value: &str) -> Option<&str> {
+    static SOURCE_TIMESTAMP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,9})?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?$")
+            .expect("source timestamp pattern compiles")
+    });
+    if !value.contains('T') {
+        return Some(value);
+    }
+    SOURCE_TIMESTAMP
+        .captures(value)
+        .and_then(|captures| captures.get(1))
+        .map(|day| day.as_str())
+}
+
 /// date bounds meet the country's floor unless the claim lists them in confirmed_dates; the
 /// source's own date keeps 1000 to 2100, or falls before 1000 when confirmed; every entry
 /// matches a date of the claim, once.
@@ -1115,7 +1138,7 @@ fn validate_agent_date_rules(
         .and_then(|source| source.get("source_date"))
         .and_then(Value::as_str)
         .filter(|value| !value.is_empty())
-        .map(|value| value.split('T').next().unwrap_or(value));
+        .and_then(source_date_day);
     let mut confirmed = BTreeSet::new();
     if let Some(list) = claim.get("confirmed_dates") {
         let entries = list.as_array().cloned().unwrap_or_default();
@@ -5502,6 +5525,16 @@ mod tests {
             late_source.iter().any(|e| e.contains("source_date")),
             "{late_source:?}"
         );
+        let garbage_source = check(&|claim| {
+            claim["source"]["source_date"] = json!("0731Tgarbage");
+            claim["confirmed_dates"] = json!([{ "date": "0731", "confirmed_by": "agent" }]);
+        });
+        assert!(
+            garbage_source.iter().any(|e| e.contains("source_date")),
+            "{garbage_source:?}"
+        );
+        assert_eq!(source_date_day("1999-05-01T10:30:00Z"), Some("1999-05-01"));
+        assert_eq!(source_date_day("0731Tgarbage"), None);
     }
 
     // the floor table pow validate-agent applies is the backend's

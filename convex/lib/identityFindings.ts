@@ -17,6 +17,7 @@ import { chainDateBounds, chainDateText } from "./functionChain.ts";
 // a finding's dates keep the check from before deep-time stage 1 (1000 to
 // 2100) until a later step gives a reviewer's dates a floor and confirmations
 import { LONG_TEXT_MAX, MEDIUM_TEXT_MAX, isValidPartialDateBeforeStage1 } from "./limits.ts";
+import { assertChainDateMembers } from "./partialDates.ts";
 import type { OccupancySegment } from "./occupancies.ts";
 import { segmentBounds } from "./occupancies.ts";
 import type {
@@ -312,6 +313,7 @@ function assertChainDateShape(label: string, date: ChainDate): void {
   const check = (name: string, value: string | undefined) => {
     if (!isValidPartialDateBeforeStage1(t(value))) throw new Error(`${label}: ${name} must be a date as YYYY, YYYY-MM, or YYYY-MM-DD.`);
   };
+  assertChainDateMembers(label, date);
   if (date.mode === "known") check("the date", date.date);
   else if (date.mode === "between") {
     check("the earliest date", date.not_earlier_than);

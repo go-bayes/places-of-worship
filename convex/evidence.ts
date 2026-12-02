@@ -540,17 +540,56 @@ function patched<T extends object>(existing: T | null, written: object): T {
   return record as T;
 }
 
+// deep-time stage 1: what each date field of a record means for the checks
+// stage 1 adds: the value as stored, its purpose (an observation, a
+// documentary source's date, the lifecycle date) and the confirmer of that
+// value, if the record lists one. an empty field reads as empty
+type DatedRecord = Parameters<typeof evidenceDateFields>[0] & { confirmed_dates?: ConfirmedDate[] };
+function dateFieldReadings(record: DatedRecord): Record<EvidenceDateFieldName, string> {
+  const fields = evidenceDateFields(record);
+  const reading = (name: EvidenceDateFieldName) => {
+    const field = fields.find((date) => (name === "lifecycle_date") === (date.key === "lifecycle_date"));
+    if (field === undefined) return "";
+    const confirmer = (record.confirmed_dates ?? []).find((entry) => entry.date === field.value)?.confirmed_by ?? "";
+    return JSON.stringify([field.key, record[name] ?? "", field.value, confirmer]);
+  };
+  return { source_date_or_capture_date: reading("source_date_or_capture_date"), lifecycle_date: reading("lifecycle_date") };
+}
+
 // deep-time stage 1: the date fields a write passes through the checks stage
-// 1 adds. a first submission (no stored record, or a stored draft) passes
-// every field; a write to an already-submitted record passes only the fields
-// it sets or changes, compared on the exact object it writes
+// 1 adds. a first submission (no stored record, a stored draft, or a row
+// withdrawn before it was ever submitted) passes every field. a write to an
+// already-submitted record passes each field whose value, purpose or
+// applicable confirmation differs between the stored row and the record the
+// exact written object leaves; a field that keeps all three is not re-checked
 function datesToCheck(
-  existing: { draft_status: string; source_date_or_capture_date?: string; lifecycle_date?: string } | null,
+  existing: (DatedRecord & { draft_status: string }) | null,
   written: object,
+  firstSubmission: boolean = existing === null || existing.draft_status === "draft",
 ): EvidenceDateFieldName[] {
-  if (existing === null || existing.draft_status === "draft") return [...EVIDENCE_DATE_FIELD_NAMES];
-  const members = written as Record<string, unknown>;
-  return EVIDENCE_DATE_FIELD_NAMES.filter((field) => Object.hasOwn(members, field) && members[field] !== existing[field]);
+  if (existing === null || firstSubmission) return [...EVIDENCE_DATE_FIELD_NAMES];
+  const before = dateFieldReadings(existing);
+  const after = dateFieldReadings(patched(existing, written));
+  return EVIDENCE_DATE_FIELD_NAMES.filter((field) => before[field] !== after[field]);
+}
+
+// deep-time stage 1: whether a submission route's call is the row's first
+// submission. an editable draft has never been submitted. a withdrawn row has
+// been only when the ledger shows its latest withdrawal left an active
+// status; a row withdrawn while still a draft meets every check on
+// submission. a withdrawal with no ledger entry predates the ledger and keeps
+// the reading the routes made before stage 1
+async function isFirstSubmission(ctx: MutationCtx, draft: Doc<"evidence_drafts">): Promise<boolean> {
+  if (draft.draft_status === "draft") return true;
+  if (draft.draft_status !== "withdrawn") return false;
+  const changes = await ctx.db
+    .query("evidence_head_changes")
+    .withIndex("by_draft_time", (q) => q.eq("evidence_draft_id", draft.evidence_draft_id))
+    .order("desc")
+    .take(200);
+  const withdrawal = changes.find((row) => row.new_status === "withdrawn");
+  if (withdrawal === undefined) return false;
+  return withdrawal.previous_status !== "submitted" && withdrawal.previous_status !== "unresolved_note";
 }
 
 // deep-time stage 1 (ruling 7): the confirmed dates a record holds after a
@@ -601,6 +640,14 @@ async function importSubmittedSpreadsheetDraft(
     .query("evidence_drafts")
     .withIndex("by_evidence_draft_id", (q: any) => q.eq("evidence_draft_id", draftId))
     .unique();
+  // an existing record stays bound to its own task, as on the direct and
+  // atomic save routes: the import neither moves it nor checks it against
+  // another task's floor
+  if (existing !== null && existing.task_id !== item.task_id) {
+    throw new Error("This evidence record belongs to another task; import it under its own task.");
+  }
+  // the 0.1.7 column contract applies to every incoming row, a decided one too
+  assertWideEvidenceRowFields(item.draft.generated_wide_row, taskTargetYears(task));
 
   // the exact object this import writes, defaults included; the patch keeps a
   // stored member the row omits, and a stored confirmation only while its
@@ -631,7 +678,6 @@ async function importSubmittedSpreadsheetDraft(
     record: patched(existing, draftRecord),
     changed: datesToCheck(existing, draftRecord),
   });
-  assertWideEvidenceRowFields(item.draft.generated_wide_row, taskTargetYears(task));
   const actorRole = chooseActorRole(user, ["service", "admin"]);
   // the task-level intake gate (pi ruling 2026-09-11) covers the import
   // route too: a decided draft is skipped above, but a new draft id must
@@ -1084,7 +1130,9 @@ export async function submitEvidenceDraftHandler(ctx: MutationCtx, args: typeof 
     // the submission contract as before stage 1, on every call; the checks
     // stage 1 adds apply on the draft's first submission, since this route
     // writes no date of its own
-    assertEvidenceDraftSubmission(draft, false, dateFloorYear(task.country_code), { changed: datesToCheck(draft, {}) });
+    assertEvidenceDraftSubmission(draft, false, dateFloorYear(task.country_code), {
+      changed: datesToCheck(draft, {}, await isFirstSubmission(ctx, draft)),
+    });
     // a receipt-backed retry answers from its receipt before the gate and
     // before any status write (review finding 2026-09-12: the draft and task
     // may have moved on since the receipted submission, and a retry that
@@ -1176,7 +1224,9 @@ export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx
     const task = await getTaskOrThrow(ctx, draft.task_id);
     // as on the legacy route: the contract on every call, the checks stage 1
     // adds on the draft's first submission
-    assertEvidenceDraftSubmission(draft, false, dateFloorYear(task.country_code), { changed: datesToCheck(draft, {}) });
+    assertEvidenceDraftSubmission(draft, false, dateFloorYear(task.country_code), {
+      changed: datesToCheck(draft, {}, await isFirstSubmission(ctx, draft)),
+    });
     assertWideEvidenceRowFields(draft.generated_wide_row, taskTargetYears(task));
     const submissionKey = `${user._id}:${args.clientSubmissionId}`;
 
@@ -1343,7 +1393,9 @@ export const submitUnresolvedNote = mutation({
     const task = await getTaskOrThrow(ctx, draft.task_id);
     // the contract on every call; the checks stage 1 adds on the draft's
     // first submission
-    assertEvidenceDraftSubmission(draft, true, dateFloorYear(task.country_code), { changed: datesToCheck(draft, {}) });
+    assertEvidenceDraftSubmission(draft, true, dateFloorYear(task.country_code), {
+      changed: datesToCheck(draft, {}, await isFirstSubmission(ctx, draft)),
+    });
     const gateRefusal = evidenceIntakeRefusal(task.status);
     if (gateRefusal !== null) {
       throw new Error(gateRefusal);

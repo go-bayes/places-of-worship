@@ -2,6 +2,7 @@ import type { QueryCtx } from "../_generated/server";
 // a place link's dates keep the check from before deep-time stage 1 (1000
 // to 2100) until a later step gives a reviewer's dates a floor and confirmations
 import { isValidPartialDateBeforeStage1 } from "./limits.ts";
+import { assertChainDateMembers } from "./partialDates.ts";
 import { partialDateLower, partialDateUpper } from "./historicalClaims.ts";
 import { MINTED_SITE_ID_PATTERN } from "./portalContracts.ts";
 import type { AssertPlaceLinksFn, ChainDate, IdentityDecision, PlaceLinkInput, PlaceLinkType } from "./portalContracts.ts";
@@ -378,9 +379,12 @@ const BASIS_LABELS: Record<string, string> = {
 function placeLinkDateBounds(date: ChainDate): { lower?: string; upper?: string } {
   const text = (value: string | undefined) => (value ?? "").trim();
   const valid = (value: string | undefined) => isValidPartialDateBeforeStage1(text(value));
+  assertChainDateMembers("A place link's date", date);
   if (date.mode === "known" && valid(date.date)) return { lower: partialDateLower(text(date.date)), upper: partialDateUpper(text(date.date)) };
   if (date.mode === "between" && valid(date.not_earlier_than) && valid(date.not_later_than)) {
-    return { lower: partialDateLower(text(date.not_earlier_than)), upper: partialDateUpper(text(date.not_later_than)) };
+    const bounds = { lower: partialDateLower(text(date.not_earlier_than)), upper: partialDateUpper(text(date.not_later_than)) };
+    if (bounds.lower > bounds.upper) throw new Error("A place link's earliest date must not be after its latest date.");
+    return bounds;
   }
   if (date.mode === "by" && valid(date.not_later_than)) return { upper: partialDateUpper(text(date.not_later_than)) };
   throw new Error("A place link's dates must be YYYY, YYYY-MM, or YYYY-MM-DD, given as a known date, an earliest and a latest date, or a latest date.");

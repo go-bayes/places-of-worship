@@ -133,6 +133,29 @@ export function carriedConfirmations(
   return kept.length > 0 ? kept : undefined;
 }
 
+// the members each mode of a chain date, place-link date or finding date
+// carries: a known date its date, a between date its earliest and latest
+// dates, a by-date its latest date. a member of another mode is refused on
+// every fresh write, so no stored date carries a bound nothing checked
+const CHAIN_DATE_MEMBERS: Record<string, readonly string[]> = {
+  known: ["date"],
+  between: ["not_earlier_than", "not_later_than"],
+  by: ["not_later_than"],
+};
+
+export function assertChainDateMembers(
+  label: string,
+  date: { mode: string; date?: string; not_earlier_than?: string; not_later_than?: string },
+): void {
+  const permitted = CHAIN_DATE_MEMBERS[date.mode];
+  if (permitted === undefined) return;
+  for (const member of ["date", "not_earlier_than", "not_later_than"] as const) {
+    if (date[member] !== undefined && !permitted.includes(member)) {
+      throw new Error(`${label}: ${member.replaceAll("_", " ")} does not belong to a date given as ${date.mode}; remove it.`);
+    }
+  }
+}
+
 export function isConfirmedDate(list: readonly ConfirmedDate[] | undefined, value: string): boolean {
   return (list ?? []).some((entry) => entry.date === value);
 }

@@ -240,11 +240,24 @@ def _year(value):
 # bounds meet the floor unless confirmed; the source's own date keeps 1000 to 2100, or falls before
 # 1000 when confirmed; each confirmation matches a date of the claim, once. diagnostics name the
 # entry by position, never by its value.
+# the day a source's own date names: the date as written, or the day of a well-formed ISO 8601
+# timestamp; None for any other text after the day, which is refused whole. agentIntake.ts and
+# pow validate-agent read it the same way.
+SOURCE_TIMESTAMP = re.compile(r'^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,9})?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?$')
+
+
+def source_date_day(value):
+    if 'T' not in value:
+        return value
+    match = SOURCE_TIMESTAMP.match(value)
+    return match.group(1) if match else None
+
+
 def claim_date_rule_errors(claim, cid, floor):
     errors = []
     start, end = claim.get('date_start'), claim.get('date_end')
     source_date = (claim.get('source') or {}).get('source_date')
-    source_day = source_date.split('T')[0] if isinstance(source_date, str) and source_date else None
+    source_day = source_date_day(source_date) if isinstance(source_date, str) and source_date else None
     confirmed = set()
     if 'confirmed_dates' in claim:
         entries = claim.get('confirmed_dates') or []
@@ -339,8 +352,11 @@ def validate_dossier(dossier):
         for field in ('source_date', 'retrieved_at'):
             value = claim['source'].get(field)
             if value:
+                day = source_date_day(value) if field == 'source_date' else value.split('T')[0]
                 try:
-                    date_bounds(value.split('T')[0])
+                    if day is None:
+                        raise ValueError(field)
+                    date_bounds(day)
                 except (ValueError, TypeError):
                     errors.append(f'{cid}: invalid {field}')
         errors += claim_date_rule_errors(claim, cid, DATE_FLOOR_YEARS.get(dossier['place']['country_code'], DEFAULT_DATE_FLOOR_YEAR))

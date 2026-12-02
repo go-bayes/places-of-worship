@@ -262,22 +262,26 @@ export function isValidPartialDateBeforeStage1(value: string): boolean {
     && parsed.getUTCDate() === Number(parts[3]);
 }
 
+// the check before stage 1 reads the incoming value; a value it refuses
+// passes only when stage 1 accepts the same value read with the purpose and
+// confirmations of the record the write leaves, so a partial re-import that
+// keeps a stored source type or confirmation is read as the record it saves
 function assertDateBeforeStage1(
   draft: EvidenceDraftLimitInput,
+  record: EvidenceDraftLimitInput,
   field: EvidenceDateFieldName,
   floorYear: number,
-  confirmed: ConfirmedDate[] | undefined,
 ): void {
   const value = draft[field]?.trim() ?? "";
   if (!value || isValidPartialDateBeforeStage1(value)) return;
   // the stage 1 check decides, and its refusal names the reason
-  assertAddedDateChecks({ ...draft, confirmed_dates: confirmed }, floorYear, [field]);
+  assertAddedDateChecks({ ...record, [field]: draft[field] }, floorYear, [field]);
 }
 
-// a date a save writes may not name the year 0000, which stage 2 reserves;
-// an incomplete draft otherwise saves as it stands
+// a date a save writes may not name the year 0000, signed or unsigned,
+// which stage 2 reserves; an incomplete draft otherwise saves as it stands
 export function assertNoYearZero(label: string, value: string | undefined): void {
-  if (/^0000(?:-|T|$)/.test(value?.trim() ?? "")) {
+  if (/^[-+]?0000(?:-|T|$)/.test(value?.trim() ?? "")) {
     throw new Error(`${label} cannot be in the year 0000; write a year from 0001, with four digits.`);
   }
 }
@@ -363,7 +367,7 @@ export function assertEvidenceDraftSubmission(
     throw new Error("Add a source URL or agreed file reference before submitting for review.");
   }
   const record = written.record ?? draft;
-  if (isGuidedObservation) assertDateBeforeStage1(draft, "source_date_or_capture_date", floorYear, record.confirmed_dates);
+  if (isGuidedObservation) assertDateBeforeStage1(draft, record, "source_date_or_capture_date", floorYear);
   const hasLifecycleDetail = Boolean(draft.lifecycle_event || lifecycleDate || draft.lifecycle_note?.trim() || lifecyclePrecision);
   if (isGuidedObservation && hasLifecycleDetail && !draft.lifecycle_event) {
     throw new Error("Choose a lifecycle event or remove its date, precision, and note.");
@@ -371,7 +375,7 @@ export function assertEvidenceDraftSubmission(
   if (isGuidedObservation && draft.lifecycle_event && !lifecycleDate) {
     throw new Error("A lifecycle event requires a date or bounded date.");
   }
-  if (isGuidedObservation) assertDateBeforeStage1(draft, "lifecycle_date", floorYear, record.confirmed_dates);
+  if (isGuidedObservation) assertDateBeforeStage1(draft, record, "lifecycle_date", floorYear);
   assertEvidenceDraftDates(record, floorYear, written.changed ?? EVIDENCE_DATE_FIELD_NAMES);
   if (isGuidedObservation && draft.lifecycle_event && !["day", "month", "year", "bounded", "unknown"].includes(lifecyclePrecision)) {
     throw new Error("A lifecycle event requires a recognised date precision.");

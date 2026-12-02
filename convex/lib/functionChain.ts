@@ -8,7 +8,7 @@
 import { partialDateLower, partialDateUpper } from "./historicalClaims.ts";
 import { DEFAULT_DATE_FLOOR_YEAR } from "./countryYears.ts";
 import { SHORT_TEXT_MAX } from "./limits.ts";
-import { assertConfirmedDates, assertHistoricalDate, type ConfirmedDate } from "./partialDates.ts";
+import { assertChainDateMembers, assertConfirmedDates, assertHistoricalDate, type ConfirmedDate } from "./partialDates.ts";
 import { canonicalJson, sha256 } from "./sha256.ts";
 import { segmentBounds, USE_FREQUENCIES, USE_FREQUENCIES_V2, type OccupancySegmentInput, type UseFrequency } from "./occupancies.ts";
 
@@ -114,6 +114,7 @@ function assertChainDate(
       throw new Error(`${label}: ${name} cannot be later than the evidence reference date (${referenceDate}).`);
     }
   };
+  assertChainDateMembers(label, date);
   switch (date.mode) {
     case "known":
       check("the date", date.date);

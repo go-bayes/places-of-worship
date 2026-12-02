@@ -1008,9 +1008,20 @@ export function segmentCoverage(segment: Pick<OccupancySegment, "contract_versio
 // start, after its end, or past the date a still-active segment was seen;
 // null when the year lies inside the bounds
 export type YearSide = "before" | "after" | "beyond_anchor";
+// the first and last day of a year as stored dates write them, with the year
+// in four digits, so a year before 1000 compares in order as text
+function yearText(year: number): string {
+  return String(year).padStart(4, "0");
+}
+function yearFirstDay(year: number): string {
+  return `${yearText(year)}-01-01`;
+}
+function yearLastDay(year: number): string {
+  return `${yearText(year)}-12-31`;
+}
 export function yearSide(segment: OccupancySegment, year: number): YearSide | null {
-  const yStart = `${year}-01-01`;
-  const yEnd = `${year}-12-31`;
+  const yStart = yearFirstDay(year);
+  const yEnd = yearLastDay(year);
   const b = segmentBounds(segment);
   if (b.startLower !== undefined && yEnd < b.startLower) return "before";
   if (b.endUpper !== undefined && yStart > b.endUpper) return "after";
@@ -1024,13 +1035,13 @@ export function yearSide(segment: OccupancySegment, year: number): YearSide | nu
 // classified in this order; null outside the bounds
 export const temporalRelation: TemporalRelationFn = (segment, year) => {
   if (yearSide(segment, year) !== null) return null;
-  const yStart = `${year}-01-01`;
-  const yEnd = `${year}-12-31`;
+  const yStart = yearFirstDay(year);
+  const yEnd = yearLastDay(year);
   const b = segmentBounds(segment);
   // a still-active record reaches the end of the year that holds its as-of
   // date, so "as of 2024-06" and "as of 2024" read the same
   const endLower = b.open && b.asof !== undefined ? `${b.asof.slice(0, 4)}-12-31` : b.endLower;
-  const y = String(year);
+  const y = yearText(year);
   // a known date (an "around" year is compiled to bounds, so never known)
   if (segment.start_mode === "known" && (segment.start_date ?? "").trim().slice(0, 4) === y) return "START_YEAR";
   if (segment.end_mode === "known" && (segment.end_date ?? "").trim().slice(0, 4) === y) return "END_YEAR";
@@ -1150,8 +1161,8 @@ export function bridgeableGapBetween(
   const from = year4(endUpper) + 1;
   const to = year4(startLower) - 1;
   if (from > to) return null;
-  const gapLower = `${from}-01-01`;
-  const gapUpper = `${to}-12-31`;
+  const gapLower = yearFirstDay(from);
+  const gapUpper = yearLastDay(to);
   for (const other of allSegments) {
     if (segmentClass(other) !== "OTHER") continue;
     const lower = segmentBounds(other).startLower;
@@ -1560,8 +1571,8 @@ function locationRow(segment: OccupancySegment, year: number, rule_id: LocationR
 // years between the census year and the segment's nearest dated bound
 export function gapYears(segment: OccupancySegment, year: number): number {
   const b = segmentBounds(segment);
-  const yStart = `${year}-01-01`;
-  const yEnd = `${year}-12-31`;
+  const yStart = yearFirstDay(year);
+  const yEnd = yearLastDay(year);
   if (b.startLower !== undefined && b.startLower > yEnd) return Number(b.startLower.slice(0, 4)) - year;
   const lastKnown = b.endUpper ?? b.endLower;
   if (lastKnown !== undefined && lastKnown < yStart) return year - Number(lastKnown.slice(0, 4));

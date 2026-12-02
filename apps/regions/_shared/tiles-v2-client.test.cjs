@@ -97,7 +97,7 @@ const stamps = {
     "function-chain-contract.js": "20261202c", // the v2 frequency list and link context, with the partial-date check exported for the shared date test
     "status-vocabulary.js": "20261202c", // the shared label table of definition 0.1.7, with one glyph table and existence words
     "definition-rules.js": "20261202a", // the proposed-rule switch and open-decision defaults
-    "occupancy-contract.js": "20261202e", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap
+    "occupancy-contract.js": "20261202j", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap; a year before 1000 padded to four digits
     "occupancy-review.js": "20261202c", // definition 0.1.7 statuses, link lanes, bridging and the v4 rule wording
     "task-presentation.js": "20261015c", // decided-status and reopen-flag helpers
     "convex-task-client.js": "20261202b", // reads a v2 set's community links

@@ -313,7 +313,7 @@ export function validateDossierRecord(d: Record<string, any>): Map<string, strin
       if (precision && claim[key].length !== precision) throw new Error("date precision mismatch");
     }
     if (claim.date_end && (!claim.date_start || dateBounds(claim.date_start)[0] > dateBounds(claim.date_end)[1])) throw new Error("invalid date interval");
-    for (const key of ["source_date", "retrieved_at"]) if (claim.source[key]) dateBounds(claim.source[key].split("T")[0]);
+    for (const key of ["source_date", "retrieved_at"]) if (claim.source[key]) dateBounds(key === "source_date" ? sourceDateDay(claim.source[key]) : claim.source[key].split("T")[0]);
     assertAgentClaimDates(claim, floorYear);
   }
   // a bundle's quarantine block records only the kind and claim of each withheld detail;
@@ -332,8 +332,20 @@ export function validateDossierRecord(d: Record<string, any>): Map<string, strin
 // the source's own date keeps 1000 to 2100, or falls before 1000 when confirmed; every
 // confirmation matches a date of the claim, once. intake.py and pow validate-agent apply the
 // same rules. diagnostics name an entry by position, never by its value
+// the day a source's own date names: the date as written, or the day of a
+// well-formed ISO 8601 timestamp. any other text after the day is refused
+// whole, before a calendar check or a confirmation reads it. intake.py and
+// pow validate-agent read it the same way
+const SOURCE_TIMESTAMP = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,9})?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?$/;
+export function sourceDateDay(value: string): string {
+  if (!value.includes("T")) return value;
+  const match = SOURCE_TIMESTAMP.exec(value);
+  if (match === null) throw new Error("claim source_date must be a date, or a date and time written as an ISO 8601 timestamp");
+  return match[1];
+}
+
 function assertAgentClaimDates(claim: Record<string, any>, floorYear: number): void {
-  const sourceDay = typeof claim.source?.source_date === "string" && claim.source.source_date ? claim.source.source_date.split("T")[0] : undefined;
+  const sourceDay = typeof claim.source?.source_date === "string" && claim.source.source_date ? sourceDateDay(claim.source.source_date) : undefined;
   const own = [claim.date_start ?? undefined, claim.date_end ?? undefined, sourceDay];
   const confirmed = claim.confirmed_dates as ConfirmedDate[] | undefined;
   if (confirmed !== undefined) {
