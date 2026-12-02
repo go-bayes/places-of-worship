@@ -1213,9 +1213,30 @@ function onPinKeydown(event) {
   if (event.key !== "Enter" && event.key !== " ") return;
   event.preventDefault();
   event.stopPropagation();
-  if (pinCard) closePinCard();
-  else openPinCard();
+  if (event.repeat) return;
+  if (pinCard) {
+    closePinCard();
+  } else {
+    // the key that opened the card is still down; until it lifts, its
+    // repeats and its release must not act on the card's first control
+    pinKeyHeld = event.key;
+    openPinCard();
+  }
 }
+let pinKeyHeld = "";
+document.addEventListener("keydown", (event) => {
+  if (pinKeyHeld && event.key === pinKeyHeld) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
+document.addEventListener("keyup", (event) => {
+  if (pinKeyHeld && event.key === pinKeyHeld) {
+    pinKeyHeld = "";
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
 
 function setPin(lngLat) {
   const coords = [lngLat.lng, lngLat.lat];

@@ -701,6 +701,11 @@ function strictCoordinate(raw) {
     return Number(trimmed);
 }
 
+// the quick-entry fields a contributor fills in, as opposed to those the
+// form fills with a default
+const RAPID_DRAFT_WORK_FIELDS = ["currentStatus", "sourceTitle", "sourceReference", "sourceId", "sourceLocator", "saveSourceToRegister",
+    "denominationRaw", "directObservation", "uncertaintyNote", "flagForDiscussion", "discussionNote", "hasEvidenceFiles"];
+
 // what the map-pin notice says keeps a nominate link waiting, by reason
 const MAP_PIN_WAIT_REASONS = {
     entry: "Another entry is open; finish it or cancel it first.",
@@ -7713,7 +7718,14 @@ class NzVerificationMap {
         if (!record) return false;
         const pin = record.pin;
         if (Number.isFinite(pin?.latitude) && Number.isFinite(pin?.longitude)) return true;
-        return Boolean(record.values && Object.keys(record.values).length);
+        // only what the contributor enters counts; the form's own defaults
+        // (the basis, the privacy flag, today's date) and a record written
+        // after the form was discarded hold nothing
+        const values = record.values || {};
+        return RAPID_DRAFT_WORK_FIELDS.some(name => {
+            const value = values[name];
+            return typeof value === "string" ? value.trim() !== "" : value === true;
+        });
     }
 
     // quick-entry period cards that differ from the blank card entering
@@ -8123,7 +8135,11 @@ class NzVerificationMap {
             if (["button", "submit", "reset", "hidden", "file"].includes(type)) return false;
             if (type === "checkbox" || type === "radio") return Boolean(field.checked) !== Boolean(field.defaultChecked);
             if (field.tagName === "SELECT" || type.startsWith("select")) {
-                return Array.from(field.options || []).some(option => Boolean(option.selected) !== Boolean(option.defaultSelected));
+                // with no option marked selected the browser shows the first
+                const options = Array.from(field.options || []);
+                const drawn = options.findIndex(option => option.defaultSelected);
+                const current = options.findIndex(option => option.selected);
+                return current !== (drawn >= 0 ? drawn : 0);
             }
             return String(field.value || "") !== String(field.defaultValue || "");
         });
@@ -8154,7 +8170,7 @@ class NzVerificationMap {
         // running shows its outcome on this pane first
         if (this.detailLoadsInFlight > 0 || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0 || this.attachmentUploadInFlight) {
             const statusEl = document.getElementById("confirmPaneStatus") || document.getElementById("taskBackStatus");
-            if (statusEl) statusEl.textContent = "Wait for the current step to finish, then press Done.";
+            if (statusEl) statusEl.textContent = "Wait for the current step to finish, then try again.";
             return false;
         }
         if (this.attachmentFilesChosen()

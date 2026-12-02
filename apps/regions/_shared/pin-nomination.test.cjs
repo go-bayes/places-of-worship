@@ -261,7 +261,7 @@ function loadCard(opts, cleared) {
   });
   const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "onPinKeydown"];
   vm.runInContext(
-    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinCardContent = null, pinLocation = null, activePlacePopup = null;\n` +
+    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinCardContent = null, pinLocation = null, activePlacePopup = null, pinKeyHeld = "";\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
       `${names.map((name) => `this.${name} = ${name};`).join("")}\n` +
       `this.isCardOpen = () => pinCard !== null;`,
@@ -277,7 +277,7 @@ function loadCard(opts, cleared) {
   assert.equal(pinEl.attributes.tabindex, "0");
   assert.equal(pinEl.attributes.role, "button");
   assert.ok(pinEl.attributes["aria-label"], "the pin has no accessible name");
-  const press = (key) => pinEl.listeners.keydown({ key, preventDefault() {}, stopPropagation() {} });
+  const press = (key, repeat = false) => pinEl.listeners.keydown({ key, repeat, preventDefault() {}, stopPropagation() {} });
   press("a");
   assert.equal(ctx.isCardOpen(), false, "another key opened the card");
   assert.equal(pinEl.attributes["aria-expanded"], "false", "the closed pin does not say so");
@@ -288,6 +288,8 @@ function loadCard(opts, cleared) {
   assert.equal(popups[0].options.anchor, undefined, "the card has a fixed anchor");
   assert.deepEqual([...popups[0].options.offset.bottom], [0, -42], "the card above the pin does not clear the marker");
   assert.deepEqual([...popups[0].options.offset.top], [0, 0]);
+  press("Enter", true);
+  assert.equal(ctx.isCardOpen(), true, "a held Enter closed the card again");
   press(" ");
   assert.equal(ctx.isCardOpen(), false, "Space did not close the card");
   assert.equal(pinEl.attributes["aria-expanded"], "false");

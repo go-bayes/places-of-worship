@@ -407,7 +407,7 @@ for (const [label, setup, reason, options = {}] of [
   ["a save or load in progress", ({ app }) => { app.transportBusy = "saving"; }, "submission"],
   ["the quick-photo camera open", ({ app }) => { app.quickPhotoPicking = true; }, "photo"],
   ["a saved entry with a pin", () => {}, "saved", { storage: savedStorage() }],
-  ["typed values kept without a pin", () => {}, "saved", { storage: { [draftKey]: JSON.stringify({ values: { pinNameInput: "Place A" } }) } }],
+  ["typed values kept without a pin", () => {}, "saved", { storage: { [draftKey]: JSON.stringify({ values: { directObservation: "Service on Sunday" } }) } }],
   ["period cards kept alone", () => {}, "saved", { storage: { [periodsKey]: JSON.stringify({ segments: [{ id: "segment_1", startDate: "1901" }] }) } }],
 ]) {
   const loaded = branchPortal(options);
@@ -1573,6 +1573,26 @@ for (const order of [[0, 1], [1, 0]]) {
   app.selectedTask = { properties: { task_id: "task_new" } };
   win.confirm = () => { throw new Error("asked about another place's files"); };
   assert.strictEqual(app.leaveTaskView(), true);
+}
+
+// a record written after the form was discarded, or holding only the form's
+// defaults, is not kept work
+{
+  const loaded = branchPortal({ storage: { [draftKey]: JSON.stringify({ values: {
+    currentStatus: "", observationBasis: "osm_record", observedOn: "2026-12-02", sourceTitle: "", sourceReference: "", sourceId: "",
+    sourceLocator: "", saveSourceToRegister: false, denominationRaw: "", denominationLabelBasis: "unknown", directObservation: "",
+    uncertaintyNote: "", privacyFlag: "needs_review", flagForDiscussion: false, discussionNote: "", hasEvidenceFiles: false,
+  } }) } });
+  assert.strictEqual(loaded.app.keptRapidDraft(), false, "a record of defaults counted as kept work");
+}
+// an untouched select with no option marked selected does not count as changed
+{
+  const loaded = branchPortal();
+  const { app, document } = loaded;
+  document.querySelectorAll = selector => (selector.includes("#detailPanel select")
+    ? [{ tagName: "SELECT", type: "select-one", options: [{ selected: true, defaultSelected: false }, { selected: false, defaultSelected: false }] }]
+    : []);
+  assert.strictEqual(app.detailPaneTextTyped(), false, "the browser's implicit choice counted as a change");
 }
 
 console.log("map-pin-nomination-dom tests passed");
