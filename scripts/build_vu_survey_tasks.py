@@ -184,7 +184,7 @@ def build() -> dict:
             "task_brief": brief_for(row),
             "source_context": {
                 "case_type": "survey_derived_lead",
-                "selection_reason": "Seeded from the tabulated Eriksen & Andrew (2010) Port Vila church survey for Guy Lavender Forsyth's field verification, August-September 2026.",
+                "selection_reason": "Seeded from the tabulated Eriksen & Andrew (2010) Port Vila church survey for field verification by a project collaborator, August-September 2026.",
                 "survey": {
                     "citation": SURVEY_CITATION,
                     "locator": row["source_locator"],

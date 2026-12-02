@@ -10,6 +10,9 @@ suppressPackageStartupMessages({
   library(purrr)
 })
 
+# drop_contact_tags()
+source(file.path("scripts", "contact_tags.R"))
+
 category_order <- c(
   "placeholder_name" = 1,
   "generic_worship_label" = 1,
@@ -119,7 +122,7 @@ queue_row_from_record <- function(record, country_code) {
     return(NULL)
   }
 
-  tags <- record$tags_raw %||% list()
+  tags <- drop_contact_tags(record$tags_raw %||% list())
   ordered_tag_names <- sort(names(tags))
   ordered_tags <- tags[ordered_tag_names]
 
