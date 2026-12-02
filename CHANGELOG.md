@@ -7,6 +7,10 @@
 - Proposed copy edits to `docs/operational-definition.md` and its dated 0.1.7 snapshot, drawn from a prose-linter pass: 29 edits restore omitted relative pronouns, name the referents of "the two" and bring subjects closer to their verbs. No rule changes. Copy-edited ruling sentences keep their register ids; the definition stamp, the generated register copies, `apps/guides/definition.html` and the export fixtures are regenerated.
 - Files: `docs/operational-definition.md`, `docs/development/place-of-worship-definition-2026-11-16-v0.1.7.md`, `docs/ruling-register.json`, `convex/lib/rulingRegister.generated.ts`, `apps/regions/nz/js/ruling-register.generated.js`, `apps/guides/definition.html`, and the export fixtures under `schemas/fixtures/pow-export-bundle.v2/` and `crates/pow-cli/tests/fixtures/pow-export-bundle.v2-legacy-authority/`, which carry the definition's checksum.
 
+### 2026-12-02 (confidence standard wording)
+
+- The confidence standard and its dated snapshots (0.3.0, 0.3.1, 0.4.0) state the project lead's rulings of 26 September and 1 October 2026 in plain words instead of quoting them. The rules are unchanged.
+
 ### 2026-12-02 (rulings on definition 0.1.7)
 
 - On 2 December 2026 JB, the project lead, adopted the passages of the 0.1.7 revision tagged "(proposed, 2026-12-02)" and answered the three questions the revision left open.
