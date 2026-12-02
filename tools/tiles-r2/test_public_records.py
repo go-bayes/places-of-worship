@@ -184,6 +184,19 @@ class BuildWritesPlaceholdersTest(unittest.TestCase):
         self.assertEqual(tiles._public_metadata(out), out)
         self.assertNotIn("generator", tiles._public_metadata({"generator": "tool /private/path"}))
 
+    def test_metadata_drops_names_that_are_not_identifiers(self):
+        path = "/srv/build/private-scratch/in.ndjson"
+        meta = {"json": json.dumps({
+            "vector_layers": [{"id": path, "fields": {path: "String", "name": "String", "b": "x /srv/y"}}],
+            "tilestats": {"layerCount": 1, "layers": [{"layer": path, "count": 1, "geometry": path,
+                          "attributes": [{"attribute": path, "count": 1, "type": "string"},
+                                         {"attribute": "name", "count": 1, "type": path}]}]}})}
+        out = tiles._public_metadata(meta)
+        self.assertNotIn("/srv", out["json"])
+        doc = json.loads(out["json"])
+        self.assertEqual(doc["vector_layers"], [{"fields": {"name": "String"}}])
+        self.assertEqual(doc["tilestats"]["layers"][0]["attributes"], [{"attribute": "name", "count": 1}])
+
     def test_build_scripts_do_not_read_host_or_home(self):
         for name in ("build_tiles_v2.py", "build_places_v2.py", "build_tiles_grid.py"):
             text = (REPO / "tools/tiles-r2" / name).read_text(encoding="utf-8")

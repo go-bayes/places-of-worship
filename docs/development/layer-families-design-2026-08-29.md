@@ -256,7 +256,7 @@ Pilot 1 — Woodberry collection (proves Family 2):
 
 Pilot 2 — VU language domain (proves Family 1 beyond religion):
 8. `area-summary.v3` schema (or sibling) — JB rules first.
-9. Private records: `build_vu_language_area_summary.R` → 
+9. Private records: `build_vu_language_area_summary.R` →
    `area_summary_<level>_language.json` + manifest crediting Guy.
 10. Runtime `metricsFromProduct` + per-domain popup; gate: NZ/BR/VU
     byte-identical for religion.

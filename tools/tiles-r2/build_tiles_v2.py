@@ -1235,6 +1235,35 @@ _PUBLIC_VECTOR_LAYER_FIELDS = ("id", "minzoom", "maxzoom", "fields")
 _PUBLIC_TILESTATS_LAYER_FIELDS = ("layer", "count", "geometry", "attributeCount")
 _PUBLIC_ATTRIBUTE_FIELDS = ("attribute", "count", "type", "min", "max")
 _GENERATOR = re.compile(r"^[A-Za-z][\w.-]* v?\d[\w.-]*$")
+# layer, field and attribute names that may reach the public record: a short identifier, never a path
+_PUBLIC_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_:.-]{0,63}$")
+_PUBLIC_FIELD_TYPES = {"String", "Number", "Boolean", "Mixed"}
+_PUBLIC_ATTRIBUTE_TYPES = {"string", "number", "boolean", "mixed"}
+_PUBLIC_GEOMETRIES = {"Point", "LineString", "Polygon"}
+
+
+def _public_name(v):
+    return isinstance(v, str) and bool(_PUBLIC_NAME.match(v))
+
+
+def _public_vector_layer(layer):
+    kept = _pick(layer, _PUBLIC_VECTOR_LAYER_FIELDS)
+    if "id" in kept and not _public_name(kept["id"]):
+        del kept["id"]
+    if "fields" in kept:
+        fields = kept["fields"] if isinstance(kept["fields"], dict) else {}
+        kept["fields"] = {k: v for k, v in fields.items() if _public_name(k) and v in _PUBLIC_FIELD_TYPES}
+    return kept
+
+
+def _public_attribute(attr):
+    kept = {k: v for k, v in _pick(attr, _PUBLIC_ATTRIBUTE_FIELDS).items()
+            if k not in ("min", "max") or (isinstance(v, (int, float)) and not isinstance(v, bool))}
+    if not _public_name(kept.get("attribute")):
+        return None
+    if "type" in kept and kept["type"] not in _PUBLIC_ATTRIBUTE_TYPES:
+        del kept["type"]
+    return kept
 
 
 def _pick(d, keys):
@@ -1267,17 +1296,18 @@ def _public_metadata(meta):
     if isinstance(doc, dict):
         public = {}
         if isinstance(doc.get("vector_layers"), list):
-            public["vector_layers"] = [_pick(layer, _PUBLIC_VECTOR_LAYER_FIELDS) for layer in doc["vector_layers"]]
+            public["vector_layers"] = [_public_vector_layer(layer) for layer in doc["vector_layers"]]
         ts = doc.get("tilestats")
         if isinstance(ts, dict):
             layers = []
             for layer in ts.get("layers") or []:
                 kept = _pick(layer, _PUBLIC_TILESTATS_LAYER_FIELDS)
+                if "layer" in kept and not _public_name(kept["layer"]):
+                    del kept["layer"]
+                if "geometry" in kept and kept["geometry"] not in _PUBLIC_GEOMETRIES:
+                    del kept["geometry"]
                 if isinstance(layer, dict) and isinstance(layer.get("attributes"), list):
-                    kept["attributes"] = [
-                        {k: v for k, v in _pick(attr, _PUBLIC_ATTRIBUTE_FIELDS).items()
-                         if k not in ("min", "max") or (isinstance(v, (int, float)) and not isinstance(v, bool))}
-                        for attr in layer["attributes"]]
+                    kept["attributes"] = [a for a in map(_public_attribute, layer["attributes"]) if a is not None]
                 layers.append(kept)
             public["tilestats"] = {**_pick(ts, ("layerCount",)), "layers": layers}
         out["json"] = json.dumps(public, ensure_ascii=False, separators=(",", ":"))
