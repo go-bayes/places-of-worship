@@ -236,6 +236,18 @@ test("a pending result the current derivation no longer repeats is refused on co
   assert.deepEqual([row2018().review_state, row2018().derived_status, row2018().derivation_version], ["reviewer_confirmed", "absent", "occupancy_derivation_v5"]);
 });
 
+test("a re-derivation clears a pending result on a held year whose stored result the current derivation repeats", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  // 2013: v5 repeats the stored v4 result; a pending result left from earlier code is stale
+  const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed" }).map((r) => (r.target_year === 2013
+    ? { ...r, pending_rederivation: { derivation_version: "occupancy_derivation_v5", derived_status: "unknown", rule_id: "after_last_record", computed_at: 2 } }
+    : r));
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
+  assert.deepEqual([row2013().review_state, row2013().derivation_version, row2013().pending_rederivation], ["reviewer_confirmed", "occupancy_derivation_v4", undefined]);
+});
+
 test("bulk confirmation leaves a year waiting on a newer result to a per-year decision", () => {
   const year = { rule_id: "other_purposes_only", derived_status: "absent", conflicts_observation: false };
   assert.equal(bulkConfirmSkipReason(year, []), null);

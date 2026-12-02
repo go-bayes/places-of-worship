@@ -695,6 +695,10 @@ export async function rederive(
       if (wouldChange(existing, presence)) {
         await ctx.db.patch(existing._id, { pending_rederivation: pendingFrom(presence, now), updated_at: now });
         pending.push(year);
+      } else if (existing.pending_rederivation !== undefined) {
+        // a result recorded earlier that the current derivation no longer
+        // gives is cleared, as markPendingRederivation clears it
+        await ctx.db.patch(existing._id, { pending_rederivation: undefined, updated_at: now });
       }
       continue;
     }
