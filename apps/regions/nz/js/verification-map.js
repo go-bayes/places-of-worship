@@ -710,7 +710,7 @@ const MAP_PIN_WAIT_REASONS = {
     attachments: "Files for your last entry are still to be added or are uploading; add them or leave that entry first.",
     location: "The portal is still finding your position; wait for it to finish.",
     unsaved: "You have unsaved changes; save or cancel them first.",
-    saved: "An entry is saved on this device; it reopens from Add / Revise.",
+    saved: "Work you started is saved on this device; finish it from the place where you started it.",
     task: "A task, form or finished entry is open in the work pane; close it first.",
     unavailable: "The nomination could not open here yet.",
 };
@@ -7123,7 +7123,7 @@ class NzVerificationMap {
         if (!panel) return;
         if (ASSIGNMENT_MODE) {
             panel.innerHTML = `
-                <h2>${this.portalMode === "add" ? "Add / Revise" : "Assigned web workpack"}</h2>
+                <h2 data-detail-rest>${this.portalMode === "add" ? "Add / Revise" : "Assigned web workpack"}</h2>
                 <div class="${this.backend?.configured ? "pilot-note" : "demo-warning"}" role="${this.backend?.configured ? "note" : "alert"}">
                     ${this.backend?.configured
                         ? this.portalMode === "add"
@@ -7609,22 +7609,61 @@ class NzVerificationMap {
         if (this.reviseContext) return "revision";
         if (this.pinMode) return "entry";
         if (this.quickPhoto || this.quickPhotoPicking || this.quickPhotoSendsInFlight > 0) return "photo";
-        if (this.entrySubmitsInFlight > 0 || this.transportBusy) return "submission";
+        if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0 || this.detailLoadsInFlight > 0) return "submission";
         if (this.attachmentUploadInFlight || this.pendingEvidenceAttachTaskId || this.attachmentFilesChosen()) return "attachments";
         if (this.locationRequestsInFlight > 0) return "location";
         if (this.formDirty) return "unsaved";
-        // an open task, issue form, known-history or period form, or the
-        // confirmation of a finished entry holds the work pane
-        if (this.selectedTask || this.issueFormOpenTaskId || document.body?.classList?.contains?.("entry-open")) return "task";
-        if (RAPID_NOMINATION_ENTRY) {
-            // the blank card entering placement writes is not kept work
-            const held = this.guidedPeriodsByTaskId?.get(RAPID_PIN_PERIODS_KEY) || this.readGuidedPeriodsStorage(RAPID_PIN_PERIODS_KEY);
-            const keptPeriods = Boolean(held?.segments?.length)
-                && (window.PowOccupancy?.cardsTouched ? window.PowOccupancy.cardsTouched(held.segments) : true)
-                || Boolean(held?.chain && window.PowFunctionChain?.chainTouched?.(held.chain));
-            if (this.readRapidDraft("rapid-pin") || keptPeriods) return "saved";
-        }
+        // the work pane must show its resting card: an open task, an issue,
+        // known-history or period form, or the confirmation of a finished
+        // entry all replace it
+        if (this.selectedTask || document.body?.classList?.contains?.("entry-open") || !this.detailPanelAtRest()) return "task";
+        if (RAPID_NOMINATION_ENTRY && (this.keptRapidDraft() || this.keptRapidPeriods())) return "saved";
         return null;
+    }
+
+    // true while the work pane shows the resting card renderInitialDetail
+    // paints (marked data-detail-rest); a page without the pane counts as
+    // at rest
+    detailPanelAtRest() {
+        const panel = document.getElementById("detailPanel");
+        if (!panel) return true;
+        return String(panel.innerHTML || "").includes("data-detail-rest");
+    }
+
+    // a quick-entry record with something to resume: a pin, or typed values.
+    // a record holding only its timestamp is not kept work
+    keptRapidDraft() {
+        const record = this.readRapidDraft("rapid-pin");
+        if (!record) return false;
+        const pin = record.pin;
+        if (Number.isFinite(pin?.latitude) && Number.isFinite(pin?.longitude)) return true;
+        return Boolean(record.values && Object.keys(record.values).length);
+    }
+
+    // quick-entry period cards that differ from the blank card entering
+    // placement writes: any typed field, a second card, a gap answer, the
+    // shared source or the chain. an unreadable comparison counts as kept
+    keptRapidPeriods() {
+        const key = RAPID_PIN_PERIODS_KEY;
+        const held = this.guidedPeriodsByTaskId?.get(key) || this.readGuidedPeriodsStorage(key);
+        if (!held?.segments?.length) return false;
+        if (held.segments.length > 1 || held.gapAnswer || held.gapNote) return true;
+        if (held.chain && window.PowFunctionChain?.chainTouched?.(held.chain)) return true;
+        const filled = value => {
+            const { id, ...rest } = value || {};
+            return JSON.stringify(Object.keys(rest).sort()
+                .filter(name => rest[name] !== "" && rest[name] !== null && rest[name] !== undefined && rest[name] !== false)
+                .map(name => [name, rest[name]]));
+        };
+        try {
+            const referenceDate = held.referenceDate || this.guidedReferenceDate(key);
+            const blank = this.occupancyBlankSegment({ referenceDate, referenceDateFromParent: true });
+            if (filled(held.segments[0]) !== filled(blank)) return true;
+            if (held.provenance && filled(held.provenance) !== filled(this.occupancyBlankProvenance())) return true;
+            return false;
+        } catch (error) {
+            return true;
+        }
     }
 
     // a file chosen in the work pane but not yet added
@@ -7775,6 +7814,13 @@ class NzVerificationMap {
     nominateAtMapPin() {
         const request = this.mapPinRequest;
         if (!request) return;
+        // open work comes first: the button never sends the contributor to
+        // sign in again over it, since the sign-in repaints the work pane
+        const busy = ASSIGNMENT_MODE && this.backendUser ? this.mapPinBusyReason() : null;
+        if (busy) {
+            this.renderMapPinNotice("waiting", busy);
+            return;
+        }
         // nominating needs an account, as the held link does (r-h4); the
         // client's own state counts, since it signs out on an expired token
         if (this.endStaleSignIn()) return;
@@ -7885,7 +7931,17 @@ class NzVerificationMap {
     // card (popup or detail) rather than the post-submission pane. the ra's
     // periods already recorded for this parent load into the cards, because
     // a new submission replaces the earlier set rather than adding to it
+    // counted while it loads, so a map-pin link waits for the form it opens
     async openOccupancyFromRecord(props) {
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
+        try {
+            return await this.loadOccupancyFromRecord(props);
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
+        }
+    }
+
+    async loadOccupancyFromRecord(props) {
         const taskId = props?.task_id || "";
         if (!taskId || !window.PowOccupancy) return;
         this.map?.closePopup();

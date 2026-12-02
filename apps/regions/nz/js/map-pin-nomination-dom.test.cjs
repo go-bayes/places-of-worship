@@ -374,7 +374,10 @@ for (const [label, setup, reason, options = {}] of [
   ["a location request", ({ app }) => { app.locationRequestsInFlight = 1; }, "location"],
   ["unsaved changes in add", ({ app }) => { app.portalMode = "add"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
   ["unsaved changes in another activity", ({ app }) => { app.portalMode = "assigned"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
-  ["an issue form open", ({ app }) => { app.portalMode = "assigned"; app.issueFormOpenTaskId = "task_3"; }, "task"],
+  ["an issue form or a finished entry's confirmation in the work pane", ({ app, element }) => { app.portalMode = "assigned"; element("detailPanel", { innerHTML: "<h2>Report an issue</h2>" }); }, "task"],
+  ["a period form still loading", ({ app }) => { app.detailLoadsInFlight = 1; }, "submission"],
+  ["a task-list refresh", ({ app }) => { app.refreshesInFlight = 1; }, "submission"],
+  ["a source-only period card", () => {}, "saved", { storage: { [periodsKey]: JSON.stringify({ segments: [{ id: "segment_1", sourceTitle: "Parish history" }] }) } }],
   ["an assigned task open", ({ app }) => { app.portalMode = "assigned"; app.selectedTask = { properties: { task_id: "task_3" } }; }, "task"],
   ["a known-history or period form open", ({ document }) => { document.body.classList.contains = name => name === "entry-open"; }, "task"],
   ["a file chosen but not added", ({ app, document }) => {
@@ -412,12 +415,36 @@ for (const [label, setup, reason, options = {}] of [
   assert.deepStrictEqual(snapshot(), before, `${label}: something another activity holds changed`);
 }
 
-// a blank period card, as entering placement writes it, is not kept work
+// the resting work pane is idle
 {
-  const blank = JSON.stringify({ segments: [{ id: "segment_1" }] });
-  const loaded = branchPortal({ storage: { [periodsKey]: blank } });
+  const loaded = branchPortal();
+  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest>Add / Revise</h2>' });
   loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
-  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "a blank card held the link back");
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "the resting pane held the link back");
+}
+
+// a record holding only its timestamp is not kept work
+{
+  const loaded = branchPortal({ storage: { [draftKey]: JSON.stringify({ saved_at: 1 }) } });
+  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "an empty record held the link back");
+}
+
+// with work open and the token expired, the button keeps the link waiting
+// and does not send the contributor to sign in over the work
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  delete app.renderBackendPanel;
+  const panel = mountSignInCard(loaded);
+  app.backendUser = { _id: "user_1" };
+  app.backend.authExpiresAt = Date.now() - 1000;
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.strictEqual(app.backendUser._id, "user_1", "the button ended the sign-in over open work");
+  assert.ok(!panel.innerHTML.includes('id="googleSignInButton"'), "the sign-in card replaced the session over open work");
+  assert.strictEqual(waitingReason(loaded), "photo");
 }
 
 // choosing the quick photo ends the capture flag, so only the open card
@@ -866,18 +893,19 @@ const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsS
 // the client signed out on an expired token while the portal's cached user
 // stands: the notice's button holds the request for sign-in and does nothing
 {
-  const loaded = branchPortal({ storage: savedStorage() });
+  const loaded = branchPortal();
   const { app } = loaded;
   app.portalMode = "add";
+  app.quickPhoto = {};
   app.applyNominateLink(app.pendingDeepLink);
   assert.strictEqual(noticeKind(loaded), "waiting");
+  app.quickPhoto = null;
   app.backend = { signedIn: false, configured: true };
   const before = loaded.calls.length;
   findNodes(loaded.notice, node => node.tagName === "button")[0].click();
   assert.strictEqual(loaded.calls.length, before, "the button acted with the client signed out");
   assert.strictEqual(noticeKind(loaded), null);
   assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
-  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed, "the device record changed");
 }
 
 // an expired session reported by a task refresh clears the cached user, so the
@@ -964,11 +992,13 @@ const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsS
   assert.ok(loaded.elements.get("pendingLinkNote")?.textContent.startsWith("Sign in to nominate the place at the pin"), "the sign-in card did not name the held point");
 }
 {
-  const loaded = branchPortal({ storage: savedStorage() });
+  const loaded = branchPortal();
   const { app } = loaded;
   app.portalMode = "add";
+  app.quickPhoto = {};
   app.applyNominateLink(app.pendingDeepLink);
   assert.strictEqual(noticeKind(loaded), "waiting");
+  app.quickPhoto = null;
   delete app.renderBackendPanel;
   const panel = mountSignInCard(loaded);
   app.backendUser = { _id: "user_1" };
@@ -978,7 +1008,6 @@ const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsS
   assert.strictEqual(noticeKind(loaded), null);
   assert.ok(panel.innerHTML.includes('id="googleSignInButton"'), "the sign-in card did not return");
   assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
-  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed);
 }
 
 // start-up centres the map on a nominate link only while the link is held and
@@ -993,6 +1022,19 @@ for (const [label, setup, expected] of [
   setup(loaded);
   loaded.app.maybeOpenIssueDeepLink();
   assert.strictEqual(callNames(loaded).filter(name => name === "setView").length, expected, `${label}: unexpected centring`);
+}
+
+// the blank card that entering placement writes is not kept work: enter and
+// leave placement through the real methods, then the link is not held back
+{
+  const loaded = retiringPortal({ realPlacement: true, realReconcile: true });
+  const { app } = loaded;
+  app.portalMode = "add";
+  app.enterPinMode();
+  app.exitPinMode();
+  assert.strictEqual(app.keptRapidPeriods(), false, "the blank card counted as kept work");
+  assert.strictEqual(app.keptRapidDraft(), false, "leaving an empty placement left kept work");
+  assert.strictEqual(app.mapPinBusyReason(), null);
 }
 
 console.log("map-pin-nomination-dom tests passed");

@@ -1127,7 +1127,11 @@ function pinCardElement(lngLat, doc = document) {
   const remove = doc.createElement("button");
   remove.setAttribute("type", "button");
   remove.textContent = "Remove pin";
-  remove.addEventListener("click", () => clearPin());
+  // the button and the pin leave together, so focus moves to the map
+  remove.addEventListener("click", () => {
+    clearPin();
+    if (typeof map !== "undefined" && map && map.getCanvas) map.getCanvas().focus();
+  });
   actions.append(remove);
   card.append(actions);
   return card;
