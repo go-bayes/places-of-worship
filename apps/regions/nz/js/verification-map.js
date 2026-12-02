@@ -7266,7 +7266,7 @@ class NzVerificationMap {
             handler();
         };
         document.getElementById("openNextTaskButton")?.addEventListener("click", guarded(() => this.openNextAvailableTask()));
-        document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => this.enterPinMode()));
+        document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => this.nominateAnother()));
         // back to the resting pane, so a waiting map-pin nomination can open
         document.getElementById("confirmDoneButton")?.addEventListener("click", () => this.finishConfirmation());
         document.getElementById("addKnownHistoryButton")?.addEventListener("click", guarded(() => this.renderHistoricalClaimEntry(knownHistory)));
@@ -7278,6 +7278,8 @@ class NzVerificationMap {
             const note = window.prompt("Why should a second reviewer look at this entry? (at least 8 characters)") || "";
             if (!note.trim()) return;
             const statusEl = document.getElementById("confirmPaneStatus");
+            const done = document.getElementById("confirmDoneButton");
+            if (done) done.disabled = true;
             this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
             try {
                 const result = await this.backend.requestAdditionalOpinion({ taskId: props.task_id, note: note.trim() });
@@ -7286,6 +7288,7 @@ class NzVerificationMap {
                 if (statusEl) statusEl.textContent = error.message || "Could not request a second opinion.";
             } finally {
                 this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
+                if (done) done.disabled = false;
             }
         });
         // photos and documents attach to the task record just created, so a
@@ -7298,10 +7301,15 @@ class NzVerificationMap {
             const files = pendingFiles?.files || [];
             // the files chosen in the form upload now, against the task the
             // save just created, once the block has confirmed storage is on
+            // files waiting for the storage check count as attachment work
+            // from now until their upload starts
+            if (files.length) this.attachmentUploadsQueued = (this.attachmentUploadsQueued || 0) + 1;
             this.initAttachmentsBlock(props, block, { prominent: nomination || files.length > 0 }).then(() => {
                 if (files.length && block && !block.hidden) {
                     this.uploadFiles(props.task_id, block, files, pendingFiles.caption || "");
                 }
+            }).finally(() => {
+                if (files.length) this.attachmentUploadsQueued = Math.max((this.attachmentUploadsQueued || 1) - 1, 0);
             });
         }
         if (canWithdraw) {
@@ -7641,7 +7649,8 @@ class NzVerificationMap {
         if (this.pinMode) return "entry";
         if (this.quickPhoto || this.quickPhotoPicking || this.quickPhotoSendsInFlight > 0) return "photo";
         if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0 || this.detailLoadsInFlight > 0) return "submission";
-        if (this.attachmentUploadInFlight || this.pendingEvidenceAttachTaskId || this.attachmentFilesChosen()) return "attachments";
+        if (this.attachmentUploadInFlight || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0
+            || this.pendingEvidenceAttachTaskId || this.attachmentFilesChosen()) return "attachments";
         if (this.locationRequestsInFlight > 0) return "location";
         if (this.formDirty || this.reviewerReplyTyped()) return "unsaved";
         // the work pane must show its resting card: an open task, an issue,
@@ -8038,13 +8047,33 @@ class NzVerificationMap {
         return Boolean(window.PowOccupancy) && this.taskCanAddHistory(taskId);
     }
 
+    // the "nominate another" buttons after a submission: a map-pin link that
+    // is waiting opens at its own point once the finished work has left the
+    // pane; otherwise, or if anything is still in the way, a blank placement
+    // opens as before
+    nominateAnother() {
+        const request = this.mapPinRequest;
+        if (request && !request.startedEntry) {
+            this.selectedTask = null;
+            this.issueFormOpenTaskId = null;
+            this.renderInitialDetail();
+            this.openMapPinWhenIdle();
+            if (this.pinMode) return;
+        }
+        this.enterPinMode();
+    }
+
     // Done on a submission's confirmation: back to the resting pane. files or
     // a caption chosen and not yet added are asked about first, before the
     // promised-files question, which forgets its reminder once answered
     finishConfirmation() {
-        // a withdrawal, undo or request still running shows its outcome on
-        // this pane first
-        if (this.detailLoadsInFlight > 0) return false;
+        // a withdrawal, undo or request, a queued upload or a removal still
+        // running shows its outcome on this pane first
+        if (this.detailLoadsInFlight > 0 || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0) {
+            const statusEl = document.getElementById("confirmPaneStatus");
+            if (statusEl) statusEl.textContent = "Wait for the current step to finish, then press Done.";
+            return false;
+        }
         if (this.attachmentFilesChosen()
             && !window.confirm("Leave without adding the chosen files? They have not been uploaded.")) return false;
         if (!this.confirmLeavePendingAttachments()) return false;
@@ -10089,7 +10118,7 @@ class NzVerificationMap {
             if (this.formDirty && !window.confirm("Discard this unfinished historical claim?")) return;
             this.clearFormDirty();
             if (context.nomination) {
-                this.enterPinMode();
+                this.nominateAnother();
             } else {
                 this.openNextAvailableTask();
             }
@@ -10633,7 +10662,9 @@ class NzVerificationMap {
         let state = this.guidedPeriodsByTaskId.get(taskId);
         if (!state) {
             const stored = this.readGuidedPeriodsStorage(taskId);
-            const referenceDate = this.guidedReferenceDate(taskId);
+            // before the form mounts the observation date is not readable;
+            // the inherited date stored with the cards stands in
+            const referenceDate = this.guidedReferenceDate(taskId) || stored?.referenceDate || "";
             const blankChain = () => (window.PowFunctionChain ? window.PowFunctionChain.blankChain() : null);
             state = stored
                 ? { submissionId: stored.submissionId || "", segments: stored.segments, gapAnswer: stored.gapAnswer || "", sameSource: stored.sameSource !== false, provenance: stored.provenance || this.occupancyBlankProvenance(), gapNote: stored.gapNote || "", referenceDate, loadedFrom: "", chain: stored.chain || blankChain(), ...(stored.placeKey ? { placeKey: stored.placeKey } : {}) }
@@ -11826,7 +11857,7 @@ class NzVerificationMap {
             this.latestDraftsByTaskId.delete(context.taskId);
             this.selectTaskById(context.taskId, { focusDetail: true });
         } else if (context.nomination) {
-            this.enterPinMode();
+            this.nominateAnother();
         } else {
             this.openNextAvailableTask();
         }
@@ -13093,12 +13124,15 @@ class NzVerificationMap {
                 }
             });
             rowEl.querySelector(".attachment-remove")?.addEventListener("click", async () => {
+                this.attachmentRemovalsInFlight = (this.attachmentRemovalsInFlight || 0) + 1;
                 try {
                     await this.backend.removeAttachment({ attachmentId });
                     this.refreshAttachmentList(taskId, block);
                 } catch (error) {
                     const status = block.querySelector(".attachment-status");
                     if (status) status.textContent = error.message || "Could not remove the file.";
+                } finally {
+                    this.attachmentRemovalsInFlight = Math.max((this.attachmentRemovalsInFlight || 1) - 1, 0);
                 }
             });
         });

@@ -1211,4 +1211,51 @@ for (const [label, setup, expected] of [
   assert.strictEqual(app.mapPinBusyReason(), null);
 }
 
+// a stored blank card keeps its inherited date through opening and leaving
+// the link's entry, so it still reads as blank afterwards
+{
+  const loaded = retiringPortal({ realPlacement: true, realReconcile: true });
+  const { app } = loaded;
+  const card = { ...app.occupancyBlankSegment({ referenceDate: "2026-11-30", referenceDateFromParent: true }), id: "segment_1" };
+  loaded.storage.setItem(periodsKey, JSON.stringify({ segments: [card], sameSource: false, referenceDate: "2026-11-30" }));
+  assert.strictEqual(app.keptRapidPeriods(), false);
+  app.portalMode = "add";
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(app.pinMode, true, "the link did not open over a blank stored card");
+  app.exitPinMode();
+  assert.strictEqual(app.keptRapidPeriods(), false, "opening and leaving turned the blank card into kept work");
+}
+
+// "nominate another" after finished work opens a waiting link at its point
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(waitingReason(loaded), "photo");
+  app.quickPhoto = null;
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  app.nominateAnother();
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "nominate another did not open the waiting link");
+  assert.strictEqual(app.mapPinRequest.startedEntry, true);
+}
+// ... and with no link waiting it opens a blank placement as before
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.mapPinRequest = null;
+  app.nominateAnother();
+  assert.deepStrictEqual(callNames(loaded), ["enterPinMode"]);
+}
+
+// queued uploads and removals keep the link waiting and Done on its pane
+for (const [label, setup] of [["a queued upload", app => { app.attachmentUploadsQueued = 1; }], ["a removal", app => { app.attachmentRemovalsInFlight = 1; }]]) {
+  const loaded = branchPortal();
+  const { app } = loaded;
+  setup(app);
+  assert.strictEqual(app.mapPinBusyReason(), "attachments", `${label}: not busy`);
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  assert.strictEqual(app.finishConfirmation(), false, `${label}: Done left`);
+}
+
 console.log("map-pin-nomination-dom tests passed");
