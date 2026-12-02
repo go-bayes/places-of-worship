@@ -712,7 +712,6 @@ const MAP_PIN_WAIT_REASONS = {
     unsaved: "You have unsaved changes; save or cancel them first.",
     saved: "Work you started is saved on this device; finish it from the place where you started it.",
     task: "A task, form or finished entry is open in the work pane; close it first.",
-    retry: "Periods from your last submission were not saved and are kept only in this tab; record them with Add where and when first.",
     unavailable: "The nomination could not open here yet.",
 };
 
@@ -7219,8 +7218,6 @@ class NzVerificationMap {
     } = {}) {
         const panel = document.getElementById("detailPanel");
         if (!panel) return;
-        // periods that failed to save wait in memory for Add where and when
-        this.periodsRetryPending = Boolean(periodsError);
         this.setEntryOpen(false);
         // stage two can still cancel the candidate (jb 2026-09-04): the
         // audited withdraw, offered only for the submission just made
@@ -7276,7 +7273,9 @@ class NzVerificationMap {
             handler();
         };
         document.getElementById("openNextTaskButton")?.addEventListener("click", guarded(() => this.openNextAvailableTask()));
-        document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => this.nominateAnother()));
+        // periods that failed to save stay on this pane for their retry, so
+        // the blank placement opens beside it as before
+        document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => (periodsError ? this.enterPinMode() : this.nominateAnother())));
         // back to the resting pane, so a waiting map-pin nomination can open
         document.getElementById("confirmDoneButton")?.addEventListener("click", () => this.finishConfirmation());
         document.getElementById("addKnownHistoryButton")?.addEventListener("click", guarded(() => this.renderHistoricalClaimEntry(knownHistory)));
@@ -7362,11 +7361,6 @@ class NzVerificationMap {
             const taskId = props.task_id;
             this.withdrawnNominationTaskIds.add(taskId);
             this.pendingEvidenceAttachTaskId = null;
-            // the withdrawn candidate's unsaved periods go with it
-            if (this.occupancyDraft?.taskId === taskId) {
-                this.occupancyDraft = null;
-                this.periodsRetryPending = false;
-            }
             this.manualTasksById.delete(taskId);
             this.backendTasksById.delete(taskId);
             this.latestDraftsByTaskId.delete(taskId);
@@ -7671,8 +7665,6 @@ class NzVerificationMap {
         // the work pane must show its resting card: an open task, an issue,
         // known-history or period form, or the confirmation of a finished
         // entry all replace it
-        // periods that failed to save and wait for their retry are kept work
-        if (this.periodsRetryPending && this.occupancyDraft) return "retry";
         if (!ignorePane && (this.selectedTask || document.body?.classList?.contains?.("entry-open") || !this.detailPanelAtRest())) return "task";
         if (RAPID_NOMINATION_ENTRY && (this.keptRapidDraft() || this.keptRapidPeriods())) return "saved";
         return null;
@@ -10155,7 +10147,7 @@ class NzVerificationMap {
             if (this.formDirty && !window.confirm("Discard this unfinished historical claim?")) return;
             this.clearFormDirty();
             if (context.nomination) {
-                this.nominateAnother();
+                this.enterPinMode();
             } else {
                 this.openNextAvailableTask();
             }
@@ -11890,9 +11882,6 @@ class NzVerificationMap {
 
     finishOccupancyEntry(context) {
         if (this.formDirty && !window.confirm("Discard these unfinished periods?")) return;
-        // cards from a failed save stay mounted behind the blank placement,
-        // as before; the waiting link does not replace them
-        const retrying = Boolean(this.periodsRetryPending && this.occupancyDraft);
         this.clearFormDirty();
         this.occupancyDraft = null;
         if (context.fromRecord) {
@@ -11900,8 +11889,7 @@ class NzVerificationMap {
             this.latestDraftsByTaskId.delete(context.taskId);
             this.selectTaskById(context.taskId, { focusDetail: true });
         } else if (context.nomination) {
-            if (retrying) this.enterPinMode();
-            else this.nominateAnother();
+            this.enterPinMode();
         } else {
             this.openNextAvailableTask();
         }
@@ -11973,7 +11961,6 @@ class NzVerificationMap {
     }
 
     renderOccupancyRecorded(context, result, count) {
-        this.periodsRetryPending = false;
         const panel = document.getElementById("detailPanel");
         if (!panel) return;
         const years = Array.isArray(result?.derived_years) ? result.derived_years : [];
@@ -11982,8 +11969,9 @@ class NzVerificationMap {
         const recorded = result?.deduped
             ? "These periods were already recorded; nothing was duplicated."
             : `Recorded ${plural(count, "period")}; ${plural(years.length, "census-year proposal")}${years.length ? ` (${years.join(", ")})` : ""} await${years.length === 1 ? "s" : ""} reviewer confirmation.`;
+        // a receipt that holds nothing unsaved counts as the resting pane
         panel.innerHTML = `
-            <h2>Periods recorded</h2>
+            <h2 data-detail-rest>Periods recorded</h2>
             <div class="copy-status" role="status">${escapeHtml(recorded)}</div>
             ${conflicts.length ? `<div class="pilot-note" role="note">${escapeHtml(`${plural(conflicts.length, "year")} (${conflicts.join(", ")}) conflict${conflicts.length === 1 ? "s" : ""} with the observed status; a reviewer must settle ${conflicts.length === 1 ? "it" : "them"}.`)}</div>` : ""}
             <div class="button-row">
@@ -13135,11 +13123,15 @@ class NzVerificationMap {
         const list = block?.querySelector(".attachment-list");
         if (!list) return;
         let rows = [];
+        // counted while it loads, so a map-pin link waits for the list
+        this.attachmentUploadsQueued = (this.attachmentUploadsQueued || 0) + 1;
         try {
             rows = await this.backend.listTaskAttachments({ taskId });
         } catch (error) {
             list.textContent = "";
             return;
+        } finally {
+            this.attachmentUploadsQueued = Math.max((this.attachmentUploadsQueued || 1) - 1, 0);
         }
         if (!rows.length) {
             list.textContent = "";

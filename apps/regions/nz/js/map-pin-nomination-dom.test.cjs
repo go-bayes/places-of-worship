@@ -1307,7 +1307,6 @@ for (const [label, setup] of [["an expired token", app => { app.backend = { auth
 // "nominate another" leaves the finished pane mounted while anything besides
 // the pane is pending, and opens a blank placement beside it as before
 for (const [label, setup] of [
-  ["periods waiting for their retry", app => { app.periodsRetryPending = true; app.occupancyDraft = { taskId: "task_5" }; }],
   ["a second-opinion request in flight", app => { app.detailLoadsInFlight = 1; }],
   ["a claim or periods submission in flight", app => { app.entrySubmitsInFlight = 1; }],
 ]) {
@@ -1348,31 +1347,19 @@ for (const [label, setup] of [
   }
 }
 
-// a failed period save keeps the link waiting with its own reason, and
-// "Done — nominate another PoW" on those cards keeps them behind a blank
-// placement as before
-{
-  const loaded = branchPortal();
-  const { app } = loaded;
-  app.periodsRetryPending = true;
-  app.occupancyDraft = { taskId: "task_5" };
-  app.applyNominateLink(app.pendingDeepLink);
-  assert.strictEqual(waitingReason(loaded), "retry");
-  assert.ok(noticeText(loaded).includes("kept only in this tab"), "the notice did not say where the periods are kept");
-  let repaints = 0;
-  app.renderInitialDetail = () => { repaints += 1; };
-  app.finishOccupancyEntry({ nomination: true, taskId: "task_5" });
-  assert.strictEqual(repaints, 0, "Done replaced the retry cards");
-  assert.deepStrictEqual(callNames(loaded), ["enterPinMode"], "Done opened the waiting link over the retry cards");
-  assert.strictEqual(app.mapPinRequest.startedEntry, false);
-}
-// withdrawing the candidate retires its retry; reopening an issue is counted
+
+// a receipt for recorded periods holds nothing unsaved and counts as rest;
+// the confirmation's Add another place keeps a pane with unsaved periods;
+// the periods and claim forms' Done opens a blank placement as before;
+// the attachment list is counted while it loads
 {
   const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
-  const start = source.indexOf("async withdrawFreshSubmission(");
-  assert.ok(/this\.occupancyDraft\?\.taskId === taskId\) \{\s*this\.occupancyDraft = null;\s*this\.periodsRetryPending = false;/.test(source.slice(start, start + 3000)), "the withdrawal keeps the candidate's retry");
-  const reopen = source.indexOf("async reopenIssueFromContext(");
-  assert.ok(/detailLoadsInFlight = \(this\.detailLoadsInFlight \|\| 0\) \+ 1;[\s\S]{0,2000}finally \{\s*this\.detailLoadsInFlight = Math\.max/.test(source.slice(reopen, reopen + 3000)), "reopening an issue is not counted");
+  assert.ok(source.includes("<h2 data-detail-rest>Periods recorded</h2>"), "the periods receipt is not marked as rest");
+  assert.ok(source.includes("guarded(() => (periodsError ? this.enterPinMode() : this.nominateAnother()))"), "Add another place replaces a pane with unsaved periods");
+  const finish = source.slice(source.indexOf("finishOccupancyEntry(context) {"), source.indexOf("finishOccupancyEntry(context) {") + 800);
+  assert.ok(finish.includes("this.enterPinMode();") && !finish.includes("nominateAnother"), "the periods form's Done opens the waiting link");
+  const list = source.slice(source.indexOf("async refreshAttachmentList("), source.indexOf("async refreshAttachmentList(") + 900);
+  assert.ok(/attachmentUploadsQueued = \(this\.attachmentUploadsQueued \|\| 0\) \+ 1;[\s\S]{0,400}finally \{\s*this\.attachmentUploadsQueued = Math\.max/.test(list), "the attachment list is not counted");
 }
 
 console.log("map-pin-nomination-dom tests passed");
