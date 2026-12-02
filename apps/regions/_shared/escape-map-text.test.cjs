@@ -88,9 +88,23 @@ const noRawMarkup = (html, message) => {
   assert.ok(good.includes("Chapel") && good.includes("christian"));
 }
 
+// a v2 annual record: the popup dates the cited period and names the counted
+// year, and its founding, not its counted year, decides "founded after"
+{
+  const ctx = load(["escText", "osmObjectUrl", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1980 } });
+  const record = { name: "Chapel", source: "reviewed_occupancy", target_year: 1999, start_year: 1999, end_year: 1999, period_start_year: 1985, period_end_year: 2020, founding_year: 1985 };
+  const html = ctx.datedPlacePopupHtml(record, [1, 2]);
+  assert.ok(html.includes("1985 to 2020"), "the dated span is the period's");
+  assert.ok(html.includes("in use in 1999"), "the counted year is named");
+  assert.ok(html.includes("Founded after 1980"), "the founding year decides the later-foundations note");
+  const later = load(["escText", "osmObjectUrl", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1990 } });
+  assert.ok(!later.datedPlacePopupHtml(record, [1, 2]).includes("Founded after"), "a counted year after the selected one is not a founding");
+  noRawMarkup(ctx.datedPlacePopupHtml({ ...record, target_year: 1999, name: XSS }, [1, 2]), "annual record popup");
+}
+
 // the revise link keeps its href inside the attribute
 {
-  const ctx = load(["escText", "reviseLinkHtml"], { portalLinkHref: () => 'x" onmouseover="alert(1)' });
+  const ctx = load(["escText", "reviseLinkHtml"], { portalReviseHref: () => 'x" onmouseover="alert(1)' });
   const html = ctx.reviseLinkHtml("n", "1", "2", null);
   assert.ok(!/" onmouseover="/.test(html), "href cannot leave its attribute");
 }

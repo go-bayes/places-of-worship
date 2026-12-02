@@ -260,7 +260,7 @@ class MetadataTest(unittest.TestCase):
     def test_leaks_are_found(self):
         base = good_meta()
         cases = [("description", "built in /Users" + "/someone/work"), ("description", "out of C:\\build\\x"), ("generator", "tippecanoe -Z0 -z10"),
-                 ("description", "see ~/work"), ("generator", "built on buildhost1"), ("description", "run pmtiles convert x y")]
+                 ("description", "see ~" "/work"), ("generator", "built on buildhost1"), ("description", "run pmtiles convert x y")]
         for key, value in cases:
             m = dict(base)
             m[key] = value

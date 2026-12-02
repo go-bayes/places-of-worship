@@ -8,11 +8,11 @@ The goal is a yearly pull of every OpenStreetMap `amenity=place_of_worship` reco
 
 | Script | Source | Scope | Outputs | Status |
 |---|---|---|---|---|
-| `scripts/build_nz_osm_temporal_candidates.R` | ohsome `elements/centroid`, one request per object type per year, true point-in-time | NZ, two hard-coded bounding boxes; years 2013 to 2025 at a 1 September anchor | gitignored files under `data/intermediate/nz_osm_temporal/` (raw, normalised, cleaned, candidates, date-tag rows, manifest) | logic sound; needs `httr` installed on green |
+| `scripts/build_nz_osm_temporal_candidates.R` | ohsome `elements/centroid`, one request per object type per year, true point-in-time | NZ, two hard-coded bounding boxes; years 2013 to 2025 at a 1 September anchor | gitignored files under `data/intermediate/nz_osm_temporal/` (raw, normalised, cleaned, candidates, date-tag rows, manifest) | logic sound; needs `httr` installed on the build machine |
 | `scripts/extract_global_data.R` | Overpass via `osmdata`, bbox then polygon clip | all ISO-A2 countries from Natural Earth, serial, 2 s sleep, resumable by file presence | `data/raw/osm/<date>/<cc>_places_raw.json` plus a snapshot manifest | current state only: the date argument names a folder, not a historical query |
 | `normalize` / `clean` / `deduplicate_global_places.R` | reads the files above | per country or whole snapshot | normalised, cleaned, deduplicated files with manifests | run; `clean` holds the shared `keep_record()` rules the NZ script reuses |
-| `pow-research/pipeline/build_osm_dated_places_products.R` | ohsome with 30 s and 60 s retry back-off | 21 hand-configured countries | dated-places map products; manifest with SHA-256 per file and a 12-character combined version hash | closest prototype of the hash-manifest pattern |
-| `pow-research/pipeline/build_vu_area_scaffold.R` | Overpass, raw curl | Vanuatu | `archive/osm-vu-pow/pow_vu.json` with manifest | one-off, not reusable |
+| `build_osm_dated_places_products.R` (in the project's private records) | ohsome with 30 s and 60 s retry back-off | 21 hand-configured countries | dated-places map products; manifest with SHA-256 per file and a 12-character combined version hash | closest prototype of the hash-manifest pattern |
+| `build_vu_area_scaffold.R` (in the project's private records) | Overpass, raw curl | Vanuatu | `archive/osm-vu-pow/pow_vu.json` with manifest | one-off, not reusable |
 
 The only country pulled year by year is New Zealand. The 7 May 2026 strict run produced 4,777 year-difference rows and cleaned snapshot counts of 775 (2013), 2,012 (2018), 3,335 (2023) and 3,350 (2025). Those files still sit only in a gitignored local cache.
 
@@ -23,6 +23,8 @@ The only country pulled year by year is New Zealand. The 7 May 2026 strict run p
 Two gaps in the document itself: it refers to `docs/manifests/`, which does not exist in the repo; and Milestone 1 (a hash manifest for the NZ run) has not been started, so the pilot country has no durable record either. The manifest templates and validation scripts live only in the private research repo and are not wired to CI.
 
 ## 3. The census-of-change design
+
+> **Amended 2026-10-19.** Section 7 of the vocabulary reconciliation now defines the census of change as a comparison of two 1 September anchors under the same knowledge, reported apart from a revision ledger; the draft-id and hash set difference is the ledger's audit trail. Raw-source record classes remain leads for review. The text below is kept as written.
 
 JB's ruling of 22 August (`docs/development/c2-vocabulary-reconciliation-2026-08-14.md` section 7) sets four constraints for the master rebuild: the diff unit is the accepted draft; the claim hash is computed server-side over a versioned canonical projection and any change to that projection re-baselines the edition; corrections are append-only through clone and supersede; each rebuild is stamped with an `export_batch_id` and diffed as a set difference on draft-id and hash pairs.
 

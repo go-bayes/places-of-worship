@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const SCRIPTS = ["occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"];
+const SCRIPTS = ["status-vocabulary.js", "definition-rules.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"];
 
 // a minimal element for code that builds nodes: textContent reads through the
 // children, and setting it clears them, as in a browser

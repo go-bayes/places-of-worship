@@ -36,17 +36,20 @@ function load({ portal = null, rc = {}, region = null } = {}) {
     PORTAL_BASE: "../nz/",
     projectCountryCode: (code) => (code === "gb" ? "uk" : code),
     countryUnderPoint: () => region,
+    UNNAMED_PLACE: "Unnamed place",
+    placeCountryOverrides: new Map(),
+    window: { POW_COUNTRY_REGISTRY: { countries: [{ code: "nz" }, { code: "uk" }, { code: "fj" }] } },
     normaliseLng,
     escText: (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
   };
   const context = vm.createContext(sandbox);
-  const names = ["countryForPlace", "portalLinkHref", "pinLinkCoords", "reviseLinkHtml"];
+  const names = ["countryForPlace", "portalReviseHref", "pinLinkCoords", "reviseLinkHtml"];
   const body = names.map((name) => lift(`function ${name}(`)).join("\n");
   vm.runInContext(`${body}\n${names.map((name) => `this.${name} = ${name};`).join("")}`, context);
   return context;
 }
 const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
-  ctx.portalLinkHref("nominate", { name: "", latFixed, lngFixed, props: null });
+  ctx.portalReviseHref("", latFixed, lngFixed, null, "nominate");
 
 // nominate link: a configured portal
 {
@@ -72,13 +75,14 @@ const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
   assert.equal(nominate(ctx, "-17.713400", "178.065000"), "../nz/verification.html?country=fj&nominate=1&lat=-17.713400&lng=178.065000");
   const tile = load({ region: null });
   assert.equal(
-    tile.portalLinkHref("nominate", { name: "", latFixed: "51.5", lngFixed: "-0.1", props: { country_code: "gb" } }),
+    tile.portalReviseHref("", "51.5", "-0.1", { country_code: "gb" }, "nominate"),
     "../nz/verification.html?country=uk&nominate=1&lat=51.5&lng=-0.1",
     "a tile country code is projected as in the revise link"
   );
 }
 
-// nominate link: at sea nothing names a country
+// nominate link: at sea nothing names a country, so the zz fallback the
+// revise link uses gives no nominate link
 {
   const ctx = load({ region: null });
   assert.equal(nominate(ctx, "-30.000000", "-150.000000"), "");
@@ -87,7 +91,7 @@ const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
 // the nominate mode carries no place identity
 {
   const ctx = load({ rc: { countryCode: "nz" } });
-  const href = ctx.portalLinkHref("nominate", { name: "St Paul's", latFixed: "1.000000", lngFixed: "2.000000", props: { osm_type: "way", osm_id: 9 } });
+  const href = ctx.portalReviseHref("St Paul's", "1.000000", "2.000000", { osm_type: "way", osm_id: 9 }, "nominate");
   assert.equal(href, "../nz/verification.html?country=nz&nominate=1&lat=1.000000&lng=2.000000", "no name, osm_type or osm_id, and no revise flag");
 }
 
@@ -129,8 +133,7 @@ const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
   );
   assert.equal(run({ rc: { countryCode: "nz" } }), `${head("../nz/verification.html?country=nz")}${tail}`, "country page");
   assert.equal(run({ region: { code: "FJ", name: "Fiji" } }), `${head("../nz/verification.html?country=fj")}${tail}`, "global map");
-  assert.equal(run({}), "", "no country and no portal gives no link");
-  assert.equal(load().reviseLinkHtml("Loading place…", "1", "2", null), "", "an unresolved country gives no link, name or not");
+  assert.equal(run({}), `${head("../nz/verification.html?country=zz")}${tail}`, "with no country and no portal the revise link keeps the zz fallback");
 }
 
 // the pin card (brief section 3.1 changes 2 to 5). a minimal document stub
@@ -172,7 +175,7 @@ function loadCard(opts, cleared) {
   assert.equal(links[0].textContent, "Nominate missing PoW here");
   assert.equal(
     links[0].attributes.href,
-    ctx.portalLinkHref("nominate", { name: "", latFixed: "-41.286500", lngFixed: "174.776200", props: null })
+    ctx.portalReviseHref("", "-41.286500", "174.776200", null, "nominate")
   );
   assert.equal(links[0].attributes.href, "../nz/verification.html?country=nz&nominate=1&lat=-41.286500&lng=174.776200");
   assert.equal(links[0].attributes.target, undefined, "the link opens in the same tab");

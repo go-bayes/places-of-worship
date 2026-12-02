@@ -11,7 +11,8 @@
   (2026-06-13, Joseph's approval): the global-shell fork with TA census
   choropleths from the governed `area_summary_ta.json` is now
   `apps/regions/nz/index.html`; the Leaflet page and its app scripts
-  retired to git history. See JOURNAL 2026-06-13 entries.
+  retired to git history. The project's private records of 2026-06-13
+  hold the detail.
 - **Verification RESOLVED** (`0ff72c1`, Joseph's call): stays a light
   RA workspace on its CARTO basemap; shared type stack linked; the
   style guide's colour meanings became CSS custom properties with
@@ -25,12 +26,11 @@
 - This brief's porting work is COMPLETE; it remains as the record of
   the primitives inventory and the verification gotchas.
 
-Instructions for the Claude instance unifying the NZ research maps with the
-global map's design language. Written 2026-06-13 by the instance that built
-that language (with Joseph, over ~50 commits — see `git log --since
-2026-06-12` and the JOURNAL entries of 2026-06-12/13). Joseph dislikes the
-disjoint between the apps; PLANNING.md step 31 already names this task and
-its register: a restrained UI pass, not a rewrite.
+A guide to unifying the NZ research maps with the global map's design
+language, written 2026-06-13 after that language was built over ~50 commits
+(see `git log --since 2026-06-12`). The aim is to remove the disjoint
+between the apps, and the project's private records set the register: a
+restrained UI pass, not a rewrite.
 
 ## What to unify (the primitives)
 
@@ -76,7 +76,7 @@ again. Extract:
 ## The research-map constraints (do not break)
 
 - **André's live pilot**: `apps/regions/nz/verification.html` is in active
-  RA use. AGENTS.md: keep it stable; migrate only through targeted
+  RA use. Project policy: keep it stable; migrate only through targeted
   redesigns. Restyle chrome, never workflow.
 - **Status colours carry meaning** in RA surfaces (`docs/ui-style-guide.md`:
   green = present, amber = uncertain/skip, etc.). Theme primitives style
@@ -100,8 +100,8 @@ again. Extract:
   Street View dark). If another session holds 8000, test layout on 8010
   knowing that.
 - **Hidden preview tabs lie**: rAF and the style pipeline stall; camera
-  animations and `map.on("load")` never fire. Ask Joseph to open the
-  preview panel for rendered verification; assert geometry and computed
+  animations and `map.on("load")` never fire. Use a visible preview
+  window for rendered verification; assert geometry and computed
   style, capture `flyTo` args instead of expecting the camera to move.
 - **Cache-bust both HTML and CSS** in the preview (http-server 304s), and
   on iOS expect stale CSS after deploys.
@@ -117,7 +117,7 @@ again. Extract:
 
 Work surface by surface (extraction, global-map adoption, NZ main map, NZ
 verification chrome), one commit each, screenshots at 1280 and 375 for
-Joseph between steps — he approves UI from screenshots quickly. Record
-durable decisions in `JOURNAL.md` and date `CHANGELOG.md` entries. When a
+review between steps. Record durable decisions in the project's private
+records and date `CHANGELOG.md` entries. When a
 global-map convention collides with an RA-workflow convention, the RA
 convention wins on RA surfaces; ask rather than guess.

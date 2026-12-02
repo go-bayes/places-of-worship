@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-3MgEWU/5A3hDIOWjvXW9wTwHYpfqOer7rD7eM4OkEyk='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-roZClrsqwMHW2FycWWMo/kWT6T4/3OD/xzE9gJZt9mc='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Places of Worship | Palestine map overview</title>
+  <title>religionmap.org · Palestine · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
   <link href="../_shared/overview.css?v=20260712d" rel="stylesheet">
 </head>
@@ -24,11 +24,10 @@
     // overview.html); the two overlapping pages name each other's source of
     // record and adjudicate no territorial claim. The route-probe and
     // manifest, both dated 2026-07-10, record the PS-vs-IL shared-surface
-    // relationship as an open PI question; the later PI ruling (research/
-    // build-queue.md: "Palestine: SHIP the page. Overlapping statistical
-    // coverages may appear together; each map renders its source of record's
-    // own coverage as published ... both the PS and IL overviews carry the
-    // note") resolves it and directs both overviews to carry this note.
+    // relationship as an open PI question; the later PI ruling resolves it: the
+    // page ships, overlapping statistical coverages may appear together, each map
+    // renders its own source of record's coverage as published, and both the PS
+    // and IL overviews carry this note.
     window.OVERVIEW_CONFIG = {
       countryCode: "PS",
       countryName: "Palestine",

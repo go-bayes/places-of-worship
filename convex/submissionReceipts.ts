@@ -22,6 +22,7 @@ import {
   assertOccupancySet,
   derivePresence,
   deriveLocations,
+  functionChainContextFor,
   occupancyReferenceDate,
   resolveLocation,
 } from "./lib/occupancies";
@@ -39,12 +40,13 @@ import {
 import {
   evidenceDraftInput,
   functionChainInput,
+  occupancyLinkInput,
   occupancySegmentInput,
   locationAssertionInput,
   revisionIntent,
 } from "./model";
 import { submitCurrentObservationArgs, submitCurrentObservationHandler } from "./rapidEntry";
-import { submitOccupanciesArgs, submitOccupanciesHandler, taskPoint, taskTargetYears } from "./occupancies";
+import { assertV1WritesAccepted, submitOccupanciesArgs, submitOccupanciesHandler, taskPoint, taskTargetYears } from "./occupancies";
 import { submitHistoricalClaimArgs, submitHistoricalClaimHandler } from "./historicalClaims";
 import { createSourceArgs, createSourceHandler } from "./sources";
 import {
@@ -129,6 +131,7 @@ export const rapidSubmissionInput = v.object({
   candidateComparison: v.optional(submitCurrentObservationArgs.fields.candidate),
   segments: v.optional(v.array(occupancySegmentInput)),
   chain: v.optional(functionChainInput),
+  links: v.optional(v.array(occupancyLinkInput)),
 });
 export const draftSubmissionInput = v.object({
   clientSubmissionId: v.string(),
@@ -144,6 +147,7 @@ export const guidedSubmissionInput = v.object({
   ...draftSubmissionInput.fields,
   segments: v.array(occupancySegmentInput),
   chain: v.optional(functionChainInput),
+  links: v.optional(v.array(occupancyLinkInput)),
 });
 const rapidOutcome = v.union(
   v.object({
@@ -502,9 +506,10 @@ async function assertFreshRapidObservation(
     const point = args.taskId !== undefined
       ? taskPoint(await taskById(ctx, args.taskId))
       : (args.candidate ?? args.taskCreation)!;
-    assertOccupancySet(args.segments, reference, point, dateFloorYear(args.countryCode!));
+    assertOccupancySet(args.segments, reference, point, dateFloorYear(args.countryCode!), args.links);
+    assertV1WritesAccepted(args.segments, Date.now());
     if (args.chain !== undefined) {
-      assertFunctionChain(args.chain, reference, dateFloorYear(args.countryCode!));
+      assertFunctionChain(args.chain, reference, dateFloorYear(args.countryCode!), functionChainContextFor(args.segments, args.links));
       assertChainAgreesWithPeriods(args.chain, args.segments);
     }
   }
@@ -642,6 +647,7 @@ export const submitCurrentObservationV1 = mutation({
         parentEvidenceDraftId: result.evidence_draft_id,
         segments: args.segments,
         chain: args.chain,
+        links: args.links,
         clientContext: args.clientContext,
       });
       result.period_evidence_version_hash = (
@@ -746,18 +752,20 @@ function assertDraftPeriods(
   draft: typeof evidenceDraftInput.type,
   segments: (typeof occupancySegmentInput.type)[],
   chain: typeof functionChainInput.type | undefined,
+  links: (typeof occupancyLinkInput.type)[] | undefined,
 ) {
   const reference = occupancyReferenceDate(draft.source_date_or_capture_date, Date.now());
   const targetYears = taskTargetYears(task);
   if (segments.length) {
     const point = taskPoint(task);
-    assertOccupancySet(segments, reference, point, dateFloorYear(task.country_code));
+    assertOccupancySet(segments, reference, point, dateFloorYear(task.country_code), links);
+    assertV1WritesAccepted(segments, Date.now());
     const rows = segments.map((segment) => ({
       ...segment,
       occupancy_id: String(segment.segment_index),
       ...resolveLocation(segment, point),
     }));
-    const presences = derivePresence(rows, targetYears);
+    const presences = derivePresence(rows, targetYears, { links });
     const locations = deriveLocations(rows, presences, targetYears);
     for (const derived of presences) {
       const stated =
@@ -796,7 +804,7 @@ function assertDraftPeriods(
   }
   if (chain !== undefined) {
     if (!segments.length) throw new Error("A function chain requires periods.");
-    assertFunctionChain(chain, reference, dateFloorYear(task.country_code));
+    assertFunctionChain(chain, reference, dateFloorYear(task.country_code), functionChainContextFor(segments, links));
     assertChainAgreesWithPeriods(chain, segments);
     const functions = deriveFunctions(chain, targetYears);
     for (const year of targetYears) {
@@ -813,6 +821,7 @@ async function writeDraft(
   args: typeof draftSubmissionInput.type,
   segments?: (typeof occupancySegmentInput.type)[],
   chain?: typeof functionChainInput.type,
+  links?: (typeof occupancyLinkInput.type)[],
 ) {
   const task = await resolveTask(ctx, user, args.taskId, args.taskCreation, args.clientContext);
   const source = await resolveSource(
@@ -885,7 +894,7 @@ async function writeDraft(
   };
   assertEvidenceDraftLimits(content);
   assertEvidenceDraftSubmission(content, false);
-  if (segments !== undefined) assertDraftPeriods(task, content, segments, chain);
+  if (segments !== undefined) assertDraftPeriods(task, content, segments, chain, links);
   await chargeCreation(ctx, user, "general");
   // clear omitted input members so save A/save B/restore A submits exactly A
   // existing lineage and server state remain owned by the shared writer
@@ -999,7 +1008,7 @@ export const submitEvidenceDraftWithOccupanciesV1 = mutation({
         })),
         legacy_unverified: true,
       };
-    const { draftId, bindings } = await writeDraft(ctx, user, args, args.segments, args.chain);
+    const { draftId, bindings } = await writeDraft(ctx, user, args, args.segments, args.chain, args.links);
     const result = await submitEvidenceDraftWithOccupanciesHandler(ctx, {
       ...args,
       evidenceDraftId: draftId,

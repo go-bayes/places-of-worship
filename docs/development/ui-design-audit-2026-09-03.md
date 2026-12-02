@@ -1,6 +1,6 @@
 # UI design audit and decision set — the RA portal, the review portal, and the public map shell (2026-09-03)
 
-Status: R-D1 OVERRIDDEN by R-D1′ on the afternoon of 2026-09-04 (JB: every unreviewed place is an open case and wears amber `#f59e0b`; see `docs/ui-style-guide.md` and `js/unvalidated-places.js`). Otherwise APPLIED 2026-09-04 as PR-H3 (JB rulings R-D1, R-D2, R-D3 all yes on 2026-09-04; R-D1 overrides the 2026-09-02 amber ruling). Earlier: DRAFTED 2026-09-03 (late evening) at JB's request ("look at the colours and font size and layout of the RA portal. We want the ui to be maximally intuitive and clear. We also want nice colours and design. This is where Anthropic excels over my tastes."). Two read-only audits ran in parallel (the RA portal; the review portal and the public map shell); their full reports with computed contrast ratios and line-numbered tables are in the session scratchpad and summarised here. This document takes the decisions JB delegated and leaves him three policy rulings (section 5). Nothing here has been applied; section 4 proposes PR-H3.
+Status: R-D1 OVERRIDDEN by R-D1′ on the afternoon of 2026-09-04 (JB: every unreviewed place is an open case and wears amber `#f59e0b`; see `docs/ui-style-guide.md` and `js/unvalidated-places.js`). Otherwise APPLIED 2026-09-04 as PR-H3 (JB rulings R-D1, R-D2, R-D3 all yes on 2026-09-04; R-D1 overrides the 2026-09-02 amber ruling). Earlier: DRAFTED 2026-09-03, when the project lead asked for the colours, type sizes and layout of the RA portal to be made as intuitive and clear as possible. Two audits (the RA portal; the review portal and the public map shell) measured contrast ratios and counted the styles in use, and their findings are summarised here. The project lead delegated the design decisions (section 3) and kept three policy rulings (section 5). Section 4 sets out PR-H3 as it was proposed before it was applied.
 
 ## 1. The state of the three surfaces
 
@@ -43,7 +43,7 @@ Ordered by harm to a new RA, reviewer, or visitor.
 5. The attribution is 7 px; the ODbL credit is a licence condition.
 6. `--accent` is used as body text; a dead `#hud` block carries two unused tokens.
 
-## 3. The decision set (taken here, per JB's delegation)
+## 3. The decision set (delegated design decisions)
 
 One system for the three surfaces. Values chosen to pass AA on white and, for the chrome, over the light basemap, while keeping the existing action blue so no button changes identity.
 
@@ -90,19 +90,19 @@ Decisions folded into that block, with the reasoning in one line each:
 
 ## 4. PR-H3, proposed (mechanical first, then the two layout changes)
 
-1. **Tokens and substitution** across `verification.html`, `review.html`, `map-shell.css`, `region-map.css`, `maplibre-flat.css`: introduce the block above, replace literals by the mapping tables in the audits (about 120 → 25 values on the RA portal). Sed-able; no behaviour change; screenshot diff before and after.
+1. **Tokens and substitution** across `verification.html`, `review.html`, `map-shell.css`, `region-map.css`, `maplibre-flat.css`: introduce the block above, replace literals by the audits' mapping tables (about 120 → 25 values on the RA portal). Sed-able; no behaviour change; screenshot diff before and after.
 2. **Type and weight pass**: base 16 px in the tools, the four small sizes retired, labels 600, prose 400, the chrome scale.
 3. **Buttons**: the primary-per-row rule and the review decision colours (needs template edits in `verification-map.js` and `review-portal.js`).
 4. **Markers and legend**: hollow not-assessed, priority as a word, one legend (`verification-map.js`; the fill and ring constants).
 5. **Chrome contrast**: `--pill-opacity`, the wordmark, the attribution, the partial-layer tag, the dead `#hud` block.
 6. **Layout**: sidebar width and one-column grids; the review portal's `h2`/`h3` scale; hover and focus styles on the review portal.
 
-Sequence after #78 and #79 merge (they touch the same files). Each step is its own commit with a before-and-after screenshot in `.private/screens-<date>/`; the guide screenshots are recaptured once at the end.
+Sequence after #78 and #79 merge (they touch the same files). Each step is its own commit with a before-and-after screenshot; the guide screenshots are recaptured once at the end.
 
-## 5. Rulings for JB (policy, not taste)
+## 5. Policy rulings (ruled 2026-09-04)
 
-- **R-D1 the unvalidated dot's colour.** Amber `#f59e0b` was ruled on 2026-09-02, and today "unvalidated" became the name for nearly every place on the map. Under the one-amber decision, amber also means disputed, and hundreds of unvalidated dots then share a hue with a handful of disputed rings. Recommendation: the unvalidated dot goes to a small slate disc (`#64748b`) with a white halo, and amber is left to mean "needs attention". This overrides a ruling, so it is JB's to make.
-- **R-D2 Contribute on phones.** The 2026-07-16 ruling hides the wordmark under 640 px, which now also hides every contribute route. Recommendation: Contribute takes a seat in the bottom action row on phones (beside Search, Near Me, Data Maps); the OSM editor route is dropped there (iD does not work on phones) and only the portal route shows.
-- **R-D3 the Review boundary panel.** The standing reviewer instructions cost 120 px of every reviewer's sidebar. Recommendation: fold them into a `<details>` that opens on first visit and stays closed after.
+- **R-D1 the unvalidated dot's colour.** Amber `#f59e0b` was ruled on 2026-09-02, and today "unvalidated" became the name for nearly every place on the map. Under the one-amber decision, amber also means disputed, and hundreds of unvalidated dots then share a hue with a handful of disputed rings. Recommendation: the unvalidated dot goes to a small slate disc (`#64748b`) with a white halo, and amber is left to mean "needs attention". This overrides a ruling, so it was the project lead's to make. Ruled yes on 2026-09-04, then overridden the same afternoon by R-D1′ (every unreviewed place wears amber `#f59e0b`).
+- **R-D2 Contribute on phones.** The 2026-07-16 ruling hides the wordmark under 640 px, which now also hides every contribute route. Recommendation: Contribute takes a seat in the bottom action row on phones (beside Search, Near Me, Data Maps); the OSM editor route is dropped there (iD does not work on phones) and only the portal route shows. Ruled yes on 2026-09-04.
+- **R-D3 the Review boundary panel.** The standing reviewer instructions cost 120 px of every reviewer's sidebar. Recommendation: fold them into a `<details>` that opens on first visit and stays closed after. Ruled yes on 2026-09-04.
 
-Everything else in sections 3 and 4 proceeds without a ruling unless JB objects.
+Everything else in sections 3 and 4 proceeded without a ruling.

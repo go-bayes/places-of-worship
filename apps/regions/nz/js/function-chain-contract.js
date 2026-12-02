@@ -18,6 +18,10 @@
     const CHANGES = ["denomination_changed", "shared_use_began", "shared_use_ended", "building_rebuilt", "use_became_intermittent", "desacralised", "worship_resumed", "other"];
     const STATE_CHANGES = new Set(["denomination_changed", "shared_use_began", "shared_use_ended", "desacralised", "worship_resumed"]);
     const USE_FREQUENCIES = ["regular", "monthly", "several_times_a_year", "annual", "occasional", "uncertain"];
+    // occupancy_v2 (definition 0.1.7): uncertain is no longer offered
+    const USE_FREQUENCIES_V2 = ["regular", "monthly", "several_times_a_year", "annual", "occasional", "on_occasion_of_need", "not_stated"];
+    // mirrors SHARED_USE_WITH_LINKS_MESSAGE in convex/lib/functionChain.ts
+    const SHARED_USE_WITH_LINKS_MESSAGE = "Record the second community as its own community here instead.";
 
     // mirrors DESACRALISED_BY_DATE_MESSAGE in convex/lib/functionChain.ts
     const DESACRALISED_BY_DATE_MESSAGE = "A desacralisation needs its date, or the earliest and latest dates it could have been; a latest date alone cannot close the period.";
@@ -185,7 +189,12 @@
     }
 
     // mirrors assertFunctionChain; returns the first problem or ""
-    function validateChain(chain, referenceDate) {
+    // context: { occupancyContract, namedLinkCount }, as assertFunctionChain
+    // takes it: on occupancy_v2 a second named community is its own link,
+    // and intermittent use takes the v2 frequency list
+    function validateChain(chain, referenceDate, context) {
+        const ctx = context || {};
+        const v2 = ctx.occupancyContract === "occupancy_v2";
         const p = payload(chain);
         if (p.start.label.length < MIN_LABEL) return "Name the tradition or denomination at the start, as the source gives it.";
         if (p.start.label.length > MAX_LABEL) return `The starting label must be ${MAX_LABEL} characters or fewer.`;
@@ -211,6 +220,9 @@
                 return `${label}: name the ${what}, as the source gives it.`;
             }
             if (changeLabel.length > MAX_LABEL) return `${label}: the label must be ${MAX_LABEL} characters or fewer.`;
+            if (change.change === "shared_use_began" && v2 && (ctx.namedLinkCount || 0) >= 2) {
+                return `${label}: ${SHARED_USE_WITH_LINKS_MESSAGE}`;
+            }
             if (change.change === "shared_use_began") {
                 if (sharedInForce) return `${label}: shared use is already in force; record that it ended before it begins again.`;
                 sharedInForce = true;
@@ -220,8 +232,10 @@
                 sharedInForce = false;
             }
             if (change.change === "other" && text(change.note).length < MIN_OTHER_NOTE) return `${label}: say what the other change was (at least ${MIN_OTHER_NOTE} characters).`;
-            if (change.change === "use_became_intermittent" && !USE_FREQUENCIES.includes(change.use_frequency || "")) {
-                return `${label}: say how often the place was used after the change (annual, occasional, or uncertain).`;
+            if (change.change === "use_became_intermittent" && !(v2 ? USE_FREQUENCIES_V2 : USE_FREQUENCIES).includes(change.use_frequency || "")) {
+                return v2
+                    ? `${label}: say how often the place was used after the change (annual, occasional, on occasion of need, or not stated).`
+                    : `${label}: say how often the place was used after the change (annual, occasional, or uncertain).`;
             }
             if (change.change === "worship_resumed") {
                 if (!desacralised) return `${label}: ${RESUMED_NEEDS_DESACRALISATION_MESSAGE}`;
@@ -459,6 +473,7 @@
         CHANGE_WORDS,
         FUNCTION_RULE_WORDS,
         USE_FREQUENCIES,
+        USE_FREQUENCIES_V2,
         applyToPeriods,
         blankChain,
         blankChange,

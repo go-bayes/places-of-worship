@@ -353,7 +353,9 @@
                 theme: "outline",
                 size: "large",
                 text: "signin_with",
-                width: 300,
+                // a caller that lays the button beside another (the
+                // contributor portal on a phone) passes the width it has
+                width: options.width || 300,
             });
         }
 
@@ -585,6 +587,10 @@
         // occupancy lane (docs/development/occupancy-build-brief-2026-09-02.md)
         async listTaskOccupancies(args) {
             return await this.request("query", "occupancies:listTaskOccupancies", args);
+        }
+
+        async listOccupancyLinks(args) {
+            return await this.request("query", "occupancies:listOccupancyLinks", args);
         }
 
         async listDerivedStates(args) {

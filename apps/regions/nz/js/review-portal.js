@@ -32,10 +32,25 @@
     const registry = new Map(((window.POW_COUNTRY_REGISTRY || {}).countries || [])
         .map(entry => [String(entry.code || "").toLowerCase(), { code: String(entry.code || "").toUpperCase(), label: entry.name || String(entry.code || "").toUpperCase() }]));
     const countryFor = value => {
-        const key = String(value || "").toLowerCase();
-        return countryLabels[key] || registry.get(key) || null;
+        const key = String(value || "").trim().toLowerCase();
+        if (key === "zz") return { code: "ZZ", label: "the world", centre: [10, 20], zoom: 2 };
+        if (key === "gb") return countryLabels.uk;
+        return (Object.hasOwn(countryLabels, key) ? countryLabels[key] : registry.get(key)) || null;
     };
-    const countryFromQuery = countryFor(searchParams.get("country"));
+    const requestedCountry = searchParams.get("country");
+    const countryFromQuery = countryFor(requestedCountry);
+    if (requestedCountry !== null && !countryFromQuery) {
+        document.title = "religionmap.org · Review evidence";
+        document.getElementById("pageHeading").textContent = "Review";
+        document.getElementById("authPanel").hidden = true;
+        document.getElementById("queueControls").hidden = true;
+        document.getElementById("detailPanel").hidden = true;
+        const message = requestedCountry.trim()
+            ? `No review country found for "${requestedCountry.trim()}".`
+            : "No review country was specified.";
+        setStatus(document.getElementById("queueStatusText"), message, "error");
+        return;
+    }
     const countryFromConfig = countryFor(config.countryCode);
     const country = countryFromQuery || countryFromConfig || countryLabels.nz;
     const countryCode = country.code;
@@ -53,6 +68,20 @@
         // Use-recommendation / Decide-differently buttons; null = no
         // explicit choice, agreement derives from the decision itself
         agentAgreementChoice: null,
+        // the task and linked places the reviewer chose to keep after the
+        // server's unmatched-link warning (jb, 2026-11-03), as a key from
+        // linkConfirmationKey; null until the warning shows, and cleared when
+        // the linked-place field is edited or the form is drawn again
+        linkConfirmation: null,
+        // review_v2 (definition 0.1.7): the record's identity passages from
+        // reviews:listIdentityPassagesForDraft (null while loading), the
+        // reviewer's accounts per passage key, the typed place links, and
+        // the ruling ids cited; reset each time the form is drawn
+        passages: null,
+        passagesError: "",
+        findings: {},
+        placeLinks: [],
+        rulingsCited: new Set(),
         // occupancy lane (jb 2026-09-02): the task's periods and the derived
         // per-year proposals, loaded after the detail renders and refreshed
         // on their own after each per-year decision
@@ -86,6 +115,8 @@
             containerId: "reviewMap",
             countryCode: country.code,
             countryName: country.label,
+            centre: country.centre,
+            zoom: country.zoom,
             onSelectTask: (taskId) => {
                 selectTask(taskId, { fromMap: true });
             },
@@ -107,17 +138,20 @@
         queueStatusText: document.getElementById("queueStatusText"),
         refreshQueue: document.getElementById("refreshQueue"),
         signInButton: document.getElementById("signInButton"),
+        // ui item 6 (2026-11-03): the account in the header, the rollup in
+        // the queue's header, the queue controls only once signed in
+        headerAccount: document.getElementById("headerAccount"),
+        queueRollup: document.getElementById("queueRollup"),
+        queueControls: document.getElementById("queueControls"),
     };
 
     function setupPageLabel() {
-        document.title = `${countryName} submitted evidence | Places of Worship`;
-        const heading = document.querySelector("header h1");
-        const intro = document.querySelector("header p");
+        document.title = `religionmap.org · ${countryName} · Review evidence`;
+        // the visible header is one line (ui item 6, 2026-11-03): the
+        // surface and the country; its one sentence is the page's own
+        const heading = document.getElementById("pageHeading") || document.querySelector("header h1");
         if (heading) {
-            heading.textContent = `Review ${countryName} submitted evidence`;
-        }
-        if (intro) {
-            intro.innerHTML = `Review ${countryName} task submissions saved in Convex. Decisions recorded here do not update the public map or master data until an export bundle is validated through <code>pow</code>.`;
+            heading.textContent = `Review · ${countryName}`;
         }
     }
 
@@ -170,6 +204,7 @@ function human(value) {
     function setStatus(element, message, kind = "") {
         element.className = `status${kind ? ` ${kind}` : ""}`;
         element.textContent = message;
+        element.hidden = false;
     }
 
     function formatDateTime(value) {
@@ -252,10 +287,12 @@ function human(value) {
         `;
     }
 
-    function taskPills(task, draft, agentReview, latestReview) {
+    // stateLeads: a queue row already leads with its state pill and any
+    // reopen marker (ui item 6, 2026-11-03), so the pill row leaves them out
+    function taskPills(task, draft, agentReview, latestReview, { stateLeads = false } = {}) {
         const pills = [
-            statePillHtml(presentRow(task, latestReview)),
-            reopenFlagPillHtml(task),
+            stateLeads ? "" : statePillHtml(presentRow(task, latestReview)),
+            stateLeads ? "" : reopenFlagPillHtml(task),
             `<span class="pill">${escapeHtml(human(task.task_type))}</span>`,
             `<span class="pill">${escapeHtml(human(task.priority))} priority</span>`,
         ];
@@ -354,7 +391,7 @@ function human(value) {
                     .map(([year, status]) => `
                         <div>${escapeHtml(year)}</div>
                         <div>
-                            <span class="pill ${status === "present" ? "green" : status === "uncertain" ? "amber" : ""}">${escapeHtml(status)}</span>
+                            <span class="pill ${status === "present" ? "green" : status === "uncertain" ? "indigo" : status === "unknown" ? "unknown" : ""}" title="${escapeHtml(window.PowStatusVocabulary?.gloss("TARGET_YEAR_STATUS", status) || "")}"><span class="status-glyph" aria-hidden="true">${escapeHtml(window.PowStatusVocabulary?.STATUS_GLYPH?.[status] || "")}</span>${escapeHtml(window.PowStatusVocabulary ? window.PowStatusVocabulary.label("TARGET_YEAR_STATUS", status) : status)}</span>
                             ${confidence?.[year] ? `<span class="pill">${escapeHtml(confidence[year])} confidence</span>` : ""}
                             ${evidence?.[year] ? `<p>${escapeHtml(evidence[year])}</p>` : ""}
                         </div>
@@ -384,12 +421,27 @@ function human(value) {
             .filter((entry) => Number.isFinite(entry.target_year));
     }
 
+    // signed in, the sign-in card gives way: the account, its transport dot
+    // and Sign out sit in the header, and the queue is the first panel
+    // (ui item 6, 2026-11-03); signed out, the card returns and the queue
+    // shows its heading and one line, its controls hidden until they work
+    function showSignedIn(signedIn) {
+        if (els.authPanel) els.authPanel.hidden = signedIn;
+        if (els.queueControls) els.queueControls.hidden = !signedIn;
+        if (els.headerAccount) {
+            els.headerAccount.hidden = !signedIn;
+            if (!signedIn) els.headerAccount.innerHTML = "";
+        }
+    }
+
     function renderAuth() {
         if (!client.configured) {
+            showSignedIn(false);
             setStatus(els.authStatus, "Convex is not configured on this deployment.", "error");
             return;
         }
         if (!state.user) {
+            showSignedIn(false);
             setStatus(els.authStatus, "Sign in to load reviewer-only tasks.");
             client.renderSignInButton(els.signInButton, {
                 onSignedIn: async (user) => {
@@ -408,15 +460,19 @@ function human(value) {
 
         els.signInButton.innerHTML = "";
         els.authStatus.className = "status";
-        els.authStatus.innerHTML = `
-            Signed in as <strong>${escapeHtml(userLabel(state.user))}</strong>
-            <div class="muted">${escapeHtml(rolesLabel(state.user))}</div>
-            <div class="auth-row">
+        els.authStatus.textContent = "";
+        showSignedIn(true);
+        if (els.headerAccount) {
+            els.headerAccount.innerHTML = `
                 <span id="transportDot" class="transport-dot tone-done" aria-live="polite">Connected</span>
+                <span class="account-name" title="Signed in as ${escapeHtml(userLabel(state.user))}">${escapeHtml(userLabel(state.user))}</span>
+                <span class="account-roles">${escapeHtml(rolesLabel(state.user))}</span>
+                ${canDownloadRejected(state.user) ? `<button id="downloadRejected" class="tertiary" type="button" title="Download this country's rejected candidate places as JSONL">Rejected candidates</button>` : ""}
                 <button id="signOut" class="tertiary" type="button">Sign out</button>
-            </div>
-        `;
-        document.getElementById("signOut").addEventListener("click", () => {
+            `;
+        }
+        document.getElementById("downloadRejected")?.addEventListener("click", () => downloadRejectedCandidates());
+        document.getElementById("signOut")?.addEventListener("click", () => {
             client.signOut({ deliberate: true });
             state.user = null;
             state.queue = [];
@@ -424,9 +480,51 @@ function human(value) {
             reviewMap?.setQueue([], "");
             renderAuth();
             renderQueue();
+            renderQueueRollup();
             renderEmptyDetail("Signed out. Sign in again to review submitted evidence.");
             setStatus(els.queueStatusText, "Sign in to load the queue.");
         });
+    }
+
+    // definition 0.1.7 (rejected candidates): a curator or admin downloads
+    // the country's rejected candidate places as JSONL. every page of
+    // exports:listRejectedCandidates is read until it reports is_done; the
+    // rows are the query's, with no point where the evidence is not clear
+    const REJECTED_MAX_PAGES = 200;
+    function canDownloadRejected(user) {
+        const roles = Array.isArray(user?.roles) ? user.roles : [];
+        return roles.includes("curator") || roles.includes("admin");
+    }
+    async function rejectedCandidatesJsonl(fetchPage) {
+        const rows = [];
+        let cursor = null;
+        for (let page = 0; page < REJECTED_MAX_PAGES; page += 1) {
+            const result = await fetchPage(cursor);
+            rows.push(...(Array.isArray(result?.page) ? result.page : []));
+            if (!result || result.is_done) return rows.map((row) => JSON.stringify(row) + "\n").join("");
+            cursor = result.continue_cursor;
+        }
+        throw new Error(`The rejected candidates run past ${REJECTED_MAX_PAGES} pages; download them from the command line instead.`);
+    }
+    async function downloadRejectedCandidates() {
+        const button = document.getElementById("downloadRejected");
+        if (button) button.disabled = true;
+        try {
+            const text = await rejectedCandidatesJsonl((cursor) => client.request("query", "exports:listRejectedCandidates", { countryCode, cursor }));
+            const blob = new Blob([text], { type: "application/x-ndjson" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `pow-${countryCode.toLowerCase()}-rejected-candidates-${new Date().toISOString().slice(0, 10)}.jsonl`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            setStatus(els.queueStatusText, error.message || "The rejected candidates could not be downloaded.", "error");
+        } finally {
+            if (button) button.disabled = false;
+        }
     }
 
     async function loadQueue() {
@@ -434,6 +532,7 @@ function human(value) {
         state.busy = true;
         els.refreshQueue.disabled = true;
         setStatus(els.queueStatusText, "Loading review queue...");
+        clearQueueRollup();
         setTransport("loading");
         try {
             const rows = await client.listReviewQueue({
@@ -450,6 +549,7 @@ function human(value) {
             state.queue = [];
             renderQueue();
             reviewMap?.setQueue([], "");
+            clearQueueRollup();
             setStatus(els.queueStatusText, error.message || "Could not load the review queue.", "error");
             setTransport("error");
         } finally {
@@ -459,11 +559,20 @@ function human(value) {
     }
 
     // the queue line is a rollup, never a count of everything: the most
-    // urgent tone wins and the number counts only the rows in that tone
+    // urgent tone wins and the number counts only the rows in that tone.
+    // since 2026-11-03 (ui item 6) it sits in the queue's header beside the
+    // heading, and the status line under the controls clears once the
+    // queue has loaded; a page without that header keeps it in the line
     function renderQueueRollup() {
-        if (!presentation || state.queue.length === 0) {
-            els.queueStatusText.className = "";
+        const host = els.queueRollup || els.queueStatusText;
+        if (els.queueRollup) {
+            els.queueStatusText.className = "status";
             els.queueStatusText.textContent = "";
+            els.queueStatusText.hidden = true;
+        }
+        if (!presentation || state.queue.length === 0) {
+            host.className = els.queueRollup ? "state-rollup" : "";
+            host.textContent = "";
             return;
         }
         const roll = presentation.rollup(
@@ -471,8 +580,15 @@ function human(value) {
             { viewer: "reviewer" },
         );
         const countInLabel = Number.parseInt(roll.label, 10);
-        els.queueStatusText.className = "state-rollup";
-        els.queueStatusText.innerHTML = `<span class="state-pill tone-${escapeHtml(roll.tone)}">${escapeHtml(roll.label)}</span>${countInLabel === roll.total ? "" : `<span>of ${roll.total} loaded</span>`}`;
+        host.className = "state-rollup";
+        host.innerHTML = `<span class="state-pill tone-${escapeHtml(roll.tone)}">${escapeHtml(roll.label)}</span>${countInLabel === roll.total ? "" : `<span>of ${roll.total} loaded</span>`}`;
+    }
+
+    // the rollup is cleared while a load is in hand or after it failed, so
+    // it never speaks for a queue the page no longer holds
+    function clearQueueRollup() {
+        if (!els.queueRollup) return;
+        els.queueRollup.textContent = "";
     }
 
     function renderQueue() {
@@ -507,9 +623,9 @@ function human(value) {
             <button class="task-button ${state.selected?.task?.task_id === task.task_id ? "active" : ""}"
                 type="button"
                 data-task-id="${escapeHtml(task.task_id)}">
-                <strong>${escapeHtml(task.name)}</strong>
+                <span class="task-row-head">${statePillHtml(presentRow(task, latestReview))}${reopenFlagPillHtml(task)}<strong>${escapeHtml(task.name)}</strong></span>
                 <span class="muted">${escapeHtml(taskSubtitle(task))}</span>
-                <span class="pill-row">${taskPills(task, latestDraft, latestAgentReview, latestReview)}</span>
+                <span class="pill-row">${taskPills(task, latestDraft, latestAgentReview, latestReview, { stateLeads: true })}</span>
                 ${row.review_claimant_label ? `<span class="muted">Claimed by ${row.review_claimed_by_me ? "you" : escapeHtml(row.review_claimant_label)}</span>` : ""}
                 ${row.submitted_by_me ? `<span class="muted">Your submission — another reviewer must decide</span>` : ""}
                 ${opinions ? `<span class="muted">Second opinion requested (${opinions})</span>` : ""}
@@ -702,7 +818,14 @@ function human(value) {
                 ${review ? `
                     <div class="status">
                         Last review decision: <strong>${escapeHtml(decisionLabel(review.decision_status))}</strong>
+                        ${review.rejection_kind ? `<br><span class="state-pill tone-broken">${escapeHtml(rejectionPillText(review.rejection_kind, review.criteria_assessment))}</span>${review.rejection_kind === "criteria_not_met" ? `<br><span class="muted">${escapeHtml(CRITERIA_REJECTION_CAVEAT)}</span>` : ""}` : ""}
                         ${review.location_outcome ? `<br>Location ruling: ${escapeHtml(locationOutcomeLabel(review.location_outcome))}` : ""}
+                        ${review.identity_decision ? `<br>Identity: ${escapeHtml(identityLabel(review.identity_decision))}` : ""}
+                        ${Array.isArray(review.linked_site_ids) && review.linked_site_ids.length > 0 ? `<br>Linked place: ${review.linked_site_ids.map((id) => escapeHtml(id)).join(", ")}` : ""}
+                        ${Array.isArray(review.rulings_cited) && review.rulings_cited.length > 0 ? `<br>Rulings cited: ${review.rulings_cited.map((id) => {
+                            const ruling = (window.PowRulingRegister?.RULINGS || []).find((entry) => entry.ruling_id === id);
+                            return `${escapeHtml(id)}${ruling?.status === "proposed" ? ` <span class="badge-proposed" title="Proposed on ${escapeHtml(ruling.date)}; not yet ruled">Proposed rule</span>` : ""}`;
+                        }).join(", ")}` : ""}
                         ${review.decision_note ? `<br>${escapeHtml(review.decision_note)}` : ""}
                     </div>
                 ` : ""}
@@ -928,6 +1051,7 @@ function human(value) {
         if (form) {
             wireDecisionForm(form);
             form.addEventListener("submit", submitDecision);
+            if (!loading) loadIdentityPassages(form, task, draft);
         }
         wireClaimControls(task);
         wireRevertReopen(task);
@@ -1032,6 +1156,111 @@ function human(value) {
     // with their rules in words, per-year confirm / override / reject, the
     // event trail, and a scatter of the periods' points. loads into its host
     // after the detail renders and re-renders alone after each decision.
+    // definition 0.1.7: each parent draft's community-use links with the
+    // community each is matched to; a failed read leaves the lanes unnamed
+    async function loadCommunityLinks(task, occupancies) {
+        const parents = [...new Set(occupancies.filter((row) => row.claim_status === "submitted").map((row) => row.parent_evidence_draft_id))];
+        const out = {};
+        if (typeof client.request !== "function") return out;
+        await Promise.all(parents.map(async (parentId) => {
+            try {
+                out[parentId] = await client.request("query", "communities:listDraftCommunityLinks", { taskId: task.task_id, parentDraftId: parentId }) || [];
+            } catch {
+                out[parentId] = [];
+            }
+        }));
+        return out;
+    }
+
+    // one lane per community above the census strip (definition 0.1.7)
+    function linkLanesHtml(presence, links) {
+        const occ = window.PowOccupancyReview;
+        if (!occ?.linkLanes) return "";
+        const lanes = occ.linkLanes(presence, links);
+        if (lanes.length === 0) return "";
+        return `
+            <div class="link-lanes" role="group" aria-label="Each community's status by census year">
+                <strong>Communities by census year</strong>
+                <div class="muted status-key">${["present", "absent", "uncertain", "unknown"].map((status) => `<span class="status-key-item"><span aria-hidden="true">${escapeHtml(occ.statusGlyph(status))}</span> ${escapeHtml(occ.statusLabel(status))}</span>`).join(" ")}</div>
+                ${lanes.map((lane) => `
+                    <div class="link-lane">
+                        <span class="link-lane-name">${escapeHtml(lane.label)}</span>
+                        <span class="link-lane-years">${lane.years.map((cell) => {
+                            const status = cell.status === "in_use" ? "present" : cell.status === "not_in_use" ? "absent" : cell.status;
+                            return `<span class="pill ${occ.statusPillClass(status, "")}" title="${escapeHtml(occ.linkStatusLabel(cell.status))}${cell.basis === "bridged" ? ", bridged" : ""}"><span aria-hidden="true">${escapeHtml(occ.statusGlyph(status))}</span> ${cell.year}<span class="visually-hidden"> ${escapeHtml(occ.linkStatusLabel(cell.status))}</span></span>`;
+                        }).join("")}</span>
+                    </div>
+                `).join("")}
+            </div>
+        `;
+    }
+
+    // a claim of ruin, destruction or other use covering a year in use
+    function claimInUseWarningHtml(claims, presence) {
+        const contract = window.PowHistoricalClaim;
+        const occ = window.PowOccupancyReview;
+        if (!contract?.claimsConflictingWithInUse || !occ) return "";
+        const inUse = presence.filter((row) => occ.effectiveStatus(row) === "present").map((row) => row.target_year);
+        const found = contract.claimsConflictingWithInUse(claims, inUse);
+        if (found.length === 0) return "";
+        return `<div class="review-warning">${escapeHtml(contract.CLAIM_IN_USE_WARNING)} ${found.map(({ claim, years }) => `${escapeHtml(claim.claim_text || claim.value_code || claim.claim_kind)} (${years.join(", ")})`).join("; ")}.</div>`;
+    }
+
+    // how a community joins this place: its grouping basis, organising body
+    // and space as the contributor recorded them. a basis left not sure
+    // waits for the reviewer, and acceptance is refused until it is settled
+    function groupingLineHtml(link) {
+        const vocab = window.PowStatusVocabulary;
+        const parts = [];
+        if (link.grouping_basis) parts.push(`Grouping: ${vocab ? vocab.label("GROUPING_BASIS", link.grouping_basis) : link.grouping_basis}`);
+        if (link.organising_body_label) parts.push(`organising body: ${link.organising_body_label}`);
+        if (link.space_label) parts.push(`space: ${link.space_label}`);
+        if (parts.length === 0) return "";
+        const unsettled = link.grouping_basis === "uncertain";
+        return `<div class="${unsettled ? "review-warning" : "muted"}">${escapeHtml(parts.join(" · "))}${unsettled ? `. ${escapeHtml(UNCERTAIN_GROUPING_REFUSAL)}` : ""}</div>`;
+    }
+
+    // one row per community-use link: the matched community, or "Match an
+    // existing community" and "Record as a new community"
+    function communityRowsHtml(parentId, links, isAuthor) {
+        const named = links.filter((link) => link.link_id);
+        if (named.length === 0) return "";
+        const vocab = window.PowStatusVocabulary;
+        const typeOptions = vocab ? vocab.options("COMMUNITY_TYPE") : [["congregation", "Congregation"], ["resident_religious_community", "Resident religious community"], ["kin_group", "Kin group"], ["served_population", "Population on whose behalf worship is conducted"]];
+        return `
+            <div class="community-links">
+                <strong>Communities</strong>
+                ${named.map((link) => {
+                    const id = `${parentId}-${link.link_id}`.replace(/[^A-Za-z0-9_-]/g, "_");
+                    return `
+                        <div class="community-link-row" data-parent="${escapeHtml(parentId)}" data-link-id="${escapeHtml(link.link_id)}">
+                            <div>${escapeHtml(link.community_label || "Community not named")}${link.community ? ` · matched to <strong>${escapeHtml(link.community.name)}</strong> (${escapeHtml(vocab ? vocab.label("COMMUNITY_TYPE", link.community.community_type) : link.community.community_type)})` : " · not matched"}</div>
+                            ${groupingLineHtml(link)}
+                            ${isAuthor ? "" : `
+                                <details>
+                                    <summary>${link.community ? "Change the community" : "Match or record the community"}</summary>
+                                    <label for="communitySearch-${id}">Match an existing community</label>
+                                    <input id="communitySearch-${id}" type="search" maxlength="200" value="${escapeHtml(link.community_label || "")}" data-community-search>
+                                    <button type="button" class="secondary" data-community-action="search">Search names and other names</button>
+                                    <div class="community-results" aria-live="polite"></div>
+                                    <div class="community-new" role="group" aria-labelledby="communityNew-${id}">
+                                        <strong id="communityNew-${id}">Record as a new community</strong>
+                                        <label for="communityType-${id}">Type</label>
+                                        <select id="communityType-${id}" data-community-type>${typeOptions.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}</select>
+                                        <label for="communityName-${id}">Name</label>
+                                        <input id="communityName-${id}" type="text" maxlength="200" value="${escapeHtml(link.community_label || "")}" data-community-name>
+                                    </div>
+                                    <button type="button" class="secondary" data-community-action="record">Record and match</button>
+                                    <div class="community-status muted" aria-live="polite"></div>
+                                </details>
+                            `}
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+        `;
+    }
+
     async function loadOccupancyPanel(task, message = "", messageKind = "ok") {
         const host = document.getElementById("occupancyPanelHost");
         if (!host || !window.PowOccupancyReview) return;
@@ -1045,7 +1274,9 @@ function human(value) {
             state.occupancy = {
                 occupancies: occupancies || [],
                 derived: derived || { presence: [], locations: [], events: [] },
+                links: await loadCommunityLinks(task, occupancies || []),
             };
+            if (state.selected?.task?.task_id !== task.task_id) return;
         } catch (error) {
             if (state.selected?.task?.task_id !== task.task_id) return;
             state.occupancy = null;
@@ -1232,13 +1463,27 @@ function human(value) {
             </div>`;
     }
 
+    // the gaps a reviewer may bridge in a year: one per link when the
+    // derivation reports several, else the one it reports
+    function bridgeableGapsOf(presence) {
+        if (Array.isArray(presence?.bridgeable_gaps) && presence.bridgeable_gaps.length > 0) return presence.bridgeable_gaps;
+        return presence?.bridgeable ? [presence.bridgeable] : [];
+    }
+
+    // a community-use link named for a bridge button: the period numbers
+    // that carry it
+    function linkLabelOf(linkId, segments) {
+        const numbers = (segments || []).filter((row) => row.link_id === linkId).map((row) => row.segment_index + 1).sort((a, b) => a - b);
+        return numbers.length > 0 ? `periods ${numbers.join(", ")}` : "another community";
+    }
+
     function derivedYearRowHtml(presence, locations, segments, taskPoint, observedStatus, isAuthor, fn) {
         const occ = window.PowOccupancyReview;
         const status = occ.effectiveStatus(presence);
         const reviewPill = occ.reviewStatePill(presence.review_state);
         const statusCls = occ.statusPillClass(status, presence.review_state);
         const overriddenFrom = presence.review_state === "reviewer_overridden" && presence.override_status && presence.override_status !== presence.derived_status
-            ? ` <span class="muted">(derived ${escapeHtml(presence.derived_status)})</span>`
+            ? ` <span class="muted">(derived ${escapeHtml(occ.statusLabel ? occ.statusLabel(presence.derived_status) : presence.derived_status)})</span>`
             : "";
         const rule = occ.PRESENCE_RULE_TEXT[presence.rule_id] || presence.rule_id;
         const firings = (presence.segment_rules || []).length > 1
@@ -1249,7 +1494,7 @@ function human(value) {
             : "";
         const yearLocations = locations.filter((row) => row.target_year === presence.target_year);
         const locationHtml = yearLocations.length === 0
-            ? `<div class="muted">Location: none proposed${status === "absent" ? " (absent)" : ""}.</div>`
+            ? `<div class="muted">Location: none proposed.</div>`
             : `<div class="derived-year-locations">Location: ${yearLocations.map((row) => derivedLocationLine(row, segments, taskPoint)).join("")}</div>`;
         const conflict = presence.conflicts_observation
             ? `<div class="review-warning">Conflicts with the observed status for ${presence.target_year}${observedStatus ? ` (observed <strong>${escapeHtml(observedStatus)}</strong>, derived <strong>${escapeHtml(presence.derived_status)}</strong>)` : ""}. Confirm is refused; override with a note or reject.</div>`
@@ -1268,11 +1513,20 @@ function human(value) {
             <div class="derived-year-row" data-year="${presence.target_year}">
                 <div class="derived-year-head">
                     <strong>${presence.target_year}</strong>
-                    <span class="pill ${statusCls}">${escapeHtml(status)}</span>${overriddenFrom}
-                    ${status === "present" ? `<span class="pill grey">${presence.use_level ? `${escapeHtml(presence.use_level)} use` : "level of use not stated"}</span>` : ""}
+                    <span class="pill ${statusCls}" title="${escapeHtml(occ.statusGloss ? occ.statusGloss(status) : "")}"><span aria-hidden="true">${escapeHtml(occ.statusGlyph ? occ.statusGlyph(status) : "")}</span> ${escapeHtml(occ.statusDetail ? occ.statusDetail(status, presence) : status)}</span>${overriddenFrom}
+                    ${status === "present" && !presence.use_level ? `<span class="pill grey">level of use not stated</span>` : ""}
+                    ${presence.basis === "bridged" || presence.rule_id === "bridged" ? `<span class="pill grey" title="To undo a bridge, override this year with a note.">bridged${Number.isFinite(presence.gap_years) ? ` across ${presence.gap_years} years` : ""}</span>` : ""}
                     <span class="pill ${reviewPill.cls}">${escapeHtml(reviewPill.label)}</span>
+                    ${occ.pendingRederivationText && presence.pending_rederivation ? `<span class="pill amber pending-rederivation" title="Confirm or override to take the newer derivation, or keep this status">${escapeHtml(occ.pendingRederivationText(presence))}</span>` : ""}
                 </div>
-                <div>Presence: ${escapeHtml(rule)}.${status === "present" ? (presence.use_level ? ` Level of use: ${escapeHtml(presence.use_level)}, confirmed with the presence.` : " Level of use not stated: the period carries no frequency, so confirming writes none.") : ""}</div>
+                ${status === "unknown" || status === "uncertain" ? `<div class="muted status-gloss">${escapeHtml(occ.statusLabel ? occ.statusLabel(status) : status)}: ${escapeHtml(occ.statusGloss ? occ.statusGloss(status) : "")}.</div>` : ""}
+                ${!isAuthor && occ.bridgeLabel ? bridgeableGapsOf(presence).map((gap) => `
+                    <div class="review-actions derived-year-actions">
+                        <button type="button" class="secondary" data-occ-action="bridge" data-link-id="${escapeHtml(gap.link_id)}" data-from-year="${gap.from_year}" data-to-year="${gap.to_year}">${escapeHtml(occ.bridgeLabel(gap))}${bridgeableGapsOf(presence).length > 1 ? ` · ${escapeHtml(linkLabelOf(gap.link_id, segments))}` : ""}</button>
+                        <span class="muted">No source covers ${gap.from_year}–${gap.to_year} between two records of one community. Bridge only if you judge worship continued.</span>
+                    </div>
+                `).join("") : ""}
+                <div>Status: ${escapeHtml(rule)}.${status === "present" ? (presence.use_level ? ` Level of use: ${escapeHtml(occ.useLevelLabel ? occ.useLevelLabel(presence.use_level) : presence.use_level)}, confirmed with the status.` : " Level of use not stated: the period carries no frequency, so confirming writes none.") : ""}</div>
                 ${firings}
                 ${locationHtml}
                 ${conflict}
@@ -1333,8 +1587,13 @@ function human(value) {
                     <strong>Period ${segment.segment_index + 1}</strong>:
                     ${escapeHtml(occ.describeStart(segment))}; ${escapeHtml(occ.describeEnd(segment))}; ${escapeHtml(occ.describeLocation(segment, taskPoint))}${occ.describeFrequency(segment) ? `; ${escapeHtml(occ.describeFrequency(segment))}` : ""}
                     <span class="muted">(${escapeHtml(segment.confidence)} confidence, ${escapeHtml(human(segment.source_basis).toLowerCase())})</span>
+                    ${occ.periodLegalStanding && occ.periodLegalStanding(segment, parentClaims) ? `<span class="muted period-legal-standing">${escapeHtml(occ.periodLegalStanding(segment, parentClaims))}</span>` : ""}
                 </li>
             `).join("");
+            const groupLinks = state.occupancy.links?.[parentId] || [];
+            const lanesHtml = linkLanesHtml(presence, groupLinks);
+            const claimWarning = claimInUseWarningHtml(parentClaims, presence);
+            const communitiesHtml = communityRowsHtml(parentId, groupLinks, isAuthor);
             const eventList = events.map(derivedEventLine).join("");
             const eventsHtml = events.length === 0
                 ? `<p class="muted">No events recorded yet.</p>`
@@ -1347,7 +1606,10 @@ function human(value) {
                     ${occupancyBarSvg(group.segments, targetYears, `${groupIndex}`)}
                     <div class="occupancy-key muted">Solid: certain core. Dashed: start or end uncertainty window. Fade with arrow: still active past the marked as-of date. Shaded bands: census years.</div>
                     <ul class="occupancy-periods">${periodLines}</ul>
+                    ${claimWarning}
+                    ${communitiesHtml}
                     ${chainClaimsHtml(parentClaims)}
+                    ${lanesHtml}
                     <div class="derived-year-list">
                         <div class="derived-year-toolbar">
                             <strong>Derived census years</strong>
@@ -1379,50 +1641,66 @@ function human(value) {
         wireOccupancyPanel(task);
     }
 
-    function occupancyFormHtml(action, presence) {
+    // the statuses and levels an override may write, in the label table's
+    // words; the server accepts each (convex/model.ts)
+    const OVERRIDE_STATUS_OPTIONS = window.PowStatusVocabulary ? window.PowStatusVocabulary.options("TARGET_YEAR_STATUS", ["not_assessed"]) : [["present", "In use"], ["absent", "Not in use"], ["uncertain", "Uncertain"], ["unknown", "Unknown"]];
+    const OVERRIDE_LEVEL_OPTIONS = window.PowStatusVocabulary ? window.PowStatusVocabulary.options("USE_LEVEL") : [["regular", "regular"], ["intermittent", "intermittent"], ["on_occasion_of_need", "on occasion of need"], ["not_stated", "frequency not stated"]];
+
+    function occupancyFormHtml(action, presence, button) {
+        const occ = window.PowOccupancyReview;
+        const id = (name) => `occ-${action}-${presence.target_year}-${name}`;
+        const placeholder = action === "override"
+            ? "Why the derived value is wrong and what the source supports."
+            : action === "bridge"
+                ? "Why worship continued between the two records."
+                : "Why this derived year should not be written.";
+        const chosen = button?.dataset?.linkId
+            ? bridgeableGapsOf(presence).find((gap) => gap.link_id === button.dataset.linkId && String(gap.from_year) === button.dataset.fromYear)
+            : undefined;
+        const bridge = action === "bridge" ? chosen || presence.bridgeable : null;
         const noteField = `
             <div class="wide">
-                <label>Note (at least 8 characters)</label>
-                <textarea name="note" required minlength="8" placeholder="${action === "override" ? "Why the derived value is wrong and what the source supports." : "Why this derived year should not be written."}"></textarea>
+                ${bridge ? `<p class="muted">Bridging ${bridge.from_year}–${bridge.to_year} marks those years in use between two records of one community, from different sources, that no source covers. Bridge only if you judge worship continued.</p>` : ""}
+                <label for="${id("note")}">Note (at least 8 characters)</label>
+                <textarea id="${id("note")}" name="note" required minlength="8" placeholder="${placeholder}"></textarea>
             </div>
         `;
+        const statusText = (status) => (occ?.statusLabel ? occ.statusLabel(status) : status);
         const overrideFields = action === "override" ? `
             <div>
-                <label>Status</label>
-                <select name="status">
-                    <option value="">keep derived (${escapeHtml(presence.derived_status)})</option>
-                    <option value="present">present</option>
-                    <option value="absent">absent</option>
-                    <option value="uncertain">uncertain</option>
+                <label for="${id("status")}">Status</label>
+                <select id="${id("status")}" name="status">
+                    <option value="">Keep derived (${escapeHtml(statusText(presence.derived_status))})</option>
+                    ${OVERRIDE_STATUS_OPTIONS.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}
                 </select>
             </div>
             <div>
-                <label>Level of use (with present)</label>
-                <select name="use_level">
-                    <option value="">keep derived (${escapeHtml(presence.use_level || "not stated")})</option>
-                    <option value="regular">regular</option>
-                    <option value="intermittent">intermittent</option>
+                <label for="${id("level")}">Level of use (when in use)</label>
+                <select id="${id("level")}" name="use_level">
+                    <option value="">Keep derived (${escapeHtml(occ?.useLevelLabel ? occ.useLevelLabel(presence.use_level || "not_stated") : presence.use_level || "not stated")})</option>
+                    ${OVERRIDE_LEVEL_OPTIONS.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}
                 </select>
             </div>
             <div>
-                <label>Uncertainty radius (m, optional)</label>
-                <input name="radius" type="number" min="0" step="1" placeholder="leave blank to keep">
+                <label for="${id("radius")}">Uncertainty radius (m, optional)</label>
+                <input id="${id("radius")}" name="radius" type="number" min="0" step="1" placeholder="leave blank to keep">
             </div>
             <div>
-                <label>Latitude (optional)</label>
-                <input name="latitude" type="number" step="any" placeholder="leave blank to keep">
+                <label for="${id("lat")}">Latitude (optional)</label>
+                <input id="${id("lat")}" name="latitude" type="number" step="any" placeholder="leave blank to keep">
             </div>
             <div>
-                <label>Longitude (optional)</label>
-                <input name="longitude" type="number" step="any" placeholder="leave blank to keep">
+                <label for="${id("lng")}">Longitude (optional)</label>
+                <input id="${id("lng")}" name="longitude" type="number" step="any" placeholder="leave blank to keep">
             </div>
         ` : "";
+        const submitLabel = action === "override" ? "Save override" : action === "bridge" ? "Record bridge" : "Reject this year";
         return `
             <form class="derived-year-form decision-form" data-occ-form="${action}">
                 ${overrideFields}
                 ${noteField}
                 <div class="wide review-actions">
-                    <button type="submit" class="${action === "override" ? "primary" : "danger"}">${action === "override" ? "Save override" : "Reject this year"}</button>
+                    <button type="submit" class="${action === "reject" ? "danger" : "primary"}">${submitLabel}</button>
                     <button type="button" class="secondary" data-occ-cancel>Cancel</button>
                     <span class="muted" data-occ-form-status></span>
                 </div>
@@ -1456,11 +1734,67 @@ function human(value) {
         }
     }
 
+    // "Bridge (N years)": the reviewer judges that one community's worship
+    // continued across years no source covers (occupancies:recordBridge).
+    // the note comes from the row's inline form, as an override's does
+    async function bridgeGap(task, parentId, button, note) {
+        const fromYear = Number(button.dataset.fromYear);
+        const toYear = Number(button.dataset.toYear);
+        if (String(note || "").trim().length < 8) return;
+        button.disabled = true;
+        try {
+            await client.request("mutation", "occupancies:recordBridge", { parentDraftId: parentId, linkId: button.dataset.linkId, fromYear, toYear, note: note.trim() });
+            await loadOccupancyPanel(task, `Bridged ${fromYear}–${toYear}.`, "ok");
+        } catch (error) {
+            await loadOccupancyPanel(task, error.message || "The bridge was not recorded.", "error");
+        }
+    }
+
+    // match a link to a registered community, or record a new one and match
+    // it; the match patches the link alone (occupancies:assignLinkCommunity)
+    function wireCommunityRow(task, parentId, rowEl) {
+        const linkId = rowEl.dataset.linkId;
+        const status = rowEl.querySelector(".community-status");
+        const results = rowEl.querySelector(".community-results");
+        const assign = async (communityId) => {
+            try {
+                await client.request("mutation", "occupancies:assignLinkCommunity", { parentDraftId: parentId, linkId, communityId });
+                await loadOccupancyPanel(task, "Community matched.", "ok");
+            } catch (error) {
+                if (status) status.textContent = error.message || "The community was not matched.";
+            }
+        };
+        rowEl.querySelector('[data-community-action="search"]')?.addEventListener("click", async () => {
+            const search = rowEl.querySelector("[data-community-search]")?.value || "";
+            if (!results) return;
+            try {
+                const rows = await client.request("query", "communities:searchCommunities", { search });
+                results.innerHTML = rows.length === 0
+                    ? `<p class="muted">No registered community matches. Record it as a new community below.</p>`
+                    : rows.map((row) => `<div><button type="button" class="secondary" data-community-id="${escapeHtml(row.community_id)}">Match</button> ${escapeHtml(row.name)}${row.aliases.length ? ` <span class="muted">(also ${escapeHtml(row.aliases.join(", "))})</span>` : ""}</div>`).join("");
+                results.querySelectorAll("[data-community-id]").forEach((button) => button.addEventListener("click", () => assign(button.dataset.communityId)));
+            } catch (error) {
+                results.textContent = error.message || "The search failed.";
+            }
+        });
+        rowEl.querySelector('[data-community-action="record"]')?.addEventListener("click", async () => {
+            const name = rowEl.querySelector("[data-community-name]")?.value || "";
+            const communityType = rowEl.querySelector("[data-community-type]")?.value || "";
+            try {
+                const recorded = await client.request("mutation", "communities:recordCommunity", { taskId: task.task_id, communityType, name });
+                await assign(recorded.community_id);
+            } catch (error) {
+                if (status) status.textContent = error.message || "The community was not recorded.";
+            }
+        });
+    }
+
     function wireOccupancyPanel(task) {
         const host = document.getElementById("occupancyPanelHost");
         if (!host) return;
         host.querySelectorAll(".occupancy-parent").forEach((parentEl) => {
             const parentId = parentEl.dataset.parent;
+            parentEl.querySelectorAll(".community-link-row").forEach((rowEl) => wireCommunityRow(task, parentId, rowEl));
             parentEl.querySelector("[data-occ-confirm-all]")?.addEventListener("click", async (event) => {
                 if (state.occupancyBusy) return;
                 event.currentTarget.disabled = true;
@@ -1539,24 +1873,30 @@ function human(value) {
                         }
                         if (!formHost || !presence) return;
                         // one open form per row; clicking the same action again closes it
-                        if (formHost.dataset.open === action) {
+                        const openKey = action === "bridge" ? `bridge:${button.dataset.linkId}:${button.dataset.fromYear}` : action;
+                        if (formHost.dataset.open === openKey) {
                             formHost.innerHTML = "";
                             delete formHost.dataset.open;
                             return;
                         }
-                        formHost.dataset.open = action;
-                        formHost.innerHTML = occupancyFormHtml(action, presence);
+                        formHost.dataset.open = openKey;
+                        formHost.innerHTML = occupancyFormHtml(action, presence, button);
                         const form = formHost.querySelector("form");
                         form.querySelector("[data-occ-cancel]").addEventListener("click", () => {
                             formHost.innerHTML = "";
                             delete formHost.dataset.open;
                         });
+                        form.note?.focus?.();
                         form.addEventListener("submit", (event) => {
                             event.preventDefault();
                             const statusEl = form.querySelector("[data-occ-form-status]");
                             const note = form.note.value.trim();
                             if (note.length < 8) {
                                 statusEl.textContent = "Add a note of at least 8 characters.";
+                                return;
+                            }
+                            if (action === "bridge") {
+                                bridgeGap(task, parentId, button, note);
                                 return;
                             }
                             let override;
@@ -1904,13 +2244,146 @@ function human(value) {
         });
     }
 
+    const LINK_REQUIRED_BASES = ["successor_at_new_site", "end_and_new_foundation", "split", "merge"];
+    const LINK_OPTIONAL_BASES = ["duplicate", "uncertain"];
+
+    const IDENTITY_LABELS = {
+        same_site: "same place",
+        conversion: "conversion",
+        successor_at_new_site: "successor at a new site",
+        end_and_new_foundation: "end and new foundation",
+        new_candidate: "new place, no predecessor",
+        relocation: "relocation (before definition 0.1.6)",
+    };
+
+    function identityLabel(value) {
+        return IDENTITY_LABELS[value] || human(value);
+    }
+
+    // input parsing: empty entries left by a stray comma are dropped here, so
+    // the form never sends the blank identifier the server refuses
+    function parseLinkedSiteIds(text) {
+        return String(text || "").split(/[,\n]/).map((id) => id.trim()).filter((id) => id.length > 0);
+    }
+
+    function ownTaskIdentifiers(task) {
+        const osmRef = task?.osm_object_type && task?.matched_osm_id
+            ? `osm:${task.osm_object_type}/${task.matched_osm_id}`
+            : undefined;
+        const ids = [task?.task_id, task?.matched_current_site_id, task?.candidate_site_id, task?.source_record_id, osmRef]
+            .filter((id) => typeof id === "string")
+            .map((id) => id.trim())
+            .filter((id) => id.length > 0);
+        // the other spelling of each osm object: n123 and osm:node/123 name
+        // one place, as ownIdentifiers in convex/lib/identityLinks.ts maps it
+        const spellings = new Set(ids);
+        for (const id of ids) {
+            const site = /^([nwr])([1-9][0-9]*)$/.exec(id);
+            const ref = /^osm:(node|way|relation)\/([1-9][0-9]*)$/.exec(id);
+            const type = site ? { n: "node", w: "way", r: "relation" }[site[1]] : ref?.[1];
+            const number = site ? site[2] : ref?.[2];
+            if (!type) continue;
+            spellings.add(`osm:${type}/${number}`);
+            spellings.add(`${type[0]}${number}`);
+        }
+        return [...spellings];
+    }
+
+    // mirrors convex/lib/identityLinks.ts so the reviewer hears before sending
+    function linkedSiteIdsProblem(basis, ids, task) {
+        if (ids.length > 10) return "Link at most 10 places.";
+        if (ids.some((id) => id.length > 200)) return "Each linked place identifier must be 200 characters or fewer.";
+        if (ids.some((id) => /[\u0000-\u001f\u007f]/.test(id))) return "A linked place identifier cannot contain control characters.";
+        const own = ownTaskIdentifiers(task);
+        if (ids.some((id) => own.includes(id))) return "A linked place must be another place, not this task's own record.";
+        if (new Set(ids).size !== ids.length) return "Name each linked place once.";
+        if (LINK_REQUIRED_BASES.includes(basis) && ids.length === 0) {
+            return "This identity basis relates the place to another: give the linked place's identifier, or choose uncertain if it is not known.";
+        }
+        if (!LINK_REQUIRED_BASES.includes(basis) && !LINK_OPTIONAL_BASES.includes(basis) && ids.length > 0) {
+            return "A linked place applies only to a successor at a new site, an end and new foundation, a split, a merge, a duplicate, or an uncertain decision.";
+        }
+        return "";
+    }
+
+    // unmatched links (jb, 2026-11-03): the server refuses a well-formed
+    // linked place that no task carries once, with a message that starts
+    // with this prefix (UNMATCHED_LINK_PREFIX in convex/lib/identityLinks.ts);
+    // the portal shows it as a warning, and the next submit of the same
+    // links sends confirm_unmatched_links to keep them
+    const UNMATCHED_LINK_PREFIX = "Unmatched linked place";
+
+    // the warning's own line, cut from the error text convex wraps around it
+    function unmatchedLinkWarning(message) {
+        const text = String(message || "");
+        const at = text.indexOf(UNMATCHED_LINK_PREFIX);
+        return at < 0 ? "" : text.slice(at).split("\n")[0].trim();
+    }
+
+    function linkConfirmationKey(taskId, ids) {
+        return JSON.stringify([taskId, ...ids]);
+    }
+
+    function showLinkConfirmation(form, warning) {
+        const box = document.getElementById("linkedSiteWarning");
+        if (box) {
+            box.textContent = warning;
+            box.hidden = false;
+        }
+        const button = form.querySelector('button[type="submit"]');
+        if (button) button.textContent = "Record anyway";
+    }
+
+    function clearLinkConfirmation(form) {
+        state.linkConfirmation = null;
+        const box = document.getElementById("linkedSiteWarning");
+        if (box) {
+            box.textContent = "";
+            box.hidden = true;
+        }
+        const button = form.querySelector('button[type="submit"]');
+        if (button) button.textContent = "Record decision";
+    }
+
+    // the published nz sites (data/nz_places.json), fetched once and only
+    // when an nz decision carries a link; a link to one of them is a real
+    // place, so it goes with the confirmation and skips the warning. a
+    // failed fetch reads as no published sites and is tried again next time
+    let publishedNzSites = null;
+    function publishedNzSiteIds() {
+        if (publishedNzSites === null) {
+            publishedNzSites = Promise.resolve()
+                .then(() => window.fetch("data/nz_places.json"))
+                .then((response) => (response.ok ? response.json() : Promise.reject(new Error("unavailable"))))
+                .then((rows) => new Set((Array.isArray(rows) ? rows : []).map((row) => row?.id).filter((id) => typeof id === "string")))
+                .catch(() => {
+                    publishedNzSites = null;
+                    return new Set();
+                });
+        }
+        return publishedNzSites;
+    }
+
+    // true when every link is a published nz site, by its map id (n123) or
+    // its osm reference (osm:node/123)
+    async function linksArePublishedNzSites(ids) {
+        if (countryCode !== "NZ" || ids.length === 0) return false;
+        const published = await publishedNzSiteIds();
+        return ids.every((id) => {
+            const ref = /^osm:(node|way|relation)\/([1-9][0-9]*)$/.exec(id);
+            return published.has(ref ? `${ref[1][0]}${ref[2]}` : id);
+        });
+    }
+
     function setDecisionFormValues(form, values) {
         if (values.decisionStatus !== undefined) form.decisionStatus.value = values.decisionStatus;
         if (values.identityDecision !== undefined) form.identityDecision.value = values.identityDecision;
+        if (values.linkedSiteIds !== undefined && form.linkedSiteIds) form.linkedSiteIds.value = values.linkedSiteIds;
         if (values.locationOutcome !== undefined && form.locationOutcome) form.locationOutcome.value = values.locationOutcome;
         if (values.acceptedAction !== undefined) form.acceptedAction.value = values.acceptedAction;
         if (values.requiredFollowUp !== undefined) form.requiredFollowUp.value = values.requiredFollowUp;
         if (values.decisionNote !== undefined) form.decisionNote.value = values.decisionNote;
+        if (values.rejectionKind !== undefined && form.rejectionKind) form.rejectionKind.value = values.rejectionKind;
         updateDecisionHelp(form);
     }
 
@@ -1918,6 +2391,7 @@ function human(value) {
         const help = document.getElementById("decisionHelp");
         if (help) help.textContent = decisionHint(form.decisionStatus.value);
         reflectDecisionChoice(form);
+        reflectV2Choices(form);
     }
 
     // the chosen outcome shows on the pressed button, on a pill beside the
@@ -1950,7 +2424,13 @@ function human(value) {
     }
 
     function wireDecisionForm(form) {
+        wireReviewV2(form);
         form.decisionStatus?.addEventListener("change", () => updateDecisionHelp(form));
+        // a fresh form holds no confirmation, and editing the links ends one
+        state.linkConfirmation = null;
+        form.linkedSiteIds?.addEventListener("input", () => {
+            if (state.linkConfirmation !== null) clearLinkConfirmation(form);
+        });
         form.querySelectorAll("[data-decision]").forEach((button) => {
             if (button.id === "markSystemTest" || button.id === "requestMoreEvidence") return;
             button.addEventListener("click", () => {
@@ -1970,7 +2450,8 @@ function human(value) {
         document.getElementById("markSystemTest")?.addEventListener("click", () => {
             setDecisionFormValues(form, {
                 decisionStatus: "rejected",
-                identityDecision: "uncertain",
+                identityDecision: "",
+                rejectionKind: "system_test",
                 acceptedAction: "",
                 requiredFollowUp: "",
                 decisionNote: "JB system test; exclude from export.",
@@ -2007,6 +2488,653 @@ function human(value) {
         if (value === "keep_original_point") return "keep the record's original point";
         if (value === "uncertain") return "location uncertain";
         return "";
+    }
+
+
+    // review_v2 (definition 0.1.7): identity findings per passage, typed
+    // place links, criteria 1 to 3, the kind of a rejection and the rulings
+    // cited. the server (convex/reviews.ts, convex/lib/identityFindings.ts,
+    // convex/lib/identityLinks.ts, convex/lib/reviewDecisionV2.ts) holds
+    // every rule; the form checks the same ones first so the reviewer hears
+    // before sending
+    const REVIEW_CONTRACT_VERSION = "review_v2";
+    const IDENTITY_CODING_RULE_NOTE = "This is a coding rule; it does not rule on any community's claim to the place.";
+    const CRITERIA_REJECTION_CAVEAT = "This records that the evidence does not meet the project's criteria. It does not judge whether the site is sacred, or a place of worship to its community.";
+    const RESUMPTION_REFUSAL = "This resumed worship needs its own identifier. Ask the contributor to move these periods to a new place at this point ('Add a new place here instead'), then accept each.";
+    const CONTINUING_WORSHIP_REFUSAL = "Worship continues at this place. Date the end of one community's period and the start of the next.";
+    const MIN_REJECTED_READING = 8;
+    const UNCERTAIN_GROUPING_REFUSAL = "The contributor could not say whether one body organises this community's worship with the others here, so this may be two places. Before accepting, confirm with the contributor that one body (or one shared room) holds them together, or request changes so that the community is entered as its own place and linked as sharing a precinct.";
+    // labels come from status-vocabulary.js, the portal's one label table;
+    // the lists below stand in only if that script failed to load
+    const VOCAB = window.PowStatusVocabulary || null;
+    const vocabOptions = (name, fallback) => (VOCAB ? VOCAB.options(name) : fallback);
+    const RELATION_OPTIONS_FALLBACK = [
+        ["continues", "Continues: the same community, or its successor by organisation or descent"],
+        ["succeeds", "Succeeds: the place passed to this community"],
+        ["neither", "Neither: a new place of worship"],
+        ["uncertain", "Uncertain: the evidence cannot settle it"],
+    ];
+    const RELATION_OPTIONS = vocabOptions("IDENTITY_RELATION", RELATION_OPTIONS_FALLBACK);
+    const MANNER_OPTIONS_FALLBACK = [
+        ["gift", "gift"], ["sale", "sale"], ["lease", "lease"], ["bequest", "bequest"], ["merger", "merger"],
+        ["conquest", "conquest"], ["seizure", "seizure"], ["exclusion", "exclusion"], ["legal_award", "legal award"],
+        ["other", "other"], ["unknown", "unknown"],
+    ];
+    const MANNER_OPTIONS = vocabOptions("MANNER_OF_PASSAGE", MANNER_OPTIONS_FALLBACK);
+    const NEITHER_OPTIONS_FALLBACK = [
+        ["ground_or_building_holder_only", "Acquired from a holder of the ground or building alone"],
+        ["inactive_site_taken_without_consent", "Occupied an inactive site without the holding body's consent"],
+        ["new_foundation_on_ground", "Founded a new place on the ground of an earlier one"],
+    ];
+    const NEITHER_OPTIONS = vocabOptions("NEITHER_REASON", NEITHER_OPTIONS_FALLBACK);
+    const PLACE_LINK_TYPES_FALLBACK = [
+        ["predecessor", "Predecessor (the other place came before this one)"],
+        ["by_location", "Linked by location"],
+        ["possible_continuation", "Possible continuation (this place may continue the other)"],
+        ["moved_from", "Moved from (this place's community came from the other)"],
+        ["merged_into", "Merged into"],
+        ["split_from", "Split from"],
+        ["shares_precinct", "Shares a precinct with"],
+        ["reuses_building", "Reuses the building of"],
+        ["component_of", "Part of"],
+    ];
+    const PLACE_LINK_TYPES = vocabOptions("PLACE_LINK_TYPE", PLACE_LINK_TYPES_FALLBACK);
+    const ANY_BASIS_PLACE_LINKS = ["shares_precinct", "reuses_building", "component_of"];
+    // PLACE_LINK_RULES in convex/lib/identityLinks.ts
+    const PLACE_LINK_RULES = {
+        same_site: { required: [], allowed: ["moved_from"] },
+        conversion: { required: [], allowed: [] },
+        successor_at_new_site: { required: ["predecessor"], allowed: [] },
+        end_and_new_foundation: { required: ["by_location"], allowed: ["predecessor"] },
+        new_candidate: { required: [], allowed: [] },
+        duplicate: { required: [], allowed: [] },
+        split: { required: ["split_from"], allowed: [] },
+        merge: { required: ["merged_into"], allowed: [] },
+        uncertain: { required: ["possible_continuation"], allowed: ["by_location"] },
+    };
+    // CRITERION_REASONS in convex/model.ts; other is offered under each
+    const reasonLabel = (value, fallback) => (VOCAB ? VOCAB.label("CRITERION_REASON", value) : fallback);
+    const CRITERIA = [
+        ["c1", "Criterion 1: a site that can be located", [["not_locatable", reasonLabel("not_locatable", "cannot be located")]]],
+        ["c2", "Criterion 2: recurring religious worship", [["held_once_only", reasonLabel("held_once_only", "held once only")], ["not_worship_addressee", reasonLabel("not_worship_addressee", "not addressed to beings beyond ordinary human agency")], ["burial_and_commemoration_only", reasonLabel("burial_and_commemoration_only", "burial and commemoration only")]]],
+        ["c3", "Criterion 3: worship by or for a community", [["single_household", reasonLabel("single_household", "one household only")], ["no_named_community", reasonLabel("no_named_community", "no named community")], ["worship_for_one_person", reasonLabel("worship_for_one_person", "worship for one person")]]],
+    ];
+    const OTHER_REASON_LABEL = reasonLabel("other", "other");
+    const REJECTION_KINDS_FALLBACK = [
+        ["criteria_not_met", "Does not meet the project's criteria"],
+        ["civic_observance", "Civic observance"],
+        ["component_of_other_place", "Part of another place of worship"],
+        ["data_problem", "Data problem (wrong site, unsupported claim)"],
+        ["system_test", "System test"],
+    ];
+    const REJECTION_KINDS = vocabOptions("REJECTION_KIND", REJECTION_KINDS_FALLBACK);
+
+    function optionLabel(options, value) {
+        const found = options.find(([key]) => key === value);
+        return found ? found[1] : human(value || "");
+    }
+
+    function placeLinkTypeLabel(type) {
+        return optionLabel(PLACE_LINK_TYPES, type).replace(/ \(.*\)$/, "").toLowerCase();
+    }
+
+    function chainDateText(date) {
+        if (!date) return "";
+        if (date.mode === "known") return String(date.date || "");
+        if (date.mode === "between") return `${date.not_earlier_than || ""}–${date.not_later_than || ""}`;
+        if (date.mode === "by") return `by ${date.not_later_than || ""}`;
+        return "";
+    }
+
+    // a year or partial date typed in a from or to box, as a chain date
+    function chainDateFromText(text) {
+        const value = String(text || "").trim();
+        return value ? { mode: "known", date: value } : undefined;
+    }
+
+    // movedFromPassageKey in convex/lib/identityFindings.ts
+    function movedFromPassageKey(ref) {
+        return ["move", "moved_from", String(ref || "").trim()].join("|");
+    }
+
+    // the passages the form answers: the server's, and a move for each
+    // moved_from link the reviewer has added
+    function currentPassages() {
+        const passages = [...(state.passages || [])];
+        for (const link of state.placeLinks || []) {
+            const ref = String(link.other_place_ref || "").trim();
+            if (link.link_type !== "moved_from" || !ref) continue;
+            const key = movedFromPassageKey(ref);
+            if (passages.some((passage) => passage.passage_key === key)) continue;
+            const date = link.start || link.end || passages[0]?.passage_date || { mode: "known", date: "" };
+            passages.push({ passage_key: key, kind: "move", passage_date: date, label: `Moved, ${chainDateText(date) || "date not given"}`, link_ids: [], occupancy_ids: [] });
+        }
+        return passages;
+    }
+
+    function blankAccount() {
+        return { relation: "", manner_of_passage: "", neither_reason: "", rejected_reading: "", account_source: "", evidence_to_settle: "", move_distance_m: "", precinct_not_shown: false };
+    }
+
+    function accountsFor(key) {
+        if (!state.findings) state.findings = {};
+        if (!state.findings[key]) state.findings[key] = [blankAccount()];
+        return state.findings[key];
+    }
+
+    // the findings to send: every account with a relation, competing when a
+    // passage holds more than one
+    function findingsPayload() {
+        const out = [];
+        for (const passage of currentPassages()) {
+            const accounts = (state.findings?.[passage.passage_key] || []).filter((account) => account.relation);
+            for (const account of accounts) {
+                const finding = {
+                    passage_key: passage.passage_key,
+                    passage_date: passage.passage_date,
+                    relation: account.relation,
+                    rejected_reading: String(account.rejected_reading || "").trim(),
+                    account_source: String(account.account_source || "").trim(),
+                    competing: accounts.length > 1,
+                };
+                if (account.relation === "succeeds" && account.manner_of_passage) finding.manner_of_passage = account.manner_of_passage;
+                if (account.relation === "neither" && account.neither_reason) finding.neither_reason = account.neither_reason;
+                if (String(account.evidence_to_settle || "").trim()) finding.evidence_to_settle = String(account.evidence_to_settle).trim();
+                const distance = Number(account.move_distance_m);
+                if (passage.kind === "move" && String(account.move_distance_m ?? "").trim() !== "" && Number.isFinite(distance)) finding.move_distance_m = distance;
+                if (passage.kind === "move" && account.precinct_not_shown) finding.precinct_shown = false;
+                out.push(finding);
+            }
+        }
+        return out;
+    }
+
+    function placeLinksPayload() {
+        return (state.placeLinks || [])
+            .filter((link) => String(link.other_place_ref || "").trim() || link.link_type)
+            .map((link) => {
+                const out = { link_type: link.link_type, other_place_ref: String(link.other_place_ref || "").trim() };
+                if (link.start) out.start = link.start;
+                if (link.end) out.end = link.end;
+                if (String(link.note || "").trim()) out.note = String(link.note).trim();
+                return out;
+            });
+    }
+
+    // assertPlaceLinks in convex/lib/identityLinks.ts, with the own-place
+    // check the server's resolver makes
+    function placeLinksProblem(basis, links, task) {
+        if (basis === "relocation") return "Relocation is no longer an identity basis.";
+        if (links.length > 10) return "Link at most 10 places.";
+        const rule = PLACE_LINK_RULES[basis] || { required: [], allowed: [] };
+        const allowed = new Set([...rule.required, ...rule.allowed, ...ANY_BASIS_PLACE_LINKS]);
+        const own = ownTaskIdentifiers(task);
+        const seen = new Set();
+        for (const link of links) {
+            if (!link.link_type) return "Choose the type of each linked place.";
+            if (!link.other_place_ref) return `Name the other place for the "${placeLinkTypeLabel(link.link_type)}" link.`;
+            if (link.other_place_ref.length > 200) return "Each linked place identifier must be 200 characters or fewer.";
+            if (/\p{Cc}/u.test(link.other_place_ref)) return "A linked place identifier cannot contain control characters.";
+            if (own.includes(link.other_place_ref)) return "A linked place must be another place, not this task's own record.";
+            const key = `${link.link_type}|${link.other_place_ref}`;
+            if (seen.has(key)) return `The "${placeLinkTypeLabel(link.link_type)}" link to ${link.other_place_ref} is given twice.`;
+            seen.add(key);
+            if (!allowed.has(link.link_type)) {
+                return `A "${placeLinkTypeLabel(link.link_type)}" link does not fit ${basis ? identityLabel(basis) : "a decision without an identity basis"}. Choose the identity basis that relates the two places, or remove the link.`;
+            }
+        }
+        for (const type of rule.required) {
+            if (!links.some((link) => link.link_type === type)) return `This identity basis needs a "${placeLinkTypeLabel(type)}" link naming the other place.`;
+        }
+        return "";
+    }
+
+    // assertIdentityFindings in convex/lib/identityFindings.ts
+    function findingsProblem(passages, findings, accepting, basis, links) {
+        const byKey = new Map();
+        for (const finding of findings) {
+            const passage = passages.find((row) => row.passage_key === finding.passage_key);
+            const label = passage?.label || "a passage";
+            if (finding.rejected_reading.length < MIN_REJECTED_READING) return `"${label}": record the reading you set aside.`;
+            if (finding.account_source.length < 3) return `"${label}": name the source of this account.`;
+            if (finding.relation === "succeeds" && !finding.manner_of_passage) return `"${label}": say how the place passed.`;
+            if (finding.relation === "neither" && !finding.neither_reason) return `"${label}": say why the community neither continues nor succeeds to the earlier use.`;
+            if (finding.relation === "uncertain" && String(finding.evidence_to_settle || "").length < 8) return `"${label}": state what evidence would settle it.`;
+            if (finding.relation === "uncertain" && !links.some((link) => link.link_type === "possible_continuation")) {
+                return `"${label}" is uncertain: link the earlier place as a possible continuation (identity decision uncertain).`;
+            }
+            byKey.set(finding.passage_key, [...(byKey.get(finding.passage_key) || []), finding]);
+        }
+        for (const group of byKey.values()) {
+            const sources = group.map((finding) => finding.account_source.toLowerCase());
+            if (new Set(sources).size !== sources.length) return "Each competing account names its own source.";
+        }
+        if ((basis === "new_candidate" || basis === "end_and_new_foundation") && passages.some((passage) => passage.kind === "community_change")) return CONTINUING_WORSHIP_REFUSAL;
+        if (!accepting) return "";
+        const missing = passages.filter((passage) => !byKey.has(passage.passage_key));
+        if (missing.length > 0) return `Record an identity finding for each passage before accepting: ${missing.map((passage) => `"${passage.label}"`).join(", ")}.`;
+        for (const passage of passages) {
+            if (passage.kind === "resumption" && (byKey.get(passage.passage_key) || []).some((finding) => finding.relation === "neither" || finding.relation === "uncertain")) return RESUMPTION_REFUSAL;
+        }
+        return "";
+    }
+
+    // criteria 1 to 3 from the form: undefined while none is answered; a
+    // problem when some are and not all, or a criterion not met has no reason
+    function criteriaFromForm(form) {
+        const entries = CRITERIA.map(([key]) => [key, form[`criterion_${key}`]?.value || "", form[`criterion_${key}_reason`]?.value || "", String(form[`criterion_${key}_note`]?.value || "").trim()]);
+        if (entries.every(([, finding]) => !finding)) return { assessment: undefined, problem: "" };
+        if (entries.some(([, finding]) => !finding)) return { assessment: undefined, problem: "Assess all three criteria (met, not met or uncertain)." };
+        const assessment = {};
+        for (const [key, finding, reason, note] of entries) {
+            if (finding === "not_met" && !reason) return { assessment: undefined, problem: `Criterion ${key.slice(1)} is not met: choose the reason.` };
+            if (reason === "other" && note.length < 8) return { assessment: undefined, problem: `Criterion ${key.slice(1)}: describe the other reason.` };
+            assessment[key] = { finding };
+            if (finding === "not_met") assessment[key].reason = reason;
+            if (note) assessment[key].reason_note = note;
+        }
+        return { assessment, problem: "" };
+    }
+
+    // the pill a criteria rejection reads as (rejectionPillText in
+    // convex/lib/reviewDecisionV2.ts)
+    function rejectionPillText(kind, assessment) {
+        if (!kind) return "Rejected";
+        if (kind !== "criteria_not_met") return optionLabel(REJECTION_KINDS, kind);
+        const parts = CRITERIA.filter(([key]) => assessment?.[key]?.finding === "not_met").map(([key, , reasons]) => {
+            const reason = assessment[key].reason;
+            const text = reason === "other" ? OTHER_REASON_LABEL : optionLabel(reasons, reason);
+            return `criterion ${key.slice(1)}${reason ? `: ${text}` : ""}`;
+        });
+        return parts.length === 0 ? optionLabel(REJECTION_KINDS, kind) : `${optionLabel(REJECTION_KINDS, kind)} (${parts.join("; ")})`;
+    }
+
+    function capitalise(text) {
+        const value = String(text || "");
+        return value ? value[0].toUpperCase() + value.slice(1) : value;
+    }
+
+    function optionsHtml(options, selected, placeholder) {
+        return `${placeholder === undefined ? "" : `<option value="">${escapeHtml(placeholder)}</option>`}${options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${value === selected ? "selected" : ""}>${escapeHtml(label)}</option>`).join("")}`;
+    }
+
+    // one fieldset per passage, one account block per account
+    function passageFindingsHtml(disabled) {
+        if (state.passagesError) return `<p class="review-warning">${escapeHtml(state.passagesError)}</p>`;
+        if (state.passages === null) return `<p class="muted">Loading the record's passages...</p>`;
+        const passages = currentPassages();
+        if (passages.length === 0) {
+            return `<p class="muted">The record shows no resumption, move or change of community, so no finding is needed.</p>`;
+        }
+        const off = disabled ? "disabled" : "";
+        return passages.map((passage) => {
+            const accounts = accountsFor(passage.passage_key);
+            return `
+                <fieldset class="chain-change passage-finding" data-passage-key="${escapeHtml(passage.passage_key)}">
+                    <legend>${escapeHtml(passage.label)}</legend>
+                    ${accounts.map((account, index) => {
+                        const field = (name) => `data-finding-key="${escapeHtml(passage.passage_key)}" data-finding-index="${index}" data-finding-field="${name}"`;
+                        const id = (name) => `finding-${escapeHtml(passage.passage_key).replace(/[^A-Za-z0-9_-]/g, "_")}-${index}-${name}`;
+                        return `
+                            <div class="finding-account">
+                                ${accounts.length > 1 ? `<p class="muted">Account ${index + 1}</p>` : ""}
+                                <label for="${id("relation")}">Relation</label>
+                                <select id="${id("relation")}" ${field("relation")} ${off}>${optionsHtml(RELATION_OPTIONS, account.relation, "Choose one...")}</select>
+                                ${account.relation && VOCAB?.gloss("IDENTITY_RELATION", account.relation) ? `<small class="muted">${escapeHtml(capitalise(VOCAB.gloss("IDENTITY_RELATION", account.relation)))}.</small>` : ""}
+                                ${account.relation === "uncertain" ? `
+                                    <div class="review-warning">An uncertain finding needs the identity decision uncertain and a Possible continuation link naming the earlier place. Resumed worship found uncertain cannot be accepted on this record.
+                                        <button type="button" class="secondary" data-action="add-possible-continuation" ${off}>Add a Possible continuation link</button>
+                                    </div>
+                                ` : ""}
+                                <div ${account.relation === "succeeds" ? "" : "hidden"}>
+                                    <label for="${id("manner")}">How the place passed</label>
+                                    <select id="${id("manner")}" ${field("manner_of_passage")} ${off}>${optionsHtml(MANNER_OPTIONS, account.manner_of_passage, "Choose one...")}</select>
+                                </div>
+                                <div ${account.relation === "neither" ? "" : "hidden"}>
+                                    <label for="${id("neither")}">Why neither</label>
+                                    <select id="${id("neither")}" ${field("neither_reason")} ${off}>${optionsHtml(NEITHER_OPTIONS, account.neither_reason, "Choose one...")}</select>
+                                </div>
+                                <label for="${id("rejected")}">The reading you set aside (required)</label>
+                                <input id="${id("rejected")}" type="text" maxlength="2048" aria-describedby="${id("rejected")}-help" value="${escapeHtml(account.rejected_reading)}" ${field("rejected_reading")} ${off}>
+                                <small class="muted" id="${id("rejected")}-help">The other way the record could be read, and why you did not take it.</small>
+                                <label for="${id("source")}">Source of this account (required)</label>
+                                <input id="${id("source")}" type="text" maxlength="2048" aria-describedby="${id("source")}-help" value="${escapeHtml(account.account_source)}" ${field("account_source")} ${off}>
+                                <small class="muted" id="${id("source")}-help">Where this account comes from: a document, a body, a person.</small>
+                                <div ${account.relation === "uncertain" ? "" : "hidden"}>
+                                    <label for="${id("settle")}">Evidence that would settle it</label>
+                                    <input id="${id("settle")}" type="text" maxlength="8000" value="${escapeHtml(account.evidence_to_settle)}" ${field("evidence_to_settle")} ${off}>
+                                </div>
+                                ${passage.kind === "move" ? `
+                                    <label for="${id("distance")}">Distance moved (metres)</label>
+                                    <input id="${id("distance")}" type="number" min="0" step="1" value="${escapeHtml(account.move_distance_m)}" ${field("move_distance_m")} ${off}>
+                                    <label class="inline-check"><input type="checkbox" ${account.precinct_not_shown ? "checked" : ""} ${field("precinct_not_shown")} ${off}> The sources do not show the precinct</label>
+                                ` : ""}
+                                ${accounts.length > 1 ? `<button type="button" class="secondary" data-action="remove-account" data-finding-key="${escapeHtml(passage.passage_key)}" data-finding-index="${index}" ${off}>Remove this account</button>` : ""}
+                            </div>
+                        `;
+                    }).join("")}
+                    <button type="button" class="secondary" data-action="add-account" data-finding-key="${escapeHtml(passage.passage_key)}" ${off}>Add a competing account</button>
+                </fieldset>
+            `;
+        }).join("");
+    }
+
+    function placeLinkRowsHtml(disabled) {
+        const off = disabled ? "disabled" : "";
+        const rows = state.placeLinks || [];
+        if (rows.length === 0) return `<p class="muted">No linked place.</p>`;
+        return rows.map((link, index) => {
+            const field = (name) => `data-link-index="${index}" data-link-field="${name}"`;
+            const dated = link.link_type === "shares_precinct";
+            // the direction each type reads in, under the row
+            const gloss = link.link_type && VOCAB ? VOCAB.gloss("PLACE_LINK_TYPE", link.link_type) : "";
+            return `
+                <div class="place-link-row">
+                    <div class="place-link-cell">
+                        <label for="placeLinkType-${index}">Link type</label>
+                        <select id="placeLinkType-${index}" ${field("link_type")} ${off}>${optionsHtml(PLACE_LINK_TYPES, link.link_type, "Choose one...")}</select>
+                    </div>
+                    <div class="place-link-cell">
+                        <label for="placeLinkRef-${index}">Other place</label>
+                        <input id="placeLinkRef-${index}" type="text" maxlength="200" autocomplete="off" value="${escapeHtml(link.other_place_ref || "")}" ${field("other_place_ref")} ${off}>
+                    </div>
+                    <div class="place-link-cell" ${dated ? "" : "hidden"}>
+                        <label for="placeLinkFrom-${index}">From</label>
+                        <input id="placeLinkFrom-${index}" type="text" inputmode="numeric" placeholder="YYYY" value="${escapeHtml(link.start?.date || "")}" ${field("start")} ${off}>
+                    </div>
+                    <div class="place-link-cell" ${dated ? "" : "hidden"}>
+                        <label for="placeLinkTo-${index}">To</label>
+                        <input id="placeLinkTo-${index}" type="text" inputmode="numeric" placeholder="YYYY, or blank if continuing" value="${escapeHtml(link.end?.date || "")}" ${field("end")} ${off}>
+                    </div>
+                    <div class="place-link-cell place-link-remove">
+                        <button type="button" class="secondary" data-action="remove-link" data-link-index="${index}" ${off}>Remove</button>
+                    </div>
+                    ${gloss ? `<small class="muted place-link-gloss">This link reads: ${escapeHtml(gloss)}.</small>` : ""}
+                </div>
+            `;
+        }).join("");
+    }
+
+    function rulingsPickerHtml(disabled) {
+        const register = window.PowRulingRegister?.RULINGS || [];
+        if (register.length === 0) return "";
+        const chosen = state.rulingsCited || new Set();
+        return `
+            <details id="rulingsCitedPicker" class="wide">
+                <summary>Rulings cited (<span id="rulingsCitedCount">${chosen.size}</span>)</summary>
+                <small class="muted">The rulings of the operational definition this decision rests on. A proposed rule is not yet ruled.</small>
+                <label for="rulingsFilter">Filter the rulings</label>
+                <input id="rulingsFilter" type="search" autocomplete="off" placeholder="An id or words from the ruling">
+                <div class="rulings-list">
+                    ${[...new Set(register.map((ruling) => ruling.section))].map((section) => `
+                        <div class="rulings-group" role="group" aria-label="${escapeHtml(section)}">
+                            <div class="rulings-section">${escapeHtml(section)}</div>
+                            ${register.filter((ruling) => ruling.section === section).map((ruling) => `
+                                <label class="inline-check" data-ruling-text="${escapeHtml(`${ruling.ruling_id} ${ruling.section} ${ruling.first_words}`.toLowerCase())}">
+                                    <input type="checkbox" data-ruling-id="${escapeHtml(ruling.ruling_id)}" ${chosen.has(ruling.ruling_id) ? "checked" : ""} ${disabled ? "disabled" : ""}>
+                                    <span>${escapeHtml(ruling.ruling_id)}</span>
+                                    ${ruling.status === "proposed" ? `<span class="badge-proposed" title="Proposed on ${escapeHtml(ruling.date)}; not yet ruled">Proposed rule</span>` : ""}
+                                    <span class="muted">${escapeHtml(ruling.first_words)}...</span>
+                                </label>
+                            `).join("")}
+                        </div>
+                    `).join("")}
+                </div>
+            </details>
+        `;
+    }
+
+    function criteriaHtml(disabled) {
+        const off = disabled ? "disabled" : "";
+        return `
+            <fieldset class="wide criteria-assessment">
+                <legend>Criteria</legend>
+                <small class="muted">Needed to accept, or to reject on the criteria. A criterion not met refuses acceptance; uncertain criteria are exported so a study can filter on them.</small>
+                ${CRITERIA.map(([key, label, reasons]) => `
+                    <div class="criterion-row">
+                        <label for="criterion_${key}">${escapeHtml(label)}</label>
+                        <select id="criterion_${key}" name="criterion_${key}" data-criterion="${key}" ${off}>
+                            ${optionsHtml(vocabOptions("CRITERION_FINDING", [["met", "Met"], ["not_met", "Not met"], ["uncertain", "Uncertain"]]), "", "Choose one...")}
+                        </select>
+                        <div id="criterion_${key}_reason_field" hidden>
+                            <label for="criterion_${key}_reason">Reason not met</label>
+                            <select id="criterion_${key}_reason" name="criterion_${key}_reason" data-criterion-reason="${key}" ${off}>
+                                ${optionsHtml([...reasons, ["other", OTHER_REASON_LABEL]], "", "Choose one...")}
+                            </select>
+                            <input id="criterion_${key}_note" name="criterion_${key}_note" type="text" maxlength="2048" placeholder="Describe the reason" aria-label="Criterion ${key.slice(1)} note" ${off}>
+                        </div>
+                    </div>
+                `).join("")}
+            </fieldset>
+        `;
+    }
+
+    function renderPassageFindings(form) {
+        const host = document.getElementById("passageFindings");
+        if (host) host.innerHTML = passageFindingsHtml(Boolean(form?.identityDecision?.disabled));
+    }
+
+    function renderPlaceLinkRows(form) {
+        const host = document.getElementById("placeLinkRows");
+        if (host) host.innerHTML = placeLinkRowsHtml(Boolean(form?.identityDecision?.disabled));
+    }
+
+    // the passages of the draft under review, fetched once the form is drawn
+    async function loadIdentityPassages(form, task, draft) {
+        state.passages = null;
+        state.passagesError = "";
+        if (!draft) {
+            state.passages = [];
+            renderPassageFindings(form);
+            return;
+        }
+        const token = state.selectionToken;
+        try {
+            const rows = typeof client.request === "function"
+                ? await client.request("query", "reviews:listIdentityPassagesForDraft", { taskId: task.task_id, evidenceDraftId: draft.evidence_draft_id })
+                : [];
+            if (token !== state.selectionToken) return;
+            state.passages = Array.isArray(rows) ? rows : [];
+        } catch (error) {
+            if (token !== state.selectionToken) return;
+            state.passages = [];
+            state.passagesError = `The record's passages could not be loaded (${error.message || "unknown error"}). Acceptance needs a finding for each; reload the task.`;
+        }
+        renderPassageFindings(form);
+        // a record with passages needs a finding for each: the section opens
+        // and its summary says so
+        const details = document.getElementById("identityAccounts");
+        const summary = document.getElementById("identityAccountsSummary");
+        const count = (state.passages || []).length;
+        if (summary) summary.textContent = count > 0 ? `Basis and accounts: ${count} passage${count === 1 ? " needs" : "s need"} a finding` : "Basis and accounts";
+        if (details && (count > 0 || state.passagesError)) details.open = true;
+    }
+
+    // the link an identity basis requires, said only when that basis is chosen
+    const BASIS_LINK_NEEDED = {
+        successor_at_new_site: "A successor at a new site needs a Predecessor link.",
+        end_and_new_foundation: "An end and new foundation needs the earlier place, Linked by location.",
+        merge: "A merge needs a Merged into link.",
+        split: "A split needs a Split from link.",
+        uncertain: "An uncertain decision needs a Possible continuation link.",
+    };
+
+    function reflectV2Choices(form) {
+        const basis = form.identityDecision?.value || "";
+        const needed = document.getElementById("placeLinksNeeded");
+        if (needed) {
+            needed.textContent = BASIS_LINK_NEEDED[basis] || "";
+            needed.hidden = !BASIS_LINK_NEEDED[basis];
+        }
+        const legacy = document.getElementById("legacyLinkField");
+        if (legacy) legacy.hidden = basis !== "duplicate";
+        const rejecting = form.decisionStatus?.value === "rejected";
+        const rejectField = document.getElementById("rejectionKindField");
+        if (rejectField) rejectField.hidden = !rejecting;
+        for (const [key] of CRITERIA) {
+            const reasonField = document.getElementById(`criterion_${key}_reason_field`);
+            if (reasonField) reasonField.hidden = form[`criterion_${key}`]?.value !== "not_met";
+        }
+        const pill = document.getElementById("rejectionPill");
+        if (pill) {
+            const kind = form.rejectionKind?.value || "";
+            const { assessment } = criteriaFromForm(form);
+            pill.hidden = !rejecting || !kind;
+            pill.textContent = rejectionPillText(kind, assessment);
+        }
+        const caveat = document.getElementById("criteriaCaveat");
+        if (caveat) caveat.hidden = !(rejecting && form.rejectionKind?.value === "criteria_not_met");
+    }
+
+    function wireReviewV2(form) {
+        state.placeLinks = [];
+        state.findings = {};
+        state.rulingsCited = new Set();
+        const onChange = (event) => {
+            const target = event.target;
+            if (!target || !target.dataset) return;
+            const data = target.dataset;
+            if (data.linkIndex !== undefined && data.linkField) {
+                const link = state.placeLinks[Number(data.linkIndex)];
+                if (!link) return;
+                if (data.linkField === "start" || data.linkField === "end") link[data.linkField] = chainDateFromText(target.value);
+                else link[data.linkField] = String(target.value || "").trim();
+                if (state.linkConfirmation !== null) clearLinkConfirmation(form);
+                if (event.type === "change") {
+                    renderPlaceLinkRows(form);
+                    renderPassageFindings(form);
+                }
+                return;
+            }
+            if (data.findingKey !== undefined && data.findingField) {
+                const account = accountsFor(data.findingKey)[Number(data.findingIndex)];
+                if (!account) return;
+                account[data.findingField] = data.findingField === "precinct_not_shown" ? Boolean(target.checked) : target.value;
+                if (event.type === "change" && data.findingField === "relation") renderPassageFindings(form);
+                return;
+            }
+            if (data.rulingId) {
+                if (target.checked) state.rulingsCited.add(data.rulingId);
+                else state.rulingsCited.delete(data.rulingId);
+                const count = document.getElementById("rulingsCitedCount");
+                if (count) count.textContent = String(state.rulingsCited.size);
+                return;
+            }
+            reflectV2Choices(form);
+        };
+        form.addEventListener("input", onChange);
+        form.addEventListener("change", onChange);
+        form.addEventListener("click", (event) => {
+            const button = event.target?.closest ? event.target.closest("[data-action]") : null;
+            if (!button) return;
+            const action = button.dataset.action;
+            if (action === "add-link") {
+                state.placeLinks.push({ link_type: "", other_place_ref: "" });
+                renderPlaceLinkRows(form);
+            } else if (action === "remove-link") {
+                state.placeLinks.splice(Number(button.dataset.linkIndex), 1);
+                if (state.linkConfirmation !== null) clearLinkConfirmation(form);
+                renderPlaceLinkRows(form);
+                renderPassageFindings(form);
+            } else if (action === "add-account") {
+                accountsFor(button.dataset.findingKey).push(blankAccount());
+                renderPassageFindings(form);
+            } else if (action === "remove-account") {
+                accountsFor(button.dataset.findingKey).splice(Number(button.dataset.findingIndex), 1);
+                renderPassageFindings(form);
+            } else if (action === "add-possible-continuation") {
+                // the uncertain finding's link, ready for the earlier place
+                if (!state.placeLinks.some((link) => link.link_type === "possible_continuation")) {
+                    state.placeLinks.push({ link_type: "possible_continuation", other_place_ref: "" });
+                }
+                if (form.identityDecision && !form.identityDecision.disabled) form.identityDecision.value = "uncertain";
+                renderPlaceLinkRows(form);
+                reflectV2Choices(form);
+                document.querySelector?.("#placeLinkRows input")?.focus?.();
+            }
+        });
+        // the rulings list narrows as the reviewer types an id or words
+        const filter = document.getElementById("rulingsFilter");
+        filter?.addEventListener?.("input", () => {
+            const words = String(filter.value || "").trim().toLowerCase();
+            document.querySelectorAll?.("#rulingsCitedPicker [data-ruling-text]").forEach((row) => {
+                row.hidden = Boolean(words) && !row.dataset.rulingText.includes(words);
+            });
+            document.querySelectorAll?.("#rulingsCitedPicker .rulings-group").forEach((group) => {
+                group.hidden = ![...group.querySelectorAll("[data-ruling-text]")].some((row) => !row.hidden);
+            });
+        });
+        reflectV2Choices(form);
+    }
+
+    // true when a community an active period of the draft under review names
+    // has its grouping left not sure (assertGroupingSettled on the server)
+    function groupingUnsettled() {
+        const draftId = currentDraft()?.evidence_draft_id;
+        if (!draftId || !state.occupancy) return false;
+        const active = new Set((state.occupancy.occupancies || [])
+            .filter((row) => row.parent_evidence_draft_id === draftId && row.claim_status === "submitted")
+            .map((row) => row.link_id)
+            .filter(Boolean));
+        return (state.occupancy.links?.[draftId] || []).some((link) => active.has(link.link_id) && link.grouping_basis === "uncertain");
+    }
+
+    // opens the section that holds a refused field and puts focus on it
+    function focusProblem(form, focus) {
+        if (focus === "findings") {
+            const details = document.getElementById("identityAccounts");
+            if (details) details.open = true;
+            const unanswered = [...(document.querySelectorAll?.("[data-finding-field]") || [])].find((field) => !field.disabled && !String(field.value || "").trim());
+            unanswered?.focus?.();
+        } else if (focus === "placeLinks") {
+            document.querySelector?.("#placeLinkRows select, #placeLinkRows input")?.focus?.();
+        } else if (focus === "criteria") {
+            const empty = CRITERIA.map(([key]) => form[`criterion_${key}`]).find((field) => field && !field.value);
+            (empty || form[`criterion_${CRITERIA[0][0]}`])?.focus?.();
+        } else if (focus === "communities") {
+            document.querySelector?.(".community-links")?.scrollIntoView?.({ block: "center" });
+        }
+    }
+
+    // the review_v2 parts of the payload, or the first problem with them
+    function reviewV2Parts(form, decisionStatus, identityBasis, task) {
+        const accepting = decisionStatus === "accepted_for_export";
+        if (accepting && !identityBasis) return { problem: "Choose the identity decision before accepting (new place, no predecessor, is a valid answer)." };
+        const placeLinks = placeLinksPayload();
+        const linkProblem = placeLinksProblem(identityBasis, placeLinks, task);
+        if (linkProblem) return { problem: linkProblem, focus: "placeLinks" };
+        const { assessment, problem: criteriaProblem } = criteriaFromForm(form);
+        if (criteriaProblem) return { problem: criteriaProblem, focus: "criteria" };
+        if (accepting && !assessment) return { problem: "Assess criteria 1 to 3 (met, not met or uncertain) before accepting.", focus: "criteria" };
+        if (accepting && CRITERIA.some(([key]) => assessment[key].finding === "not_met")) {
+            return { problem: "A place that does not meet a criterion cannot be accepted. Reject it as not meeting the project's criteria, or revise the assessment." };
+        }
+        const rejectionKind = decisionStatus === "rejected" ? (form.rejectionKind?.value || "") : "";
+        if (decisionStatus === "rejected" && !rejectionKind) return { problem: "Choose why the record is rejected." };
+        if (rejectionKind === "criteria_not_met" && !CRITERIA.some(([key]) => assessment?.[key]?.finding === "not_met")) {
+            return { problem: "A rejection on the criteria needs at least one criterion marked not met, with its reason." };
+        }
+        if (rejectionKind === "component_of_other_place" && !placeLinks.some((link) => link.link_type === "component_of")) {
+            return { problem: "Name the place this one is part of, with a \"part of\" link." };
+        }
+        if (accepting && groupingUnsettled()) return { problem: UNCERTAIN_GROUPING_REFUSAL, focus: "communities" };
+        const passages = currentPassages();
+        if (accepting && state.passages === null) return { problem: "The record's passages are still loading. Wait for them before accepting." };
+        const findings = findingsPayload();
+        const findingsIssue = findingsProblem(passages, findings, accepting, identityBasis, placeLinks);
+        if (findingsIssue) return { problem: findingsIssue, focus: "findings" };
+        const rulings = [...(state.rulingsCited || [])].sort();
+        return {
+            problem: "",
+            parts: {
+                review_contract_version: REVIEW_CONTRACT_VERSION,
+                place_links: placeLinks.length > 0 ? placeLinks : undefined,
+                identity_findings: findings.length > 0 ? findings : undefined,
+                criteria_assessment: assessment,
+                rejection_kind: rejectionKind || undefined,
+                rulings_cited: rulings.length > 0 ? rulings : undefined,
+            },
+        };
     }
 
     function decisionForm(task, draft) {
@@ -2074,15 +3202,46 @@ function human(value) {
                     <label for="identityDecision">Identity decision</label>
                     <select id="identityDecision" name="identityDecision" ${canDecide ? "" : "disabled"}>
                         <option value="">not specified</option>
-                        <option value="same_site">same site</option>
-                        <option value="new_candidate">new candidate</option>
+                        <option value="same_site">same place</option>
+                        <option value="conversion">conversion</option>
+                        <option value="successor_at_new_site">successor at a new site</option>
+                        <option value="end_and_new_foundation">end and new foundation</option>
+                        <option value="new_candidate">new place, no predecessor</option>
                         <option value="duplicate">duplicate</option>
                         <option value="split">split</option>
                         <option value="merge">merge</option>
-                        <option value="relocation">relocation</option>
                         <option value="uncertain">uncertain</option>
                     </select>
+                    <small class="muted identity-coding-rule">${escapeHtml(IDENTITY_CODING_RULE_NOTE)}</small>
                 </div>
+                <details id="identityAccounts" class="wide identity-accounts">
+                    <summary id="identityAccountsSummary">Basis and accounts</summary>
+                    <small class="muted">One finding for each resumption, move or change of community the record shows. Sources that disagree about one passage each get their own account.</small>
+                    <div id="passageFindings">${passageFindingsHtml(!canDecide)}</div>
+                </details>
+                <div class="wide">
+                    <label id="placeLinksLabel">Linked places</label>
+                    <div id="placeLinkRows" role="group" aria-labelledby="placeLinksLabel">${placeLinkRowsHtml(!canDecide)}</div>
+                    <button type="button" class="secondary" data-action="add-link" ${canDecide ? "" : "disabled"}>Add a linked place</button>
+                    <small class="muted">Other place: its site identifier (n123, w456, or pow:… where one map point holds two places), an OpenStreetMap reference (osm:node/123), a candidate identifier, or the task identifier of a place in the portal.</small>
+                    <small class="muted" id="placeLinksNeeded" hidden></small>
+                </div>
+                <div id="legacyLinkField" hidden>
+                    <label for="linkedSiteIds">Linked place</label>
+                    <input id="linkedSiteIds" name="linkedSiteIds" type="text" maxlength="2200" autocomplete="off" ${canDecide ? "" : "disabled"}>
+                    <small class="muted">For a duplicate: the record it repeats, by site identifier, OpenStreetMap reference, candidate identifier, task identifier or source record; separate several with commas.</small>
+                </div>
+                <div id="linkedSiteWarning" class="review-warning wide" role="status" aria-live="polite" hidden></div>
+                ${criteriaHtml(!canDecide)}
+                <div id="rejectionKindField" class="wide" hidden>
+                    <label for="rejectionKind">Reject as</label>
+                    <select id="rejectionKind" name="rejectionKind" ${canDecide ? "" : "disabled"}>
+                        ${optionsHtml(REJECTION_KINDS, "", "Choose one...")}
+                    </select>
+                    <span id="rejectionPill" class="state-pill tone-broken" hidden></span>
+                    <small id="criteriaCaveat" class="muted" hidden>${escapeHtml(CRITERIA_REJECTION_CAVEAT)}</small>
+                </div>
+                ${rulingsPickerHtml(!canDecide)}
                 ${hasOriginalPoint ? `
                     <div>
                         <label for="locationOutcome">Location ruling</label>
@@ -2112,7 +3271,7 @@ function human(value) {
                 <div class="wide">
                     <div id="decisionHelp" class="review-warning">${escapeHtml(canDecide ? decisionHint("") : task.status === "reopened" ? "This task was reopened and is with the contributor. It comes back to the queue when they submit new evidence; no decision can be recorded on it now." : "This task is already reviewed or exported. Change the queue status to inspect other work, or reopen it with a reason from the contributor portal if new evidence requires action.")}</div>
                     <button type="submit" class="primary" id="recordDecisionButton" ${state.busy || !canDecide || ownSubmission ? "disabled" : ""}>Record decision</button>
-                    <span id="decisionStatusText" class="muted">${draft ? `Draft: ${escapeHtml(draft.evidence_draft_id)}` : "Accepted-for-export requires an evidence draft."}</span>
+                    <span id="decisionStatusText" class="muted" role="alert">${draft ? `Draft: ${escapeHtml(draft.evidence_draft_id)}` : "Accepted-for-export requires an evidence draft."}</span>
                 </div>
                 <input type="hidden" name="taskId" value="${escapeHtml(task.task_id)}">
             </form>
@@ -2198,18 +3357,42 @@ function human(value) {
             return;
         }
 
+        // review_v2 (definition 0.1.7): typed place links name the other
+        // places; the untyped list stays for a duplicate's record alone
+        const identityBasis = form.identityDecision.value || undefined;
+        const linkedSiteIds = identityBasis === "duplicate" ? parseLinkedSiteIds(form.linkedSiteIds?.value) : [];
+        const legacyProblem = identityBasis === "duplicate" ? linkedSiteIdsProblem(identityBasis, linkedSiteIds, currentTask()) : "";
+        const v2 = legacyProblem ? { problem: legacyProblem } : reviewV2Parts(form, decisionStatus, identityBasis, currentTask());
+        if (v2.problem) {
+            statusText.textContent = v2.problem;
+            statusText.className = "state-banner tone-broken";
+            if (legacyProblem) form.linkedSiteIds?.focus();
+            else focusProblem(form, v2.focus);
+            return;
+        }
+        // every reference the server resolves, for the unmatched-link
+        // warning and the published-site lookup
+        const allLinkRefs = [...new Set([...linkedSiteIds, ...(v2.parts.place_links || []).map((link) => link.other_place_ref)])];
+
         const decision = {
             evidence_draft_id: draft?.evidence_draft_id,
             decision_status: decisionStatus,
             decision_note: form.decisionNote.value.trim() || undefined,
             accepted_action: form.acceptedAction.value.trim() || undefined,
-            identity_decision: form.identityDecision.value || undefined,
+            identity_decision: identityBasis,
+            linked_site_ids: linkedSiteIds.length > 0 ? linkedSiteIds : undefined,
             location_outcome: locationOutcome,
             target_year_affects: decisionStatus === "accepted_for_export"
                 ? targetYearAffectsFromDraft(draft)
                 : undefined,
             required_follow_up: form.requiredFollowUp.value.trim() || undefined,
+            ...v2.parts,
         };
+        // the reviewer pressed Record anyway on these links for this task
+        const linkKey = linkConfirmationKey(state.selected.task.task_id, allLinkRefs);
+        if (allLinkRefs.length > 0 && state.linkConfirmation === linkKey) {
+            decision.confirm_unmatched_links = true;
+        }
         // provenance: which AI recommendation was on screen and whether the
         // human followed it — explicit button choice wins, otherwise derived
         // from the decision so the record never overstates agreement
@@ -2230,14 +3413,22 @@ function human(value) {
         statusText.className = "muted";
         setTransport("saving");
         const selectedTask = state.selected.task;
+        // read before the published-site wait, during which the reviewer may
+        // open another task and replace the snapshot (greptile, pr #216)
+        const heldSnapshot = state.reviewSnapshot;
+        const snapshotHash = heldSnapshot ? heldSnapshot.snapshot_hash : undefined;
+        const includeJudgments = Array.isArray(heldSnapshot?.snapshot?.recorded_judgments) ? true : undefined;
         try {
+            if (!decision.confirm_unmatched_links && await linksArePublishedNzSites(allLinkRefs)) {
+                decision.confirm_unmatched_links = true;
+            }
             const result = await client.recordReviewDecision({
                 taskId: selectedTask.task_id,
                 decision,
                 // sent whenever a snapshot is held, whatever the decision
                 // status; the server requires it only for accepted_for_export
-                snapshotHash: state.reviewSnapshot ? state.reviewSnapshot.snapshot_hash : undefined,
-                includeJudgments: Array.isArray(state.reviewSnapshot?.snapshot?.recorded_judgments) ? true : undefined,
+                snapshotHash,
+                includeJudgments,
             });
             statusText.textContent = `Recorded. Task is now ${presentRow({ status: result.task_status }).label.toLowerCase()}.`;
             statusText.className = "state-banner tone-done";
@@ -2250,6 +3441,23 @@ function human(value) {
             renderDecisionRecorded(result.task_status, previousIds, decidedTaskId);
         } catch (error) {
             const message = error.message || "Could not record the review decision.";
+            // a warning, not an error: the links may be right, and pressing
+            // Record anyway sends the same links with the confirmation
+            const warning = decision.confirm_unmatched_links ? "" : unmatchedLinkWarning(message);
+            // the reviewer moved to another task while this one was in
+            // flight: its form is gone, so the warning has nowhere to go
+            if (warning && state.selected?.task?.task_id !== selectedTask.task_id) {
+                setTransport("ready");
+                return;
+            }
+            if (warning) {
+                state.linkConfirmation = linkKey;
+                showLinkConfirmation(form, warning);
+                statusText.textContent = "Check the linked place. Record anyway keeps it as entered.";
+                statusText.className = "state-banner tone-act";
+                setTransport("ready");
+                return;
+            }
             // the server answered, so transport is fine; the refusal stays
             // on screen and the record button is the retry
             statusText.textContent = /stale/i.test(message) ? message : `${message} Check the form and record again.`;
@@ -2307,7 +3515,7 @@ function human(value) {
     // the dom tests load this file with the flag set and drive the pure-ish
     // renderers directly; the page itself boots as before
     if (window.__POW_TEST_NO_BOOTSTRAP__) {
-        window.__PowReviewPortalTest = { state, els, renderQueue, renderQueueRollup, renderDetail, renderEmptyDetail, decisionForm, wireRevertReopen, wireDecisionForm, setDecisionFormValues, setTransport, renderAuth };
+        window.__PowReviewPortalTest = { state, els, renderQueue, renderQueueRollup, renderDetail, renderEmptyDetail, decisionForm, wireRevertReopen, wireDecisionForm, submitDecision, setDecisionFormValues, setTransport, renderAuth, setupBoundary, setupPageLabel, parseLinkedSiteIds, linkedSiteIdsProblem, canDownloadRejected, rejectedCandidatesJsonl, identityLabel, placeLinksProblem, findingsProblem, criteriaFromForm, rejectionPillText, currentPassages, passageFindingsHtml, reviewV2Parts };
     } else {
         init();
     }

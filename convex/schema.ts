@@ -70,6 +70,29 @@ import {
   evidenceVersionKind,
   evidenceHeadChangeKind,
   revisionIntent,
+  occupancyCardKind,
+  occupancyOccurrence,
+  establishedBasis,
+  occupancyCoverage,
+  occupancySourceKind,
+  communityRole,
+  participationMode,
+  asyncBasis,
+  groupingBasis,
+  derivedLinkStatus,
+  derivedBridgeable,
+  pendingRederivation,
+  definitionStamp,
+  reviewContractVersion,
+  identityFinding,
+  criteriaAssessment,
+  rejectionKind,
+  communityType,
+  placeStatus,
+  placeRefKind,
+  placeLinkType,
+  functionChainDateInput,
+  occupancyBridgeStatus,
 } from "./model";
 import {
   judgmentAccessMethod,
@@ -293,6 +316,9 @@ export default defineSchema({
     // r-f1': the level of use (regular or intermittent) a reviewer confirmed
     // with each present census year
     target_year_use_levels: v.optional(targetYearUseLevelSet),
+    // definition 0.1.7: the length of the uncovered gap behind each year a
+    // reviewer bridged (basis bridged)
+    target_year_gap_years: v.optional(v.record(v.string(), v.number())),
     privacy_flag: privacyFlag,
     licence_flag: licenceFlag,
     validation_summary: v.optional(v.any()),
@@ -363,6 +389,11 @@ export default defineSchema({
     chain_index: v.optional(v.number()),
     chain_change: v.optional(v.union(v.literal("start"), functionChainChange)),
     chain_label: v.optional(v.string()),
+    // definition 0.1.7: the coded value of a dated-attribute claim (legal
+    // standing, site state, other use, classifications, polity) and the
+    // authority behind a legal classification
+    value_code: v.optional(v.string()),
+    issuing_authority: v.optional(v.string()),
   })
     .index("by_historical_claim_id", ["historical_claim_id"])
     .index("by_parent_evidence_draft_id", ["parent_evidence_draft_id"])
@@ -413,6 +444,14 @@ export default defineSchema({
     source_account: v.string(),
     uncertainty_note: v.optional(v.string()),
     privacy_flag: privacyFlag,
+    // occupancy_v2 (definition 0.1.7); absent on v1 rows
+    link_id: v.optional(v.string()),
+    card_kind: v.optional(occupancyCardKind),
+    occurrence: v.optional(occupancyOccurrence),
+    established_basis: v.optional(v.array(establishedBasis)),
+    coverage: v.optional(occupancyCoverage),
+    source_kind: v.optional(occupancySourceKind),
+    second_source_reference: v.optional(v.string()),
     created_by: v.id("users"),
     created_at: v.number(),
     updated_at: v.number(),
@@ -446,6 +485,18 @@ export default defineSchema({
     review_state: derivedReviewState,
     override_status: v.optional(derivedPresenceStatus),
     conflicts_observation: v.boolean(),
+    // derivation v4 (definition 0.1.7): the status of each community-use
+    // link this year; the number of communities in use, null when any link
+    // in use is unnamed; a gap a reviewer may bridge; what a newer
+    // derivation would give a confirmed row whose inputs did not change;
+    // and the definition the confirmation was made under
+    link_statuses: v.optional(v.array(derivedLinkStatus)),
+    communities_in_use: v.optional(v.union(v.number(), v.null())),
+    bridgeable: v.optional(derivedBridgeable),
+    // every eligible gap of the year, one per link, when there are several
+    bridgeable_gaps: v.optional(v.array(derivedBridgeable)),
+    pending_rederivation: v.optional(pendingRederivation),
+    confirmed_definition_stamp: v.optional(definitionStamp),
     created_at: v.number(),
     updated_at: v.number(),
   })
@@ -534,6 +585,10 @@ export default defineSchema({
     decision_note: v.optional(v.string()),
     accepted_action: v.optional(v.string()),
     identity_decision: v.optional(identityDecision),
+    // the place a successor, end and new foundation, split or merge is
+    // linked to (convex/lib/identityLinks.ts); outside decision_hash, like
+    // evidence_version_hash, until a version 2 envelope names it
+    linked_site_ids: v.optional(v.array(v.string())),
     location_outcome: v.optional(locationOutcome),
     target_year_affects: v.optional(v.array(targetYearAffect)),
     required_follow_up: v.optional(v.string()),
@@ -542,8 +597,18 @@ export default defineSchema({
     created_at: v.number(),
     updated_at: v.number(),
     decision_hash: v.optional(v.string()),
-    decision_hash_version: v.optional(v.literal(1)),
+    // version 2 (review_v2) adds the findings, place links, criteria,
+    // rejection kind, cited rulings and definition hash
+    decision_hash_version: v.optional(v.union(v.literal(1), v.literal(2))),
     review_snapshot_hash: v.optional(v.string()),
+    // review_v2 (definition 0.1.7). the place links of a v2 decision are
+    // rows of place_links, keyed by review_decision_id
+    review_contract_version: v.optional(reviewContractVersion),
+    identity_findings: v.optional(v.array(identityFinding)),
+    criteria_assessment: v.optional(criteriaAssessment),
+    rejection_kind: v.optional(rejectionKind),
+    rulings_cited: v.optional(v.array(v.string())),
+    definition_stamp: v.optional(definitionStamp),
     // the evidence version this decision refers to (outside decision_hash,
     // versions 0 and 1): pins acceptance to the exact content reviewed, so
     // retirement, restoration, or a later write never silently transfers it
@@ -573,11 +638,136 @@ export default defineSchema({
     legacy: v.optional(v.boolean()),
     created_at: v.number(),
     acceptance_hash: v.optional(v.string()),
+    // the place registry's site_id for the task, stamped on an accepted row
+    // (outside acceptance_hash and the decision hash)
+    site_registry_id: v.optional(v.string()),
   })
     .index("by_acceptance_id", ["acceptance_id"])
     .index("by_task", ["task_id"])
     .index("by_pi_time", ["pi_user_id", "created_at"])
     .index("by_outcome_time", ["outcome", "created_at"]),
+
+  // community-use links (definition 0.1.7): one row per link of a parent
+  // draft; the periods of the link carry its link_id. community_id is set
+  // by a reviewer matching or recording the community, which never resets a
+  // confirmation. convex has no unique indexes: the writing mutation keeps
+  // (parent_draft_id, link_id) unique
+  occupancy_links: defineTable({
+    parent_draft_id: v.string(),
+    task_id: v.string(),
+    link_id: v.string(),
+    community_label: v.optional(v.string()),
+    community_role: v.optional(communityRole),
+    participation_mode: v.optional(participationMode),
+    async_basis: v.optional(asyncBasis),
+    space_label: v.optional(v.string()),
+    organising_body_label: v.optional(v.string()),
+    worship_form_label: v.optional(v.string()),
+    tradition_label: v.optional(v.string()),
+    grouping_basis: v.optional(groupingBasis),
+    grouping_note: v.optional(v.string()),
+    community_id: v.optional(v.string()),
+    created_at: v.number(),
+    updated_at: v.number(),
+  })
+    .index("by_parent", ["parent_draft_id"])
+    .index("by_parent_link", ["parent_draft_id", "link_id"]),
+
+  // a reviewer's bridge across years between two records of one community
+  // (definition 0.1.7). active while its years equal a bridgeable gap the
+  // derivation reports; stale, and shown to the reviewer, once they differ
+  occupancy_bridges: defineTable({
+    parent_draft_id: v.string(),
+    task_id: v.string(),
+    link_id: v.string(),
+    from_year: v.number(),
+    to_year: v.number(),
+    gap_years: v.number(),
+    reviewer_id: v.id("users"),
+    note: v.string(),
+    created_at: v.number(),
+    definition_stamp: definitionStamp,
+    status: occupancyBridgeStatus,
+  })
+    .index("by_parent", ["parent_draft_id"])
+    .index("by_parent_status", ["parent_draft_id", "status"]),
+
+  // the place registry (definition 0.1.7, line 107): site_id is the
+  // place-of-worship identifier and the unit every count is taken over.
+  // minted at pi acceptance; a map ref with no place yet becomes the
+  // site_id, so published ids stay stable. never deleted or reused: a merge
+  // or split retires the place and names its replacements
+  places: defineTable({
+    site_id: v.string(),
+    status: placeStatus,
+    replaced_by: v.array(v.string()),
+    minted_from_task_id: v.string(),
+    minted_acceptance_id: v.string(),
+    // the identity basis of the decision the place was registered under:
+    // a place another task registered as new at a shared point is not
+    // joined by a same-place decision on that point
+    minted_identity_decision: v.optional(v.string()),
+    retired_by_acceptance_id: v.optional(v.string()),
+    // the places retired into this one (by a merge or a split), so an
+    // export holding only this place still records their retirement
+    replaces: v.optional(v.array(v.string())),
+    created_at: v.number(),
+  })
+    .index("by_site_id", ["site_id"])
+    .index("by_minted_task", ["minted_from_task_id"]),
+
+  // refs that resolve to a place: its tasks, osm objects, candidate ids and
+  // source records. a ref may name several places (two chapels at one
+  // hospital point), so by_ref is not unique
+  place_refs: defineTable({
+    site_id: v.string(),
+    ref: v.string(),
+    ref_kind: placeRefKind,
+    created_at: v.number(),
+  })
+    .index("by_ref", ["ref"])
+    .index("by_site_id", ["site_id"]),
+
+  // the minimal communities registry (definition 0.1.7): id, type, names
+  communities: defineTable({
+    community_id: v.string(),
+    community_type: communityType,
+    name: v.string(),
+    aliases: v.array(v.string()),
+    created_by: v.id("users"),
+    created_from_task_id: v.string(),
+    created_at: v.number(),
+  })
+    .index("by_community_id", ["community_id"])
+    .searchIndex("search_name", { searchField: "name" }),
+
+  // each community's name and aliases, normalised (communities.ts,
+  // normaliseCommunityName), so an exact name or alias is found by an index
+  // whatever the community's age; written with the community
+  community_name_keys: defineTable({
+    name_key: v.string(),
+    community_type: communityType,
+    community_id: v.string(),
+  })
+    .index("by_key_and_type", ["name_key", "community_type"]),
+
+  // typed, dated links between places written by an accepted review_v2
+  // decision. every link reads from from_ref to to_ref (schemas/README.md)
+  place_links: defineTable({
+    place_link_id: v.string(),
+    review_decision_id: v.string(),
+    task_id: v.string(),
+    from_ref: v.string(),
+    to_ref: v.string(),
+    link_type: placeLinkType,
+    start: v.optional(functionChainDateInput),
+    end: v.optional(functionChainDateInput),
+    note: v.optional(v.string()),
+    created_at: v.number(),
+  })
+    .index("by_task", ["task_id"])
+    .index("by_to_ref", ["to_ref"])
+    .index("by_review_decision_id", ["review_decision_id"]),
 
   // append-only AI review artifacts (docs/portal-claude-batch-review.md).
   // one row per (claim version, prompt version); re-reviews append with a

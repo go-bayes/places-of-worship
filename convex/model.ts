@@ -188,11 +188,16 @@ export const licenceFlag = v.union(
   v.literal("restricted"),
 );
 
+// definition 0.1.7: present and absent stay the stored values and read as
+// "in use" and "not in use" (schemas/README.md). unknown means no source
+// covers the year; uncertain means the evidence leaves open whether
+// qualifying worship took place
 export const targetYearStatus = v.union(
   v.literal("present"),
   v.literal("absent"),
   v.literal("uncertain"),
   v.literal("not_assessed"),
+  v.literal("unknown"),
 );
 
 export const reviewDecisionStatus = v.union(
@@ -292,6 +297,16 @@ export const historicalClaimKind = v.union(
   v.literal("leadership"),
   v.literal("shared_use"),
   v.literal("other"),
+  // definition 0.1.7: dated attributes that never feed the yearly
+  // derivation. value_code is checked per kind in
+  // convex/lib/historicalClaims.ts; classification_legal also names its
+  // issuing authority
+  v.literal("legal_standing"),
+  v.literal("site_state"),
+  v.literal("other_use"),
+  v.literal("classification_local"),
+  v.literal("classification_legal"),
+  v.literal("polity"),
 );
 
 export const historicalClaimTiming = v.union(
@@ -311,6 +326,9 @@ export const historicalClaimSourceBasis = v.union(
   v.literal("local_investigator_account"),
   v.literal("named_public_source"),
   v.literal("other"),
+  // definition 0.1.7: a community's own account of its history, recorded as
+  // its own description
+  v.literal("community_own_account"),
 );
 
 export const historicalClaimReferenceDateBasis = v.union(
@@ -319,33 +337,47 @@ export const historicalClaimReferenceDateBasis = v.union(
 );
 
 // occupancy_v1 (docs/development/occupancy-build-brief-2026-09-02.md):
-// a period with uncertainty at one location with uncertainty
-export const occupancyContractVersion = v.literal("occupancy_v1");
+// a period with uncertainty at one location with uncertainty.
+// occupancy_v2 (definition 0.1.7) adds the three claims of a period (did
+// worship take place, was it established, how often), the card kind,
+// coverage, the source kind and the community-use link the period belongs
+// to. a v1 segment is read exactly as before; a v2 segment carries the v2
+// fields, which convex/lib/occupancies.ts checks
+export const occupancyContractVersion = v.union(v.literal("occupancy_v1"), v.literal("occupancy_v2"));
 export const occupancyStartMode = v.union(
   v.literal("known"), v.literal("between"), v.literal("by"), v.literal("unknown"),
 );
 export const occupancyEndMode = v.union(
   v.literal("still_active"), v.literal("known"), v.literal("between"), v.literal("after"), v.literal("unknown"),
 );
+// arrival_stated and departure_stated (definition 0.1.7): this community
+// arrived or left; neither says anything about other worship at the place
 export const occupancyStartBasis = v.union(
   v.literal("founding_stated"), v.literal("reopening_stated"), v.literal("organisation_founded"),
   v.literal("building_dedication"), v.literal("first_seen_only"), v.literal("unknown"),
+  v.literal("arrival_stated"),
 );
 export const occupancyEndBasis = v.union(
   v.literal("closure_stated"), v.literal("last_seen_only"), v.literal("unknown"),
+  v.literal("departure_stated"),
 );
 // pr-f (ruling r-f2): a desacralisation is a datable ecclesiastical act,
 // distinct from a change of use
+// definition 0.1.6: relocated is a move to a distinct property (a new place,
+// linked by successor_site_id); moved_within_site keeps the same place
 export const occupancyEndReason = v.union(
   v.literal("closed"), v.literal("relocated"), v.literal("demolished"), v.literal("use_changed"),
-  v.literal("desacralised"), v.literal("unknown"),
+  v.literal("desacralised"), v.literal("unknown"), v.literal("moved_within_site"),
 );
 // pr-f: how often the place was used for worship during a period; the
 // census derivation counts regular, monthly, and several_times_a_year as
 // in use and the rest as uncertain (ruling r-f1)
+// definition 0.1.7 adds on_occasion_of_need and not_stated. uncertain stays
+// readable on stored rows and v1 writes, and is refused on v2 segments
 export const occupancyUseFrequency = v.union(
   v.literal("regular"), v.literal("monthly"), v.literal("several_times_a_year"),
   v.literal("annual"), v.literal("occasional"), v.literal("uncertain"),
+  v.literal("on_occasion_of_need"), v.literal("not_stated"),
 );
 export const occupancyDatePrecision = v.union(
   v.literal("day"), v.literal("month"), v.literal("year"), v.literal("bounded"), v.literal("unknown"),
@@ -353,6 +385,30 @@ export const occupancyDatePrecision = v.union(
 export const occupancyLocationRelation = v.union(
   v.literal("same_as_task_point"), v.literal("distinct"),
 );
+// occupancy_v2 period fields (definition 0.1.7, measurement over time).
+// a period card covers a span; an attestation is one dated record
+export const occupancyCardKind = v.union(v.literal("period"), v.literal("attestation"));
+// did the source show worship taking place there
+export const occupancyOccurrence = v.union(
+  v.literal("took_place"), v.literal("did_not_take_place"), v.literal("not_stated"),
+);
+// what shows the worship was established practice; an empty list means
+// the source shows worship took place without showing it established
+export const establishedBasis = v.union(
+  v.literal("named_as_functioning"), v.literal("officiant_named"),
+  v.literal("endowment_recorded"), v.literal("repeated_worship_recorded"),
+);
+// whether worship covers every year of a multi-year period, or falls
+// somewhere within it (the decade rule)
+export const occupancyCoverage = v.union(v.literal("throughout"), v.literal("somewhere_within"));
+// the kind of source behind a period: an osm record alone keeps confidence
+// low; street imagery alone shows the building, not worship
+export const occupancySourceKind = v.union(
+  v.literal("osm_record"), v.literal("street_imagery"), v.literal("other"),
+);
+// a community-use link id, minted by the client: "link:" and 16 base32
+// characters
+export const LINK_ID_PATTERN = /^link:[a-z2-7]{16}$/;
 export const occupancySegmentInput = v.object({
   contract_version: occupancyContractVersion,
   segment_index: v.number(),
@@ -380,7 +436,58 @@ export const occupancySegmentInput = v.object({
   source_account: v.string(),
   uncertainty_note: v.optional(v.string()),
   privacy_flag: privacyFlag,
+  // occupancy_v2 fields; absent on v1 segments. coverage is required on v2
+  // when a period spans more than one calendar year
+  link_id: v.optional(v.string()),
+  card_kind: v.optional(occupancyCardKind),
+  occurrence: v.optional(occupancyOccurrence),
+  established_basis: v.optional(v.array(establishedBasis)),
+  coverage: v.optional(occupancyCoverage),
+  source_kind: v.optional(occupancySourceKind),
+  second_source_reference: v.optional(v.string()),
 });
+
+// community-use links (definition 0.1.7): each community's worship at a
+// place is a link, and its periods carry its link_id. every attribute is
+// optional text or an enum; naming or matching a community never resets a
+// confirmation, so none of these enters the derivation's inputs hash
+export const communityRole = v.union(
+  v.literal("conducts"), v.literal("takes_part"), v.literal("on_whose_behalf"),
+);
+export const participationMode = v.union(
+  v.literal("assemble"), v.literal("separately"), v.literal("both"), v.literal("not_stated"),
+);
+// why worship by people who come separately is still worship by or for a
+// community; required when the mode is separately
+export const asyncBasis = v.union(
+  v.literal("consecrated"), v.literal("staffed"),
+  v.literal("custodian_or_religious_body"), v.literal("named_shrine_or_pilgrimage"),
+);
+// why two links belong to one place: one body organises the worship, or
+// they share one room. convex/lib/occupancies.ts requires it once a record
+// has two or more links
+export const groupingBasis = v.union(
+  v.literal("same_body"), v.literal("same_room"), v.literal("uncertain"),
+);
+export const MAX_LINK_LABEL = 200;
+export const occupancyLinkInput = v.object({
+  link_id: v.string(),
+  community_label: v.optional(v.string()),
+  community_role: v.optional(communityRole),
+  participation_mode: v.optional(participationMode),
+  async_basis: v.optional(asyncBasis),
+  space_label: v.optional(v.string()),
+  organising_body_label: v.optional(v.string()),
+  worship_form_label: v.optional(v.string()),
+  tradition_label: v.optional(v.string()),
+  grouping_basis: v.optional(groupingBasis),
+  grouping_note: v.optional(v.string()),
+});
+// how a link's status for a year reads (definition 0.1.7, line 33): a link
+// that is not in use does not make the place not in use
+export const linkYearStatus = v.union(
+  v.literal("in_use"), v.literal("not_in_use"), v.literal("uncertain"), v.literal("unknown"),
+);
 
 // pr-f function_chain_v1 (docs/development/function-chain-brief-2026-09-02.md,
 // rulings r-f1 to r-f4): what the place was and how that changed. one
@@ -473,12 +580,38 @@ export const pendingOccupancyCards = v.array(v.object({
   _provenance: v.optional(pendingOccupancyProvenance),
   // pr-f: the function chain typed under the cards travels on the first card
   _chain: v.optional(pendingFunctionChain),
+  // occupancy_v2 twins of the segment and link fields; "" is an unanswered
+  // select, as on the fields above
+  linkId: v.optional(v.string()),
+  cardKind: v.optional(v.union(v.literal(""), occupancyCardKind)),
+  occurrence: v.optional(v.union(v.literal(""), occupancyOccurrence)),
+  establishedBasis: v.optional(v.array(establishedBasis)),
+  coverage: v.optional(v.union(v.literal(""), occupancyCoverage)),
+  sourceKind: v.optional(v.union(v.literal(""), occupancySourceKind)),
+  secondSourceReference: v.optional(v.string()),
+  communityLabel: v.optional(v.string()),
+  communityRole: v.optional(v.union(v.literal(""), communityRole)),
+  participationMode: v.optional(v.union(v.literal(""), participationMode)),
+  asyncBasis: v.optional(v.union(v.literal(""), asyncBasis)),
+  spaceLabel: v.optional(v.string()),
+  organisingBodyLabel: v.optional(v.string()),
+  worshipFormLabel: v.optional(v.string()),
+  traditionLabel: v.optional(v.string()),
+  groupingBasis: v.optional(v.union(v.literal(""), groupingBasis)),
+  groupingNote: v.optional(v.string()),
 }));
 export const derivedPresenceStatus = v.union(
   v.literal("present"), v.literal("absent"), v.literal("uncertain"),
+  // derivation v4: no source covers the year
+  v.literal("unknown"),
 );
-// r-f1' (jb 2026-09-03): the level of use behind a present census year
-export const derivedUseLevel = v.union(v.literal("regular"), v.literal("intermittent"));
+// r-f1' (jb 2026-09-03): the level of use behind a present census year.
+// definition 0.1.7 adds worship on occasion of need and a frequency the
+// source does not state
+export const derivedUseLevel = v.union(
+  v.literal("regular"), v.literal("intermittent"),
+  v.literal("on_occasion_of_need"), v.literal("not_stated"),
+);
 export const targetYearUseLevelSet = v.record(v.string(), derivedUseLevel);
 // pr-f: the denomination in force for a census year, or an uncertain year
 // inside a change window naming both candidates
@@ -500,8 +633,12 @@ export const derivedStateAction = v.union(
   v.literal("derived"), v.literal("invalidated"), v.literal("confirmed"), v.literal("overridden"), v.literal("rejected"),
 );
 // how a target-year status on a draft came to be (ruled basis vocabulary)
+// bridged (definition 0.1.7): a reviewer judged that worship continued
+// across years no source covers, between two records of one community;
+// target_year_gap_years on the draft gives the length of that gap
 export const targetYearBasis = v.union(
   v.literal("source_observation"), v.literal("reviewer_confirmed_derivation"), v.literal("reviewer_override"),
+  v.literal("bridged"),
 );
 export const targetYearBasisSet = v.record(v.string(), targetYearBasis);
 
@@ -510,8 +647,17 @@ export const observationContractVersion = v.union(
   v.literal("rapid_current_v1"),
 );
 
+// the reviewer's identity basis (operational definition 0.1.6): conversion
+// keeps the place with a dated change of community; a successor at a new
+// site and an end and new foundation are new places linked to the earlier
+// one. relocation is the pre-0.1.6 value, when one identifier followed a
+// community to a new site; it stays in the validator so stored rows remain
+// valid, and applyReviewDecision refuses it on new decisions
 export const identityDecision = v.union(
   v.literal("same_site"),
+  v.literal("conversion"),
+  v.literal("successor_at_new_site"),
+  v.literal("end_and_new_foundation"),
   v.literal("new_candidate"),
   v.literal("duplicate"),
   v.literal("split"),
@@ -519,6 +665,183 @@ export const identityDecision = v.union(
   v.literal("relocation"),
   v.literal("uncertain"),
 );
+
+// the definition text a decision, confirmation or export was made under
+// (convex/lib/rulingRegister.generated.ts holds the current stamp)
+export const definitionStamp = v.object({
+  definition_version: v.string(),
+  definition_revision: v.string(),
+  definition_sha256: v.string(),
+});
+export const MAX_RULINGS_CITED = 20;
+
+// review_v2 (definition 0.1.7): an optional envelope on a review decision.
+// without it the v1 rules apply unchanged, so an open tab on the old
+// portal keeps working; refusing v1 is a later cut-over
+export const reviewContractVersion = v.literal("review_v2");
+
+// identity findings: one per passage that convex/lib/identityFindings.ts
+// detects (a resumption, a move, a change of community). competing
+// accounts of one passage are several findings with the same passage_key,
+// each marked competing
+export const identityRelation = v.union(
+  v.literal("continues"), v.literal("succeeds"), v.literal("neither"), v.literal("uncertain"),
+);
+export const mannerOfPassage = v.union(
+  v.literal("gift"), v.literal("sale"), v.literal("lease"), v.literal("bequest"),
+  v.literal("merger"), v.literal("conquest"), v.literal("seizure"), v.literal("exclusion"),
+  v.literal("legal_award"), v.literal("other"), v.literal("unknown"),
+);
+export const neitherReason = v.union(
+  v.literal("ground_or_building_holder_only"),
+  v.literal("inactive_site_taken_without_consent"),
+  v.literal("new_foundation_on_ground"),
+);
+export const MIN_REJECTED_READING = 8;
+export const identityFinding = v.object({
+  passage_key: v.string(),
+  passage_date: functionChainDateInput,
+  relation: identityRelation,
+  manner_of_passage: v.optional(mannerOfPassage),
+  neither_reason: v.optional(neitherReason),
+  // the reading the reviewer set aside, at least MIN_REJECTED_READING
+  // characters
+  rejected_reading: v.string(),
+  account_source: v.string(),
+  competing: v.boolean(),
+  evidence_to_settle: v.optional(v.string()),
+  move_distance_m: v.optional(v.number()),
+  precinct_shown: v.optional(v.boolean()),
+});
+
+// typed, dated links between places. every link reads from this place to
+// the other place (schemas/README.md); shares_precinct is symmetric
+export const placeLinkType = v.union(
+  v.literal("moved_from"),
+  v.literal("by_location"),
+  v.literal("possible_continuation"),
+  v.literal("reuses_building"),
+  v.literal("shares_precinct"),
+  v.literal("component_of"),
+  v.literal("predecessor"),
+  v.literal("merged_into"),
+  v.literal("split_from"),
+);
+export const placeLinkInput = v.object({
+  link_type: placeLinkType,
+  other_place_ref: v.string(),
+  start: v.optional(functionChainDateInput),
+  end: v.optional(functionChainDateInput),
+  note: v.optional(v.string()),
+});
+
+// the three criteria of the definition, each met, not met or uncertain. any
+// not_met refuses acceptance; uncertain criteria are exported so a study
+// can filter on them
+export const criterionFinding = v.union(v.literal("met"), v.literal("not_met"), v.literal("uncertain"));
+export const criterionReason = v.union(
+  // criterion 1
+  v.literal("not_locatable"),
+  // criterion 2
+  v.literal("held_once_only"), v.literal("not_worship_addressee"), v.literal("burial_and_commemoration_only"),
+  // criterion 3
+  v.literal("single_household"), v.literal("no_named_community"), v.literal("worship_for_one_person"),
+  // any criterion; needs reason_note
+  v.literal("other"),
+);
+export const CRITERION_REASONS = Object.freeze({
+  c1: Object.freeze(["not_locatable", "other"] as const),
+  c2: Object.freeze(["held_once_only", "not_worship_addressee", "burial_and_commemoration_only", "other"] as const),
+  c3: Object.freeze(["single_household", "no_named_community", "worship_for_one_person", "other"] as const),
+});
+export const criterionAssessment = v.object({
+  finding: criterionFinding,
+  reason: v.optional(criterionReason),
+  reason_note: v.optional(v.string()),
+});
+export const criteriaAssessment = v.object({
+  c1: criterionAssessment,
+  c2: criterionAssessment,
+  c3: criterionAssessment,
+});
+export const rejectionKind = v.union(
+  v.literal("criteria_not_met"),
+  v.literal("civic_observance"),
+  v.literal("component_of_other_place"),
+  v.literal("data_problem"),
+  v.literal("system_test"),
+);
+
+// value codes of the dated-attribute claim kinds, checked in
+// convex/lib/historicalClaims.ts. legal standing reads not_stated when no
+// claim exists (definition line 26); other_use takes a free label of at
+// most MAX_OTHER_USE_LABEL characters; classification_legal needs its
+// issuing authority
+export const LEGAL_STANDING_CODES = Object.freeze(["established", "tolerated", "unregistered", "prohibited", "concealed"] as const);
+export const LEGAL_STANDING_NOT_STATED = "not_stated";
+export const SITE_STATE_CODES = Object.freeze(["standing", "derelict", "ruined", "destroyed", "abandoned", "restored"] as const);
+export const MAX_OTHER_USE_LABEL = 120;
+
+// the minimal communities registry (definition 0.1.7): id, type and names
+export const communityType = v.union(
+  v.literal("congregation"),
+  v.literal("resident_religious_community"),
+  v.literal("kin_group"),
+  v.literal("served_population"),
+);
+
+// the place registry (definition 0.1.7, line 107): site_id is the
+// place-of-worship identifier. osm ids, candidate ids, task ids and source
+// record ids are refs that resolve to it; two places may share one ref
+export const placeStatus = v.union(v.literal("active"), v.literal("retired"));
+export const placeRefKind = v.union(
+  v.literal("task"), v.literal("osm"), v.literal("candidate"), v.literal("source_record"),
+);
+
+// a reviewer's bridge across years no source covers, between two records
+// of one community (definition 0.1.7). it applies only while its years
+// equal a bridgeable gap the derivation reports; otherwise it is stale
+export const occupancyBridgeStatus = v.union(v.literal("active"), v.literal("stale"));
+export const MIN_BRIDGE_NOTE = 8;
+
+// per-link statuses on a derived year row
+export const derivedLinkStatus = v.object({
+  link_id: v.string(),
+  link_status: linkYearStatus,
+  use_level: v.optional(derivedUseLevel),
+  rule_id: v.string(),
+  basis: v.optional(targetYearBasis),
+});
+export const derivedBridgeable = v.object({
+  link_id: v.string(),
+  from_year: v.number(),
+  to_year: v.number(),
+  gap_years: v.number(),
+});
+// a version-only change to the derivation keeps a confirmed row's status
+// and records here what the new derivation would give
+export const pendingRederivation = v.object({
+  derivation_version: v.string(),
+  derived_status: derivedPresenceStatus,
+  use_level: v.optional(derivedUseLevel),
+  rule_id: v.string(),
+  computed_at: v.number(),
+});
+
+// argument shapes of occupancies:recordBridge and
+// occupancies:assignLinkCommunity
+export const recordBridgeArgs = {
+  parentDraftId: v.string(),
+  linkId: v.string(),
+  fromYear: v.number(),
+  toYear: v.number(),
+  note: v.string(),
+};
+export const assignLinkCommunityArgs = {
+  parentDraftId: v.string(),
+  linkId: v.string(),
+  communityId: v.string(),
+};
 
 export const exportBatchStatus = v.union(
   v.literal("draft"),
@@ -725,6 +1048,10 @@ export const rapidCurrentObservationInput = v.object({
 
 export const historicalClaimInput = v.object({
   claim_kind: historicalClaimKind,
+  // definition 0.1.7: a coded value for the dated-attribute kinds, and the
+  // authority that issued a legal classification
+  value_code: v.optional(v.string()),
+  issuing_authority: v.optional(v.string()),
   claim_timing: historicalClaimTiming,
   claim_text: v.string(),
   earliest_supported_date: v.optional(v.string()),
@@ -802,9 +1129,23 @@ export const reviewDecisionInput = v.object({
   decision_note: v.optional(v.string()),
   accepted_action: v.optional(v.string()),
   identity_decision: v.optional(identityDecision),
+  linked_site_ids: v.optional(v.array(v.string())),
+  // true keeps linked places that no task carries after the warning that
+  // names them (jb, 2026-11-03); read by the resolver, never stored or hashed
+  confirm_unmatched_links: v.optional(v.boolean()),
   location_outcome: v.optional(locationOutcome),
   target_year_affects: v.optional(v.array(targetYearAffect)),
   required_follow_up: v.optional(v.string()),
   agent_review_id: v.optional(v.string()),
   agent_review_agreement: v.optional(agentReviewAgreement),
+  // review_v2 (definition 0.1.7); every field below is optional, and the
+  // v2 requirements apply only when review_contract_version is review_v2
+  review_contract_version: v.optional(reviewContractVersion),
+  identity_findings: v.optional(v.array(identityFinding)),
+  place_links: v.optional(v.array(placeLinkInput)),
+  criteria_assessment: v.optional(criteriaAssessment),
+  rejection_kind: v.optional(rejectionKind),
+  // ruling register ids (docs/ruling-register.json), at most
+  // MAX_RULINGS_CITED; proposed ids are kept and shown as proposed
+  rulings_cited: v.optional(v.array(v.string())),
 });

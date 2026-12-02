@@ -1,4 +1,8 @@
 const SEARCH_PARAMS = new URLSearchParams(window.location.search);
+// the public product name (jb ruling 2026-11-03): one name on every tab and
+// header, the country after it, and the surface as a muted sub-line; the
+// batch never names the page (jb 2026-09-20)
+const PRODUCT_NAME = "religionmap.org";
 const DEMO_MODE = SEARCH_PARAMS.get("demo") !== "0";
 const INTAKE_ENABLED = DEMO_MODE;
 const PATH_COUNTRY_PARAM = window.location.pathname.match(/\/regions\/([a-z]{2})\//)?.[1] || "";
@@ -19,7 +23,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "nz_verification_static_map_nomination",
         defaultAssignmentBatchId: "nz-temporal-ra-workpack-001",
         datedPlaces: "../nz/data/dated_places.geojson",
-        assignmentHeading: "New Zealand source-first test",
         // the pin panel's search and coordinate placeholders
         pinExample: { place: "St Paul's, Wellington", lat: -41.2865, lng: 174.7762 },
         // pure entry only: nz assigned tasks keep the guided form
@@ -49,7 +52,6 @@ const COUNTRY_CONFIGS = {
         mapSource: "vu_verification_static_map_workbench",
         nominationSource: "vu_verification_static_map_nomination",
         defaultAssignmentBatchId: "vu-source-first-test-001",
-        assignmentHeading: "Vanuatu source-first test",
         rapidCurrentEntry: true,
         rapidNominationEntry: true,
         temporalLossAction: {
@@ -78,7 +80,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "al_verification_static_map_nomination",
         defaultAssignmentBatchId: "al-source-first-test-001",
         datedPlaces: "../al/data/dated_places.geojson",
-        assignmentHeading: "Albania verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -103,7 +104,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "au_verification_static_map_nomination",
         defaultAssignmentBatchId: "au-source-first-test-001",
         datedPlaces: "../au/data/dated_places.geojson",
-        assignmentHeading: "Australia verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -128,7 +128,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "br_verification_static_map_nomination",
         defaultAssignmentBatchId: "br-source-first-test-001",
         datedPlaces: "../br/data/dated_places.geojson",
-        assignmentHeading: "Brazil verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -153,7 +152,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "bs_verification_static_map_nomination",
         defaultAssignmentBatchId: "bs-source-first-test-001",
         datedPlaces: "../bs/data/dated_places.geojson",
-        assignmentHeading: "Bahamas verification tasks",
         // single shipped wave: the loss action reads as closed/changed
         // use by the target year rather than a two-year contrast
         temporalLossAction: {
@@ -179,7 +177,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "ca_verification_static_map_nomination",
         defaultAssignmentBatchId: "ca-source-first-test-001",
         datedPlaces: "../ca/data/dated_places.geojson",
-        assignmentHeading: "Canada verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -204,7 +201,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "cz_verification_static_map_nomination",
         defaultAssignmentBatchId: "cz-source-first-test-001",
         datedPlaces: "../cz/data/dated_places.geojson",
-        assignmentHeading: "Czechia verification tasks",
         // single shipped wave: the loss action reads as closed/changed
         // use by the target year rather than a two-year contrast
         temporalLossAction: {
@@ -230,7 +226,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "gh_verification_static_map_nomination",
         defaultAssignmentBatchId: "gh-source-first-test-001",
         datedPlaces: "../gh/data/dated_places.geojson",
-        assignmentHeading: "Ghana verification tasks",
         // single shipped wave: the loss action reads as closed/changed
         // use by the target year rather than a two-year contrast
         temporalLossAction: {
@@ -256,7 +251,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "ie_verification_static_map_nomination",
         defaultAssignmentBatchId: "ie-source-first-test-001",
         datedPlaces: "../ie/data/dated_places.geojson",
-        assignmentHeading: "Ireland verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -281,7 +275,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "in_verification_static_map_nomination",
         defaultAssignmentBatchId: "in-source-first-test-001",
         datedPlaces: "../in/data/dated_places.geojson",
-        assignmentHeading: "India verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -306,7 +299,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "ke_verification_static_map_nomination",
         defaultAssignmentBatchId: "ke-source-first-test-001",
         datedPlaces: "../ke/data/dated_places.geojson",
-        assignmentHeading: "Kenya verification tasks",
         // single shipped wave: the loss action reads as closed/changed
         // use by the target year rather than a two-year contrast
         temporalLossAction: {
@@ -332,7 +324,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "kr_verification_static_map_nomination",
         defaultAssignmentBatchId: "kr-source-first-test-001",
         datedPlaces: "../kr/data/dated_places.geojson",
-        assignmentHeading: "South Korea verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -356,7 +347,6 @@ const COUNTRY_CONFIGS = {
         mapSource: "mw_verification_static_map_workbench",
         nominationSource: "mw_verification_static_map_nomination",
         defaultAssignmentBatchId: "mw-source-first-test-001",
-        assignmentHeading: "Malawi verification tasks",
         // single shipped wave: the loss action reads as closed/changed
         // use by the target year rather than a two-year contrast
         temporalLossAction: {
@@ -382,7 +372,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "mx_verification_static_map_nomination",
         defaultAssignmentBatchId: "mx-source-first-test-001",
         datedPlaces: "../mx/data/dated_places.geojson",
-        assignmentHeading: "Mexico verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -407,7 +396,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "pt_verification_static_map_nomination",
         defaultAssignmentBatchId: "pt-source-first-test-001",
         datedPlaces: "../pt/data/dated_places.geojson",
-        assignmentHeading: "Portugal verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -432,7 +420,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "ro_verification_static_map_nomination",
         defaultAssignmentBatchId: "ro-source-first-test-001",
         datedPlaces: "../ro/data/dated_places.geojson",
-        assignmentHeading: "Romania verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -456,7 +443,6 @@ const COUNTRY_CONFIGS = {
         mapSource: "rw_verification_static_map_workbench",
         nominationSource: "rw_verification_static_map_nomination",
         defaultAssignmentBatchId: "rw-source-first-test-001",
-        assignmentHeading: "Rwanda verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -481,7 +467,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "sk_verification_static_map_nomination",
         defaultAssignmentBatchId: "sk-source-first-test-001",
         datedPlaces: "../sk/data/dated_places.geojson",
-        assignmentHeading: "Slovakia verification tasks",
         // single shipped wave: the loss action reads as closed/changed
         // use by the target year rather than a two-year contrast
         temporalLossAction: {
@@ -507,7 +492,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "uk_verification_static_map_nomination",
         defaultAssignmentBatchId: "uk-source-first-test-001",
         datedPlaces: "../uk/data/dated_places.geojson",
-        assignmentHeading: "United Kingdom verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -532,7 +516,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "us_verification_static_map_nomination",
         defaultAssignmentBatchId: "us-source-first-test-001",
         datedPlaces: "../us/data/dated_places.geojson",
-        assignmentHeading: "United States verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -557,7 +540,6 @@ const COUNTRY_CONFIGS = {
         nominationSource: "za_verification_static_map_nomination",
         defaultAssignmentBatchId: "za-source-first-test-001",
         datedPlaces: "../za/data/dated_places.geojson",
-        assignmentHeading: "South Africa verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -581,7 +563,6 @@ const COUNTRY_CONFIGS = {
         mapSource: "zm_verification_static_map_workbench",
         nominationSource: "zm_verification_static_map_nomination",
         defaultAssignmentBatchId: "zm-source-first-test-001",
-        assignmentHeading: "Zambia verification tasks",
         temporalLossAction: {
             value: "target_year_loss_or_changed_use",
             label: "Present in one target year, absent in a later target year",
@@ -624,7 +605,6 @@ function registryCountryConfig(entry) {
         nominationSource: `${code}_verification_static_map_nomination`,
         defaultAssignmentBatchId: `manual-${code}`,
         assignmentsOffered: false,
-        assignmentHeading: `${name} evidence`,
         rapidCurrentEntry: true,
         rapidNominationEntry: true,
         fromRegistry: true,
@@ -675,7 +655,9 @@ const ENTRY_COUNTRY_WORLD_MANIFEST = "../../shared/data/world-outlines.json";
 const REGISTRY_REGIONS = [...COUNTRY_REGISTRY.values()]
     .filter(entry => Array.isArray(entry.bbox) && entry.bbox.length === 4)
     .map(entry => ({ code: String(entry.code || "").toLowerCase(), name: entry.name || "", boxes: [entry.bbox] }));
-// F1: the contracts validate dates against this country's floor (date-floor.js)
+// F1: the contracts validate dates against a country's floor (date-floor.js).
+// this is the page's floor, in force until the portal binds the live one
+// (bindDateFloor), which follows the country the open form records
 window.POW_DATE_FLOOR_YEAR = window.PowDateFloor ? window.PowDateFloor.yearFor(COUNTRY_CONFIG.countryCode) : 1600;
 const TARGET_YEARS = COUNTRY_CONFIG.targetYears;
 const DEFAULT_TARGET_YEAR = COUNTRY_CONFIG.defaultTargetYear || TARGET_YEARS[TARGET_YEARS.length - 1] || "";
@@ -756,9 +738,8 @@ function deepLinkContextFromParams(params) {
     const longitude = Number.parseFloat(params.get("lng") || "");
     const osmId = (params.get("osm_id") || "").trim();
     const osmTypeRaw = (params.get("osm_type") || "").trim().toLowerCase();
-    const osmType = osmId
-        ? (["node", "way", "relation"].includes(osmTypeRaw) ? osmTypeRaw : "node")
-        : undefined;
+    const type = osmTypeRaw || "node";
+    const osmType = osmId && ["node", "way", "relation"].includes(type) ? type : undefined;
     return {
         mode,
         name: (params.get("name") || "").trim(),
@@ -769,6 +750,7 @@ function deepLinkContextFromParams(params) {
         siteId: (params.get("site_id") || "").trim() || undefined,
         osmId: osmId || undefined,
         osmType,
+        hasTypedOsmKey: Boolean(osmId && osmTypeRaw),
     };
 }
 const ASSIGNMENT_SESSION_SEGMENT = ASSIGNMENT_BATCH_ID
@@ -825,22 +807,52 @@ const HISTORICAL_CLAIM_KIND_LABELS = {
     denomination_or_affiliation: "Denomination or affiliation",
     leadership: "Leadership",
     shared_use: "Shared or concurrent worship use",
+    // definition 0.1.7: dated attributes with a coded value
+    // (assertClaimValueCode in convex/lib/historicalClaims.ts)
+    legal_standing: "Legal standing",
+    site_state: "State of the site",
+    other_use: "Other use of the site",
+    classification_local: "Local classification",
+    classification_legal: "Legal classification",
+    polity: "Polity",
     other: "Other history",
 };
+// the coded values a claim kind takes, as a list to choose from or as text
+const HISTORICAL_CLAIM_VALUE_PROMPTS = {
+    legal_standing: "Legal standing the source states",
+    site_state: "State of the site",
+    other_use: "The other use (such as museum, café or dwelling)",
+    classification_local: "The classification",
+    classification_legal: "The classification",
+    polity: "The polity",
+};
+const HISTORICAL_CLAIM_CODE_LISTS = () => ({
+    legal_standing: window.PowHistoricalClaim?.LEGAL_STANDING_CODES || [],
+    site_state: window.PowHistoricalClaim?.SITE_STATE_CODES || [],
+});
+const HISTORICAL_CLAIM_AUTHORITY_KINDS = ["classification_local", "classification_legal"];
 const HISTORICAL_CLAIM_TIMING_LABELS = {
     event: "Event",
     state: "State over an interval",
 };
+// definition 0.1.7: every status and vocabulary label comes from the shared
+// table in js/status-vocabulary.js, which a parity test holds equal to the
+// validators in convex/model.ts; stored values never change
+const VOCAB = window.PowStatusVocabulary;
+// three levels on new writes; a stored "uncertain" still shows as
+// itself on a card that carries it, labelled as no longer offered
 const HISTORICAL_CONFIDENCE_LABELS = {
     high: "High",
     moderate: "Moderate",
     low: "Low",
-    uncertain: "Uncertain",
 };
+const CONFIDENCE_HELP = "High: two independent contemporary sources (add the second). Moderate: one contemporary source, or two later ones. Low: inferred from architecture, from tradition, or from an OpenStreetMap volunteer's tagging.";
 const HISTORICAL_SOURCE_BASIS_LABELS = {
     inscription_or_document_observed: "Inscription or document I observed",
     local_investigator_account: "Local investigator account",
     named_public_source: "Named public source",
+    // definition 0.1.7: a community's own account of its history
+    community_own_account: "The community's own account",
     other: "Other source or informant basis",
 };
 // occupancy_v1 vocab (docs/development/occupancy-build-brief-2026-09-02.md);
@@ -851,13 +863,10 @@ const OCCUPANCY_START_MODE_OPTIONS = [
     ["by", "By a date (no earlier bound)"],
     ["unknown", "Unknown"],
 ];
-const OCCUPANCY_START_BASIS_OPTIONS = [
-    ["founding_stated", "Founding stated by the source"],
-    ["reopening_stated", "Reopening stated by the source"],
-    ["organisation_founded", "Organisation or congregation founded"],
-    ["building_dedication", "Building dedicated"],
-    ["first_seen_only", "First seen in a record only"],
-];
+// definition 0.1.7: arrival_stated and departure_stated say this community
+// came or left and nothing about other worship at the place; "unknown" is
+// set by the start or end mode, never chosen here
+const OCCUPANCY_START_BASIS_OPTIONS = VOCAB.options("START_BASIS", ["unknown"]);
 const OCCUPANCY_END_MODE_OPTIONS = [
     ["still_active", "Still in use"],
     ["known", "Known date"],
@@ -865,27 +874,120 @@ const OCCUPANCY_END_MODE_OPTIONS = [
     ["after", "After a date (no later bound)"],
     ["unknown", "Unknown"],
 ];
-const OCCUPANCY_END_BASIS_OPTIONS = [
-    ["closure_stated", "Closure stated by the source"],
-    ["last_seen_only", "Last seen in a record only"],
+const OCCUPANCY_END_BASIS_OPTIONS = VOCAB.options("END_BASIS", ["unknown"]);
+// definition 0.1.7: a building moved inside the area the place used before
+// stays the same place; a move to a different property names the
+// destination, which may already be a place of worship
+const OCCUPANCY_END_REASON_OPTIONS = VOCAB.options("END_REASON");
+// definition 0.1.7: how often worship recurred in the period. a stored
+// "uncertain" is no longer offered; a card that carries it shows it, so the
+// contributor can choose a frequency or Not stated
+const OCCUPANCY_USE_FREQUENCY_OPTIONS = VOCAB.options("USE_FREQUENCY", ["uncertain"]);
+const LEGACY_USE_FREQUENCY_OPTION = ["uncertain", VOCAB.label("USE_FREQUENCY", "uncertain")];
+// "What is this card?": each choice sets the card kind and the occurrence
+const CARD_CHOICES = VOCAB.CARD_CHOICE;
+const DEFAULT_CARD_CHOICE = CARD_CHOICES[0];
+const ESTABLISHED_BASIS_OPTIONS = VOCAB.options("ESTABLISHED_BASIS");
+const COVERAGE_OPTIONS = VOCAB.options("COVERAGE");
+const SOURCE_KIND_OPTIONS = VOCAB.options("SOURCE_KIND");
+const COMMUNITY_ROLE_OPTIONS = VOCAB.options("COMMUNITY_ROLE");
+const PARTICIPATION_MODE_OPTIONS = VOCAB.options("PARTICIPATION_MODE");
+const ASYNC_BASIS_OPTIONS = VOCAB.options("ASYNC_BASIS");
+// the link attributes a card carries for its community (convex/model.ts
+// pendingOccupancyCards); the first card of each link holds the inputs and
+// every card of that link takes the same values
+const LINK_FIELDS = [
+    "communityLabel", "communityRole", "participationMode", "asyncBasis", "spaceLabel",
+    "organisingBodyLabel", "worshipFormLabel", "traditionLabel", "groupingBasis", "groupingNote",
 ];
-const OCCUPANCY_END_REASON_OPTIONS = [
-    ["closed", "Closed"],
-    ["relocated", "Relocated to another place"],
-    ["demolished", "Demolished"],
-    ["use_changed", "Use changed"],
-    ["desacralised", "Desacralised (deconsecrated)"],
-    ["unknown", "Unknown"],
-];
-// pr-f (ruling r-f1): how often the place was used during the period
-const OCCUPANCY_USE_FREQUENCY_OPTIONS = [
-    ["regular", "Regular (weekly or more)"],
-    ["monthly", "Monthly"],
-    ["several_times_a_year", "Several times a year"],
-    ["annual", "Annual"],
-    ["occasional", "Occasional or irregular"],
-    ["uncertain", "Uncertain"],
-];
+// the link attributes as occupancy_links rows spell them
+const LINK_ROW_FIELDS = {
+    communityLabel: "community_label", communityRole: "community_role", participationMode: "participation_mode",
+    asyncBasis: "async_basis", spaceLabel: "space_label", organisingBodyLabel: "organising_body_label",
+    worshipFormLabel: "worship_form_label", traditionLabel: "tradition_label", groupingBasis: "grouping_basis",
+    groupingNote: "grouping_note",
+};
+// the source fields typed once for a set of periods and written to every
+// card (the server checks them per segment)
+const SHARED_SOURCE_FIELDS = ["sourceKind", "secondSourceReference"];
+
+// a card's own source, when it rests on a different record from the
+// periods' source (a later directory entry, say): it replaces the shared
+// title and reference on that card only, so two cards can cite different
+// sources and a reviewer can bridge the years between them
+function cardOwnSource(segment) {
+    const title = String(segment?.cardSourceTitle || "").trim();
+    const reference = String(segment?.cardSourceReference || "").trim();
+    return { ...(title ? { sourceTitle: title } : {}), ...(reference ? { sourceReference: reference } : {}) };
+}
+
+// the provenance typed once for a set of periods, other than its source
+// title and reference. a set recorded elsewhere (an import, say) can carry
+// different values on different cards: on reload a card whose stored values
+// differ from the first card's keeps them as its own, so saving the set
+// again does not copy the first card's clearance, basis, account or
+// confidence onto it. a card whose stored clearance differs also keeps the
+// shared clearance it was loaded under, so saving tells a shared control
+// the contributor left alone from one they changed
+const CARD_PROVENANCE_FIELDS = ["confidence", "confidenceBasis", "sourceBasis", "sourceAccount", "uncertaintyNote", "privacyFlag"];
+const PRIVACY_FLAG_RANK = { clear: 0, needs_review: 1, restricted: 2 };
+const privacyRank = (flag) => PRIVACY_FLAG_RANK[flag] ?? PRIVACY_FLAG_RANK.restricted;
+
+function restoreCardProvenance(segments, rows) {
+    const first = window.PowOccupancy.provenanceFromRow(rows[0]);
+    segments.forEach((segment, index) => {
+        const own = window.PowOccupancy.provenanceFromRow(rows[index]);
+        const differs = {};
+        for (const field of CARD_PROVENANCE_FIELDS) {
+            if (own[field] !== first[field]) differs[field] = own[field];
+        }
+        if (Object.hasOwn(differs, "privacyFlag")) differs.loadedSharedPrivacyFlag = first.privacyFlag;
+        if (Object.keys(differs).length > 0) segment.cardProvenance = differs;
+        else delete segment.cardProvenance;
+    });
+    return segments;
+}
+
+// a card's own stored provenance, laid over the set's shared values when the
+// set is saved. a card keeps its stored clearance while the shared control
+// still holds the value it was loaded with; once the contributor changes
+// that control, a card never stays less restricted than the new choice: a
+// contributor who restricts the set restricts every card
+function cardOwnProvenance(segment, shared) {
+    const own = segment?.cardProvenance;
+    if (!own || typeof own !== "object") return {};
+    const out = {};
+    for (const field of CARD_PROVENANCE_FIELDS) {
+        if (Object.hasOwn(own, field)) out[field] = own[field];
+    }
+    const sharedUnchanged = Object.hasOwn(own, "loadedSharedPrivacyFlag") && shared?.privacyFlag === own.loadedSharedPrivacyFlag;
+    if (out.privacyFlag !== undefined && !sharedUnchanged && privacyRank(shared?.privacyFlag) > privacyRank(out.privacyFlag)) {
+        out.privacyFlag = shared.privacyFlag;
+    }
+    return out;
+}
+
+// on reload, a card whose stored source differs from the set's first card
+// gets it back as its own source
+function restoreCardSources(segments, rows) {
+    const first = rows[0] || {};
+    const text = (value) => String(value || "").trim();
+    segments.forEach((segment, index) => {
+        const row = rows[index] || {};
+        if (text(row.source_title) !== text(first.source_title) || text(row.source_reference) !== text(first.source_reference)) {
+            segment.cardSourceTitle = text(row.source_title);
+            segment.cardSourceReference = text(row.source_reference);
+        }
+    });
+    return segments;
+}
+// a community-use link id: "link:" and 16 base32 characters (convex/model.ts
+// LINK_ID_PATTERN), minted by the client
+const LINK_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
+// the one-body, one-precinct gate on "Add another community here"
+// (definition 0.1.7)
+const COMMUNITY_GATE_QUESTION = "Does one body schedule the worship and appoint or authorise the leaders for this community and those already here, in the same precinct?";
+const SHARED_PRECINCT_REFERRAL = "Instead, record the other community's worship as a new place here. A reviewer can link the two places as sharing a precinct.";
 // pr-f (ruling r-f3): the seven changes of the function chain
 const FUNCTION_CHAIN_CHANGE_OPTIONS = [
     ["denomination_changed", "Denomination changed"],
@@ -932,11 +1034,26 @@ const REOPEN_REASON_MIN = 8;
 const WIDE_EVIDENCE_FIELDS = window.PowWideEvidenceFields
     ? window.PowWideEvidenceFields.fields(TARGET_YEARS.map(Number))
     : [];
-const EXISTENCE_STATUS_OPTIONS = [
-    ["present", "Present"],
-    ["absent", "Absent"],
-    ["uncertain", "Uncertain"],
-];
+// the evidence draft's existence status keeps its three stored values and
+// records whether the place physically exists, so it reads in existence
+// words (Exists, No longer exists, Uncertain), never in the yearly status
+// words: a standing church used as a cafe exists and is not in use. one
+// constant in status-vocabulary.js, so a ruling changes one table
+const EXISTENCE_STATUS_OPTIONS = VOCAB.EXISTENCE_STATUS
+    ? VOCAB.options("EXISTENCE_STATUS")
+    : [["present", "Exists"], ["absent", "No longer exists"], ["uncertain", "Uncertain"]];
+// the yearly statuses in the order the legend, filters and grid show them
+const TARGET_YEAR_STATUS_ORDER = ["present", "absent", "uncertain", "unknown", "not_assessed"];
+// a non-colour cue for each yearly status, so a pill or legend row reads
+// without its colour; aria-hidden, since the label carries the meaning
+// (status-vocabulary.js holds one table for both portals)
+const STATUS_GLYPHS = VOCAB.STATUS_GLYPH || {
+    present: "●",
+    absent: "✕",
+    uncertain: "◐",
+    unknown: "?",
+    not_assessed: "○",
+};
 const WORSHIP_USE_STATUS_OPTIONS = [
     ["confirmed_worship", "Confirmed worship"],
     ["probable_worship", "Probable worship"],
@@ -1023,6 +1140,8 @@ const PANE_STACK_KEY = "pow-pane-stack";
 const PANE_COLS_KEY = "pow-pane-split-cols";
 // whether the map data panel is folded to its bar (per device)
 const MAP_DATA_FOLD_KEY = "pow-map-data-folded";
+// a phone width, where the panel opens folded until the contributor chooses
+const MAP_DATA_PHONE_QUERY = "(max-width: 700px)";
 const SIDEBAR_W_DEFAULT = 420;
 const SIDEBAR_W_MIN = 320;
 const SIDEBAR_W_MAX_SHARE = 0.6;
@@ -1233,11 +1352,10 @@ const DATE_PRECISION_OPTIONS = [
 // incidence vs ascertainment: the annual census counts genuine change and
 // rewrites history for map corrections, so every claim is classed; the
 // uncertain default means the select is always answered
-const CHANGE_CLASS_OPTIONS = [
-    ["uncertain", "Can't tell yet"],
-    ["genuine_change", "Genuine change — this place actually opened, closed, or changed use around a date"],
-    ["map_correction", "Map correction — the map record was wrong or incomplete; the world did not change"],
-];
+// definition 0.1.7: a change in the world (worship began, worship
+// stopped, or another use began) or a correction to the map record; the
+// stored values are unchanged
+const CHANGE_CLASS_OPTIONS = VOCAB.options("CHANGE_CLASS");
 const DENOMINATION_LABEL_BASIS_OPTIONS = [
     ["unknown", "Unknown or unclear"],
     ["named_documentary_source", "Named documentary or web source"],
@@ -1398,13 +1516,12 @@ function optionLabel(options, selectedValue) {
     return options.find(([value]) => value === selectedValue)?.[1] || selectedValue;
 }
 
+// the hand grid: not assessed first (the untouched value), then the four
+// statuses of definition 0.1.7
 function statusOptionsHtml() {
-    return `
-        <option value="not_assessed">Not assessed</option>
-        <option value="present">Present</option>
-        <option value="absent">Absent</option>
-        <option value="uncertain">Uncertain</option>
-    `;
+    return ["not_assessed", "present", "absent", "uncertain", "unknown"]
+        .map(value => `<option value="${value}">${escapeHtml(VOCAB.label("TARGET_YEAR_STATUS", value))}</option>`)
+        .join("");
 }
 
 // one year per row with the selects in aligned columns, so the eye can
@@ -1449,19 +1566,354 @@ function nominationTypeOptionsHtml() {
     ].join("");
 }
 
+// stored present and absent read as in use and not in use (schemas/README.md);
+// any value the table does not know reads as not assessed
 function statusLabel(status) {
-    if (status === "present") return "Present";
-    if (status === "absent") return "Absent";
-    if (status === "uncertain") return "Uncertain";
-    return "Not assessed";
+    const known = TARGET_YEAR_STATUS_ORDER.includes(status) ? status : "not_assessed";
+    return VOCAB.label("TARGET_YEAR_STATUS", known);
+}
+
+// a year's status as a pill: the glyph is the non-colour cue, the label the
+// meaning, and the gloss of uncertain, unknown and not assessed its title
+function statusPillHtml(status, prefix = "") {
+    const known = TARGET_YEAR_STATUS_ORDER.includes(status) ? status : "not_assessed";
+    const gloss = VOCAB.gloss("TARGET_YEAR_STATUS", known);
+    return `<span class="status-pill ${statusClass(known)}"${gloss ? ` title="${escapeHtml(gloss)}"` : ""}><span class="status-glyph" aria-hidden="true">${STATUS_GLYPHS[known]}</span>${escapeHtml(prefix)}${escapeHtml(statusLabel(known))}</span>`;
+}
+
+// ---- definition 0.1.7 period cards ----
+
+// the "What is this card?" choice a card carries; a card saved before
+// 0.1.7 has no card kind and reads as a period of worship
+function cardChoiceOf(segment) {
+    const s = segment || {};
+    return CARD_CHOICES.find(option => option.card_kind === s.cardKind && option.occurrence === s.occurrence)
+        || DEFAULT_CARD_CHOICE;
+}
+
+function cardShowsWorship(segment) {
+    return cardChoiceOf(segment).occurrence === "took_place";
+}
+
+// a fresh community-use link id: "link:" and 16 base32 characters. it only
+// tells one record's links apart, so a browser without crypto randomness
+// still gets one
+function mintLinkId(cryptoApi = window.crypto) {
+    const bytes = new Uint8Array(16);
+    if (cryptoApi?.getRandomValues) cryptoApi.getRandomValues(bytes);
+    else bytes.forEach((_, i) => { bytes[i] = Math.floor(Math.random() * 256); });
+    return `link:${[...bytes].map(value => LINK_ID_ALPHABET[value % 32]).join("")}`;
+}
+
+// every card belongs to one community-use link. a card with none takes the
+// link of the card before it ("Add another period" continues the same
+// community); the first card mints one. returns the number of cards changed
+function ensureLinkIds(segments, mint = mintLinkId) {
+    let changed = 0;
+    let previous = "";
+    (segments || []).forEach(segment => {
+        if (!segment.linkId) {
+            segment.linkId = previous || mint();
+            changed += 1;
+        }
+        previous = segment.linkId;
+    });
+    return changed;
+}
+
+// where card index sits among the links: the link's ordinal (1 for the
+// first community), whether this card is the link's first card, and how
+// many links the record has
+function linkPlacement(segments, index) {
+    const order = [];
+    const heads = new Map();
+    (segments || []).forEach((segment, i) => {
+        const key = segment?.linkId || "";
+        if (!heads.has(key)) {
+            heads.set(key, i);
+            order.push(key);
+        }
+    });
+    const key = segments?.[index]?.linkId || "";
+    const headIndex = heads.has(key) ? heads.get(key) : index;
+    return {
+        ordinal: Math.max(1, order.indexOf(key) + 1),
+        head: headIndex === index,
+        headIndex,
+        count: Math.max(1, order.length),
+    };
+}
+
+// every link takes the attributes typed on its first card
+function propagateLinkFields(segments) {
+    const heads = new Map();
+    (segments || []).forEach(segment => {
+        const key = segment.linkId || "";
+        const head = heads.get(key);
+        if (!head) {
+            heads.set(key, segment);
+            return;
+        }
+        LINK_FIELDS.forEach(field => {
+            if (head[field] === undefined) delete segment[field];
+            else segment[field] = head[field];
+        });
+    });
+}
+
+// definition 0.1.7: the form asks the occupancy_v2 questions, so every set
+// it sends is occupancy_v2. a card loaded from a v1 row goes as v2 too: a
+// period of worship unless the contributor chose another kind
+function v2Segments(segments) {
+    return (segments || []).map(segment => {
+        const choice = cardChoiceOf(segment);
+        return { ...segment, contractVersion: "occupancy_v2", cardKind: choice.card_kind, occurrence: choice.occurrence };
+    });
+}
+
+// one community-use link per link id, in card order, carrying the
+// attributes typed on the link's first card
+function occupancyLinksOf(segments) {
+    const seen = new Set();
+    const links = [];
+    (segments || []).forEach(segment => {
+        if (!segment.linkId || seen.has(segment.linkId)) return;
+        seen.add(segment.linkId);
+        const values = { linkId: segment.linkId };
+        LINK_FIELDS.forEach(field => {
+            if (segment[field] !== undefined) values[field] = segment[field];
+        });
+        links.push(window.PowOccupancy.linkPayload(values));
+    });
+    return links;
+}
+
+// what the function chain's check needs of the periods beside it, as
+// functionChainContextFor in convex/lib/occupancies.ts
+function chainContextOf(segments, links) {
+    const used = new Set((segments || []).map(segment => segment.linkId).filter(Boolean));
+    const named = (links || []).filter(link => used.has(link.link_id) && String(link.community_label || link.community_id || "").trim());
+    return { occupancyContract: "occupancy_v2", namedLinkCount: named.length };
+}
+
+// restores each link's stored attributes onto its first card, and from
+// there to the link's other cards
+function applyLinkRows(segments, rows) {
+    const byId = new Map((rows || []).map(row => [row.link_id, row]));
+    const done = new Set();
+    (segments || []).forEach(segment => {
+        if (!segment.linkId || done.has(segment.linkId) || !byId.has(segment.linkId)) return;
+        done.add(segment.linkId);
+        const row = byId.get(segment.linkId);
+        LINK_FIELDS.forEach(field => {
+            const value = row[LINK_ROW_FIELDS[field]];
+            if (value !== undefined && value !== null && value !== "") segment[field] = value;
+        });
+    });
+    propagateLinkFields(segments);
+    return segments;
+}
+
+// the community names already on this record, for the card's datalist
+function communityLabelsOf(segments) {
+    return [...new Set((segments || []).map(segment => String(segment.communityLabel || "").trim()).filter(Boolean))].sort();
+}
+
+function communityDatalistHtml(segments) {
+    return `<datalist id="occupancyCommunityLabels">${communityLabelsOf(segments).map(label => `<option value="${escapeHtml(label)}"></option>`).join("")}</datalist>`;
+}
+
+// true when the card's dates span more than one calendar year, false when
+// they fall in one year, null when the bounds cannot tell yet
+function cardIsMultiYear(segment) {
+    const occ = window.PowOccupancy;
+    if (!occ?.segmentBounds) return null;
+    const b = occ.segmentBounds(segment);
+    const startYear = (b.startLower || b.startUpper || "").slice(0, 4);
+    const endYear = (b.endUpper || b.asof || b.endLower || "").slice(0, 4);
+    if (!startYear || !endYear) return null;
+    return startYear !== endYear;
+}
+
+// the show tokens of a card's definition fields ([data-kind] elements)
+function cardShowTokens(segment) {
+    const choice = cardChoiceOf(segment);
+    const worship = choice.occurrence === "took_place";
+    const tokens = new Set([`kind:${choice.card_kind}`]);
+    if (worship) tokens.add("worship");
+    if (worship && choice.card_kind === "period") tokens.add("worship-period");
+    if (worship && choice.card_kind === "period" && cardIsMultiYear(segment) !== false) tokens.add("coverage");
+    if (worship && !(Array.isArray(segment?.establishedBasis) && segment.establishedBasis.length)) tokens.add("established-none");
+    if (segment?.participationMode === "separately") tokens.add("mode:separately");
+    return tokens;
+}
+
+// copies one card's inputs into its segment: plain fields, radios (the
+// checked one only), the established-basis checkboxes as an array, and the
+// card choice as its kind and occurrence. fields that do not apply to the
+// card are cleared, so a hidden value never reaches the server
+function readCardFields(card, segment) {
+    card.querySelectorAll("[data-field]").forEach(field => {
+        if (field.type === "radio") {
+            if (field.checked) segment[field.dataset.field] = field.value;
+            return;
+        }
+        segment[field.dataset.field] = field.type === "checkbox" ? field.checked : field.value;
+    });
+    const multi = new Map();
+    card.querySelectorAll("[data-multi]").forEach(field => {
+        const list = multi.get(field.dataset.multi) || [];
+        if (field.checked) list.push(field.value);
+        multi.set(field.dataset.multi, list);
+    });
+    multi.forEach((values, key) => { segment[key] = values; });
+    // the community fold stays as the contributor left it across re-renders
+    const more = card.querySelector(".occupancy-link-more");
+    if (more) segment.moreOpen = Boolean(more.open);
+    const choiceSelect = card.querySelector("[data-card-choice]");
+    if (choiceSelect) {
+        const choice = CARD_CHOICES.find(option => option.value === choiceSelect.value) || DEFAULT_CARD_CHOICE;
+        segment.cardKind = choice.card_kind;
+        segment.occurrence = choice.occurrence;
+    }
+    normaliseDefinitionCard(segment);
+}
+
+// the fields a kind overwrites, kept aside on the segment so that trying
+// another kind and coming back restores what the contributor typed. the
+// stashes are not sent: the payload reads named fields only
+const PERIOD_STASH_FIELDS = ["startMode", "coverage", "endMode", "endDate", "endAround", "endNotEarlierThan", "endNotLaterThan", "startBasis", "endBasis", "endReason", "stillActiveAsof", "successorSiteId"];
+const WORSHIP_STASH_FIELDS = ["establishedBasis", "useFrequency", "coverage", "startBasis", "endBasis", "endReason"];
+function stashFields(segment, key, fields) {
+    if (segment[key]) return;
+    segment[key] = Object.fromEntries(fields.map(field => [field, Array.isArray(segment[field]) ? [...segment[field]] : segment[field]]));
+}
+function restoreFields(segment, key) {
+    const kept = segment[key];
+    if (!kept) return;
+    Object.entries(kept).forEach(([field, value]) => { segment[field] = value; });
+    delete segment[key];
+}
+
+// keeps a card consistent with its kind. an attestation is one dated record:
+// its end repeats its date, and its bases say the record shows worship at
+// that date and nothing before or after. a period keeps its own values
+// while another kind is tried
+function normaliseDefinitionCard(segment) {
+    const choice = cardChoiceOf(segment);
+    if (choice.card_kind !== "attestation") restoreFields(segment, "periodStash");
+    if (choice.occurrence === "took_place") restoreFields(segment, "worshipStash");
+    if (choice.occurrence !== "took_place") {
+        stashFields(segment, "worshipStash", WORSHIP_STASH_FIELDS);
+        segment.establishedBasis = [];
+        segment.useFrequency = "";
+        // no statement about worship: the dates are known only from the
+        // record, and the end has no worship reason
+        segment.startBasis = "first_seen_only";
+        segment.endBasis = "last_seen_only";
+        segment.endReason = "unknown";
+    }
+    if (choice.card_kind === "attestation") {
+        stashFields(segment, "periodStash", PERIOD_STASH_FIELDS);
+        if (segment.startMode !== "known" && segment.startMode !== "between") segment.startMode = "known";
+        segment.endMode = segment.startMode;
+        segment.endDate = segment.startDate || "";
+        segment.endAround = Boolean(segment.startAround);
+        segment.endNotEarlierThan = segment.startNotEarlierThan || "";
+        segment.endNotLaterThan = segment.startNotLaterThan || "";
+        segment.startBasis = "first_seen_only";
+        segment.endBasis = "last_seen_only";
+        segment.endReason = "";
+        segment.stillActiveAsof = "";
+        segment.successorSiteId = "";
+    }
+    if (!cardShowTokens(segment).has("coverage")) segment.coverage = "";
+    return segment;
+}
+
+// the checks the form makes before sending, in the definition's terms. they
+// mirror the server's occupancy_v2 rules in convex/lib/occupancies.ts and the
+// one-body gate; "" when the cards can go
+function definitionCardProblem(segments) {
+    const list = segments || [];
+    for (let i = 0; i < list.length; i += 1) {
+        const s = list[i];
+        const n = i + 1;
+        const choice = cardChoiceOf(s);
+        if (choice.occurrence === "took_place" && choice.card_kind === "period" && cardIsMultiYear(s) === true && !s.coverage) {
+            return `Period ${n}: say whether the source shows worship across all these years, or at some time within them.`;
+        }
+        if (s.useFrequency === "uncertain") {
+            return `Period ${n}: "Uncertain" is no longer offered for how often. Choose a frequency, or Not stated.`;
+        }
+        const link = linkPlacement(list, i);
+        if (!link.head) continue;
+        if (s.groupingBasis === "same_body" && !String(s.organisingBodyLabel || "").trim()) {
+            return `Period ${n}: name the body that organises the worship of these communities.`;
+        }
+        if (s.participationMode === "separately" && !s.asyncBasis) {
+            return `Period ${n}: say why worship by people who come separately counts here.`;
+        }
+    }
+    const first = list[0] || {};
+    const confidence = String(first.confidence || "");
+    const second = String(first.secondSourceReference || "").trim();
+    if (confidence === "uncertain") {
+        return "Choose High, Moderate or Low confidence for these periods: Uncertain is no longer offered.";
+    }
+    if (confidence === "high" && !second) {
+        return "High confidence needs two independent contemporary sources: add the second source, or choose Moderate.";
+    }
+    if (first.sourceKind === "osm_record" && !second && confidence && confidence !== "low") {
+        return "An OpenStreetMap record on its own supports Low confidence only. Choose Low, or add a further source.";
+    }
+    return "";
+}
+
+// the advisory under the source kind:
+// imagery shows the building, not worship; an OpenStreetMap record alone
+// supports Low confidence only (definition line 213)
+function sourceKindNote(kind) {
+    if (kind === "street_imagery") return `${VOCAB.gloss("SOURCE_KIND", "street_imagery")}: add a source that shows worship there.`;
+    if (kind === "osm_record") return "An OpenStreetMap record on its own supports Low confidence only.";
+    return "";
+}
+
+// the one-body gate's answer for a new community on this record: the
+// attributes its first card starts with, or null when the answer sends the
+// contributor to a new place instead
+function communityGateOutcome(answer) {
+    if (answer === "yes") return { groupingBasis: "same_body" };
+    if (answer === "unsure") return { groupingBasis: "uncertain" };
+    return null;
+}
+
+// the theme control's phone copy, first in the map data panel so it shows
+// when the panel opens on a short map (proposed 2026-11-20): the header
+// carries it on a wider screen. theme.js marks the pressed choice when it
+// binds the panel
+function themeChoiceHtml(id) {
+    return `<div class="map-data-theme">
+                    <span class="map-data-theme-label" id="${id}Label">Theme</span>
+                    <div class="theme-control" role="group" aria-labelledby="${id}Label">
+                        <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+                        <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+                        <button type="button" data-theme-choice="auto" aria-pressed="false">Auto</button>
+                    </div>
+                </div>`;
 }
 
 // marker fill = target-year status, in the page's own tokens; not assessed
-// is hollow (createIcon), so it has no fill here
+// is hollow (createIcon), so it has no fill here. uncertain has its own
+// indigo mark (jb 2026-11-03, ui item 8), not the caution amber of the
+// uncertain pill, so it never sits amber on the open-case amber
+// unknown (no source covers the year) is hatched by its own class, so it
+// never reads as not assessed (hollow) or not in use (grey)
 function statusColor(status) {
     if (status === "present") return "var(--present)";
     if (status === "absent") return "var(--absent)";
-    if (status === "uncertain") return "var(--caution-strong)";
+    if (status === "uncertain") return "var(--marker-uncertain)";
+    if (status === "unknown") return "var(--unknown)";
     return "";
 }
 
@@ -1469,6 +1921,7 @@ function statusClass(status) {
     if (status === "present") return "status-present";
     if (status === "absent") return "status-absent";
     if (status === "uncertain") return "status-uncertain";
+    if (status === "unknown") return "status-unknown";
     return "status-not-assessed";
 }
 
@@ -1984,7 +2437,7 @@ function assignmentQuickstartHtml() {
             <ol>
                 <li>Sign in with Google at the top of this panel.</li>
                 <li>Work down the assigned ${COUNTRY_CONFIG.countryName} task list in order. Stop at a natural stopping point and tell JB where you stopped.</li>
-                <li>Open Street View or Google Maps to look around the site, and use the OSM object only as context. Record the imagery capture date if Street View is your evidence.</li>
+                <li>Use Street View or Google Maps as a reality check on a place that an independent source, such as OpenStreetMap, already records. Treat the OSM record as context for identity, not proof of current use. Do not add a place from Street View alone. Record the imagery capture date if you cite Street View.</li>
                 <li>Record ${TARGET_YEARS.length ? `${targetYearAndListText()} status` : "the current status"}, confidence, source title, source URL or file reference, and any useful lifecycle date.</li>
             </ol>
         `;
@@ -1993,7 +2446,7 @@ function assignmentQuickstartHtml() {
         <ol>
             <li>Sign in with Google at the top of this panel.</li>
             <li>Work down the assigned task list in order. Stop at a natural stopping point and tell JB where you stopped.</li>
-            <li>Open Street View or Google Maps to look around the site, and use the OSM object only as context. Record the imagery capture date if Street View is your evidence.</li>
+            <li>Use Street View or Google Maps as a reality check on a place that an independent source, such as OpenStreetMap, already records. Treat the OSM record as context for identity, not proof of current use. Do not add a place from Street View alone. Record the imagery capture date if you cite Street View.</li>
             <li>Record 2013, 2018, and 2023 status, confidence, source title, source URL or file reference, and any useful lifecycle date.</li>
         </ol>
     `;
@@ -2001,6 +2454,10 @@ function assignmentQuickstartHtml() {
 
 class NzVerificationMap {
     constructor() {
+        // the task whose form is open, for the date floor (dateFloorCountryCode)
+        this.dateFloorTaskKey = null;
+        this.taskCountryById = new Map();
+        this.bindDateFloor();
         this.map = null;
         this.markerLayer = null;
         this.tasks = [];
@@ -2087,6 +2544,9 @@ class NzVerificationMap {
         // nearby tasks the contributor linked as probably this same place
         // while keeping the new pin (guy, 2026-09-07)
         this.pinLinkedRefs = [];
+        // the record this new place was referred from by the one-body gate
+        // ("No": a different body, so a separate place sharing the precinct)
+        this.pinSharedPrecinctRef = null;
         this.pinSubmissionId = null;
         // occupancy lane: the period cards under entry, and the card whose
         // location the pin flow is currently placing
@@ -2322,7 +2782,13 @@ class NzVerificationMap {
             // the nominate note carries coordinates, so it is set as text
             const pendingLinkNote = document.getElementById("pendingLinkNote");
             if (pendingLinkNote) pendingLinkNote.textContent = this.nominateSignInNoteText(this.pendingDeepLink);
-            this.backend.renderSignInButton(document.getElementById("googleSignInButton"), {
+            // the signed-out layout first, so the button's cell is measured
+            // in the one-row card and not in the work sidebar it leaves
+            // (sonnet review, pr #213: a sign-out or an expired session)
+            this.syncPortalChrome();
+            const signInHost = document.getElementById("googleSignInButton");
+            this.backend.renderSignInButton(signInHost, {
+                width: this.signInButtonWidth(signInHost),
                 initials: this.getRaInitials(),
                 onSignedIn: user => this.onBackendSignedIn(user),
                 onError: error => {
@@ -2333,7 +2799,6 @@ class NzVerificationMap {
                 this.backendLastError = error.message || "Could not initialise sign-in.";
                 this.renderBackendPanel();
             });
-            this.syncPortalChrome();
             return;
         }
 
@@ -2402,6 +2867,16 @@ class NzVerificationMap {
         if (this.transportBusy) return this.transportBusy;
         if (this.backendLastError && !this.signedOutDeliberately) return "error";
         return this.backendUser ? "ready" : "signed_out";
+    }
+
+    // the google button takes a width in pixels and never reflows. on a
+    // phone it shares a row with contact to join, so it takes its cell's
+    // width, within the 200 to 300 the button reads well at; elsewhere the
+    // 300 it has always had
+    signInButtonWidth(host) {
+        if (!window.matchMedia?.(MAP_DATA_PHONE_QUERY)?.matches) return 300;
+        const cell = Math.floor(host?.getBoundingClientRect?.().width || 0);
+        return cell > 0 ? Math.max(200, Math.min(300, cell)) : 300;
     }
 
     transportDotHtml() {
@@ -3000,7 +3475,10 @@ class NzVerificationMap {
         // the layer's container is made anew each time a basemap swap puts
         // it back, so the filter class is set again on each add
         this.streetsLayer.on("add", () => this.syncStreetsTheme());
-        window.addEventListener?.("pow-theme-change", () => this.syncStreetsTheme());
+        window.addEventListener?.("pow-theme-change", () => {
+            this.syncStreetsTheme();
+            this.syncMarkEdges();
+        });
         if (SATELLITE_TILE_URL) {
             // imagery so the pin can be steered onto the real building;
             // maptiler serves z20 (upsampled where no aerial exists)
@@ -3681,11 +4159,66 @@ class NzVerificationMap {
         document.getElementById("pinSearchToggleButton")?.setAttribute?.("aria-expanded", open ? "true" : "false");
     }
 
-    // corner control: the points-mode select plus the one marker legend
-    // (fills, then rings, then the unvalidated dot, in the status pills'
-    // own words); period is offered only where the country
-    // ships a dated context layer with real features (config-gated, like
-    // the data maps)
+    // the map data legend (jb 2026-11-03, ui item 8): a grid of fill rows
+    // (target-year status) against ring columns (validation), so every cell
+    // is a marker the map can draw; then the marks that stand alone. each
+    // cell wears the map's own marker classes, so the key follows the
+    // basemap's halo as the markers do. without target years the fill
+    // carries no status, and one row stands for any place
+    mapDataLegendHtml(source) {
+        // the row labels are the definition's yearly statuses; unknown (no
+        // source covers the year) is hatched, never the hollow not-assessed
+        // mark
+        const fillClasses = {
+            present: "legend-fill-present",
+            absent: "legend-fill-absent",
+            uncertain: "legend-fill-uncertain",
+            unknown: "legend-fill-unknown",
+            not_assessed: "vm-unknown",
+        };
+        const fills = TARGET_YEARS.length
+            ? TARGET_YEAR_STATUS_ORDER.map(status => [statusLabel(status), fillClasses[status], status])
+            : [["any place", "legend-fill-any", ""]];
+        const rings = [
+            ["open case", "vm-unvalidated"],
+            ["validated", "vm-validated-present"],
+            ["validated absent", "vm-validated-absent"],
+            ["disputed", "vm-disputed"],
+        ];
+        // a grid cell names its combination; a single mark sits beside
+        // its own words, so it is hidden from assistive technology
+        const cell = (classes, label) => `<span class="verification-marker legend-mark ${classes}" role="img" aria-label="${label}"></span>`;
+        const single = classes => `<span class="verification-marker legend-mark ${classes}" aria-hidden="true"></span>`;
+        const head = rings.map(([ring]) => `<th scope="col">${ring}</th>`).join("");
+        const rows = fills.map(([fill, fillClass, status]) => `
+                        <tr><th scope="row">${status ? `<span class="status-glyph" aria-hidden="true">${STATUS_GLYPHS[status]}</span>` : ""}${fill}</th>${rings.map(([ring, ringClass]) => `<td>${cell(`${fillClass} ${ringClass}`, `${fill}, ${ring}`)}</td>`).join("")}</tr>`).join("");
+        // the glosses show at all times, so uncertain,
+        // unknown and not assessed are never read from colour alone
+        const glosses = TARGET_YEARS.length
+            ? `<dl class="legend-glosses">${TARGET_YEAR_STATUS_ORDER
+                .filter(status => VOCAB.gloss("TARGET_YEAR_STATUS", status))
+                .map(status => `<div><dt>${escapeHtml(statusLabel(status))}</dt><dd>${escapeHtml(VOCAB.gloss("TARGET_YEAR_STATUS", status))}</dd></div>`)
+                .join("")}</dl>`
+            : "";
+        return `
+                <div class="map-legend">
+                    <table class="legend-grid">
+                        <caption>${TARGET_YEARS.length ? "Fill: status in the target year" : "Fill"} · Ring: validation</caption>
+                        <thead><tr><td></td>${head}</tr></thead>
+                        <tbody>${rows}
+                        </tbody>
+                    </table>
+                    ${glosses}
+                    <div class="legend-singles">
+                        <span class="legend-row">${single("vm-in-review")}in review</span>
+                        <span class="legend-row">${single("vm-nomination")}your nomination</span>
+                        ${source !== "none" ? `<span class="legend-row"><span class="legend-dot context-dot-swatch" aria-hidden="true"></span>place on today's map, tap to revise</span>` : ""}
+                    </div>
+                </div>`;
+    }
+
+    // corner control: the map data legend, then the points toggle where
+    // the country has unreviewed places to show
     addPointsLegendControl() {
         const control = L.control({ position: "bottomleft" });
         control.onAdd = () => {
@@ -3712,29 +4245,10 @@ class NzVerificationMap {
                     <button type="button" class="legend-fold" aria-expanded="true" aria-controls="portalMapData">Map data <span class="legend-caret" aria-hidden="true">▾</span></button>
                 </div>
                 <div id="portalMapData" class="legend-body">
+                ${themeChoiceHtml("portalMapTheme")}
+                ${this.mapDataLegendHtml(source)}
                 ${source !== "none" ? `
                 <button type="button" id="portalPointsToggle" class="points-toggle" aria-pressed="${this.pointsMode === "off" ? "false" : "true"}">${this.pointsMode === "off" ? "Show points" : "Hide points"}</button>` : ""}
-                <div class="map-legend">
-                    <div class="legend-group">
-                    ${TARGET_YEARS.length ? `
-                    <span class="legend-caption">Fill: status in the target year</span>
-                    <span class="legend-row"><span class="legend-dot fill-present-swatch"></span>present</span>
-                    <span class="legend-row"><span class="legend-dot fill-absent-swatch"></span>absent</span>
-                    <span class="legend-row"><span class="legend-dot fill-uncertain-swatch"></span>uncertain</span>
-                    <span class="legend-row"><span class="legend-dot fill-not-assessed-swatch"></span>not assessed</span>` : `
-                    <span class="legend-caption">Fill</span>`}
-                    <span class="legend-row"><span class="legend-dot vm-nomination-swatch"></span>your nomination</span>
-                    </div>
-                    <div class="legend-group">
-                    <span class="legend-caption">Ring: validation</span>
-                    <span class="legend-row"><span class="legend-dot vm-validated-present-swatch"></span>validated</span>
-                    <span class="legend-row"><span class="legend-dot vm-validated-absent-swatch"></span>validated absent</span>
-                    <span class="legend-row"><span class="legend-dot vm-disputed-swatch"></span>disputed</span>
-                    <span class="legend-row"><span class="legend-dot vm-in-review-swatch"></span>in review</span>
-                    <span class="legend-row"><span class="legend-dot vm-unvalidated-swatch"></span>not yet reviewed (open case)</span>
-                    ${source !== "none" ? `<span class="legend-row"><span class="legend-dot context-dot-swatch"></span>place on today's map, tap to revise</span>` : ""}
-                    </div>
-                </div>
                 </div>
             `;
             // keep map gestures away from the control
@@ -3745,7 +4259,11 @@ class NzVerificationMap {
             div.querySelector("#portalPointsToggle")?.addEventListener("click", () => {
                 this.setPointsMode(this.pointsMode === "off" ? "all" : "off");
             });
-            this.makeControlMovable(div, div.querySelector(".legend-grip"));
+            // the phone's theme control (the header has no room for it
+            // under 700 px): bound here, since the panel is built after
+            // theme.js wires the page
+            window.PowTheme?.bind?.(div);
+            this.mapDataMovable = this.makeControlMovable(div, div.querySelector(".legend-grip"));
             this.mapDataPanel = div;
             div.querySelector(".legend-fold")?.addEventListener("click", () => {
                 this.setMapDataFolded(!div.classList.contains("folded"), { chosen: true });
@@ -3789,13 +4307,17 @@ class NzVerificationMap {
         return true;
     }
 
-    // the map data panel folds to its bar; the choice is kept per device
+    // the map data panel folds to its bar; the choice is kept per device.
+    // with no choice yet a phone opens it folded (jb 2026-11-03), since the
+    // open panel sits under the attribution and hides its own toggle
     mapDataFoldedOnDevice() {
         try {
-            return localStorage.getItem(MAP_DATA_FOLD_KEY) === "1";
+            const stored = localStorage.getItem(MAP_DATA_FOLD_KEY);
+            if (stored === "1" || stored === "0") return stored === "1";
         } catch (error) {
-            return false;
+            // storage unavailable: fall through to the width default
         }
+        return Boolean(window.matchMedia?.(MAP_DATA_PHONE_QUERY)?.matches);
     }
 
     setMapDataFolded(folded, { chosen = false } = {}) {
@@ -3809,6 +4331,12 @@ class NzVerificationMap {
         if (caret) caret.textContent = on ? "▸" : "▾";
         const body = div.querySelector(".legend-body");
         if (body) body.hidden = on;
+        // the open grid can be taller than a short map (a phone's even
+        // split), so the body is capped to the map and the panel pulled
+        // back inside it, keeping the bar and its fold in reach (greptile,
+        // pr #217)
+        this.fitMapDataBody();
+        this.mapDataMovable?.clamp();
         if (chosen) {
             try {
                 localStorage.setItem(MAP_DATA_FOLD_KEY, on ? "1" : "0");
@@ -3817,6 +4345,22 @@ class NzVerificationMap {
             }
         }
         return on;
+    }
+
+    // caps the open map data body to the map's height less the bar, so
+    // the whole panel fits the map and the body scrolls inside it
+    fitMapDataBody() {
+        const div = this.mapDataPanel;
+        const body = div?.querySelector?.(".legend-body");
+        if (!body || body.hidden) return null;
+        const mapHeight = this.map?.getContainer?.()?.clientHeight || 0;
+        // an unmeasured map leaves the stylesheet's viewport cap in place
+        if (!mapHeight) return null;
+        const barHeight = div.querySelector(".legend-bar")?.offsetHeight || 0;
+        // leaflet's corner margins and the panel's padding and gap
+        const cap = Math.max(48, mapHeight - barHeight - 40);
+        body.style.maxHeight = `${cap}px`;
+        return cap;
     }
 
     // drags a leaflet control by its grip (pointer events, so touch and
@@ -3846,8 +4390,12 @@ class NzVerificationMap {
             // inactive: paint nothing and leave the remembered spot alone
             if (!active()) { apply(); return; }
             const mapRect = this.map.getContainer().getBoundingClientRect();
+            // an unsized map or panel measures zero, which would wipe the
+            // remembered spot; leave it until it can be measured
+            if (!(mapRect.right - mapRect.left) || !(mapRect.bottom - mapRect.top) || div.isConnected === false) { apply(); return; }
             div.style.transform = "";
             const rest = div.getBoundingClientRect();
+            if (!(rest.right - rest.left) && !(rest.bottom - rest.top)) { apply(); return; }
             const minX = mapRect.left - rest.left;
             const maxX = mapRect.right - rest.right;
             const minY = mapRect.top - rest.top;
@@ -3894,9 +4442,14 @@ class NzVerificationMap {
             apply();
             save();
         });
-        this.map.on("resize", clamp);
+        this.map.on("resize", () => {
+            // a resized map re-caps the open map data body before clamping
+            if (div === this.mapDataPanel) this.fitMapDataBody();
+            clamp();
+        });
         // the corner is laid out after the control is added; clamp then
         setTimeout(clamp, 0);
+        return { clamp };
     }
 
     // where the unvalidated dots come from: the country's dated product
@@ -3960,7 +4513,12 @@ class NzVerificationMap {
             // full tier draws every place, a neighbour's dot with its own
             // portal named in the popup
             const ownIso = this.ownIsoCode();
-            this.tileDotLayers = UNVALIDATED_PLACES.createLayers(L, { countryCode: ownIso === "ZZ" ? "" : ownIso });
+            // on the light streets map each dot takes a dark outer edge
+            // (proposed 2026-11-20); syncMarkEdges redraws when that changes
+            this.tileDotLayers = UNVALIDATED_PLACES.createLayers(L, {
+                countryCode: ownIso === "ZZ" ? "" : ownIso,
+                edged: () => this.markEdgesWanted(),
+            });
             if (!this.tileDotLayers) return;
             // vectorgrid's own hit-testing never fires here (see the module),
             // so the map's click is hit-tested against the rendered dots
@@ -4270,6 +4828,47 @@ class NzVerificationMap {
     // photo fix's, else the page's
     entryCountry() {
         return this.pinCountry || this.quickPhoto?.country || this.pageCountry();
+    }
+
+    // a task this session created or submitted against, with the country it
+    // was recorded in: the task list may not hold the task yet when its
+    // history or periods pane opens
+    noteTaskCountry(taskId, countryCode) {
+        if (!taskId || !countryCode) return;
+        if (!this.taskCountryById) this.taskCountryById = new Map();
+        this.taskCountryById.set(taskId, String(countryCode).toUpperCase());
+    }
+
+    taskCountryCode(taskId) {
+        if (!taskId) return "";
+        const selected = this.selectedTask?.properties;
+        if (selected?.task_id === taskId && selected.country_code) return selected.country_code;
+        return this.featureForTaskId(taskId)?.properties?.country_code || this.taskCountryById?.get(taskId) || "";
+    }
+
+    // the country whose date floor governs the open form, which is the
+    // country the server validates against. for a task's form (guided
+    // periods, the history pane, the periods pane, a period's pin) that is
+    // the task's own country, which can differ from the page's; for a new
+    // entry it is the country the entry records. each form names its task
+    // in dateFloorTaskKey when it opens and again before it validates
+    dateFloorCountryCode() {
+        const key = this.occupancyPinContext?.context?.taskId || this.dateFloorTaskKey;
+        if (key === RAPID_PIN_PERIODS_KEY) return this.entryCountry().code;
+        const taskCountry = key
+            ? this.taskCountryCode(key)
+            : this.selectedTask?.properties?.country_code;
+        return taskCountry || this.entryCountry().code;
+    }
+
+    // F1: the contracts read window.POW_DATE_FLOOR_YEAR each time they
+    // validate, so the floor is computed on read and cannot go stale when
+    // a pin crosses a border or another task opens
+    bindDateFloor() {
+        Object.defineProperty(window, "POW_DATE_FLOOR_YEAR", {
+            configurable: true,
+            get: () => (window.PowDateFloor ? window.PowDateFloor.yearFor(this.dateFloorCountryCode()) : 1600),
+        });
     }
 
     notePinCountry(latlng) {
@@ -4605,6 +5204,7 @@ class NzVerificationMap {
                     portal_version: "rapid-current-v1-multicountry",
                 },
             });
+            this.noteTaskCountry(result.task_id, entryCountry.code);
             // synthesise the backend-task shape locally so the entry is on
             // the map and in the list before the batch queries catch up
             const manualTask = {
@@ -4749,6 +5349,7 @@ class NzVerificationMap {
             siteId: undefined,
             osmId: osmId || undefined,
             osmType: osmId ? (osmTypeRaw || "node") : undefined,
+            hasTypedOsmKey: Boolean(osmId && osmTypeRaw),
         };
         if (this.map && typeof this.map.closePopup === "function") this.map.closePopup();
         this.renderBackendPanel();
@@ -4777,6 +5378,27 @@ class NzVerificationMap {
         return this.datedLoadPromise;
     }
 
+    // the light streets map: the page is light and the basemap is not
+    // imagery. there every map mark takes a dark outer edge (proposed
+    // 2026-11-20): the dom markers through theme.css, the canvas dots here
+    markEdgesWanted() {
+        if (UNVALIDATED_PLACES?.edgeWanted) return UNVALIDATED_PLACES.edgeWanted(this.map);
+        return document.documentElement?.getAttribute?.("data-theme-effective") === "light"
+            && !this.map?.getContainer?.()?.classList?.contains("basemap-imagery");
+    }
+
+    // redraws the dots when the edge test changes its answer; returns
+    // whether it rebuilt the fallback dots, so a caller about to rebuild
+    // them does not do it twice
+    syncMarkEdges() {
+        const on = Boolean(this.markEdgesWanted());
+        if (on === this.markEdgesOn) return false;
+        this.markEdgesOn = on;
+        if (this.tileDotLayers) UNVALIDATED_PLACES?.redraw?.(this.map, this.tileDotLayers);
+        this.syncContextDots();
+        return true;
+    }
+
     // context dots for the current mode; period mirrors the data maps'
     // DATED filter: start_year present and <= year, end_year absent, null,
     // or >= year (open-ended places carry an explicit null end_year)
@@ -4795,9 +5417,14 @@ class NzVerificationMap {
             const coords = feature.geometry?.coordinates || [];
             if (coords.length < 2) return;
             const latlng = [coords[1], coords[0]];
+            const edged = this.markEdgesWanted();
             this.contextDotLayer.addLayer(L.circleMarker(latlng, {
                 radius: 7.5,
-                stroke: false,
+                // the halo's dark outer edge on the light streets map
+                stroke: edged,
+                color: UNVALIDATED_PLACES?.EDGE || "#17202a",
+                weight: 1,
+                opacity: 1,
                 fillColor: CONTEXT_DOT_HALO,
                 fillOpacity: 0.9,
                 interactive: false,
@@ -4838,29 +5465,26 @@ class NzVerificationMap {
         });
     }
 
-    // matches a dated context feature to a loaded portal task: first by OSM
-    // id (against loaded task features, then backend tasks), then by exact
-    // 5 dp coordinate. Returns the task props (carrying task_id) or null.
-    matchContextTask(feature) {
+    // match typed osm keys by type and id in both task stores. untyped
+    // records can fall back to an id or exact 5 dp coordinates.
+    matchContextTask(feature, { hasTypedOsmKey = Boolean(feature.properties?.osm_type) } = {}) {
         const props = feature.properties || {};
         const osmId = props.osm_id !== undefined && props.osm_id !== null ? String(props.osm_id) : "";
-        const osmType = props.osm_type ? String(props.osm_type) : "";
         const coords = feature.geometry?.coordinates || [];
         if (osmId) {
-            // ids alone collide across osm object types (node/123 vs way/123),
-            // so require the type to agree whenever both sides carry one
+            const sameObject = (id, type) => String(id ?? "") === osmId
+                && (!hasTypedOsmKey || (props.osm_type && type === props.osm_type));
             const byFeature = this.tasks.find(f => {
                 const p = f.properties || {};
-                if (String(p.osm_id || "") !== osmId) return false;
-                const t = p.osm_type ? String(p.osm_type) : "";
-                return !osmType || !t || t === osmType;
+                return sameObject(p.osm_id, p.osm_type);
             });
             if (byFeature) return byFeature.properties;
             for (const task of this.backendTasksById.values()) {
-                if (String(task.matched_osm_id || "") === osmId) {
+                if (sameObject(task.matched_osm_id, task.osm_object_type)) {
                     return featureFromBackendTask(task).properties;
                 }
             }
+            if (hasTypedOsmKey) return null;
         }
         if (coords.length >= 2) {
             const key = `${Number(coords[1]).toFixed(5)},${Number(coords[0]).toFixed(5)}`;
@@ -5218,12 +5842,10 @@ class NzVerificationMap {
 
     setupPageMode() {
         document.body.classList.toggle("assignment-mode", ASSIGNMENT_MODE);
-        document.title = `${COUNTRY_CONFIG.countryName} Verification Tasks`;
+        document.title = `${PRODUCT_NAME} · ${COUNTRY_CONFIG.countryName} · Contributor portal`;
         const title = document.querySelector(".sidebar-header h1");
         if (title) {
-            title.textContent = ASSIGNMENT_MODE
-                ? (COUNTRY_CONFIG.assignmentHeading || `${COUNTRY_CONFIG.countryName} source-first test`)
-                : `${COUNTRY_CONFIG.countryName} OSM Verification`;
+            title.textContent = `${PRODUCT_NAME} · ${COUNTRY_CONFIG.countryName}`;
         }
 
         this.renderModeNotice();
@@ -5551,7 +6173,9 @@ class NzVerificationMap {
             // imagery needs haloed markers: the css rings and the canvas
             // context dots switch treatment on this class (jb 2026-09-02)
             this.map.getContainer().classList.toggle("basemap-imagery", next !== "streets");
-            this.syncContextDots();
+            // one rebuild of the fallback dots: syncMarkEdges makes it when
+            // the edge changes, and this line otherwise
+            if (!this.syncMarkEdges()) this.syncContextDots();
         }
         document.querySelectorAll(".basemap-toggle button").forEach(button => {
             button.setAttribute("aria-pressed", button.dataset.basemap === this.basemap ? "true" : "false");
@@ -6107,9 +6731,10 @@ class NzVerificationMap {
         }
         // the validation state is worn as a RING (box-shadow) or, for in_review,
         // a dashed hollow border — never as the fill hue, so it never competes
-        // with the religion/context colour. Ring hues (blue, slate, amber,
-        // violet) are chosen colourblind-distinct from each other and from the
-        // religion palette. stale_validation is plumbed but unreachable today.
+        // with the religion/context colour. Ring hues (open-case amber,
+        // validated blue, validated-absent ink, disputed red-violet, stale
+        // violet) are chosen colourblind-distinct from each other and from
+        // the fills. stale_validation is plumbed but unreachable today.
         const stateClass = {
             validated_present: " vm-validated-present",
             validated_absent: " vm-validated-absent",
@@ -6126,10 +6751,13 @@ class NzVerificationMap {
         // Every other state keeps the status fill and adds its ring via
         // box-shadow.
         const hollow = verifState === "in_review" || !color;
-        const style = hollow
+        // unknown takes its hatch from the vm-status-unknown class, not an
+        // inline fill
+        const hatched = !hollow && status === "unknown";
+        const style = hollow || hatched
             ? `width:${size}px;height:${size}px;`
             : `width:${size}px;height:${size}px;background:${color};`;
-        const fillClass = !color && verifState !== "in_review" ? " vm-unknown" : "";
+        const fillClass = !color && verifState !== "in_review" ? " vm-unknown" : hatched ? " vm-status-unknown" : "";
         return L.divIcon({
             className: "",
             html: `<div class="verification-marker${stateClass}${fillClass}" style="${style}"></div>`,
@@ -6284,7 +6912,7 @@ class NzVerificationMap {
                     <span class="task-row-title">
                         ${stateDot}${escapeHtml(props.name || "Unnamed site")}${statePill}
                     </span>
-                    ${TARGET_YEARS.length ? `<span class="status-pill ${statusClass(temporal.status)}">${escapeHtml(this.targetYear)}: ${escapeHtml(statusLabel(temporal.status))}</span>` : ""}
+                    ${TARGET_YEARS.length ? statusPillHtml(temporal.status, `${this.targetYear}: `) : ""}
                     <span class="task-row-meta">Priority: ${escapeHtml(props.verification_priority || "unknown")} | ${escapeHtml(cap(props.religion)) || "Unknown"} | ${escapeHtml(props.master_site_id || props.source_record_id || "")}</span>
                     <span class="task-row-meta">${escapeHtml(actionLabel(props.automated_suggested_action))} | ${props.automated_check_count} checks</span>
                 </button>
@@ -6448,6 +7076,7 @@ class NzVerificationMap {
     }
 
     renderInitialDetail() {
+        this.dateFloorTaskKey = null;
         this.setEntryOpen(false);
         const panel = document.getElementById("detailPanel");
         if (!panel) return;
@@ -6901,7 +7530,7 @@ class NzVerificationMap {
             properties: { name: link.name, osm_type: link.osmType, osm_id: link.osmId },
             geometry: link.hasCoords ? { type: "Point", coordinates: [link.longitude, link.latitude] } : null,
         };
-        const matched = this.matchContextTask(feature);
+        const matched = this.matchContextTask(feature, { hasTypedOsmKey: link.hasTypedOsmKey });
         if (matched?.task_id) {
             this.issueFormOpenTaskId = matched.task_id;
             this.selectTaskById(matched.task_id, { focusDetail: true });
@@ -7176,11 +7805,11 @@ class NzVerificationMap {
             taskId,
             context,
             submissionId: window.PowRapidEntry.secureSubmissionId(),
-            segments: mine.map(row => {
+            segments: restoreCardProvenance(restoreCardSources(applyLinkRows(mine.map(row => {
                 const segment = window.PowOccupancy.segmentFromRow(row);
                 segment.locationSummary = segment.location ? this.occupancyLocationSummary(segment.location) : "";
                 return segment;
-            }),
+            }), await this.occupancyLinkRows(draft.evidence_draft_id, mine)), mine), mine),
             provenance: window.PowOccupancy.provenanceFromRow(mine[0]),
         };
         this.renderOccupancyEntry(context, {
@@ -7466,6 +8095,7 @@ class NzVerificationMap {
     }
 
     renderDetail(feature) {
+        this.dateFloorTaskKey = null;
         const props = { ...(feature.properties || {}) };
         const coordinates = feature.geometry?.coordinates || [];
         const locationAssertion = props.initial_location_assertion
@@ -7516,7 +8146,7 @@ class NzVerificationMap {
             <div class="detail-section">
                 <h3>1. Open source links</h3>
                 <div class="copy-help">
-                    Use OSM to identify why this case was flagged. Use Street View or other non-OSM sources to check what is visible, and record the imagery capture date when Google shows one.
+                    Use OSM to identify why this case was flagged. Use Street View, or another non-OSM source, as a reality check on what the record says, and record the imagery capture date when Google shows one.
                 </div>
                 <div class="link-grid">
                     ${this.linkHtml("Street View", props.street_view_url, "source-link-primary")}
@@ -7785,7 +8415,7 @@ class NzVerificationMap {
             <div class="task-brief">
                 <div class="task-brief-header">
                     <span class="task-focus">${escapeHtml(focus.label)}</span>
-                    ${TARGET_YEARS.length ? `<span class="status-pill ${statusClass(temporal.status)}">${escapeHtml(this.targetYear)}: ${escapeHtml(statusLabel(temporal.status))}</span>` : ""}
+                    ${TARGET_YEARS.length ? statusPillHtml(temporal.status, `${this.targetYear}: `) : ""}
                 </div>
                 ${this.taskWhyHtml(props)}
                 ${this.taskLinksHtml(props)}
@@ -7860,11 +8490,10 @@ class NzVerificationMap {
         const temporal = deriveTargetYearStatus(props, this.targetYear);
         const lifecycle = lifecycleDateSummary(props) || "No OSM date tag recorded.";
         const missingLifecycle = hasMissingLifecycleCheck(props);
-        const status = statusLabel(temporal.status);
         return `
             <h3>Target-year status</h3>
             <div class="temporal-summary">
-                ${TARGET_YEARS.length ? `<div><span class="status-pill ${statusClass(temporal.status)}">${escapeHtml(this.targetYear)}: ${escapeHtml(status)}</span></div>` : `<div>No census years are set for ${escapeHtml(COUNTRY_CONFIG.countryName)} yet.</div>`}
+                ${TARGET_YEARS.length ? `<div>${statusPillHtml(temporal.status, `${this.targetYear}: `)}</div>` : `<div>No census years are set for ${escapeHtml(COUNTRY_CONFIG.countryName)} yet.</div>`}
                 <div><strong>Basis:</strong> ${escapeHtml(temporal.basis)}</div>
                 <div><strong>OSM date tags:</strong> ${escapeHtml(lifecycle)}</div>
                 <div><strong>Interpretation:</strong> ${escapeHtml(temporal.note)}</div>
@@ -8066,7 +8695,7 @@ class NzVerificationMap {
                     <div class="link-grid" id="${prefix}SourceLinksGrid"></div>
                 </div>
                 <div class="source-quick-fill" id="${prefix}SourceQuickFill">
-                    <span class="label-help">Checked a usual source? Fill it in one click:</span>
+                    <span class="label-help">Checked a usual source? Fill it in one click. Street View is a reality check on a place that another source records; do not add a place from Street View alone.</span>
                     <button type="button" class="tertiary" id="${prefix}QuickFillOsm" title="Cite the OpenStreetMap record (or the map at this point) as your named source">OpenStreetMap record</button>
                     <button type="button" class="tertiary" id="${prefix}QuickFillStreetView" title="Cite Google Street View imagery at this point as your named source">Google Street View</button>
                 </div>
@@ -8226,6 +8855,7 @@ class NzVerificationMap {
                 </div>
                 ${canCorrect ? `<div class="copy-help">Correct only for a mistake or new information. Delete withdraws the draft from review; it stays in the audit history.</div>` : ""}
             ` : ""}
+            ${taskId ? `<div id="recordedAttachmentsBlock" class="attachments-block" hidden></div>` : ""}
             <div id="copyStatus" class="copy-status" aria-live="polite"></div>
         `;
     }
@@ -8807,7 +9437,7 @@ class NzVerificationMap {
                     : revision
                         ? { taskId: revision.task_id }
                         : { candidate }),
-                observation: window.PowRapidEntry.observationPayload(values, flagOptions),
+                observation: this.withSharedPrecinctObservation(window.PowRapidEntry.observationPayload(values, flagOptions), Boolean(options.getCandidate)),
                 ...(values.flagForDiscussion ? { flagForDiscussion: true } : {}),
                 clientContext: {
                     ...(this.pinConfirmed?.zoom !== undefined ? { placement_zoom: this.pinConfirmed.zoom } : {}),
@@ -8818,6 +9448,8 @@ class NzVerificationMap {
                     portal_version: "rapid-current-v1-multicountry",
                 },
             });
+            // a later history or periods pane for this task takes its floor
+            if (!options.props?.task_id) this.noteTaskCountry(result.task_id, entryCountry.code);
             this.clearFormDirty();
             if (options.draftKey) this.clearRapidDraft(options.draftKey);
             const periodsOutcome = await this.recordRapidPeriods(periodsPlan, result, options.periodsKey);
@@ -8959,6 +9591,15 @@ class NzVerificationMap {
                             ${Object.entries(HISTORICAL_CLAIM_KIND_LABELS).map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}
                         </select>
                     </label>
+                    <label id="historicalValueCodeRow" hidden>
+                        <span id="historicalValueCodePrompt">Value</span>
+                        <select id="historicalValueCodeSelect"></select>
+                        <input id="historicalValueCodeText" type="text" maxlength="120" autocomplete="off">
+                    </label>
+                    <label id="historicalIssuingAuthorityRow" hidden>
+                        Issuing authority (required for a legal classification)
+                        <input id="historicalIssuingAuthority" type="text" maxlength="500" autocomplete="off">
+                    </label>
                     <label>
                         Is this an event or a state?
                         <select id="historicalClaimTiming">
@@ -9001,6 +9642,7 @@ class NzVerificationMap {
                         <input id="historicalConfidenceBasis" type="text" maxlength="2048">
                     </label>
                 </div>
+                <div class="copy-help">${escapeHtml(CONFIDENCE_HELP)}</div>
                 <div class="field-grid">
                     <label>
                         Source or informant basis
@@ -9048,6 +9690,7 @@ class NzVerificationMap {
     historicalClaimValues() {
         return {
             claimKind: document.getElementById("historicalClaimKind")?.value || "",
+            ...this.historicalClaimCodedValues(document.getElementById("historicalClaimKind")?.value || ""),
             claimTiming: document.getElementById("historicalClaimTiming")?.value || "",
             claimText: document.getElementById("historicalClaimText")?.value || "",
             earliestSupportedDate: document.getElementById("historicalEarliestDate")?.value || "",
@@ -9062,6 +9705,42 @@ class NzVerificationMap {
             uncertaintyNote: document.getElementById("historicalUncertainty")?.value || "",
             privacyFlag: document.getElementById("historicalPrivacyFlag")?.value || "",
         };
+    }
+
+    // the coded value and issuing authority of a claim kind that takes them:
+    // a code chosen from the list (legal standing, site state) or typed
+    // (other use, classifications, polity); empty for any other kind
+    historicalClaimCodedValues(kind) {
+        if (!HISTORICAL_CLAIM_VALUE_PROMPTS[kind]) return {};
+        const listed = HISTORICAL_CLAIM_CODE_LISTS()[kind];
+        const valueCode = listed
+            ? document.getElementById("historicalValueCodeSelect")?.value || ""
+            : document.getElementById("historicalValueCodeText")?.value || "";
+        const issuingAuthority = HISTORICAL_CLAIM_AUTHORITY_KINDS.includes(kind) ? document.getElementById("historicalIssuingAuthority")?.value || "" : "";
+        return { valueCode, ...(issuingAuthority ? { issuingAuthority } : {}) };
+    }
+
+    // shows the value and authority fields the chosen claim kind takes
+    updateHistoricalKindControls() {
+        const kind = document.getElementById("historicalClaimKind")?.value || "";
+        const prompt = HISTORICAL_CLAIM_VALUE_PROMPTS[kind];
+        const row = document.getElementById("historicalValueCodeRow");
+        const select = document.getElementById("historicalValueCodeSelect");
+        const textField = document.getElementById("historicalValueCodeText");
+        const listed = HISTORICAL_CLAIM_CODE_LISTS()[kind];
+        if (row) row.hidden = !prompt;
+        const promptEl = document.getElementById("historicalValueCodePrompt");
+        if (promptEl) promptEl.textContent = prompt || "Value";
+        if (select) {
+            select.hidden = !listed;
+            if (listed && select.dataset.kind !== kind) {
+                select.innerHTML = `<option value="">Choose one...</option>${listed.map((code) => `<option value="${escapeHtml(code)}">${escapeHtml(code.replace(/_/g, " "))}</option>`).join("")}`;
+                select.dataset.kind = kind;
+            }
+        }
+        if (textField) textField.hidden = Boolean(listed) || !prompt;
+        const authority = document.getElementById("historicalIssuingAuthorityRow");
+        if (authority) authority.hidden = !HISTORICAL_CLAIM_AUTHORITY_KINDS.includes(kind);
     }
 
     // keeps open-state controls consistent with the selected temporal object.
@@ -9086,11 +9765,14 @@ class NzVerificationMap {
         this.setEntryOpen(true);
         const panel = document.getElementById("detailPanel");
         if (!panel || !context || !window.PowHistoricalClaim) return;
+        this.dateFloorTaskKey = context.taskId || null;
         panel.innerHTML = this.historicalClaimFormHtml(context, options);
         const form = document.getElementById("historicalClaimForm");
         const markDirty = () => this.markFormDirty(`history-${context.taskId}`);
         form?.addEventListener("input", markDirty);
         form?.addEventListener("change", markDirty);
+        document.getElementById("historicalClaimKind")?.addEventListener("change", () => this.updateHistoricalKindControls());
+        this.updateHistoricalKindControls();
         document.getElementById("historicalClaimTiming")?.addEventListener("change", () => this.updateHistoricalTimingControls());
         document.getElementById("historicalContinues")?.addEventListener("change", () => this.updateHistoricalTimingControls());
         this.updateHistoricalTimingControls();
@@ -9127,6 +9809,7 @@ class NzVerificationMap {
             return;
         }
         const values = this.historicalClaimValues();
+        this.dateFloorTaskKey = context.taskId || null;
         const inputError = window.PowHistoricalClaim.validateHistoricalClaim(values, context.referenceDate);
         if (inputError) {
             if (status) status.textContent = inputError;
@@ -9190,6 +9873,14 @@ class NzVerificationMap {
             // r-f1': not stated until the ra chooses; an unstated frequency
             // derives no level of use
             useFrequency: "",
+            // definition 0.1.7: a new card is a period of worship until the
+            // contributor says otherwise; coverage has no default;
+            // the link id is settled from the card before it (ensureLinkIds)
+            cardKind: DEFAULT_CARD_CHOICE.card_kind,
+            occurrence: DEFAULT_CARD_CHOICE.occurrence,
+            establishedBasis: [],
+            coverage: "",
+            linkId: "",
             sameAsPin: true,
             location: null,
             locationSummary: "",
@@ -9223,18 +9914,39 @@ class NzVerificationMap {
         return { latitude: Number(coords[1]), longitude: Number(coords[0]) };
     }
 
-    occupancyCardHtml(segment, index, count) {
+    occupancyCardHtml(segment, index, count, segments = []) {
         const s = segment;
+        // the first card's render settles every card's link, so a card just
+        // added reads as the community it continues
+        if (index === 0 && segments.length) ensureLinkIds(segments);
         const dateInput = (name, placeholder) => `<input data-field="${name}" type="text" inputmode="numeric" maxlength="10" placeholder="${placeholder}" value="${escapeHtml(s[name] || "")}">`;
+        const choice = cardChoiceOf(s);
+        const attestation = choice.card_kind === "attestation";
+        // a card that records other use, or a source silent on worship, asks
+        // no worship question: its dates read From and To
+        const worshipCard = choice.occurrence === "took_place";
+        const cardName = attestation ? "Record" : worshipCard ? "Period" : choice.occurrence === "did_not_take_place" ? "Other use" : "Silent source";
+        const link = linkPlacement(segments.length ? segments : [s], segments.length ? index : 0);
+        const startModes = attestation
+            ? OCCUPANCY_START_MODE_OPTIONS.filter(([value]) => value === "known" || value === "between")
+            : OCCUPANCY_START_MODE_OPTIONS;
+        const frequencyOptions = s.useFrequency === "uncertain"
+            ? [...OCCUPANCY_USE_FREQUENCY_OPTIONS, LEGACY_USE_FREQUENCY_OPTION]
+            : OCCUPANCY_USE_FREQUENCY_OPTIONS;
+        const ticked = new Set(Array.isArray(s.establishedBasis) ? s.establishedBasis : []);
         return `
             <fieldset class="occupancy-card" data-index="${index}">
-                <legend>Period ${index + 1}${count > 1 ? ` of ${count}` : ""}</legend>
+                <legend>${cardName} ${index + 1}${count > 1 ? ` of ${count}` : ""}${link.count > 1 ? ` · community ${link.ordinal}` : ""}</legend>
+                <label class="occupancy-card-choice">
+                    What is this card?
+                    <select data-card-choice>${selectOptionsHtml(CARD_CHOICES.map(option => [option.value, option.label]), choice.value)}</select>
+                </label>
                 <div class="occupancy-block" data-block="start">
-                    <div class="occupancy-block-title">Began</div>
+                    <div class="occupancy-block-title">${attestation ? "Date of the record" : worshipCard ? "Began" : "From"}</div>
                     <div class="field-grid">
                         <label>
-                            How is the start known?
-                            <select data-field="startMode">${selectOptionsHtml(OCCUPANCY_START_MODE_OPTIONS, s.startMode || "known")}</select>
+                            ${attestation ? "How is the date known?" : "How is the start known?"}
+                            <select data-field="startMode">${selectOptionsHtml(startModes, s.startMode || "known")}</select>
                         </label>
                         <label data-show="known">
                             Date
@@ -9253,13 +9965,13 @@ class NzVerificationMap {
                         <input data-field="startAround" type="checkbox"${s.startAround ? " checked" : ""}>
                         <span>Around this year (records the year before to the year after)</span>
                     </label>
-                    <label data-show="dated">
+                    <label data-show="dated" data-kind="worship-period">
                         How is the start date known?
                         <select data-field="startBasis"><option value="">Choose one...</option>${selectOptionsHtml(OCCUPANCY_START_BASIS_OPTIONS, s.startBasis || "")}</select>
                     </label>
                 </div>
-                <div class="occupancy-block" data-block="end">
-                    <div class="occupancy-block-title">Ended</div>
+                <div class="occupancy-block" data-block="end" data-kind="kind:period">
+                    <div class="occupancy-block-title">${worshipCard ? "Ended" : "To"}</div>
                     <div class="field-grid">
                         <label>
                             How is the end known?
@@ -9286,7 +9998,7 @@ class NzVerificationMap {
                         <input data-field="endAround" type="checkbox"${s.endAround ? " checked" : ""}>
                         <span>Around this year (records the year before to the year after)</span>
                     </label>
-                    <div class="field-grid" data-show="dated">
+                    <div class="field-grid" data-show="dated" data-kind="worship-period">
                         <label>
                             How is the end date known?
                             <select data-field="endBasis"><option value="">Choose one...</option>${selectOptionsHtml(OCCUPANCY_END_BASIS_OPTIONS, s.endBasis || "")}</select>
@@ -9296,13 +10008,54 @@ class NzVerificationMap {
                             <select data-field="endReason"><option value="">Choose one...</option>${selectOptionsHtml(OCCUPANCY_END_REASON_OPTIONS, s.endReason || "")}</select>
                         </label>
                     </div>
+                    <div class="copy-help" data-show="reason:moved_within_site">${escapeHtml(VOCAB.gloss("END_REASON", "moved_within_site"))} It stays the same place; the next period records its new position.</div>
+                    <div data-show="reason:relocated">
+                        <div class="copy-help">${escapeHtml(VOCAB.gloss("END_REASON", "relocated"))} Later worship at the destination belongs to that place's own record.</div>
+                        <label>
+                            Linked place: the identifier of the place at the destination (if it is on the map)
+                            <input data-field="successorSiteId" type="text" maxlength="200" autocomplete="off" value="${escapeHtml(s.successorSiteId || "")}">
+                        </label>
+                    </div>
                 </div>
-                <div class="occupancy-block" data-block="use">
+                <fieldset class="occupancy-block occupancy-coverage" data-kind="coverage">
+                    <legend>Does the source show worship across all these years, or at some time within them? <span class="req-chip">required</span></legend>
+                    ${COVERAGE_OPTIONS.map(([value, label]) => `
+                    <label class="checkbox-label">
+                        <input data-field="coverage" type="radio" name="occupancy-coverage-${index}" value="${escapeHtml(value)}"${s.coverage === value ? " checked" : ""}>
+                        <span>${escapeHtml(label)}</span>
+                    </label>`).join("")}
+                    <div class="copy-help">If you have two separate records, such as a founding and a later directory entry, enter each as its own card. A reviewer can bridge the years between.</div>
+                </fieldset>
+                <fieldset class="occupancy-block occupancy-established" data-kind="worship">
+                    <legend>What does the source show?</legend>
+                    ${ESTABLISHED_BASIS_OPTIONS.map(([value, label]) => `
+                    <label class="checkbox-label">
+                        <input data-multi="establishedBasis" type="checkbox" value="${escapeHtml(value)}"${ticked.has(value) ? " checked" : ""}>
+                        <span>${escapeHtml(label)}</span>
+                    </label>`).join("")}
+                    <div class="copy-help" data-kind="established-none">${escapeHtml(VOCAB.ESTABLISHED_BASIS_NONE_HELP)}</div>
+                </fieldset>
+                <div class="occupancy-block" data-block="use" data-kind="worship">
                     <label>
-                        How often was it used for worship in this period?
-                        <select data-field="useFrequency"><option value=""${s.useFrequency ? "" : " selected"}>Not stated</option>${selectOptionsHtml(OCCUPANCY_USE_FREQUENCY_OPTIONS, s.useFrequency || "")}</select>
+                        How often?
+                        <select data-field="useFrequency"><option value=""${s.useFrequency ? "" : " selected"}>Choose one...</option>${selectOptionsHtml(frequencyOptions, s.useFrequency || "")}</select>
                     </label>
                 </div>
+                <details class="occupancy-block occupancy-card-source"${s.cardSourceTitle || s.cardSourceReference ? " open" : ""}>
+                    <summary>This card's own source (if it is a different record)</summary>
+                    <div class="copy-help">Use this when the card rests on another record than the periods' source, such as a later directory entry. Two cards with different sources let a reviewer bridge the years between them.</div>
+                    <div class="field-grid">
+                        <label>
+                            Source title
+                            <input data-field="cardSourceTitle" type="text" maxlength="500" value="${escapeHtml(s.cardSourceTitle || "")}">
+                        </label>
+                        <label>
+                            Source reference
+                            <input data-field="cardSourceReference" type="text" maxlength="2000" placeholder="URL, archive reference, or agreed file reference" value="${escapeHtml(s.cardSourceReference || "")}">
+                        </label>
+                    </div>
+                </details>
+                ${this.occupancyCommunityHtml(s, link)}
                 <div class="occupancy-block" data-block="location">
                     <div class="occupancy-block-title">Location</div>
                     <label class="checkbox-label">
@@ -9320,6 +10073,50 @@ class NzVerificationMap {
         `;
     }
 
+    // the community block of a card. the first card of each community-use
+    // link holds its inputs; a later card of the same link names it only
+    occupancyCommunityHtml(s, link) {
+        if (!link.head) {
+            const named = String(s.communityLabel || "").trim();
+            return `<div class="copy-help occupancy-community-ref" data-kind="worship">Community: ${escapeHtml(named || `community ${link.ordinal}`)}, as on period ${link.headIndex + 1}.</div>`;
+        }
+        const field = (key, label, extra = "") => `
+                        <label>
+                            ${label}
+                            <input data-field="${key}" type="text" maxlength="200" autocomplete="off" value="${escapeHtml(s[key] || "")}"${extra}>
+                        </label>`;
+        const select = (key, label, options) => `
+                        <label>
+                            ${label}
+                            <select data-field="${key}"><option value="">Not stated</option>${selectOptionsHtml(options, s[key] || "")}</select>
+                        </label>`;
+        const sameBody = s.groupingBasis === "same_body";
+        return `
+                <div class="occupancy-block occupancy-community" data-kind="worship">
+                    ${field("communityLabel", "Which community worshipped here? (if the source names it)", ' list="occupancyCommunityLabels"')}
+                    ${sameBody ? field("organisingBodyLabel", 'The body that organises the worship of these communities <span class="req-chip">required</span>') : ""}
+                    ${s.groupingBasis === "uncertain" ? '<div class="copy-status occupancy-flag" role="note">Flagged for review: you were not sure whether one body organises the worship of these communities. A reviewer must settle whether this is one place or two before the record is accepted.</div>' : ""}
+                    <details class="optional-block occupancy-link-more"${s.moreOpen || (s.participationMode === "separately" && !s.asyncBasis) ? " open" : ""}>
+                        <summary>More about this community's worship (optional)</summary>
+                        <div class="field-grid">
+                            ${select("communityRole", "Role", COMMUNITY_ROLE_OPTIONS)}
+                            ${select("participationMode", "How did participants come?", PARTICIPATION_MODE_OPTIONS)}
+                        </div>
+                        <label data-kind="mode:separately">
+                            Why does worship by people who come separately count here? <span class="req-chip">required when they came separately</span>
+                            <select data-field="asyncBasis"><option value="">Choose one...</option>${selectOptionsHtml(ASYNC_BASIS_OPTIONS, s.asyncBasis || "")}</select>
+                        </label>
+                        <div class="field-grid">
+                            ${field("spaceLabel", "The part of the place used")}
+                            ${sameBody ? "" : field("organisingBodyLabel", "The organising body")}
+                            ${field("worshipFormLabel", "The form of worship")}
+                            ${field("traditionLabel", "The tradition")}
+                        </div>
+                        ${link.ordinal > 1 ? field("groupingNote", "Why these communities belong to one place (needed when their periods overlap at points over 50 m apart)") : ""}
+                    </details>
+                </div>`;
+    }
+
     occupancyEntryHtml(context, draft, { statusMessage = "" } = {}) {
         const p = draft.provenance;
         const labelledOptions = (labels, selected) => Object.entries(labels)
@@ -9333,15 +10130,18 @@ class NzVerificationMap {
             ${statusMessage ? `<div class="copy-status" role="status">${escapeHtml(statusMessage)}</div>` : ""}
             <form id="occupancyForm" class="rapid-current-form occupancy-form" data-submission-id="${escapeHtml(draft.submissionId)}">
                 <div id="occupancyCards" class="occupancy-cards">
-                    ${draft.segments.map((segment, index) => this.occupancyCardHtml(segment, index, draft.segments.length)).join("")}
+                    ${draft.segments.map((segment, index) => this.occupancyCardHtml(segment, index, draft.segments.length, draft.segments)).join("")}
                 </div>
+                ${communityDatalistHtml(draft.segments)}
                 <div class="button-row">
                     <button id="occupancyAddPeriodButton" type="button" class="secondary">Add another period</button>
+                    <button id="paneAddCommunityButton" type="button" class="secondary" aria-expanded="false" aria-controls="paneCommunityGate">Add another community here</button>
                 </div>
+                ${this.communityGateHtml("pane", context.taskId)}
                 ${this.periodsGapPromptHtml("pane")}
                 ${this.functionChainHtml("pane", draft.chain)}
                 ${this.periodsPreviewHtml("pane")}
-                ${this.occupancyProvenanceHtml(p)}
+                ${this.occupancyProvenanceHtml(p, draft.segments[0] || {})}
                 <div class="button-row">
                     <button id="occupancySubmitButton" class="primary" type="submit">Record these periods for review</button>
                     <button id="occupancyDoneButton" class="secondary" type="button">${this.occupancyDoneLabel(context)}</button>
@@ -9351,24 +10151,57 @@ class NzVerificationMap {
         `;
     }
 
-    // the shared provenance block of a periods submission (pane and guided form)
-    occupancyProvenanceHtml(p) {
+    // how sure the contributor is of a set of periods, and on what kind of
+    // source (definition 0.1.7): three confidence levels with
+    // their criteria beside the select, a second source for High, and the
+    // OpenStreetMap and imagery limits. shared is the first card, which
+    // carries the source kind and second source for the set
+    occupancyAssessmentHtml(p, shared = {}) {
+        const labelledOptions = (labels, selected) => Object.entries(labels)
+            .map(([value, label]) => `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(label)}</option>`)
+            .join("");
+        const legacy = p.confidence === "uncertain"
+            ? `<option value="uncertain" selected>${escapeHtml(VOCAB.label("CONFIDENCE", "uncertain"))}</option>`
+            : "";
+        return `
+                    <div class="occupancy-assessment" data-role="assessment">
+                        <div class="field-grid">
+                            <label>
+                                Confidence
+                                <select id="occConfidence"><option value="">Choose one...</option>${labelledOptions(HISTORICAL_CONFIDENCE_LABELS, p.confidence)}${legacy}</select>
+                            </label>
+                            <label>
+                                Why this confidence?
+                                <input id="occConfidenceBasis" type="text" maxlength="2000" value="${escapeHtml(p.confidenceBasis)}">
+                            </label>
+                        </div>
+                        <div class="copy-help">${escapeHtml(CONFIDENCE_HELP)}</div>
+                        <div class="field-grid">
+                            <label>
+                                What kind of source is this?
+                                <select id="occSourceKind"><option value="">Choose one...</option>${selectOptionsHtml(SOURCE_KIND_OPTIONS, shared.sourceKind || "")}</select>
+                            </label>
+                            <label data-role="second-source">
+                                Second independent source (needed for High)
+                                <input id="occSecondSource" type="text" maxlength="2000" placeholder="URL, archive reference, or agreed file reference" value="${escapeHtml(shared.secondSourceReference || "")}">
+                            </label>
+                        </div>
+                        <div class="copy-help" data-role="source-kind-note" aria-live="polite">${escapeHtml(sourceKindNote(shared.sourceKind))}</div>
+                    </div>
+        `;
+    }
+
+    // the shared provenance block of a periods submission (pane and guided
+    // form); the guided form shows the assessment apart, outside the block a
+    // "same source" tick hides
+    occupancyProvenanceHtml(p, shared = {}, { assessment = true } = {}) {
         const labelledOptions = (labels, selected) => Object.entries(labels)
             .map(([value, label]) => `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(label)}</option>`)
             .join("");
         return `
                 <fieldset class="historical-date-block occupancy-provenance">
                     <legend>Source for these periods</legend>
-                    <div class="field-grid">
-                        <label>
-                            Confidence
-                            <select id="occConfidence"><option value="">Choose one...</option>${labelledOptions(HISTORICAL_CONFIDENCE_LABELS, p.confidence)}</select>
-                        </label>
-                        <label>
-                            Why this confidence?
-                            <input id="occConfidenceBasis" type="text" maxlength="2000" value="${escapeHtml(p.confidenceBasis)}">
-                        </label>
-                    </div>
+                    ${assessment ? this.occupancyAssessmentHtml(p, shared) : ""}
                     <div class="field-grid">
                         <label>
                             Source or informant basis
@@ -9544,20 +10377,27 @@ class NzVerificationMap {
                 <div class="occupancy-block-title" id="guidedPeriodsTitle">When was this place used for worship?</div>
                 <div class="copy-help">One card per period at one location; bounds are fine. The census-year states are derived from these and a reviewer confirms them. Never let one period span a spell when no worship happened here.</div>
                 <div id="guidedPeriodsCards" class="occupancy-cards">
-                    ${state.segments.map((segment, index) => this.occupancyCardHtml(segment, index, state.segments.length)).join("")}
+                    ${state.segments.map((segment, index) => this.occupancyCardHtml(segment, index, state.segments.length, state.segments)).join("")}
                 </div>
+                ${communityDatalistHtml(state.segments)}
                 <div class="button-row">
                     <button id="guidedAddPeriodButton" class="secondary" type="button">Add another period</button>
+                    <button id="guidedAddCommunityButton" class="secondary" type="button" aria-expanded="false" aria-controls="guidedCommunityGate">Add another community here</button>
                 </div>
+                ${this.communityGateHtml("guided", taskId)}
                 ${this.periodsGapPromptHtml("guided")}
                 ${this.functionChainHtml("guided", state.chain)}
                 ${this.periodsPreviewHtml("guided")}
+                <fieldset class="historical-date-block occupancy-provenance">
+                    <legend>How sure are you of these periods?</legend>
+                    ${this.occupancyAssessmentHtml(state.provenance, state.segments[0] || {})}
+                </fieldset>
                 <label class="checkbox-label">
                     <input id="guidedPeriodsSameSource" type="checkbox"${state.sameSource ? " checked" : ""}>
-                    <span>${taskId === RAPID_PIN_PERIODS_KEY ? "These periods rest on the same source as the observation above (its \"What did you directly observe?\" note becomes their source account)" : "These periods rest on the same source and confidence as the evidence below"}</span>
+                    <span>${taskId === RAPID_PIN_PERIODS_KEY ? "These periods rest on the same source as the observation above (its \"What did you directly observe?\" note becomes their source account)" : "These periods rest on the same source as the evidence below"}</span>
                 </label>
                 <div id="guidedPeriodsProvenance"${state.sameSource ? " hidden" : ""}>
-                    ${this.occupancyProvenanceHtml(state.provenance)}
+                    ${this.occupancyProvenanceHtml(state.provenance, state.segments[0] || {}, { assessment: false })}
                 </div>
             </div>
         `;
@@ -9786,21 +10626,25 @@ class NzVerificationMap {
             preview.classList.remove("periods-preview-conflict");
             return;
         }
-        const derived = window.PowOccupancy.derivePresence(state.segments, TARGET_YEARS.map(Number));
+        ensureLinkIds(state.segments);
+        const cards = v2Segments(state.segments);
+        const links = occupancyLinksOf(cards);
+        const derived = window.PowOccupancy.derivePresence(cards, TARGET_YEARS.map(Number), { links });
         const described = window.PowOccupancy.describePresence(derived, TARGET_YEARS, observed || {});
+        const advisory = (window.PowOccupancy.advisories?.(cards) || []).map(text => ` ${text}`).join("");
         // pr-f: the denomination per year rides beside the presence when the
         // chain is complete enough to derive from
         let chainSentence = "";
         if (state.chain && window.PowFunctionChain?.chainTouched(state.chain)) {
             const chain = this.chainWithDefaultStart(state.chain, state.segments);
-            const problem = window.PowFunctionChain.validateChain(chain, state.referenceDate || "");
+            const problem = window.PowFunctionChain.validateChain(chain, state.referenceDate || "", chainContextOf(cards, links));
             chainSentence = problem
                 ? ` Chain: ${problem}`
                 : ` ${window.PowFunctionChain.describeFunctions(window.PowFunctionChain.deriveFunctions(chain, TARGET_YEARS.map(Number)), TARGET_YEARS)}`;
         }
         preview.textContent = described.conflicts.length
-            ? `${described.sentence} Conflict — ${described.conflicts.join("; ")}. Fix one of them before submitting.${chainSentence}`
-            : `${described.sentence}${chainSentence} A reviewer confirms each year.`;
+            ? `${described.sentence} Conflict — ${described.conflicts.join("; ")}. Fix one of them before submitting.${chainSentence}${advisory}`
+            : `${described.sentence}${chainSentence}${advisory} A reviewer confirms each year.`;
         preview.classList.toggle("periods-preview-conflict", described.conflicts.length > 0);
     }
 
@@ -9862,6 +10706,143 @@ class NzVerificationMap {
         }
     }
 
+    // after the cards are read: every card on a link, the link's attributes
+    // from its first card, and the source kind and second source typed once
+    // for the set written to every card
+    finishCardRead(segments) {
+        ensureLinkIds(segments);
+        propagateLinkFields(segments);
+        const kind = document.getElementById("occSourceKind");
+        const second = document.getElementById("occSecondSource");
+        if (kind || second) {
+            segments.forEach(segment => {
+                if (kind) segment.sourceKind = kind.value;
+                if (second) segment.secondSourceReference = second.value;
+            });
+        }
+    }
+
+    // the one-body, one-precinct gate on "Add another community here"
+    // (definition 0.1.7): yes adds a link organised by one
+    // body, not sure adds a link flagged for review, no sends the contributor
+    // to a new place at the same point
+    communityGateHtml(prefix, taskId) {
+        const referral = Boolean(taskId) && taskId !== RAPID_PIN_PERIODS_KEY;
+        return `
+                <div class="community-gate" id="${prefix}CommunityGate" hidden>
+                    <p class="community-gate-question" id="${prefix}CommunityGateQuestion">${escapeHtml(COMMUNITY_GATE_QUESTION)}</p>
+                    <div class="button-row" role="group" aria-labelledby="${prefix}CommunityGateQuestion">
+                        <button type="button" class="secondary" data-community-gate="yes">Yes</button>
+                        <button type="button" class="secondary" data-community-gate="no">No</button>
+                        <button type="button" class="secondary" data-community-gate="unsure">Not sure</button>
+                    </div>
+                    <div class="community-gate-referral" data-role="referral" hidden tabindex="-1">
+                        <p class="copy-help">${escapeHtml(SHARED_PRECINCT_REFERRAL)}</p>
+                        ${referral
+                            ? '<button type="button" class="primary" data-community-referral>Add a new place here instead</button>'
+                            : '<p class="copy-help">Record this place first, then choose Add another place and drop the pin at the same point.</p>'}
+                    </div>
+                </div>
+        `;
+    }
+
+    // true when the click was the gate's; append(overrides) adds a card to
+    // the record and rerender(focusIndex) repaints it
+    handleCommunityGateClick(event, prefix, state, { taskId, append, rerender }) {
+        const gate = document.getElementById(`${prefix}CommunityGate`);
+        const toggle = event.target?.closest?.(`#${prefix}AddCommunityButton`);
+        if (toggle) {
+            if (!gate) return true;
+            gate.hidden = !gate.hidden;
+            toggle.setAttribute?.("aria-expanded", gate.hidden ? "false" : "true");
+            if (!gate.hidden) gate.querySelector("[data-community-gate]")?.focus?.();
+            return true;
+        }
+        const answer = event.target?.closest?.("[data-community-gate]")?.dataset?.communityGate;
+        if (answer) {
+            const outcome = communityGateOutcome(answer);
+            const referral = gate?.querySelector('[data-role="referral"]');
+            if (!outcome) {
+                if (referral) {
+                    referral.hidden = false;
+                    referral.focus?.();
+                }
+                return true;
+            }
+            if (referral) referral.hidden = true;
+            ensureLinkIds(state.segments);
+            // once a record has two links, each says why they are one place
+            const firstLink = state.segments[0]?.linkId;
+            const head = state.segments[0];
+            if (head && !head.groupingBasis) {
+                state.segments.filter(segment => segment.linkId === firstLink).forEach(segment => {
+                    segment.groupingBasis = outcome.groupingBasis;
+                });
+            }
+            append({
+                linkId: mintLinkId(),
+                groupingBasis: outcome.groupingBasis,
+                ...(outcome.groupingBasis === "same_body" && head?.organisingBodyLabel ? { organisingBodyLabel: head.organisingBodyLabel } : {}),
+            });
+            rerender(state.segments.length - 1);
+            return true;
+        }
+        if (event.target?.closest?.("[data-community-referral]")) {
+            this.startSharedPrecinctReferral(taskId);
+            return true;
+        }
+        return false;
+    }
+
+    // "No" at the gate: a new place at this record's point, entered as its
+    // own place; the note tells the reviewer it may share the precinct
+    startSharedPrecinctReferral(taskId) {
+        if (!taskId || taskId === RAPID_PIN_PERIODS_KEY) return;
+        if (this.formDirty && !window.confirm("Leave this record to add a new place here? Periods on an assigned task stay saved on this device.")) return;
+        const props = this.featureForTaskId(taskId)?.properties || {};
+        const point = this.occupancyTaskPoint(taskId);
+        this.clearFormDirty();
+        this.enterPinMode();
+        if (!this.pinMode) return;
+        this.pinSharedPrecinctRef = { task_id: taskId, name: String(props.name || "").trim() };
+        if (point) this.placePin(L.latLng(point.latitude, point.longitude));
+        this.renderPinPrecinctCard();
+    }
+
+    sharedPrecinctNote() {
+        const ref = this.pinSharedPrecinctRef;
+        if (!ref?.task_id) return "";
+        const name = ref.name ? `"${ref.name}" (task ${ref.task_id})` : `task ${ref.task_id}`;
+        return `Entered as its own place: a different body organises its worship than at ${name}, at the same point. The reviewer can link the two places as sharing a precinct.`;
+    }
+
+    // the rapid path carries the referral in the observation's uncertainty
+    // note, the text its reviewer reads first
+    withSharedPrecinctObservation(observation, newCandidate) {
+        const note = newCandidate ? this.sharedPrecinctNote() : "";
+        if (!note) return observation;
+        return { ...observation, uncertainty_note: [note, observation.uncertainty_note].filter(Boolean).join("\n") };
+    }
+
+    renderPinPrecinctCard() {
+        const card = document.getElementById("pinPrecinctCard");
+        if (!card) return;
+        const ref = this.pinSharedPrecinctRef;
+        if (!ref?.task_id) {
+            card.hidden = true;
+            card.innerHTML = "";
+            return;
+        }
+        card.hidden = false;
+        card.innerHTML = `<strong>A separate place at the same point</strong><div>${escapeHtml(this.sharedPrecinctNote())}</div>`;
+    }
+
+    // the note under the source kind follows the kind chosen
+    updateAssessmentBlock() {
+        const note = document.querySelector('[data-role="source-kind-note"]');
+        if (note) note.textContent = sourceKindNote(document.getElementById("occSourceKind")?.value || "");
+    }
+
     readGuidedPeriods(taskId) {
         const state = this.guidedPeriodsByTaskId.get(taskId);
         const host = document.getElementById("guidedPeriodsCards");
@@ -9869,10 +10850,9 @@ class NzVerificationMap {
         host.querySelectorAll(".occupancy-card").forEach(card => {
             const segment = state.segments[Number(card.dataset.index)];
             if (!segment) return;
-            card.querySelectorAll("[data-field]").forEach(field => {
-                segment[field.dataset.field] = field.type === "checkbox" ? field.checked : field.value;
-            });
+            readCardFields(card, segment);
         });
+        this.finishCardRead(state.segments);
         state.sameSource = document.getElementById("guidedPeriodsSameSource")?.checked !== false;
         this.readFunctionChain("guided", state.chain);
         const value = id => document.getElementById(id)?.value || "";
@@ -9895,7 +10875,7 @@ class NzVerificationMap {
         const state = this.guidedPeriodsState(taskId);
         const host = document.getElementById("guidedPeriodsCards");
         if (!host) return;
-        host.innerHTML = state.segments.map((segment, index) => this.occupancyCardHtml(segment, index, state.segments.length)).join("");
+        host.innerHTML = state.segments.map((segment, index) => this.occupancyCardHtml(segment, index, state.segments.length, state.segments)).join("");
         host.querySelectorAll(".occupancy-card").forEach(card => this.updateOccupancyCard(card, state.segments[Number(card.dataset.index)]));
         this.rerenderFunctionChain("guided", state.chain);
         this.updateGuidedGapPrompt(taskId);
@@ -9946,6 +10926,7 @@ class NzVerificationMap {
         const taskId = props?.task_id;
         const block = document.getElementById("guidedPeriods");
         if (!taskId || !block || !window.PowOccupancy) return;
+        this.dateFloorTaskKey = taskId;
         const state = this.guidedPeriodsState(taskId);
         const rapidKey = taskId === RAPID_PIN_PERIODS_KEY;
         const sync = event => {
@@ -9997,10 +10978,16 @@ class NzVerificationMap {
                 if (provenance) provenance.hidden = target.checked;
                 return;
             }
+            if (target?.id === "occSourceKind") this.updateAssessmentBlock();
             const card = target?.closest?.(".occupancy-card");
             if (!card) return;
             const index = Number(card.dataset.index);
-            if (target.dataset?.field === "endReason" && target.value === "relocated" && index === state.segments.length - 1) {
+            if (target.dataset?.cardChoice !== undefined) {
+                this.persistGuidedPeriods(taskId);
+                this.rerenderGuidedPeriods(taskId, { focusIndex: index });
+                return;
+            }
+            if (target.dataset?.field === "endReason" && target.value === "moved_within_site" && index === state.segments.length - 1) {
                 state.segments.push(this.occupancyBlankSegment({ referenceDate: state.segments[0].stillActiveAsof, referenceDateFromParent: false }, { sameAsPin: false }));
                 state.gapAnswer = state.gapAnswer || "yes";
                 this.rerenderGuidedPeriods(taskId, { focusIndex: index + 1 });
@@ -10011,6 +10998,19 @@ class NzVerificationMap {
             document.getElementById(`status${year}`)?.addEventListener("change", () => this.updateGuidedPeriodsPreview(taskId));
         });
         block.addEventListener("click", event => {
+            if (event.target?.closest?.(".community-gate, #guidedAddCommunityButton")) {
+                this.readGuidedPeriods(taskId);
+                const handled = this.handleCommunityGateClick(event, "guided", state, {
+                    taskId,
+                    append: overrides => state.segments.push(this.occupancyBlankSegment({ referenceDate: state.referenceDate || this.guidedReferenceDate(taskId), referenceDateFromParent: true }, overrides)),
+                    rerender: focusIndex => {
+                        this.markFormDirty(rapidKey ? "rapid-pin" : taskId);
+                        this.persistGuidedPeriods(taskId);
+                        this.rerenderGuidedPeriods(taskId, { focusIndex });
+                    },
+                });
+                if (handled) return;
+            }
             const chainAction = this.handleFunctionChainClick(event, "guided", state, state.referenceDate);
             if (chainAction) {
                 this.readGuidedPeriods(taskId);
@@ -10069,6 +11069,20 @@ class NzVerificationMap {
         this.updateGuidedPeriodsPreview(taskId);
     }
 
+    // the stored community-use links of a v2 set, or none: a v1 set has no
+    // links, and a failed read leaves the cards without their attributes
+    // rather than blocking the reload
+    async occupancyLinkRows(parentDraftId, rows) {
+        if (!parentDraftId || !this.backend?.listOccupancyLinks) return [];
+        if (!(rows || []).some(row => row.contract_version === "occupancy_v2")) return [];
+        try {
+            const links = await this.backend.listOccupancyLinks({ parentDraftId });
+            return Array.isArray(links) ? links : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
     async loadGuidedPeriodsFromRows(taskId) {
         const rows = await this.backend.listTaskOccupancies({ taskId });
         const state = this.guidedPeriodsState(taskId);
@@ -10078,7 +11092,7 @@ class NzVerificationMap {
         // the latest parent's set is the active one
         const latestParent = mine.reduce((best, row) => (best === null || row.created_at > best.created_at ? row : best), null).parent_evidence_draft_id;
         const set = mine.filter(row => row.parent_evidence_draft_id === latestParent).sort((a, b) => a.segment_index - b.segment_index);
-        state.segments = set.map(row => window.PowOccupancy.segmentFromRow(row));
+        state.segments = restoreCardProvenance(restoreCardSources(applyLinkRows(set.map(row => window.PowOccupancy.segmentFromRow(row)), await this.occupancyLinkRows(latestParent, set)), set), set);
         state.provenance = window.PowOccupancy.provenanceFromRow(set[0]);
         // pr-f: the chain recorded with that set comes back with it
         const storedChain = this.latestDraftsByTaskId.get(taskId)?.function_chain
@@ -10123,7 +11137,25 @@ class NzVerificationMap {
         if (!state.sameSource) {
             return { provenance: { ...state.provenance, uncertaintyNote: `${state.provenance.uncertaintyNote}${gapNote}`.trim() }, problem: "" };
         }
-        return window.PowOccupancy.provenanceFromParent(values, state.gapNote);
+        // definition 0.1.7: the periods' confidence is the
+        // contributor's own choice for them, never inherited from the
+        // evidence record's numeric assessment. the parent mapping still
+        // supplies the source; the chosen level goes through it unchanged
+        const confidence = state.provenance?.confidence || "";
+        if (!confidence || confidence === "uncertain") {
+            return { provenance: null, problem: "Choose a confidence for these periods: High, Moderate or Low." };
+        }
+        const parent = window.PowOccupancy.provenanceFromParent({ ...values, assessmentConfidence: confidence }, state.gapNote);
+        if (!parent.provenance) return parent;
+        const basis = String(state.provenance?.confidenceBasis || "").trim();
+        return {
+            provenance: {
+                ...parent.provenance,
+                confidence,
+                confidenceBasis: basis || "Same source as the evidence record submitted with these periods; confidence chosen for the periods.",
+            },
+            problem: "",
+        };
     }
 
     // the periods' own validation, run before the parent is submitted so a
@@ -10132,6 +11164,7 @@ class NzVerificationMap {
     // a duplicate claim stands in)
     guidedPeriodsError(taskId, values) {
         if (!window.PowOccupancy) return "";
+        this.dateFloorTaskKey = taskId || null;
         this.readGuidedPeriods(taskId);
         const state = this.guidedPeriodsState(taskId);
         const gridAssessed = Object.values(values.targetYearStatuses || {}).some(status => status && status !== "not_assessed");
@@ -10146,19 +11179,23 @@ class NzVerificationMap {
         const read = this.guidedPeriodsProvenance(taskId, values);
         if (read.problem) return `Periods: ${read.problem}`;
         const provenance = read.provenance;
-        const segments = state.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index }));
+        ensureLinkIds(state.segments);
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnProvenance(segment, provenance), ...cardOwnSource(segment), segmentIndex: index })));
+        const links = occupancyLinksOf(segments);
         const reference = values.sourceDate || "";
         if (!reference) return "Add the source or capture date: the periods are anchored to it.";
-        const error = window.PowOccupancy.validateSet(segments, reference, this.occupancyTaskPoint(taskId));
+        const error = window.PowOccupancy.validateSet(segments, reference, this.occupancyTaskPoint(taskId), links);
         if (error && state.sameSource && /source|confidence/i.test(error)) {
             return `Periods rest on this evidence's source: ${error.replace(/^Period \d+: /, "").replace(/\.$/, "")} in the source fields below, or untick "same source" and fill the periods' own source block.`;
         }
         if (error) return `Periods: ${error}`;
+        const definitionProblem = definitionCardProblem(segments);
+        if (definitionProblem) return `Periods: ${definitionProblem}`;
         const observed = values.targetYearStatuses || {};
-        const described = window.PowOccupancy.describePresence(window.PowOccupancy.derivePresence(state.segments, TARGET_YEARS.map(Number)), TARGET_YEARS, observed);
+        const described = window.PowOccupancy.describePresence(window.PowOccupancy.derivePresence(segments, TARGET_YEARS.map(Number), { links }), TARGET_YEARS, observed);
         if (described.conflicts.length) return `Periods: ${described.conflicts[0]}. Fix one of them before submitting.`;
         if (this.guidedChainTouched(taskId) && window.PowFunctionChain) {
-            const chainProblem = window.PowFunctionChain.validateChain(this.chainWithDefaultStart(state.chain, state.segments), reference);
+            const chainProblem = window.PowFunctionChain.validateChain(this.chainWithDefaultStart(state.chain, state.segments), reference, chainContextOf(segments, links));
             if (chainProblem) return `Chain: ${chainProblem}`;
         }
         if (gridAssessed && !(values.yearGridReason || "").trim()) {
@@ -10178,11 +11215,13 @@ class NzVerificationMap {
         this.persistGuidedPeriods(taskId);
         if (!this.guidedPeriodsTouched(taskId)) return { clientSubmissionId: submissionId, segments: [] };
         const provenance = this.guidedPeriodsProvenance(taskId, values).provenance;
-        const segments = state.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index }));
+        ensureLinkIds(state.segments);
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnProvenance(segment, provenance), ...cardOwnSource(segment), segmentIndex: index })));
         const chain = this.guidedChainTouched(taskId) && window.PowFunctionChain ? window.PowFunctionChain.payload(this.chainWithDefaultStart(state.chain, state.segments)) : undefined;
         return {
             clientSubmissionId: submissionId,
             segments: segments.map(segment => window.PowOccupancy.payload(segment)),
+            links: occupancyLinksOf(segments),
             ...(chain ? { chain } : {}),
         };
     }
@@ -10191,6 +11230,7 @@ class NzVerificationMap {
     renderOccupancyEntry(context, options = {}) {
         const panel = document.getElementById("detailPanel");
         if (!panel || !context || !window.PowOccupancy) return;
+        this.dateFloorTaskKey = context.taskId || null;
         this.setEntryOpen(true);
         const restoring = Boolean(options.restore) && this.occupancyDraft?.taskId === context.taskId;
         if (!restoring) {
@@ -10244,16 +11284,32 @@ class NzVerificationMap {
                 if (done) this.renderOccupancyEntry(context, { restore: true, markDirty: true, statusMessage: done });
                 return;
             }
+            if (target?.id === "occSourceKind") this.updateAssessmentBlock();
             const card = target?.closest?.(".occupancy-card");
             if (!card) return;
             const index = Number(card.dataset.index);
-            // a relocation opens the next card at a new place
-            if (target.dataset?.field === "endReason" && target.value === "relocated" && index === draft.segments.length - 1) {
+            // a new card kind shows a different set of fields
+            if (target.dataset?.cardChoice !== undefined) {
+                this.renderOccupancyEntry(context, { restore: true, focusIndex: index, markDirty: true });
+                return;
+            }
+            // a move within the site opens the next card at the new position;
+            // a move to a different property ends the record here (definition 0.1.6)
+            if (target.dataset?.field === "endReason" && target.value === "moved_within_site" && index === draft.segments.length - 1) {
                 draft.segments.push(this.occupancyBlankSegment(context, { sameAsPin: false }));
                 this.renderOccupancyEntry(context, { restore: true, focusIndex: index + 1, markDirty: true });
             }
         });
         form?.addEventListener("click", event => {
+            if (event.target?.closest?.(".community-gate, #paneAddCommunityButton")) {
+                this.readOccupancyForm();
+                const handled = this.handleCommunityGateClick(event, "pane", draft, {
+                    taskId: context.taskId,
+                    append: overrides => draft.segments.push(this.occupancyBlankSegment(context, overrides)),
+                    rerender: focusIndex => this.renderOccupancyEntry(context, { restore: true, focusIndex, markDirty: true }),
+                });
+                if (handled) return;
+            }
             const chainAction = this.handleFunctionChainClick(event, "pane", draft, context.referenceDate);
             if (chainAction) {
                 this.readOccupancyForm();
@@ -10324,10 +11380,9 @@ class NzVerificationMap {
         form.querySelectorAll(".occupancy-card").forEach(card => {
             const segment = draft.segments[Number(card.dataset.index)];
             if (!segment) return;
-            card.querySelectorAll("[data-field]").forEach(field => {
-                segment[field.dataset.field] = field.type === "checkbox" ? field.checked : field.value;
-            });
+            readCardFields(card, segment);
         });
+        this.finishCardRead(draft.segments);
         this.readFunctionChain("pane", draft.chain);
         const value = id => document.getElementById(id)?.value || "";
         draft.provenance = {
@@ -10350,7 +11405,8 @@ class NzVerificationMap {
         const startMode = segment.startMode || "known";
         const endMode = segment.endMode || "known";
         const startTokens = new Set([startMode, ...(startMode !== "unknown" ? ["dated"] : [])]);
-        const endTokens = new Set([endMode, ...(["known", "between", "after"].includes(endMode) ? ["dated"] : [])]);
+        const endDated = ["known", "between", "after"].includes(endMode);
+        const endTokens = new Set([endMode, ...(endDated ? ["dated"] : []), ...(endDated && segment.endReason ? [`reason:${segment.endReason}`] : [])]);
         const apply = (block, tokens) => {
             card.querySelectorAll(`[data-block="${block}"] [data-show]`).forEach(element => {
                 element.hidden = !element.dataset.show.split(" ").some(token => tokens.has(token));
@@ -10358,6 +11414,12 @@ class NzVerificationMap {
         };
         apply("start", startTokens);
         apply("end", endTokens);
+        // definition 0.1.7: the fields a card's kind, occurrence and dates
+        // make relevant (cardShowTokens)
+        const kindTokens = cardShowTokens(segment);
+        card.querySelectorAll("[data-kind]").forEach(element => {
+            element.hidden = !element.dataset.kind.split(" ").some(token => kindTokens.has(token));
+        });
         const distinct = card.querySelector('[data-role="distinct"]');
         if (distinct) distinct.hidden = segment.sameAsPin !== false;
         const bounds = card.querySelector('[data-role="bounds"]');
@@ -10477,8 +11539,12 @@ class NzVerificationMap {
         const provenance = draft.gapNote
             ? { ...draft.provenance, uncertaintyNote: `${draft.provenance.uncertaintyNote || ""} ${draft.gapNote}`.trim() }
             : draft.provenance;
-        const segments = draft.segments.map((segment, index) => ({ ...segment, ...provenance, segmentIndex: index }));
-        const inputError = window.PowOccupancy.validateSet(segments, context.referenceDate, this.occupancyTaskPoint(context.taskId));
+        ensureLinkIds(draft.segments);
+        const segments = v2Segments(draft.segments.map((segment, index) => ({ ...segment, ...provenance, ...cardOwnProvenance(segment, provenance), ...cardOwnSource(segment), segmentIndex: index })));
+        const links = occupancyLinksOf(segments);
+        this.dateFloorTaskKey = context.taskId || null;
+        const inputError = window.PowOccupancy.validateSet(segments, context.referenceDate, this.occupancyTaskPoint(context.taskId), links)
+            || definitionCardProblem(segments);
         if (inputError) {
             if (status) status.textContent = inputError;
             return;
@@ -10486,7 +11552,7 @@ class NzVerificationMap {
         const chainTouched = draft.chain && window.PowFunctionChain?.chainTouched(draft.chain);
         const chainToSend = chainTouched ? this.chainWithDefaultStart(draft.chain, draft.segments) : null;
         if (chainTouched) {
-            const chainProblem = window.PowFunctionChain.validateChain(chainToSend, context.referenceDate);
+            const chainProblem = window.PowFunctionChain.validateChain(chainToSend, context.referenceDate, chainContextOf(segments, links));
             if (chainProblem) {
                 if (status) status.textContent = `Chain: ${chainProblem}`;
                 return;
@@ -10500,6 +11566,7 @@ class NzVerificationMap {
                 taskId: context.taskId,
                 parentEvidenceDraftId: context.parentEvidenceDraftId,
                 segments: segments.map(values => window.PowOccupancy.payload(values)),
+                links,
                 ...(chainTouched ? { chain: window.PowFunctionChain.payload(chainToSend) } : {}),
                 clientContext: { portal_version: "occupancy-v2" },
             });
@@ -10739,7 +11806,7 @@ class NzVerificationMap {
                     </select>
                 </label>
                 <div class="copy-help">
-                    This distinction drives the annual census: real change is counted, map corrections rewrite history.
+                    A change in the world is dated history. A correction repairs the map record and leaves that history as it was. Each study states its own rule for when it counts a place as closed.
                 </div>
                 <div class="source-url-row">
                     <label>
@@ -10747,7 +11814,7 @@ class NzVerificationMap {
                         <input id="sourceUrlInput" type="text" placeholder="https:// link, Street View link, archive, or agreed storage path">
                     </label>
                     <div class="source-url-actions">
-                        <button id="useStreetViewUrlButton" type="button" class="tertiary" title="Fill the URL field with the Google Street View link if street-level imagery is your evidence">Use Street View URL</button>
+                        <button id="useStreetViewUrlButton" type="button" class="tertiary" title="Fill the URL field with the Google Street View link if you are citing Street View as your check">Use Street View URL</button>
                         <button id="useOsmUrlButton" type="button" class="tertiary" title="Fill the URL field with the OSM record link if your evidence is the OSM record itself">Use OSM URL</button>
                     </div>
                 </div>
@@ -10895,6 +11962,9 @@ class NzVerificationMap {
             this.initAttachmentsBlock(props, document.getElementById("taskAttachmentsBlock"));
             return;
         }
+        // a submitted rapid record shows a summary rather than the form;
+        // photos attach beside the record and leave it unchanged
+        this.initAttachmentsBlock(props, document.getElementById("recordedAttachmentsBlock"));
         const actionSelect = document.getElementById("raActionSelect");
         const sourceUrl = document.getElementById("sourceUrlInput");
         const sourceTitle = document.getElementById("sourceTitleInput");
@@ -11097,11 +12167,14 @@ class NzVerificationMap {
     }
 
     setReviewFormReadOnly() {
+        // the photos block stays usable: an attachment sits beside the
+        // submitted record and does not rewrite it
+        const keepsAttachmentControl = element => Boolean(element.closest?.(".attachments-block:not(.attachments-inline)"));
         document.querySelectorAll(".review-form select, .review-form input, .review-form textarea").forEach(element => {
-            element.disabled = true;
+            if (!keepsAttachmentControl(element)) element.disabled = true;
         });
         document.querySelectorAll(".review-form button").forEach(element => {
-            if (element.id !== "reviseSubmissionButton") {
+            if (element.id !== "reviseSubmissionButton" && !keepsAttachmentControl(element)) {
                 element.disabled = true;
             }
         });
@@ -11862,6 +12935,7 @@ class NzVerificationMap {
                     note: values.note || undefined,
                     clientSubmissionId: guidedSubmission.clientSubmissionId,
                     segments: guidedSubmission.segments,
+                    ...(guidedSubmission.links?.length ? { links: guidedSubmission.links } : {}),
                     ...(guidedSubmission.chain ? { chain: guidedSubmission.chain } : {}),
                     clientContext: { ...clientContext, portal_version: "assigned-periods-atomic-v2" },
                 });
@@ -12031,18 +13105,22 @@ class NzVerificationMap {
     // { problem } when they cannot go, else the payload to record
     rapidPeriodsPlan(periodsKey, values) {
         if (!periodsKey || !window.PowOccupancy || !this.guidedPeriodsTouched(periodsKey)) return null;
+        this.dateFloorTaskKey = periodsKey;
         this.readGuidedPeriods(periodsKey);
         const state = this.guidedPeriodsState(periodsKey);
         const referenceDate = values.observedOn || state.referenceDate || "";
         const prov = this.guidedPeriodsProvenance(periodsKey, this.rapidValuesForPeriods(values));
         if (prov.problem) return { problem: prov.problem };
-        const segments = state.segments.map((segment, index) => ({ ...segment, ...prov.provenance, segmentIndex: index }));
-        const setError = window.PowOccupancy.validateSet(segments, referenceDate, this.occupancyTaskPoint(periodsKey));
+        ensureLinkIds(state.segments);
+        const segments = v2Segments(state.segments.map((segment, index) => ({ ...segment, ...prov.provenance, ...cardOwnProvenance(segment, prov.provenance), ...cardOwnSource(segment), segmentIndex: index })));
+        const links = occupancyLinksOf(segments);
+        const setError = window.PowOccupancy.validateSet(segments, referenceDate, this.occupancyTaskPoint(periodsKey), links)
+            || definitionCardProblem(segments);
         if (setError) return { problem: setError };
         const chainTouched = this.guidedChainTouched(periodsKey);
         const chainToSend = chainTouched && window.PowFunctionChain ? this.chainWithDefaultStart(state.chain, state.segments) : null;
         if (chainToSend) {
-            const chainProblem = window.PowFunctionChain.validateChain(chainToSend, referenceDate);
+            const chainProblem = window.PowFunctionChain.validateChain(chainToSend, referenceDate, chainContextOf(segments, links));
             if (chainProblem) return { problem: `Chain: ${chainProblem}` };
         }
         state.submissionId = state.submissionId || window.PowRapidEntry.secureSubmissionId();
@@ -12050,6 +13128,7 @@ class NzVerificationMap {
         return {
             submissionId: state.submissionId,
             segments,
+            links,
             chain: chainToSend ? window.PowFunctionChain.payload(chainToSend) : undefined,
             count: segments.length,
             state,
@@ -12084,6 +13163,7 @@ class NzVerificationMap {
                 taskId: result.task_id,
                 parentEvidenceDraftId: result.evidence_draft_id,
                 segments: plan.segments.map(values => window.PowOccupancy.payload(values)),
+                links: plan.links,
                 ...(plan.chain ? { chain: plan.chain } : {}),
                 clientContext: { portal_version: "occupancy-v2-with-observation" },
             });
@@ -12307,6 +13387,7 @@ class NzVerificationMap {
             <div id="pinProximityCard" class="pin-card" hidden></div>
             <div id="pinFormCard" class="pin-card" hidden>
                 <div id="pinLinkedCard" class="pin-linked" hidden></div>
+                <div id="pinPrecinctCard" class="pin-linked" hidden></div>
                 ${revise ? `
                     <label>
                         What is wrong or new about this record?
@@ -12541,6 +13622,7 @@ class NzVerificationMap {
                 location_mode: confirmed.locationMode,
             },
         });
+        this.noteTaskCountry(result.task_id, entryCountry.code);
         return { task_id: result.task_id, name, deduped: Boolean(result.deduped) };
     }
 
@@ -12551,6 +13633,7 @@ class NzVerificationMap {
         // a new entry starts from a clean slate: the previously selected task
         // is released and the sidebar narrows to the entry (jb 2026-09-03)
         this.selectedTask = null;
+        this.dateFloorTaskKey = null;
         this.issueFormOpenTaskId = null;
         this.pinSearchRows = [];
         this.setEntryOpen(true);
@@ -12561,6 +13644,7 @@ class NzVerificationMap {
         this.pinConfirmed = null;
         this.pinNearbyCount = 0;
         this.pinLinkedRefs = [];
+        this.pinSharedPrecinctRef = null;
         this.pinSubmissionId = RAPID_NOMINATION_ENTRY ? window.PowRapidEntry.secureSubmissionId() : null;
         this.mountPinCards();
         this.map.getContainer().classList.add("pin-placement");
@@ -13238,6 +14322,7 @@ class NzVerificationMap {
         this.pinLinkedRefs = (this.pinLinkedRefs || []).filter(ref => ref.task_id !== taskId);
         this.keepRapidPinOnDevice();
         this.renderPinLinkedCard();
+        this.renderPinPrecinctCard();
     }
 
     // what the submission sends: absent when nothing is linked
@@ -13280,6 +14365,7 @@ class NzVerificationMap {
         const card = document.getElementById("pinFormCard");
         if (card) card.hidden = false;
         this.renderPinLinkedCard();
+        this.renderPinPrecinctCard();
         const status = document.getElementById("pinStatus");
         if (status) status.textContent = "";
         this.revealPinHost();
@@ -13327,7 +14413,7 @@ class NzVerificationMap {
         const noteText = (document.getElementById("pinSourceNoteInput")?.value || "").trim();
         // the mutation has no separate observation-date field, so the date
         // travels at the head of the source note
-        const sourceNote = [observedDate ? `Observed/source date: ${observedDate}.` : "", noteText]
+        const sourceNote = [this.sharedPrecinctNote(), observedDate ? `Observed/source date: ${observedDate}.` : "", noteText]
             .filter(Boolean)
             .join(" ") || undefined;
         const submitButton = document.getElementById("pinSubmitButton");
@@ -13415,6 +14501,7 @@ class NzVerificationMap {
 
     exitPinMode() {
         this.disarmHoldRelease?.();
+        this.dateFloorTaskKey = null;
         if (this.formDirtyTaskId === "rapid-pin" || this.formDirtyTaskId === "location-pin") {
             this.clearFormDirty();
         }
@@ -13431,6 +14518,7 @@ class NzVerificationMap {
         this.pinConfirmed = null;
         this.pinNearbyCount = 0;
         this.pinLinkedRefs = [];
+        this.pinSharedPrecinctRef = null;
         this.pinSubmissionId = null;
         this.pinHistory = [];
         this.quickPhotoCarry = null;
