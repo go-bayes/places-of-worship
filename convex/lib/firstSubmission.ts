@@ -17,10 +17,9 @@ export const SUBMISSION_VERSION_KINDS: ReadonlySet<string> = new Set([
 // the task events a submission route writes for an evidence record. an
 // import that leaves an editable draft writes another event and does not count
 const SUBMISSION_EVENTS = ["submitted_for_review", "submitted_unresolved_note"] as const;
-// the receipt prefixes of the submission routes (ordinary, guided, rapid);
-// a period set's receipt does not count
-const SUBMISSION_RECEIPT_PREFIXES = ["submit:", "guided:", "rapid:"] as const;
-const MAX_RECEIPTS_READ = 200;
+// the receipt routes of the submission routes (ordinary, guided, rapid); a
+// period set's receipt does not count
+const SUBMISSION_RECEIPT_ROUTES = ["submit", "guided", "rapid"] as const;
 
 // deep-time stage 1: whether making an evidence record active, or giving it
 // an evidence version, is its first submission. a record has been submitted
@@ -40,11 +39,13 @@ export async function isFirstSubmission(ctx: MutationCtx, draft: Doc<"evidence_d
       .take(1);
     if (versions.length > 0) return false;
   }
-  const receipts = await ctx.db
-    .query("evidence_submission_receipts")
-    .withIndex("by_draft", (q) => q.eq("evidence_draft_id", draft.evidence_draft_id))
-    .take(MAX_RECEIPTS_READ);
-  if (receipts.some((receipt) => SUBMISSION_RECEIPT_PREFIXES.some((prefix) => receipt.submission_key.startsWith(prefix)))) return false;
+  for (const route of SUBMISSION_RECEIPT_ROUTES) {
+    const receipts = await ctx.db
+      .query("evidence_submission_receipts")
+      .withIndex("by_draft_route", (q) => q.eq("evidence_draft_id", draft.evidence_draft_id).eq("route", route))
+      .take(1);
+    if (receipts.length > 0) return false;
+  }
   for (const eventType of SUBMISSION_EVENTS) {
     const events = await ctx.db
       .query("task_events")

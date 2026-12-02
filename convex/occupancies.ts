@@ -1398,11 +1398,6 @@ export async function submitOccupanciesHandler(ctx: MutationCtx, args: typeof su
 
     const task = await getTaskOrThrow(ctx, args.taskId);
     const parent = await getParentEvidenceOrThrow(ctx, args.parentEvidenceDraftId);
-    // deep-time stage 1: periods give their parent a new evidence version, so
-    // a parent never submitted meets the date checks stage 1 adds first
-    if (await isFirstSubmission(ctx, parent)) {
-      assertEvidenceDraftDates(parent, dateFloorYear(task.country_code));
-    }
     if (!ACTIVE_HISTORY_STATUSES.has(task.status)) {
       throw new Error("This task is closed for history entry. Ask JB to reopen it before adding periods.");
     }
@@ -1414,6 +1409,11 @@ export async function submitOccupanciesHandler(ctx: MutationCtx, args: typeof su
     }
     if (parent.draft_status !== "submitted" && parent.draft_status !== "unresolved_note") {
       throw new Error("Record periods against the latest submitted evidence record, not an earlier version.");
+    }
+    // deep-time stage 1: periods give their parent a new evidence version, so
+    // a parent never submitted meets the date checks stage 1 adds first
+    if (await isFirstSubmission(ctx, parent)) {
+      assertEvidenceDraftDates(parent, dateFloorYear(task.country_code));
     }
     const now = Date.now();
     const referenceDate = occupancyReferenceDate(parent.source_date_or_capture_date, now);

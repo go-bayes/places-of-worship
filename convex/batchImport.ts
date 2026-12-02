@@ -14,7 +14,11 @@ import {
   assertEvidenceDraftLimits,
   assertEvidenceDraftSubmission,
   assertMaxString,
+  assertTaskReasonLimit,
+  evidenceDateFields,
+  isValidPartialDateBeforeStage1,
 } from "./lib/limits";
+import { assertConfirmedDates } from "./lib/partialDates";
 import { assertLocationAssertion } from "./lib/locationAssertions";
 import { assertOccupancySet, type OccupancySegmentInput } from "./lib/occupancies";
 import { groupImportRows, rowHasOccupancy, segmentFromImportRow } from "./lib/occupancyImport";
@@ -489,14 +493,27 @@ export const adminImportOccupancyBatch = internalMutation({
         claim_hash: base.claim_hash,
         import_batch_id: args.batchId,
       };
-      // the submission contract from before stage 1 fails the batch, as it
-      // did, on any problem it finds; the date checks stage 1 adds then
-      // reject the place alone, as a rejected row
+      // the submission contract from before stage 1, the file's consulted
+      // date and the event text fail the batch, as they did, on any problem
+      // they find; the date checks stage 1 adds, the curator's confirmations
+      // among them, then reject the place alone, as a rejected row
+      const consulted = args.source.consulted_date?.trim() ?? "";
+      if (consulted && (!isValidPartialDateBeforeStage1(consulted) || Number(consulted.slice(0, 4)) < 1000)) {
+        throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
+      }
+      const importedReason = `Bulk occupancy import, batch ${args.batchId}, entry ${locator}.`;
+      assertTaskReasonLimit("task event reason", importedReason);
+      const confirmationProblems: string[] = [];
+      try {
+        assertConfirmedDates(draftRecord.confirmed_dates, evidenceDateFields(draftRecord).map((field) => field.value));
+      } catch (error) {
+        confirmationProblems.push(error instanceof Error ? error.message : String(error));
+      }
       assertEvidenceDraftLimits(draftRecord);
-      assertEvidenceDraftSubmission(draftRecord, false, floorYear, { changed: [] });
-      if (dateProblems.length > 0) {
+      assertEvidenceDraftSubmission(confirmationProblems.length > 0 ? { ...draftRecord, confirmed_dates: undefined } : draftRecord, false, floorYear, { changed: [] });
+      if (dateProblems.length > 0 || confirmationProblems.length > 0) {
         rejected += 1;
-        rowReports.push({ row_number: rowNumber, status: "rejected", problems: dateProblems });
+        rowReports.push({ row_number: rowNumber, status: "rejected", problems: [...dateProblems, ...confirmationProblems] });
         continue;
       }
       try {
@@ -544,7 +561,7 @@ export const adminImportOccupancyBatch = internalMutation({
         actorUserId: user._id,
         actorRole,
         newStatus: "needs_review",
-        reason: `Bulk occupancy import, batch ${args.batchId}, entry ${locator}.`,
+        reason: importedReason,
         evidenceDraftId: draftId,
       });
       await appendTaskEvent(ctx, {
@@ -701,18 +718,20 @@ export const importNominationBatch = mutation({
         });
         continue;
       }
-      // deep-time stage 1, for a fresh import after its duplicate check
+      const taskId = `batch-claim:${countryCode.toLowerCase()}:${args.batchId}:${row.row_number}`;
+      const draftId = `${taskId}:draft`;
+      const taskBrief = `Imported from ${args.source.title}, entry ${row.source_locator}. Review the evidence, then submit for review.`;
+      assertMaxString("task brief", taskBrief, TASK_BRIEF_MAX);
+      const nominationReason = `Curator nomination import, batch ${args.batchId}, entry ${row.source_locator}.`;
+      assertTaskReasonLimit("task event reason", nominationReason);
+      // deep-time stage 1, for a fresh import after its duplicate check and
+      // the checks that fail the batch, as they did before stage 1
       const dateProblems = importRowDateProblems(row, floorYear, NOMINATION_CONFIRMABLE_COLUMNS);
       if (dateProblems.length > 0) {
         rejected += 1;
         rowReports.push({ row_number: row.row_number, status: "rejected" as const, problems: dateProblems });
         continue;
       }
-
-      const taskId = `batch-claim:${countryCode.toLowerCase()}:${args.batchId}:${row.row_number}`;
-      const draftId = `${taskId}:draft`;
-      const taskBrief = `Imported from ${args.source.title}, entry ${row.source_locator}. Review the evidence, then submit for review.`;
-      assertMaxString("task brief", taskBrief, TASK_BRIEF_MAX);
 
       await ctx.db.insert("tasks", {
         task_id: taskId,
@@ -790,7 +809,7 @@ export const importNominationBatch = mutation({
         actorUserId: user._id,
         actorRole,
         newStatus: "draft_saved",
-        reason: `Curator nomination import, batch ${args.batchId}, entry ${row.source_locator}.`,
+        reason: nominationReason,
         evidenceDraftId: draftId,
       });
 

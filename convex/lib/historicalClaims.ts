@@ -56,7 +56,10 @@ export function historicalClaimReferenceDate(
   parentConfirmed?: readonly ConfirmedDate[],
 ): HistoricalClaimReference {
   const parentDate = parentEvidenceDate?.trim() ?? "";
-  if (parentDate && (isValidPartialDateBeforeStage1(parentDate) || (isValidHistoricalDate(parentDate) && isConfirmedDate(parentConfirmed, parentDate)))) {
+  const early = /^[0-9]{4}/.test(parentDate) && Number(parentDate.slice(0, 4)) < 1000;
+  if (parentDate && (early
+    ? isValidHistoricalDate(parentDate) && isConfirmedDate(parentConfirmed, parentDate)
+    : isValidPartialDateBeforeStage1(parentDate))) {
     return {
       referenceDate: parentDate,
       referenceDateBasis: "parent_evidence_date",

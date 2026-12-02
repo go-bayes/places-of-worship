@@ -206,6 +206,28 @@ test("an occupancy batch with an impossible consulted date fails, as before stag
   await assert.rejects(batchImport.adminImportOccupancyBatch._handler(w.anonymous(), { actor_email: "service@example.org", batchId: "occ-2", countryCode: "VU", source: { ...importSource, consulted_date: "2020-02-30" }, rows: [occupancyRow()] }));
 });
 
+test("an occupancy row with an unusable confirmation is a rejected row, and the batch goes on", async () => {
+  const { w } = await setup();
+  const result = await importOccupancy(w, [occupancyRow({ first_date: "0000-01-01", confirmed_dates: ["0000-01-01"] }), occupancyRow({ row_number: 2, source_locator: "entry 2", claim_hash: "h2" })]);
+  assert.equal(result.rejected, 1);
+  assert.equal(result.imported, 1);
+});
+
+test("a consulted date before 1000 fails an occupancy batch, whatever the rows confirm", async () => {
+  const { w } = await setup();
+  await w.db.patch(w.rows.users.find((u) => u.auth_subject === "service-subject")._id, { email: "service@example.org" });
+  await assert.rejects(batchImport.adminImportOccupancyBatch._handler(w.anonymous(), { actor_email: "service@example.org", batchId: "occ-3", countryCode: "VU", source: { ...importSource, consulted_date: "0731" }, rows: [occupancyRow({ first_date: "0731", confirmed_dates: ["0731"] })] }), /consulted date/);
+});
+
+test("an over-long event text fails an import batch even when the row also has a date problem", async () => {
+  const { w, curator } = await setup();
+  const longLocator = "e".repeat(100);
+  await w.db.patch(w.rows.users.find((u) => u.auth_subject === "service-subject")._id, { email: "service@example.org" });
+  await assert.rejects(batchImport.adminImportOccupancyBatch._handler(w.anonymous(), { actor_email: "service@example.org", batchId: "b".repeat(1950), countryCode: "VU", source: importSource, rows: [occupancyRow({ first_date: "1590", source_locator: longLocator })] }));
+  await assert.rejects(batchImport.importNominationBatch._handler(w.as(curator), { batchId: "b".repeat(1950), countryCode: "VU", targetYears: VU.target_years, source: importSource, rows: [nominationRow({ first_date: "1590", source_locator: longLocator })] }));
+  assert.equal(w.rows.evidence_drafts.length, 0);
+});
+
 test("an occupancy place already imported is skipped before the new date rules", async () => {
   const { w, service } = await setup();
   await w.addDraft({ evidence_draft_id: "earlier", task_id: "task-vu-1", source_claim_key: sourceClaimKey(importSource.title, "entry 1"), claim_hash: "h1", created_by: service._id });

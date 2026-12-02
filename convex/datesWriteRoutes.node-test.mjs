@@ -400,4 +400,27 @@ test("a stored parent date the earlier check accepts stays a claim's reference d
   assert.equal(historicalClaimReferenceDate("2101-01-01", "2026-12-02").referenceDateBasis, "parent_evidence_date");
   assert.equal(historicalClaimReferenceDate("0731", "2026-12-02").referenceDateBasis, "claim_recorded_date");
   assert.equal(historicalClaimReferenceDate("0731", "2026-12-02", [{ date: "0731", confirmed_by: "curator" }]).referenceDateBasis, "parent_evidence_date");
+  assert.equal(historicalClaimReferenceDate("0731-05-01", "2026-12-02").referenceDateBasis, "claim_recorded_date");
+});
+
+test("a period request on another contributor's record is refused for ownership before any date is read", async () => {
+  const { w, ra, curator } = await setup();
+  await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
+  w.row("evidence_drafts", "evidence_draft_id", "d1").draft_status = "submitted";
+  w.row("tasks", "task_id", "task-vu-1").status = "needs_review";
+  const occupancies = await import("./occupancies.ts");
+  await assert.rejects(
+    occupancies.submitOccupanciesHandler(w.as(curator), { clientSubmissionId: "33333333-3333-4333-8333-333333333333", taskId: "task-vu-1", parentEvidenceDraftId: "d1", segments: [] }),
+    (error) => /Only the investigator who submitted/.test(error.message) && !/1590/.test(error.message),
+  );
+});
+
+test("a submission receipt alone records a submission", async () => {
+  const { w, ra } = await setup();
+  await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
+  row.draft_status = "submitted";
+  w.rows.evidence_submission_receipts.push({ _id: "receipts_1", submission_key: `submit:${ra._id}:token`, route: "submit", task_id: "task-vu-1", evidence_draft_id: "d1", object_hash: "x", content_hash: "y", version_created: false, created_by: ra._id, recorded_at: 1 });
+  await submit(w, ra, "d1");
+  assert.equal(row.draft_status, "submitted");
 });

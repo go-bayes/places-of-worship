@@ -1047,7 +1047,10 @@ export default defineSchema({
     recorded_at: v.number(),
   })
     .index("by_submission_key", ["submission_key"])
-    .index("by_draft", ["evidence_draft_id"]),
+    .index("by_draft", ["evidence_draft_id"])
+    // deep-time stage 1: whether a submission route receipted a record
+    // (lib/firstSubmission.ts)
+    .index("by_draft_route", ["evidence_draft_id", "route"]),
 
   // append-only ledger of changes to a draft row's current version or
   // activity status (docs/development/evidence-versions.md, retirement and
