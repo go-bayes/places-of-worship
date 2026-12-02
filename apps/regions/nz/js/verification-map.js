@@ -691,14 +691,52 @@ const HISTORICAL_CLAIM_ENTRY = ASSIGNMENT_MODE;
 // so the sign-in card can name the specific invited account
 const INVITED_EMAIL_HINT = (SEARCH_PARAMS.get("email") || "").trim();
 
+// strict coordinate parse for the nominate hand-off: the value must be
+// present and, once trimmed, a plain signed decimal (no exponent, hex, plus
+// prefix or trailing characters). returns NaN otherwise
+function strictCoordinate(raw) {
+    if (typeof raw !== "string") return Number.NaN;
+    const trimmed = raw.trim();
+    if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return Number.NaN;
+    return Number(trimmed);
+}
+
+// what the map-pin notice says keeps a nominate link waiting, by reason
+const MAP_PIN_WAIT_REASONS = {
+    entry: "Another entry is open; finish it or cancel it first.",
+    revision: "A revision is open; finish it or cancel it first.",
+    photo: "A quick photo is being taken, is open or is being sent; finish or cancel it first.",
+    submission: "The portal is saving or loading; wait for it to finish.",
+    attachments: "Files for your last entry are still to be added or are uploading; add them or leave that entry first.",
+    location: "The portal is still finding your position; wait for it to finish.",
+    unsaved: "You have unsaved changes; save or cancel them first.",
+    saved: "Work you started is saved on this device; finish it from the place where you started it.",
+    task: "A task, form or finished entry is open in the work pane; close it first.",
+    unavailable: "The nomination could not open here yet.",
+};
+
 // public-map hand-off (jb 2026-09-03): ?revise=1 opens the revise flow for
-// the linked place; ?report_issue=1 keeps the standalone issue form. pure
+// the linked place; ?report_issue=1 keeps the standalone issue form;
+// ?nominate=1 (map pin) carries only a strictly parsed pin position. pure
 // so the parse is testable; the caller decides what to open and when
 function deepLinkContextFromParams(params) {
     const mode = params.get("revise") === "1"
         ? "revise"
-        : params.get("report_issue") === "1" ? "report_issue" : null;
+        : params.get("report_issue") === "1"
+            ? "report_issue"
+            : params.get("nominate") === "1" ? "nominate" : null;
     if (!mode) return null;
+    if (mode === "nominate") {
+        const latitude = strictCoordinate(params.get("lat"));
+        const longitude = strictCoordinate(params.get("lng"));
+        return {
+            mode,
+            latitude,
+            longitude,
+            hasCoords: Number.isFinite(latitude) && Number.isFinite(longitude)
+                && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180,
+        };
+    }
     const latitude = Number.parseFloat(params.get("lat") || "");
     const longitude = Number.parseFloat(params.get("lng") || "");
     const osmId = (params.get("osm_id") || "").trim();
@@ -2475,11 +2513,18 @@ class NzVerificationMap {
         // refresh cannot see the manual batch, so we re-merge these)
         this.pinMode = false;
         this.reviseContext = null;
-        // a ?revise=1 hand-off waiting for sign-in (assignment mode gates
-        // the sidebar): parsed here so the first sign-in card can say so,
-        // applied once the contributor is in
+        // a ?revise=1 or ?nominate=1 hand-off waiting for sign-in (assignment
+        // mode gates the sidebar): parsed here so the first sign-in card can
+        // say so, applied once the contributor is in. one request is held at
+        // a time
         const deepLink = deepLinkContextFromParams(SEARCH_PARAMS);
-        this.pendingDeepLink = deepLink?.mode === "revise" ? deepLink : null;
+        this.pendingDeepLink = deepLink?.mode === "revise" || deepLink?.mode === "nominate" ? deepLink : null;
+        // the point of a nominate link once it has been taken from
+        // pendingDeepLink: { latitude, longitude, hasCoords, startedEntry }.
+        // the notice and its button read it; pendingDeepLink stays free for
+        // a later request to revise
+        this.mapPinRequest = null;
+        this.mapPinNoticeKind = null;
         this.pinMarker = null;
         this.pinUncertaintyCircle = null;
         this.pinConfirmed = null;
@@ -2669,6 +2714,32 @@ class NzVerificationMap {
         });
     }
 
+    // what the signed-out card says of a held nominate link: the pin's point
+    // from the parsed numbers, or why the RA will drop the pin by hand
+    nominateSignInNoteText(link) {
+        // outside assignment mode the nomination opens in the standard
+        // portal, through a link shown after sign-in
+        const after = ASSIGNMENT_MODE ? "it opens here after sign-in, once nothing else is open" : "after sign-in, a link opens it in the standard portal in a new tab";
+        if (!link?.hasCoords) {
+            return `Sign in to nominate a missing place of worship; the link held no usable location, so you will drop the pin yourself${ASSIGNMENT_MODE ? "" : `; ${after}`}.`;
+        }
+        return `Sign in to nominate the place at the pin (${link.latitude.toFixed(5)}, ${link.longitude.toFixed(5)}); ${after}`;
+    }
+
+    // removes the map pin's parameters from the address and keeps every
+    // other one (country, batch, detailed, email), so a reload cannot
+    // restore a link that has been applied, replaced or dismissed
+    retireMapPinParams() {
+        const params = new URLSearchParams(window.location.search);
+        for (const name of ["nominate", "lat", "lng"]) params.delete(name);
+        const query = params.toString();
+        window.history.replaceState(
+            window.history.state,
+            "",
+            `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash || ""}`,
+        );
+    }
+
     renderBackendPanel() {
         const panel = document.getElementById("backendPanel");
         if (!panel) return;
@@ -2690,6 +2761,8 @@ class NzVerificationMap {
         }
 
         if (!this.backendUser) {
+            // an expired session leaves no nomination waiting in the notice
+            this.holdMapPinRequestForSignIn();
             // fewer words (jb 2026-09-19): the google button, one line to
             // ask for access, and the account help folded away. the batch
             // id already sits in the header; the invited address shows only
@@ -2697,7 +2770,8 @@ class NzVerificationMap {
             panel.innerHTML = `
                 <div class="backend-card auth-required">
                     <strong>${ASSIGNMENT_MODE ? "1. Sign in to start" : "Sign in"}</strong>
-                    ${this.pendingDeepLink ? `<span role="note">Sign in to revise <em>${escapeHtml(this.pendingDeepLink.name || "a place on the map")}</em>; it opens here after sign-in.</span>` : ""}
+                    ${this.pendingDeepLink?.mode === "revise" ? `<span role="note">Sign in to revise <em>${escapeHtml(this.pendingDeepLink.name || "a place on the map")}</em>; it opens here after sign-in.</span>` : ""}
+                    ${this.pendingDeepLink?.mode === "nominate" ? `<span role="note" id="pendingLinkNote"></span>` : ""}
                     ${INVITED_EMAIL_HINT ? `<span>Use <strong class="inline">${escapeHtml(INVITED_EMAIL_HINT)}</strong>.</span>` : ""}
                     <div id="googleSignInButton" class="google-sign-in-host"></div>
                     <a class="join-button" href="https://github.com/go-bayes/places-of-worship" target="_blank" rel="noopener">Contact to join</a>
@@ -2706,6 +2780,9 @@ class NzVerificationMap {
                     ${this.backendLastError ? `<span class="copy-status${this.signedOutDeliberately ? "" : " error"}">${escapeHtml(this.backendLastError)}</span>` : ""}
                 </div>
             `;
+            // the nominate note carries coordinates, so it is set as text
+            const pendingLinkNote = document.getElementById("pendingLinkNote");
+            if (pendingLinkNote) pendingLinkNote.textContent = this.nominateSignInNoteText(this.pendingDeepLink);
             // the signed-out layout first, so the button's cell is measured
             // in the one-row card and not in the work sidebar it leaves
             // (sonnet review, pr #213: a sign-out or an expired session)
@@ -2903,6 +2980,9 @@ class NzVerificationMap {
     // after the google button, after an expired session's re-sign-in, and
     // after a reload with the sign-in kept on the device
     async onBackendSignedIn(user, { refreshTasks = true } = {}) {
+        // the same contributor coming back after an expiry, not a new one
+        const sameContributor = Boolean(this.lastSignedInUserId) && this.lastSignedInUserId === user?._id;
+        this.lastSignedInUserId = user?._id || null;
         this.backendUser = user;
         this.signedOutDeliberately = false;
         if (refreshTasks) {
@@ -2921,13 +3001,19 @@ class NzVerificationMap {
         if (this.selectedTask) {
             // sign-in after an expired save must not wipe typed values
             this.renderDetailPreservingForm(this.selectedTask);
-        } else {
+        } else if (!ASSIGNMENT_MODE || this.detailPanelAtRest() || !sameContributor) {
             // the resting card was painted signed out, before the mode was
-            // known; a restored mode must not keep the other mode's intro
+            // known; a restored mode must not keep the other mode's intro.
+            // a pane holding anything else (an issue form) is left as it is
+            // only for the contributor who was signed in before; anyone else
+            // gets the resting card
             this.renderInitialDetail();
         }
+        // the one place a held link is applied, after the repaint above,
+        // for the google button and a kept sign-in alike
         this.applyPendingDeepLink();
-        this.resumeRapidPinFromDevice();
+        // a refresh above that found the session expired has signed out
+        if (this.backendUser) this.resumeRapidPinFromDevice();
     }
 
     // a sign-in kept on the device from before a reload (a phone discards
@@ -2954,9 +3040,24 @@ class NzVerificationMap {
 
     signOutBackend() {
         const signedOutUserId = this.backendUser?._id || this.backend?.user?._id || "";
+        this.lastSignedInUserId = null;
         this.backend?.signOut({ deliberate: true });
         this.backendUser = null;
         this.signedOutDeliberately = true;
+        // a held request belongs to the session that opened it, so a
+        // deliberate sign-out uses the link up: its parameters leave the
+        // address before exitPinMode below, which no longer sees the request,
+        // and a reload cannot offer it to the next person. the device record
+        // stays for the next sign-in
+        // a nominate link still held for sign-in (a sign-out while a kept
+        // sign-in was loading) goes the same way
+        const heldNomination = this.pendingDeepLink?.mode === "nominate";
+        if (heldNomination) this.pendingDeepLink = null;
+        if (this.mapPinRequest || heldNomination) {
+            this.releaseMapPinRequest();
+        } else {
+            this.renderMapPinNotice(null);
+        }
         // a deliberate sign-out forgets the chosen activity; an expired
         // session (backendUser cleared elsewhere) keeps it for the return
         if (this.pinMode) this.exitPinMode();
@@ -3027,7 +3128,9 @@ class NzVerificationMap {
         this.applyFilters();
         this.renderSessionPanel();
         this.maybeOpenIssueDeepLink();
-        if (restoredUser) await this.onBackendSignedIn(restoredUser, { refreshTasks: false });
+        // the restored user stands only while it is still the signed-in one:
+        // a sign-out or an expiry during the loads above ends it
+        if (restoredUser && this.backendUser === restoredUser) await this.onBackendSignedIn(restoredUser, { refreshTasks: false });
         if (DEMO_MODE && !ASSIGNMENT_MODE) {
             this.renderRaInitialsBadge();
             // Defer the initials prompt so the map paints first.
@@ -3211,6 +3314,7 @@ class NzVerificationMap {
             return;
         }
         if (button) button.disabled = true;
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             await this.backend.respondToReviewerComment({ taskId, response });
             this.taskHistoryByTaskId.delete(taskId);
@@ -3219,6 +3323,8 @@ class NzVerificationMap {
         } catch (error) {
             if (button) button.disabled = false;
             if (errorEl) errorEl.textContent = error.message || "Could not send the answer.";
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -3235,6 +3341,7 @@ class NzVerificationMap {
             button.disabled = true;
             button.textContent = "Starting revision...";
         }
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             const result = await this.backend.reviseEvidenceDraft({ taskId });
             this.revisionDraftIdsByTaskId.set(taskId, result.evidence_draft_id);
@@ -3253,6 +3360,8 @@ class NzVerificationMap {
             if (errorEl) {
                 errorEl.textContent = error.message || "Could not start a revision. Try again.";
             }
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -3912,6 +4021,7 @@ class NzVerificationMap {
         const button = document.getElementById("locateMeButton");
         if (button) button.disabled = true;
         this.locateNote("Finding your position…");
+        this.locationRequestsInFlight = (this.locationRequestsInFlight || 0) + 1;
         try {
             const fix = await this.requestPosition();
             this.lastPositionFix = fix;
@@ -3921,6 +4031,7 @@ class NzVerificationMap {
         } catch (error) {
             this.locateNote(error.message);
         } finally {
+            this.locationRequestsInFlight = Math.max((this.locationRequestsInFlight || 1) - 1, 0);
             if (button) button.disabled = false;
         }
     }
@@ -3982,6 +4093,7 @@ class NzVerificationMap {
         }
         if (button) button.disabled = true;
         if (status) status.textContent = "Finding your position…";
+        this.locationRequestsInFlight = (this.locationRequestsInFlight || 0) + 1;
         try {
             const fix = await this.requestPosition();
             this.lastPositionFix = fix;
@@ -3998,6 +4110,7 @@ class NzVerificationMap {
             if (status) status.textContent = error.message;
             return false;
         } finally {
+            this.locationRequestsInFlight = Math.max((this.locationRequestsInFlight || 1) - 1, 0);
             if (button) button.disabled = false;
         }
     }
@@ -4841,15 +4954,24 @@ class NzVerificationMap {
         const input = document.getElementById("quickPhotoInput");
         if (!input || !this.quickPhotoOffered() || this.pinMode || this.quickPhoto) return;
         // the position request starts with the press so the fix is usually
-        // in hand when the shutter closes; it settles, never rejects
-        this.quickPhotoFix = this.geolocationAvailable()
-            ? this.requestPosition().then(fix => ({ fix }), error => ({ error: error.message }))
-            : Promise.resolve({ error: "This browser offers no location here." });
+        // in hand when the shutter closes; it settles, never rejects. it
+        // counts as a location request, and the open camera as a quick photo,
+        // so a map-pin link waits for both
+        if (this.geolocationAvailable()) {
+            this.locationRequestsInFlight = (this.locationRequestsInFlight || 0) + 1;
+            this.quickPhotoFix = this.requestPosition()
+                .then(fix => ({ fix }), error => ({ error: error.message }))
+                .finally(() => { this.locationRequestsInFlight = Math.max((this.locationRequestsInFlight || 1) - 1, 0); });
+        } else {
+            this.quickPhotoFix = Promise.resolve({ error: "This browser offers no location here." });
+        }
+        this.quickPhotoPicking = true;
         input.value = "";
         input.click();
     }
 
     quickPhotoChosen(file) {
+        this.quickPhotoPicking = false;
         const hint = document.getElementById("quickPhotoHint");
         if (!file || this.quickPhoto) return;
         if (!QUICK_PHOTO_TYPES.has(file.type)) {
@@ -5107,6 +5229,8 @@ class NzVerificationMap {
         };
         const zoom = Number.isFinite(this.map?.getZoom?.()) ? this.map.getZoom() : POSITION_ZOOM;
         if (send) send.disabled = true;
+        // counted apart from the card: cancelling the card does not stop the send
+        this.quickPhotoSendsInFlight = (this.quickPhotoSendsInFlight || 0) + 1;
         if (status) status.textContent = "Sending securely for review...";
         try {
             const result = await this.backend.submitCurrentObservation({
@@ -5181,6 +5305,8 @@ class NzVerificationMap {
             }
             if (send) send.disabled = false;
             refuse(`${error.message || "Could not send the photo."} Nothing was sent — try again.`);
+        } finally {
+            this.quickPhotoSendsInFlight = Math.max((this.quickPhotoSendsInFlight || 1) - 1, 0);
         }
     }
 
@@ -5255,6 +5381,15 @@ class NzVerificationMap {
         const longitude = Number(coords[0]);
         const osmId = props.osm_id !== undefined && props.osm_id !== null ? String(props.osm_id) : "";
         const osmTypeRaw = window.PowOsmHistory ? window.PowOsmHistory.normaliseType(props.osm_type) : String(props.osm_type || "");
+        // one request is held: a revise replaces a nominate link, and its
+        // parameters leave the address so a reload cannot bring it back
+        // an earlier nomination still held in this tab (its entry left open
+        // through an expiry) goes the same way; the open entry stays
+        if (this.pendingDeepLink?.mode === "nominate" || this.mapPinRequest) {
+            this.retireMapPinParams();
+            this.mapPinRequest = null;
+            this.renderMapPinNotice(null);
+        }
         this.pendingDeepLink = {
             mode: "revise",
             name: String(props.name || "").trim(),
@@ -5732,6 +5867,8 @@ class NzVerificationMap {
             return;
         }
         this.map.closePopup();
+        // counted, so a map-pin link waits for the reopened task to land
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             await this.backend.reopenTask({
                 taskId,
@@ -5752,6 +5889,8 @@ class NzVerificationMap {
             this.selectTaskById(taskId, { focusDetail: true });
             const status = document.getElementById("copyStatus");
             if (status) status.textContent = `${error.message || "Could not reopen the task."}`;
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -5816,6 +5955,8 @@ class NzVerificationMap {
                 document.getElementById("assignedTasksButton")?.addEventListener("click", () => this.setPortalMode("assigned"));
                 document.getElementById("quickPhotoButton")?.addEventListener("click", () => this.startQuickPhoto());
                 document.getElementById("quickPhotoInput")?.addEventListener("change", event => this.quickPhotoChosen(event.target?.files?.[0]));
+                // a closed camera without a photo ends the capture
+                document.getElementById("quickPhotoInput")?.addEventListener("cancel", () => { this.quickPhotoPicking = false; });
             }
         }
 
@@ -6308,6 +6449,10 @@ class NzVerificationMap {
     }
 
     reportRefreshError(error) {
+        // an expired session ends the portal's sign-in as well as the
+        // client's, as every other authExpired handler does, so nothing
+        // keeps acting on the cached user
+        if (error?.authExpired) this.backendUser = null;
         this.backendLastError = error.message || "Could not refresh shared task state.";
         this.renderBackendPanel();
     }
@@ -6417,7 +6562,7 @@ class NzVerificationMap {
         this.renderNominationList();
         // the add card counts past submissions; refresh it while at rest
         if (ASSIGNMENT_MODE && this.portalMode === "add" && !this.selectedTask
-            && !document.body?.classList?.contains("entry-open")) {
+            && !document.body?.classList?.contains("entry-open") && this.detailPanelRestKind() === "intro") {
             this.renderInitialDetail();
         }
         if (ASSIGNMENT_MODE) {
@@ -6997,7 +7142,7 @@ class NzVerificationMap {
         if (!panel) return;
         if (ASSIGNMENT_MODE) {
             panel.innerHTML = `
-                <h2>${this.portalMode === "add" ? "Add / Revise" : "Assigned web workpack"}</h2>
+                <h2 data-detail-rest="intro">${this.portalMode === "add" ? "Add / Revise" : "Assigned web workpack"}</h2>
                 <div class="${this.backend?.configured ? "pilot-note" : "demo-warning"}" role="${this.backend?.configured ? "note" : "alert"}">
                     ${this.backend?.configured
                         ? this.portalMode === "add"
@@ -7107,6 +7252,7 @@ class NzVerificationMap {
                 ${skipped ? `<button id="undoSkipButton" class="secondary" type="button">Undo skip</button>` : ""}
                 ${!skipped && props.task_id ? `<button id="requestOpinionButton" class="secondary" type="button">Request a second opinion</button>` : ""}
                 ${canWithdraw ? `<button id="withdrawSubmissionButton" class="secondary" type="button">Cancel this ${revision ? "revision" : "candidate"}</button>` : ""}
+                ${periodsError ? "" : `<button id="confirmDoneButton" class="secondary" type="button">Done</button>`}
             </div>
             ${canWithdraw ? `
             <div id="withdrawConfirmRow" class="button-row" hidden>
@@ -7126,7 +7272,11 @@ class NzVerificationMap {
             handler();
         };
         document.getElementById("openNextTaskButton")?.addEventListener("click", guarded(() => this.openNextAvailableTask()));
-        document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => this.enterPinMode()));
+        // periods that failed to save stay on this pane for their retry, so
+        // the blank placement opens beside it as before
+        document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => (periodsError ? this.enterPinMode() : this.nominateAnother())));
+        // back to the resting pane, so a waiting map-pin nomination can open
+        document.getElementById("confirmDoneButton")?.addEventListener("click", () => this.finishConfirmation());
         document.getElementById("addKnownHistoryButton")?.addEventListener("click", guarded(() => this.renderHistoricalClaimEntry(knownHistory)));
         document.getElementById("addOccupancyButton")?.addEventListener("click", guarded(() => this.renderOccupancyEntry(knownHistory, { restore: Boolean(this.occupancyDraft && this.occupancyDraft.taskId === knownHistory?.taskId) })));
         document.getElementById("undoSkipButton")?.addEventListener("click", () => this.undoSkip(props.task_id));
@@ -7136,11 +7286,17 @@ class NzVerificationMap {
             const note = window.prompt("Why should a second reviewer look at this entry? (at least 8 characters)") || "";
             if (!note.trim()) return;
             const statusEl = document.getElementById("confirmPaneStatus");
+            const done = document.getElementById("confirmDoneButton");
+            if (done) done.disabled = true;
+            this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
             try {
                 const result = await this.backend.requestAdditionalOpinion({ taskId: props.task_id, note: note.trim() });
                 if (statusEl) statusEl.textContent = `Second opinion requested: acceptance now needs ${result.extra_opinions_required} extra independent reviewer decision${result.extra_opinions_required === 1 ? "" : "s"}.`;
             } catch (error) {
                 if (statusEl) statusEl.textContent = error.message || "Could not request a second opinion.";
+            } finally {
+                this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
+                if (done) done.disabled = false;
             }
         });
         // photos and documents attach to the task record just created, so a
@@ -7153,10 +7309,15 @@ class NzVerificationMap {
             const files = pendingFiles?.files || [];
             // the files chosen in the form upload now, against the task the
             // save just created, once the block has confirmed storage is on
+            // the storage check and the attachment list, and any files waiting
+            // for them, count as attachment work until the upload starts
+            this.attachmentUploadsQueued = (this.attachmentUploadsQueued || 0) + 1;
             this.initAttachmentsBlock(props, block, { prominent: nomination || files.length > 0 }).then(() => {
                 if (files.length && block && !block.hidden) {
                     this.uploadFiles(props.task_id, block, files, pendingFiles.caption || "");
                 }
+            }).finally(() => {
+                this.attachmentUploadsQueued = Math.max((this.attachmentUploadsQueued || 1) - 1, 0);
             });
         }
         if (canWithdraw) {
@@ -7179,7 +7340,8 @@ class NzVerificationMap {
     // count on this device, and the contributor is back on the add card
     async withdrawFreshSubmission(props, { evidenceDraftId, revision = false } = {}) {
         const statusEl = document.getElementById("confirmPaneStatus");
-        const buttons = ["withdrawConfirmButton", "withdrawKeepButton", "withdrawSubmissionButton"]
+        // Done waits with the others, so the outcome shows on this pane
+        const buttons = ["withdrawConfirmButton", "withdrawKeepButton", "withdrawSubmissionButton", "confirmDoneButton"]
             .map(id => document.getElementById(id)).filter(Boolean);
         if (!evidenceDraftId || !this.backend?.configured || !this.backend.signedIn) return;
         if (this.attachmentUploadInFlight) {
@@ -7188,6 +7350,8 @@ class NzVerificationMap {
         }
         buttons.forEach(button => { button.disabled = true; });
         if (statusEl) statusEl.textContent = "Withdrawing...";
+        // counted, so a map-pin link waits until the outcome shows
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             await this.backend.withdrawEvidenceDraft({
                 evidenceDraftId,
@@ -7214,6 +7378,8 @@ class NzVerificationMap {
         } catch (error) {
             buttons.forEach(button => { button.disabled = false; });
             if (statusEl) statusEl.textContent = error.message || "Could not withdraw the submission.";
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -7249,8 +7415,12 @@ class NzVerificationMap {
             return;
         }
         const button = document.getElementById("undoSkipButton");
+        // Done waits too, and a map-pin link counts the undo as in flight
+        const done = document.getElementById("confirmDoneButton");
         if (button) button.disabled = true;
+        if (done) done.disabled = true;
         if (status) status.textContent = "Undoing the skip...";
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             const result = await this.backend.unskipTask({ taskId });
             this.taskHistoryByTaskId.delete(taskId);
@@ -7267,7 +7437,10 @@ class NzVerificationMap {
                 this.renderBackendPanel();
             }
             if (button) button.disabled = false;
+            if (done) done.disabled = false;
             if (status) status.textContent = `${error.message || "Could not undo the skip."} The task stays skipped.`;
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -7346,6 +7519,8 @@ class NzVerificationMap {
         const button = document.getElementById("issueSubmitButton");
         if (button) button.disabled = true;
         if (status) status.textContent = "Filing the issue...";
+        // counted, so a map-pin link waits until the issue is filed
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         try {
             const result = await this.backend.createIssueTask({
                 countryCode: COUNTRY_CONFIG.countryCode,
@@ -7382,6 +7557,7 @@ class NzVerificationMap {
             // the form stays open with the error visible; nothing is cleared
             if (status) status.textContent = `${error.message || "Could not file the issue."} Nothing was filed — adjust and try again.`;
         } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
             if (button) button.disabled = false;
         }
     }
@@ -7395,13 +7571,16 @@ class NzVerificationMap {
     maybeOpenIssueDeepLink() {
         const link = deepLinkContextFromParams(SEARCH_PARAMS);
         if (!link) return;
-        if (link.hasCoords) {
+        // a nominate link centres the map only while it is still held (a
+        // sign-out during startup retires it) and nothing else owns the view
+        const centre = link.mode !== "nominate"
+            || (this.pendingDeepLink?.mode === "nominate" && !this.mapPinBusyReason());
+        if (link.hasCoords && centre) {
             this.map.setView([link.latitude, link.longitude], Math.max(this.map.getZoom(), 16));
         }
-        if (link.mode === "revise") {
-            this.applyPendingDeepLink();
-            return;
-        }
+        // revise and nominate links wait for onBackendSignedIn, which
+        // applies them after its repaint
+        if (link.mode === "revise" || link.mode === "nominate") return;
         const context = {
             taskId: "",
             name: link.name,
@@ -7424,16 +7603,24 @@ class NzVerificationMap {
         this.focusDetailPanel();
     }
 
-    // opens the pending revise hand-off: in assignment mode only once a
-    // contributor is signed in, landing in add places where the revise
-    // entry lives. a place matched to a loaded task opens that task, as
-    // the dot's popup does; otherwise the revise card for the place
+    // opens the pending hand-off, called from onBackendSignedIn only. a
+    // revise link opens in assignment mode only once a contributor is signed
+    // in, landing in add places where the revise entry lives. a place matched
+    // to a loaded task opens that task, as the dot's popup does; otherwise
+    // the revise card for the place. a nominate link opens the nomination
+    // flow at its point (applyNominateLink)
     applyPendingDeepLink() {
         const link = this.pendingDeepLink;
         if (!link) return;
-        // revising needs an account in every mode (r-h4)
+        // revising and nominating need an account in every mode (r-h4)
         if (!this.backendUser) return;
+        // a nominate link checks the client's own sign-in too
+        if (link.mode === "nominate" && this.endStaleSignIn()) return;
         this.pendingDeepLink = null;
+        if (link.mode === "nominate") {
+            this.applyNominateLink(link);
+            return;
+        }
         if (ASSIGNMENT_MODE) this.setPortalMode("add");
         const feature = {
             type: "Feature",
@@ -7447,6 +7634,366 @@ class NzVerificationMap {
         } else {
             this.openContextIssueForm(feature);
         }
+    }
+
+    // the nominate branch (brief 3.2, changes 4 and 5). the link holds a
+    // request and opens a fresh nomination at its point only when the portal
+    // is idle; otherwise it waits in the notice, which names what is in the
+    // way. it never discards, replaces, clears or moves anything another
+    // activity holds, and never asks the contributor to discard
+    applyNominateLink(link) {
+        this.mapPinRequest = {
+            latitude: link.latitude,
+            longitude: link.longitude,
+            hasCoords: Boolean(link.hasCoords),
+            startedEntry: false,
+        };
+        this.openMapPinWhenIdle();
+    }
+
+    // what keeps the link waiting, or null when the portal is idle. any open
+    // entry or revision, a quick photo open or being sent, a submission, an
+    // attachment step or a location request in flight, unsaved changes, and
+    // (quick-entry lane) an entry or period cards kept on this device
+    mapPinBusyReason({ ignorePane = false } = {}) {
+        if (this.reviseContext) return "revision";
+        if (this.pinMode) return "entry";
+        if (this.quickPhoto || this.quickPhotoPicking || this.quickPhotoSendsInFlight > 0) return "photo";
+        // any backend call still running (a revision starting, a storage
+        // check, a save) counts, whoever started it
+        if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0 || this.detailLoadsInFlight > 0
+            || this.backend?.requestsInFlight > 0) return "submission";
+        // the promised-files reminder holds only while its confirmation is
+        // mounted; once the contributor has left that pane it is stale
+        const reminder = this.pendingEvidenceAttachTaskId && document.getElementById("confirmAttachmentsBlock");
+        if (this.attachmentUploadInFlight || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0
+            || reminder || this.attachmentFilesChosen()) return "attachments";
+        if (this.locationRequestsInFlight > 0) return "location";
+        if (this.formDirty || this.reviewerReplyTyped()) return "unsaved";
+        // the work pane must show its resting card: an open task, an issue,
+        // known-history or period form, or the confirmation of a finished
+        // entry all replace it
+        // a task still selected behind the periods receipt is not open work
+        const receipt = this.detailPanelRestKind() === "receipt";
+        if (!ignorePane && ((this.selectedTask && !receipt) || document.body?.classList?.contains?.("entry-open") || !this.detailPanelAtRest())) return "task";
+        if (RAPID_NOMINATION_ENTRY && (this.keptRapidDraft() || this.keptRapidPeriods())) return "saved";
+        return null;
+    }
+
+    // true while the work pane shows the resting card renderInitialDetail
+    // paints (marked data-detail-rest); a page without the pane counts as
+    // at rest
+    detailPanelAtRest() {
+        const panel = document.getElementById("detailPanel");
+        if (!panel) return false;
+        if (typeof panel.querySelector === "function") return Boolean(panel.querySelector(":scope > h2[data-detail-rest]"));
+        return String(panel.innerHTML || "").includes("<h2 data-detail-rest=");
+    }
+
+    // which resting card: "intro" (renderInitialDetail) or "receipt" (the
+    // periods receipt); "" when the pane is not at rest
+    detailPanelRestKind() {
+        const panel = document.getElementById("detailPanel");
+        if (!panel) return "";
+        if (typeof panel.querySelector === "function") return panel.querySelector(":scope > h2[data-detail-rest]")?.getAttribute("data-detail-rest") || "";
+        return String(panel.innerHTML || "").match(/<h2 data-detail-rest="([a-z]+)">/)?.[1] || "";
+    }
+
+    // an answer to a reviewer typed in the sidebar and not yet sent
+    // also text typed into a map popup's form (a reason to reopen an issue)
+    reviewerReplyTyped() {
+        const inputs = document.querySelectorAll?.("#sessionPanel .comment-reply-input, .leaflet-popup textarea, .leaflet-popup input[type='text']") || [];
+        return Array.from(inputs).some(input => String(input?.value || "").trim() !== "");
+    }
+
+    // a quick-entry record with something to resume: a pin, or typed values.
+    // a record holding only its timestamp is not kept work
+    keptRapidDraft() {
+        const record = this.readRapidDraft("rapid-pin");
+        if (!record) return false;
+        const pin = record.pin;
+        if (Number.isFinite(pin?.latitude) && Number.isFinite(pin?.longitude)) return true;
+        // the saved place fields (name, address, locality) and any value
+        // count, defaults included, since a later entry would restore them;
+        // only a record written after the form was gone (every value empty)
+        // holds nothing
+        const filled = value => (typeof value === "string" ? value.trim() !== "" : value === true || (value !== null && typeof value === "object"));
+        if (Object.values(record.extra || {}).some(filled)) return true;
+        return Object.entries(record.values || {}).some(([name, value]) => (name === "denominationLabelBasis" ? value !== "unknown" && filled(value) : filled(value)));
+    }
+
+    // quick-entry period cards that differ from the blank card entering
+    // placement writes: any typed field, a second card, a gap answer, the
+    // shared source or the chain. an unreadable comparison counts as kept
+    keptRapidPeriods() {
+        const key = RAPID_PIN_PERIODS_KEY;
+        // the tab's own cards and the device copy, which another tab may
+        // have written since
+        const copies = [this.guidedPeriodsByTaskId?.get(key), this.readGuidedPeriodsStorage(key)];
+        return copies.some(held => this.periodsHeldAsWork(held) || this.periodsHeldAsWorkByFields(held));
+    }
+
+    periodsHeldAsWork(held) {
+        const key = RAPID_PIN_PERIODS_KEY;
+        if (!held?.segments?.length) return false;
+        // the whole record against a blank one: cards, gap answer, shared
+        // source and its switch, and the chain. generated ids, the place key
+        // entering placement writes, and timestamps are not entries
+        const skip = new Set(["id", "linkId", "submissionId", "saved_at", "placeKey", "referenceDate", "loadedFrom", "moreOpen"]);
+        const norm = value => {
+            if (Array.isArray(value)) return value.map(norm);
+            if (value && typeof value === "object") {
+                return Object.keys(value).sort()
+                    .filter(name => !skip.has(name))
+                    .map(name => [name, norm(value[name])])
+                    .filter(([, inner]) => inner !== "" && inner !== null && inner !== undefined && inner !== false
+                        && !(Array.isArray(inner) && inner.length === 0));
+            }
+            return value;
+        };
+        try {
+            // a blank card's as-of date is the observation date it inherited,
+            // stored with the record; a record without it (written before)
+            // and a typed date compare as work
+            const referenceDate = held.referenceDate || this.guidedReferenceDate(key);
+            const blank = {
+                segments: [this.occupancyBlankSegment({ referenceDate, referenceDateFromParent: true })],
+                gapAnswer: "",
+                gapNote: "",
+                sameSource: this.guidedPeriodsDefaultSameSource(key),
+                provenance: this.occupancyBlankProvenance(),
+                chain: window.PowFunctionChain ? window.PowFunctionChain.blankChain() : null,
+            };
+            const record = {
+                segments: held.segments,
+                gapAnswer: held.gapAnswer || "",
+                gapNote: held.gapNote || "",
+                sameSource: held.sameSource === undefined ? blank.sameSource : held.sameSource !== false,
+                provenance: held.provenance || blank.provenance,
+                chain: held.chain || blank.chain,
+            };
+            return JSON.stringify(norm(record)) !== JSON.stringify(norm(blank));
+        } catch (error) {
+            return true;
+        }
+    }
+
+    // the earlier, field-by-field comparison, kept as a second test: either
+    // reading kept work keeps the link waiting
+    periodsHeldAsWorkByFields(held) {
+        const key = RAPID_PIN_PERIODS_KEY;
+        if (!held?.segments?.length) return false;
+        if (held.segments.length > 1 || held.gapAnswer || held.gapNote) return true;
+        if (held.chain && window.PowFunctionChain?.chainTouched?.(held.chain)) return true;
+        // ids the renderer assigns (the card's and its link's) are not entries
+        const filled = value => {
+            const { id, linkId, moreOpen, ...rest } = value || {};
+            return JSON.stringify(Object.keys(rest).sort()
+                .filter(name => rest[name] !== "" && rest[name] !== null && rest[name] !== undefined && rest[name] !== false)
+                .map(name => [name, rest[name]]));
+        };
+        try {
+            const referenceDate = held.referenceDate || this.guidedReferenceDate(key);
+            const blank = this.occupancyBlankSegment({ referenceDate, referenceDateFromParent: true });
+            if (filled(held.segments[0]) !== filled(blank)) return true;
+            if (held.provenance && filled(held.provenance) !== filled(this.occupancyBlankProvenance())) return true;
+            return false;
+        } catch (error) {
+            return true;
+        }
+    }
+
+    // a file chosen in the work pane but not yet added, or a caption typed
+    // in an attachments block
+    attachmentFilesChosen() {
+        const files = document.querySelectorAll?.('#detailPanel input[type="file"]') || [];
+        if (Array.from(files).some(input => input?.files?.length > 0)) return true;
+        const captions = document.querySelectorAll?.("#detailPanel .attachment-caption-input") || [];
+        return Array.from(captions).some(input => String(input?.value || "").trim() !== "");
+    }
+
+    // opens the waiting request when nothing is in the way; otherwise the
+    // notice names what is
+    openMapPinWhenIdle() {
+        const request = this.mapPinRequest;
+        if (!request) return;
+        if (!ASSIGNMENT_MODE) {
+            this.renderMapPinNotice("standard_portal");
+            return;
+        }
+        // every opening path checks the session: an expired one holds the
+        // request behind sign-in
+        if (!this.backendUser || this.endStaleSignIn()) {
+            if (!this.backendUser) this.holdMapPinRequestForSignIn();
+            return;
+        }
+        const busy = this.mapPinBusyReason();
+        if (busy) {
+            this.renderMapPinNotice("waiting", busy);
+            return;
+        }
+        // idle: the mode change has nothing to ask about and nothing to
+        // resume; if it opened something after all (a draft written since the
+        // check), the link waits
+        this.setPortalMode("add");
+        if (this.portalMode !== "add" || this.pinMode || this.quickPhoto) {
+            this.renderMapPinNotice("waiting", this.mapPinBusyReason() || "unavailable");
+            return;
+        }
+        if (request.hasCoords) {
+            this.map.setView([request.latitude, request.longitude], Math.max(this.map.getZoom(), PIN_MIN_PLACEMENT_ZOOM));
+        }
+        this.enterPinMode();
+        if (request.hasCoords) this.placePin(L.latLng(request.latitude, request.longitude));
+        // the request has started an entry only once that entry is open with
+        // its pin; otherwise it keeps waiting in the notice
+        if (!this.pinMode || (request.hasCoords && !this.pinMarker)) {
+            this.renderMapPinNotice("waiting", "unavailable");
+            return;
+        }
+        request.startedEntry = true;
+        this.renderMapPinNotice(null);
+    }
+
+    // the notice's address for a page outside assignment mode: this address
+    // without full and batch, so the point is carried to the standard portal
+    standardPortalHref() {
+        const params = new URLSearchParams(window.location.search);
+        for (const name of ["full", "batch"]) params.delete(name);
+        const query = params.toString();
+        return `${window.location.pathname}${query ? `?${query}` : ""}`;
+    }
+
+    // one notice, in the sidebar outside the detail panel so repaints leave
+    // it be. kind is "waiting" (with the reason from mapPinBusyReason),
+    // "standard_portal" (the page is not in assignment mode) or null to hide
+    // it. built with DOM nodes and textContent, never innerHTML
+    renderMapPinNotice(kind, reason = null) {
+        const notice = document.getElementById("mapPinNotice");
+        const reasonText = `${MAP_PIN_WAIT_REASONS[reason] || MAP_PIN_WAIT_REASONS.unavailable} It opens when you press Nominate at the map pin with nothing else open.`;
+        // a waiting notice shown again only changes its reason, in place, so
+        // a keyboard user stays on the button they pressed
+        const update = kind === "waiting" && this.mapPinNoticeKind === "waiting" && this.mapPinReasonNode && notice && !notice.hidden;
+        this.mapPinNoticeKind = kind || null;
+        this.mapPinNoticeReason = kind === "waiting" ? reason : null;
+        if (!notice) return;
+        if (update) {
+            this.mapPinReasonNode.textContent = reasonText;
+            if (reason) notice.setAttribute("data-reason", reason);
+            return;
+        }
+        this.mapPinReasonNode = null;
+        notice.textContent = "";
+        if (!kind) {
+            notice.hidden = true;
+            return;
+        }
+        notice.setAttribute("data-kind", kind);
+        if (reason) notice.setAttribute("data-reason", reason);
+        const append = (tag, text) => {
+            const node = document.createElement(tag);
+            node.textContent = text;
+            notice.appendChild(node);
+            return node;
+        };
+        if (kind === "standard_portal") {
+            append("span", "Nominations from the map open in the ");
+            const anchor = append("a", "standard portal");
+            anchor.setAttribute("href", this.standardPortalHref());
+            // a new tab, so nothing open on this page is left behind
+            anchor.setAttribute("target", "_blank");
+            anchor.setAttribute("rel", "noopener");
+            append("span", " (opens in a new tab).");
+        } else {
+            const request = this.mapPinRequest;
+            append("span", request?.hasCoords
+                ? `A nomination from the map is waiting at (${request.latitude.toFixed(5)}, ${request.longitude.toFixed(5)}). `
+                : "A nomination from the map is waiting; the link held no usable location. ");
+            this.mapPinReasonNode = append("span", reasonText);
+            const nominate = append("button", "Nominate at the map pin");
+            nominate.setAttribute("type", "button");
+            nominate.addEventListener("click", () => this.nominateAtMapPin());
+            const dismiss = append("button", "Dismiss");
+            dismiss.setAttribute("type", "button");
+            // dismissing releases the request; nothing else is touched
+            dismiss.addEventListener("click", () => this.releaseMapPinRequest());
+        }
+        notice.hidden = false;
+    }
+
+    // the client signs itself out when a call finds the token expired, and a
+    // few such calls leave the portal's cached user in place. before a held
+    // or waiting nomination acts, the two are reconciled: a client that is
+    // no longer signed in ends the portal's sign-in too, and the repaint
+    // shows the sign-in card with the request held behind it. true when it
+    // ended a stale sign-in
+    endStaleSignIn() {
+        if (!this.backendUser) return false;
+        // a token past its expiry is stale too: a failed silent renewal leaves
+        // it in place until the next backend call
+        const expiresAt = Number(this.backend?.authExpiresAt) || 0;
+        const expired = expiresAt > 0 && Date.now() >= expiresAt;
+        if (this.backend?.signedIn !== false && !expired) return false;
+        // the client lets go of the expired session too (not a deliberate
+        // sign-out), so nothing keeps calling the backend with it
+        this.backend?.signOut?.();
+        this.backendUser = null;
+        this.backendLastError = "Your session expired. Sign in again.";
+        this.renderBackendPanel();
+        this.holdMapPinRequestForSignIn();
+        return true;
+    }
+
+    // signed out with a request still waiting (an expired session; a
+    // deliberate sign-out has already released it): the request goes back
+    // behind sign-in as a held link, so the sign-in card names its point
+    // again, onBackendSignedIn applies it after the next sign-in, and the
+    // notice, whose button could otherwise open placement while signed out,
+    // is hidden. an entry the request has already started stays as it is
+    holdMapPinRequestForSignIn() {
+        const request = this.mapPinRequest;
+        if (!request || request.startedEntry) return;
+        if (!this.pendingDeepLink) {
+            this.pendingDeepLink = {
+                mode: "nominate",
+                latitude: request.latitude,
+                longitude: request.longitude,
+                hasCoords: request.hasCoords,
+            };
+        }
+        this.mapPinRequest = null;
+        this.renderMapPinNotice(null);
+    }
+
+    // the link is used up: its parameters leave the address, the request is
+    // forgotten and the notice is hidden (brief 3.2, change 6)
+    releaseMapPinRequest() {
+        this.retireMapPinParams();
+        this.mapPinRequest = null;
+        this.renderMapPinNotice(null);
+    }
+
+    // the notice's button checks the sign-in and then opens the request if
+    // the portal is idle; otherwise the notice names what is in the way and
+    // nothing changes
+    nominateAtMapPin() {
+        const request = this.mapPinRequest;
+        if (!request) return;
+        // open work comes first: the button never sends the contributor to
+        // sign in again over it, since the sign-in repaints the work pane
+        const busy = ASSIGNMENT_MODE && this.backendUser ? this.mapPinBusyReason() : null;
+        if (busy) {
+            this.renderMapPinNotice("waiting", busy);
+            return;
+        }
+        // nominating needs an account, as the held link does (r-h4); the
+        // client's own state counts, since it signs out on an expired token
+        if (this.endStaleSignIn()) return;
+        if (!this.backendUser) {
+            this.holdMapPinRequestForSignIn();
+            return;
+        }
+        this.openMapPinWhenIdle();
     }
 
     focusNominationPanel() {
@@ -7545,11 +8092,110 @@ class NzVerificationMap {
         return Boolean(window.PowOccupancy) && this.taskCanAddHistory(taskId);
     }
 
+    // the "nominate another" buttons after a submission: a map-pin link that
+    // is waiting opens at its own point once the finished work has left the
+    // pane; otherwise, or if anything is still in the way, a blank placement
+    // opens as before
+    nominateAnother() {
+        const request = this.mapPinRequest;
+        if (request && !request.startedEntry) {
+            // an ended session puts the request behind sign-in and opens
+            // nothing
+            if (!this.backendUser || this.endStaleSignIn()) {
+                if (!this.backendUser) this.holdMapPinRequestForSignIn();
+                return;
+            }
+            // the finished pane is left only when it is all that stands in
+            // the way: chosen files, a retry, a request or save in flight and
+            // the rest keep it mounted, and the blank placement opens beside
+            // it as before
+            if (!this.mapPinBusyReason({ ignorePane: true })) {
+                this.selectedTask = null;
+                this.issueFormOpenTaskId = null;
+                this.renderInitialDetail();
+                this.openMapPinWhenIdle();
+                // opened, or the session ended between the checks: nothing more
+                if (this.pinMode || !this.backendUser) return;
+            }
+        }
+        this.enterPinMode();
+    }
+
+    // any field in the work pane changed from how it was drawn (an issue
+    // note, its source title or link, the issue type, a tick box), since
+    // not all of them mark the form dirty
+    detailPaneTextTyped() {
+        const fields = Array.from(document.querySelectorAll?.("#detailPanel textarea, #detailPanel input, #detailPanel select") || []);
+        return fields.some(field => {
+            if (!field || field.readOnly || field.disabled) return false;
+            const type = String(field.type || "").toLowerCase();
+            if (["button", "submit", "reset", "hidden", "file"].includes(type)) return false;
+            if (type === "checkbox" || type === "radio") return Boolean(field.checked) !== Boolean(field.defaultChecked);
+            if (field.tagName === "SELECT" || type.startsWith("select")) {
+                // with no option marked selected the browser shows the first
+                const options = Array.from(field.options || []);
+                const drawn = options.findIndex(option => option.defaultSelected);
+                const current = options.findIndex(option => option.selected);
+                return current !== (drawn >= 0 ? drawn : 0);
+            }
+            return String(field.value || "") !== String(field.defaultValue || "");
+        });
+    }
+
+    // "Back to the map" on a task opened in Add / Revise: unsaved changes are
+    // asked about, then the same checks as Done
+    leaveTaskView() {
+        // anything still running for this place (a filing, a save, any
+        // backend call) settles on this pane first
+        if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0
+            || this.detailLoadsInFlight > 0 || this.backend?.requestsInFlight > 0) {
+            const status = document.getElementById("taskBackStatus");
+            if (status) status.textContent = "Wait for the current step to finish, then go back to the map.";
+            return false;
+        }
+        if ((this.formDirty || this.detailPaneTextTyped()) && !window.confirm("Leave this place without saving your changes?")) return false;
+        if (!this.finishConfirmation()) return false;
+        this.clearFormDirty();
+        return true;
+    }
+
+    // Done on a submission's confirmation: back to the resting pane. files or
+    // a caption chosen and not yet added are asked about first, before the
+    // promised-files question, which forgets its reminder once answered
+    finishConfirmation() {
+        // a withdrawal, undo or request, a queued upload or a removal still
+        // running shows its outcome on this pane first
+        if (this.detailLoadsInFlight > 0 || this.attachmentUploadsQueued > 0 || this.attachmentRemovalsInFlight > 0 || this.attachmentUploadInFlight) {
+            const statusEl = document.getElementById("confirmPaneStatus") || document.getElementById("taskBackStatus");
+            if (statusEl) statusEl.textContent = "Wait for the current step to finish, then try again.";
+            return false;
+        }
+        if (this.attachmentFilesChosen()
+            && !window.confirm("Leave without adding the chosen files? They have not been uploaded.")) return false;
+        // the promised-files question belongs to the confirmation that made
+        // the promise; on another pane the reminder is stale
+        if (document.getElementById("confirmAttachmentsBlock") && !this.confirmLeavePendingAttachments()) return false;
+        this.selectedTask = null;
+        this.issueFormOpenTaskId = null;
+        this.renderInitialDetail();
+        return true;
+    }
+
     // the second route into the periods pane: from a recorded place's site
     // card (popup or detail) rather than the post-submission pane. the ra's
     // periods already recorded for this parent load into the cards, because
-    // a new submission replaces the earlier set rather than adding to it
+    // a new submission replaces the earlier set rather than adding to it.
+    // counted while it loads, so a map-pin link waits for the form it opens
     async openOccupancyFromRecord(props) {
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
+        try {
+            return await this.loadOccupancyFromRecord(props);
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
+        }
+    }
+
+    async loadOccupancyFromRecord(props) {
         const taskId = props?.task_id || "";
         if (!taskId || !window.PowOccupancy) return;
         this.map?.closePopup();
@@ -7902,6 +8548,7 @@ class NzVerificationMap {
 
         panel.innerHTML = `
             <h2>${escapeHtml(props.name || "Unnamed site")}</h2>
+            ${ASSIGNMENT_MODE && this.portalMode === "add" ? `<div class="button-row"><button id="taskBackToMapButton" type="button" class="secondary">Back to the map</button><span id="taskBackStatus" class="copy-status" aria-live="polite"></span></div>` : ""}
             ${this.detailStateHtml(props.task_id)}
             ${this.backendStatusHtml(props)}
             ${INTAKE_ENABLED ? this.workflowStepsHtml("inspect") : ""}
@@ -8007,6 +8654,9 @@ class NzVerificationMap {
         this.bindIssueForm(issueContext);
         this.bindCopyCoords(panel);
         this.bindTaskHistory(props.task_id);
+        // in Add / Revise a place opened from the map or a past submission
+        // has a way back to the resting pane
+        document.getElementById("taskBackToMapButton")?.addEventListener("click", () => this.leaveTaskView());
     }
 
     // history timeline: fetch-on-open with a per-task cache; write actions
@@ -8420,6 +9070,11 @@ class NzVerificationMap {
     detailedEntryUrl() {
         const url = new URL(window.location.href);
         url.searchParams.set("detailed", "1");
+        // a map-pin link belongs to this page's notice, not to the form;
+        // other routes (a revise link) keep their coordinates
+        if (deepLinkContextFromParams(url.searchParams)?.mode === "nominate") {
+            for (const name of ["nominate", "lat", "lng"]) url.searchParams.delete(name);
+        }
         return url.toString();
     }
 
@@ -8710,8 +9365,10 @@ class NzVerificationMap {
     }
 
     // leaving the pin flow by choice (back to map, cancel, submit, sign-out)
-    // ends the resume; the typed values stay as they always have
+    // ends the resume; the typed values stay as they always have. only the
+    // quick-entry lane owns this record: the detailed lane leaves it alone
     dropRapidPinFromDevice() {
+        if (!RAPID_NOMINATION_ENTRY) return;
         const record = this.readRapidDraft("rapid-pin");
         if (!record?.pin) return;
         delete record.pin;
@@ -9184,6 +9841,7 @@ class NzVerificationMap {
             return;
         }
         submitButton.disabled = true;
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         if (status) status.textContent = values.flagForDiscussion ? "Flagging securely for discussion..." : "Submitting securely for review...";
         // the form's chosen files travel to the confirmation screen, where
         // they upload against the task the save creates
@@ -9347,6 +10005,8 @@ class NzVerificationMap {
             }
             submitButton.disabled = false;
             if (status) status.textContent = `${error.message || "Could not submit the observation."} Your entries remain here; try again.`;
+        } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
         }
     }
 
@@ -9598,6 +10258,7 @@ class NzVerificationMap {
         }
         submitButton.disabled = true;
         if (status) status.textContent = "Recording this historical claim for review...";
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         try {
             const result = await this.backend.submitHistoricalClaim({
                 clientSubmissionId: form.dataset.submissionId,
@@ -9624,6 +10285,8 @@ class NzVerificationMap {
             }
             submitButton.disabled = false;
             if (status) status.textContent = `${error.message || "Could not record the historical claim."} Your entries remain here; try again.`;
+        } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
         }
     }
 
@@ -10059,6 +10722,10 @@ class NzVerificationMap {
                 provenance: state.provenance,
                 chain: state.chain,
                 ...(state.placeKey ? { placeKey: state.placeKey } : {}),
+                // the observation date a blank quick-entry card inherits, so
+                // a later reader can tell an inherited as-of date from one
+                // the contributor typed
+                ...(taskId === RAPID_PIN_PERIODS_KEY ? { referenceDate: state.referenceDate || "" } : {}),
             }));
         } catch (error) {
             // private windows or blocked storage lose autosave only
@@ -10105,7 +10772,9 @@ class NzVerificationMap {
         let state = this.guidedPeriodsByTaskId.get(taskId);
         if (!state) {
             const stored = this.readGuidedPeriodsStorage(taskId);
-            const referenceDate = this.guidedReferenceDate(taskId);
+            // before the form mounts the observation date is not readable;
+            // the inherited date stored with the cards stands in
+            const referenceDate = this.guidedReferenceDate(taskId) || stored?.referenceDate || "";
             const blankChain = () => (window.PowFunctionChain ? window.PowFunctionChain.blankChain() : null);
             state = stored
                 ? { submissionId: stored.submissionId || "", segments: stored.segments, gapAnswer: stored.gapAnswer || "", sameSource: stored.sameSource !== false, provenance: stored.provenance || this.occupancyBlankProvenance(), gapNote: stored.gapNote || "", referenceDate, loadedFrom: "", chain: stored.chain || blankChain(), ...(stored.placeKey ? { placeKey: stored.placeKey } : {}) }
@@ -11341,6 +12010,7 @@ class NzVerificationMap {
         }
         submitButton.disabled = true;
         if (status) status.textContent = "Recording these periods for review...";
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         try {
             const result = await this.backend.submitOccupancies({
                 clientSubmissionId: draft.submissionId,
@@ -11363,10 +12033,14 @@ class NzVerificationMap {
             }
             submitButton.disabled = false;
             if (status) status.textContent = `${error.message || "Could not record the periods."} Your entries remain here; try again.`;
+        } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
         }
     }
 
     renderOccupancyRecorded(context, result, count) {
+        // the receipt closes the periods entry
+        this.setEntryOpen(false);
         const panel = document.getElementById("detailPanel");
         if (!panel) return;
         const years = Array.isArray(result?.derived_years) ? result.derived_years : [];
@@ -11375,8 +12049,9 @@ class NzVerificationMap {
         const recorded = result?.deduped
             ? "These periods were already recorded; nothing was duplicated."
             : `Recorded ${plural(count, "period")}; ${plural(years.length, "census-year proposal")}${years.length ? ` (${years.join(", ")})` : ""} await${years.length === 1 ? "s" : ""} reviewer confirmation.`;
+        // a receipt that holds nothing unsaved counts as the resting pane
         panel.innerHTML = `
-            <h2>Periods recorded</h2>
+            <h2 data-detail-rest="receipt">Periods recorded</h2>
             <div class="copy-status" role="status">${escapeHtml(recorded)}</div>
             ${conflicts.length ? `<div class="pilot-note" role="note">${escapeHtml(`${plural(conflicts.length, "year")} (${conflicts.join(", ")}) conflict${conflicts.length === 1 ? "s" : ""} with the observed status; a reviewer must settle ${conflicts.length === 1 ? "it" : "them"}.`)}</div>` : ""}
             <div class="button-row">
@@ -12528,11 +13203,15 @@ class NzVerificationMap {
         const list = block?.querySelector(".attachment-list");
         if (!list) return;
         let rows = [];
+        // counted while it loads, so a map-pin link waits for the list
+        this.attachmentUploadsQueued = (this.attachmentUploadsQueued || 0) + 1;
         try {
             rows = await this.backend.listTaskAttachments({ taskId });
         } catch (error) {
             list.textContent = "";
             return;
+        } finally {
+            this.attachmentUploadsQueued = Math.max((this.attachmentUploadsQueued || 1) - 1, 0);
         }
         if (!rows.length) {
             list.textContent = "";
@@ -12554,6 +13233,8 @@ class NzVerificationMap {
         list.querySelectorAll(".attachment-row").forEach(rowEl => {
             const attachmentId = rowEl.dataset.attachmentId;
             rowEl.querySelector(".attachment-view")?.addEventListener("click", async () => {
+                // counted, so a map-pin link waits for its outcome
+                this.attachmentUploadsQueued = (this.attachmentUploadsQueued || 0) + 1;
                 try {
                     const grant = await this.backend.requestAttachmentView({ attachmentId });
                     // open only an http or https url from the server
@@ -12562,15 +13243,20 @@ class NzVerificationMap {
                 } catch (error) {
                     const status = block.querySelector(".attachment-status");
                     if (status) status.textContent = error.message || "Could not open the file.";
+                } finally {
+                    this.attachmentUploadsQueued = Math.max((this.attachmentUploadsQueued || 1) - 1, 0);
                 }
             });
             rowEl.querySelector(".attachment-remove")?.addEventListener("click", async () => {
+                this.attachmentRemovalsInFlight = (this.attachmentRemovalsInFlight || 0) + 1;
                 try {
                     await this.backend.removeAttachment({ attachmentId });
                     this.refreshAttachmentList(taskId, block);
                 } catch (error) {
                     const status = block.querySelector(".attachment-status");
                     if (status) status.textContent = error.message || "Could not remove the file.";
+                } finally {
+                    this.attachmentRemovalsInFlight = Math.max((this.attachmentRemovalsInFlight || 1) - 1, 0);
                 }
             });
         });
@@ -12597,6 +13283,9 @@ class NzVerificationMap {
         const button = block?.querySelector(".attachment-upload-button");
         if (!files.length) return;
         if (button) button.disabled = true;
+        // counted, so a second upload started elsewhere keeps the flag set
+        // until the last one settles
+        this.attachmentUploadsActive = (this.attachmentUploadsActive || 0) + 1;
         this.attachmentUploadInFlight = true;
         let added = 0;
         try {
@@ -12628,7 +13317,8 @@ class NzVerificationMap {
             const base = error.message || "Upload failed.";
             if (status) status.textContent = added > 0 ? `${base} ${added} file(s) were added before the failure.` : base;
         } finally {
-            this.attachmentUploadInFlight = false;
+            this.attachmentUploadsActive = Math.max((this.attachmentUploadsActive || 1) - 1, 0);
+            this.attachmentUploadInFlight = this.attachmentUploadsActive > 0;
             // a successful upload settles the promised-files reminder
             if (added > 0 && this.pendingEvidenceAttachTaskId === taskId) {
                 this.pendingEvidenceAttachTaskId = null;
@@ -13314,8 +14004,11 @@ class NzVerificationMap {
     discardEntryAttempt({ confirmFirst = true } = {}) {
         const somethingToLose = Boolean(this.formDirty || this.pinConfirmed || this.quickPhotoCarry);
         if (confirmFirst && somethingToLose && !window.confirm("Discard this entry? Nothing has been saved.")) return false;
-        this.clearRapidDraft("rapid-pin");
-        this.clearGuidedPeriods(RAPID_PIN_PERIODS_KEY);
+        // the quick-entry draft belongs to the quick-entry lane alone
+        if (RAPID_NOMINATION_ENTRY) {
+            this.clearRapidDraft("rapid-pin");
+            this.clearGuidedPeriods(RAPID_PIN_PERIODS_KEY);
+        }
         this.clearFormDirty();
         if (this.pinMode) this.exitPinMode();
         this.reviseContext = null;
@@ -13416,8 +14109,9 @@ class NzVerificationMap {
         this.pinSearchRows = [];
         this.setEntryOpen(true);
         document.body?.classList?.add("pin-open");
-        // cards saved with an earlier entry belong to that place only
-        this.reconcileRapidPeriodsPlace(this.rapidPinPlaceKey());
+        // cards saved with an earlier entry belong to that place only; the
+        // quick-entry cards belong to the quick-entry lane alone
+        if (RAPID_NOMINATION_ENTRY) this.reconcileRapidPeriodsPlace(this.rapidPinPlaceKey());
         this.pinConfirmed = null;
         this.pinNearbyCount = 0;
         this.pinLinkedRefs = [];
@@ -13970,6 +14664,10 @@ class NzVerificationMap {
             } : {}),
         };
         this.keepRapidPinOnDevice();
+        // the pin is settled in the entry the map link started, so the link
+        // has been used (brief 3.2, change 6). an older entry resumed while
+        // the link waits leaves it in the notice
+        if (this.mapPinRequest?.startedEntry) this.releaseMapPinRequest();
         if (this.rapidFormOptions?.pin) this.renderRapidSourceLinks("pin", this.rapidFormOptions.pin);
         // the confirmed position is what gets recorded; freeze the pin
         this.pinMarker.dragging.disable();
@@ -14191,6 +14889,7 @@ class NzVerificationMap {
             .join(" ") || undefined;
         const submitButton = document.getElementById("pinSubmitButton");
         if (submitButton) submitButton.disabled = true;
+        this.entrySubmitsInFlight = (this.entrySubmitsInFlight || 0) + 1;
         if (status) status.textContent = "Creating the candidate task...";
         try {
             const result = await this.backend.createManualCandidateTask({
@@ -14269,6 +14968,8 @@ class NzVerificationMap {
             // stay in the form with the error visible; nothing is cleared
             if (submitButton) submitButton.disabled = false;
             if (status) status.textContent = `${error.message || "Could not create the candidate task."} Nothing was created — try again.`;
+        } finally {
+            this.entrySubmitsInFlight = Math.max((this.entrySubmitsInFlight || 1) - 1, 0);
         }
     }
 
@@ -14279,6 +14980,8 @@ class NzVerificationMap {
             this.clearFormDirty();
         }
         this.dropRapidPinFromDevice();
+        // leaving the entry the map link started uses the link up
+        if (this.mapPinRequest?.startedEntry) this.releaseMapPinRequest();
         this.paneSnap("rest");
         // a cancelled period placement returns to the pane with its cards
         const occupancyPin = this.occupancyPinContext;

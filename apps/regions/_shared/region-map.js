@@ -968,21 +968,41 @@ function countryForPlace(props, lat, lng) {
   }
   return { code: "zz" };
 }
-function portalReviseHref(name, latFixed, lngFixed, props) {
+// one builder for the portal's two deep links. "revise" (the default) opens a
+// place's card, and the name and osm identity ride along; "nominate" opens the
+// nomination flow at a hand-placed map pin and carries only the flag and the
+// point. a page config's own portal is used as it stands; otherwise the shared
+// portal opens for the country the place belongs to. a nominate link needs a
+// country under the point, so at sea (the "zz" fallback) it gets no link
+function portalReviseHref(name, latFixed, lngFixed, props, mode = "revise") {
   const configPortal = CONTRIBUTE_ROUTES.portal;
   let base = configPortal ? configPortal.href : "";
   if (!base) {
     const country = countryForPlace(props, Number(latFixed), Number(lngFixed));
+    if (mode === "nominate" && (!country || country.code === "zz")) return "";
     base = `${PORTAL_BASE}verification.html?country=${encodeURIComponent(String(country.code).toLowerCase())}`;
   }
-  const params = new URLSearchParams({ revise: "1", lat: latFixed, lng: lngFixed });
-  if (name && name !== UNNAMED_PLACE) params.set("name", name);
-  const osmId = props && props.osm_id !== undefined && props.osm_id !== null ? String(props.osm_id) : "";
-  if (osmId) {
-    params.set("osm_type", String(props.osm_type || "node"));
-    params.set("osm_id", osmId);
+  const params = new URLSearchParams(mode === "nominate" ? { nominate: "1" } : { revise: "1" });
+  params.set("lat", latFixed);
+  params.set("lng", lngFixed);
+  if (mode !== "nominate") {
+    if (name && name !== UNNAMED_PLACE) params.set("name", name);
+    const osmId = props && props.osm_id !== undefined && props.osm_id !== null ? String(props.osm_id) : "";
+    if (osmId) {
+      params.set("osm_type", String(props.osm_type || "node"));
+      params.set("osm_id", osmId);
+    }
   }
   return `${base}${base.includes("?") ? "&" : "?"}${params.toString()}`;
+}
+// the pin's coordinates for the card and the link. maplibre reports unwrapped
+// longitudes after a long pan (wellington can read 534.7762), and the portal
+// accepts only -180 to 180, so the longitude is wrapped first; the link
+// carries six decimals and the card label five
+function pinLinkCoords(lngLat) {
+  const lng = normaliseLng(Number(lngLat.lng));
+  const lat = Number(lngLat.lat);
+  return { latFixed: lat.toFixed(6), lngFixed: lng.toFixed(6), latLabel: lat.toFixed(5), lngLabel: lng.toFixed(5) };
 }
 function reviseLinkHtml(name, latFixed, lngFixed, props) {
   const href = portalReviseHref(name, latFixed, lngFixed, props);
@@ -1057,9 +1077,168 @@ function distanceSummary(metres) {
 // right-click (mouse) or press-and-hold (touch) drops a draggable amber
 // pin; while present it replaces the blue dot as the measuring point, so
 // the banner and directions answer "from the pin". the × on the banner
-// or a tap on the pin removes it.
+// removes it, or a tap on the pin opens its card (coordinates, a link to
+// nominate a missing place there, and a remove button).
 let pinMarker = null;
 let pinDragging = false;
+let pinCard = null;
+// the card's content node, kept so a refresh can update it in place
+let pinCardContent = null;
+// the card's offset from the pin for each side maplibre may place it on:
+// above clears the 41 px marker, beside clears its half width
+const PIN_CARD_OFFSETS = {
+  top: [0, 0],
+  "top-left": [0, 0],
+  "top-right": [0, 0],
+  bottom: [0, -42],
+  "bottom-left": [0, -42],
+  "bottom-right": [0, -42],
+  left: [14, -21],
+  right: [-14, -21],
+  center: [0, -21]
+};
+// a finger lifting after a press-and-hold can click the pin that has just
+// appeared under it, which would open the card the drop meant to keep closed.
+// the guard holds from the drop until the finger lifts, however long the
+// hold, and for a short window after the release
+const PIN_HOLD_CLICK_GUARD_MS = 700;
+let pinHoldDown = false;
+let pinHoldReleaseAt = -Infinity;
+
+// the card's content, built from dom nodes and text only. the coordinates
+// are the wrapped five-decimal label; the link appears only where a portal
+// resolves, so at sea the card offers the coordinates and removal alone
+function pinCardElement(lngLat, doc = document) {
+  const { latFixed, lngFixed, latLabel, lngLabel } = pinLinkCoords(lngLat);
+  const card = doc.createElement("div");
+  card.className = "pin-card";
+  const coords = doc.createElement("div");
+  coords.className = "pin-card-coords";
+  coords.textContent = `${latLabel}, ${lngLabel}`;
+  card.append(coords);
+  const actions = doc.createElement("div");
+  actions.className = "popup-actions";
+  const href = portalReviseHref("", latFixed, lngFixed, null, "nominate");
+  if (href) {
+    const link = doc.createElement("a");
+    link.className = "pin-card-link";
+    link.setAttribute("href", href);
+    link.textContent = "Nominate missing PoW here";
+    actions.append(link);
+  }
+  const remove = doc.createElement("button");
+  remove.setAttribute("type", "button");
+  remove.textContent = "Remove pin";
+  // the button and the pin leave together, so focus moves to the map
+  remove.addEventListener("click", () => {
+    clearPin();
+    if (typeof map !== "undefined" && map && map.getCanvas) map.getCanvas().focus();
+  });
+  actions.append(remove);
+  card.append(actions);
+  return card;
+}
+
+// one card at a time, at the pin. opening it closes any place popup, and a
+// place popup opening closes it (trackPlacePopup), so the two never stack
+function openPinCard() {
+  if (!pinMarker) return;
+  closePinCard();
+  if (activePlacePopup) activePlacePopup.remove();
+  // no fixed anchor: maplibre turns the card below or beside the pin when
+  // above it would leave the viewport; the offsets clear the marker's head
+  const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, offset: PIN_CARD_OFFSETS, maxWidth: "280px" })
+    .setLngLat(pinMarker.getLngLat())
+    .setDOMContent((pinCardContent = pinCardElement(pinMarker.getLngLat())))
+    .addTo(map);
+  pinCard = popup;
+  setPinExpanded(true);
+  popup.on("close", () => {
+    if (pinCard === popup) {
+      pinCard = null;
+      setPinExpanded(false);
+    }
+  });
+}
+// the pin button tells assistive technology whether its card is open
+function setPinExpanded(open) {
+  const element = pinMarker && pinMarker.getElement ? pinMarker.getElement() : null;
+  if (element && element.setAttribute) element.setAttribute("aria-expanded", open ? "true" : "false");
+}
+// country outlines that land while the card is open can give it the link it
+// lacked (the global map reads them after load), so the open card is rebuilt
+function refreshPinCard() {
+  if (!pinCard || !pinMarker || !pinCardContent) return;
+  // updated in place: setDOMContent would move focus into the card. a
+  // keyboard user inside the card keeps the control they were on
+  const focused = pinCardContent.contains(document.activeElement) ? document.activeElement.textContent : "";
+  const fresh = pinCardElement(pinMarker.getLngLat());
+  pinCardContent.replaceChildren(...Array.from(fresh.childNodes));
+  if (focused && pinCardContent.querySelectorAll) {
+    const again = Array.from(pinCardContent.querySelectorAll("a, button")).find((node) => node.textContent === focused);
+    if (again) again.focus();
+  }
+}
+function closePinCard() {
+  if (!pinCard) return;
+  const popup = pinCard;
+  pinCard = null;
+  popup.remove();
+  setPinExpanded(false);
+}
+// Escape closes the card; focus inside it returns to the pin, so a keyboard
+// user is not left on a removed element
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !pinCard) return;
+  const cardElement = pinCard.getElement ? pinCard.getElement() : null;
+  const focusInCard = Boolean(cardElement && cardElement.contains(document.activeElement));
+  closePinCard();
+  if (focusInCard && pinMarker) pinMarker.getElement().focus();
+});
+
+// the click on the pin: toggles its card, except while a drag settles or
+// while the press-and-hold that dropped the pin under the finger is still
+// down or has just lifted. the clock is a parameter so a test can inject it
+function onPinClick(event, now = Date.now()) {
+  event.stopPropagation();
+  if (pinDragging) return;
+  if (pinHoldDown || now - pinHoldReleaseAt < PIN_HOLD_CLICK_GUARD_MS) return;
+  if (pinCard) closePinCard();
+  else openPinCard();
+}
+
+// Enter or Space on the focused pin toggles its card, as a click does; a
+// keyboard press has no press-and-hold or drag to guard against
+function onPinKeydown(event) {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.repeat) return;
+  if (pinCard) {
+    closePinCard();
+  } else {
+    // the key that opened the card is still down; until it lifts, its
+    // repeats and its release must not act on the card's first control
+    pinKeyHeld = event.key;
+    openPinCard();
+  }
+}
+let pinKeyHeld = "";
+document.addEventListener("keydown", (event) => {
+  if (pinKeyHeld && event.key === pinKeyHeld) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
+document.addEventListener("keyup", (event) => {
+  if (pinKeyHeld && event.key === pinKeyHeld) {
+    pinKeyHeld = "";
+    event.preventDefault();
+    event.stopPropagation();
+  }
+}, true);
+// a release outside the tab never arrives; leaving the window ends the hold
+window.addEventListener("blur", () => { pinKeyHeld = ""; });
 
 function setPin(lngLat) {
   const coords = [lngLat.lng, lngLat.lat];
@@ -1067,22 +1246,30 @@ function setPin(lngLat) {
     pinMarker = new maplibregl.Marker({ color: "#f59e0b", draggable: true })
       .setLngLat(coords)
       .addTo(map);
-    pinMarker.on("dragstart", () => { pinDragging = true; });
+    pinMarker.on("dragstart", () => {
+      pinDragging = true;
+      closePinCard();
+    });
     pinMarker.on("dragend", () => {
       const moved = pinMarker.getLngLat();
       pinLocation = [moved.lng, moved.lat];
       referenceChanged();
-      // let the post-drag click slip past before re-arming tap-to-remove
+      // let the post-drag click slip past before re-arming tap-for-options
       setTimeout(() => { pinDragging = false; }, 80);
     });
-    // tap the pin itself to remove it: click on, click off
-    pinMarker.getElement().addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (pinDragging) return;
-      clearPin();
-    });
-    showClickHint("Measuring from pin — tap it to remove", { durationMs: 2400 });
+    // tap the pin itself for its card: click on, click off
+    const pinElement = pinMarker.getElement();
+    pinElement.addEventListener("click", (event) => onPinClick(event));
+    // keyboard: the pin is a button, and Enter or Space toggles its card
+    pinElement.setAttribute("tabindex", "0");
+    pinElement.setAttribute("role", "button");
+    pinElement.setAttribute("aria-label", "Planning pin: show options");
+    pinElement.setAttribute("aria-expanded", "false");
+    pinElement.addEventListener("keydown", (event) => onPinKeydown(event));
+    showClickHint("Measuring from pin — tap it for options", { durationMs: 2400 });
   } else {
+    // an open card holds the old point; close it, as a drag does
+    closePinCard();
     pinMarker.setLngLat(coords);
   }
   pinLocation = coords;
@@ -1090,6 +1277,7 @@ function setPin(lngLat) {
 }
 
 function clearPin() {
+  closePinCard();
   if (pinMarker) {
     pinMarker.remove();
     pinMarker = null;
@@ -1111,7 +1299,16 @@ function cancelLongPress() {
   pressTimer = null;
   pressPoint = null;
 }
+// the finger lifting from a completed long-press starts the click guard's
+// window; a touch that dropped nothing starts none
+function releasePinHold() {
+  if (!pinHoldDown) return;
+  pinHoldDown = false;
+  pinHoldReleaseAt = Date.now();
+}
 map.on("touchstart", (e) => {
+  // a hold whose release never arrived does not block later taps
+  pinHoldDown = false;
   if (!e.lngLat || (e.points && e.points.length > 1)) {
     cancelLongPress();
     return;
@@ -1121,6 +1318,7 @@ map.on("touchstart", (e) => {
   if (pressTimer) clearTimeout(pressTimer);
   pressTimer = setTimeout(() => {
     pressTimer = null;
+    pinHoldDown = true;
     setPin(lngLat);
   }, 600);
 });
@@ -1130,8 +1328,14 @@ map.on("touchmove", (e) => {
     cancelLongPress();
   }
 });
-map.on("touchend", cancelLongPress);
-map.on("touchcancel", cancelLongPress);
+map.on("touchend", () => {
+  releasePinHold();
+  cancelLongPress();
+});
+map.on("touchcancel", () => {
+  releasePinHold();
+  cancelLongPress();
+});
 map.on("move", cancelLongPress);
 
 let pinnedLabel = null;
@@ -1269,6 +1473,7 @@ function popupOpenAt(coords) {
 }
 function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   if (activePlacePopup && activePlacePopup !== popup) activePlacePopup.remove();
+  closePinCard();
   activePlacePopup = popup;
   activePlaceReviseArgs = reviseArgs;
   activePossiblePopup = possibleProps ? { popup, props: possibleProps } : null;
@@ -3030,7 +3235,7 @@ async function runSearch() {
       // also replaces the sticky searching message, which setPin alone
       // leaves behind when it merely moves an existing pin.
       setPin({ lng: lon, lat: lat });
-      showClickHint("Measuring pin dropped at the address — tap it to remove", { durationMs: 2600 });
+      showClickHint("Measuring pin dropped at the address — tap it for options", { durationMs: 2600 });
     } else if (!maybeShowPinTip()) {
       scheduleSearchHintClear([lon, lat]);
     }
@@ -6816,13 +7021,17 @@ if (offerGo && !RC.disableBorderHandoff) {
         handoffRegions = doc.regions;
         // a fix that arrived before the manifest is judged now
         judgeFix();
+        refreshPinCard();
         // the global map also learns the countries without a page, for
         // the contribute entry alone; deferred behind the page manifest
         if (!HANDOFF_HOME) {
           fetch(`${SHARED_BASE}data/world-outlines.json`)
             .then((res) => (res.ok ? res.json() : null))
             .then((world) => {
-              if (world && Array.isArray(world.regions)) worldRegions = world.regions;
+              if (world && Array.isArray(world.regions)) {
+                worldRegions = world.regions;
+                refreshPinCard();
+              }
             })
             .catch(() => {});
         }

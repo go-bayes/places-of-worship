@@ -233,6 +233,22 @@ const jwtWithExpIn = (seconds) => {
     client.signOut();
   }
 
+  // calls in flight are counted, overlapping calls and a rejection included
+  {
+    const counted = new Client(config);
+    const pending = [];
+    counted.sendRequest = () => new Promise((resolve, reject) => pending.push({ resolve, reject }));
+    const a = counted.request("query", "x:a");
+    const b = counted.request("query", "x:b");
+    assert.equal(counted.requestsInFlight, 2, "two calls in flight");
+    pending[0].reject(new Error("refused"));
+    await a.catch(() => {});
+    assert.equal(counted.requestsInFlight, 1, "one call left after a rejection");
+    pending[1].resolve(1);
+    await b;
+    assert.equal(counted.requestsInFlight, 0, "none left");
+  }
+
   console.log("convex-task-client: session kept on the device ok");
 })().catch((error) => {
   console.error(error);
