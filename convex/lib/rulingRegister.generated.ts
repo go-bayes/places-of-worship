@@ -16,7 +16,7 @@ export type RulingEntry = {
   readonly first_words: string;
 };
 
-export const DEFINITION_STAMP: DefinitionStamp = Object.freeze({"definition_version":"0.1.7","definition_revision":"2026-12-02","definition_sha256":"c896b75d994be75392287b6af6339ea82579c1f6af8bd3bad3cee271ca4ed140"});
+export const DEFINITION_STAMP: DefinitionStamp = Object.freeze({"definition_version":"0.1.7","definition_revision":"2026-12-02","definition_sha256":"4551fdf4a40676b6177b5f9ffa55a7f8a7462d83f93b5149f2bc374ccd7f5d8f"});
 
 export const RULINGS: readonly RulingEntry[] = Object.freeze([
   {"ruling_id":"R-2026-12-02-01","date":"2026-12-02","status":"ruled","section":"Purpose and entity","first_words":"A cathedral's side chapels are part of the"},
