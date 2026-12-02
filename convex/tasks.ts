@@ -661,7 +661,6 @@ async function upsertTaskBatch(
       } else {
         await ctx.db.patch(existing._id, {
           ...taskRecord,
-          country_code: existing.country_code,
           status: existing.status,
           assigned_to: existing.assigned_to,
           claimed_by: existing.claimed_by,

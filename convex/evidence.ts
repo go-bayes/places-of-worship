@@ -512,7 +512,6 @@ async function upsertSpreadsheetTask(ctx: any, taskRecord: any, user: Doc<"users
     : taskRecord.status ?? "needs_review";
   await ctx.db.patch(existing._id, {
     ...taskRecord,
-    country_code: existing.country_code,
     status,
     assigned_to: existing.assigned_to,
     claimed_by: existing.claimed_by,

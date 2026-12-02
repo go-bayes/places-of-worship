@@ -287,8 +287,9 @@ test("a static-map task upsert cannot move an existing task to another country",
     tasks,
   });
   await assert.rejects(upsert([vuTask("task-vu-1", "CZ")]), /belongs to VU; an import cannot move it to CZ/);
-  // the same country in another letter case is the same country, and the stored code stays
-  assert.equal((await upsert([vuTask("task-vu-1", "vu")])).updated, 1);
+  // the same country in another letter case is the same country, stored as the import writes it
+  w.row("tasks", "task_id", "task-vu-1").country_code = "vu";
+  assert.equal((await upsert([vuTask("task-vu-1", "VU")])).updated, 1);
   assert.equal(w.row("tasks", "task_id", "task-vu-1").country_code, "VU");
   assert.equal(w.row("tasks", "task_id", "task-vu-1").country_code, "VU");
   assert.equal((await upsert([vuTask("task-vu-1")])).updated, 1);
@@ -434,4 +435,10 @@ test("a save naming another contributor's record is refused for ownership before
   for (const draft of [guided({ lifecycle_date: "0000" }), guided()]) {
     await assert.rejects(save(w, other, "d1", draft, "task-open-2"), /belongs to another user/);
   }
+});
+
+test("a capture source type stored with spaces keeps its date an observation date", async () => {
+  const { w, ra } = await setup();
+  await save(w, ra, "d1", guided({ source_type: "street_imagery ", source_date_or_capture_date: "0920", confirmed_dates: [{ date: "0920", confirmed_by: "contributor" }] }));
+  await assert.rejects(submit(w, ra, "d1"), /from 1000 to 2100 for an observation or capture date/);
 });

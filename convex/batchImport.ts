@@ -319,6 +319,13 @@ export const adminImportOccupancyBatch = internalMutation({
       );
     }
     assertImportSourceLimits(args.source, args.batchId);
+    // deep-time stage 1: the file's consulted date becomes each record's
+    // evidence date, so it is an observation date (1000 to 2100), checked
+    // once for the whole file before anything is written
+    const consulted = args.source.consulted_date?.trim() ?? "";
+    if (consulted && !isValidObservationDate(consulted)) {
+      throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
+    }
     const places = groupImportRows(args.rows);
     if (places.size > OCCUPANCY_IMPORT_MAX_PLACES) {
       throw new Error(
@@ -492,14 +499,10 @@ export const adminImportOccupancyBatch = internalMutation({
         claim_hash: base.claim_hash,
         import_batch_id: args.batchId,
       };
-      // the submission contract from before stage 1, the file's consulted
-      // date and the event text fail the batch, as they did, on any problem
-      // they find; the date checks stage 1 adds, the curator's confirmations
-      // among them, then reject the place alone, as a rejected row
-      const consulted = args.source.consulted_date?.trim() ?? "";
-      if (consulted && !isValidObservationDate(consulted)) {
-        throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
-      }
+      // the submission contract from before stage 1 and the event text fail
+      // the batch, as they did, on any problem they find; the date checks
+      // stage 1 adds, the curator's confirmations among them, then reject the
+      // place alone, as a rejected row
       const importedReason = `Bulk occupancy import, batch ${args.batchId}, entry ${locator}.`;
       assertTaskReasonLimit("task event reason", importedReason);
       const confirmationProblems: string[] = [];
