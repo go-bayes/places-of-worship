@@ -1331,9 +1331,24 @@ fn case_fold(text: &str) -> String {
     out
 }
 
-fn recurrence_form(text: &str) -> String {
-    let normalised = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc().normalize(text);
-    rule_normal_form(&case_fold(&normalised))
+/// The ASCII letters of the text after NFKD and case folding, everything else dropped, so hyphen,
+/// apostrophe, space, width and diacritic variants of an admitted name still recur (lib.py
+/// `recurrence_skeleton`).
+fn recurrence_skeleton(text: &str) -> String {
+    let decomposed = icu_normalizer::DecomposingNormalizerBorrowed::new_nfkd().normalize(text);
+    case_fold(&decomposed)
+        .chars()
+        .filter(char::is_ascii_lowercase)
+        .collect()
+}
+
+/// Whether an admitted name, or its form without the title, recurs anywhere in the text.
+fn recurs(text: &str, keys: &BTreeSet<String>) -> bool {
+    let skeleton = recurrence_skeleton(text);
+    admitted_known_keys(keys).iter().any(|key| {
+        let form = recurrence_skeleton(key);
+        !form.is_empty() && skeleton.contains(&form)
+    })
 }
 
 fn rule_whitespace(character: char) -> bool {
@@ -1358,22 +1373,22 @@ fn name_key(text: &str) -> String {
         .collect()
 }
 
+/// The cited-name rule of the screen policy, parsed once.
+fn cited_name_rule() -> &'static Value {
+    static RULE: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    RULE.get_or_init(|| {
+        let policy: Value =
+            serde_json::from_str(SCREEN_POLICY).expect("screen policy is valid JSON");
+        policy["cited_name_rules"]["public_source_cited.v1"].clone()
+    })
+}
+
+/// The quotation carries the same whole name: a complete parsed occurrence with an equal key
+/// (lib.py `quote_contains_name`).
 fn quote_contains_name(quote: &str, key: &str) -> bool {
-    let form: Vec<char> = rule_normal_form(quote).chars().collect();
-    let needle: Vec<char> = key.chars().collect();
-    if needle.is_empty() || needle.len() > form.len() {
-        return false;
-    }
-    for at in 0..=form.len() - needle.len() {
-        let end = at + needle.len();
-        if form[at..end] == needle
-            && (at == 0 || " .,;:!?()[]\"'".contains(form[at - 1]))
-            && (end == form.len() || " .,;:!?()[]\"'".contains(form[end]))
-        {
-            return true;
-        }
-    }
-    false
+    parsed_names(quote, cited_name_rule())
+        .iter()
+        .any(|name| name.key == key)
 }
 
 fn detector_whitespace(character: char) -> bool {
@@ -1500,7 +1515,7 @@ fn parse_name_at(chars: &[char], start: usize, rule: &Value) -> Option<ParsedNam
     {
         return None;
     }
-    if !name_ends_at(chars, pos, rule) {
+    if !name_ends_at(chars, pos) {
         return None;
     }
     let value: String = chars[start..pos].iter().collect();
@@ -1515,41 +1530,17 @@ fn parse_name_at(chars: &[char], start: usize, rule: &Value) -> Option<ParsedNam
     })
 }
 
-/// An admissible name ends at the end of the text, at one of `. , ; : ! ? ) "` not followed
-/// directly by an ASCII letter, or at one ASCII space followed by the end of the text or by a
-/// character that is neither whitespace nor an ASCII capital, unless a title starts there. A tab,
-/// a line break, a repeated space or a following capital makes the whole name inadmissible
-/// (lib.py `_name_ends_at`).
-fn name_ends_at(chars: &[char], pos: usize, rule: &Value) -> bool {
-    let Some(&character) = chars.get(pos) else {
-        return true;
-    };
-    if ".,;:!?)\"".contains(character) {
-        return !chars.get(pos + 1).is_some_and(char::is_ascii_alphabetic);
-    }
-    if character != ' ' {
-        return false;
-    }
-    let after = pos + 1;
-    let Some(&next) = chars.get(after) else {
-        return true;
-    };
-    if detector_whitespace(next) {
-        return false;
-    }
-    if next.is_ascii_uppercase() {
-        let mut end = after;
-        while chars.get(end).is_some_and(|c| name_char(*c)) {
-            end += 1;
+/// An admissible name ends at the end of the text, or at a run of `. , ; : ! ? ) "` followed by the
+/// end of the text or by whitespace; anything else after it makes the whole name inadmissible, so
+/// no prefix of a longer name is admitted (lib.py `_name_ends_at`).
+fn name_ends_at(chars: &[char], mut pos: usize) -> bool {
+    while chars.get(pos).is_some_and(|c| ".,;:!?)\"".contains(*c)) {
+        pos += 1;
+        if chars.get(pos).is_none_or(|c| detector_whitespace(*c)) {
+            return true;
         }
-        let token: String = chars[after..end].iter().collect();
-        return rule["stop_titles"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|title| title.as_str() == Some(token.as_str()));
     }
-    true
+    pos >= chars.len()
 }
 
 fn parsed_names(text: &str, rule: &Value) -> Vec<ParsedName> {
@@ -1776,9 +1767,7 @@ fn contains_unadmitted_detail(
     contains_personal_details(&checked)
         || (!admission.keys.is_empty()
             && (!explicit_title_hits(&checked, rule).is_empty()
-                || admitted_known_keys(&admission.keys)
-                    .iter()
-                    .any(|key| recurrence_form(&checked).contains(key))))
+                || recurs(&checked, &admission.keys)))
 }
 
 /// Email addresses, with the pattern lib.py `_EMAIL` and agentIntake.ts use, so a trailing
@@ -5693,9 +5682,19 @@ mod tests {
     fn cited_name_case_fold_and_whole_name_boundary() {
         let policy: Value = serde_json::from_str(SCREEN_POLICY).unwrap();
         let rule = &policy["cited_name_rules"]["public_source_cited.v1"];
-        assert_eq!(recurrence_form("PASTOR GRO\u{1e9e}"), "pastor gross");
-        assert_eq!(recurrence_form("Gro\u{df}"), "gross");
-        assert_eq!(recurrence_form("AL\u{130}"), "ali\u{307}");
+        assert_eq!(recurrence_skeleton("PASTOR GRO\u{1e9e}"), "pastorgross");
+        assert_eq!(recurrence_skeleton("Gro\u{df}"), "gross");
+        assert_eq!(recurrence_skeleton("AL\u{130}"), "ali");
+        assert_eq!(
+            recurrence_skeleton("Pat Smith\u{2011}Jones"),
+            "patsmithjones"
+        );
+        assert_eq!(recurrence_skeleton("P\u{e1}t \u{c9}xample"), "patexample");
+        assert!(!quote_contains_name("Pastor Pat Example", "pastor pat"));
+        assert!(!quote_contains_name(
+            "REV'D PAT EXAMPLE",
+            "rev'd pat example"
+        ));
         for text in [
             "Pastor Pat Example\tSmith",
             "Pastor Pat Example\nSmith",
@@ -5704,16 +5703,25 @@ mod tests {
             "Pastor Pat Example.Smith",
             "Pastor Pat Example\u{85}Smith",
             "Pastor Pat Example\t",
+            "Pastor Pat Example is here",
+            "Pastor Pat Example Dr Jo",
+            "Pastor Pat Example ",
+            "Pastor Pat Bishop",
+            "Pastor Pat de Silva",
+            "Pastor Pat van Dijk",
+            "Pastor Pat \u{c9}vrard",
+            "Pastor Pat \u{100}poro",
+            "Pastor Pat Smith\u{2011}Jones",
+            "Pastor Pat Example,Smith",
         ] {
             assert!(parse_name(text, 0, rule).is_none(), "{text:?}");
         }
         for text in [
             "Pastor Pat Example",
             "Pastor Pat Example. Then",
-            "Pastor Pat Example is here",
-            "Pastor Pat Example Dr Jo",
             "Pastor Pat Example, 1891",
-            "Pastor Pat Example ",
+            "Pastor Pat Example).",
+            "Pastor Pat Example;\nnext",
         ] {
             assert_eq!(
                 parse_name(text, 0, rule).map(|n| n.end),
@@ -5732,24 +5740,31 @@ mod tests {
                 .iter()
                 .map(|n| (n.start, n.end))
                 .collect::<Vec<_>>(),
-            vec![(0, 17)]
+            Vec::<(usize, usize)>::new()
         );
         assert_eq!(
             parsed_names("Rev'd Pat Example Bishop Jo Sample", rule)
                 .iter()
                 .map(|n| (n.start, n.end))
                 .collect::<Vec<_>>(),
-            vec![(0, 17), (18, 34)]
+            vec![(18, 34)]
+        );
+        assert_eq!(
+            parsed_names("Rev'd Pat Example, Bishop Jo Sample", rule)
+                .iter()
+                .map(|n| (n.start, n.end))
+                .collect::<Vec<_>>(),
+            vec![(0, 17), (19, 35)]
         );
         assert!(parsed_names("éRev'd Pat Example", rule).is_empty());
         assert!(parsed_names("Rev'd\u{85}Pat Example", rule).is_empty());
         assert!(parsed_names("Rev'd Pat Jo Lee Example", rule).is_empty());
         assert!(parsed_names("Rev'd Jo", rule).is_empty());
         assert_eq!(
-            recurrence_form("Ｐａｔ\u{3000}Ｅｘａｍｐｌｅ"),
-            "pat example"
+            recurrence_skeleton("Ｐａｔ\u{3000}Ｅｘａｍｐｌｅ"),
+            "patexample"
         );
-        assert_eq!(recurrence_form("ＲＥＶ’Ｄ\tＰＡＴ"), "rev'd pat");
+        assert_eq!(recurrence_skeleton("ＲＥＶ’Ｄ\tＰＡＴ"), "revdpat");
         let admission = NameAdmission {
             keys: BTreeSet::from(["rev'd pat example".to_owned()]),
             spans: BTreeMap::from([("claims[0].value".to_owned(), vec![(0, 17)])]),

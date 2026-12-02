@@ -144,8 +144,6 @@ const NAME_CHAR = (char: string | undefined): boolean => char !== undefined && /
 const ASCII_WORD = (char: string): boolean => /^[A-Za-z0-9_]$/.test(char);
 const LEFT_BOUNDARY = new Set([" ", "\t", "\n", "\r", "(", '"']);
 const RIGHT_PUNCTUATION = new Set([".", ",", ";", ":", "!", "?", ")", '"']);
-const ASCII_LETTER = (char: string | undefined): boolean => char !== undefined && /^[A-Za-z]$/.test(char);
-const QUOTE_BOUNDARY = new Set([" ", ".", ",", ";", ":", "!", "?", "(", ")", "[", "]", '"', "'"]);
 const nameKey = (text: string): string => text.replace(/[A-Z]/g, char => String.fromCharCode(char.charCodeAt(0) + 32));
 type ParsedName = { start: number; end: number; text: string; key: string; bare: string; bareKey: string };
 
@@ -173,23 +171,15 @@ export function explicitTitleHits(text: string): Array<{ start: number; end: num
   return hits;
 }
 
-// an admissible name ends at the end of the text, at one of . , ; : ! ? ) " not followed directly
-// by an ascii letter, or at one ascii space followed by the end of the text or by a character that
-// is neither whitespace nor an ascii capital, unless a title starts there. a tab, a line break, a
-// repeated space or a following capital makes the whole name inadmissible (lib.py _name_ends_at)
+// an admissible name ends at the end of the text, or at a run of . , ; : ! ? ) " followed by the
+// end of the text or by whitespace; anything else after it makes the whole name inadmissible, so
+// no prefix of a longer name is admitted (lib.py _name_ends_at)
 function nameEndsAt(chars: string[], pos: number): boolean {
-  if (pos >= chars.length) return true;
-  if (RIGHT_PUNCTUATION.has(chars[pos])) return !ASCII_LETTER(chars[pos + 1]);
-  if (chars[pos] !== " ") return false;
-  const after = pos + 1;
-  if (after >= chars.length) return true;
-  if (DETECTOR_WHITESPACE(chars[after])) return false;
-  if (/^[A-Z]$/.test(chars[after])) {
-    let end = after;
-    while (NAME_CHAR(chars[end])) end++;
-    return citedNameRule.stop_titles.includes(chars.slice(after, end).join(""));
+  while (pos < chars.length && RIGHT_PUNCTUATION.has(chars[pos])) {
+    pos++;
+    if (pos >= chars.length || DETECTOR_WHITESPACE(chars[pos])) return true;
   }
-  return true;
+  return pos >= chars.length;
 }
 
 // the admissible-name parser over a code-point array, so a scan of every position stays linear in practice
@@ -253,8 +243,15 @@ export function caseFold(text: string): string {
   return out;
 }
 
-export function recurrenceForm(text: string): string {
-  return ruleNormalForm(caseFold(text.normalize("NFKC")));
+// the ascii letters of the text after NFKD and case folding, everything else dropped, so hyphen,
+// apostrophe, space, width and diacritic variants of an admitted name still recur (lib.py)
+export function recurrenceSkeleton(text: string): string {
+  return caseFold(text.normalize("NFKD")).replace(/[^a-z]/g, "");
+}
+
+export function recurs(text: string, keys: ReadonlySet<string>): boolean {
+  const skeleton = recurrenceSkeleton(text);
+  return [...admittedKnownKeys(keys)].map(recurrenceSkeleton).some(form => form.length > 0 && skeleton.includes(form));
 }
 
 export type NameAdmission = { admitted: Set<string>; spans: Map<string, Array<[number, number]>> };
@@ -265,13 +262,9 @@ export function maskDeclaredSpans(text: string, path: string, admission: NameAdm
   for (const [start, end] of spans) chars.fill(" ", start, end);
   return chars.join("");
 }
+// the quotation carries the same whole name: a complete parsed occurrence with an equal key
 export function quoteContainsName(quote: string, key: string): boolean {
-  const form = ruleNormalForm(quote);
-  for (let at = form.indexOf(key); at >= 0; at = form.indexOf(key, at + 1)) {
-    const end = at + key.length;
-    if ((at === 0 || QUOTE_BOUNDARY.has(form[at - 1])) && (end === form.length || QUOTE_BOUNDARY.has(form[end]))) return true;
-  }
-  return false;
+  return parsedNames(quote).some(name => name.key === key);
 }
 
 export function honorificNameMatches(text: string): Array<{ start: number; end: number; text: string; clergy: boolean }> {
@@ -351,7 +344,7 @@ function hasUnadmittedDetail(text: string, admission: NameAdmission, path: strin
   // rule items also gets the explicit title search and the refusal of admitted-name recurrences
   return hasPersonalDetails(checked)
     || (admission.admitted.size > 0 && (explicitTitleHits(checked).length > 0
-      || [...admittedKnownKeys(admission.admitted)].some(key => recurrenceForm(checked).includes(key))));
+      || recurs(checked, admission.admitted)));
 }
 
 const DIGEST = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;

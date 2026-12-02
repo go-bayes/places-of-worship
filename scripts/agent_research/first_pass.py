@@ -222,6 +222,11 @@ def submission_errors(record):
                                                    {'dossier': (BUNDLE_SCHEMA['$defs']['dossier'], BUNDLE_SCHEMA)}))
     dossier = record['dossier']
     if dossier is not None:
+        # the cited-name rule is for the internal runner's bundles only; a first-pass record never
+        # carries a rule item, whatever the deployment flag says
+        items = (dossier.get('personal_details_quarantine') or {}).get('items') or []
+        if any(isinstance(item, dict) and 'admitted_by_rule' in item for item in items):
+            errors.append('a first-pass record cannot carry cited-name rule items')
         manifest = dossier['run_manifest']
         attribution = record['attribution']
         if attribution['agent_run_id'] == manifest['run_id'] and (

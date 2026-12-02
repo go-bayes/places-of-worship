@@ -1,7 +1,7 @@
 import firstPassSchema from "../../scripts/agent_research/schemas/agent-first-pass.v1.json" with { type: "json" };
 import bundleSchema from "../../scripts/agent_research/schemas/agent-review-bundle.v1.json" with { type: "json" };
 import { canonicalWireJson } from "./wireJson.ts";
-import { assertNoDuplicateJsonKeys, assertScreened, dateBounds, guard, publicUrl, schemaCheck, SCREEN_HASH_FIELDS, screenedStrings, validateStandaloneDossier } from "./agentIntake.ts";
+import { assertNoDuplicateJsonKeys, assertScreened, dateBounds, guard, hasRuleItems, publicUrl, schemaCheck, SCREEN_HASH_FIELDS, screenedStrings, validateStandaloneDossier } from "./agentIntake.ts";
 import { verifyObjectBytes } from "./objectReceipts.ts";
 
 // server-side validation of an agent-first-pass.v1 record, mirroring
@@ -115,6 +115,8 @@ export function validateFirstPassRecord(recordJson: string, recordHash: string):
   }
   let claimIds = new Set<string>();
   if (record.dossier !== null) {
+    // the cited-name rule is for the internal runner's bundles only (first_pass.py submission_errors)
+    if (hasRuleItems(record.dossier)) throw new Error("a first-pass record cannot carry cited-name rule items");
     claimIds = new Set(validateStandaloneDossier(record.dossier, floats).keys());
     if (record.dossier.place.place_ref !== record.place_ref) throw new Error("dossier belongs to another place");
     // an attribution naming the dossier's own run describes that one run, so

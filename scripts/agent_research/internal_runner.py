@@ -944,7 +944,7 @@ def run(seed: dict, backend: str, review_backend: str, out: Path, timeout_s: int
         "notes": "internal bounded runner",
     }, research_manifest["started_at"], research_manifest["ended_at"], research_manifest["duration_seconds"],
                                f"internal-{research_manifest['started_at'].replace(':', '').replace('-', '')}",
-                               allowlist_version)
+                               allowlist_version, admit_cited_names=True)
     # quarantined values become hashes in the private dossier copy; the reviewer and the bundle
     # see only the kind of each withheld detail and its claim, never a value or a hash.
     # values the quarantine caught; nothing transported may contain one of them or its hash.

@@ -39,6 +39,29 @@ test("cited clergy rule never admits a first-pass record with either deployment 
   } finally { delete process.env.POW_CITED_NAME_RULE_ENABLED; }
 });
 
+test("a first-pass record with rule items the legacy screen misses is refused explicitly", async () => {
+  // "Pastor." with a full stop escapes the legacy honorific expression
+  const name = "Pastor. Pat Example";
+  const record = researched();
+  const claim = record.dossier.claims[0];
+  claim.value += ` under ${name}`;
+  claim.quoted_support += ` under ${name}`;
+  record.dossier.personal_details_quarantine.items = ["value", "quoted_support"].map((field) => {
+    const start = Array.from(claim[field]).join("").indexOf(name);
+    return { kind: "person_name", context_claim_id: claim.claim_id, admitted_by_rule: "public_source_cited.v1", field, start, end: start + name.length };
+  });
+  record.dossier.personal_details_quarantine.item_count = 2;
+  const { recordJson, recordHash } = args(record);
+  process.env.POW_INTERNAL_AGENT_INGEST_ENABLED = "true";
+  try {
+    process.env.POW_CITED_NAME_RULE_ENABLED = "1";
+    assert.throws(() => validateFirstPassRecord(recordJson, recordHash), /cannot carry cited-name rule items/);
+    const ctx = context();
+    await assert.rejects(ingestFirstPass._handler(ctx, { recordJson, recordHash }), /cannot carry cited-name rule items/);
+    assert.equal(ctx.rows.agent_first_pass_receipts.length, 0);
+  } finally { delete process.env.POW_CITED_NAME_RULE_ENABLED; }
+});
+
 test("a receipted rule item cannot retry with the cited-name flag disabled", async () => {
   const record = partial();
   record.dossier = { personal_details_quarantine: { items: [{ admitted_by_rule: "public_source_cited.v1" }] } };

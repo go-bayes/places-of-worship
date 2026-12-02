@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { assertNoDuplicateJsonKeys, hasPersonalDetails, hostAllowed, ruleNormalForm, recurrenceForm, honorificNameMatches, explicitTitleHits, parsedNames, maskDeclaredSpans, quoteContainsName, validateAgentReviewBundle } from "./agentIntake.ts";
+import { assertNoDuplicateJsonKeys, hasPersonalDetails, hostAllowed, ruleNormalForm, recurrenceSkeleton, honorificNameMatches, explicitTitleHits, parsedNames, maskDeclaredSpans, quoteContainsName, validateAgentReviewBundle } from "./agentIntake.ts";
 import { sha256 } from "./sha256.ts";
 const fixturePath = new URL("../../scripts/agent_research/fixtures/internal-review-bundle.json", import.meta.url);
 const fixture = JSON.parse(fs.readFileSync(fixturePath, "utf8"));
@@ -20,8 +20,9 @@ test("cited-name normal form and clergy honorific", () => {
 });
 
 test("explicit cited-name parser, detector, mask and quote", () => {
-  assert.deepEqual(parsedNames("Rev'd Pat Example Dr Jo Sample").map(n => [n.start, n.end]), [[0, 17]]);
-  assert.deepEqual(parsedNames("Rev'd Pat Example Bishop Jo Sample").map(n => [n.start, n.end]), [[0, 17], [18, 34]]);
+  assert.deepEqual(parsedNames("Rev'd Pat Example Dr Jo Sample").map(n => [n.start, n.end]), []);
+  assert.deepEqual(parsedNames("Rev'd Pat Example Bishop Jo Sample").map(n => [n.start, n.end]), [[18, 34]]);
+  assert.deepEqual(parsedNames("Rev'd Pat Example, Bishop Jo Sample").map(n => [n.start, n.end]), [[0, 17], [19, 35]]);
   assert.deepEqual(parsedNames("éRev'd Pat Example"), []);
   assert.deepEqual(parsedNames("Rev'd\u0085Pat Example"), []);
   assert.deepEqual(parsedNames("Rev'd Pat Jo Lee Example"), []);
@@ -32,19 +33,24 @@ test("explicit cited-name parser, detector, mask and quote", () => {
   assert.equal(maskDeclaredSpans("Rev'd Pat Example Dr Jo Sample", "dossier.claims[0].value", admission), " ".repeat(17) + " Dr Jo Sample");
   assert.equal(maskDeclaredSpans("Rev'd Pat Example", "dossier.claims[1].value", admission), "Rev'd Pat Example");
   assert.deepEqual(parsedNames("Rev'd Jo"), []);
-  assert.equal(recurrenceForm("Ｐａｔ\u3000Ｅｘａｍｐｌｅ"), "pat example");
-  assert.equal(recurrenceForm("ＲＥＶ’Ｄ\tＰＡＴ"), "rev'd pat");
+  assert.equal(recurrenceSkeleton("Ｐａｔ\u3000Ｅｘａｍｐｌｅ"), "patexample");
+  assert.equal(recurrenceSkeleton("ＲＥＶ’Ｄ\tＰＡＴ"), "revdpat");
+  assert.equal(recurrenceSkeleton("Pat Smith" + String.fromCodePoint(0x2011) + "Jones"), "patsmithjones");
+  assert.equal(recurrenceSkeleton("P" + String.fromCodePoint(0xe1) + "t " + String.fromCodePoint(0xc9) + "xample"), "patexample");
   // unicode case folding to ascii from the policy table, as lib.py case_fold
-  assert.equal(recurrenceForm("PASTOR GRO" + String.fromCodePoint(0x1e9e)), "pastor gross");
-  assert.equal(recurrenceForm("Gro" + String.fromCodePoint(0xdf)), "gross");
-  assert.equal(recurrenceForm("AL" + String.fromCodePoint(0x130)), "ali" + String.fromCodePoint(0x307));
+  assert.equal(recurrenceSkeleton("PASTOR GRO" + String.fromCodePoint(0x1e9e)), "pastorgross");
+  assert.equal(recurrenceSkeleton("Gro" + String.fromCodePoint(0xdf)), "gross");
+  assert.equal(recurrenceSkeleton("AL" + String.fromCodePoint(0x130)), "ali");
   // a whole name or nothing: no prefix before a tab, line break, repeated space, initial or joined word
-  for (const text of ["Pastor Pat Example\tSmith", "Pastor Pat Example\nSmith", "Pastor Pat Example  Smith", "Pastor Pat Example J. Smith", "Pastor Pat Example.Smith", "Pastor Pat Example" + String.fromCodePoint(0x85) + "Smith", "Pastor Pat Example\t"]) {
+  const cp = (code) => String.fromCodePoint(code);
+  for (const text of ["Pastor Pat Example\tSmith", "Pastor Pat Example\nSmith", "Pastor Pat Example  Smith", "Pastor Pat Example J. Smith", "Pastor Pat Example.Smith", "Pastor Pat Example" + cp(0x85) + "Smith", "Pastor Pat Example\t", "Pastor Pat Example is here", "Pastor Pat Example Dr Jo", "Pastor Pat Example ", "Pastor Pat Bishop", "Pastor Pat de Silva", "Pastor Pat van Dijk", "Pastor Pat " + cp(0xc9) + "vrard", "Pastor Pat " + cp(0x100) + "poro", "Pastor Pat Smith" + cp(0x2011) + "Jones", "Pastor Pat Example,Smith"]) {
     assert.deepEqual(parsedNames(text).filter(n => n.start === 0), [], JSON.stringify(text));
   }
-  for (const text of ["Pastor Pat Example", "Pastor Pat Example. Then", "Pastor Pat Example is here", "Pastor Pat Example Dr Jo", "Pastor Pat Example, 1891", "Pastor Pat Example "]) {
+  for (const text of ["Pastor Pat Example", "Pastor Pat Example. Then", "Pastor Pat Example, 1891", "Pastor Pat Example).", "Pastor Pat Example;\nnext"]) {
     assert.equal(parsedNames(text)[0]?.end, 18, JSON.stringify(text));
   }
+  assert.equal(quoteContainsName("Pastor Pat Example", "pastor pat"), false);
+  assert.equal(quoteContainsName("REV'D PAT EXAMPLE", "rev'd pat example"), false);
   assert.equal(maskDeclaredSpans("Rev'd Pat Example Rev'd Pat Example", "dossier.claims[0].value", admission), " ".repeat(17) + " Rev'd Pat Example");
   assert.equal(maskDeclaredSpans("Rev'd Pat Example", "dossier.claims[0].quoted_support", admission), "Rev'd Pat Example");
   assert.equal(quoteContainsName("(Rev'd Pat Example)", "rev'd pat example"), true);

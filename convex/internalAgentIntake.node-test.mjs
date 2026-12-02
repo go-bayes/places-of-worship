@@ -115,7 +115,7 @@ test("an admitted cited name is not readable by a contributor", async () => {
   ctx.rows.users.push({ _id: "users_ra", auth_subject: "human", status: "active", roles: ["ra"] });
   const carriesName = (result) => JSON.stringify(result ?? null).includes("Pat Example");
   assert.equal(carriesName(await listTaskEvidence._handler(ctx, { taskId: receipt.task_id })), false);
-  assert.equal(carriesName((await getTask._handler(ctx, { taskId: receipt.task_id })).latestDraft), false);
+  assert.equal(carriesName(await getTask._handler(ctx, { taskId: receipt.task_id })), false);
   assert.equal(carriesName(await listEvidenceVersions._handler(ctx, { evidenceDraftId: receipt.evidence_draft_id })), false);
   await assert.rejects(getEvidenceDraft._handler(ctx, { evidenceDraftId: receipt.evidence_draft_id }), /another user/);
   await assert.rejects(getReceipt._handler(ctx, { receiptId: receipt.receipt_id }), /role/);

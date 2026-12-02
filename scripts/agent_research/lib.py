@@ -323,13 +323,16 @@ def case_fold(text: str) -> str:
     return ''.join(fold.get(char) or char.lower() for char in text)
 
 
-def recurrence_form(text: str) -> str:
-    return rule_normal_form(case_fold(unicodedata.normalize('NFKC', text)))
+def recurrence_skeleton(text: str) -> str:
+    """the ascii letters of the text after compatibility decomposition (NFKD) and case folding,
+    with everything else dropped: spaces, hyphen and apostrophe variants, punctuation, digits and
+    diacritics. an admitted name recurs when its skeleton occurs in a string's skeleton, so
+    Pat Smith‑Jones (non-breaking hyphen), PAT GROẞ and Pát Éxample all count."""
+    return ''.join(char for char in case_fold(unicodedata.normalize('NFKD', text)) if 'a' <= char <= 'z')
 
 
 _LEFT_BOUNDARY = frozenset(' \t\n\r("')
 _RIGHT_PUNCTUATION = frozenset('.,;:!?)"')
-_QUOTE_BOUNDARY = frozenset(' .,;:!?()[]"\'')
 def parse_name(text: str, start: int) -> dict | None:
     if start < 0 or start >= len(text) or (start and text[start - 1] not in _LEFT_BOUNDARY):
         return None
@@ -364,40 +367,24 @@ def parse_name(text: str, start: int) -> dict | None:
         pos += 1
     if not tokens or len(' '.join(tokens)) < 3 or (len(tokens) == 3 and pos < len(text) and text[pos] == ' ' and token_at(pos + 1) is not None):
         return None
-    if not _name_ends_at(text, pos, stops):
+    if not _name_ends_at(text, pos):
         return None
     value = text[start:pos]
     bare = ' '.join(tokens)
     return {'start': start, 'end': pos, 'text': value, 'key': name_key(value), 'bare': bare, 'bare_key': name_key(bare)}
 
 
-def _name_ends_at(text: str, pos: int, stops) -> bool:
-    """an admissible name ends at the end of the text, at one of . , ; : ! ? ) " not followed
-    directly by an ascii letter, or at one ascii space followed by the end of the text or by a
-    character that is neither whitespace nor an ascii capital, unless a title starts there. so a
-    tab, a line break, a repeated space or a following capital (an initial, a fourth name) makes
-    the whole name inadmissible instead of admitting its prefix."""
-    if pos >= len(text):
-        return True
-    if text[pos] in _RIGHT_PUNCTUATION:
-        return pos + 1 >= len(text) or not _ascii_letter(text[pos + 1])
-    if text[pos] != ' ':
-        return False
-    after = pos + 1
-    if after >= len(text):
-        return True
-    if text[after] in _DETECTOR_WHITESPACE:
-        return False
-    if 'A' <= text[after] <= 'Z':
-        end = after
-        while end < len(text) and text[end] in _NAME_CHARS:
-            end += 1
-        return text[after:end] in stops
-    return True
-
-
-def _ascii_letter(char: str) -> bool:
-    return 'A' <= char <= 'Z' or 'a' <= char <= 'z'
+def _name_ends_at(text: str, pos: int) -> bool:
+    """an admissible name ends at the end of the text, or at a run of . , ; : ! ? ) " that is
+    followed by the end of the text or by whitespace. anything else after the name (a space and a
+    further word, a tab, a line break, a hyphen variant or a letter) makes the whole name
+    inadmissible, so a prefix of a longer name (Pastor Pat before Bishop, de Silva or Évrard) is
+    never admitted while the rest of the name goes unquoted and unscreened."""
+    while pos < len(text) and text[pos] in _RIGHT_PUNCTUATION:
+        pos += 1
+        if pos >= len(text) or text[pos] in _DETECTOR_WHITESPACE:
+            return True
+    return pos >= len(text)
 
 
 def parsed_names(text: str) -> list[dict]:
@@ -433,14 +420,9 @@ def name_key(text: str) -> str:
 
 
 def quote_contains_name(quote: str, key: str) -> bool:
-    form = rule_normal_form(quote)
-    at = form.find(key)
-    while at >= 0:
-        end = at + len(key)
-        if (at == 0 or form[at - 1] in _QUOTE_BOUNDARY) and (end == len(form) or form[end] in _QUOTE_BOUNDARY):
-            return True
-        at = form.find(key, at + 1)
-    return False
+    """the quotation carries the same whole name: a complete parsed occurrence with an equal key,
+    so a quotation of Pastor Pat Example does not cover Pastor Pat."""
+    return any(name['key'] == key for name in parsed_names(quote))
 
 
 def honorific_name_matches(text: str) -> list[tuple[int, int, str, bool]]:
@@ -529,8 +511,13 @@ def has_unadmitted_detail(text: str, admitted=Admission(), path: str = '') -> bo
     masked = mask_spans(text, path, admitted)
     return (bool(_PHONE.search(masked) or _EMAIL.search(masked)) or
             bool(_HONORIFIC_NAME.search(masked)) or
-            bool(admitted and (explicit_title_hits(masked)
-                               or any(key in recurrence_form(masked) for key in admitted_known_keys(admitted.keys)))))
+            bool(admitted and (explicit_title_hits(masked) or recurs(masked, admitted.keys))))
+
+
+def recurs(text: str, keys) -> bool:
+    """whether an admitted name, or its form without the title, recurs anywhere in the text."""
+    skeleton = recurrence_skeleton(text)
+    return any(form and form in skeleton for form in map(recurrence_skeleton, admitted_known_keys(keys)))
 
 
 def _digest_exempt(norm: str, text: str, is_key: bool, hash_fields) -> bool:
@@ -698,7 +685,8 @@ def _claim_context(claims, path):
     return None
 
 
-def quarantine_dossier(dossier: dict, extra_names: list[str] | None = None, citable=None) -> dict:
+def quarantine_dossier(dossier: dict, extra_names: list[str] | None = None, citable=None,
+                       admit_cited_names: bool = False) -> dict:
     """move personal details out of every string of the dossier into the quarantine block,
     values kept (redacted=false). call redact_quarantine before committing. three passes: the
     cited-name pass (rule public_source_cited.v1) first marks each clergy-honorific name that a
@@ -707,8 +695,15 @@ def quarantine_dossier(dossier: dict, extra_names: list[str] | None = None, cita
     known-value pass removes every recurrence of each withheld value (case, width and whitespace
     normalised), so a name caught once is withheld wherever it repeats. when a withheld value or
     an extra name removes the evidence for a cited name, that name is demoted and the passes are
-    repeated without it. an undeclared object key cannot be redacted and stays refusable."""
-    if citable is None:
+    repeated without it. an undeclared object key cannot be redacted and stays refusable.
+
+    the cited-name pass runs only when the caller asks for it (admit_cited_names): the internal
+    runner does, for bundles that stay in the private review layer. every other producer (the
+    pilot, whose redacted copies are written for the public repository, the watts import and the
+    first pass) withholds every name, as the ruling of 2026-12-02 keeps names off public surfaces."""
+    if not admit_cited_names:
+        citable = lambda _locator: False  # noqa: E731
+    elif citable is None:
         # intake imports lib at module load; defer this import to avoid a cycle.
         try:
             from . import intake
@@ -829,6 +824,22 @@ def quarantine_dossier(dossier: dict, extra_names: list[str] | None = None, cita
                 if any(name['key'] in admitted and name not in names for name in parsed_names(text)):
                     demoted.update(name['key'] for name in parsed_names(text) if name['key'] in admitted and name not in names)
         demoted.update(admitted - seen)
+
+        # a recurrence the known-value pass left (a hyphen or diacritic variant, a name inside a
+        # longer word) would make the validators refuse the bundle: withhold that name instead
+        def find_recurrence(parent, key, path, norm, text, is_key):
+            if parent is None or path.startswith("personal_details_quarantine"):
+                return None
+            chars = list(text)
+            if not is_key:
+                for name in retainable(trial, path, text, admitted):
+                    chars[name['start']:name['end']] = [' '] * (name['end'] - name['start'])
+            for name_key_ in admitted:
+                if recurs(''.join(chars), {name_key_}):
+                    demoted.add(name_key_)
+            return None
+
+        _walk_screened(trial, schema, root, find_recurrence)
         if not demoted:
             break
         admitted -= demoted

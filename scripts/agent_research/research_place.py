@@ -297,7 +297,7 @@ def run_openrouter(system_prompt: str, user_prompt: str, model: str, timeout_s: 
 
 def assemble_dossier(place: dict, output: dict, backend: str, model_requested: str, manifest_fields: dict,
                      started_at: str, ended_at: str, duration_s: float, run_id: str, allowlist_version: str,
-                     exit_status: str = "completed") -> dict:
+                     exit_status: str = "completed", admit_cited_names: bool = False) -> dict:
     reader_id = f"{backend}:{model_requested}:{PROMPT_VERSION}"
     reader = {
         "reader_id": reader_id,
@@ -410,7 +410,9 @@ def assemble_dossier(place: dict, output: dict, backend: str, model_requested: s
             dossier["run_manifest"]["notes"] + f" | sources_consulted ({len(consulted)}): "
             + "; ".join(f"{s.get('locator')} [{s.get('outcome')}]" for s in consulted)
         )[:4000]
-    lib.quarantine_dossier(dossier)
+    # only the internal runner admits cited names; the pilot's redacted copies go to the public
+    # repository, so every name is withheld there (ruling of 2026-12-02)
+    lib.quarantine_dossier(dossier, admit_cited_names=admit_cited_names)
     return dossier
 
 
