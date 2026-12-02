@@ -2,12 +2,17 @@
 
 ## Unreleased
 
+### 2026-12-02 (staged draft withdrawn)
+
+- The staged Central African Republic draft (`apps/regions/_staged/cf/`: map page, overview and three data files) is no longer served. Nothing linked to it, but it was reachable by direct address while its publication awaits a ruling. The files remain in history and can be restored once the ruling is made.
+
 ### 2026-12-02 (public information boundary)
 
 - New check `scripts/check_public_boundary.mjs`, run on every pull request and every push to `main` by `.github/workflows/public-boundary.yml`, which takes the scanner from the base branch and reads the pull request only as data. It scans the tracked files, the branch name, and the commit messages, paths and blobs that the proposed or pushed commits introduce, so a file added and removed within a pull request is still checked. It looks for absolute home paths, home-relative paths, cloud bucket URLs, email addresses outside an allow-list and private key headers. Public CI uses only these committed built-in patterns and reads no secret; its log names where a finding is and which rule fired, never the matched text. Maintainers run the same check locally before pushing with project-specific patterns from a file kept outside the repository (`PUBLIC_BOUNDARY_PATTERNS_FILE`; `--help` gives the usage). Binary files, files that are not UTF-8, Git LFS pointers and submodule links that are not listed by object id and path in `scripts/public-boundary-reviewed-binaries.txt` are printed for review; the list is advisory and does not fail the check. Tests: `scripts/check_public_boundary.node-test.mjs`.
 - The tile builders (`tools/tiles-r2/build_tiles_v2.py`, `build_places_v2.py`) write build outputs as `build-cache:<file>` and reduce local paths in manifests, validation reports and input statistics to `<work>/` placeholders before writing, so a build no longer records the machine or its directories. Manifests regenerate each output's commands from the build flags instead of copying them from `build-info.json`, and keep only an allowlist of the source's mbtiles metadata fields. Manifest identities are unchanged. `scrub_build_records.py` and `test_public_records.py` no longer name a host; the test now builds a manifest and checks it.
 - `AGENTS.md` is no longer tracked and is git-ignored; the agent instructions are kept in the project's private records, and the public boundary rules are in `docs/people/README.md`. Public docs no longer point at it. `docs/people/README.md` widens the private category to infrastructure, private paths, repository and bucket names, agent instructions, agent branch names and internal deliberation.
 - Private repository paths, bucket names and a machine name are replaced by neutral pointers in docs, scripts and page comments; `scripts/build_vu_woodberry_import.py` and `scripts/build_vu_council_list_tasks.py` read the private data directory from `POW_PRIVATE_DATA_DIR` or their arguments. Review memos are reduced to public decision records, internal process notes are removed from earlier changelog entries, and two personal contact addresses are dropped from the source register.
+
 
 ### 2026-12-02 (definition 0.1.7 in the portal)
 
@@ -108,6 +113,11 @@
 - Documented GitHub Pages as the production host for `religionmap.org` and Cloudflare Pages as the host for the project and preview addresses. The custom-domain cutover to Cloudflare Pages remains planned.
 - Corrected the schema inventory to identify which area-summary schemas use the source dataset and visual layer schemas. Labelled the August repository stocktake's proposed deletions as historical.
 - Updated the notes on submission receipts and evidence versions to record that PR #153 closed unmerged. The original plan relied on the pull request for the client switch and end-to-end verification of provider linking.
+
+### 2026-11-20 (country overview footer and the Germany map)
+
+- Country overviews no longer show the "Country card on GitHub" footer link. The link pointed at country-card pages that this repository no longer contains, so it returned a 404 on all 102 overviews. The hub and global-map links are unchanged.
+- The Germany map no longer offers "Points: period". Its configuration declared a dated-places file that was never shipped, so the option failed silently. A new test, `apps/regions/_shared/country-data-paths.test.cjs`, fails when a country configuration declares a local boundary, summary, columnar or dated-places file that is absent.
 
 ### 2026-11-16 (review rulings carried into the standing documents)
 
