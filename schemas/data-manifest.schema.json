@@ -143,6 +143,34 @@
     "created_by": {
       "type": "string"
     },
+    "definition_stamp": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional. The text of the operational definition the artefact was compiled under: its version, the date of its latest dated tag, and the SHA-256 of the text (docs/ruling-register.json).",
+      "required": [
+        "definition_version",
+        "definition_revision",
+        "definition_sha256"
+      ],
+      "properties": {
+        "definition_version": {
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)+$"
+        },
+        "definition_revision": {
+          "type": "string",
+          "format": "date"
+        },
+        "definition_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "derivation_version": {
+      "type": "string",
+      "description": "Optional. The version of the yearly-status derivation behind the artefact, such as occupancy_derivation_v4. Rows confirmed under earlier versions carry their own version."
+    },
     "pipeline": {
       "type": "object",
       "additionalProperties": false,

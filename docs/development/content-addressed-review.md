@@ -195,6 +195,43 @@ Existing submitted rows can enter the new graph through migration records that i
 
 The migration should preserve current identifiers as locators while introducing storage-independent logical identifiers and content-derived hashes. Convex document identifiers remain implementation details and stay outside exported hash envelopes.
 
+## Version 2 of the Decision Hash (review_v2)
+
+Definition 0.1.7 adds a version 2 envelope for review decisions, implemented in `convex/reviews.ts` and `convex/lib/reviewDecisionV2.ts`. A decision uses it by sending `review_contract_version: "review_v2"`. A decision without that field follows the version 0 and version 1 rules above. A portal tab opened before the change therefore keeps working. The server refuses a version 1 decision that carries a version 2 field, so the field is never silently dropped. Stored version 0 and version 1 hashes keep their meaning and stay verifiable.
+
+A version 2 decision stores, beside the version 1 fields:
+
+- `identity_findings`: one finding for each passage that `listIdentityPassages` in `convex/lib/identityFindings.ts` reads from the draft's periods, community-use links and function chain. A passage is a resumption after an uncovered stretch or a stated closure or reopening, a move (a period ending in a move to a different property, or a `moved_from` link), or a change of community (one link ending and another beginning across one date, or a `denomination_changed` change). Each finding carries the passage key and date, the relation (`continues`, `succeeds`, `neither` or `uncertain`), the reading that the reviewer set aside, the source of the account, and, as the relation requires, the manner of passage, the reason for `neither` or the evidence that would settle an uncertain finding. Competing accounts are several findings on one passage, each marked `competing` and each from its own source.
+- `criteria_assessment`: criteria 1 to 3, each `met`, `not_met` or `uncertain`, with a reason when not met.
+- `rejection_kind` on a rejected decision: `criteria_not_met`, `civic_observance`, `component_of_other_place`, `data_problem` or `system_test`.
+- `rulings_cited`: ids from `docs/ruling-register.json`, sorted; a proposed ruling may be cited and is shown as proposed.
+- `definition_stamp`: the version, revision date and SHA-256 of the definition text under which the decision was made, set by the server.
+
+The typed place links of a version 2 decision are rows of `place_links`, one per link, keyed by `review_decision_id`. Each row reads from this task's place (`from_ref`) to the other place (`to_ref`, resolved as the version 1 links are resolved, with the same one-time warning for a reference no task carries). `linked_site_ids` is still written, as the distinct resolved references, so readers of version 1 rows keep working.
+
+The hash is SHA-256 over the legacy `canonicalJson` serialisation of:
+
+```json
+{
+  "schema_version": "review-decision.v2",
+  "decision": {
+    "...": "the version 1 decision fields",
+    "review_contract_version": "review_v2",
+    "identity_findings": "sorted by passage_key, then account_source",
+    "place_links": "{ link_type, to_ref, start?, end?, note? }, sorted by their canonical JSON",
+    "criteria_assessment": "as stored",
+    "rejection_kind": "as stored",
+    "rulings_cited": "sorted",
+    "definition_sha256": "the stamp's sha256"
+  },
+  "review_snapshot_hash": "when the decision is snapshot-linked"
+}
+```
+
+Absent keys drop out of the serialisation, so a version 2 rejection without a snapshot hashes the same envelope without `review_snapshot_hash`. The three set-like arrays are sorted before hashing; the same findings, links or rulings in another order give the same hash. `decision_hash_version` is `2` on every version 2 decision, with or without a snapshot.
+
+Acceptance under version 2 also requires an identity decision (a new place with no predecessor is a valid answer), an assessment with no criterion not met, and a finding for each passage. Resumed worship found `neither` or `uncertain` is refused at acceptance with the remedy of moving those periods to a new place, because moving periods to a new identifier is not yet built. A new-place basis is refused while worship continues across a passage. Refusing version 1 acceptances is a later cut-over.
+
 ## Acceptance Criteria
 
 1. TypeScript and Rust produce the same hash for every golden fixture.
