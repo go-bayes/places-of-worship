@@ -5536,7 +5536,11 @@ mod tests {
         assert_eq!(source_date_day("1999-05-01T10:30:00Z"), Some("1999-05-01"));
         assert_eq!(source_date_day("0731Tgarbage"), None);
         assert_eq!(source_date_day("1999-05-01T10:30,5Z"), Some("1999-05-01"));
-        for mixed in ["1999-05-01T12:3412Z", "1999-05-01T12:3456Z", "1999-05-01T1234:56Z"] {
+        for mixed in [
+            "1999-05-01T12:3412Z",
+            "1999-05-01T12:3456Z",
+            "1999-05-01T1234:56Z",
+        ] {
             assert_eq!(source_date_day(mixed), None, "{mixed}");
         }
     }

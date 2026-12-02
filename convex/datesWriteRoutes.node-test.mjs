@@ -294,10 +294,21 @@ test("a static-map task upsert cannot move an existing task to another country",
 test("a draft rejected before it was ever submitted, under the earlier rules, meets every check when submitted", async () => {
   const { w, ra } = await setup();
   await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
-  // the state an earlier review decision left: rejected, with no version and
-  // no submission in its history
+  // the state an earlier review decision left: rejected, with no version, and
+  // a decision but no submission in its history
   w.row("evidence_drafts", "evidence_draft_id", "d1").draft_status = "rejected";
+  w.rows.task_events.push({ _id: "task_events_legacy", event_id: "legacy", task_id: "task-vu-1", event_type: "review_decided", evidence_draft_id: "d1", occurred_at: 1, actor_role: "reviewer" });
   await assert.rejects(submit(w, ra, "d1"), /lifecycle date 1590 is earlier than 1600/);
+});
+
+test("a record with no recorded history keeps the reading from before stage 1", async () => {
+  const { w, ra } = await setup();
+  await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
+  row.draft_status = "rejected";
+  w.rows.task_events.splice(0, w.rows.task_events.length);
+  await submit(w, ra, "d1");
+  assert.equal(row.draft_status, "submitted");
 });
 
 test("a submitted record without a version, rejected and submitted again, keeps its replay", async () => {
