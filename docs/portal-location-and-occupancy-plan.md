@@ -47,7 +47,7 @@ The `?detailed=1` escape stays for the NZ guided form but no longer gates the lo
 
 Reviewer pane: already renders mode, radius, basis, confidence, and wording (`review-portal.js:432-473`); add the derived ordinal. Wide CSV: after PR-B0, add `location_mode`, `location_uncertainty_radius_m`, `location_basis`, `location_confidence` beside the existing latitude and longitude columns. Public map: approximate points render as a soft hollow ring at low zoom and the true circle above zoom 13; this is a later slice with PR-C, not part of the unlock.
 
-Guide: `apps/guides/ra.html` updates in the same PR (AGENTS.md rule).
+Guide: `apps/guides/ra.html` updates in the same PR (project rule).
 
 ## 3. Feature 2: Occupancy Timeline
 

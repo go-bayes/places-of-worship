@@ -1,6 +1,6 @@
 # Deep-time dates: design brief, 24 November 2026
 
-**Status.** Ruled. Joseph ruled on all fifteen decisions on 24 November 2026, and section 10 records the rulings. He accepted each recommendation except the bound, which he set at 12000 BCE, and the stored form, which he extended to reach the bound. Sections 7, 10 and 11 are revised to match, sections 3 and 6 each note a ruling, and the other sections stand as proposed. Nothing is built yet. Joseph asked for the brief on 24 November 2026, after saying of the date floors "we must make dates robust".
+**Status.** Ruled. The project lead ruled on all fifteen decisions on 24 November 2026, and section 10 records the rulings. Each recommendation was accepted except the bound, which was set at 12000 BCE, and the stored form, which was extended to reach the bound. Sections 7, 10 and 11 are revised to match, sections 3 and 6 each note a ruling, and the other sections stand as proposed. Nothing is built yet. The brief was requested on 24 November 2026, with the aim of making dates robust.
 
 ## 1. What the brief asks
 
@@ -14,7 +14,7 @@ The brief makes three proposals.
 
 Proposals 1 and 2 form *stage 1* and must ship together; proposal 3 is *stage 2*. Either of the first two proposals alone leaves St George's Basilica refused. The evidence form's validators refuse a year written `0920` in every field, and Czechia's floor of 1000 also refuses the year in a dated claim, a period or a function chain.
 
-Ruling R6 of 2 September 2026 accepted the floor table "as an interim typo guard" and said that "a deep-time date format (signed years, BCE, one sanity bound near 12000 BCE) is a separate follow-on ruling, scheduled after PR-D". The brief is the proposal for that ruling. PR-D, the import of the Woodberry records with their periods, merged as #69 on 2 September 2026. The changelog entry for PR-D records that the live import then awaited Joseph; the brief does not establish whether the import has since run.
+Ruling R6 of 2 September 2026 accepted the floor table "as an interim typo guard" and said that "a deep-time date format (signed years, BCE, one sanity bound near 12000 BCE) is a separate follow-on ruling, scheduled after PR-D". The brief is the proposal for that ruling. PR-D, the import of the Woodberry records with their periods, merged as #69 on 2 September 2026. The changelog entry for PR-D records that the live import then awaited the project lead; the brief does not establish whether the import has since run.
 
 ## 2. Terms
 
@@ -40,7 +40,7 @@ The portal's contract scripts differ from the backend: they accept any four-digi
 | 1500 | Brazil, Canada, Mexico and the United States (ruled, R6); the Bahamas and South Africa |
 | 1600 | New Zealand, Vanuatu and Australia (ruled, R6); Malawi, Rwanda and Zambia; every country without an entry |
 
-The nine countries outside R6 were added on 24 November 2026 (#234), and Joseph confirmed the nine values the same day (ruling 8).
+The nine countries outside R6 were added on 24 November 2026 (#234), and the project lead confirmed the nine values the same day (ruling 8).
 
 | Place | Date | Record | Refused by |
 |---|---|---|---|
@@ -94,7 +94,7 @@ The floor exists to catch a slip of the keyboard. A refusal catches the slip and
 
 The brief sets out three options.
 
-- **Option A: keep the refusal and lower the floors.** The countries at 1000 drop to year 1, and Joseph rules the others one by one. A correct date is still refused wherever a floor is set too high.
+- **Option A: keep the refusal and lower the floors.** The countries at 1000 drop to year 1, and the project lead rules on the others one by one. A correct date is still refused wherever a floor is set too high.
 - **Option B: ask in the portal and drop the floor in the backend.** The batch import and every other caller of the backend then have no guard, and a reviewer cannot tell a confirmed date from a slip.
 - **Option C: keep the floor in the backend and accept a confirmed date.** *Recommended, and ruled (ruling 7).*
 
@@ -115,9 +115,9 @@ The floor table stays, as the list of years below which a confirmation is requir
 
 **The stored form.** A BCE year is stored in the numbering that astronomers use, which is also the numbering of ISO 8601 and of its Extended Date/Time Format (ISO 8601-2, level 1). The numbering has a year zero: `0000` is 1 BCE, `-0018` is 19 BCE, `-9499` is 9500 BCE. A year from 2 BCE to 10000 BCE is a minus sign and four digits, and `-9999` is 10000 BCE. A year from 10001 BCE to 12000 BCE takes the format's long form, which is the letter `Y`, a minus sign and five digits: `Y-10000` is 10001 BCE and `Y-11999` is 12000 BCE. The format allows the long form only for a year that four digits cannot write, so each year has a single spelling. The validator refuses any other spelling, including `-0000`, `Y-9499` and `-11999`. A single spelling is required because dates are hashed as text: two spellings of the same year would give two hashes.
 
-**The bound.** The earliest year accepted is 12000 BCE, stored as `Y-11999`. R6 names "one sanity bound near 12000 BCE". The draft recommended 10000 BCE, where four digits end, to avoid a second form. Joseph chose 12000 BCE and the long form for the years beyond four digits (rulings 9 and 10). Göbekli Tepe, at about 9500 BCE, fits within four digits. The validator sets the bound and the form does not: the long form can write any earlier year, so a later ruling can move the bound without a change of form.
+**The bound.** The earliest year accepted is 12000 BCE, stored as `Y-11999`. R6 names "one sanity bound near 12000 BCE". The draft recommended 10000 BCE, where four digits end, to avoid a second form. The rulings chose 12000 BCE and the long form for the years beyond four digits (rulings 9 and 10). Göbekli Tepe, at about 9500 BCE, fits within four digits. The validator sets the bound and the form does not: the long form can write any earlier year, so a later ruling can move the bound without a change of form.
 
-**Older dates.** Some sacred sites are tens of thousands of years old. Joseph asked what a contributor does with Chauvet, whose cave paintings are about 36,000 years old. The brief's answer is ruling 11: the contributor records the date as the bound, 12000 BCE, with a note that gives the date in the source. Such a date is stored as `Y-11999`, like a date of 12000 BCE itself, and only the note tells the two apart. The stage 2 design should settle whether the record marks such a date; a marker would let a later ruling move the bound and find the dates to revise. Whether such a site is a place of worship is a question for the operational definition.
+**Older dates.** Some sacred sites are tens of thousands of years old; the cave paintings at Chauvet, for example, are about 36,000 years old. Ruling 11 covers such a date: the contributor records the date as the bound, 12000 BCE, with a note that gives the date in the source. Such a date is stored as `Y-11999`, like a date of 12000 BCE itself, and only the note tells the two apart. The stage 2 design should settle whether the record marks such a date; a marker would let a later ruling move the bound and find the dates to revise. Whether such a site is a place of worship is a question for the operational definition.
 
 **Conversion.** JavaScript's date parser does not read the stored form, and Python's date type has no year below 1. The project converts with a routine of its own: a backend routine, a portal mirror and a test that ties the mirror to the backend, as `functionChainMirror.node-test.mjs` already does for function chains.
 
@@ -157,13 +157,13 @@ Section 8 states four rules.
 
 Four checks become stricter for new records: the year `0000` is refused in a full date; a full observation date outside 1000 to 2100 is refused, or needs a confirmation where the date is a documentary source's; the lifecycle date meets the floor; and the agent intake meets the floor.
 
-## 10. Joseph's rulings
+## 10. The rulings
 
-Joseph ruled on 24 November 2026.
+The project lead ruled on 24 November 2026.
 
-- He agreed to decision 1 and accepted the other recommendations, except the bound.
-- On the bound, he asked what a contributor does with Chauvet or other deep archaeology, judged that 12000 BCE covers the early sites in Turkey, and set the bound at 12000 BCE.
-- For the years from 10001 BCE to 12000 BCE he was offered (a) the Extended Date/Time Format's long form for those years only, or (b) five digits for every BCE year. He chose (a).
+- Decision 1 was agreed, and the other recommendations were accepted, except the bound.
+- The bound was set at 12000 BCE, which covers the early sites in Turkey; deep archaeology older than the bound, such as Chauvet, falls under ruling 11.
+- For the years from 10001 BCE to 12000 BCE, two forms were considered: (a) the Extended Date/Time Format's long form for those years only, or (b) five digits for every BCE year. Option (a) was chosen.
 
 The fifteen decisions as ruled:
 
@@ -195,4 +195,4 @@ Each pull request states which copies of the validators it changes and shows the
 
 ## 12. How the brief was made
 
-Claude Fable 5.2 drafted the brief from a read-only inventory of the repository at `51f9782b`. Claude Sonnet 5.5 reviewed three drafts for accuracy and Claude Opus 5.5 reviewed three drafts for design. Joseph ruled on 24 November 2026. Claude Fable 5.2 recorded the rulings and revised sections 3, 6, 7, 10 and 11, and Claude Opus 5.5 reviewed the record.
+The brief was drafted with AI assistance, as [AI-assisted research](../ai-assisted-research.md) describes, from a read-only inventory of the repository at `51f9782b`, and its drafts were reviewed for accuracy and for design. The project lead ruled on 24 November 2026. The rulings were then recorded in sections 3, 6, 7, 10 and 11, and the record was reviewed.
