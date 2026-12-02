@@ -36,7 +36,8 @@ const inline = (text) => {
   let out = escapeHtml(text);
   out = out.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => `<a href="${escapeHtml(resolveHref(href))}">${label}</a>`);
-  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  // bold may hold italics, as in "**A temple where individuals perform *mizuko kuyō* ...**"
+  out = out.replace(/\*\*(?=\S)(.+?)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s.,;:)]|$)/g, "$1<em>$2</em>");
   return out;
 };
@@ -74,6 +75,8 @@ const render = (markdown) => {
   const version = blocks.find((b) => b.type === "p" && /^Current version:/.test(b.text))?.text ?? "";
   const lead = blocks.find((b) => b.type === "p" && /^\*\*/.test(b.text))?.text ?? "";
   const sections = [];
+  // paragraphs between the lead and the first section, such as the sentence that introduces the criteria
+  const intro = [];
   let current = null;
   for (const block of blocks) {
     if (block.type === "h1" || block === blocks.find((b) => b.text === version) || block.text === lead) continue;
@@ -82,7 +85,10 @@ const render = (markdown) => {
       sections.push(current);
       continue;
     }
-    if (!current) continue;
+    if (!current) {
+      if (block.type === "p") intro.push(block.text);
+      continue;
+    }
     if (block.type === "h3") current.body.push(`  <h3 id="${slug(block.text)}">${inline(block.text)}</h3>`);
     else if (block.type === "p") current.body.push(`  <p>${inline(block.text)}</p>`);
     else current.body.push(`  <${block.type} class="prose-list">\n${block.items.map((item) => `    <li>${inline(item)}</li>`).join("\n")}\n  </${block.type}>`);
@@ -110,7 +116,8 @@ const render = (markdown) => {
     <div class="header-inner">
       <h1>${escapeHtml(title)}</h1>
       <p class="purpose">${inline(lead)}</p>
-      <nav class="site-nav" aria-label="Guide links">
+${intro.map((text) => `      <p class="purpose">${inline(text)}</p>
+`).join("")}      <nav class="site-nav" aria-label="Guide links">
         <a href="ra.html">RA field guide</a>
         <a href="pi.html">PI &amp; reviewer guide</a>
         <a href="../regions/">Data maps</a>
