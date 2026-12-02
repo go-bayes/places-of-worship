@@ -93,8 +93,8 @@ const stamps = {
     "unvalidated-places.js": "20261124f", // september archives; theme edge redraw at the rounded zoom
     "verification-map.js": "20261202g", // definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links
     "status-vocabulary.js": "20261202c", // the shared label table of definition 0.1.7, with one glyph table and existence words
-    "definition-rules.js": "20261202a", // the proposed-rule switch and open-decision defaults
-    "occupancy-contract.js": "20261202e", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap
+    "definition-rules.js": "20261202t", // the rule switches (the line 33 roll-up order on) and open-decision defaults
+    "occupancy-contract.js": "20261202t", // derivation v5 (the ruled roll-up order) and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap
     "occupancy-review.js": "20261202c", // definition 0.1.7 statuses, link lanes, bridging and the v4 rule wording
     "task-presentation.js": "20261015c", // decided-status and reopen-flag helpers
     "convex-task-client.js": "20261202b", // reads a v2 set's community links

@@ -159,13 +159,14 @@ function comparable(rows, side) {
 }
 
 const ON = { ...PROPOSED_RULES, link_rollup_not_in_use_before_uncertain: true };
+const OFF = { ...PROPOSED_RULES, link_rollup_not_in_use_before_uncertain: false };
 
 for (const [name, cards] of [...Object.entries(FIXTURES), ...Object.entries(V2_FIXTURES)]) {
   test(`mirror equals server row for row: ${name}`, () => {
     const segments = storedFromCards(cards);
     const gaps = bridgeableGaps(segments).map((g) => ({ ...g, status: "active" }));
     assert.deepEqual(mirror.bridgeableGaps(cards), bridgeableGaps(segments));
-    for (const options of [{ links: LINKS }, { links: LINKS, bridges: gaps }, { links: [], rules: ON }]) {
+    for (const options of [{ links: LINKS }, { links: LINKS, bridges: gaps }, { links: [], rules: ON }, { links: LINKS, rules: OFF }]) {
       const fromServer = derivePresence(segments, ALL_YEARS, options);
       const fromMirror = mirror.derivePresence(cards, ALL_YEARS, options);
       assert.equal(comparable(fromMirror, "mirror"), comparable(fromServer, "server"));

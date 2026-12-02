@@ -39,6 +39,8 @@ const L = {
   c: "link:cccccccccccccccc",
 };
 const ON = { ...PROPOSED_RULES, link_rollup_not_in_use_before_uncertain: true };
+// the order v4 used, before line 33 was ruled
+const OFF = { ...PROPOSED_RULES, link_rollup_not_in_use_before_uncertain: false };
 
 // one v2 period as the form sends it
 function card(over) {
@@ -244,15 +246,21 @@ test("two communities at one place", () => {
   assert.deepEqual(locations.map((l) => `${l.rule_id}:${l.location_status}`), ["occupancy_covers_year:located"]);
 });
 
-test("the proposed switch reads site evidence before an uncertain link and changes the hash", () => {
+test("the ruled switch, on by default, reads site evidence before an uncertain link; off gives the v4 order and another hash", () => {
   const cards = [
     card({ link_id: L.a, established_basis: [], ...known("1950"), start_basis: "first_seen_only", ...ends("1970", "last_seen_only") }),
     card({ link_id: L.b, occurrence: "did_not_take_place", established_basis: [], coverage: undefined, ...known("1960"), start_basis: "first_seen_only", ...ends("1980", "last_seen_only") }),
   ];
   const segments = stored(cards);
-  assert.deepEqual(brief(derivePresence(segments, [1965])), ["1965:uncertain"]);
+  assert.deepEqual(brief(derivePresence(segments, [1965])), ["1965:absent"]);
   assert.deepEqual(brief(derivePresence(segments, [1965], { rules: ON })), ["1965:absent"]);
-  assert.notEqual(occupancyInputsHash(segments, { rules: ON }), occupancyInputsHash(segments));
+  assert.deepEqual(brief(derivePresence(segments, [1965], { rules: OFF })), ["1965:uncertain"]);
+  assert.equal(occupancyInputsHash(segments, { rules: ON }), occupancyInputsHash(segments));
+  assert.notEqual(occupancyInputsHash(segments, { rules: OFF }), occupancyInputsHash(segments));
+  // the hash v4 stored: its version and its switches, distinct from v5's
+  const v4 = occupancyInputsHash(segments, { rules: OFF, version: "occupancy_derivation_v4" });
+  assert.notEqual(v4, occupancyInputsHash(segments));
+  assert.notEqual(v4, occupancyInputsHash(segments, { rules: OFF }));
 });
 
 test("confidence rules on v2, and v1 unchanged", () => {
@@ -338,11 +346,16 @@ test("use levels: frequency to level, and the place takes the best link level", 
   assert.equal(derivePresence(two, [1970])[0].use_level, "intermittent");
 });
 
-test("roll-up order with the switch off and on", () => {
+test("roll-up order with the switch on (the default) and off", () => {
   const links = [{ link_id: "x", link_status: "uncertain", rule_id: "somewhere_within", occupancy_ids: [] }];
   const input = { year: 2000, links, siteNotInUse: "other_purposes_only", hasAnySegment: true, namedLinks: new Set() };
-  assert.equal(rollUpPlaceYear(input).derived_status, "uncertain");
+  assert.equal(rollUpPlaceYear(input).derived_status, "absent");
+  assert.equal(rollUpPlaceYear(input).rule_id, "other_purposes_only");
   assert.equal(rollUpPlaceYear({ ...input, rules: ON }).derived_status, "absent");
+  assert.equal(rollUpPlaceYear({ ...input, rules: OFF }).derived_status, "uncertain");
+  // with no site evidence an uncertain link still gives uncertain, either way
+  assert.equal(rollUpPlaceYear({ ...input, siteNotInUse: null }).derived_status, "uncertain");
+  assert.equal(rollUpPlaceYear({ ...input, siteNotInUse: null, rules: OFF }).derived_status, "uncertain");
   assert.equal(rollUpPlaceYear({ ...input, hasAnySegment: false }), null);
   const unnamed = { ...input, links: [{ link_id: "x", link_status: "in_use", rule_id: "inside_interval", occupancy_ids: [] }] };
   assert.equal(rollUpPlaceYear(unnamed).communities_in_use, null);
@@ -469,7 +482,7 @@ test("golden v3 hashes: the guard reproduces the hashes v3 stored, a missing fre
     // the v4 hash differs, so a version-only change is detectable
     assert.notEqual(occupancyInputsHash(vector.segments), vector.hash, vector.name);
   }
-  assert.equal(OCCUPANCY_DERIVATION_VERSION, "occupancy_derivation_v4");
+  assert.equal(OCCUPANCY_DERIVATION_VERSION, "occupancy_derivation_v5");
 });
 
 test("every v4 rule has reviewer text", () => {

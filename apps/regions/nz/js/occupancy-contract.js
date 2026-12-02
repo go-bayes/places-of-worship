@@ -807,7 +807,7 @@
     const year4 = iso => Number(iso.slice(0, 4));
 
     function proposedRules() {
-        return (window.PowDefinitionRules && window.PowDefinitionRules.PROPOSED_RULES) || { link_rollup_not_in_use_before_uncertain: false };
+        return (window.PowDefinitionRules && window.PowDefinitionRules.PROPOSED_RULES) || { link_rollup_not_in_use_before_uncertain: true };
     }
 
     function linkKeyOf(s) {

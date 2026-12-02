@@ -311,9 +311,9 @@ test("a move to a different property ends the place at its site and links the ne
   assert.doesNotThrow(() => assertOccupancySet([relocated, resumedHere], REF, PIN));
 });
 
-test("a move to a place of worship already in the registry: the period ends here and names that place, with the proposed rules off", async () => {
-  const { PROPOSED_RULES } = await import("./definitionRules.ts");
-  assert.equal(Object.values(PROPOSED_RULES).some(Boolean), false);
+test("a move to a place of worship already in the registry: the period ends here and names that place; only the ruled roll-up order is switched on", async () => {
+  const { enabledProposedRules } = await import("./definitionRules.ts");
+  assert.deepEqual(enabledProposedRules(), ["link_rollup_not_in_use_before_uncertain"]);
   // a minted registry id and a grandfathered map ref, as the destination
   for (const successor of ["pow:aaaaaaaaaaaaaaaaaaaaaaaaaa", "n4321"]) {
     const relocated = input({ end_mode: "known", end_date: "1990", end_basis: "closure_stated", end_reason: "relocated", successor_site_id: successor, still_active_asof: undefined });

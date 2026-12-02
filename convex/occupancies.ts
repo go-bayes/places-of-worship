@@ -42,8 +42,10 @@ import {
   functionChainContextFor,
   OCCUPANCY_CONTRACT_V2,
   OCCUPANCY_DERIVATION_VERSION,
+  OCCUPANCY_DERIVATION_VERSION_V4,
   occupancyInputsHash,
   occupancyInputsHashV3,
+  PROPOSED_RULES_V4,
   occupancyReferenceDate,
   periodsOverlap,
   presenceConflicts,
@@ -369,24 +371,31 @@ export function deriveForParent(
   // the hash a year's rows carry: the periods and only the bridges whose
   // years hold it, so recording a bridge resets no confirmation outside it
   hashForYear: (year: number) => string;
+  // the hash v4 would have stored for the same inputs (v4 version, the
+  // switches as v4 held them): equal to a stored hash means only the
+  // derivation version changed
+  v4HashForYear: (year: number) => string;
   communitiesByYear: Map<number, number | null>;
 } {
   const presences = derivePresence(inputs.segments, targetYears, { bridges: inputs.bridges, links: inputs.links });
-  const hashes = new Map<string, string>();
-  const hashForYear = (year: number) => {
-    const covering = inputs.bridges.filter((b) => b.from_year <= year && year <= b.to_year);
-    const key = covering.map((b) => `${b.link_id}|${b.from_year}|${b.to_year}`).sort().join(",");
-    let hash = hashes.get(key);
-    if (hash === undefined) {
-      hash = occupancyInputsHash(inputs.segments, { bridges: covering });
-      hashes.set(key, hash);
-    }
-    return hash;
+  const yearHash = (options: { version?: string; rules?: typeof PROPOSED_RULES_V4 }) => {
+    const hashes = new Map<string, string>();
+    return (year: number) => {
+      const covering = inputs.bridges.filter((b) => b.from_year <= year && year <= b.to_year);
+      const key = covering.map((b) => `${b.link_id}|${b.from_year}|${b.to_year}`).sort().join(",");
+      let hash = hashes.get(key);
+      if (hash === undefined) {
+        hash = occupancyInputsHash(inputs.segments, { bridges: covering, ...options });
+        hashes.set(key, hash);
+      }
+      return hash;
+    };
   };
   return {
     presences,
     inputsHash: occupancyInputsHash(inputs.segments, { bridges: inputs.bridges }),
-    hashForYear,
+    hashForYear: yearHash({}),
+    v4HashForYear: yearHash({ version: OCCUPANCY_DERIVATION_VERSION_V4, rules: PROPOSED_RULES_V4 }),
     communitiesByYear: new Map(presences.map((p) => [p.target_year, p.communities_in_use ?? null])),
   };
 }
@@ -502,7 +511,7 @@ export function contributorObservedStatuses(parent: Pick<Doc<"evidence_drafts">,
   return Object.fromEntries(Object.entries(statuses).filter(([year]) => !REVIEWER_SET_BASES.has(basis[year] ?? "")));
 }
 
-// whether the v4 derivation would give a stored row something different:
+// whether the current derivation would give a stored row something different:
 // its status, rule or level of use (an unstated level and none are the same)
 export function wouldChange(row: Doc<"derived_target_year_states">, presence: DerivedPresence): boolean {
   const level = (value: string | undefined) => value ?? "not_stated";
@@ -521,9 +530,9 @@ function pendingFrom(presence: DerivedPresence, now: number) {
   };
 }
 
-// migration guard: marks what the v4 derivation would give
+// migration guard: marks what the current derivation would give
 // each confirmed or overridden row without touching its status. a row
-// whose v4 result is the same carries no pending value. used by rederive
+// whose current result is the same carries no pending value. used by rederive
 // for a version-only change and by derivationMigration for decided parents
 export async function markPendingRederivation(
   ctx: MutationCtx,
@@ -591,9 +600,9 @@ async function insertYearLocations(
 // derived rows: unchanged rows keep their review state, changed rows go
 // back to derived_unconfirmed with an invalidated event, rows no rule
 // produces any more become superseded. never deletes. a confirmed or
-// overridden row whose stored hash is the v3 hash of the current periods
-// changed only by derivation version: it keeps its status and records the
-// v4 result as pending_rederivation (the guard)
+// overridden row whose stored hash is the v3 hash, or the v4 hash, of the
+// current inputs changed only by derivation version: it keeps its status and
+// records the current result as pending_rederivation (the guard)
 export async function rederive(
   ctx: MutationCtx,
   task: Doc<"tasks">,
@@ -608,7 +617,7 @@ export async function rederive(
   }
   const segments = inputs.segments;
   const targetYears = taskTargetYears(task);
-  const { presences, hashForYear } = deriveForParent(inputs, targetYears);
+  const { presences, hashForYear, v4HashForYear } = deriveForParent(inputs, targetYears);
   const locations = deriveLocations(segments, presences, targetYears);
   const v3Hash = segments.length > 0 ? occupancyInputsHashV3(segments) : "";
   const observed = contributorObservedStatuses(parent);
@@ -627,8 +636,11 @@ export async function rederive(
   const conflicts: number[] = [];
   const pending: number[] = [];
   const derivedYears = new Set(presences.map((p) => p.target_year));
+  // a confirmed row whose stored hash is the v3 hash, or the v4 hash, of
+  // the current inputs changed only by derivation version
   const versionOnly = (row: Doc<"derived_target_year_states">) =>
-    CONFIRMED_STATES.has(row.review_state) && v3Hash !== "" && row.inputs_hash === v3Hash && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION;
+    CONFIRMED_STATES.has(row.review_state) && v3Hash !== "" && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION
+    && (row.inputs_hash === v3Hash || (row.derivation_version === OCCUPANCY_DERIVATION_VERSION_V4 && row.inputs_hash === v4HashForYear(row.target_year)));
 
   // years whose reviewer-confirmed or overridden row is reset here: the
   // draft's reviewer-set status for the year no longer rests on a decision
@@ -1522,7 +1534,7 @@ export async function applyYearDecision(
 ): Promise<string | null> {
   const year = presence.target_year;
   if (action !== "reject") await versionBeforeFirstReviewerWrite(ctx, user, parent._id, year, now);
-  // a confirmation or override settles any pending v4 result and records
+  // a confirmation or override settles any pending result and records
   // the definition it was made under
   const settled = { pending_rederivation: undefined, confirmed_definition_stamp: currentDefinitionStamp() };
   type YearStatus = NonNullable<Doc<"evidence_drafts">["target_year_statuses"]>[string];
@@ -1957,11 +1969,14 @@ export async function recordBridgeForParent(
   if (inputs.bridges.some((b) => b.link_id === gap.link_id && b.from_year === gap.from_year && b.to_year === gap.to_year)) {
     throw new Error("This gap is already bridged.");
   }
-  // a year held under an earlier derivation version would stay as it is,
-  // and the bridge would confirm nothing: the reviewer settles it first
+  // a year held under v3 or earlier would stay as it is, and the bridge
+  // would confirm nothing: the reviewer settles it first. a v4 year is not
+  // held, since the bridge enters the v4 hash as it enters the current one,
+  // so the bridge resets and confirms it as it does a current year
   const held = (await presenceRows(ctx, parent.evidence_draft_id)).filter((row) =>
     row.target_year >= gap.from_year && row.target_year <= gap.to_year
-    && CONFIRMED_STATES.has(row.review_state) && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION);
+    && CONFIRMED_STATES.has(row.review_state)
+    && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION_V4);
   if (held.length > 0) {
     throw new Error(`${held.map((row) => row.target_year).sort((a, b) => a - b).join(", ")} ${held.length === 1 ? "was" : "were"} confirmed under the earlier rules. Confirm or override ${held.length === 1 ? "that year" : "those years"} under the current rules before bridging.`);
   }

@@ -1,4 +1,5 @@
-// derivation v4 migration: a read-only,
+// derivation migration (written for v4, and read against the current
+// derivation, v5 since the roll-up order was ruled): a read-only,
 // paginated impact report, and the re-derivation of parents nobody has
 // decided yet. the deploy itself is additive: neither function rewrites a
 // confirmed year's status, its basis or the observed vocabulary on a draft.
@@ -184,7 +185,7 @@ export const v4ImpactReport = internalQuery({
   },
 });
 
-// re-derives under v4 only the parents nobody has decided: every stored row
+// re-derives under the current derivation only the parents nobody has decided: every stored row
 // still derived_unconfirmed, on an open draft (draft, submitted or
 // unresolved note) of a task not reviewed, accepted or exported.
 // every other parent gets pending_rederivation only. a dry run reports what
