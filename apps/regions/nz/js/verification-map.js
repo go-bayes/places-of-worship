@@ -7321,7 +7321,8 @@ class NzVerificationMap {
     // count on this device, and the contributor is back on the add card
     async withdrawFreshSubmission(props, { evidenceDraftId, revision = false } = {}) {
         const statusEl = document.getElementById("confirmPaneStatus");
-        const buttons = ["withdrawConfirmButton", "withdrawKeepButton", "withdrawSubmissionButton"]
+        // Done waits with the others, so the outcome shows on this pane
+        const buttons = ["withdrawConfirmButton", "withdrawKeepButton", "withdrawSubmissionButton", "confirmDoneButton"]
             .map(id => document.getElementById(id)).filter(Boolean);
         if (!evidenceDraftId || !this.backend?.configured || !this.backend.signedIn) return;
         if (this.attachmentUploadInFlight) {
@@ -7330,6 +7331,8 @@ class NzVerificationMap {
         }
         buttons.forEach(button => { button.disabled = true; });
         if (statusEl) statusEl.textContent = "Withdrawing...";
+        // counted, so a map-pin link waits until the outcome shows
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             await this.backend.withdrawEvidenceDraft({
                 evidenceDraftId,
@@ -7356,6 +7359,8 @@ class NzVerificationMap {
         } catch (error) {
             buttons.forEach(button => { button.disabled = false; });
             if (statusEl) statusEl.textContent = error.message || "Could not withdraw the submission.";
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -7694,7 +7699,11 @@ class NzVerificationMap {
             return value;
         };
         try {
-            const referenceDate = held.referenceDate || this.guidedReferenceDate(key);
+            // a lone still-active card takes its as-of date from the
+            // observation date; the stored copy keeps that date but not the
+            // reference it came from, so the card's own date stands in
+            const inherited = held.segments.length === 1 && held.segments[0]?.endMode === "still_active" ? held.segments[0].stillActiveAsof : "";
+            const referenceDate = held.referenceDate || this.guidedReferenceDate(key) || inherited;
             const blank = {
                 segments: [this.occupancyBlankSegment({ referenceDate, referenceDateFromParent: true })],
                 gapAnswer: "",
@@ -7732,7 +7741,8 @@ class NzVerificationMap {
                 .map(name => [name, rest[name]]));
         };
         try {
-            const referenceDate = held.referenceDate || this.guidedReferenceDate(key);
+            const inherited = held.segments[0]?.endMode === "still_active" ? held.segments[0].stillActiveAsof : "";
+            const referenceDate = held.referenceDate || this.guidedReferenceDate(key) || inherited;
             const blank = this.occupancyBlankSegment({ referenceDate, referenceDateFromParent: true });
             if (filled(held.segments[0]) !== filled(blank)) return true;
             if (held.provenance && filled(held.provenance) !== filled(this.occupancyBlankProvenance())) return true;
@@ -8028,6 +8038,8 @@ class NzVerificationMap {
     // a caption chosen and not yet added are asked about first, before the
     // promised-files question, which forgets its reminder once answered
     finishConfirmation() {
+        // a withdrawal still running shows its outcome on this pane first
+        if (this.detailLoadsInFlight > 0) return false;
         if (this.attachmentFilesChosen()
             && !window.confirm("Leave without adding the chosen files? They have not been uploaded.")) return false;
         if (!this.confirmLeavePendingAttachments()) return false;

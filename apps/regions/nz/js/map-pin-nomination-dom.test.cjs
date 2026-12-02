@@ -553,6 +553,30 @@ for (const [label, previous, expectRepaint] of [["same contributor", "user_1", 0
   assert.ok(/!document\.body\?\.classList\?\.contains\("entry-open"\) && this\.detailPanelAtRest\(\)\) \{\s*this\.renderInitialDetail\(\);/.test(source), "the refresh repaints an occupied pane");
 }
 
+// a lone still-active card whose as-of date came from the observation date
+// is blank, even though the device copy keeps only the date
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  const inherited = app.occupancyBlankSegment({ referenceDate: "2026-11-30", referenceDateFromParent: true });
+  loaded.storage.setItem(periodsKey, JSON.stringify({ segments: [{ ...inherited, id: "segment_1" }], sameSource: false }));
+  assert.strictEqual(app.keptRapidPeriods(), false, "an inherited as-of date counted as kept work");
+}
+
+// a withdrawal still running keeps the link waiting and Done on its pane
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.detailLoadsInFlight = 1;
+  assert.strictEqual(app.mapPinBusyReason(), "submission");
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  assert.strictEqual(app.finishConfirmation(), false, "Done left during a withdrawal");
+  assert.ok(app.selectedTask);
+  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+  const withdraw = source.slice(source.indexOf("async withdrawFreshSubmission("), source.indexOf("confirmLeavePendingAttachments() {"));
+  assert.ok(withdraw.includes('"confirmDoneButton"') && withdraw.includes("this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;") && /finally \{\s*this\.detailLoadsInFlight = Math\.max/.test(withdraw), "the withdrawal is not counted or does not hold Done");
+}
+
 // a record holding only its timestamp is not kept work
 {
   const loaded = branchPortal({ storage: { [draftKey]: JSON.stringify({ saved_at: 1 }) } });
