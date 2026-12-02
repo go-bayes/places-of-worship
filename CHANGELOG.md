@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### 2026-12-02 (licence and provenance text in published data and pages)
+
+- The census-religion data products, their map and overview pages, the hub, the data notes (`docs/using-the-census-religion-data.md`, `docs/data-storage-pipeline.md`, the two data-source registers of 2026-08-14 and the layer-families design note) and the Vanuatu council-list task builder now describe each source in public terms only: the licence or terms the provider states, the attribution it requires, the publication basis, and whether the provider has confirmed reuse. Text about the project's internal handling of licences and sources is removed. Where a provider has not confirmed reuse terms, the text says so; where a provider confirmed or acknowledged a use, the text says what it did and when. Licence names, quoted provider terms, required notices, numbers and methods are unchanged; where a field mixed a provider's credit with commentary, the credit stays in `attribution` and the commentary moves to `redistribution_limits`.
+- Data products (`apps/regions/<cc>/data/`) change text fields only. Keys, row values and `data_status` codes are unchanged. Some `quality_flag` tokens are renamed, in the JSON and its CSV copy; the map reads none of them. The columnar copies (`*.columns.json`), their manifest and the page pins are regenerated.
+- Pakistan: the summary describes the district boundary layer the map draws, and states the provider's acknowledgement and requested citation.
+- A new CI check, `scripts/check_public_text.mjs`, fails when a data product, region page or data note carries one of the patterns in `scripts/public-text-markers.json`. The area-summary builders kept in the project's private records source `scripts/lib/public_text_guard.R`, which reads the same patterns and stops a build before it writes a product that carries them, so a rebuild cannot restore the removed text. A builder run from this repository writes its build manifest under `docs/manifests/` or `manifests/`; `.gitignore` now keeps both local. Tests: `scripts/check_public_text.node-test.mjs`.
+- Content-security-policy hashes and the region catalogue are regenerated. Earlier versions of these files remain in the repository's history.
+
 ### 2026-12-02 (personal details removed from public data files)
 
 - `apps/regions/nz/data/nz_places.json` no longer carries the `phone` field: 593 of its 3,618 records held a telephone number copied from OpenStreetMap, some of them mobiles. The current maps do not read the field; two archived map prototypes show it only when it is present.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-93JNi6R+KXxsJRMamkA+SFJMwgIrYNNw+OrfjJMAxVk='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-qpSg9UI/J8I7+vU1o255uSSkZ13Pt2byHxNrQ2hJT74='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · St Vincent and the Grenadines · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -12,8 +12,8 @@
   <div id="overview-root"></div>
   <script>
     // public record for the saint vincent and the grenadines research map;
-    // every claim follows the committed area summary, private manifest, or
-    // source record.
+    // every string traces to the census source, the data manifest, or the live
+    // REGION_CONFIG in apps/regions/vc/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "VC",
       countryName: "St Vincent and the Grenadines",
@@ -38,7 +38,7 @@
           href: "https://stats.gov.vc/wp-content/uploads/2018/11/Population-and-Housing-Census-Report-2012.pdf",
           construct: "Christian-denomination shares of each census division's total population",
           years: "2001 and 2012",
-          licence: "© Statistical Office, Government of Saint Vincent and the Grenadines. All rights reserved as posted. No reuse terms stated; used with attribution pending confirmation."
+          licence: "© Statistical Office, Government of Saint Vincent and the Grenadines. All rights reserved as posted. No reuse terms stated; used with attribution. Reuse terms have not been confirmed by the Statistical Office."
         },
         {
           name: "United States Census Bureau Demobase VCT ADM1",
@@ -51,7 +51,7 @@
       accessData: {
         sourceOfRecord: "Statistical Office, <a href=\"https://stats.gov.vc/wp-content/uploads/2018/11/Population-and-Housing-Census-Report-2012.pdf\" target=\"_blank\" rel=\"noopener\"><em>Population and Housing Census Report 2012</em>, Tables 2.12 and 2.13</a>. The tables print Christian-denomination percentages for 2012 and 2001. Boundaries come from <a href=\"https://www.census.gov/library/visualizations/time-series/demo/demobase-stvincent-grenadines.html\" target=\"_blank\" rel=\"noopener\">United States Census Bureau Demobase VCT ADM1</a>.",
         tables: "Tables 2.12 and 2.13 print the percentage distribution of population by census division and Christian denomination. The source prints the tables as images. We transcribed every cell twice at different resolutions. We retained the sole comma-decimal cell as a provenance note.",
-        licence: "The census tables are © Statistical Office, Government of Saint Vincent and the Grenadines, with all rights reserved as posted. No reuse terms are stated; the derived summaries are used with attribution pending confirmation. The boundary is a United States Census Bureau Demobase US-government work. United States Census Bureau staff digitised it from publicly available sources. The United States Census Bureau cannot guarantee the accuracy of boundary placements. The project page and code are licensed under CC BY-NC-SA 4.0, subject to the source terms stated here.",
+        licence: "The census tables are © Statistical Office, Government of Saint Vincent and the Grenadines, with all rights reserved as posted. No reuse terms are stated; the derived summaries are used with attribution, and reuse terms have not been confirmed by the Statistical Office. The boundary is a United States Census Bureau Demobase US-government work. United States Census Bureau staff digitised it from publicly available sources. The United States Census Bureau cannot guarantee the accuracy of boundary placements. The project page and code are licensed under CC BY-NC-SA 4.0, subject to the source terms stated here.",
         script: "pipeline/build_vc_area_summary.R",
         manifests: [
           { label: "vc-census-division-denominations-2001-2012.json" }

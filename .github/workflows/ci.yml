@@ -35,7 +35,7 @@ jobs:
           git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
           node scripts/check_ruling_register.mjs --check --base origin/main
       - name: test evidence submission contract
-        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs scripts/check_ruling_register.node-test.mjs scripts/check_public_boundary.node-test.mjs
+        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs scripts/check_ruling_register.node-test.mjs scripts/check_public_boundary.node-test.mjs scripts/check_public_text.node-test.mjs
       - name: typecheck workbench
         working-directory: apps/workbench
         run: |
@@ -86,6 +86,8 @@ jobs:
         run: uv run scripts/test_indicator_schema.py
       - name: validate area summaries
         run: bash scripts/validate_area_summaries.sh
+      - name: published text carries no internal process wording
+        run: node scripts/check_public_text.mjs
       - name: columnar area-summary transport round trip
         run: |
           python3 -m unittest scripts/test_area_summary_columns.py

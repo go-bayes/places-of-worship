@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-QsnTw4x9rS4sc6HXFS2hnBdB2O4CrInsBztVgSdxSHA='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-sgLTfaZ5kEV2x2xFwFcCSZezLsZfj7rRP4YuYpAo3rA='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Fiji · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,10 +11,8 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Fiji research map; every string traces to
-    // docs/manifests/fj-census-religion-2007.json, the country card
-    // research/countries/fj/README.md, the route probe
-    // research/countries/fj/route-probe.md, or the live REGION_CONFIG in
+    // public record for the Fiji research map; every string traces to the
+    // fj-census-religion-2007 provenance manifest or the live REGION_CONFIG in
     // apps/regions/fj/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "FJ",
@@ -41,7 +39,7 @@
           href: "https://www.statsfiji.gov.fj/download/117/01_province-of-enumeration/686/03_relationship-ethnicity-and-religion-by_province-of-enumeration_fiji-2007.pdf",
           construct: "Census religious affiliation by province; an unprinted not-stated residual retained in the denominator",
           years: "2007",
-          licence: "FBoS asserts all rights reserved with no explicit reuse grant; the derived province summaries are used for research with attribution to the Fiji Bureau of Statistics, no open-data licence is claimed, and the licence is recorded as needs-review pending FBoS reuse terms"
+          licence: "FBoS asserts all rights reserved with no explicit reuse grant; the derived province summaries are used for research with attribution to the Fiji Bureau of Statistics, no open-data licence is claimed, and reuse permission has been requested from FBoS and is not yet confirmed"
         },
         {
           name: "geoBoundaries FJI ADM2 boundaries",
@@ -54,7 +52,7 @@
       accessData: {
         sourceOfRecord: "Fiji Bureau of Statistics, <a href=\"https://www.statsfiji.gov.fj/\" target=\"_blank\" rel=\"noopener\">source of record</a>: the 2007 Census Table P01-3, Relationship, Ethnicity and Religion by Province of Enumeration; boundaries from <a href=\"https://www.geoboundaries.org/api/current/gbOpen/FJI/ADM2/\" target=\"_blank\" rel=\"noopener\">geoBoundaries FJI ADM2</a>.",
         tables: "Table P01-3 is the source of record for the shipped counts; the RELIGION section of the first, all-ethnicity table supplies the religion-by-province margin. Reconciliation passes at every margin: the 18 printed Christian sub-denominations sum exactly to the Christian total in all 16 columns, and the 15 provinces sum exactly to the national column for the Total and each of the six religion categories. The area-summary religious_affiliation fields sum Christian, Hindu, Sikh, Moslem, and Other religion; the no_religion fields carry the source's No religion category; the unprinted not-stated residual contributes to neither headline numerator and stays in the denominator.",
-        licence: "The FBoS website asserts all rights reserved with no explicit reuse grant, and the 2007 table prints only \"Source: 2007 Census of Fiji, Bureau of Statistics\"; no open-data licence page was located. Under the project-lead ruling of 2026-07-11 the derived province summaries ship for now with attribution to the Fiji Bureau of Statistics while an FBoS reuse request is in progress (the Bureau's Publication Unit supplied its Data Request Form on 2026-07-13 and the completed form is being returned); the project claims no open licence and records the licence as needs-review until FBoS reuse terms are resolved. The geoBoundaries FJI ADM2 boundary is CC BY 4.0 per the release metadata, source pacificdata.org.",
+        licence: "The FBoS website asserts all rights reserved with no explicit reuse grant, and the 2007 table prints only \"Source: 2007 Census of Fiji, Bureau of Statistics\"; no open-data licence page was located. The derived province summaries are published with attribution to the Fiji Bureau of Statistics. Reuse permission has been requested from FBoS and is not yet confirmed; the project claims no open licence. The geoBoundaries FJI ADM2 boundary is CC BY 4.0 per the release metadata, source pacificdata.org.",
         script: "scripts/build_fj_area_summary.R",
         manifests: [
           { label: "fj-census-religion-2007", href: "docs/manifests/fj-census-religion-2007.json" }

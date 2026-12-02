@@ -31,7 +31,7 @@
       },
       "citation": "Bangladesh Bureau of Statistics, Population and Housing Census 2022, National Report (Volume I), November 2023 (revised January 2024), ISBN 978-984-475-201-6, Table P08.",
       "access_limits": "The canonical bbs.portal.gov.bd host was unreachable; the report was retrieved from the BBS Oracle Cloud object-storage mirror. TLS chain validation failed for the bbs.gov.bd hosts in the local environment.",
-      "redistribution_limits": "The report front matter asserts copyright (c) BBS with no open-reuse licence located. The raw PDF is not committed; this derived product is held in staging until BBS reuse terms are established.",
+      "redistribution_limits": "The report front matter asserts copyright (c) BBS with no open-reuse licence located. The raw PDF is not committed; BBS has not confirmed reuse terms for this derived product.",
       "notes": "Table P08 reports Muslim, Hindu, Christian, Buddhist, and Others by Total, Male and Female for 64 districts in 8 divisions plus a national row. The sex-classified table excludes the 8,124 hijra (third-gender) persons who are religion-classified only in Table 3.2.15; the district table therefore sums to 165,150,492 rather than the full 165,158,616 population."
     },
     {
@@ -67,7 +67,7 @@
     {
       "indicator_id": "religious_affiliation_percent",
       "label": "Muslim (%)",
-      "description": "Reference-group share: the share of the district's classified population reporting the reference group, Muslim. Declared construct under the minority-share design (project-lead ruling 2026-07-11): the reference group is Bangladesh's largest published category at the national level in the most recent wave (2022), held constant across every district. The value is that group's share of the census frame, never a measure of affiliation versus non-affiliation.",
+      "description": "Reference-group share: the share of the district's classified population reporting the reference group, Muslim. Declared construct under the minority-share design: the reference group is Bangladesh's largest published category at the national level in the most recent wave (2022), held constant across every district. The value is that group's share of the census frame, never a measure of affiliation versus non-affiliation.",
       "unit": "percent",
       "denominator_indicator_id": "population_total",
       "method": "100 * Muslim / population_total, where population_total is the sum of the five Table P08 religion categories.",

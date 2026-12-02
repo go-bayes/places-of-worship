@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-JMZfbqo+ZPVQH9/krcqxVSbSD8oDBKqHciJnw8xmSJk='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-9KjyXte9sP3II0k0FiE8ANE7GsvrL08knu7WHD1TKG8='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Chile · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,11 +11,10 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Chile research map; every string traces to
-    // research/countries/cl/route-probe.md, the manifest
-    // docs/manifests/cl-census-religion-2002-2024.json, the data product
+    // public record for the Chile research map; every string traces to the
+    // census source, the data manifest, the data product
     // apps/regions/cl/data/area_summary_commune.json, or the live
-    // REGION_CONFIG in apps/regions/cl/index.html. authors nothing.
+    // REGION_CONFIG in apps/regions/cl/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "CL",
       countryName: "Chile",
@@ -49,11 +48,11 @@
           href: "https://services5.arcgis.com/hUyD8u3TeZLKPe4T/arcgis/rest/services/Limites_DPA_Censal_2017_AGOL/FeatureServer/3",
           construct: "Boundary geometry (346 communes with CUT codes); joins the 2024 census one-to-one. Extent includes Isla de Pascua (CUT 5201) and the Comuna Antártica (CUT 12202, -89 lat, Chilean Antarctic claim), rendered as the official record",
           years: "2017 (DPA Censal vintage), current frame",
-          licence: "Instituto Nacional de Estadísticas (INE) open-data licence (CC BY-SA 4.0); the item's own licence field is blank and the governing licence is INE's site-wide open-data licence for INE content. The alternative geoBoundaries CHL ADM3 (CC BY 3.0 IGO, 345 units, name-only) is recorded in the probe as the explicit-licence swap-in"
+          licence: "Instituto Nacional de Estadísticas (INE) open-data licence (CC BY-SA 4.0); the item's own licence field is blank and the governing licence is INE's site-wide open-data licence for INE content. An alternative boundary with an explicit licence is geoBoundaries CHL ADM3 (CC BY 3.0 IGO, 345 units, name-only)"
         }
       ],
       accessData: {
-        note: "The census reuse is accepted under the INE open-data licence (CC BY-SA 4.0, Reconocimiento-CompartirIgual 4.0); the product ships with attribution to INE and carries the share-alike notice, and states that the mapped shares are the project's derivation, not INE's own analysis (a courtesy note is recorded for the project lead). The committed products are the derived 346-commune area summary (692 rows across 2002 and 2024) and the simplified INE DPA commune boundary GeoJSON; the raw BCN census JSON and the source INE GeoJSON are not committed.",
+        note: "The census figures are reused under the INE open-data licence (CC BY-SA 4.0, Reconocimiento-CompartirIgual 4.0); the product ships with attribution to INE and carries the share-alike notice, and states that the mapped shares are the project's derivation, not INE's own analysis. The committed products are the derived 346-commune area summary (692 rows across 2002 and 2024) and the simplified INE DPA commune boundary GeoJSON; the raw BCN census JSON and the source INE GeoJSON are not committed.",
         sourceOfRecord: "Instituto Nacional de Estadísticas (INE), <a href=\"https://www.bcn.cl/siit/estadisticasterritoriales/tema?id=101\" target=\"_blank\" rel=\"noopener\">Censo 2002 y Censo 2024, Religión Declarada por comuna</a> (via BCN Estadísticas Territoriales, tema 101), population aged 15 and over; boundaries from the <a href=\"https://services5.arcgis.com/hUyD8u3TeZLKPe4T/arcgis/rest/services/Limites_DPA_Censal_2017_AGOL/FeatureServer/3\" target=\"_blank\" rel=\"noopener\">INE DPA Censal commune layer</a> (Comunas_Simp16R, 346 communes).",
         tables: "The BCN theme 101 commune table is the source of record: 346 communes by two waves, on the identical harmonised ten-category frame (Católica, Evangélica o Protestante, Testigos de Jehová, Judaica, Mormón, Musulmana, Ortodoxa, Otro religión o credo, Ninguna religión/ateo/agnóstico, No declara religión). The area-summary religious_affiliation_percent field is the religion base minus Ninguna minus No declara, and no_religion_percent carries the Ninguna share; each row's quality_flag carries the verbatim per-category composition. The 2002 wave reconciles exactly (national base 11,128,104), and the 2024 wave closes to 15,205,784 with a 26,051 'Otros cristianos' residual folded into affiliation, matching the INE presentation within 180 persons.",
         licence: "INE publishes its content, including the census statistics and the geodata, under Creative Commons Reconocimiento-CompartirIgual 4.0 Internacional (CC BY-SA 4.0), quoted verbatim from ine.gob.cl/terminos-de-uso-y-licencia-de-datos-abiertos (retrieved 2026-07-12): free reuse including commercial, with attribution and share-alike, and a requirement to state that any derivation is not INE's own analysis. The derived commune summaries ship with attribution to INE, carry the share-alike notice, and state that the mapped shares are the project's derivation. The INE DPA Censal commune boundary carries the same INE open-data licence.",

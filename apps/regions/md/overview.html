@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-aGb5/awUa10I/xhXDVBKcAuGWplGxpfjY1U2VzuoP+A='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-4dJo5iLDixriX/LHUrE1Iw3xhje7tuMnzs4CqB+WoeQ='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Moldova · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,10 +11,9 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Moldova research map; every string traces to
-    // research/countries/md/route-probe.md, the manifest
-    // docs/manifests/md-census-religion-2004-2024.json, or the live
-    // REGION_CONFIG in apps/regions/md/index.html.
+    // public record for the Moldova research map; every string traces to the
+    // census source, the data manifest, or the live REGION_CONFIG in
+    // apps/regions/md/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "MD",
       countryName: "Moldova",
@@ -68,7 +67,7 @@
       accessData: {
         sourceOfRecord: "National Bureau of Statistics of the Republic of Moldova, <a href=\"https://statistica.gov.md/\" target=\"_blank\" rel=\"noopener\">BNS</a>: the 2004 census Volume I Table 5.2, the 2014 population-by-religion territorial table 2.1, and the 2024 ethnocultural annex table 5.29; boundaries from <a href=\"https://www.geoboundaries.org/api/current/gbOpen/MDA/ADM1/\" target=\"_blank\" rel=\"noopener\">geoBoundaries MDA ADM1</a>.",
         tables: "The shipped raion rows reconcile exactly at both margins in every wave. In 2004 the 35 unit rows sum to 3,383,332 and each unit's fifteen columns close to its printed total, with the Orthodox column at 3,158,015. In 2014 each unit's total equals declared plus not-declared and the declared block equals the sum of its fourteen categories, closing nationally to 2,804,801 (Orthodox 2,528,152). In 2024 each unit's total equals its categories plus not-declared, closing to 2,409,207 (Orthodox 2,271,105). Boundaries join 35 of 35 census units one-to-one; Transnistria and Bender are present as no-data.",
-        licence: "Census reuse is accepted under the BNS Terms of use of data, which place website content and data under Creative Commons Attribution 4.0 International, free to copy, redistribute, remix, transform and build upon the material for any purpose, on the conditions that the source is clearly indicated and any modification is noted. Attribution is 'National Bureau of Statistics of the Republic of Moldova'. No reuse ask is needed. The geoBoundaries MDA ADM1 boundary is Creative Commons Attribution 3.0 IGO (CC BY 3.0 IGO) per the release metadata, boundary source UNHCR, OCHA FISS.",
+        licence: "Census figures are reused under the BNS Terms of use of data, which place website content and data under Creative Commons Attribution 4.0 International, free to copy, redistribute, remix, transform and build upon the material for any purpose, on the conditions that the source is clearly indicated and any modification is noted. Attribution is 'National Bureau of Statistics of the Republic of Moldova'. The geoBoundaries MDA ADM1 boundary is Creative Commons Attribution 3.0 IGO (CC BY 3.0 IGO) per the release metadata, boundary source UNHCR, OCHA FISS.",
         script: "scripts/build_md_area_summary.R",
         manifests: [
           { label: "md-census-religion-2004-2024", href: "docs/manifests/md-census-religion-2004-2024.json" }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-C7Bxro1XEGDkCsJc5FHBN8cdMmV1wPdV04/0nsdU36E='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-S70mWVVKS3dOvvS1AefHkZUKA/GTVL6a0NvxUFzWrrQ='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Iran · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,10 +11,9 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Iran research map; every string traces to
-    // docs/manifests/ir-census-religion-2006-2016.json (construct_notes,
-    // source, validation), the country card research/countries/ir/README.md,
-    // or the live REGION_CONFIG in apps/regions/ir/index.html.
+    // public record for the Iran research map; every string traces to the
+    // ir-census-religion-2006-2016 provenance manifest (construct_notes,
+    // source, validation) or the live REGION_CONFIG in apps/regions/ir/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "IR",
       countryName: "Iran",
@@ -39,7 +38,7 @@
           href: "https://amar.org.ir",
           construct: "Census religious affiliation in the SCI recognised categories (Total, Muslim, Christian, Zoroastrian, Jew, Other, Not stated), by province",
           years: "2006, 2011, 2016",
-          licence: "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI). Written SCI confirmation of reuse terms is pending. Publication proceeds under project-lead approval 2026-07-11."
+          licence: "No explicit SCI reuse licence was located. The product publishes derived category counts with attribution to the Statistical Centre of Iran (SCI). Reuse terms have not been confirmed by the SCI."
         },
         {
           name: "United Nations data, table 28, Iran 2016 religion (national)",
@@ -57,9 +56,9 @@
         }
       ],
       accessData: {
-        sourceOfRecord: "Statistical Centre of Iran (SCI), <a href=\"https://amar.org.ir\" target=\"_blank\" rel=\"noopener\">amar.org.ir</a> (unreachable from the build sandbox; raw inputs served by pinned institutional mirrors); boundaries from <a href=\"https://www.naturalearthdata.com/downloads/10m-cultural-vectors/\" target=\"_blank\" rel=\"noopener\">Natural Earth</a> 1:10m admin-1.",
+        sourceOfRecord: "Statistical Centre of Iran (SCI), <a href=\"https://amar.org.ir\" target=\"_blank\" rel=\"noopener\">amar.org.ir</a> (unreachable at retrieval; raw inputs served by pinned institutional mirrors); boundaries from <a href=\"https://www.naturalearthdata.com/downloads/10m-cultural-vectors/\" target=\"_blank\" rel=\"noopener\">Natural Earth</a> 1:10m admin-1.",
         tables: "SCI table 18 for 2006, Statistical Yearbook 1390 table 2.18 for 2011, and Statistical Yearbook 1395 population chapter table 3-18 for 2016. The area-summary religious_affiliation fields carry the census Total minus Not stated; the no_religion fields are null because the SCI publishes no no-religion category. Every concordance-unit category sum reconciles exactly to the SCI published national total for each wave.",
-        licence: "No explicit SCI reuse licence was located; the product carries SCI attribution and written SCI confirmation of reuse terms is pending. Natural Earth geometry is public domain.",
+        licence: "No explicit SCI reuse licence was located; the product carries SCI attribution, and reuse terms have not been confirmed by the SCI. Natural Earth geometry is public domain.",
         script: "scripts/build_ir_area_summary.R",
         manifests: [
           { label: "ir-census-religion-2006-2016", href: "docs/manifests/ir-census-religion-2006-2016.json" }

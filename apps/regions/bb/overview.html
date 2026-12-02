@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-Y57yqrCLs60jwKXkNtEWUKuhr8xWvgwT77cy3t7seoM='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-nNznbihUQEQRAmIx5/AB7Vvpj9KEPTXK8DwzhUhTZpY='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Barbados · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,9 +11,8 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Barbados research map; every string traces to
-    // research/countries/bb/route-probe.md, the manifest
-    // docs/manifests/bb-census-religion-2010.json, or the live REGION_CONFIG in
+    // public record for the Barbados research map; every string traces to the
+    // census source, the data manifest, or the live REGION_CONFIG in
     // apps/regions/bb/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "BB",
@@ -30,7 +29,7 @@
         "Counts are the 2010 Census Volume 1 Table 02.06 integer full-count (Both Sexes). Both national margins close exactly: every parish column and every one of the twenty-three religion rows sums to the printed national total of 226,193, with no cell suppression. Printed '-' cells are transcribed as 0.",
         "Percentages use each parish's Tabulable Population, the enumerated population carried through the 2010 census cross-tabulations (national 226,193), not the separate Estimated Resident Population (277,821). The difference of 51,628 is the census undercount and is not a religion quantity. The Not Stated non-response line stays in the denominator and in neither share; the two shares therefore need not sum to 100.",
         "No religion is the sharpest published parish gradient: 20.6% nationally (46,559 of 226,193), from 16.3% in St. Philip and 16.7% in St. James to 25.7% in St. Joseph, with urban St. Michael second (23.6%) and the rural St. Lucy (22.5%) and St. George (22.1%) close behind. Anglican affiliation is heaviest in the traditional plantation belt (St. John 37.5%, St. Philip 29.9%) and lightest in the north (St. Andrew 15.2%, St. Lucy 17.3%).",
-        "Only the 2010 wave ships at parish level, and no change metric is offered. Religion is cross-tabulated by parish only in the 2010 census. The 2021 census collected religion (questionnaire item P11) but published no religion table in any geography; 1990 and 2000 religion are national only (2000 National Census Report Table 2.7). A 2021 parish religion cross-tab is a BSS data request, recorded as a courtesy ask for the investigator.",
+        "Only the 2010 wave ships at parish level, and no change metric is offered. Religion is cross-tabulated by parish only in the 2010 census. The 2021 census collected religion (questionnaire item P11) but published no religion table in any geography; 1990 and 2000 religion are national only (2000 National Census Report Table 2.7). A 2021 parish map would need a religion-by-parish table from the BSS.",
         "The boundary frame is geoBoundaries BRB ADM1, eleven parishes, represented year 2005. The eleven census parishes join one-to-one by a St. -> Saint name crosswalk (Christ Church identical in both); the join is 11 of 11, with eleven distinct geometries.",
         "No governed Barbados place-of-worship snapshot ships with this product; place counts and density metrics are null."
       ],
@@ -40,7 +39,7 @@
           href: "https://stats.gov.bb/wp-content/uploads/2020/03/2010-PHC-Report-Vol-1.pdf",
           construct: "Census religious affiliation by parish, integer full-count (Both Sexes), twenty-three verbatim categories, Tabulable Population denominator (226,193)",
           years: "2010",
-          licence: "BSS Open Licence Agreement — a worldwide, royalty-free non-exclusive grant to freely use, adapt, and distribute the data for commercial and non-commercial purposes, conditioned on the acknowledgement-of-source notice. Licence status: accepted."
+          licence: "BSS Open Licence Agreement — a worldwide, royalty-free non-exclusive grant to freely use, adapt, and distribute the data for commercial and non-commercial purposes, conditioned on the acknowledgement-of-source notice."
         },
         {
           name: "geoBoundaries Barbados ADM1 boundaries",
@@ -53,7 +52,7 @@
       accessData: {
         sourceOfRecord: "Barbados Statistical Service, <a href=\"https://stats.gov.bb/\" target=\"_blank\" rel=\"noopener\">BSS</a>: the 2010 Population and Housing Census, Volume 1, Table 02.06, religion by parish; boundaries from <a href=\"https://www.geoboundaries.org/api/current/gbOpen/BRB/ADM1/\" target=\"_blank\" rel=\"noopener\">geoBoundaries BRB ADM1</a>.",
         tables: "Table 02.06 is the source of record for the shipped counts. It prints integer full-count Both Sexes cells for twenty-three religion categories across the eleven parishes plus a national Total column. Every parish column and every religion row sums to the printed national total of 226,193 (Anglican 53,969; Pentecostal 44,093; None 46,559; Not Stated 2,776). The area-summary religious_affiliation_percent field is the parish population minus the None and Not Stated lines; the no_religion_percent field is the single None line. Table 02.05 (national religion by age, same 226,193 universe) corroborates the national margins.",
-        licence: "Census reuse is accepted under the BSS Open Licence Agreement (stats.gov.bb/open-licence-agreement/), which grants a worldwide, royalty-free non-exclusive licence to freely use, copy, modify, adapt, and distribute the data for commercial and non-commercial purposes, conditioned on the acknowledgement-of-source notice. The required value-added-product notice rides on the map: 'This product was adapted from the Barbados Statistical Service's information, which is licensed under the Barbados Statistical Service's Open Licence Agreement.' The BSS Terms and Conditions route data use to the Open Licence Agreement. The geoBoundaries BRB ADM1 boundary is CC BY 2.5 Generic per the release metadata, source Wikimedia Commons.",
+        licence: "Census figures are reused under the BSS Open Licence Agreement (stats.gov.bb/open-licence-agreement/), which grants a worldwide, royalty-free non-exclusive licence to freely use, copy, modify, adapt, and distribute the data for commercial and non-commercial purposes, conditioned on the acknowledgement-of-source notice. The required value-added-product notice rides on the map: 'This product was adapted from the Barbados Statistical Service's information, which is licensed under the Barbados Statistical Service's Open Licence Agreement.' The BSS Terms and Conditions route data use to the Open Licence Agreement. The geoBoundaries BRB ADM1 boundary is CC BY 2.5 Generic per the release metadata, source Wikimedia Commons.",
         script: "scripts/build_bb_area_summary.R",
         manifests: [
           { label: "bb-census-religion-2010", href: "docs/manifests/bb-census-religion-2010.json" }

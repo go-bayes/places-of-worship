@@ -49,7 +49,7 @@
       "citation": "INE, Limites DPA Censal (Comunas_Simp16R), 346 communes.",
       "access_limits": null,
       "redistribution_limits": "The simplified derived boundary is committed under CC BY-SA 4.0 with attribution to INE and the share-alike notice.",
-      "notes": "346 communes with CUT codes; joins the 2024 census one-to-one. Extent includes Isla de Pascua (CUT 5201) and the Comuna Antartica (CUT 12202, -89 lat, Chilean Antarctic claim), rendered as the official record. The alternative geoBoundaries CHL ADM3 (CC BY 3.0 IGO, 345 units, name-only) is recorded in the probe as the explicit-licence swap-in."
+      "notes": "346 communes with CUT codes; joins the 2024 census one-to-one. Extent includes Isla de Pascua (CUT 5201) and the Comuna Antartica (CUT 12202, -89 lat, Chilean Antarctic claim), rendered as the official record. An alternative boundary with an explicit licence is geoBoundaries CHL ADM3 (CC BY 3.0 IGO, 345 units, name-only)."
     }
   ],
   "indicators": [

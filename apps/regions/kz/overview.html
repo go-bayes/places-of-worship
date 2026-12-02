@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-mgDcSdKlxrUZQm/3zs8NsZ4uF1ovgwMVnGvNzg+fP2s='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-k/GSoNRLYeQC5KUwhnFVChazkqT4aOxmDu2eXZ5IMKk='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Kazakhstan · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,9 +11,8 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Kazakhstan research map; every string traces to
-    // research/countries/kz/route-probe.md, the manifest
-    // docs/manifests/kz-census-religion-2009-2021.json, or the live
+    // public record for the Kazakhstan research map; every string traces to the
+    // kz-census-religion-2009-2021 provenance manifest or the live
     // REGION_CONFIG in apps/regions/kz/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "KZ",
@@ -67,7 +66,7 @@
       accessData: {
         sourceOfRecord: "Bureau of National Statistics of the Republic of Kazakhstan, <a href=\"https://stat.gov.kz/\" target=\"_blank\" rel=\"noopener\">BNS</a>: the 2009 and 2021 National Population Census Brief Results, Section 7.1, religion by region; 2009 boundaries from <a href=\"https://www.geoboundaries.org/api/current/gbOpen/KAZ/ADM1/\" target=\"_blank\" rel=\"noopener\">geoBoundaries KAZ ADM1</a> and 2021 boundaries from <a href=\"https://data.humdata.org/dataset/cod-ab-kaz\" target=\"_blank\" rel=\"noopener\">OCHA COD-AB KAZ ADM1</a>.",
         tables: "Section 7.1 (Население по вероисповеданию, Все население / Оба пола) is the source of record for both waves. The seven top-level categories are identical across waves; the printed column order differs (2009 prints Other, Non-believers, Refused; 2021 prints Other, Refused, Non-believers), and each wave is transcribed in its own printed order and labelled by wave, never by position. The area-summary religious_affiliation_percent field sums Islam, Christianity, Judaism, Buddhism, and Other over the printed region total; no_religion_percent carries the Non-believers line; Refused to indicate stays in the denominator and in neither share.",
-        licence: "Census reuse is accepted under the BNS open reuse grant, which permits reuse for any purpose (including in full) with a reference to the source (stat.gov.kz/en/description/, captured in English and Russian). No courtesy ask is needed. The 2009 boundary is ODbL (OpenStreetMap via geoBoundaries) with the share-alike and attribution notice; the 2021 boundary is CC BY-IGO (OCHA / UNHCR).",
+        licence: "Census data are reused under the BNS open reuse grant, which permits reuse for any purpose (including in full) with a reference to the source (stat.gov.kz/en/description/, captured in English and Russian). The 2009 boundary is ODbL (OpenStreetMap via geoBoundaries) with the share-alike and attribution notice; the 2021 boundary is CC BY-IGO (OCHA / UNHCR).",
         script: "scripts/build_kz_area_summary.R",
         manifests: [
           { label: "kz-census-religion-2009-2021", href: "docs/manifests/kz-census-religion-2009-2021.json" }

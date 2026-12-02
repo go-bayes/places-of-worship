@@ -16,7 +16,7 @@
     "source_dataset_id": null,
     "snapshot_date": null,
     "basis": "no governed Grenada place-of-worship snapshot is included in this census-religion release",
-    "notes": "The Grenada lane ships census-religion count and share metrics only; place metrics are null."
+    "notes": "This release carries census-religion count and share metrics only; place metrics are null."
   },
   "source_datasets": [
     {
