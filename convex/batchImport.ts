@@ -381,9 +381,6 @@ export const adminImportOccupancyBatch = internalMutation({
         });
         continue;
       }
-      if (consulted && !isValidObservationDate(consulted)) {
-        throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
-      }
       // deep-time stage 1, for a fresh import after its duplicate check: the
       // rows' own dates and the curator's confirmations. a place's first_date
       // is read from its first row, so its confirmation goes on that row
@@ -431,6 +428,10 @@ export const adminImportOccupancyBatch = internalMutation({
         continue;
       }
 
+      // a place that would write a record reads the file's consulted date
+      if (consulted && !isValidObservationDate(consulted)) {
+        throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
+      }
       const taskId = `batch-claim:${countryCode.toLowerCase()}:${args.batchId}:${rowNumber}`;
       const draftId = `${taskId}:draft`;
       const taskBrief = `Imported from ${args.source.title}, entry ${locator}. Confirm the place's identity and location, then confirm, override, or reject each derived census-year state in the occupancy panel.`;

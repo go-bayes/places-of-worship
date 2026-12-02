@@ -471,3 +471,18 @@ test("a documentary date before 1000 cannot rest on a cited imagery source", asy
   await assert.rejects(evidence.restoreEvidenceDraft._handler(w.as(ra), { evidenceDraftId: "d2", reason: "Restoring the record for review." }), /cited source is imagery or a field observation/);
   assert.equal(w.rows.evidence_versions.length, 0);
 });
+
+test("a confirmation added to a source date that cites imagery meets the cited-source check", async () => {
+  const { w, ra, curator } = await setup();
+  w.rows.sources.push({ _id: "sources_2", source_id: "src-street", source_type: "street_imagery", status: "active", title: "Street imagery" });
+  await save(w, ra, "d1", guided({ source_date_or_capture_date: "0920-05-01" }));
+  await submit(w, ra, "d1").catch(() => {});
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
+  // a record submitted under the earlier rules, citing imagery
+  row.source_id = "src-street";
+  row.draft_status = "submitted";
+  w.rows.task_events.push({ _id: "task_events_d1s", event_id: "d1s", task_id: "task-vu-1", event_type: "submitted_for_review", evidence_draft_id: "d1", occurred_at: 1, actor_role: "ra" });
+  await assert.rejects(save(w, curator, "d1", guided({ source_date_or_capture_date: "0920-05-01", confirmed_dates: [{ date: "0920-05-01", confirmed_by: "curator" }] })), /cited source is imagery or a field observation/);
+  // a note-only edit still saves
+  await save(w, curator, "d1", guided({ source_date_or_capture_date: "0920-05-01", evidence_note: "A note only." }));
+});

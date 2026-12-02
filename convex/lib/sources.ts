@@ -88,20 +88,27 @@ export async function resolveCitedSource(
 // source being documentary. a record that cites a register source which is
 // imagery or a field observation keeps its source date in 1000 to 2100. the
 // check runs on a first submission or activation (before is null) and on any
-// write that sets the record's source date, source type or citation
+// write that sets the record's source date, source type, citation or the
+// confirmation of its source date
 type CitingRecord = {
   source_date_or_capture_date?: string;
   source_type?: string;
   source_id?: string;
   observation_contract_version?: string;
+  confirmed_dates?: readonly { date: string; confirmed_by: string }[];
 };
+// the confirmer the record lists for its own source date, or ""
+function sourceDateConfirmer(record: CitingRecord): string {
+  const date = record.source_date_or_capture_date?.trim() ?? "";
+  return (record.confirmed_dates ?? []).find((entry) => entry.date === date)?.confirmed_by ?? "";
+}
 export async function assertCitedSourcePurpose(
   ctx: QueryCtx | MutationCtx,
   before: CitingRecord | null,
   record: CitingRecord,
 ): Promise<void> {
   const keys = ["source_date_or_capture_date", "source_type", "source_id", "observation_contract_version"] as const;
-  if (before !== null && keys.every((key) => before[key] === record[key])) return;
+  if (before !== null && keys.every((key) => before[key] === record[key]) && sourceDateConfirmer(before) === sourceDateConfirmer(record)) return;
   const sourceId = record.source_id?.trim();
   if (!sourceId) return;
   const early = evidenceDateFields(record as Parameters<typeof evidenceDateFields>[0])
