@@ -5,11 +5,16 @@
 database/backups/
 database/dumps/
 
+# agent instructions are kept in the project's private records, not in the public repository
+/AGENTS.md
+
 # Environment and Configuration
 .env
 .env.local
 .env.*.local
 .pow/
+# no page loads apps/global/config.js since 2026-10-13; the ignore stays so
+# a leftover local copy carrying keys cannot be committed
 apps/global/config.js
 config/local.yml
 config/secrets.yml
@@ -77,6 +82,7 @@ docker-compose.override.yml
 *.swp
 *.swo
 *~
+.playwright-mcp/
 
 # OS Generated
 .DS_Store
@@ -240,10 +246,12 @@ test_datasets/
 *.v1
 *.v2
 *.version_*
-# the committed pow-export-bundle.v1 fixture is a small, deterministic
-# contract fixture (schemas/fixtures/), not a versioned data dump
+# the committed pow-export-bundle.v1 and v2 fixtures are small, deterministic
+# contract fixtures (schemas/fixtures/), not versioned data dumps
 !schemas/fixtures/pow-export-bundle.v1/
 !schemas/fixtures/pow-export-bundle.v1/**
+!schemas/fixtures/pow-export-bundle.v2/
+!schemas/fixtures/pow-export-bundle.v2/**
 
 # the global gitignore excludes *.csv; source extracts in archive are project records
 !archive/statsnz-2023-census-totals-sa2/*.csv
@@ -260,3 +268,6 @@ local/
 
 # agent research pilot: unredacted run directories stay local
 scripts/agent_research/runs/
+
+# vendored third-party builds (apps/vendor) are tracked
+!apps/vendor/**/dist/

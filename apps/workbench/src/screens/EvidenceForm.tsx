@@ -605,9 +605,10 @@ function AssessmentFields(props: {
               })
             }
           >
+            {/* definition 0.1.7 wording; the stored values are unchanged */}
             <option value="not_assessed">not assessed</option>
-            <option value="present">present</option>
-            <option value="absent">absent</option>
+            <option value="present">in use</option>
+            <option value="absent">not in use</option>
             <option value="uncertain">uncertain</option>
           </select>
         </div>

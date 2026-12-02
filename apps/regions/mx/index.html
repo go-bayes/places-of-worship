@@ -2,24 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-FSJ/V6TAGI6Gl//bcxRkk+r7U44s+6fqPmzG0xGw1Yo='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Places of Worship | Mexico Research Map</title>
-  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
-  <link href="../../shared/map-shell.css?v=20260904a" rel="stylesheet">
-  <link href="../../global/styles/maplibre-flat.css?v=20260904a" rel="stylesheet">
-  <link href="../_shared/region-map.css?v=20260904a" rel="stylesheet">
+  <title>religionmap.org · Mexico</title>
+  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
+  <link href="../../shared/map-shell.css?v=20261103d" rel="stylesheet">
+  <link href="../../global/styles/maplibre-flat.css?v=20261123c" rel="stylesheet">
+  <link href="../_shared/region-map.css?v=20261103c" rel="stylesheet">
 </head>
 <body>
   <div id="region-root"></div>
   <script src="../../global/config.public.js"></script>
-  <script src="../../global/config.js"></script>
-  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js" integrity="sha384-uofOi1moPDuBpTo0FkNAG4WsnGegNBw9g6c0yU85W9DOyVkz3Ht2vKC744Y92hu0" crossorigin="anonymous"></script>
   <script>
     // the country page stays declarative; shared behaviour lives in
     // ../_shared/region-map.js and keys on this config plus the data files
     window.REGION_CONFIG = {
       countryCode: "MX",
-      title: "Places of Worship | Mexico Research Map",
+      title: "religionmap.org · Mexico",
       center: [-102.5, 23.6],
       initialZoom: 4,
       censusLevels: {
@@ -27,6 +27,9 @@
           label: "Municipality",
           boundaries: "data/mx_municipality_2020.geojson",
           summary: "data/area_summary_municipality.json",
+          summaryColumns: "data/area_summary_municipality.columns.json",
+          summaryColumnsSha256: "bc8c972e4b2ddf3709b4014aa257f704682593def1d21c31c458147caaaf5031",
+          summarySha256: "cba667dc533efb86d04036c310a5d0b4bab0e99c4b2a144e8805e1e0c2ac393e",
           codeProp: "area_code",
           nameProp: "area_name",
           credit: "Boundaries &copy; INEGI Marco Geoestadistico, Censo de Poblacion y Vivienda 2020"
@@ -82,7 +85,7 @@
         ]
       },
       wordmarkLinks: [
-        { id: "wordmark-global", label: "Global map", href: "../../global/", title: "Open the global map" },
+        { id: "wordmark-global", label: "religionmap.org", href: "../../global/", title: "Open the global map" },
         { id: "verification-link", label: "Submit evidence", href: "verification.html", title: "Open the RA verification map" },
         { id: "review-link", label: "Review evidence", href: "review.html", title: "Review submitted evidence" }
       ],
@@ -92,7 +95,7 @@
     };
   </script>
   <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20260921a"></script>
-  <script src="../../shared/datamaps-switcher.js?v=20260717d"></script>
+  <script src="../_shared/region-map.js?v=20261202u"></script>
+  <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
 </body>
 </html>

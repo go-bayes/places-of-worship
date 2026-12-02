@@ -1,8 +1,10 @@
+import { submitEvidenceDraftResult, submitEvidenceDraftWithOccupanciesResult } from "./lib/submissionReceiptModel";
+export { submitEvidenceDraftResult, submitEvidenceDraftWithOccupanciesResult } from "./lib/submissionReceiptModel";
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { evidenceDraftInput, functionChainInput, occupancySegmentInput, taskBatchInput, taskInput } from "./model";
+import { evidenceDraftInput, functionChainInput, occupancyLinkInput, occupancySegmentInput, taskBatchInput, taskInput } from "./model";
 import { assertOwnsOrCanReview, canReview, chooseActorRole, requireUser } from "./lib/auth";
 import {
   MEDIUM_TEXT_MAX,
@@ -14,14 +16,14 @@ import {
   assertTaskReasonLimit,
 } from "./lib/limits";
 import { assertNotRapidContract, isRapidCurrentDraft } from "./lib/rapidEntry";
-import { evidenceIntakeRefusal } from "./lib/intakeGate";
+import { evidenceIntakeRefusal, isDecidedTaskStatus } from "./lib/intakeGate";
 import { dateFloorYear, targetYearsOrEmpty } from "./lib/countryYears";
 import { assignedTaskPeriodProblem } from "./lib/assignedTaskPeriods";
-import { assertOccupancySet, occupancyReferenceDate } from "./lib/occupancies";
+import { assertOccupancySet, functionChainContextFor, occupancyReferenceDate } from "./lib/occupancies";
 import { assertChainAgreesWithPeriods, assertFunctionChain } from "./lib/functionChain";
 import { intakeRateLimiter } from "./lib/rateLimits";
 import { assertRapidSubmissionId } from "./lib/rapidEntry";
-import { recordFunctionChain, recordOccupancySet, taskPoint } from "./occupancies";
+import { assertV1WritesAccepted, recordFunctionChain, recordOccupancySet, taskPoint } from "./occupancies";
 import { assertWideEvidenceRowFields } from "./lib/wideEvidenceFields";
 import { resolveCitedSource } from "./lib/sources";
 import { appendTaskEvent } from "./lib/taskEvents";
@@ -235,7 +237,7 @@ export const restoreEvidenceDraft = mutation({
       throw new Error("Only a superseded or withdrawn record can be restored.");
     }
     const task = await getTaskOrThrow(ctx, draft.task_id);
-    if (["reviewed", "pi_accepted", "exported"].includes(task.status)) {
+    if (isDecidedTaskStatus(task.status)) {
       throw new Error("Reopen the task before restoring evidence on it.");
     }
 
@@ -486,7 +488,12 @@ async function upsertSpreadsheetTask(ctx: any, taskRecord: any, user: Doc<"users
     return "inserted";
   }
 
+  // an import never decides a task: a closed existing task keeps its status,
+  // and an imported decided status (reviewed, pi_accepted, exported) is not
+  // applied to an existing task, so a reopened task cannot reach export
+  // without a new acceptance (jb ruling 2026-10-15)
   const status = closedTaskStatuses.has(existing.status)
+    || (taskRecord.status !== undefined && isDecidedTaskStatus(taskRecord.status))
     ? existing.status
     : taskRecord.status ?? "needs_review";
   await ctx.db.patch(existing._id, {
@@ -598,19 +605,20 @@ async function importSubmittedSpreadsheetDraft(
   return existing === null ? "inserted" : "updated";
 }
 
-export const saveEvidenceDraft = mutation({
-  args: {
+export const saveEvidenceDraftArgs = v.object({
     taskId: v.string(),
     evidenceDraftId: v.optional(v.string()),
     draft: evidenceDraftInput,
     clientContext: v.optional(v.any()),
-  },
-  returns: v.object({
+  });
+export const saveEvidenceDraftResult = v.object({
     evidence_draft_id: v.string(),
     task_id: v.string(),
     task_status: v.union(v.literal("needs_review"), v.literal("reviewed"), v.literal("draft_saved")),
-  }),
-  handler: async (ctx, args) => {
+  });
+
+// shared transaction body; the legacy endpoint retains its input and result contracts
+export async function saveEvidenceDraftHandler(ctx: MutationCtx, args: typeof saveEvidenceDraftArgs.type): Promise<typeof saveEvidenceDraftResult.type> {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     const task = await getTaskOrThrow(ctx, args.taskId);
     assertOwnsOrCanReview(user._id, user.roles, task.assigned_to);
@@ -712,7 +720,12 @@ export const saveEvidenceDraft = mutation({
       clientContext: args.clientContext,
     });
     return { evidence_draft_id: draftId, task_id: args.taskId, task_status: newTaskStatus };
-  },
+  }
+
+export const saveEvidenceDraft = mutation({
+  args: saveEvidenceDraftArgs.fields,
+  returns: saveEvidenceDraftResult,
+  handler: saveEvidenceDraftHandler,
 });
 
 export const importSubmittedEvidenceDrafts = mutation({
@@ -772,14 +785,13 @@ const revisionTransitions = {
   unresolved_note: "unresolved_note",
 } as const;
 
-export const reviseEvidenceDraft = mutation({
-  args: {
+export const reviseEvidenceDraftArgs = v.object({
     taskId: v.string(),
     // evidence-version.v1: a correction joins the submission's version
     // family; a new dated observation starts a family that follows it
     intent: v.optional(revisionIntent),
-  },
-  returns: v.object({
+  });
+export const reviseEvidenceDraftResult = v.object({
     task_id: v.string(),
     previous_evidence_draft_id: v.string(),
     evidence_draft_id: v.string(),
@@ -788,8 +800,10 @@ export const reviseEvidenceDraft = mutation({
       v.literal("needs_review"),
       v.literal("unresolved_note"),
     ),
-  }),
-  handler: async (ctx, args) => {
+  });
+
+// shared transaction body; the legacy endpoint retains its input and result contracts
+export async function reviseEvidenceDraftHandler(ctx: MutationCtx, args: typeof reviseEvidenceDraftArgs.type): Promise<typeof reviseEvidenceDraftResult.type> {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     const task = await getTaskOrThrow(ctx, args.taskId);
     const nextStatus = revisionTransitions[task.status as keyof typeof revisionTransitions];
@@ -935,26 +949,26 @@ export const reviseEvidenceDraft = mutation({
       evidence_draft_id: revisionDraftId,
       task_status: nextStatus,
     };
-  },
+  }
+
+export const reviseEvidenceDraft = mutation({
+  args: reviseEvidenceDraftArgs.fields,
+  returns: reviseEvidenceDraftResult,
+  handler: reviseEvidenceDraftHandler,
 });
 
-export const submitEvidenceDraft = mutation({
-  args: {
+export const submitEvidenceDraftArgs = v.object({
     evidenceDraftId: v.string(),
     note: v.optional(v.string()),
     // optional idempotency token; without it a retry of unchanged content
     // still returns the existing version because the version is content-
     // addressed (evidence-version.v1)
     clientSubmissionId: v.optional(v.string()),
-  },
-  returns: v.object({
-    task_id: v.string(),
-    evidence_draft_id: v.string(),
-    task_status: v.literal("needs_review"),
-    evidence_version_hash: v.string(),
-    deduped: v.boolean(),
-  }),
-  handler: async (ctx, args) => {
+  });
+
+
+// shared transaction body; the legacy endpoint retains its input and result contracts
+export async function submitEvidenceDraftHandler(ctx: MutationCtx, args: typeof submitEvidenceDraftArgs.type): Promise<typeof submitEvidenceDraftResult.type> {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     assertTaskReasonLimit("submission note", args.note);
     if (args.clientSubmissionId !== undefined) assertRapidSubmissionId(args.clientSubmissionId);
@@ -1007,7 +1021,12 @@ export const submitEvidenceDraft = mutation({
     }
     await markDraftSubmitted(ctx, draft, task, user, now, args.note, undefined, version.object_hash);
     return { task_id: draft.task_id, evidence_draft_id: args.evidenceDraftId, task_status: "needs_review" as const, evidence_version_hash: version.object_hash, deduped: false };
-  },
+  }
+
+export const submitEvidenceDraft = mutation({
+  args: submitEvidenceDraftArgs.fields,
+  returns: submitEvidenceDraftResult,
+  handler: submitEvidenceDraftHandler,
 });
 
 const guidedSubmissionClientContext = v.object({
@@ -1023,29 +1042,21 @@ const guidedSubmissionClientContext = v.object({
 // transition, period replacement, derived proposals, and events either all
 // commit or all roll back. Saved draft cards therefore remain recoverable
 // after any failed final submission.
-export const submitEvidenceDraftWithOccupancies = mutation({
-  args: {
+export const submitEvidenceDraftWithOccupanciesArgs = v.object({
     evidenceDraftId: v.string(),
     note: v.optional(v.string()),
     clientSubmissionId: v.string(),
     segments: v.array(occupancySegmentInput),
     // pr-f: the function chain recorded under the period cards
     chain: v.optional(functionChainInput),
+    // definition 0.1.7: the community-use links of occupancy_v2 periods
+    links: v.optional(v.array(occupancyLinkInput)),
     clientContext: v.optional(guidedSubmissionClientContext),
-  },
-  returns: v.object({
-    task_id: v.string(),
-    evidence_draft_id: v.string(),
-    task_status: v.literal("needs_review"),
-    occupancy_ids: v.array(v.string()),
-    derived_years: v.array(v.number()),
-    conflict_years: v.array(v.number()),
-    derived_function_years: v.optional(v.array(v.number())),
-    period_count: v.number(),
-    deduped: v.boolean(),
-    evidence_version_hash: v.optional(v.string()),
-  }),
-  handler: async (ctx, args) => {
+  });
+
+
+// shared transaction body; the legacy endpoint retains its input and result contracts
+export async function submitEvidenceDraftWithOccupanciesHandler(ctx: MutationCtx, args: typeof submitEvidenceDraftWithOccupanciesArgs.type): Promise<typeof submitEvidenceDraftWithOccupanciesResult.type> {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     assertTaskReasonLimit("submission note", args.note);
     assertRapidSubmissionId(args.clientSubmissionId);
@@ -1120,7 +1131,9 @@ export const submitEvidenceDraftWithOccupancies = mutation({
     const now = Date.now();
     const referenceDate = occupancyReferenceDate(draft.source_date_or_capture_date, now);
     if (args.segments.length > 0) {
-      assertOccupancySet(args.segments, referenceDate, taskPoint(task), dateFloorYear(task.country_code));
+      assertOccupancySet(args.segments, referenceDate, taskPoint(task), dateFloorYear(task.country_code), args.links);
+      // the v1 cut-over (DECISION_DEFAULTS.refuse_v1_writes_from) holds on every contributor route
+      assertV1WritesAccepted(args.segments, now);
       await intakeRateLimiter.limit(ctx, "occupancyPerUser", { key: user._id, throws: true });
       await intakeRateLimiter.limit(ctx, "occupancyGlobal", { throws: true });
     }
@@ -1130,7 +1143,7 @@ export const submitEvidenceDraftWithOccupancies = mutation({
       if (args.segments.length === 0) {
         throw new Error("The function chain rests on the periods' source; record at least one period with it.");
       }
-      assertFunctionChain(args.chain, referenceDate, dateFloorYear(task.country_code));
+      assertFunctionChain(args.chain, referenceDate, dateFloorYear(task.country_code), functionChainContextFor(args.segments, args.links));
       assertChainAgreesWithPeriods(args.chain, args.segments);
     }
     const actorRole = chooseActorRole(user, ["ra", "reviewer", "curator", "admin"]);
@@ -1144,6 +1157,7 @@ export const submitEvidenceDraftWithOccupancies = mutation({
       submissionKey,
       submissionToken: args.clientSubmissionId,
       segments: args.segments,
+      links: args.links,
       now,
       clientContext: args.clientContext,
       eventTaskStatus: "needs_review",
@@ -1160,6 +1174,7 @@ export const submitEvidenceDraftWithOccupancies = mutation({
         submissionToken: args.clientSubmissionId,
         chain: args.chain,
         segments: args.segments,
+        links: args.links,
         referenceDate,
         now,
       });
@@ -1187,7 +1202,12 @@ export const submitEvidenceDraftWithOccupancies = mutation({
       deduped: false,
       evidence_version_hash: version.object_hash,
     };
-  },
+  }
+
+export const submitEvidenceDraftWithOccupancies = mutation({
+  args: submitEvidenceDraftWithOccupanciesArgs.fields,
+  returns: submitEvidenceDraftWithOccupanciesResult,
+  handler: submitEvidenceDraftWithOccupanciesHandler,
 });
 
 export const submitUnresolvedNote = mutation({

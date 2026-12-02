@@ -52,7 +52,7 @@ const context = vm.createContext({
   window, document, localStorage, sessionStorage: localStorage, navigator,
   URLSearchParams, Map, Set, Date, Number, String, Boolean, Object, Array, Math, JSON, RegExp, Intl, console, setTimeout, clearTimeout, Promise, Error,
 });
-for (const file of ["occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
+for (const file of ["status-vocabulary.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, { filename: file });
 }
 
@@ -227,6 +227,181 @@ const feature = (t) => ({ type: "Feature", properties: { task_id: t.task_id, nam
     '<div class="detail-state"><span class="state-pill tone-act" title="The reviewer asked for more evidence.">Changes requested</span><span class="muted">The reviewer asked for more evidence.</span></div>',
   );
   assert.equal(app.detailStateHtml("t-unknown"), "", "a task the page knows nothing about shows no pill");
+}
+
+// 7. reopening a decided task (jb ruling 2026-10-15): the flag shows on the
+// row, the detail and my work with its reason escaped; a decided task's note
+// offers "Reopen with a reason"; the reason is checked before anything is sent
+{
+  const flagged = task("t-flag", "reopened", {
+    reopened_after_decision: { from_status: "pi_accepted", reopened_at: 5, reopened_by: "user_1", reason: "<img src=x onerror=alert(1)> new register" },
+  });
+  const app = fresh();
+  app.rapidCorrectionTaskIds = new Set();
+  app.backendTasksById.set(flagged.task_id, flagged);
+  app.filteredTasks = [feature(flagged)];
+  const list = element("taskList", { hidden: false });
+  app.renderTaskList();
+  assert.match(list.innerHTML, /<span class="state-pill tone-act" title="Reopened after decision \(was accepted\): &lt;img[^"]*">Reopened after decision<\/span>/, "the row carries the marker, reason escaped in the title");
+  assert.doesNotMatch(list.innerHTML, /<img/);
+  const detail = app.detailStateHtml("t-flag");
+  assert.match(detail, /Reopened after decision<\/span>/);
+  assert.match(detail, /Reopened after decision \(was accepted\)\. Reason given: &lt;img src=x onerror=alert\(1\)&gt; new register/);
+  assert.doesNotMatch(detail, /<img/);
+  const mine = app.myWorkEntryHtml({ task: flagged, latestDraft: null, latestReview: null });
+  assert.match(mine, />Reopened after decision<\/span>/);
+  // an unflagged task shows no marker
+  app.backendTasksById.set("t-plain", task("t-plain", "reopened"));
+  assert.equal(app.reopenFlagPillHtml(app.backendTasksById.get("t-plain")), "");
+  assert.doesNotMatch(app.detailStateHtml("t-plain"), /Reopened after decision/);
+
+  // a decided task's notice offers the reopen control, each decided status once
+  for (const status of ["reviewed", "pi_accepted", "exported"]) {
+    const decided = task(`t-${status}`, status);
+    app.backendTasksById.set(decided.task_id, decided);
+    const note = app.formModeNoticeHtml({ task_id: decided.task_id });
+    assert.match(note, /data-detail-reopen="t-/, status);
+    assert.match(note, />Reopen with a reason<\/button>/, status);
+    assert.doesNotMatch(note, /unless JB reopens it/, status);
+  }
+  const waiting = task("t-waiting", "needs_review");
+  app.backendTasksById.set(waiting.task_id, waiting);
+  assert.doesNotMatch(app.formModeNoticeHtml({ task_id: "t-waiting" }), /data-detail-reopen/);
+
+  // the reason block is markup only: the task id is escaped, no prompt
+  const block = app.reopenReasonBlockHtml('t-"><b>');
+  assert.match(block, /data-reopen-reason-for="t-&quot;&gt;&lt;b&gt;"/);
+  assert.match(block, /<textarea id="reopenReason\d+"/);
+
+  // pi_accepted and exported are now reopenable from the map
+  const { REOPEN_ELIGIBLE } = (() => {
+    const src = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+    const match = src.match(/const REOPEN_ELIGIBLE_STATUSES = new Set\(\[([^\]]*)\]\)/);
+    return { REOPEN_ELIGIBLE: [...match[1].matchAll(/"(\w+)"/g)].map((m) => m[1]) };
+  })();
+  for (const status of ["pi_accepted", "exported", "reviewed", "needs_review"]) assert.ok(REOPEN_ELIGIBLE.includes(status), status);
+  assert.ok(!REOPEN_ELIGIBLE.includes("open"));
+}
+
+// 8. the reason is checked before it is sent: under 8 characters after
+// trimming nothing goes to the server; the trimmed reason goes when it passes
+{
+  const sent = [];
+  const mkBlock = (value) => {
+    const handlers = {};
+    const problem = { textContent: "" };
+    const input = { value, focus() { this.focused = true; } };
+    const pick = { "[data-reopen-reason-input]": input, "[data-reopen-reason-problem]": problem };
+    const confirm = { addEventListener(_t, fn) { handlers.confirm = fn; } };
+    const cancel = { addEventListener(_t, fn) { handlers.cancel = fn; } };
+    pick["[data-reopen-reason-confirm]"] = confirm;
+    pick["[data-reopen-reason-cancel]"] = cancel;
+    return { handlers, problem, input, removed: false, remove() { this.removed = true; }, querySelector: (sel) => pick[sel] || null };
+  };
+  const app = fresh();
+  for (const typed of ["", "short", "   1234567   "]) {
+    const block = mkBlock(typed);
+    app.bindReopenReason(block, (reason) => sent.push(reason));
+    block.handlers.confirm();
+    assert.match(block.problem.textContent, /at least 8 characters/, JSON.stringify(typed));
+    assert.equal(block.input.focused, true);
+  }
+  assert.equal(sent.length, 0, "no short reason is sent");
+  const ok = mkBlock("  New evidence from the 1931 register.  ");
+  let cancelled = 0;
+  app.bindReopenReason(ok, (reason) => sent.push(reason), () => { cancelled += 1; });
+  ok.handlers.confirm();
+  assert.equal(sent.join("|"), "New evidence from the 1931 register.");
+  ok.handlers.cancel();
+  assert.ok(ok.removed);
+  assert.equal(cancelled, 1);
+}
+
+// 9. reopenIssueFromContext sends the typed reason for a decided task and
+// the fixed reason otherwise; a decided task with no valid reason sends nothing
+(async () => {
+  const calls = [];
+  const app = fresh();
+  app.backend = { configured: true, signedIn: true, async reopenTask(args) { calls.push(args); } };
+  app.map = { closePopup() {} };
+  app.taskHistoryByTaskId = new Map();
+  app.refreshBackendTasks = async () => {};
+  app.applyFilters = () => {};
+  app.selectTaskById = () => {};
+  const status = element("copyStatus", { hidden: false });
+  app.backendTasksById.set("t-dec", task("t-dec", "exported"));
+  app.backendTasksById.set("t-rev", task("t-rev", "needs_review"));
+  await app.reopenIssueFromContext("t-dec", null);
+  await app.reopenIssueFromContext("t-dec", null, "short");
+  assert.equal(calls.length, 0);
+  assert.match(status.textContent, /at least 8 characters/);
+  await app.reopenIssueFromContext("t-dec", null, "  A corrected opening date.  ");
+  await app.reopenIssueFromContext("t-rev", null);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].reason, "A corrected opening date.");
+  assert.equal(calls[1].reason, "Reopened from map context-dot inspection.");
+  console.log("task-state-dom: reopen ok");
+})().catch((error) => { console.error(error); process.exit(1); });
+
+// 10. the rapid-observation detail path (reviewFormHtml -> rapidReadOnlyHtml)
+// offers the same "Reopen with a reason" control for each decided status, and
+// still says nothing about asking JB; a task waiting for review gets its plain note
+{
+  const app = fresh();
+  app.rapidCorrectionTaskIds = new Set();
+  app.taskUsesRapidForm = () => true;
+  for (const status of ["reviewed", "pi_accepted", "exported"]) {
+    const decided = task(`t-rapid-${status}`, status);
+    app.backendTasksById.set(decided.task_id, decided);
+    app.latestDraftsByTaskId.set(decided.task_id, { observation_contract_version: "rapid_current_v1", current_observation_status: "present", source_date_or_capture_date: "2026-10-01", privacy_flag: "clear" });
+    const html = app.reviewFormHtml({ task_id: decided.task_id });
+    assert.match(html, /<h3>Recorded observation<\/h3>/, status);
+    assert.match(html, new RegExp(`data-detail-reopen="t-rapid-${status}"`), status);
+    assert.match(html, />Reopen with a reason<\/button>/, status);
+    assert.doesNotMatch(html, /Ask JB to reopen|unless JB reopens/, status);
+    assert.match(html, /reopen the task with a reason first/, status);
+  }
+  const waiting = task("t-rapid-wait", "needs_review");
+  app.backendTasksById.set(waiting.task_id, waiting);
+  app.latestDraftsByTaskId.set(waiting.task_id, { observation_contract_version: "rapid_current_v1", current_observation_status: "present", privacy_flag: "clear" });
+  const waitHtml = app.reviewFormHtml({ task_id: waiting.task_id });
+  assert.match(waitHtml, /This observation is waiting for review\./);
+  assert.doesNotMatch(waitHtml, /data-detail-reopen/);
+  // photos can still be added to a submitted rapid record (guy, 2026-11-10)
+  assert.match(waitHtml, /id="recordedAttachmentsBlock"/);
+}
+
+// 11. locking a submitted guided form leaves the photos block usable, but
+// still locks the form's own inputs and the inline pre-save file picker
+{
+  const app = fresh();
+  const control = (inside) => ({ disabled: false, id: "", closest(selector) {
+    if (selector !== ".attachments-block:not(.attachments-inline)") throw new Error(`unexpected selector ${selector}`);
+    return inside === "block" ? {} : null;
+  } });
+  const formInput = control("form");
+  const inlineInput = control("inline");
+  const photoInput = control("block");
+  const photoButton = control("block");
+  const saveButton = control("form");
+  const revise = control("form");
+  revise.id = "reviseSubmissionButton";
+  const original = document.querySelectorAll;
+  document.querySelectorAll = (selector) => selector.includes("button")
+    ? [photoButton, saveButton, revise]
+    : [formInput, inlineInput, photoInput];
+  try {
+    app.setReviewFormReadOnly();
+  } finally {
+    document.querySelectorAll = original;
+  }
+  assert.equal(formInput.disabled, true);
+  assert.equal(inlineInput.disabled, true);
+  assert.equal(saveButton.disabled, true);
+  assert.equal(photoInput.disabled, false);
+  assert.equal(photoButton.disabled, false);
+  assert.equal(revise.disabled, false);
+  console.log("task-state-dom: read-only photos ok");
 }
 
 console.log("task-state-dom: ok");

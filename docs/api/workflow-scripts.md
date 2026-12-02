@@ -36,6 +36,12 @@ flowchart LR
   U --> I
 ```
 
+## Map Data Transport Scripts
+
+| Script | Main entry point | Purpose | Inputs | Outputs | When to run |
+| --- | --- | --- | --- | --- | --- |
+| `scripts/build_area_summary_columns.py` | `main()` | Derive a columnar transport file beside each large governed area summary (12 levels on the US, BR, DK, MX, NZ and AU pages), round-trip it against the product, write the two SHA-256 pins into each opted-in page, and write the tracked manifest (generating commit, `manifest_sha256`, supersession of a changed version, previous manifest archived under `docs/manifests/superseded/`). The build refuses to write while the script is uncommitted. `--check` regenerates in memory and fails on any stale file, pin or manifest hash. | The committed `apps/regions/*/data/area_summary_<level>.json` products listed in the script's `TARGETS`; products are never modified. | `apps/regions/*/data/area_summary_<level>.columns.json` (schema `schemas/area-summary-columns.v1.schema.json`), the `summaryColumnsSha256` and `summarySha256` lines in the pages, and `docs/manifests/area-summary-columns.manifest.json`. | After any rebuild of a listed governed summary, and in CI (`--check`). A page opts a level in with `summaryColumns` in its `REGION_CONFIG`. |
+
 ## Task And Workpack Scripts
 
 | Script | Main entry point | Purpose | Inputs | Outputs | When to run |
@@ -52,8 +58,9 @@ flowchart LR
 | Script | Main entry point | Purpose | Inputs | Outputs | When to run |
 | --- | --- | --- | --- | --- | --- |
 | `scripts/materialise_convex_export.py` | `main()` | Materialise a JSON bundle returned by `exports:getExportBundle` into local files for `pow`. For a frozen `pow-export-bundle.v1` bundle, `export_manifest.json` is written verbatim from `files.export_manifest_json` and every other file's bytes are checked against the manifest's `files[]` before `SHA256SUMS` is written, failing closed and naming the file on any mismatch; the printed summary carries `disposition` when the bundle returned one. | JSON copied from the Convex `getExportBundle` action or query. | Ignored export directory under `exports/convex-roundtrip/<export_batch_id>/`, including `tasks.jsonl`, `task_events.jsonl`, `evidence_drafts.jsonl`, `historical_claims.jsonl`, `review_decisions.jsonl`, `site_evidence_wide.csv`, `export_manifest.json`, `SHA256SUMS`, and, for a bundle carrying them, `evidence_versions.jsonl`, `evidence_head_changes.jsonl`, `task_acceptances.jsonl`, and `review_snapshots.jsonl`. | After a curator creates and freezes a Convex export batch for a reviewed set of tasks. Follow with `pow export verify <output dir>` to check the materialised bundle against its frozen manifest. |
+| `scripts/osm_confidence_judgments.mjs` | `main()` | Convert the OSM confidence scorer's signal vectors into `agent-judgment.v1.1` rows (one `registration_confidence` row per in-scope feature, plus `status_assessment`, `location` and, where flagged, `duplicate` rows with provisional categorical confidence under standard 0.4.0). A dry run: it reads two local files and talks to no backend. It requires the data manifest, checks the vector file's hash and every scorer field against it, copies no tag-derived string, and validates every row with the same function the backend uses. `--check` regenerates the committed fixture and fails on a difference. | A signal-vector JSON Lines file and its data manifest (private; kept outside this repository). | One JSON file under `exports/` (git-ignored) with batches of at most 100 rows, the exact arguments of `agentJudgments:ingestDeterministicJudgments`, and the judgment ids. | After a scorer run, to prepare a reviewed import. Running the ingest on a deployment is a data import that needs the project lead's instruction. |
 
-Manifest tooling (`generate_manifest.py`, `validate_manifests.sh`) lives in the private research tier at `~/GIT/pow-research/pipeline/`.
+Manifest tooling (`generate_manifest.py`, `validate_manifests.sh`) is kept in the project's private records.
 
 ## Agent Research Pilot Scripts
 
@@ -75,10 +82,10 @@ from the live RA/review loop.
 | Script | Main entry point | Purpose | Notes |
 | --- | --- | --- | --- |
 | `scripts/build_nz_verification_tasks.py` | `main()` | Build static NZ verification-task GeoJSON from current cleaned NZ places. | Feeds the static map and can feed `build_convex_task_seed.py`; task outputs remain provisional. |
-| `~/GIT/pow-research/pipeline/clean_nz_places.py` | `main()` | Apply New Zealand-specific cleaning rules to current place records (private tier since 2026-08-14). | Affects current map data and review queues; preserve audit notes when rules change. |
-| `~/GIT/pow-research/pipeline/build_nz_review_queue.py` | `main()` | Build the New Zealand manual review queue from cleaned records (private tier since 2026-08-14). | Useful for non-temporal cleanup and broad quality review. |
-| `~/GIT/pow-research/pipeline/build_nz_area_summary.R` | `make_indicators()` / `make_visual_layers()` | Build territorial-authority area summaries and map visual layers (private tier since the 2026-07-13 split). | Current place counts are not yet historical target-year counts. |
-| `~/GIT/pow-research/pipeline/build_us_nhgis_deep_past.R` | script entry point | Build United States NHGIS county deep-history products for 1850 to 1936 (private tier since the 2026-07-13 split). | Reads ignored NHGIS extracts under `data/raw/us_nhgis/`; writes derived public map products. |
+| `clean_nz_places.py` (in the project's private records) | `main()` | Apply New Zealand-specific cleaning rules to current place records (private tier since 2026-08-14). | Affects current map data and review queues; preserve audit notes when rules change. |
+| `build_nz_review_queue.py` (in the project's private records) | `main()` | Build the New Zealand manual review queue from cleaned records (private tier since 2026-08-14). | Useful for non-temporal cleanup and broad quality review. |
+| `build_nz_area_summary.R` (in the project's private records) | `make_indicators()` / `make_visual_layers()` | Build territorial-authority area summaries and map visual layers (private tier since the 2026-07-13 split). | Current place counts are not yet historical target-year counts. |
+| `build_us_nhgis_deep_past.R` (in the project's private records) | script entry point | Build United States NHGIS county deep-history products for 1850 to 1936 (private tier since the 2026-07-13 split). | Reads NHGIS extracts held in the project's private records; writes derived public map products. |
 | `scripts/extract_global_data.R` | `main()` | Extract global OSM place-of-worship records into country partitions. | R-first replacement for the older permissive global extractor. |
 | `scripts/clean_global_places.R` | `main()` | Clean global country partitions with deterministic filtering rules. | Source for global cleaning reference behaviour. |
 | `scripts/deduplicate_global_places.R` | `main()` | Deduplicate cleaned global country partitions. | Use after cleaning and before review-queue generation. |

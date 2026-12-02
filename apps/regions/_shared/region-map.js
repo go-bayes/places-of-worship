@@ -47,6 +47,41 @@ document.title = RC.title;
 const REGIONS_BASE = RC.regionsBase || "../";
 const SCHEMA_BASE = RC.schemaBase || "../../../schemas/";
 
+// one card at a time (ui suggestions item 1, accepted 2026-11-03): the
+// onboarding card leads with at most two sentences of its intro and at
+// most three bullets. a longer intro and a longer list fold into a
+// Source notes disclosure (not "About these data", which the census panel
+// already uses), so the card's buttons stay on a phone screen. the copy
+// itself stays in each page's config; only its arrangement is decided here
+const ONBOARD_LEAD_SENTENCES = 2;
+const ONBOARD_OPEN_BULLETS = 3;
+function onboardCopy(onboarding) {
+  const intro = String((onboarding && onboarding.intro) || "").trim();
+  const bullets = (onboarding && onboarding.bullets) || [];
+  // a sentence ends at . ! or ? followed by space and a capital, a digit,
+  // an opening quote or bracket, or markup
+  const sentences = intro ? intro.split(/(?<=[.!?])\s+(?=[A-Z0-9<“"‘(])/) : [];
+  const lead = sentences.slice(0, ONBOARD_LEAD_SENTENCES).join(" ");
+  const notesIntro = sentences.slice(ONBOARD_LEAD_SENTENCES).join(" ");
+  const bulletsInNotes = bullets.length > ONBOARD_OPEN_BULLETS;
+  return {
+    lead,
+    notesIntro,
+    openBullets: bulletsInNotes ? [] : bullets.slice(),
+    notesBullets: bulletsInNotes ? bullets.slice() : []
+  };
+}
+
+// line icons for the phone action bar (ui suggestions item 4): icon over
+// label on phones; the desktop sheet hides them, so the row there reads
+// as before
+function barIcon(paths) {
+  return `<svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+}
+const SEARCH_ICON = barIcon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>');
+const CLOSE_ICON = barIcon('<path d="M6 6l12 12M18 6 6 18"/>');
+const CONTRIBUTE_ICON = barIcon('<path d="M12 5v14M5 12h14"/>');
+
 // ── page chrome ─────────────────────────────────────────────────────
 // injected rather than authored per country so the structure cannot
 // drift between forks; only the copy (onboarding, wordmark links) comes
@@ -59,9 +94,17 @@ const SCHEMA_BASE = RC.schemaBase || "../../../schemas/";
   // the chrome tokens in map-shell.css are scoped to this class, so the
   // light working tools that link the same sheet keep their own ink
   root.classList.add("map-chrome");
-  const onboardBullets = (RC.onboarding.bullets || [])
-    .map((item) => `<li>${item}</li>`)
-    .join("\n      ");
+  const onboardParts = onboardCopy(RC.onboarding);
+  const onboardList = (items) => items.length
+    ? `<ul>\n        ${items.map((item) => `<li>${item}</li>`).join("\n        ")}\n      </ul>`
+    : "";
+  const onboardNotes = onboardParts.notesIntro || onboardParts.notesBullets.length
+    ? `<details class="onboard-notes">
+        <summary>Source notes</summary>
+        ${onboardParts.notesIntro ? `<p>${onboardParts.notesIntro}</p>` : ""}
+        ${onboardList(onboardParts.notesBullets)}
+      </details>`
+    : "";
   // onboarding actions: config links first, then the shared dismiss button
   const onboardLinks = (RC.onboarding.links || [])
     .map((link) => link.external
@@ -85,20 +128,32 @@ const SCHEMA_BASE = RC.schemaBase || "../../../schemas/";
   // CENSUS_LEVELS binds. a censusless page (the global map) gets no
   // census element at all, which is what keeps the census machinery inert
   const hasCensusConfig = Boolean(RC.censusLevels || RC.overlays);
+  // the stylesheets seat the onboarding card below the census row
+  root.classList.toggle("has-census", hasCensusConfig);
   const censusChrome = hasCensusConfig ? `  <!-- census data control: options, colour key and time slider; front and
        centre (jb 2026-07-09) now the top strip has room. the pill is split:
-       the census-data half toggles the panel, the points half is the place-
-       dot mode select promoted out of the panel so it cannot be missed -->
+       the census-data half toggles the panel while the layer is on and turns
+       the layer back on while it is off (jb 2026-10-14); the points half is
+       the place-dot mode select promoted out of the panel so it cannot be
+       missed -->
   <div id="top-center-controls">
   <div id="census-wrap">
     <div id="data-pill" class="shell-pill">
-      <button id="census-toggle" type="button" aria-controls="census-panel" aria-expanded="true">
-        <span class="census-label-long">Show ${RC.dataNoun || "Census"} Data</span><span class="census-label-short">${RC.dataNoun || "Census"}</span><span class="census-caret" aria-hidden="true">▴</span>
+      <button id="census-toggle" type="button" aria-controls="census-panel" aria-expanded="false">
+        <span class="census-label-long">Show ${RC.dataNoun || "Census"} Data</span><span class="census-label-short">${RC.dataNoun || "Census"}</span><span class="census-caret" aria-hidden="true">▾</span>
       </button>
       <span id="census-partial-tag" hidden>Partial layer</span>
       <select id="censusPoints" class="shell-pill-select" aria-label="Place dots"></select>
     </div>
-    <div id="census-panel">
+    <!-- the folded panel (ui suggestions item 1, 2026-11-03): one bar that
+         names what the overlay shows, so the map is legible without
+         opening the panel; the whole bar opens it -->
+    <button id="census-fold" class="shell-pill" type="button" aria-controls="census-panel" aria-expanded="false" hidden>
+      <span class="census-fold-dot" aria-hidden="true"></span>
+      <span class="census-fold-text"><span class="census-fold-metric"></span><span class="census-fold-frame"></span><span class="census-fold-level"></span></span>
+      <span class="census-fold-change">Change <span aria-hidden="true">▾</span></span>
+    </button>
+    <div id="census-panel" hidden>
       <!-- phone-only dismiss: the panel covers half a phone screen, and
            field-testing (jb 2026-07-16) showed the census button's caret
            is not discovered as the way to clear it; the X collapses via
@@ -139,11 +194,12 @@ const SCHEMA_BASE = RC.schemaBase || "../../../schemas/";
   <div id="tile-status">Loading tiles…</div>
   <div id="click-hint" class="shell-toast" role="status" aria-live="polite"></div>
   <div id="onboard" role="dialog" aria-label="${RC.onboarding.ariaLabel || "About this map"}">
-    <h3>${RC.onboarding.title}</h3>
-    <p>${RC.onboarding.intro}</p>
-    <ul>
-      ${onboardBullets}
-    </ul>
+    <div class="onboard-body">
+      <h3>${RC.onboarding.title}</h3>
+      ${onboardParts.lead ? `<p>${onboardParts.lead}</p>` : ""}
+      ${onboardList(onboardParts.openBullets)}
+      ${onboardNotes}
+    </div>
     <div class="onboard-actions">
       ${onboardLinks}
       <button type="button" id="onboard-dismiss">Got it</button>
@@ -175,14 +231,14 @@ const SCHEMA_BASE = RC.schemaBase || "../../../schemas/";
     </svg>
   </button>
   <div id="bottom-actions" class="shell-bottom-centre">
-    <button id="dock-toggle" class="shell-pill" type="button">Search &amp; Filters</button>
+    <button id="dock-toggle" class="shell-pill bar-cell" type="button">${SEARCH_ICON}<span class="bar-label">Search &amp; Filters</span></button>
     <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
-    <button id="near-me" class="shell-pill" type="button" aria-pressed="false"><span class="nm-dot"></span><span>Near Me</span></button>
+    <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
     <div id="datamaps-pill" class="shell-pill" aria-live="polite">
       <a id="datamaps-go" href="${REGIONS_BASE}" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
       <button id="datamaps-caret" type="button" aria-label="Search all country data maps"><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
     </div>
-    <button id="contribute-go" class="shell-pill" type="button" aria-expanded="false" aria-controls="contribute-sheet" title="Submit evidence to this project">Contribute</button>
+    <button id="contribute-go" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="contribute-sheet" title="Submit evidence to this project">${CONTRIBUTE_ICON}<span class="bar-label">Contribute</span></button>
   </div>
   <!-- top-left: the denomination key for the place dots -->
   ${keyWrapOpen}
@@ -194,6 +250,16 @@ const SCHEMA_BASE = RC.schemaBase || "../../../schemas/";
       <h3>Visible Places</h3>
       <div id="countsHint">Zoom in for key</div>
       <ul id="countsList"></ul>
+      <!-- the possible or former places: the layer's legend and its switch
+           in one row (jb ruling 2026-11-23, "strict + flagged extras"), off
+           by default and never counted -->
+      <ul id="countsPossible">
+        <li class="count-possible">
+          <label class="legend" for="countsPossibleToggle"><span class="dot dot-possible" aria-hidden="true"></span>Possible or former places</label>
+          <input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">
+          <span class="count-possible-note" id="countsPossibleNote">not counted</span>
+        </li>
+      </ul>
       <div class="count-total" id="countsTotal">Total: 0</div>
     </div>
   </div>
@@ -230,24 +296,78 @@ if (!window.maplibregl) {
 
 const showStatus = () => {};
 
+// landing camera. a page may open on the visitor's own country
+// (REGION_CONFIG.homeView === "auto", the global map): the device timezone
+// names a country without any permission prompt, and the generated table
+// window.POW_TZ_HOME (apps/shared/data/tz-home.js, loaded by the page)
+// gives that country's camera. a shared link's #map= camera still wins,
+// because maplibre applies the hash after the constructor camera; an
+// unknown zone, a missing table or a page without the key keeps the page's
+// own centre and zoom. the dm-home session key is the switcher's qa override
+function homeCamera() {
+  if (RC.homeView !== "auto") return null;
+  const table = window.POW_TZ_HOME;
+  if (!table || !table.zones || !table.cameras) return null;
+  let code = null;
+  try {
+    const forced = window.sessionStorage.getItem("dm-home");
+    if (forced && table.cameras[forced]) code = forced;
+  } catch (err) {}
+  if (!code) {
+    try {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      code = zone ? table.zones[zone] || null : null;
+    } catch (err) {}
+  }
+  const camera = code ? table.cameras[code] : null;
+  if (!Array.isArray(camera) || camera.length !== 3 || !camera.every(Number.isFinite)) return null;
+  return { center: [camera[0], camera[1]], zoom: camera[2], code };
+}
+const HOME_CAMERA = homeCamera();
+
 const CONFIG = {
-  // camera opens on the country's own centre and zoom (config)
-  center: RC.center,
-  initialZoom: RC.initialZoom,
+  // camera opens on the country's own centre and zoom (config), or on the
+  // visitor's country where the page asks for it
+  center: HOME_CAMERA ? HOME_CAMERA.center : RC.center,
+  initialZoom: HOME_CAMERA ? HOME_CAMERA.zoom : RC.initialZoom,
   streetViewMinZoom: 14,
-  streetViewFailDelayMs: 1200,
   mobileMinZoom: 3.0,
   desktopMinZoom: 1.5,
   tiles: {
-    overview: "https://tiles.placemap.org/places-overview/{z}/{x}/{y}",
-    places: "https://tiles.placemap.org/places/{z}/{x}/{y}",
-    polygons: "https://tiles.placemap.org/nz-polygons/{z}/{x}/{y}",
+    // the openstreetmap edition of 2026-09-01 (tools/tiles-r2/README.md,
+    // "OpenStreetMap edition build"): in every country the dots and counts
+    // hold only objects tagged amenity=place_of_worship, and every record
+    // carries its osm key. all three names are immutable versioned archives
+    // served by the tiles worker.
+    // grid-thinned overview, z0 to 5: one dot per screen-pixel cell, religion
+    // and denomination, so every place that would be visible on its own is
+    // drawn and only overlapping dots are merged; a dot's `n` is the number of
+    // places it stands for, and its `id` the osm key of the place it shows
+    overview: "https://tiles.placemap.org/places-overview-v2-20260901-grid/{z}/{x}/{y}",
+    // places tier: every place from z8 to 18; z6 and z7 grid-thinned the same
+    // way (z6 with the overview's attributes, z7 with the full record). an
+    // unnamed place has an empty `name`
+    places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}",
+    // possible or former places (layer places_possible, z8 to 18): buildings
+    // osm maps as a church, mosque, temple, synagogue or chapel without the
+    // place-of-worship tag, and with no tagged place inside them. never
+    // counted, drawn only while the key's possible-or-former switch is on and
+    // the dots show the september snapshot, and requested only once a visitor
+    // turns the switch on
+    possible: "https://tiles.placemap.org/places-v2-20260901-possible/{z}/{x}/{y}",
+    // optional overlay: a page names a polygon tileset in its config
+    // (REGION_CONFIG.polygonsTileset) or the source is never added and no
+    // tile is requested. configuration, not country identity
+    polygons: RC.polygonsTileset
+      ? `https://tiles.placemap.org/${RC.polygonsTileset}/{z}/{x}/{y}`
+      : null,
     buildings: "https://tiles.placemap.org/buildings/{z}/{x}/{y}"
   },
   layerDefaults: {
     overview: "places_overview",
     places: "places",
-    polygons: "nz-polygons",
+    possible: "places_possible",
+    polygons: RC.polygonsTileset || null,
     buildings: "buildings"
   }
 };
@@ -256,15 +376,13 @@ const urlParams = new URLSearchParams(window.location.search);
 const OVERVIEW_LAYER = urlParams.get("overviewLayer") || CONFIG.layerDefaults.overview;
 const OVERVIEW_ENABLED = urlParams.get("overview") !== "0";
 const PLACES_LAYER = urlParams.get("placesLayer") || CONFIG.layerDefaults.places;
+const POSSIBLE_LAYER = CONFIG.layerDefaults.possible;
 const POLYGONS_LAYER = urlParams.get("polygonsLayer") || CONFIG.layerDefaults.polygons;
 const BUILDINGS_LAYER = urlParams.get("buildingsLayer") || CONFIG.layerDefaults.buildings;
 const GOOGLE_MAPS_KEY = window.GOOGLE_MAPS_API_KEY || "";
 const MAPTILER_API_KEY = window.MAPTILER_API_KEY || "";
 const NOMINATIM_EMAIL = window.NOMINATIM_EMAIL || "";
 const BACKDROP_BASEMAP_ID = "backdrop";
-let terrainToggle = null;
-let terrainOn = false;
-let googleMapsReady = false;
 const IS_MOBILE = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
 
 const religionColors = [
@@ -374,27 +492,6 @@ function nudgeMap() {
   map.triggerRepaint();
 }
 
-function syncTerrainToggleLabel() {
-  if (!terrainToggle) return;
-  terrainToggle.textContent = terrainOn ? "Carto" : "Backdrop";
-}
-
-function setTerrainStateFromBasemap(basemapId) {
-  terrainOn = basemapId === BACKDROP_BASEMAP_ID;
-  syncTerrainToggleLabel();
-}
-
-function updateTerrainToggleAvailability() {
-  if (!terrainToggle) return;
-  const hasBackdrop = basemapOptions.some((style) => style.id === BACKDROP_BASEMAP_ID);
-  terrainToggle.disabled = !hasBackdrop;
-  terrainToggle.setAttribute("aria-disabled", hasBackdrop ? "false" : "true");
-  if (!hasBackdrop) {
-    terrainOn = false;
-    syncTerrainToggleLabel();
-  }
-}
-
 function refreshMapLayers() {
   ensureCustomLayers();
   updateCounts();
@@ -422,13 +519,24 @@ const map = new maplibregl.Map({
   minZoom: IS_MOBILE ? CONFIG.mobileMinZoom : CONFIG.desktopMinZoom
 });
 
-// responsive attribution: full text on wide maps, the standard
-// tap-to-expand disc on phones, where the corner shares the pill line.
+// attribution: the standard tap-to-expand disc on every screen (jb
+// 2026-11-03: the visitor is drawn into the map, not its text; phones had
+// the disc already). maplibre shows the credit open on load and folds it
+// to its disc on the first drag, so the credit is seen before it folds.
 // the project-licence line rides every page; per-product source terms
 // recorded in the manifests prevail where they differ (LICENSE.md)
 map.addControl(new maplibregl.AttributionControl({
+  compact: true,
   customAttribution: '<strong>Project compilation <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></strong>'
 }), "bottom-right");
+// the chrome's sheets (search, contribute, the census
+// panel) open over the same corner, so a press anywhere outside the credit
+// folds it too (ui suggestions item 4); the disc reopens it
+document.addEventListener("click", (event) => {
+  const attrib = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
+  if (!attrib || attrib.contains(event.target)) return;
+  attrib.classList.remove("maplibregl-compact-show");
+}, true);
 
 // fall back to the free carto basemap when the keyed maptiler style or
 // tiles stop loading: 401/403 key blocked or credit exhausted, 429
@@ -444,9 +552,7 @@ map.on("error", (e) => {
   maptilerFallbackDone = true;
   activeBasemapId = cartoStyle.id;
   if (basemapSelect) basemapSelect.value = cartoStyle.id;
-  setTerrainStateFromBasemap(cartoStyle.id);
   map.setStyle(cartoStyle.style, { diff: false });
-  map.once("style.load", () => refreshMapLayers());
 });
 
 if (!IS_MOBILE) {
@@ -517,7 +623,7 @@ const contributeEscape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ 
 function contributePortalMarkup(decision, idPrefix) {
   if (decision.kind === "config" || decision.kind === "country") {
     const named = decision.name ? ` · ${contributeEscape(decision.name)}` : "";
-    return `<a id="${idPrefix}-portal" href="${decision.portal}"><strong>Submit evidence to religionmap.org${named}</strong><span>Project members sign in with Google. If you are not yet a member, the sign-in page says how to get in touch.</span></a>`;
+    return `<a id="${idPrefix}-portal" href="${escText(decision.portal)}"><strong>Submit evidence to religionmap.org${named}</strong><span>Project members sign in with Google. If you are not yet a member, the sign-in page says how to get in touch.</span></a>`;
   }
   return `<span id="${idPrefix}-note" class="shell-panel-note" role="note">Zoom to a country to submit evidence</span>`;
 }
@@ -697,36 +803,180 @@ function ensureNearestLine() {
   map.getSource(NEAREST_LINE_SOURCE).setData({ type: "FeatureCollection", features });
 }
 
+// ---- escaping and link checks for markup built from data ----------------
+// tile properties (osm names, tags), fetched json and contributor records all
+// reach popups, tooltips and panels as html strings; escape each value with
+// escText before it enters markup. RC config strings stay author-controlled
+// html as elsewhere in this file
+function escText(value) {
+  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+// an href only when the value parses as an http or https url; else ""
+function safeHttpUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+  } catch (err) {
+    return "";
+  }
+}
+// an openstreetmap object link only for node, way or relation with a digit id
+function osmObjectUrl(type, id) {
+  const t = String(type === undefined || type === null ? "" : type).toLowerCase();
+  const n = String(id === undefined || id === null ? "" : id);
+  return (t === "node" || t === "way" || t === "relation") && /^[0-9]+$/.test(n)
+    ? `https://www.openstreetmap.org/${t}/${n}`
+    : "";
+}
+// the title of a place record: its english name where osm has one, else
+// its name, else the unnamed wording. the 2026-09-01 tiles give an unnamed
+// place an empty name, so no popup, label or link may show the raw value
+const UNNAMED_PLACE = "Unnamed place";
+function placeDisplayName(props) {
+  const p = props || {};
+  return p["name:en"] || p.name_en || p.name || UNNAMED_PLACE;
+}
+// the popup's openstreetmap link: the record itself where the tile names
+// it (every 2026-09-01 record does), else the map at the point
+function osmLinkHref(props, latFixed, lngFixed) {
+  const p = props || {};
+  return osmObjectUrl(p.osm_type, p.osm_id) ||
+    `https://www.openstreetmap.org/?mlat=${latFixed}&mlon=${lngFixed}#map=18/${latFixed}/${lngFixed}`;
+}
+// the one-line name label of the hover and pinned popups
+function placeLabelHtml(name) {
+  return `<div style="font-weight:600;color:inherit;">${escText(name)}</div>`;
+}
+// the title row of a census area popup
+function censusAreaHeaderHtml(name) {
+  return `<div class="popup-header"><span class="popup-title">${escText(name)}</span></div>`;
+}
+// the census area hover popup: area name, then the metric line
+function censusHoverHtml(name, metricLabel, year, valueText) {
+  return `<div style="font-weight:600;">${escText(name)}</div>` +
+    `<div>${escText(metricLabel)} (${escText(year)}): ${escText(valueText)}</div>`;
+}
+// the dated-place popup. every record string is escaped; the osm link needs a
+// valid object type and id; coords is [lng, lat]
+function datedPlacePopupHtml(pr, coords) {
+  const [lng, lat] = coords;
+  const name = pr.name || UNNAMED_PLACE;
+  const reviewed = pr.source === "reviewed_occupancy";
+  // a v2 place's annual record stands for one counted year: its start_year
+  // and end_year are that year, so the dated span and the founding are read
+  // from the cited period and the place's founding_year instead
+  const annual = reviewed && Number.isFinite(pr.target_year);
+  const shownStart = annual ? pr.period_start_year : pr.start_year;
+  const shownEnd = annual ? pr.period_end_year : pr.end_year;
+  // a reviewed period states its windows: "1899–1901 to 1960" reads
+  // as a start somewhere in 1899–1901 and an end in 1960
+  const startWords = reviewed && Number.isFinite(pr.start_lower) && Number.isFinite(pr.start_upper) && pr.start_lower !== pr.start_upper
+    ? `${pr.start_lower}–${pr.start_upper}`
+    : reviewed && !Number.isFinite(pr.start_lower) && Number.isFinite(pr.start_upper)
+      ? `by ${pr.start_upper}`
+      : `${shownStart || "?"}`;
+  const endWords = reviewed && pr.end_unknown
+    ? "end undated"
+    : reviewed && Number.isFinite(pr.end_lower) && Number.isFinite(pr.end_upper) && pr.end_lower !== pr.end_upper
+      ? `${pr.end_lower}–${pr.end_upper}`
+      : reviewed && Number.isFinite(pr.end_lower) && !Number.isFinite(pr.end_upper)
+        ? `after ${pr.end_lower}`
+        : reviewed && pr.still_active_asof
+          ? `in use as of ${pr.still_active_asof}`
+          : `${shownEnd || "present"}`;
+  const span = reviewed ? `${startWords} to ${endWords}` : `${pr.start_year || "?"}–${pr.end_year || "present"}`;
+  const founded = annual ? pr.founding_year : pr.start_year;
+  const prospective = censusState.enabled &&
+    Number.isFinite(founded) && founded > censusState.year;
+  const osmUrl = osmObjectUrl(pr.osm_type, pr.osm_id);
+  return `<div class="popup-header"><span class="popup-title">${escText(name)}</span></div>` +
+    `<div class="place-attrs">` +
+    (pr.religion ? `<div class="place-attr"><span class="place-attr-key">Religion</span><span class="place-attr-val">${escText(pr.religion)}</span></div>` : "") +
+    (pr.denomination ? `<div class="place-attr"><span class="place-attr-key">Denomination</span><span class="place-attr-val">${escText(pr.denomination)}</span></div>` : "") +
+    `<div class="place-attr"><span class="place-attr-key">Dated</span><span class="place-attr-val">${escText(span)}</span></div>` +
+    (annual ? `<div class="place-attr"><span class="place-attr-key">Counted</span><span class="place-attr-val">in use in ${escText(pr.target_year)}</span></div>` : "") +
+    (reviewed && Number.isFinite(pr.radius_m) ? `<div class="place-attr"><span class="place-attr-key">Location</span><span class="place-attr-val">approximate, within ${pr.radius_m >= 1000 ? `${pr.radius_m / 1000} km` : `${pr.radius_m} m`}</span></div>` : "") +
+    (reviewed && pr.end_reason ? `<div class="place-attr"><span class="place-attr-key">Ended</span><span class="place-attr-val">${escText(String(pr.end_reason).replace(/_/g, " "))}</span></div>` : "") +
+    `</div>` +
+    (prospective ? `<div class="place-note">Founded after ${censusState.year} — shown because "show later foundations" is on.</div>` : "") +
+    (reviewed
+      ? `<div class="place-note">A period of use recorded from evidence and accepted by a reviewer; a dashed ring means ${censusState.year} falls inside a start or end window.</div>`
+      : `<div class="place-note">Dates from OpenStreetMap tags — provisional until reviewed evidence replaces them.</div>`) +
+    `<div class="popup-actions">` +
+    `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">Street View</a>` +
+    (osmUrl ? `<a href="${osmUrl}" target="_blank" rel="noopener">Open OSM</a>` : "") +
+    `</div>`;
+}
+
 // holding focus keys on osm identity so the line survives popup close
 // (useful for planning); clicking the same place again, or changing the
 // measuring point, releases the line back to the nearest place
 // deep link into the portal's revise flow for a public-map place (jb
 // 2026-09-03): the portal reads ?revise=1 and opens the same card a click
 // on the place's dot would. empty on pages without a portal
-// the country a public-map place belongs to, for its revise link (pr-h2):
-// the page's own country; else the dot's tile country code; else the
-// country under the point (page manifest, then world outlines). null when
-// nothing names one (a dot at sea, or before the manifests arrive)
+let placeCountryOverrides = new Map();
+// the rules this script accepts for each tile edition, as "tile code>portal country" and its number of places; a list with another rule, another count, a malformed key or a repeated key is ignored whole
+const PLACE_COUNTRY_OVERRIDE_RULES = { "20260901": { "IL>ps": 302 } };
+async function loadPlaceCountryOverrides() {
+  const edition = CONFIG.tiles.places.match(/\/places-v2-(\d{8})-[^/]+\//)?.[1];
+  const expected = PLACE_COUNTRY_OVERRIDE_RULES[edition];
+  try {
+    const res = await fetch(`${SHARED_BASE}data/place-country-overrides.json`);
+    const doc = res.ok ? await res.json() : null;
+    if (!expected || doc?.schema_version !== 1 || doc.tiles_edition !== edition ||
+        !Array.isArray(doc.rules) || doc.rules.length !== Object.keys(expected).length) return;
+    const overrides = new Map();
+    const seenRules = new Set();
+    for (const rule of doc.rules) {
+      if (typeof rule?.portal_country !== "string" || !/^[a-z]{2}$/.test(rule.portal_country) ||
+          typeof rule.tile_country !== "string" || !/^[A-Z]{2}$/.test(rule.tile_country) ||
+          !Array.isArray(rule.ids) || rule.count !== rule.ids.length ||
+          new Set(rule.ids).size !== rule.ids.length ||
+          !rule.ids.every((id) => typeof id === "string" && /^[nwr][1-9][0-9]*$/.test(id))) return;
+      const ruleKey = `${rule.tile_country}>${rule.portal_country}`;
+      if (expected[ruleKey] !== rule.ids.length || seenRules.has(ruleKey) || rule.ids.some((id) => overrides.has(id))) return;
+      seenRules.add(ruleKey);
+      const override = { portalCountry: rule.portal_country, tileCountry: rule.tile_country };
+      for (const id of rule.ids) overrides.set(id, override);
+    }
+    placeCountryOverrides = overrides;
+    if (activePlaceReviseArgs && activePlacePopup?.isOpen()) {
+      const link = activePlacePopup.getElement()?.querySelector(".popup-revise");
+      if (link) link.href = portalReviseHref(...activePlaceReviseArgs);
+    }
+  } catch {
+    // the revise link can still use the tile code or the country under the point
+  }
+}
+
+// revise-link country: the page's country, then an edition-specific override
+// or tile code supported by the portal, then the country under the point
 function countryForPlace(props, lat, lng) {
   if (RC.countryCode) return { code: RC.countryCode };
-  const tileCode = props && props.country_code ? String(props.country_code) : "";
-  if (tileCode) return { code: projectCountryCode(tileCode) };
+  const registry = window.POW_COUNTRY_REGISTRY?.countries || [];
+  const override = placeCountryOverrides.get(props?.id);
+  if (override && typeof props?.country_code === "string" && props.country_code === override.tileCountry &&
+      registry.some((entry) => entry.code === override.portalCountry)) {
+    return { code: override.portalCountry };
+  }
+  const tileCode = projectCountryCode(props?.country_code);
+  if (tileCode && registry.some((entry) => entry.code === tileCode)) return { code: tileCode };
   if (Number.isFinite(lat) && Number.isFinite(lng)) {
     const region = countryUnderPoint(lng, lat);
     if (region) return { code: region.code, name: region.name };
   }
-  return null;
+  return { code: "zz" };
 }
 function portalReviseHref(name, latFixed, lngFixed, props) {
   const configPortal = CONTRIBUTE_ROUTES.portal;
   let base = configPortal ? configPortal.href : "";
   if (!base) {
     const country = countryForPlace(props, Number(latFixed), Number(lngFixed));
-    if (!country) return "";
-    base = `${PORTAL_BASE}verification.html?country=${String(country.code).toLowerCase()}`;
+    base = `${PORTAL_BASE}verification.html?country=${encodeURIComponent(String(country.code).toLowerCase())}`;
   }
   const params = new URLSearchParams({ revise: "1", lat: latFixed, lng: lngFixed });
-  if (name && name !== "Loading place…" && name !== "Unnamed") params.set("name", name);
+  if (name && name !== UNNAMED_PLACE) params.set("name", name);
   const osmId = props && props.osm_id !== undefined && props.osm_id !== null ? String(props.osm_id) : "";
   if (osmId) {
     params.set("osm_type", String(props.osm_type || "node"));
@@ -736,7 +986,7 @@ function portalReviseHref(name, latFixed, lngFixed, props) {
 }
 function reviseLinkHtml(name, latFixed, lngFixed, props) {
   const href = portalReviseHref(name, latFixed, lngFixed, props);
-  return href ? `<a class="popup-revise" href="${href}" title="Open the contributor portal at this place">Revise this place</a>` : "";
+  return href ? `<a class="popup-revise" href="${escText(href)}" title="Open the contributor portal at this place">Revise this place</a>` : "";
 }
 function placeKey(props, coords) {
   return props && props.osm_id ? `${props.osm_type || "node"}/${props.osm_id}` : coords.join(",");
@@ -904,7 +1154,7 @@ function showPinnedLabel(name, coords) {
   pinnedLabel.options.anchor = undefined;
   pinnedLabel
     .setLngLat(coords)
-    .setHTML(`<div style="font-weight:600;color:inherit;">${name}</div>`)
+    .setHTML(placeLabelHtml(name))
     .addTo(map);
   makePopupDraggable(pinnedLabel);
   if (pinnedTimer) clearTimeout(pinnedTimer);
@@ -920,94 +1170,54 @@ function initBasemapSelect() {
     basemapSelect.appendChild(option);
   });
   basemapSelect.value = defaultBasemapId;
-  setTerrainStateFromBasemap(defaultBasemapId);
   // No need to setStyle here; initial style is already chosen above.
   basemapSelect.addEventListener("change", (event) => {
     const selected = basemapOptions.find((style) => style.id === event.target.value);
     if (selected) {
       activeBasemapId = selected.id;
-      setTerrainStateFromBasemap(selected.id);
       map.setStyle(selected.style || selected.url, { diff: false });
-      map.once("style.load", () => {
-        addCustomLayers();
-        updateCounts();
-        map.triggerRepaint();
-        map.once("idle", () => {
-          ensureCustomLayers();
-          const center = map.getCenter();
-          const zoom = map.getZoom();
-          map.jumpTo({ center, zoom: zoom + 0.00001 });
-          map.jumpTo({ center, zoom });
-          refreshMapLayers();
-        });
-      });
-      setTimeout(() => {
-        ensureCustomLayers();
-        map.triggerRepaint();
-        nudgeMap();
-        refreshMapLayers();
-      }, 900);
     }
   });
   basemapSelect.disabled = basemapOptions.length <= 1;
-  updateTerrainToggleAvailability();
 }
 
-// with loading=async the maps api is NOT ready at script.onload;
-// readiness must come from the callback= param. the promise is cached
-// so rapid clicks cannot inject the script twice.
-let googleMapsPromise = null;
-function loadGoogleMaps() {
-  if (window.google && window.google.maps && window.google.maps.StreetViewService) {
-    return Promise.resolve();
-  }
-  if (!GOOGLE_MAPS_KEY) return Promise.reject(new Error("Missing Google Maps key"));
-  if (googleMapsPromise) return googleMapsPromise;
-  googleMapsPromise = new Promise((resolve, reject) => {
-    const callbackName = "__powGoogleMapsReady";
-    window[callbackName] = () => {
-      googleMapsReady = true;
-      delete window[callbackName];
-      resolve();
-    };
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_KEY)}&loading=async&callback=${callbackName}`;
-    script.async = true;
-    script.onerror = () => {
-      googleMapsPromise = null;
-      delete window[callbackName];
-      reject(new Error("Failed to load Google Maps"));
-    };
-    document.head.appendChild(script);
+// street view comes from google's maps embed iframe, so google's script never
+// runs on this origin and the content security policy names no google script
+// host (the maps javascript loader echoes its callback parameter, which would
+// let any injected script tag through). embed loads are not billed. one
+// search: the nearest outdoor panorama within 1120 m, facing north
+function streetViewEmbedUrl(lat, lng) {
+  const params = new URLSearchParams({
+    key: GOOGLE_MAPS_KEY,
+    location: `${lat},${lng}`,
+    radius: "1120",
+    source: "outdoor",
+    heading: "0",
+    pitch: "0"
   });
-  return googleMapsPromise;
+  return `https://www.google.com/maps/embed/v1/streetview?${params.toString()}`;
 }
 
 const SOURCES = {
   overview: "pow-overview",
   places: "pow-places",
+  possible: "pow-possible",
   polygons: "pow-polygons",
   buildings: "pow-buildings"
 };
 const LAYERS = {
   overview: "pow-overview-points",
   places: "pow-places-points",
+  // possible or former places: the white inner ring and the slate ring that
+  // carries the hit area and the handlers
+  possibleHalo: "pow-possible-halo",
+  possible: "pow-possible-rings",
   polygonsFill: "pow-polygons-fill",
   polygonsLine: "pow-polygons-line",
   buildingsFill: "pow-buildings-fill",
   buildingsLine: "pow-buildings-line"
 };
 const OVERLAY_SOURCES = new Set(Object.values(SOURCES));
-
-let mobileFeatureClickHandled = false;
-
-function markMobileFeatureClickHandled() {
-  if (!IS_MOBILE) return;
-  mobileFeatureClickHandled = true;
-  requestAnimationFrame(() => {
-    mobileFeatureClickHandled = false;
-  });
-}
 
 function coordsFromFeature(feature, fallbackLngLat) {
   const props = feature?.properties || {};
@@ -1027,52 +1237,48 @@ function coordsFromFeature(feature, fallbackLngLat) {
   return null;
 }
 
-function showMobileStreetViewPopup(name, coords, featureId) {
+function showMobileStreetViewPopup(name, coords, props) {
   if (!coords) return;
   const latFixed = coords[1].toFixed(6);
   const lngFixed = coords[0].toFixed(6);
   const openStreetViewLink = `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>`;
   const directionsLink = `<a href="${directionsUrl(latFixed, lngFixed)}" target="_blank" rel="noopener">Directions</a>`;
-  const reviseLink = reviseLinkHtml(name, latFixed, lngFixed, null);
+  const reviseLink = reviseLinkHtml(name, latFixed, lngFixed, props);
+  const openOsmLink = `<a href="${escText(osmLinkHref(props, latFixed, lngFixed))}" target="_blank" rel="noopener">Open OSM</a>`;
   const popup = new maplibregl.Popup({ maxWidth: "340px", closeOnClick: true })
     .setLngLat(coords)
     .setHTML(
-      `<div class="popup-header"><span class="popup-title">${name || "Unnamed"}</span></div>` +
+      `<div class="popup-header"><span class="popup-title">${escText(name || UNNAMED_PLACE)}</span></div>` +
       distanceRowsHtml(coords) +
-      `<div class="popup-actions">${reviseLink}${openStreetViewLink}${directionsLink}</div>`
+      `<div class="popup-actions">${reviseLink}${openStreetViewLink}${directionsLink}${openOsmLink}</div>`
     )
     .addTo(map);
-  trackPlacePopup(popup);
-
-  if (featureId === undefined || featureId === null) return;
-  const fillPopupName = () => {
-    const liveFeatures = map.queryRenderedFeatures({
-      layers: [LAYERS.places, LAYERS.overview],
-      filter: ["==", ["id"], featureId]
-    });
-    const f = liveFeatures && liveFeatures[0];
-    const p = f?.properties || {};
-    const betterName = p["name:en"] || p.name_en || p.name;
-    if (betterName) {
-      popup.setHTML(
-        `<div class="popup-header"><span class="popup-title">${betterName}</span></div>` +
-        `<div class="popup-actions">${reviseLinkHtml(betterName, latFixed, lngFixed, p)}${openStreetViewLink}${directionsLink}</div>`
-      );
-    }
-  };
-  setTimeout(fillPopupName, 180);
-  map.once("idle", fillPopupName);
+  trackPlacePopup(popup, { reviseArgs: [name, latFixed, lngFixed, props] });
 }
 
 // only one place popup at a time: repeated opens were stacking
 // translucent copies on the same spot, each needing its own close
 let activePlacePopup = null;
-function trackPlacePopup(popup) {
+let activePlaceReviseArgs = null;
+let activePossiblePopup = null;
+// a hover label never shows over the open popup of the place it names
+function popupOpenAt(coords) {
+  if (!activePlacePopup || !activePlacePopup.isOpen() || !coords) return false;
+  const at = activePlacePopup.getLngLat();
+  return Math.abs(at.lng - coords[0]) < 1e-9 && Math.abs(at.lat - coords[1]) < 1e-9;
+}
+function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   if (activePlacePopup && activePlacePopup !== popup) activePlacePopup.remove();
   activePlacePopup = popup;
+  activePlaceReviseArgs = reviseArgs;
+  activePossiblePopup = possibleProps ? { popup, props: possibleProps } : null;
   makePopupDraggable(popup);
   popup.on("close", () => {
-    if (activePlacePopup === popup) activePlacePopup = null;
+    if (activePlacePopup === popup) {
+      activePlacePopup = null;
+      activePlaceReviseArgs = null;
+    }
+    if (activePossiblePopup?.popup === popup) activePossiblePopup = null;
   });
 }
 
@@ -1259,47 +1465,45 @@ function clampPopupToViewport(popup, padding = 12) {
   popup.setOffset([base.x + dx, base.y + dy]);
 }
 
+// a grid-thinned dot (the overview tier, and the places tier at zoom 6)
+// stands for every place in its screen-pixel cell and carries no name and no
+// osm_id (only `id`, the osm key of the one place it shows), so a popup could
+// name nothing. a tap on one zooms the map in on it, to where the places tier
+// draws named places
+function isRepresentativeDot(props) {
+  // from zoom 8 every record carries its osm_id
+  if (map.getZoom() >= SAMPLED_BELOW_ZOOM) return false;
+  return !(props && (props.name || props["name:en"] || props.name_en || props.osm_id));
+}
+function zoomToRepresentative(coords) {
+  map.flyTo({ center: coords, zoom: Math.max(9, Math.floor(map.getZoom()) + 2), speed: 1.2, curve: 1.4 });
+}
+
 async function handlePlaceFeatureClick(feature, fallbackLngLat) {
   if (!feature) return;
   const props = feature?.properties || {};
-  const name = props["name:en"] || props.name_en || props.name || "Loading place…";
+  const name = placeDisplayName(props);
   const coords = coordsFromFeature(feature, fallbackLngLat);
   if (!coords) return;
+  if (isRepresentativeDot(props)) {
+    zoomToRepresentative(coords);
+    return;
+  }
   // hold or release the guide line on this place (no-op without a
   // measuring point); survives popup close by design
   focusPlace(props, coords);
+  if (IS_MOBILE) {
+    showMobileStreetViewPopup(name, coords, props);
+    return;
+  }
   const panoId = `pano-${Date.now()}`;
   const latFixed = coords[1].toFixed(6);
   const lngFixed = coords[0].toFixed(6);
-  const openStreetViewLink = `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>`;
-
-  // Mobile: always allow Street View link at any zoom, with retry to fetch name
-  if (IS_MOBILE) {
-    if (mobileFeatureClickHandled) return;
-    markMobileFeatureClickHandled();
-    showMobileStreetViewPopup(name, coords, feature?.id);
-    return;
-  }
-  if (IS_MOBILE) {
-    new maplibregl.Popup({ maxWidth: "340px", closeOnClick: true })
-      .setLngLat(coords)
-      .setHTML(
-        `<div class="popup-header"><span class="popup-title">${name}</span></div>` +
-        `<div class="popup-actions">` +
-        reviseLinkHtml(name, latFixed, lngFixed, props) +
-        `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>` +
-        `<a href="https://www.openstreetmap.org/?mlat=${latFixed}&mlon=${lngFixed}#map=18/${latFixed}/${lngFixed}" target="_blank" rel="noopener">Open OSM</a>` +
-        `<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>` +
-        `</div>`
-      )
-      .addTo(map);
-    return;
-  }
   const popup = new maplibregl.Popup({ maxWidth: "720px", closeOnClick: true })
     .setLngLat(coords)
     .setHTML(
       `<div class="popup-header" data-drag-handle="true">` +
-      `<span class="popup-title">${name}</span>` +
+      `<span class="popup-title">${escText(name)}</span>` +
       `</div>` +
       distanceRowsHtml(coords) +
       `<div class="streetview" id="${panoId}">Loading Street View…</div>` +
@@ -1307,13 +1511,12 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
       reviseLinkHtml(name, latFixed, lngFixed, props) +
       `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>` +
       `<a href="${directionsUrl(latFixed, lngFixed)}" target="_blank" rel="noopener">Directions</a>` +
-      `<a href="https://www.openstreetmap.org/?mlat=${latFixed}&mlon=${lngFixed}#map=18/${latFixed}/${lngFixed}" target="_blank" rel="noopener">Open OSM</a>` +
+      `<a href="${escText(osmLinkHref(props, latFixed, lngFixed))}" target="_blank" rel="noopener">Open OSM</a>` +
       `<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>` +
-      `<button type="button" class="streetview-expand" data-mode="expand" data-pano="${panoId}">Expand</button>` +
       `</div>`
     )
     .addTo(map);
-  trackPlacePopup(popup);
+  trackPlacePopup(popup, { reviseArgs: [name, latFixed, lngFixed, props] });
   requestAnimationFrame(() => clampPopupToViewport(popup));
 
   const panoContainer = () => document.getElementById(panoId);
@@ -1323,20 +1526,8 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
   // per-popup setLngLat drag (which detached the popup from its feature)
   // is gone
   // ui wiring that must work whether or not street view ever starts:
-  // expand, the drag hint, and copy-coords live outside the lazy path
+  // the drag hint and copy-coords live outside the lazy path
   const popupEl = popup.getElement();
-  const expandButton = popupEl.querySelector(`[data-mode="expand"][data-pano="${panoId}"]`);
-  let resizePano = null;
-  if (expandButton) {
-    expandButton.addEventListener("click", () => {
-      const target = panoContainer();
-      if (!target) return;
-      const expanded = target.classList.toggle("expanded");
-      expandButton.textContent = expanded ? "Collapse" : "Expand";
-      if (resizePano) resizePano();
-      requestAnimationFrame(() => clampPopupToViewport(popup));
-    });
-  }
   if (popupBody) {
     const DRAG_HINT_KEY = "pow-drag-hint-dismissed";
     const hint = document.createElement("div");
@@ -1389,8 +1580,8 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
     if (node) node.textContent = "Street View unavailable.";
     return;
   }
-  // lazy street view: the maps api bills per dynamic load, and most
-  // popup opens never look at it — load only on request
+  // lazy street view: most popup opens never look at it, so the iframe
+  // loads only on request
   const placeholder = panoContainer();
   if (placeholder) {
     placeholder.innerHTML = `<button type="button" class="sv-show">Show Street View</button>`;
@@ -1398,158 +1589,88 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
     placeholder.querySelector(".sv-show").addEventListener("click", () => {
       if (svStarted) return;
       svStarted = true;
-      void startStreetView();
+      startStreetView();
     });
   }
 
-  async function startStreetView() {
-  try {
-    const loadingNode = panoContainer();
-    if (loadingNode) loadingNode.textContent = "Loading Street View…";
-    await loadGoogleMaps();
+  function attachResizeHandle(target, frame) {
+    if (!target || target.querySelector(".sv-resize-handle")) return;
+    const handle = document.createElement("div");
+    handle.className = "sv-resize-handle";
+    handle.textContent = "↘";
+    handle.title = "Drag to resize";
+    target.appendChild(handle);
+    // maps embed needs at least 200 x 200 css px
+    const MIN_W = 260;
+    const MIN_H = 200;
+    handle.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      handle.style.cursor = "nwse-resize";
+      // the iframe would swallow mousemove once the pointer crosses it
+      frame.style.pointerEvents = "none";
+      // the popup's width cap and the panel's max-width: 100% would clamp
+      // a wider drag, so both lift once the visitor takes the corner
+      // setMaxWidth re-runs the popup layout, which would re-choose an auto
+      // anchor and make an undragged popup jump; pin it first
+      pinPopupAnchor(popup);
+      popup.setMaxWidth("none");
+      target.style.maxWidth = "none";
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const rect = target.getBoundingClientRect();
+      const startW = rect.width;
+      const startH = rect.height;
+
+      function onMove(e) {
+        const deltaX = e.clientX - startX;
+        const deltaY = e.clientY - startY;
+        const nextW = Math.min(window.innerWidth * 0.9, Math.max(MIN_W, startW + deltaX));
+        const nextH = Math.min(window.innerHeight * 0.72, Math.max(MIN_H, startH + deltaY));
+        target.style.width = `${nextW}px`;
+        target.style.height = `${nextH}px`;
+      }
+      function onUp() {
+        window.removeEventListener("mousemove", onMove);
+        window.removeEventListener("mouseup", onUp);
+        frame.style.pointerEvents = "";
+        handle.style.cursor = "nwse-resize";
+        requestAnimationFrame(() => clampPopupToViewport(popup));
+      }
+      window.addEventListener("mousemove", onMove);
+      window.addEventListener("mouseup", onUp);
+    });
+  }
+
+  function startStreetView() {
     const node = panoContainer();
     if (!node) return;
-    const sv = new google.maps.StreetViewService();
-    let panoInstance = null;
-    let currentSource = "OUTDOOR";
-    let panoLoading = false;
-    let lastPanoRequest = 0;
-    let resizeObserver = null;
-    let pendingFailTimer = null;
-
-    function attachResizeHandle(target) {
-      if (!target || target.querySelector(".sv-resize-handle")) return;
-      const handle = document.createElement("div");
-      handle.className = "sv-resize-handle";
-      handle.textContent = "↘";
-      target.appendChild(handle);
-      const MIN_W = 260;
-      const MIN_H = 160;
-      handle.addEventListener("mousedown", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        handle.style.cursor = "nwse-resize";
-        const startX = event.clientX;
-        const startY = event.clientY;
-        const rect = target.getBoundingClientRect();
-        const startW = rect.width;
-        const startH = rect.height;
-
-        function onMove(e) {
-          const deltaX = e.clientX - startX;
-          const deltaY = e.clientY - startY;
-          const nextW = Math.min(window.innerWidth * 0.9, Math.max(MIN_W, startW + deltaX));
-          const nextH = Math.min(window.innerHeight * 0.72, Math.max(MIN_H, startH + deltaY));
-          target.style.width = `${nextW}px`;
-          target.style.height = `${nextH}px`;
-          resizePanorama();
-        }
-        function onUp() {
-          window.removeEventListener("mousemove", onMove);
-          window.removeEventListener("mouseup", onUp);
-          handle.style.cursor = "nwse-resize";
-        }
-        window.addEventListener("mousemove", onMove);
-        window.addEventListener("mouseup", onUp);
-      });
-    }
-
-    function resizePanorama() {
-      if (panoInstance && window.google?.maps?.event) {
-        window.google.maps.event.trigger(panoInstance, "resize");
-      }
-    }
-
-    function watchResize() {
-      const target = panoContainer();
-      if (!target || typeof ResizeObserver === "undefined") return;
-      if (resizeObserver) resizeObserver.disconnect();
-      resizeObserver = new ResizeObserver(() => resizePanorama());
-      resizeObserver.observe(target);
-    }
-
-    function setMessage(message) {
-      const target = panoContainer();
-      if (target) target.textContent = message;
-    }
-
-    function loadPanorama(source, attempt = 0) {
-      const target = panoContainer();
-      if (!target) return;
-      if (pendingFailTimer) {
-        clearTimeout(pendingFailTimer);
-        pendingFailTimer = null;
-      }
-      const now = Date.now();
-      lastPanoRequest = now;
-      target.textContent = "Loading Street View…";
-      const radius = attempt === 0 ? 560 : 1120;
-      const request = {
-        location: { lat: coords[1], lng: coords[0] },
-        radius,
-        source: google.maps.StreetViewSource[source] || google.maps.StreetViewSource.DEFAULT
-      };
-      sv.getPanorama(request, (data, status) => {
-        if (pendingFailTimer) {
-          clearTimeout(pendingFailTimer);
-          pendingFailTimer = null;
-        }
-        if (status === "OK") {
-          currentSource = source;
-          panoInstance = new google.maps.StreetViewPanorama(target, {
-            position: { lat: coords[1], lng: coords[0] },
-            pov: { heading: 0, pitch: 0 },
-            zoom: 1,
-            addressControl: false,
-            fullscreenControl: false,
-            motionTracking: false,
-            showRoadLabels: false
-          });
-          resizePanorama();
-        } else {
-          if (attempt === 0) {
-            // Fallback: broaden search and switch source if we started outdoors.
-            const nextSource = source === "OUTDOOR" ? "DEFAULT" : "OUTDOOR";
-            loadPanorama(nextSource, attempt + 1);
-            return;
-          }
-          pendingFailTimer = setTimeout(() => {
-            if (source === "OUTDOOR") {
-              setMessage("No outdoor Street View available.");
-            } else {
-              setMessage("No Street View for this location.");
-            }
-          }, CONFIG.streetViewFailDelayMs);
-        }
-      });
-    }
-
-    // the hoisted expand handler resizes the pano once it exists
-    resizePano = resizePanorama;
-
-    loadPanorama("OUTDOOR");
-    attachResizeHandle(panoContainer());
-    watchResize();
+    const frame = document.createElement("iframe");
+    frame.title = `Street View near ${name}`;
+    frame.src = streetViewEmbedUrl(latFixed, lngFixed);
+    frame.allowFullscreen = true;
+    // google's frame may run its own scripts and open "view on google maps"
+    // in a new tab, but may not navigate this page
+    frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+    frame.style.cssText = "display:block;width:100%;height:100%;border:0;";
+    node.style.minHeight = "200px";
+    node.style.minWidth = "200px";
+    node.textContent = "";
+    node.appendChild(frame);
+    attachResizeHandle(node, frame);
     requestAnimationFrame(() => clampPopupToViewport(popup));
-    popup.on("close", () => {
-      if (resizeObserver) resizeObserver.disconnect();
-      resizeObserver = null;
-      if (pendingFailTimer) clearTimeout(pendingFailTimer);
-    });
-  } catch (error) {
-    const node = panoContainer();
-    if (node) node.textContent = "Street View failed to load.";
-  }
   }
 }
 
-let overviewMobileHandlerAttached = false;
+let overviewHandlersAttached = false;
 function addOverviewLayer() {
   map.addSource(SOURCES.overview, {
     type: "vector",
     tiles: [CONFIG.tiles.overview],
     minzoom: 0,
-    maxzoom: 6,
+    // the sample's last native zoom; the layer below still draws to zoom 6
+    // from overzoomed z5 tiles
+    maxzoom: 5,
     // the places data is odbl: credit is required, not courtesy
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
   });
@@ -1585,24 +1706,14 @@ function addOverviewLayer() {
     }
   });
 
-  if (IS_MOBILE && !overviewMobileHandlerAttached) {
-    overviewMobileHandlerAttached = true;
-    map.on("click", LAYERS.overview, (e) => {
-      const feature = e.features && e.features[0];
-      if (!feature) return;
-      if (mobileFeatureClickHandled) return;
-      const props = feature.properties || {};
-      const name = props["name:en"] || props.name_en || props.name || "Unnamed";
-      const coords = coordsFromFeature(feature, e.lngLat);
-      if (!coords) return;
-      markMobileFeatureClickHandled();
-      focusPlace(props, coords);
-      showMobileStreetViewPopup(name, coords, feature.id);
-    });
+  if (!IS_MOBILE && !overviewHandlersAttached) {
+    overviewHandlersAttached = true;
+    map.on("mouseenter", LAYERS.overview, () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", LAYERS.overview, () => { map.getCanvas().style.cursor = ""; });
   }
 }
 
-let placesHandlersAttached = false;
+let placeHover = null;
 function addPlacesLayer() {
   map.addSource(SOURCES.places, {
     type: "vector",
@@ -1640,28 +1751,36 @@ function addPlacesLayer() {
     }
   });
 
-  const hoverPopup = new maplibregl.Popup({
+  if (placeHover) return;
+  const hoverPopup = placeHover = new maplibregl.Popup({
     closeButton: false,
     closeOnClick: false,
     maxWidth: "260px"
   });
-
-  if (placesHandlersAttached) {
-    return;
-  }
-  placesHandlersAttached = true;
 
   map.on("mousemove", LAYERS.places, (e) => {
     map.getCanvas().style.cursor = "pointer";
     const feature = e.features && e.features[0];
     if (!feature) return;
     const props = feature.properties || {};
-    const name = props["name:en"] || props.name_en || props.name || "Unnamed";
     const coords = coordsFromFeature(feature, e.lngLat);
     if (!coords) return;
+    if (isRepresentativeDot(props)) {
+      // a zoom-6 dot names nothing; say what a tap does
+      hoverPopup
+        .setLngLat(coords)
+        .setHTML('<div style="font-weight:600;color:inherit;">Zoom in for places</div>')
+        .addTo(map);
+      return;
+    }
+    if (popupOpenAt(coords)) {
+      hoverPopup.remove();
+      return;
+    }
+    const name = placeDisplayName(props);
     hoverPopup
       .setLngLat(coords)
-      .setHTML(`<div style="font-weight:600;color:inherit;">${name}</div>`)
+      .setHTML(placeLabelHtml(name))
       .addTo(map);
     showPinnedLabel(name, coords);
   });
@@ -1670,15 +1789,180 @@ function addPlacesLayer() {
     map.getCanvas().style.cursor = "";
     hoverPopup.remove();
   });
+}
 
-  map.on("click", LAYERS.places, (e) => {
+// ---- possible or former places -------------------------------------------
+// the principal investigator's ruling of 2026-11-23 ("strict + flagged
+// extras"): the dots and counts hold only places tagged
+// amenity=place_of_worship, and the buildings osm maps as a church, mosque,
+// temple, synagogue or chapel without that tag form a separate set, off by
+// default and never counted. one checkbox row in the key, on every page,
+// switches them on; they draw from zoom 8, beside the "all" snapshot dots
+// only, as hollow rings beneath the place dots, so a counted place
+// always wins the eye and the click: no fill, and no religion colour (most
+// carry no religion tag, and colour would make them read as places). the
+// ring is two strokes, a white inner ring and a dark slate outer one, so one
+// of them holds at least 3:1 against any basemap (docs/ui-style-guide.md
+// records the figures); its outer edge stays inside a place dot's at the
+// same zoom. the source and its layers are added only when a visitor first
+// turns the switch on, so no other view requests the archive
+const POSSIBLE_MIN_ZOOM = 8;
+const POSSIBLE_RING_COLOUR = "#334155";
+const POSSIBLE_HALO_COLOUR = "#ffffff";
+const POSSIBLE_RING_WIDTH = 1.5;
+const POSSIBLE_HALO_WIDTH = 1.25;
+// the slate ring's inner radius by zoom; the white ring sits just inside it
+const POSSIBLE_RING_RADII = [8, 2, 10, 2.6, 13, 3.3, 16, 4];
+const POSSIBLE_KIND_LABEL = "Possible or former place of worship";
+const POSSIBLE_KIND_NOTE = "OpenStreetMap maps a church, mosque, temple, synagogue or chapel building here without tagging it as a place of worship, so it may be a former, converted or unconfirmed place, and it is not counted in the totals.";
+const POSSIBLE_ZOOM_QUALIFIER = "appear when you zoom in";
+const POSSIBLE_COUNT_QUALIFIER = "not counted";
+function possibleRadiusExpression(offset = 0) {
+  const stops = [];
+  for (let i = 0; i < POSSIBLE_RING_RADII.length; i += 2) {
+    stops.push(POSSIBLE_RING_RADII[i], Math.max(0, POSSIBLE_RING_RADII[i + 1] + offset));
+  }
+  return ["interpolate", ["linear"], ["zoom"], ...stops];
+}
+// the two ring layers; visible says whether the mode is on now
+function possibleLayerSpecs(visible) {
+  const layout = { visibility: visible ? "visible" : "none" };
+  const base = { type: "circle", source: SOURCES.possible, "source-layer": POSSIBLE_LAYER, minzoom: POSSIBLE_MIN_ZOOM, layout };
+  return [
+    {
+      ...base,
+      id: LAYERS.possibleHalo,
+      paint: {
+        "circle-radius": possibleRadiusExpression(-POSSIBLE_HALO_WIDTH),
+        "circle-color": "rgba(0, 0, 0, 0)",
+        "circle-stroke-width": POSSIBLE_HALO_WIDTH,
+        "circle-stroke-color": POSSIBLE_HALO_COLOUR
+      }
+    },
+    {
+      ...base,
+      id: LAYERS.possible,
+      paint: {
+        "circle-radius": possibleRadiusExpression(0),
+        "circle-color": "rgba(0, 0, 0, 0)",
+        "circle-stroke-width": POSSIBLE_RING_WIDTH,
+        "circle-stroke-color": POSSIBLE_RING_COLOUR
+      }
+    }
+  ];
+}
+// the popup of a possible or former place: the place popup's structure,
+// with the kind and one sentence under the title. coords is [lng, lat];
+// every record string is escaped
+function possiblePlacePopupHtml(props, coords) {
+  const p = props || {};
+  const [lng, lat] = coords;
+  const latFixed = lat.toFixed(6);
+  const lngFixed = lng.toFixed(6);
+  const religion = p.religion && p.religion !== "unknown" ? String(p.religion) : "";
+  const attrs = (religion ? `<div class="place-attr"><span class="place-attr-key">Religion</span><span class="place-attr-val">${escText(religion)}</span></div>` : "") +
+    (p.denomination ? `<div class="place-attr"><span class="place-attr-key">Denomination</span><span class="place-attr-val">${escText(p.denomination)}</span></div>` : "");
+  return `<div class="popup-header"><span class="popup-title">${escText(placeDisplayName(p))}</span></div>` +
+    `<div class="place-note"><strong>${POSSIBLE_KIND_LABEL}</strong></div>` +
+    `<div class="place-note">${POSSIBLE_KIND_NOTE}</div>` +
+    (attrs ? `<div class="place-attrs">${attrs}</div>` : "") +
+    `<div class="popup-actions">` +
+    `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>` +
+    `<a href="${escText(osmLinkHref(p, latFixed, lngFixed))}" target="_blank" rel="noopener">Open OSM</a>` +
+    `</div>`;
+}
+function openPossiblePopup(feature, fallbackLngLat) {
+  const coords = coordsFromFeature(feature, fallbackLngLat);
+  if (!coords) return;
+  const props = feature.properties || {};
+  // the popup takes over from the hover label
+  if (possibleHover) possibleHover.remove();
+  const popup = new maplibregl.Popup({ maxWidth: "340px", closeOnClick: true })
+    .setLngLat(coords)
+    .setHTML(possiblePlacePopupHtml(props, coords))
+    .addTo(map);
+  trackPlacePopup(popup, { possibleProps: props });
+  requestAnimationFrame(() => clampPopupToViewport(popup));
+}
+let possibleHover = null;
+let possibleHoverProps = null;
+function clearPossibleHover() {
+  possibleHover?.remove();
+  if (possibleHoverProps) map.getCanvas().style.cursor = "";
+  possibleHoverProps = null;
+}
+function clearPossiblePopups() {
+  activePossiblePopup?.popup.remove();
+  clearPossibleHover();
+}
+map.on("zoom", () => {
+  if (map.getZoom() < POSSIBLE_MIN_ZOOM && (activePossiblePopup || possibleHoverProps)) clearPossiblePopups();
+});
+
+function addPossibleLayers(visible) {
+  if (!CONFIG.tiles.possible || map.getLayer(LAYERS.possible)) return;
+  if (!map.getSource(SOURCES.possible)) {
+    map.addSource(SOURCES.possible, {
+      type: "vector",
+      tiles: [CONFIG.tiles.possible],
+      minzoom: POSSIBLE_MIN_ZOOM,
+      maxzoom: 18,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+    });
+  }
+  // beneath the place dots, whether they are drawn already or follow
+  const beforeId = map.getLayer(LAYERS.places) ? LAYERS.places : undefined;
+  possibleLayerSpecs(visible).forEach((layer) => map.addLayer(layer, beforeId));
+  // the religion filters narrow the rings as they narrow the dots
+  const clauses = currentFilterClauses();
+  map.setFilter(LAYERS.possibleHalo, clauses);
+  map.setFilter(LAYERS.possible, clauses);
+  if (IS_MOBILE || possibleHover) return;
+  // the label stands clear of the ring, so the press that follows the
+  // hover lands on the map and not on the label
+  const hover = new maplibregl.Popup({ closeButton: false, closeOnClick: false, maxWidth: "260px", offset: 10 });
+  possibleHover = hover;
+  map.on("mousemove", LAYERS.possible, (e) => {
     const feature = e.features && e.features[0];
-    if (!feature) return;
-    void handlePlaceFeatureClick(feature, e.lngLat);
+    if (!feature || featuresAt(e.point, [LAYERS.places, LAYERS.overview, ...historicalPointLayers()]).length) {
+      clearPossibleHover();
+      return;
+    }
+    map.getCanvas().style.cursor = "pointer";
+    possibleHoverProps = feature.properties || {};
+    const coords = coordsFromFeature(feature, e.lngLat);
+    if (!coords) return;
+    if (popupOpenAt(coords)) {
+      hover.remove();
+      return;
+    }
+    hover
+      .setLngLat(coords)
+      .setHTML(placeLabelHtml(placeDisplayName(feature.properties)) + `<div class="place-note">Possible or former place</div>`)
+      .addTo(map);
   });
+  map.on("mouseleave", LAYERS.possible, clearPossibleHover);
+}
+// show or hide the rings for the points mode in force. the first show adds
+// the source; until then nothing is requested. stale (a historical census
+// year) steps the rings down with the dots
+function syncPossiblePlaces(show, stale = false) {
+  if (!show) clearPossiblePopups();
+  if (show && !map.getLayer(LAYERS.possible)) addPossibleLayers(true);
+  [LAYERS.possibleHalo, LAYERS.possible].forEach((id) => {
+    if (!map.getLayer(id)) return;
+    map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
+    map.setPaintProperty(id, "circle-stroke-opacity", stale ? 0.45 : 1);
+  });
+}
+// the rings are switched on, but the camera is below their first zoom
+function possibleWaitingForZoom(on, zoom) {
+  return Boolean(on) && zoom < POSSIBLE_MIN_ZOOM;
 }
 
 function addPolygonsLayer() {
+  // no polygonsTileset in the page config: no source, no layers, no requests
+  if (!CONFIG.tiles.polygons) return;
   map.addSource(SOURCES.polygons, { type: "vector", tiles: [CONFIG.tiles.polygons], minzoom: 2, maxzoom: 14 });
   map.addLayer({
     id: LAYERS.polygonsFill,
@@ -1722,6 +2006,146 @@ function addBuildingsLayer() {
   });
 }
 
+// ---- home country shade --------------------------------------------------
+// the opening view of a country page should say which country it is about
+// (ui review item 9, jb ruling 2026-11-03, replacing #215's per-dot
+// recession): one fill of the world with this country's outline cut out,
+// in the basemap's background tone and drawn above the place dots, so the
+// neighbours' dots and land fade under it, and the home outline as a line
+// above it. both fade out between zooms 6 and 7, where the manifest
+// outline's 0.03-degree simplification strays from the coast. the outline
+// comes from the boundary manifest the border handoff reads after load
+// (readRegionManifest), so both layers arrive after the map has drawn;
+// the dot paint is untouched. a page whose country has no outline in the
+// manifest, and the global map, draw as before
+const HOME_SHADE = {
+  source: "pow-home-shade",
+  fill: "pow-home-shade-fill",
+  outline: "pow-home-shade-outline"
+};
+const HOME_SHADE_OPACITY = 0.5;
+const HOME_SHADE_FADE_ZOOMS = [6, 7];
+// the tone for basemaps without a background layer (satellite and the
+// openstreetmap fallback). a dark tone on satellite imagery left the
+// neighbours' dots as vivid as the home dots; a light veil reads on both
+const HOME_SHADE_TONE = "#ffffff";
+const HOME_OUTLINE_COLOUR = "#1e293b";
+// the shade and outline as one feature collection, null until the
+// manifest names this page's country with an outline
+let homeShadeData = null;
+
+// the world with this country's outline cut out, and the outline itself,
+// from a manifest entry; null for an entry without rings. the shade's
+// exterior runs along the antimeridian and the poles, so the world copies
+// meet edge to edge (the fill draws without its antialiasing outline,
+// which would mark the meeting as a seam); the country's polygons become
+// its holes, and an enclave (a hole in a home polygon) is shaded again as
+// a polygon of its own. a ring cut at the antimeridian (fiji) keeps its
+// cut edge out of the outline
+function homeShadeFeatures(region) {
+  if (!region || !Array.isArray(region.rings) || !region.rings.length) return null;
+  const polygons = window.RegionResolve.regionFeature(region).geometry.coordinates;
+  if (!polygons.length) return null;
+  const world = [[-180, -90], [180, -90], [180, 90], [-180, 90], [-180, -90]];
+  const shade = [[world, ...polygons.map((polygon) => polygon[0])]];
+  polygons.forEach((polygon) => polygon.slice(1).forEach((hole) => shade.push([hole])));
+  const onSeam = (a, b) => Math.abs(a[0]) >= 180 && Math.abs(b[0]) >= 180;
+  const lines = [];
+  polygons.forEach((polygon) => polygon.forEach((ring) => {
+    let line = [ring[0]];
+    for (let i = 1; i < ring.length; i++) {
+      if (onSeam(ring[i - 1], ring[i])) {
+        if (line.length > 1) lines.push(line);
+        line = [ring[i]];
+      } else {
+        line.push(ring[i]);
+      }
+    }
+    if (line.length > 1) lines.push(line);
+  }));
+  return {
+    type: "FeatureCollection",
+    features: [
+      { type: "Feature", properties: { part: "shade" }, geometry: { type: "MultiPolygon", coordinates: shade } },
+      { type: "Feature", properties: { part: "outline" }, geometry: { type: "MultiLineString", coordinates: lines } }
+    ]
+  };
+}
+
+// the basemap's background tone: its background layer's colour (the first
+// stop of a zoom function), or the light veil for a basemap that has none
+function homeShadeTone() {
+  const style = map.getStyle();
+  const background = style && (style.layers || []).find((layer) => layer.type === "background");
+  let colour = background && background.paint && background.paint["background-color"];
+  if (colour && Array.isArray(colour.stops) && colour.stops.length) colour = colour.stops[0][1];
+  return typeof colour === "string" ? colour : HOME_SHADE_TONE;
+}
+
+// the two layers. each holds to zoom 6 and fades to nothing by zoom 7,
+// where the layer stops drawing (and its source stops loading tiles)
+function homeShadeLayers(tone) {
+  const [fadeFrom, fadeTo] = HOME_SHADE_FADE_ZOOMS;
+  return [{
+    id: HOME_SHADE.fill,
+    type: "fill",
+    source: HOME_SHADE.source,
+    maxzoom: fadeTo,
+    filter: ["==", ["get", "part"], "shade"],
+    paint: {
+      // the antialiasing outline would draw the exterior's edge along the
+      // antimeridian as a seam; the coast's edge lies under the outline
+      "fill-antialias": false,
+      "fill-color": tone,
+      "fill-opacity": ["interpolate", ["linear"], ["zoom"], fadeFrom, HOME_SHADE_OPACITY, fadeTo, 0]
+    }
+  }, {
+    id: HOME_SHADE.outline,
+    type: "line",
+    source: HOME_SHADE.source,
+    maxzoom: fadeTo,
+    filter: ["==", ["get", "part"], "outline"],
+    layout: { "line-join": "round" },
+    paint: {
+      "line-color": HOME_OUTLINE_COLOUR,
+      "line-width": ["interpolate", ["linear"], ["zoom"], 2, 1.6, 6, 2.4],
+      "line-opacity": ["interpolate", ["linear"], ["zoom"], fadeFrom, 0.85, fadeTo, 0]
+    }
+  }];
+}
+
+// the shade sits directly above the place dots, so the layers added over
+// them later (dated places, pulotu points) stay above it. the shade has no
+// handlers, and every click and hover handler names its own layers, so a
+// neighbour's dot under the shade answers as before. fadeIn starts both
+// layers transparent and eases them to their curves after one frame
+function addHomeShadeLayers(fadeIn = false) {
+  if (!homeShadeData || !map.getLayer(LAYERS.places) || map.getLayer(HOME_SHADE.fill)) return;
+  if (!map.getSource(HOME_SHADE.source)) {
+    map.addSource(HOME_SHADE.source, { type: "geojson", data: homeShadeData, maxzoom: 6 });
+  }
+  const order = map.getStyle().layers.map((layer) => layer.id);
+  const beforeId = order[order.indexOf(LAYERS.places) + 1];
+  const layers = homeShadeLayers(homeShadeTone());
+  const opacity = { fill: "fill-opacity", line: "line-opacity" };
+  layers.forEach((layer) => {
+    const key = opacity[layer.type];
+    const paint = fadeIn ? { ...layer.paint, [key]: 0, [`${key}-transition`]: { duration: 400, delay: 0 } } : layer.paint;
+    map.addLayer({ ...layer, paint }, beforeId);
+  });
+  if (!fadeIn) return;
+  map.once("render", () => layers.forEach((layer) => {
+    if (map.getLayer(layer.id)) map.setPaintProperty(layer.id, opacity[layer.type], layer.paint[opacity[layer.type]]);
+  }));
+}
+
+// the manifest has arrived: find this page's country and draw its shade
+function applyHomeShade(doc) {
+  if (!HANDOFF_HOME || !doc || !Array.isArray(doc.regions)) return;
+  homeShadeData = homeShadeFeatures(doc.regions.find((r) => r.code === HANDOFF_HOME));
+  addHomeShadeLayers(true);
+}
+
 function addCustomLayers() {
   Object.values(LAYERS).forEach((id) => {
     if (map.getLayer(id)) {
@@ -1733,7 +2157,7 @@ function addCustomLayers() {
       map.removeSource(id);
     }
   });
-  [CENSUS.hover, CENSUS.line, CENSUS.fill].forEach((id) => {
+  [CENSUS.hover, CENSUS.line, CENSUS.fill, HOME_SHADE.fill, HOME_SHADE.outline].forEach((id) => {
     if (map.getLayer(id)) map.removeLayer(id);
   });
   if (map.getSource(CENSUS.source)) map.removeSource(CENSUS.source);
@@ -1744,33 +2168,51 @@ function addCustomLayers() {
   }
   addPolygonsLayer();
   addBuildingsLayer();
+  // a basemap switch drops every custom layer: the rings come back beneath
+  // the dots when their mode is in force, and stay unrequested otherwise
+  if (possibleRingsWanted()) addPossibleLayers(true);
   addPlacesLayer();
+  // the home shade over the dots, once the manifest has named the country
+  addHomeShadeLayers();
+}
+
+function rebuildCustomLayers() {
+  addCustomLayers();
+  applyFilters();
+  syncPlaceDotEra();
 }
 
 function ensureCustomLayers() {
   if (!map.isStyleLoaded()) return;
   if (!map.getLayer(LAYERS.places) && !map.getLayer(LAYERS.overview)) {
-    addCustomLayers();
-    applyFilters();
-    updateCounts();
+    rebuildCustomLayers();
   }
 }
 
 map.on("style.load", () => {
-  addCustomLayers();
-  applyFilters();
+  rebuildCustomLayers();
   ensureNearestLine();
-  updateCounts();
   setTimeout(ensureCustomLayers, 350);
   setTimeout(nudgeMap, 400);
   setTimeout(refreshMapLayers, 650);
 });
 
+// the first time the overview source finishes loading its visible tiles, tell
+// the data-maps switcher that speculative prefetches may start (they would
+// otherwise compete with the overview tiles for bandwidth)
+let overviewLoadedAnnounced = false;
 map.on("sourcedata", (event) => {
   if (!event || !event.isSourceLoaded || !event.sourceId) return;
   if (!OVERLAY_SOURCES.has(event.sourceId)) return;
+  if (!overviewLoadedAnnounced && event.sourceId === SOURCES.overview) {
+    overviewLoadedAnnounced = true;
+    window.__DATAMAP_OVERVIEW_LOADED__ = true;
+    document.dispatchEvent(new CustomEvent("datamap:overview-loaded"));
+  }
   map.triggerRepaint();
 });
+
+if (!RC.countryCode) void loadPlaceCountryOverrides();
 
 map.on("load", () => {
   initBasemapSelect();
@@ -1778,16 +2220,24 @@ map.on("load", () => {
   map.once("idle", ensureCustomLayers);
   map.once("idle", nudgeMap);
   map.once("idle", refreshMapLayers);
-  // census is on by default so the map opens already oriented in NZ; this
-  // idle fires after the point layers exist, so the choropleth inserts
-  // beneath them rather than over the dots
-  map.once("idle", async () => {
+  const firstIdle = new Promise((resolve) => map.once("idle", resolve));
+  // census is on by default so the map opens already oriented in the
+  // country. its boundary and summary have been loading since script
+  // evaluation (see the startup fetch after loadCensusDataInto); load fires
+  // after style.load has run addCustomLayers, so the point layers exist and
+  // the choropleth inserts beneath them rather than over the dots
+  void (async () => {
     if (HAS_CENSUS) await setCensusEnabled(true);
-    // navigation prefetch starts only after the default boundary and summary
-    // have completed, so speculative requests never contend with map data
+    // a foreign fix judged before this default enable must still fold the
+    // census the default has just switched on
+    if (lastFixWasAbroad) foldCensusForAbroad();
+    // navigation prefetch starts only after the map's first idle and after
+    // the default boundary and summary have completed, so speculative
+    // requests never contend with map data
+    await firstIdle;
     window.__DATAMAP_FIRST_IDLE__ = true;
     document.dispatchEvent(new CustomEvent("datamap:first-idle"));
-  });
+  })();
 });
 
 map.on("error", (e) => {
@@ -1799,79 +2249,69 @@ map.on("error", (e) => {
   }
 });
 
-if (IS_MOBILE) {
-  map.on("click", (e) => {
-    // gate on layer presence, not isStyleLoaded(): the latter is false during
-    // any pending repaint and silently swallows taps (see CRITIQUE/porting doc)
-    if (mobileFeatureClickHandled || !map.getLayer(LAYERS.places) || !map.getLayer(LAYERS.overview)) return;
-    const tapPadding = 12;
-    const bbox = [
-      [e.point.x - tapPadding, e.point.y - tapPadding],
-      [e.point.x + tapPadding, e.point.y + tapPadding]
-    ];
-    const features = map.queryRenderedFeatures(bbox, { layers: [LAYERS.places, LAYERS.overview] });
-    if (!features.length) return;
-    const feature = features.find((item) => item.layer && item.layer.id === LAYERS.places) || features[0];
-    const props = feature.properties || {};
-    const name = props["name:en"] || props.name_en || props.name || "Unnamed";
-    const coords = coordsFromFeature(feature, e.lngLat);
-    if (!coords) return;
-    markMobileFeatureClickHandled();
-    focusPlace(props, coords);
-    showMobileStreetViewPopup(name, coords, feature.id);
-  });
+function featuresAt(pointOrBox, layerIds) {
+  const layers = layerIds.filter((id) => map.getLayer(id));
+  return layers.length ? map.queryRenderedFeatures(pointOrBox, { layers }) : [];
 }
 
-if (!IS_MOBILE) {
-  map.on("click", (e) => {
-    // layer-presence guard; isStyleLoaded() would drop clicks during repaints
-    if (!map.getLayer(LAYERS.places) || !map.getLayer(LAYERS.overview)) return;
-    const target = e.originalEvent && e.originalEvent.target;
-    if (target instanceof Element) {
-      const isUiClick = target.closest(
-        "button, a, input, select, textarea, label, #dock, #counts-wrap, #key-wrap, #census-wrap, #wordmark, #corner-refresh, .maplibregl-ctrl"
-      );
-      if (isUiClick) return;
-    }
-    const directHit = map.queryRenderedFeatures(e.point, { layers: [LAYERS.places, LAYERS.overview] });
-    if (directHit && directHit.length) return;
-    const tapPadding = 12;
-    const bbox = [
-      [e.point.x - tapPadding, e.point.y - tapPadding],
-      [e.point.x + tapPadding, e.point.y + tapPadding]
-    ];
-    const nearby = map.queryRenderedFeatures(bbox, { layers: [LAYERS.places, LAYERS.overview] });
-    if (nearby && nearby.length) {
-      const feature = nearby.find((item) => item.layer && item.layer.id === LAYERS.places) || nearby[0];
-      void handlePlaceFeatureClick(feature, e.lngLat);
-      return;
-    }
-    // an area click answers with the census popup; no street-view hint
-    if (censusState.enabled && map.getLayer(CENSUS.fill) &&
-        map.queryRenderedFeatures(e.point, { layers: [CENSUS.fill] }).length) {
-      return;
-    }
-    if (map.getZoom() >= CONFIG.streetViewMinZoom) {
-      showClickHint("Move Closer and Center on a Place");
-    }
-  });
+function historicalPointLayers() {
+  return [DATED.layer, DATED.futureLayer, DATED.windowLayer, PULOTU.layer];
 }
+
+function handleMapPlaceClick(e) {
+  const target = e.originalEvent?.target;
+  if (target instanceof Element && target.closest(
+    "button, a, input, select, textarea, label, #dock, #counts-wrap, #key-wrap, #census-wrap, #wordmark, #corner-refresh, .maplibregl-ctrl"
+  )) return;
+
+  // dated places and pulotu cultures handle direct hits on their own layers
+  if (featuresAt(e.point, historicalPointLayers()).length) return;
+
+  // prefer a direct hit, then search the same 12-pixel box on both layouts
+  const padding = 12;
+  const bbox = [
+    [e.point.x - padding, e.point.y - padding],
+    [e.point.x + padding, e.point.y + padding]
+  ];
+  const placeLayers = [LAYERS.places, LAYERS.overview];
+  const direct = featuresAt(e.point, placeLayers);
+  const places = direct.length ? direct : featuresAt(bbox, placeLayers);
+  if (places.length) {
+    placeHover?.remove();
+    pinnedLabel?.remove();
+    clearPossibleHover();
+    const place = places.find((feature) => feature.layer?.id === LAYERS.places) || places[0];
+    void handlePlaceFeatureClick(place, e.lngLat);
+    return;
+  }
+
+  const ring = featuresAt(e.point, [LAYERS.possible])[0] || featuresAt(bbox, [LAYERS.possible])[0];
+  if (ring) {
+    openPossiblePopup(ring, e.lngLat);
+    return;
+  }
+
+  const area = censusState.enabled && featuresAt(e.point, [CENSUS.fill])[0];
+  if (area) {
+    openCensusPopup(area, e.lngLat);
+  } else if (!IS_MOBILE && map.getLayer(LAYERS.places) && map.getZoom() >= CONFIG.streetViewMinZoom) {
+    showClickHint("Move Closer and Center on a Place");
+  }
+}
+
+map.on("click", handleMapPlaceClick);
 
 const cityChips = document.getElementById("cityChips");
 const searchInput = document.getElementById("searchInput");
 const searchButton = document.getElementById("searchButton");
 const resetButton = document.getElementById("corner-reset");
-terrainToggle = document.getElementById("terrain-toggle");
 const dock = document.getElementById("dock");
 const dockToggle = document.getElementById("dock-toggle");
 const tileStatus = document.getElementById("tile-status");
 const clickHint = document.getElementById("click-hint");
 const cornerInfo = document.getElementById("corner-info");
-const infoToggle = document.getElementById("corner-info-toggle");
-const infoMenu = document.getElementById("corner-info-menu");
 const onboard = document.getElementById("onboard");
 const onboardDismiss = document.getElementById("onboard-dismiss");
-const onboardToggle = document.getElementById("onboard-toggle");
 // per-country dismissal key, so one country's "got it" does not
 // silence the card everywhere; the global map overrides via config to
 // keep its pre-convergence dismissals (short-circuit leaves countryCode
@@ -1971,22 +2411,6 @@ if (cityChips) {
     event.preventDefault();
     event.stopPropagation();
   }, true);
-}
-
-if (terrainToggle) {
-  updateTerrainToggleAvailability();
-  syncTerrainToggleLabel();
-  terrainToggle.addEventListener("click", () => {
-    if (terrainToggle.disabled) {
-      showClickHint("Backdrop Unavailable");
-      return;
-    }
-    const targetId = terrainOn ? cartoStyle.id : BACKDROP_BASEMAP_ID;
-    if (basemapSelect) {
-      basemapSelect.value = targetId;
-      basemapSelect.dispatchEvent(new Event("change"));
-    }
-  });
 }
 
 resetButton.addEventListener("click", () => {
@@ -2314,17 +2738,24 @@ function scheduleSearchHintClear(targetCoords) {
   requestAnimationFrame(check);
 }
 
+// one card at a time (ui suggestions item 1, accepted 2026-11-03): while
+// the onboarding card shows, the census panel stays folded to its bar, and
+// the card's dismissal is remembered per country across visits
+// (localStorage; it was per session). reset still resurfaces the card
 function showOnboard() {
   if (!onboard) return;
   onboard.classList.add("visible");
+  foldCensusForOnboard();
 }
 
 function hideOnboard(persist) {
   if (!onboard) return;
+  const wasVisible = onboard.classList.contains("visible");
   onboard.classList.remove("visible");
+  if (wasVisible) restoreCensusAfterOnboard();
   if (!persist) return;
   try {
-    sessionStorage.setItem(ONBOARD_STORAGE_KEY, "1");
+    localStorage.setItem(ONBOARD_STORAGE_KEY, "1");
   } catch (error) {
     // Ignore storage failures (private mode, etc).
   }
@@ -2332,7 +2763,7 @@ function hideOnboard(persist) {
 
 function shouldShowOnboard() {
   try {
-    return !sessionStorage.getItem(ONBOARD_STORAGE_KEY);
+    return !localStorage.getItem(ONBOARD_STORAGE_KEY);
   } catch (error) {
     return true;
   }
@@ -2363,8 +2794,10 @@ if (onboard) {
 
 function syncDockToggleLabel(isOpen) {
   if (!dockToggle) return;
-  // the long label overflows the phone pill row once the filter chip joins
-  dockToggle.textContent = isOpen ? "Close" : (IS_MOBILE ? "Search" : "Search & Filters");
+  // the long label overflows the phone row; the icon shows in the phone
+  // bar only
+  const label = isOpen ? "Close" : (IS_MOBILE ? "Search" : "Search & Filters");
+  dockToggle.innerHTML = `${isOpen ? CLOSE_ICON : SEARCH_ICON}<span class="bar-label">${label}</span>`;
 }
 
 function dockIsOpen() {
@@ -2727,35 +3160,80 @@ function allFiltersOn() {
   return others && christianOn;
 }
 
-function currentFilterClauses() {
-  if (allFiltersOn()) return null;
-  const rel = ["coalesce", ["get", "religion"], "unknown"];
+// partially-selected christianity: an alias of a selected bucket passes, an
+// alias of a deselected bucket does not, and a denomination outside every
+// bucket follows the "Other Christian" checkbox (state.__other). taxonomy
+// aliases are unique across entries, as match labels must be
+function denominationMatch(denom, buckets, state) {
+  const selected = [];
+  const deselected = [];
+  buckets.forEach((b) => {
+    (state[b.code] ? selected : deselected).push(...b.aliases);
+  });
+  const other = Boolean(state.__other);
+  if (typeof denom === "string") {
+    if (selected.includes(denom)) return true;
+    if (deselected.includes(denom)) return false;
+    return other;
+  }
+  const arms = [];
+  if (selected.length) arms.push(selected, true);
+  if (deselected.length) arms.push(deselected, false);
+  return arms.length ? ["match", denom, ...arms, other] : other;
+}
+
+function placeFilterSelection() {
   const totals = christianTotals();
   const christianFull = totals ? totals.on === totals.total : Boolean(religionFilterState.christian);
   const christianNone = totals ? totals.on === 0 : !religionFilterState.christian;
   const fullReligions = KNOWN_RELIGIONS.filter((k) =>
     k === "christian" ? christianFull : religionFilterState[k]);
-  const otherChecked = Boolean(religionFilterState.unknown);
+  return {
+    fullReligions,
+    otherChecked: Boolean(religionFilterState.unknown),
+    christianPartial: Boolean(totals && !christianFull && !christianNone)
+  };
+}
+
+function currentFilterClauses(selection = placeFilterSelection()) {
+  if (allFiltersOn()) return null;
+  const { fullReligions, otherChecked, christianPartial } = selection;
+  const rel = ["coalesce", ["get", "religion"], "unknown"];
   const parts = [
     fullReligions.length ? ["match", rel, fullReligions, true, false] : false,
     otherChecked ? ["!", ["match", rel, KNOWN_RELIGIONS, true, false]] : false
   ];
-  if (totals && !christianFull && !christianNone) {
+  if (christianPartial) {
     // partially-selected christianity: only the chosen buckets pass
-    const aliases = christianBuckets.filter((b) => denomFilterState[b.code]).flatMap((b) => b.aliases);
     const denom = ["downcase", ["to-string", ["coalesce", ["get", "denomination"], ""]]];
-    const denomMatch = aliases.length
-      ? ["match", denom, aliases, true, Boolean(denomFilterState.__other)]
-      : Boolean(denomFilterState.__other);
-    parts.push(["all", ["==", rel, "christian"], denomMatch]);
+    parts.push(["all", ["==", rel, "christian"],
+      denominationMatch(denom, christianBuckets, denomFilterState)]);
   }
   return ["any", ...parts];
 }
 
+function placePassesFilters(props, selection) {
+  const religion = props.religion ?? "unknown";
+  if (selection.fullReligions.includes(religion)) return true;
+  if (!KNOWN_RELIGIONS.includes(religion)) return selection.otherChecked;
+  if (religion === "christian" && selection.christianPartial) {
+    const denom = String(props.denomination ?? "").toLowerCase();
+    return denominationMatch(denom, christianBuckets, denomFilterState);
+  }
+  return false;
+}
+
 function applyFilters() {
-  const clauses = currentFilterClauses();
+  const selection = placeFilterSelection();
+  const clauses = currentFilterClauses(selection);
   if (map.getLayer(LAYERS.places)) map.setFilter(LAYERS.places, clauses);
   if (map.getLayer(LAYERS.overview)) map.setFilter(LAYERS.overview, clauses);
+  if (map.getLayer(LAYERS.possible)) map.setFilter(LAYERS.possible, clauses);
+  if (map.getLayer(LAYERS.possibleHalo)) map.setFilter(LAYERS.possibleHalo, clauses);
+  if (activePossiblePopup && !placePassesFilters(activePossiblePopup.props, selection)) {
+    activePossiblePopup.popup.remove();
+  }
+  if (possibleHoverProps && !placePassesFilters(possibleHoverProps, selection)) clearPossibleHover();
   updateCounts();
   // no hash writes until the boot parse has run, or an early style.load
   // would erase a shared link's filter param before it is read
@@ -2770,7 +3248,13 @@ let filtersBootstrapped = false;
 // urlsearchparams would re-encode.
 function readHashParam(key) {
   const seg = location.hash.slice(1).split("&").find((s) => s.startsWith(key + "="));
-  return seg ? decodeURIComponent(seg.slice(key.length + 1)) : null;
+  if (!seg) return null;
+  // a malformed escape (#f=%ZZ) is treated as an absent parameter
+  try {
+    return decodeURIComponent(seg.slice(key.length + 1));
+  } catch (err) {
+    return null;
+  }
 }
 function writeHashParam(key, value) {
   const segs = location.hash.slice(1).split("&").filter((s) => s && !s.startsWith(key + "="));
@@ -2995,16 +3479,63 @@ let countsScheduled = false;
 
 // compact pull-down: three colour dots hint at the palette, the panel
 // holds the full key. dots follow the top categories in view.
-let countsTopThree = null;
-function syncCountsToggleLabel() {
-  if (!countsToggle) return;
-  const top = countsTopThree && countsTopThree.length ? countsTopThree : countLabels.slice(0, 3);
+// the key names its colours (ui suggestions item 3, accepted 2026-11-03):
+// on every width the accessible name lists the categories the dots show
+// ("Show denomination key: Christian, Muslim, Hindu"). on the global map at
+// 900 px and wider, with live counts in view, the pill becomes a strip:
+// each of the top three categories as dot, name and count, then Key and
+// its caret. a strip that would run into the top-right identity pill drops
+// its counts, then its names. country maps keep the compact pill, because
+// the census pill and its folded bar sit beside the key there
+let countsTopThree = null; // [{ key, label, color, count }], or null
+let countsSampled = false; // the counts are an approximation (below zoom 8)
+let keyStripLive = false;  // the strip has live counts to show
+const KEY_STRIP_QUERY = window.matchMedia("(min-width: 900px)");
+function keyStripWanted() {
+  return RC.keyPlacement === "top-centre" && KEY_STRIP_QUERY.matches;
+}
+// form: "counts" (dot, name, count), "names" (dot, name) or "dots"
+function countsToggleName(top, form) {
+  const verb = countsUserEnabled ? "Hide" : "Show";
+  const names = top.map((c) => (form === "counts" ? `${c.label} ${countsSampled ? "about " : ""}${c.count.toLocaleString()}` : c.label));
+  return `${verb} denomination key: ${names.join(", ")}`;
+}
+function renderCountsToggle(top, form) {
+  const dot = (c) => `<span class="key-dot" style="background:${c.color}" aria-hidden="true"></span>`;
+  const cat = (c) => `<span class="key-cat">${dot(c)}<span class="key-name">${c.label}</span>` +
+    // sampled counts carry a tilde, as the panel's line says "places shown"
+    (form === "counts" ? `<span class="key-count">${countsSampled ? "~" : ""}${c.count.toLocaleString()}</span>` : "") +
+    `</span>`;
+  countsToggle.classList.toggle("key-strip", form !== "dots");
   countsToggle.innerHTML =
-    top.map((c) => `<span class="key-dot" style="background:${c.color}"></span>`).join("") +
+    (form === "dots" ? top.map(dot).join("") : top.map(cat).join("")) +
     `<span class="key-label">Key</span>` +
     `<span class="key-caret" aria-hidden="true">${countsUserEnabled ? "▴" : "▾"}</span>`;
+  countsToggle.setAttribute("aria-label", countsToggleName(top, form));
+}
+// the strip and the identity pill share the top row; a strip that overlaps
+// the pill's box (with a small gap) does not fit
+function keyStripClearOfWordmark() {
+  const mark = document.getElementById("wordmark");
+  if (!mark) return true;
+  const a = countsToggle.getBoundingClientRect();
+  const b = mark.getBoundingClientRect();
+  if (!b.width || !b.height) return true;
+  const gap = 8;
+  return a.right + gap <= b.left || a.left >= b.right + gap || a.bottom <= b.top || a.top >= b.bottom;
+}
+function syncCountsToggleLabel() {
+  if (!countsToggle) return;
+  const live = Boolean(countsTopThree && countsTopThree.length);
+  const top = live ? countsTopThree : countLabels.slice(0, 3);
   countsToggle.setAttribute("aria-expanded", countsUserEnabled ? "true" : "false");
-  countsToggle.setAttribute("aria-label", countsUserEnabled ? "Hide denomination key" : "Show denomination key");
+  if (live && keyStripLive && keyStripWanted()) {
+    renderCountsToggle(top, "counts");
+    if (keyStripClearOfWordmark()) return;
+    renderCountsToggle(top, "names");
+    if (keyStripClearOfWordmark()) return;
+  }
+  renderCountsToggle(top, "dots");
 }
 
 if (countsToggle) {
@@ -3017,7 +3548,51 @@ if (countsToggle) {
   });
 }
 
-function renderCounts(counts) {
+// below zoom 8 the dots are grid-thinned representatives (the overview below
+// zoom 6, the places tier's z6 and z7 from 6): the panel sums the places each
+// dot stands for, but dots repeated in neighbouring tile buffers and the
+// thinning itself keep it an approximation, so the line says "places shown"
+// and not a total
+const SAMPLED_BELOW_ZOOM = 8;
+// the camera zoom alone cannot say which tiles supplied the rendered features:
+// while a z8 tile loads or fails, the map keeps drawing the sampled z6 or z7
+// parent. the places counts are a total only when every tile the places source
+// is drawing is at or above SAMPLED_BELOW_ZOOM. tileZooms lists the canonical
+// zoom of each drawn tile; an empty list (nothing drawn, or the source cache is
+// unreachable) counts as sampled, the safe label
+function placesCountsSampled(zoom, tileZooms) {
+  if (zoom < SAMPLED_BELOW_ZOOM) return true;
+  if (!tileZooms || !tileZooms.length) return true;
+  return tileZooms.some((z) => z < SAMPLED_BELOW_ZOOM);
+}
+// canonical zooms of the tiles the places source is drawing now. maplibre does
+// not expose this publicly, so the lookup is defensive and returns null when
+// the internal source cache is not where it is expected
+function drawnPlacesTileZooms() {
+  try {
+    const cache = map.style && map.style.sourceCaches && map.style.sourceCaches[SOURCES.places];
+    if (!cache || typeof cache.getVisibleCoordinates !== "function") return null;
+    return cache.getVisibleCoordinates().map((id) => id.canonical.z);
+  } catch (err) {
+    return null;
+  }
+}
+// the quiet qualifier beside the key's possible-or-former switch: switched
+// on below the rings' first zoom it says where they appear, otherwise that
+// they are not counted
+function possibleQualifier(on, zoom) {
+  return possibleWaitingForZoom(on, zoom) ? POSSIBLE_ZOOM_QUALIFIER : POSSIBLE_COUNT_QUALIFIER;
+}
+function syncPossibleQualifier() {
+  const note = document.getElementById("countsPossibleNote");
+  if (!note) return;
+  // the row shows and hides with the list it sits under
+  const row = document.getElementById("countsPossible");
+  if (row && countsList) row.style.display = countsList.style.display === "none" ? "none" : "";
+  const text = possibleQualifier(placesDotState.possible, map.getZoom());
+  if (note.textContent !== text) note.textContent = text;
+}
+function renderCounts(counts, sampled = false) {
   countsList.innerHTML = "";
   let total = 0;
   countLabels.forEach(({ key, label, color }) => {
@@ -3029,13 +3604,18 @@ function renderCounts(counts) {
       `<span>${value.toLocaleString()}</span>`;
     countsList.appendChild(item);
   });
-  countsTotal.textContent = `Total: ${total.toLocaleString()}`;
+  // the possible or former rings are never counted; their row sits below
+  // the list and says so, or, switched on further out, where they appear
+  syncPossibleQualifier();
+  countsTotal.textContent = `${sampled ? "Places shown" : "Total"}: ${total.toLocaleString()}`;
   // feed the toggle's hint dots with the categories that lead this view
   const ranked = countLabels
     .filter((c) => (counts[c.key] || 0) > 0)
     .sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0))
-    .slice(0, 3);
+    .slice(0, 3)
+    .map((c) => ({ ...c, count: counts[c.key] || 0 }));
   countsTopThree = ranked.length ? ranked : null;
+  countsSampled = Boolean(sampled);
   syncCountsToggleLabel();
 }
 
@@ -3059,6 +3639,9 @@ function updateCounts() {
     countsLastUpdate = performance.now();
     const zoom = map.getZoom();
     const eligibleZoom = zoom >= 4;
+    // the strip names live counts only where the panel would count them
+    const stripCounts = eligibleZoom && !keyDotsOff && keyStripWanted();
+    if (!stripCounts) keyStripLive = false;
     if (countsToggle) {
       countsToggle.style.display = "inline-flex";
       const disableToggle = (!eligibleZoom || keyDotsOff) && !IS_MOBILE;
@@ -3090,39 +3673,67 @@ function updateCounts() {
       if (IS_MOBILE) {
         countsList.style.display = "grid";
         countsTotal.style.display = "block";
-        renderCounts(EMPTY_COUNTS);
+        renderCounts(EMPTY_COUNTS, true);
       } else {
         countsList.style.display = "none";
         countsTotal.style.display = "none";
       }
+      syncPossibleQualifier();
       return;
     }
     if (!countsUserEnabled) {
       countsPanel.style.display = "none";
-      return;
+      // a closed panel still counts when the key strip shows the leaders
+      if (!stripCounts) return;
+    } else {
+      countsPanel.style.display = "block";
+      if (countsHint) {
+        countsHint.style.display = "none";
+        countsHint.textContent = countsHintDefault;
+      }
+      countsList.style.display = "grid";
+      countsTotal.style.display = "block";
     }
-    countsPanel.style.display = "block";
-    if (countsHint) {
-      countsHint.style.display = "none";
-      countsHint.textContent = countsHintDefault;
-    }
-    countsList.style.display = "grid";
-    countsTotal.style.display = "block";
     const preferredLayer = zoom < 6 ? LAYERS.overview : LAYERS.places;
     if (!map.getLayer(preferredLayer)) return;
     const features = map.queryRenderedFeatures({ layers: [preferredLayer] });
     const counts = { ...EMPTY_COUNTS };
     features.forEach((feature) => {
       const key = feature.properties?.religion || "unknown";
+      // a grid-thinned dot counts the places it stands for (its `n`), so the
+      // panel counts places, not dots
+      const n = Number(feature.properties?.n);
+      const places = Number.isFinite(n) && n > 1 ? n : 1;
       if (counts[key] === undefined) {
-        counts.unknown += 1;
+        counts.unknown += places;
       } else {
-        counts[key] += 1;
+        counts[key] += places;
       }
     });
-    renderCounts(counts);
+    const sampled = zoom < 6
+      ? true
+      : placesCountsSampled(zoom, drawnPlacesTileZooms());
+    keyStripLive = stripCounts;
+    renderCounts(counts, sampled);
   });
 }
+// crossing the strip's width threshold redraws the key in the other form
+KEY_STRIP_QUERY.addEventListener("change", () => {
+  if (!KEY_STRIP_QUERY.matches) keyStripLive = false;
+  syncCountsToggleLabel();
+  updateCounts();
+});
+// a resize within the strip's range can bring the identity pill closer, so
+// the strip's form is checked again, once a frame at most
+let keyStripResizeQueued = false;
+window.addEventListener("resize", () => {
+  if (!keyStripWanted() || keyStripResizeQueued) return;
+  keyStripResizeQueued = true;
+  requestAnimationFrame(() => {
+    keyStripResizeQueued = false;
+    syncCountsToggleLabel();
+  });
+});
 
 let tileTimer = null;
 function showTileStatus() {
@@ -3402,40 +4013,58 @@ const censusMetricSelect = document.getElementById("censusMetric");
 const censusSourceSelect = document.getElementById("censusSource");
 const censusYearSelect = document.getElementById("censusYear");
 const censusLegend = document.getElementById("census-legend");
+const censusFold = document.getElementById("census-fold");
 
 // census is on by default; the centre Census button opens and closes its
 // data panel (options, colour key, slider) rather than toggling the layer.
-// phones remember a dismissal for the session (tribunal 2026-07-17 item 4):
-// the panel teaches on the first visit; once closed via the x or the census
-// button, later country pages open with the choropleth on and the panel
-// folded. an explicit reopen clears the memory — the state follows the last
-// gesture. desktop keeps the always-open default.
-const CENSUS_PANEL_DISMISSED_KEY = "pow-census-panel-dismissed";
-function censusPanelDismissalRemembered() {
-  if (!IS_MOBILE) return false;
-  try {
-    return window.sessionStorage.getItem(CENSUS_PANEL_DISMISSED_KEY) === "1";
-  } catch (err) {
-    return false;
-  }
+// folded, the panel is one bar under the button that names the overlay's
+// metric, year and geography, and the whole bar opens it (ui suggestions
+// item 1, accepted 2026-11-03). every screen opens the panel folded (jb
+// 2026-11-03: the visitor is drawn into the map, not its text; phones had
+// opened folded since earlier that day), which replaces the per-session
+// dismissal memory of the tribunal (2026-07-17 item 4): the coloured map
+// and the bar say what is shown, and the panel's options and notes are one
+// tap away
+let censusPanelOpen = false;
+// the census button follows the layer (jb 2026-10-14). while the layer is
+// off (the data maps pill's toggle, a failed load, a foreign location fix)
+// the panel and its folded bar stay hidden, because they would describe
+// a layer the map is not drawing, and the button turns the layer back on
+// instead of folding the panel. censusPanelOpen is left as it was, so the
+// layer's return restores the panel as the visitor left it. until the
+// first enable or disable (the default enable runs at map load) the button
+// reads as on, so the panel does not show the off state while the map loads
+let censusLayerSettled = false;
+function censusLayerOff() {
+  return HAS_CENSUS && censusLayerSettled && !censusState.enabled;
 }
-function rememberCensusPanelDismissal(dismissed) {
-  if (!IS_MOBILE) return;
-  try {
-    if (dismissed) window.sessionStorage.setItem(CENSUS_PANEL_DISMISSED_KEY, "1");
-    else window.sessionStorage.removeItem(CENSUS_PANEL_DISMISSED_KEY);
-  } catch (err) {
-    // private-mode storage failures cost only the memory
-  }
-}
-let censusPanelOpen = !censusPanelDismissalRemembered();
 function syncCensusPanel() {
-  if (censusPanel) censusPanel.hidden = !censusPanelOpen;
-  if (censusToggle) {
-    censusToggle.setAttribute("aria-expanded", censusPanelOpen ? "true" : "false");
-    const caret = censusToggle.querySelector(".census-caret");
-    if (caret) caret.textContent = censusPanelOpen ? "▴" : "▾";
+  const off = censusLayerOff();
+  if (censusPanel) censusPanel.hidden = off || !censusPanelOpen;
+  if (censusFold) censusFold.hidden = off || censusPanelOpen;
+  if (!censusToggle) return;
+  const noun = RC.dataNoun || "Census";
+  const caret = censusToggle.querySelector(".census-caret");
+  const shortLabel = censusToggle.querySelector(".census-label-short");
+  censusToggle.classList.toggle("census-off", off);
+  if (off) {
+    // an action, not a disclosure: no expanded state and no controlled
+    // panel, and the accessible name keeps both visible labels
+    censusToggle.removeAttribute("aria-expanded");
+    censusToggle.removeAttribute("aria-controls");
+    censusToggle.setAttribute("aria-label", `Show ${noun} Data on the map`);
+    if (caret) caret.hidden = true;
+    if (shortLabel) shortLabel.textContent = `Show ${noun}`;
+    return;
   }
+  censusToggle.removeAttribute("aria-label");
+  censusToggle.setAttribute("aria-controls", "census-panel");
+  censusToggle.setAttribute("aria-expanded", censusPanelOpen ? "true" : "false");
+  if (caret) {
+    caret.hidden = false;
+    caret.textContent = censusPanelOpen ? "▴" : "▾";
+  }
+  if (shortLabel) shortLabel.textContent = noun;
 }
 
 function censusActive() {
@@ -3443,6 +4072,25 @@ function censusActive() {
 }
 function censusLevelDef() {
   return CENSUS_LEVELS[censusState.level];
+}
+
+// one card at a time (ui suggestions item 1): every screen opens folded,
+// so the card folds only a panel the visitor opened before it appeared;
+// dismissing the card opens that panel again on desktop, unless the
+// visitor has opened or folded it in the meantime. phones keep the bar
+let censusFoldedForOnboard = false;
+function foldCensusForOnboard() {
+  if (!censusPanel || !censusPanelOpen) return;
+  censusPanelOpen = false;
+  censusFoldedForOnboard = true;
+  syncCensusPanel();
+}
+function restoreCensusAfterOnboard() {
+  if (!censusFoldedForOnboard) return;
+  censusFoldedForOnboard = false;
+  if (IS_MOBILE) return;
+  censusPanelOpen = true;
+  syncCensusPanel();
 }
 // unified timeline: a country whose eras live on different boundary
 // levels (the us runs 1850-2020 across six county vintages) declares
@@ -3708,15 +4356,168 @@ async function loadCensusData(level) {
   return store.promise;
 }
 
+// @columnar-transport-begin
+// derived columnar transport for large area summaries (schemas/
+// area-summary-columns.v1.schema.json). a level opts in with summaryColumns in
+// its REGION_CONFIG; the governed product (def.summary) stays canonical and is
+// the fallback on any fetch, parse or shape failure, so a missing or damaged
+// transport degrades to today's behaviour. configuration, not country logic.
+// a deep copy of a value that came from JSON (primitives, arrays, plain objects)
+function cloneJsonValue(value) {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) {
+    const copy = new Array(value.length);
+    for (let i = 0; i < value.length; i += 1) copy[i] = cloneJsonValue(value[i]);
+    return copy;
+  }
+  const copy = {};
+  for (const key of Object.keys(value)) copy[key] = cloneJsonValue(value[key]);
+  return copy;
+}
+
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+// the SHA-256 of fetched bytes as lower-case hex. needs a secure context
+// (crypto.subtle); where it is missing this throws and the loader falls back.
+async function sha256Hex(bytes) {
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// validate the whole payload before any row is built, so a payload that is
+// damaged, from the wrong source or for the wrong product fails here (and
+// the loader falls back) rather than altering what the map shows.
+// expect: { sourceFile, sourceSha256, domain } from the level's configuration.
+function expandSummaryColumns(packed, expect = {}) {
+  if (!isPlainObject(packed) || packed.schema_version !== "area-summary-columns.v1") throw new Error("unsupported columnar schema_version");
+  const { n, keys, constants, encoded, columns, header } = packed;
+  if (typeof packed.source_file !== "string" || !packed.source_file) throw new Error("missing source_file");
+  if (typeof packed.source_sha256 !== "string" || !SHA256_PATTERN.test(packed.source_sha256)) throw new Error("missing or malformed source_sha256");
+  if (expect.sourceFile !== undefined && packed.source_file !== expect.sourceFile) throw new Error("source_file does not match the configured summary");
+  if (expect.sourceSha256 !== undefined && packed.source_sha256 !== expect.sourceSha256) throw new Error("source_sha256 does not match the pinned summary");
+  if (!Number.isInteger(n) || n < 1) throw new Error("malformed columnar summary: n");
+  if (!isPlainObject(header) || Object.hasOwn(header, "rows")) throw new Error("malformed columnar summary: header");
+  if (!isPlainObject(constants) || !isPlainObject(encoded) || !isPlainObject(columns)) throw new Error("malformed columnar summary: groups");
+  if (!Array.isArray(keys) || keys.length < 1) throw new Error("malformed columnar summary: keys");
+  const keySet = new Set();
+  for (const key of keys) {
+    if (typeof key !== "string" || !key || key === "__proto__") throw new Error("keys must be non-empty strings");
+    if (keySet.has(key)) throw new Error(`duplicate key ${key}`);
+    keySet.add(key);
+  }
+  // the three groups are disjoint and together are exactly the keys
+  let grouped = 0;
+  for (const group of [constants, encoded, columns]) {
+    for (const key of Object.keys(group)) {
+      if (!keySet.has(key)) throw new Error(`group key ${key} is not in keys`);
+      grouped += 1;
+    }
+  }
+  if (grouped !== keySet.size) throw new Error("keys, constants, encoded and columns disagree");
+  for (const key of keys) {
+    if (Number(Object.hasOwn(constants, key)) + Number(Object.hasOwn(encoded, key)) + Number(Object.hasOwn(columns, key)) !== 1) {
+      throw new Error(`key ${key} is not in exactly one group`);
+    }
+  }
+  // the runtime reads these two keys of every row, and a row is identified by
+  // the pair, so the pair must be present and unique
+  if (!keySet.has("area_code") || !keySet.has("year")) throw new Error("rows lack area_code or year");
+  if (expect.domain !== undefined && (header.domain || "religion") !== expect.domain) throw new Error("overlay domain mismatch");
+  const decoded = {};
+  for (const key of keys) {
+    if (Object.hasOwn(constants, key)) continue;
+    let column;
+    if (Object.hasOwn(encoded, key)) {
+      const entry = encoded[key];
+      if (!isPlainObject(entry) || !Array.isArray(entry.values) || !Array.isArray(entry.index) || entry.index.length !== n) throw new Error(`malformed encoded column ${key}`);
+      const { values, index } = entry;
+      column = index.map((position) => {
+        if (!Number.isInteger(position) || position < 0 || position >= values.length) throw new Error(`bad position in column ${key}`);
+        return values[position];
+      });
+    } else if (Array.isArray(columns[key]) && columns[key].length === n) {
+      column = columns[key];
+    } else {
+      throw new Error(`missing or short column ${key}`);
+    }
+    decoded[key] = column;
+  }
+  const code = (i) => (Object.hasOwn(constants, "area_code") ? constants.area_code : decoded.area_code[i]);
+  const year = (i) => (Object.hasOwn(constants, "year") ? constants.year : decoded.year[i]);
+  const seen = new Set();
+  for (let i = 0; i < n; i += 1) {
+    const id = `${code(i)}|${year(i)}`;
+    if (seen.has(id)) throw new Error(`duplicate area_code and year at row ${i}`);
+    seen.add(id);
+  }
+  // per key: a constant, or a decoded column. arrays and objects that come from
+  // a constant or a dictionary are shared by every row that holds them, so each
+  // row gets its own copy and no two rows alias one value
+  const nk = keys.length;
+  const isConstant = keys.map((key) => Object.hasOwn(constants, key));
+  const source = keys.map((key, k) => (isConstant[k] ? constants[key] : decoded[key]));
+  const copies = keys.map((key, k) => isConstant[k] || Object.hasOwn(encoded, key));
+  const rows = new Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const row = {};
+    for (let k = 0; k < nk; k += 1) {
+      const value = isConstant[k] ? source[k] : source[k][i];
+      row[keys[k]] = copies[k] ? cloneJsonValue(value) : value;
+    }
+    rows[i] = row;
+  }
+  return { ...header, rows };
+}
+
+// the summary for one level: the columnar transport when the level opts in,
+// pins both SHA-256 values, and the fetched bytes verify; otherwise the
+// governed product. every transport failure (fetch, hash, parse, shape,
+// source, domain) takes the fallback. throws only when the governed product
+// itself cannot be read. expect.domain is the overlay domain the level loads
+// into.
+async function fetchColumnarSummary(def, fetchImpl, expect) {
+  const pinned = def.summaryColumnsSha256;
+  const source = def.summarySha256;
+  if (!SHA256_PATTERN.test(pinned || "") || !SHA256_PATTERN.test(source || "")) throw new Error("columnar summary is not pinned");
+  const res = await fetchImpl(def.summaryColumns);
+  if (!res.ok) return { unavailable: res.status };
+  const bytes = await res.arrayBuffer();
+  if (await sha256Hex(bytes) !== pinned) throw new Error("columnar summary does not match its pinned SHA-256");
+  const packed = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  return {
+    summary: expandSummaryColumns(packed, {
+      sourceFile: def.summary.split("/").pop(),
+      sourceSha256: source,
+      domain: expect.domain
+    })
+  };
+}
+
+async function fetchCensusSummary(def, fetchImpl = fetch, expect = {}) {
+  if (def.summaryColumns) {
+    try {
+      const out = await fetchColumnarSummary(def, fetchImpl, expect);
+      if (out.summary) return out.summary;
+      console.warn(`columnar summary unavailable (${out.unavailable}); using ${def.summary}`);
+    } catch (err) {
+      console.warn(`columnar summary unreadable (${err && err.message}); using ${def.summary}`);
+    }
+  }
+  const res = await fetchImpl(def.summary);
+  if (!res.ok) throw new Error("census fetch failed");
+  return res.json();
+}
+// @columnar-transport-end
+
 async function loadCensusDataInto(store, def) {
   showClickHint(`Loading ${(RC.dataNoun || "Census").toLowerCase()} boundaries…`);
   try {
-    const [boundariesRes, summaryRes] = await Promise.all([
+    const [boundariesRes, summary] = await Promise.all([
       fetch(def.boundaries),
-      fetch(def.summary)
+      fetchCensusSummary(def, fetch, { domain: censusState.domain })
     ]);
-    if (!boundariesRes.ok || !summaryRes.ok) throw new Error("census fetch failed");
-    const summary = await summaryRes.json();
+    if (!boundariesRes.ok) throw new Error("census fetch failed");
     // design §2: a product whose declared domain disagrees with the
     // config slot that loads it fails loudly rather than painting the
     // wrong construct; products without the field default to religion
@@ -3763,6 +4564,14 @@ async function loadCensusDataInto(store, def) {
   }
   return store.geojson;
 }
+
+// the default level's boundary and summary start loading during script
+// evaluation rather than at the map's first idle: the fetch needs only the
+// config and the carried #d= view read above, not the style. the store keeps
+// the in-flight promise, so the default enable on map load awaits this same
+// load. it sits after the columnar transport so that block's constants are
+// initialised before the loader first reads them
+if (HAS_CENSUS) void loadCensusData(censusState.level);
 
 // reduce a partial-layer declaration to its display reason, or null when
 // the layer is complete. accepts a bare string or {reason}/{note} objects.
@@ -3841,6 +4650,8 @@ const CENSUS_POINT_ANCHORS = [
   LAYERS.overview,
   LAYERS.polygonsFill,
   LAYERS.buildingsFill,
+  LAYERS.possibleHalo,
+  LAYERS.possible,
   LAYERS.places
 ];
 // matches the first basemap layer that carries infrastructure or labels:
@@ -3949,14 +4760,6 @@ function removeCensusLayers() {
   if (map.getSource(CENSUS.source)) map.removeSource(CENSUS.source);
 }
 
-function placeUnderCursor(point) {
-  // pulotu culture points win the cursor over the census fill, exactly
-  // as place dots do — without this the area popup swallows the click
-  const placeLayers = [LAYERS.places, LAYERS.overview, PULOTU.layer].filter((id) => map.getLayer(id));
-  return placeLayers.length > 0 &&
-    map.queryRenderedFeatures(point, { layers: placeLayers }).length > 0;
-}
-
 function attachCensusHandlers() {
   if (censusHandlersAttached) return;
   censusHandlersAttached = true;
@@ -3972,7 +4775,7 @@ function attachCensusHandlers() {
     if (!feature) return;
     const codeProp = censusLevelDef().codeProp;
     // places win the cursor: clear area affordances under a point
-    if (placeUnderCursor(e.point)) {
+    if (featuresAt(e.point, [LAYERS.places, LAYERS.overview, LAYERS.possible, ...historicalPointLayers()]).length) {
       map.setFilter(CENSUS.hover, ["==", ["get", codeProp], ""]);
       censusHoverPopup.remove();
       return;
@@ -3988,8 +4791,7 @@ function attachCensusHandlers() {
     censusHoverPopup
       .setLngLat(e.lngLat)
       .setHTML(
-        `<div style="font-weight:600;">${feature.properties[censusLevelDef().nameProp]}</div>` +
-        `<div>${def.label} (${censusState.year}): ${valueText}</div>`
+        censusHoverHtml(feature.properties[censusLevelDef().nameProp], def.label, censusState.year, valueText)
       )
       .addTo(map);
   });
@@ -3999,13 +4801,6 @@ function attachCensusHandlers() {
     }
     censusHoverPopup.remove();
   });
-  map.on("click", CENSUS.fill, (e) => {
-    if (!censusState.enabled) return;
-    const feature = e.features && e.features[0];
-    if (!feature) return;
-    if (placeUnderCursor(e.point)) return;
-    openCensusPopup(feature, e.lngLat);
-  });
 }
 
 function openCensusPopup(feature, lngLat) {
@@ -4013,6 +4808,18 @@ function openCensusPopup(feature, lngLat) {
   const levelDef = censusLevelDef();
   const code = feature.properties[levelDef.codeProp];
   const name = feature.properties[levelDef.nameProp];
+  const placeSnapshotLabel = (row) => {
+    if (!RC.popupPlaceSnapshotNote || !Number.isFinite(row?.place_count)) return "";
+    const basis = row.place_count_basis?.replace(/^current /i, "");
+    const date = row.site_snapshot_date;
+    const timestamp = date && `${date}T00:00:00Z`;
+    const dateLabel = date && new Date(timestamp).toLocaleDateString("en-NZ", {
+      day: "numeric", month: "long", year: "numeric", timeZone: "UTC",
+    });
+    if (timestamp && basis?.includes(timestamp)) return basis.replace(timestamp, dateLabel);
+    if (!basis && !dateLabel) return "";
+    return `${basis || "OpenStreetMap snapshot"}${dateLabel ? ` as at ${dateLabel}` : ""}`;
+  };
   // boundaries-only scaffold: no row for this area carries a population
   // total or a religious-affiliation/no-religion metric (survey products,
   // for example Italy, carry the latter with population_total null by
@@ -4055,10 +4862,12 @@ function openCensusPopup(feature, lngLat) {
     // pending) and drops the OSM credit, which only backs placeInfo lines
     const pendingNote = RC.pendingAreaNote ||
       `Place density from OpenStreetMap. ${RC.dataNoun || "Census"} religious-affiliation data are pending for this area.`;
+    const snapshot = placeSnapshotLabel(row);
     const html =
-      `<div class="popup-header"><span class="popup-title">${name}</span></div>` +
+      censusAreaHeaderHtml(name) +
       placeInfo +
       `<div class="place-note">${pendingNote}</div>` +
+      (snapshot ? `<div class="place-note">Place counts use the ${escText(snapshot)}.</div>` : "") +
       `<div class="place-note">${levelDef.credit}${placeInfo ? " · places © OpenStreetMap (ODbL)" : ""}</div>`;
     trackPlacePopup(new maplibregl.Popup({ maxWidth: "320px" }).setLngLat(lngLat).setHTML(html).addTo(map));
     return;
@@ -4106,6 +4915,7 @@ function openCensusPopup(feature, lngLat) {
   let anyFlagged = false;
   let anySmallCell = false;
   let anySmallDenom = false;
+  const placeSnapshots = new Set();
   // the small-cell rule marks a derived share where the row's numerator falls
   // under ten people (†) or its denominator under 100 (‡); the markers are
   // byte-absent unless the row carries the token, so no existing product's
@@ -4119,11 +4929,13 @@ function openCensusPopup(feature, lngLat) {
   const rowsHtml = store.years.map((year) => {
     const row = store.byAreaYear.get(`${code}|${year}`);
     if (!row) return "";
+    const snapshot = hasPlaces && placeSnapshotLabel(row);
+    if (snapshot) placeSnapshots.add(snapshot);
     const flagged = rowNoted(row, store.universalFlags);
     if (flagged) anyFlagged = true;
     const selected = year === censusState.year ? ' class="census-year-selected"' : "";
     return `<tr${selected}>
-      <td>${year}${flagged ? "*" : ""}</td>
+      <td>${escText(year)}${flagged ? "*" : ""}</td>
       ${showActive ? `<td>${fmtActive(row[activeMetric])}${activeIsShare ? shareMark(row) : ""}</td>` : ""}
       ${hasCountMetric ? `<td>${Number.isFinite(row.religious_affiliation_count) ? countDef.format(row.religious_affiliation_count) : "–"}</td>` : ""}
       ${hasAffiliationPercent ? `<td>${fmtPercent(row.religious_affiliation_percent)}${shareMark(row)}</td>` : ""}
@@ -4131,6 +4943,9 @@ function openCensusPopup(feature, lngLat) {
       ${hasPlaces ? `<td>${fmtCount(row.place_count)}</td><td>${fmtRate(row.places_per_10000_residents)}</td>` : ""}
     </tr>`;
   }).join("");
+  const placeCountNote = placeSnapshots.size
+    ? ` Place counts use the ${escText([...placeSnapshots].join(" · "))}. The same counts are used for all census years.`
+    : " Place counts are the current snapshot repeated across census years.";
   const flagNote = anyFlagged && RC.censusFlagNote
     ? `<div class="place-note">${RC.censusFlagNote}</div>`
     : "";
@@ -4158,14 +4973,14 @@ function openCensusPopup(feature, lngLat) {
         if (Number.isFinite(entry.percent)) parts.push(`${entry.percent}%`);
         if (Number.isFinite(entry.count)) parts.push(String(entry.count));
         return `<div class="place-attr">` +
-          `<span class="place-attr-key">${pulotuEscape(entry.label_verbatim)}</span>` +
+          `<span class="place-attr-key">${escText(entry.label_verbatim)}</span>` +
           `<span class="place-attr-val">${parts.join(" · ")}</span>` +
           `</div>`;
       }).join("") +
       `</div>`
     : "";
   const html =
-    `<div class="popup-header"><span class="popup-title">${name}</span></div>` +
+    censusAreaHeaderHtml(name) +
     `<table class="census-table">` +
     `<thead><tr><th>${RC.dataNoun || "Census"}</th>${showActive ? `<th>${activeDef.label}</th>` : ""}${hasCountMetric ? `<th>${countLabel}</th>` : ""}${hasAffiliationPercent ? `<th>${affiliationLabel}</th>` : ""}${hasNoReligion ? `<th>${noReligionLabel}</th>` : ""}${hasPlaces ? "<th>Places</th><th>Per 10k</th>" : ""}</tr></thead>` +
     `<tbody>${rowsHtml}</tbody></table>` +
@@ -4174,7 +4989,7 @@ function openCensusPopup(feature, lngLat) {
     smallCellNote +
     smallDenomNote +
     `<div class="place-note">${RC.popupDenominatorNote || "Percentages use the stated religion-response denominator."}` +
-    `${hasPlaces ? " Place counts are the current snapshot repeated across census years." : ""}</div>` +
+    `${hasPlaces ? placeCountNote : ""}</div>` +
     `<div class="place-note">${levelDef.credit}${hasPlaces ? " · places © OpenStreetMap (ODbL)" : ""}</div>`;
   const popup = new maplibregl.Popup({ maxWidth: "380px" })
     .setLngLat(lngLat)
@@ -4183,7 +4998,7 @@ function openCensusPopup(feature, lngLat) {
   trackPlacePopup(popup);
 }
 
-// today's OSM snapshot is honest only near the present: when the census
+// the september osm snapshot represents the recent past: when the census
 // year sits more than PLACE_SNAPSHOT_HORIZON years back, the dot layers
 // fade hard and the legend says why — historical place layers must come
 // from accepted events (docs/development/temporal-place-layer.md), not
@@ -4202,7 +5017,9 @@ function placeSnapshotStale() {
 // places and nothing else once that wave crossed the horizon). period is
 // the user's choice, offered where dated data exists; a choice persists
 // across year and level changes until they change it again.
-const placesDotState = { mode: null, future: false };
+// possible: the key's possible-or-former switch, off by default and kept
+// for the session only (it is carried in no link or stored state)
+const placesDotState = { mode: null, future: false, possible: false };
 function effectivePointsMode() {
   return placesDotState.mode || "all";
 }
@@ -4221,6 +5038,12 @@ const DATED = {
 const DATED_AMBER = "#d68910";
 let datedHandlersAttached = false;
 let datedStartYears = null;
+// the parsed dated product: fetched once, the first time a dated layer is
+// shown, then handed to the source as data and reused after a style swap
+let datedGeojson = null;
+let datedLoading = null;
+// the latest visibility asked of the dated layers, applied when the fetch lands
+let datedWanted = { showAlive: false, showFuture: false };
 // whether the wired product carries reviewed occupancy features; the
 // legend explains the window and transition marks only when it does
 let datedHasReviewed = false;
@@ -4245,7 +5068,8 @@ function ensureDashedRingImage() {
 // the predicate for a place alive at year Y (identical on every surface,
 // docs/development/temporal-place-layer.md): start_year present and <= Y,
 // end_year absent, null, or >= Y. point geometry only: transition lines
-// share the source
+// share the source. a v2 place's annual record has start_year and end_year
+// both at its counted year, so it passes in exactly the years it is counted
 function datedAliveFilter(year) {
   return ["all",
     ["==", ["geometry-type"], "Point"],
@@ -4267,9 +5091,61 @@ function datedWindowFilter(year) {
     ["all", ["==", ["get", "end_unknown"], true], ["has", "start_upper"], [">", year, ["get", "start_upper"]]]
   ];
 }
+// the founding years the later-foundations count reads: a dot's start_year,
+// except a v2 place's annual records, whose start_year is the counted year.
+// such a place is read once, from the record marked founding_record, at its
+// founding_year (the earliest start of its periods)
+function datedFoundingYears(features) {
+  const out = [];
+  for (const f of features) {
+    const pr = (f && f.properties) || {};
+    if (Number.isFinite(pr.target_year)) {
+      if (pr.founding_record === true && Number.isFinite(pr.founding_year)) out.push(pr.founding_year);
+    } else if (Number.isFinite(pr.start_year)) {
+      out.push(pr.start_year);
+    }
+  }
+  return out;
+}
+// the later-foundations tier: dots founded after the selected year, with a
+// v2 place drawn once, at its founding record, from its founding_year
+function datedFutureFilter(year) {
+  return ["all",
+    ["==", ["geometry-type"], "Point"],
+    ["any",
+      ["all", ["!", ["has", "target_year"]], ["has", "start_year"], [">", ["get", "start_year"], year]],
+      ["all", ["==", ["get", "founding_record"], true], ["has", "founding_year"], [">", ["get", "founding_year"], year]]]
+  ];
+}
+// one fetch serves both the source and the legend's counts; a failed fetch
+// clears the in-flight promise so the next show retries
+function loadDatedPlaces() {
+  if (datedGeojson) return Promise.resolve(datedGeojson);
+  if (!datedLoading) {
+    datedLoading = fetch(RC.datedPlaces)
+      .then((r) => {
+        if (!r.ok) throw new Error("dated places fetch failed");
+        return r.json();
+      })
+      .then((geo) => {
+        // the future count feeds the legend: an honest "2 places founded
+        // after 2018" stops an almost-empty layer reading as a broken control
+        const features = geo.features || [];
+        datedStartYears = datedFoundingYears(features);
+        datedHasReviewed = features.some((f) => f.properties && f.properties.source === "reviewed_occupancy");
+        datedGeojson = geo;
+        return geo;
+      })
+      .catch((err) => {
+        datedLoading = null;
+        throw err;
+      });
+  }
+  return datedLoading;
+}
 function addDatedPlacesLayer() {
-  if (!RC.datedPlaces || map.getSource(DATED.source)) return;
-  map.addSource(DATED.source, { type: "geojson", data: RC.datedPlaces });
+  if (!RC.datedPlaces || !datedGeojson || map.getSource(DATED.source)) return;
+  map.addSource(DATED.source, { type: "geojson", data: datedGeojson });
   map.addLayer({
     id: DATED.layer,
     type: "circle",
@@ -4348,67 +5224,15 @@ function addDatedPlacesLayer() {
       "line-opacity": 0.9
     }
   });
-  // the future count feeds the legend: an honest "2 places founded after
-  // 2018" stops an almost-empty layer reading as a broken control
-  if (!datedStartYears) {
-    datedStartYears = [];
-    fetch(RC.datedPlaces).then((r) => r.json()).then((geo) => {
-      const features = geo.features || [];
-      datedStartYears = features
-        .map((f) => f.properties && f.properties.start_year)
-        .filter((y) => Number.isFinite(y));
-      datedHasReviewed = features.some((f) => f.properties && f.properties.source === "reviewed_occupancy");
-      updateCensusLegend();
-    }).catch(() => { /* count stays empty; the legend simply omits it */ });
-  }
   if (!datedHandlersAttached) {
     datedHandlersAttached = true;
     const openDatedPopup = (e) => {
       const f = e.features && e.features[0];
       if (!f) return;
       const pr = f.properties || {};
-      const name = pr.name || "Unnamed place";
-      const reviewed = pr.source === "reviewed_occupancy";
-      // a reviewed period states its windows: "1899–1901 to 1960" reads
-      // as a start somewhere in 1899–1901 and an end in 1960
-      const startWords = reviewed && Number.isFinite(pr.start_lower) && Number.isFinite(pr.start_upper) && pr.start_lower !== pr.start_upper
-        ? `${pr.start_lower}–${pr.start_upper}`
-        : reviewed && !Number.isFinite(pr.start_lower) && Number.isFinite(pr.start_upper)
-          ? `by ${pr.start_upper}`
-          : `${pr.start_year || "?"}`;
-      const endWords = reviewed && pr.end_unknown
-        ? "end undated"
-        : reviewed && Number.isFinite(pr.end_lower) && Number.isFinite(pr.end_upper) && pr.end_lower !== pr.end_upper
-          ? `${pr.end_lower}–${pr.end_upper}`
-          : reviewed && Number.isFinite(pr.end_lower) && !Number.isFinite(pr.end_upper)
-            ? `after ${pr.end_lower}`
-            : reviewed && pr.still_active_asof
-              ? `in use as of ${pr.still_active_asof}`
-              : `${pr.end_year || "present"}`;
-      const span = reviewed ? `${startWords} to ${endWords}` : `${pr.start_year || "?"}–${pr.end_year || "present"}`;
-      const prospective = censusState.enabled &&
-        Number.isFinite(pr.start_year) && pr.start_year > censusState.year;
-      const [lng, lat] = f.geometry.coordinates;
       const popup = new maplibregl.Popup({ maxWidth: "320px" })
         .setLngLat(f.geometry.coordinates)
-        .setHTML(
-          `<div class="popup-header"><span class="popup-title">${name}</span></div>` +
-          `<div class="place-attrs">` +
-          (pr.religion ? `<div class="place-attr"><span class="place-attr-key">Religion</span><span class="place-attr-val">${pr.religion}</span></div>` : "") +
-          (pr.denomination ? `<div class="place-attr"><span class="place-attr-key">Denomination</span><span class="place-attr-val">${pr.denomination}</span></div>` : "") +
-          `<div class="place-attr"><span class="place-attr-key">Dated</span><span class="place-attr-val">${span}</span></div>` +
-          (reviewed && Number.isFinite(pr.radius_m) ? `<div class="place-attr"><span class="place-attr-key">Location</span><span class="place-attr-val">approximate, within ${pr.radius_m >= 1000 ? `${pr.radius_m / 1000} km` : `${pr.radius_m} m`}</span></div>` : "") +
-          (reviewed && pr.end_reason ? `<div class="place-attr"><span class="place-attr-key">Ended</span><span class="place-attr-val">${String(pr.end_reason).replace(/_/g, " ")}</span></div>` : "") +
-          `</div>` +
-          (prospective ? `<div class="place-note">Founded after ${censusState.year} — shown because "show later foundations" is on.</div>` : "") +
-          (reviewed
-            ? `<div class="place-note">A period of use recorded from evidence and accepted by a reviewer; a dashed ring means ${censusState.year} falls inside a start or end window.</div>`
-            : `<div class="place-note">Dates from OpenStreetMap tags — provisional until reviewed evidence replaces them.</div>`) +
-          `<div class="popup-actions">` +
-          `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">Street View</a>` +
-          (pr.osm_type && pr.osm_id ? `<a href="https://www.openstreetmap.org/${pr.osm_type}/${pr.osm_id}" target="_blank" rel="noopener">Open OSM</a>` : "") +
-          `</div>`
-        )
+        .setHTML(datedPlacePopupHtml(pr, f.geometry.coordinates))
         .addTo(map);
       trackPlacePopup(popup);
     };
@@ -4421,7 +5245,31 @@ function addDatedPlacesLayer() {
 }
 function syncDatedPlaces(showAlive, showFuture) {
   if (!RC.datedPlaces) return;
-  addDatedPlacesLayer();
+  datedWanted = { showAlive, showFuture };
+  if (!map.getSource(DATED.source)) {
+    // a hidden layer that does not exist needs no hiding: the product is
+    // fetched only when a dated tier is first shown
+    if (!showAlive && !showFuture) return;
+    if (!datedGeojson) {
+      // only the sync that starts the fetch waits on it; later syncs while it
+      // is in flight just update datedWanted, which the landing applies
+      if (datedLoading) return;
+      loadDatedPlaces().then(() => {
+        const apply = () => {
+          syncDatedPlaces(datedWanted.showAlive, datedWanted.showFuture);
+          updateCensusLegend();
+        };
+        try {
+          apply();
+        } catch (e) {
+          // a style swap in flight refuses new sources; retry once it settles
+          map.once("idle", () => { try { apply(); } catch (err) { /* dated layer is optional */ } });
+        }
+      }).catch(() => { /* the layer and its count stay absent; the next show retries */ });
+      return;
+    }
+    addDatedPlacesLayer();
+  }
   if (!map.getLayer(DATED.layer)) return;
   const year = censusState.year;
   const alive = datedAliveFilter(year);
@@ -4453,11 +5301,7 @@ function syncDatedPlaces(showAlive, showFuture) {
   setVisible(DATED.transitionLayer, showAlive);
   if (!map.getLayer(DATED.futureLayer)) return;
   if (showFuture) {
-    map.setFilter(DATED.futureLayer, ["all",
-      ["==", ["geometry-type"], "Point"],
-      ["has", "start_year"],
-      [">", ["get", "start_year"], censusState.year]
-    ]);
+    map.setFilter(DATED.futureLayer, datedFutureFilter(censusState.year));
     map.setLayoutProperty(DATED.futureLayer, "visibility", "visible");
   } else {
     map.setLayoutProperty(DATED.futureLayer, "visibility", "none");
@@ -4524,9 +5368,6 @@ const PULOTU_GROUPS = [
   ["Post-Contact History", [["adoption_world_religion", "Adoption of a world religion"]]],
   ["Current Culture", [["dominant_world_religion", "Dominant world religion"]]]
 ];
-function pulotuEscape(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
 // the geojson loads once per session; each feature's curated codes are
 // flattened onto top-level properties (code_<metric>, -1 = not documented)
 // so paint expressions can match on them — maplibre expressions cannot
@@ -4626,17 +5467,17 @@ async function addPulotuLayer() {
         if (!v || v.code === null || v.code === undefined) {
           return `<span class="pulotu-val pulotu-val-missing">not documented</span>`;
         }
-        const full = pulotuEscape(v.label || "");
-        const head = pulotuEscape(String(v.label || "").split(" (")[0]);
+        const full = escText(v.label || "");
+        const head = escText(String(v.label || "").split(" (")[0]);
         const src = (v.sources || []).length
-          ? ` <span class="pulotu-src">${pulotuEscape(v.sources.join(", "))}</span>`
+          ? ` <span class="pulotu-src">${escText(v.sources.join(", "))}</span>`
           : "";
         return `<span class="pulotu-val" title="${full}">${head}</span>${src}`;
       };
       const groups = PULOTU_GROUPS.map(([heading, keys]) => {
         const rows = keys.map(([k, fallbackName]) => {
           const v = values[k];
-          const name = pulotuEscape(v && v.variable ? v.variable : fallbackName);
+          const name = escText(v && v.variable ? v.variable : fallbackName);
           return `<div class="place-attr"><span class="place-attr-key">${name}</span><span class="place-attr-val">${valueRow(v)}</span></div>`;
         }).join("");
         return `<div class="pulotu-group-title">${heading}</div><div class="place-attrs">${rows}</div>`;
@@ -4644,14 +5485,14 @@ async function addPulotuLayer() {
       const popup = new maplibregl.Popup({ maxWidth: "360px" })
         .setLngLat(f.geometry.coordinates)
         .setHTML(
-          `<div class="popup-header"><span class="popup-title">${pulotuEscape(pr.name || pr.culture_id)}</span></div>` +
+          `<div class="popup-header"><span class="popup-title">${escText(pr.name || pr.culture_id)}</span></div>` +
           `<div class="place-attrs">` +
           anchorRow("Traditional state time focus", timeFocus.traditional_state) +
           anchorRow("Contemporary time focus", timeFocus.contemporary) +
           `</div>` +
           groups +
           `<div class="place-note">A documented cultural reconstruction from the Pulotu database — values cite the database's sources; the full record carries all 88 variables.</div>` +
-          (pr.record_url ? `<div class="popup-actions"><a href="${pulotuEscape(pr.record_url)}" target="_blank" rel="noopener">Full Pulotu record</a></div>` : "")
+          (safeHttpUrl(pr.record_url) ? `<div class="popup-actions"><a href="${escText(safeHttpUrl(pr.record_url))}" target="_blank" rel="noopener">Full Pulotu record</a></div>` : "")
         )
         .addTo(map);
       trackPlacePopup(popup);
@@ -4696,14 +5537,14 @@ function renderPulotuLegend() {
     else counts.set(code, (counts.get(code) || 0) + 1);
   }
   const legendRow = (colour, label, n) =>
-    `<div class="pulotu-legend-row"><span class="pulotu-swatch" style="background:${colour}"></span><span class="pulotu-legend-label">${pulotuEscape(label)}</span><span class="pulotu-legend-count">${n}</span></div>`;
+    `<div class="pulotu-legend-row"><span class="pulotu-swatch" style="background:${colour}"></span><span class="pulotu-legend-label">${escText(label)}</span><span class="pulotu-legend-count">${n}</span></div>`;
   const rows = def.codes
     .filter(([code]) => counts.has(code))
     .map(([code, label, colour]) => legendRow(colour, label, counts.get(code)))
     .join("");
   const missingRow = missing ? legendRow(PULOTU_MISSING_COLOUR, "not documented", missing) : "";
   scale.innerHTML =
-    `<div class="census-legend-title">Pulotu cultures: ${pulotuEscape(def.label)} (${tp.label})</div>` +
+    `<div class="census-legend-title">Pulotu cultures: ${escText(def.label)} (${tp.label})</div>` +
     rows + missingRow +
     `<div class="census-legend-note">${tp.note}</div>` +
     `<div class="census-legend-note">Pulotu cultures are documented cultural reconstructions, not counts — the timeline steps through Pulotu's own three time points, never ${(RC.dataNoun || "census").toLowerCase()} years. © Pulotu (D-PLACE CLDF v1.3.1, CC BY 4.0)</div>`;
@@ -4843,11 +5684,7 @@ function syncPulotuCultures() {
 
 function syncPlaceDotEra() {
   const stale = placeSnapshotStale();
-  // dots are religion-domain furniture (design §4): under any other
-  // overlay domain the place layers hide and the points row drops; the
-  // user's chosen mode survives in placesDotState for religion's return
-  const dotsBelong = activeDomainId === "religion";
-  const mode = !dotsBelong ? "off" : censusState.enabled ? effectivePointsMode() : "all";
+  const mode = effectiveDotMode();
   // period mode shows only the dated tier; all mode keeps the pre-modes
   // behaviour where the dated tier joins the faded snapshot on
   // historical years; off shows no dots at all
@@ -4858,7 +5695,9 @@ function syncPlaceDotEra() {
   try { syncPulotuCultures(); } catch (e) { /* cultures layer is optional */ }
   // the undated snapshot tiers hide entirely (not fade) in period and
   // off modes; hidden layers also drop out of click hit-testing
-  const hideSnapshot = censusState.enabled && mode !== "all";
+  // with the census off only the religion domain's own "off" hides them;
+  // other domains keep their census-off behaviour
+  const hideSnapshot = censusState.enabled ? mode !== "all" : activeDomainId === "religion" && mode === "off";
   if (map.getLayer(LAYERS.overview)) {
     map.setLayoutProperty(LAYERS.overview, "visibility", hideSnapshot ? "none" : "visible");
   }
@@ -4881,8 +5720,31 @@ function syncPlaceDotEra() {
         ? ["interpolate", ["linear"], ["zoom"], 6, 0.08, 8, 0.45, 9, 0.85, 12, 0.75, 18, 0.7]
         : ["interpolate", ["linear"], ["zoom"], 6, 0.2, 9, 0.85, 12, 0.75, 18, 0.7]);
   }
+  // the possible or former rings go with the september snapshot dots
+  syncPossiblePlaces(possibleRingsWanted(mode), stale);
   syncPointsControl(mode);
   syncKeyToDots(mode);
+}
+
+// the points mode the map draws now. dots are religion-domain furniture
+// (design §4): under any other overlay domain the place layers hide and
+// the points row drops; the user's chosen mode survives in placesDotState
+// for religion's return. with the census off the period mode has no census
+// year to bound it, so the dots show in full; "off" still applies, which
+// keeps the pill's points select working while the layer is off (jb
+// 2026-10-14)
+function effectiveDotMode() {
+  if (activeDomainId !== "religion") return "off";
+  const chosen = effectivePointsMode();
+  if (censusState.enabled) return chosen;
+  return chosen === "off" ? "off" : "all";
+}
+// the possible or former rings draw only beside the september snapshot dots: the
+// key's switch is on and the points mode is all. period shows places that
+// dated evidence places in the census year, and a building osm maps today
+// says nothing about that year; off shows no places at all
+function possibleRingsWanted(mode = effectiveDotMode()) {
+  return Boolean(placesDotState.possible) && mode === "all";
 }
 
 // the key describes the place dots; "Points: off" leaves it describing
@@ -4914,6 +5776,9 @@ function syncPointsControl(mode) {
   // the points control speaks only for religion's place dots; other
   // overlay domains drop the row entirely (design §4)
   select.hidden = activeDomainId !== "religion";
+  // period needs the census year, so it is unavailable while the layer is off
+  const period = select.querySelector('option[value="period"]');
+  if (period) period.disabled = !censusState.enabled;
   if (select.value !== mode) select.value = mode;
   if (futureRow) futureRow.hidden = mode !== "period" || !RC.datedPlaces;
 }
@@ -4948,11 +5813,8 @@ function updatePartialIndicator() {
 }
 
 // ---- dataset passport ---------------------------------------------------
-// escape product-json strings before they enter panel markup; RC config
-// strings stay author-controlled html as elsewhere in this file
-function escText(value) {
-  return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
+// (escText, safeHttpUrl and osmObjectUrl are defined with the popup helpers
+// near portalReviseHref)
 
 // distinct statistics providers behind the active product; boundary and
 // place-snapshot datasets stay in the drawer, off the identity line. two
@@ -4979,7 +5841,38 @@ function passportProviders(meta) {
 // interaction: source · construct on one line, geography · wave on the
 // next. it renders only what the product metadata states — a page whose
 // product carries no construct shows none rather than a guessed one.
+// the folded panel's bar (ui suggestions item 1) names what the overlay
+// shows: the metric without its unit, the year and, on wider screens, the
+// geography ("Religious affiliation, 2023 · Territorial authority"). the
+// full sentence is also its tooltip, since a short bar ellipsises the
+// geography first and then the metric
+function renderCensusFold() {
+  if (!censusFold) return;
+  const metricEl = censusFold.querySelector(".census-fold-metric");
+  const frameEl = censusFold.querySelector(".census-fold-frame");
+  const levelEl = censusFold.querySelector(".census-fold-level");
+  if (!metricEl || !frameEl || !levelEl) return;
+  let metric = RC.dataNoun || "Census";
+  let year = "";
+  let level = "";
+  if (pulotuState.active) {
+    metric = "Pulotu cultures";
+  } else {
+    const def = CENSUS_METRICS[censusState.metric];
+    if (def && def.label) metric = String(def.label).replace(/\s*\(?%\)?\s*$/, "");
+    year = censusState.year ? `, ${censusState.year}` : "";
+    const levelDef = censusLevelDef();
+    level = levelDef && levelDef.label ? levelDef.label : "";
+  }
+  metricEl.textContent = metric;
+  frameEl.textContent = year;
+  // the geography is the first part to give way when the bar is short
+  levelEl.textContent = level ? `\u00a0· ${level}` : "";
+  censusFold.title = `${metric}${year}${level ? ` · ${level}` : ""}. Change the data shown`;
+}
+
 function updateDataPassport() {
+  renderCensusFold();
   const passport = document.getElementById("census-passport");
   const evidence = document.getElementById("census-evidence");
   const hideAll = () => {
@@ -5023,13 +5916,15 @@ function renderEvidenceDrawer(meta) {
     if (!s) continue;
     const name = s.name || s.provider || s.source_dataset_id;
     if (!name) continue;
-    const link = s.url
-      ? `<a href="${escText(s.url)}" target="_blank" rel="noopener">${escText(name)}</a>`
+    const sourceUrl = safeHttpUrl(s.url);
+    const link = sourceUrl
+      ? `<a href="${escText(sourceUrl)}" target="_blank" rel="noopener">${escText(name)}</a>`
       : escText(name);
     const licence = s.licence && (s.licence.name || (typeof s.licence === "string" ? s.licence : null));
+    const licenceUrl = safeHttpUrl(s.licence && s.licence.url);
     const licenceHtml = licence
-      ? (s.licence.url
-        ? ` — <a href="${escText(s.licence.url)}" target="_blank" rel="noopener">${escText(licence)}</a>`
+      ? (licenceUrl
+        ? ` — <a href="${escText(licenceUrl)}" target="_blank" rel="noopener">${escText(licence)}</a>`
         : ` — ${escText(licence)}`)
       : "";
     rows.push(`<li>${link}${licenceHtml}</li>`);
@@ -5143,9 +6038,9 @@ function updateCensusLegend() {
     ? `; a dashed amber ring marks a reviewed place whose start or end is only bounded around ${censusState.year}, a dashed line a relocation in progress, a pale disc an approximate location`
     : "";
   const dotEraNote = pointsMode === "period"
-    ? `<div class="census-legend-note">showing only places whose ${datedSourceWords} say they existed in ${censusState.year} — today's undated snapshot is hidden${windowWords}${placesDotState.future ? `; hollow slate rings mark places founded after ${censusState.year}${futureCount !== null ? ` (${futureCount} in this dataset)` : ""}` : ""}</div>`
+    ? `<div class="census-legend-note">showing only places whose ${datedSourceWords} say they existed in ${censusState.year} — the OpenStreetMap snapshot as at 1 September 2026 is hidden${windowWords}${placesDotState.future ? `; hollow slate rings mark places founded after ${censusState.year}${futureCount !== null ? ` (${futureCount} in this dataset)` : ""}` : ""}</div>`
     : pointsMode === "all" && placeSnapshotStale()
-      ? `<div class="census-legend-note">place dots show today's OpenStreetMap places, not ${censusState.year} places${RC.datedPlaces ? ` — amber-ringed dots carry ${datedSourceWords} saying they existed in ${censusState.year}${windowWords}` : " — historical place layers are being assembled from evidence"}</div>`
+      ? `<div class="census-legend-note">place dots show OpenStreetMap places as at 1 September 2026, not ${censusState.year} places${RC.datedPlaces ? ` — amber-ringed dots carry ${datedSourceWords} saying they existed in ${censusState.year}${windowWords}` : " — historical place layers are being assembled from evidence"}</div>`
       : "";
   // the ramp clamps at the 2nd-98th percentile; mark the ends when
   // values continue beyond them
@@ -5203,7 +6098,7 @@ function censusTicksMarkup(tickYears, timeEl) {
     // always-labelled final year
     const labelled = stride === 1 || i === last ||
       (i % stride === 0 && last - i >= stride / 2);
-    return `<span data-year="${y}">${labelled ? y : ""}</span>`;
+    return `<span data-year="${escText(y)}">${labelled ? escText(y) : ""}</span>`;
   });
   return `<div class="census-ticks">${spans.join("")}</div>`;
 }
@@ -5277,11 +6172,21 @@ function attachCensusTimeListeners() {
   }
 }
 
+// both census controls derive from censusState.enabled: the top pill's
+// census button and panel, and the data maps pill's dot when that pill is
+// the home toggle. every write of the flag is followed by this call
+function syncCensusChrome() {
+  syncCensusPanel();
+  if (offerMode === "toggle") renderOfferToggle();
+}
+
 async function setCensusEnabled(on) {
   // a censusless page has nothing to enable; returning before the state
   // write means the flag can never be left true with no store
   if (!HAS_CENSUS) return;
   censusState.enabled = on;
+  censusLayerSettled = true;
+  syncCensusChrome();
   if (on) {
     const data = await loadCensusData(censusState.level);
     // a second toggle can land while the load is in flight; the later
@@ -5290,6 +6195,7 @@ async function setCensusEnabled(on) {
     if (!data) {
       censusState.enabled = false;
       updateCensusLegend();
+      syncCensusChrome();
       return;
     }
     // a carried census view (#d=metric:year) can name a wave this
@@ -5316,7 +6222,7 @@ async function setCensusEnabled(on) {
   }
   // the data maps pill's home state is the census toggle; its dot
   // follows the layer wherever the enable/disable came from
-  if (offerMode === "toggle") renderOfferToggle();
+  syncCensusChrome();
 }
 
 // switching geography swaps the source and rejoins; each level's data
@@ -5413,12 +6319,32 @@ async function setOverlayDomain(domainId) {
   applyCensusPaint();
 }
 
+renderCensusFold();
 if (censusToggle) {
   syncCensusPanel();
   censusToggle.addEventListener("click", () => {
+    // with the layer off the button is the way back on; the panel returns
+    // in whatever open or folded state it was left
+    if (censusLayerOff()) {
+      Promise.resolve(setCensusEnabled(true))
+        .catch(() => {})
+        .finally(syncCensusChrome);
+      return;
+    }
+    // the visitor's gesture outranks the onboarding card's fold
+    censusFoldedForOnboard = false;
     censusPanelOpen = !censusPanelOpen;
-    rememberCensusPanelDismissal(!censusPanelOpen);
     syncCensusPanel();
+  });
+}
+// the folded bar opens the panel through the same state; focus moves to
+// the census button, which now reads as expanded, since the bar hides
+if (censusFold) {
+  censusFold.addEventListener("click", () => {
+    censusFoldedForOnboard = false;
+    censusPanelOpen = true;
+    syncCensusPanel();
+    if (censusToggle) censusToggle.focus();
   });
 }
 // the phone X closes through the same state, so the census button's
@@ -5426,8 +6352,8 @@ if (censusToggle) {
 const censusClose = document.getElementById("census-close");
 if (censusClose) {
   censusClose.addEventListener("click", () => {
+    censusFoldedForOnboard = false;
     censusPanelOpen = false;
-    rememberCensusPanelDismissal(true);
     syncCensusPanel();
   });
 }
@@ -5521,6 +6447,36 @@ if (censusSourceSelect && RC.pulotuCultures) {
   }
 }
 
+// the key's possible-or-former switch (every page, the global map too): the
+// rings follow it beside the snapshot dots, and its qualifier says where
+// they appear or that they are not counted
+{
+  const possibleToggle = document.getElementById("countsPossibleToggle");
+  if (possibleToggle) {
+    possibleToggle.checked = false;
+    possibleToggle.addEventListener("change", () => {
+      placesDotState.possible = possibleToggle.checked;
+      syncPossiblePlaces(possibleRingsWanted(), placeSnapshotStale());
+      syncPossibleQualifier();
+    });
+  }
+}
+
+// a places tile arriving after the last move can turn the counts from a
+// sample into a total, or follow a first render, and idle may not fire while
+// another source is still loading. so the counts refresh shortly after a
+// places tile lands and when the map settles; the debounce lets the render
+// that draws the tile come first
+let countsSettleTimer = null;
+function scheduleCountsRefresh() {
+  if (!countsUserEnabled && !keyStripWanted()) return;
+  clearTimeout(countsSettleTimer);
+  countsSettleTimer = setTimeout(updateCounts, 300);
+}
+map.on("sourcedata", (event) => {
+  if (event && event.sourceId === SOURCES.places && event.tile) scheduleCountsRefresh();
+});
+map.on("idle", scheduleCountsRefresh);
 map.on("movestart", showTileStatus);
 map.on("moveend", () => {
   updateCounts();
@@ -5705,8 +6661,11 @@ function setOffer(mode, region) {
   } else if (mode === "offer") {
     // the arrow sits outside the ellipsised name, so a long country
     // never truncates the navigation affordance itself
-    offerGo.innerHTML = `<span class="dm-offer-name"></span><span class="dm-offer-arrow" aria-hidden="true">→</span>`;
-    offerGo.querySelector(".dm-offer-name").textContent = `${region.name} Data`;
+    // the phone bar's cell takes the short label, the country's code
+    // (ui suggestions item 4); the accessible name keeps the full name
+    offerGo.innerHTML = `<span class="dm-offer-name"><span class="dm-label-long"></span><span class="dm-label-short"></span></span><span class="dm-offer-arrow" aria-hidden="true">→</span>`;
+    offerGo.querySelector(".dm-offer-name .dm-label-long").textContent = `${region.name} Data`;
+    offerGo.querySelector(".dm-offer-name .dm-label-short").textContent = `${String(region.code).toUpperCase()} Data`;
     offerGo.setAttribute("href", handoffHref(region));
     offerGo.removeAttribute("role");
     offerGo.setAttribute("aria-label", `Open the ${region.name} data map`);
@@ -5715,7 +6674,9 @@ function setOffer(mode, region) {
     // global-only state: a data country sits under the centre but the
     // view is too far out for a direct offer; the hint promises data on
     // zoom and the click handler delivers the zoom
-    offerGo.textContent = `Zoom for ${region.name} data`;
+    offerGo.innerHTML = `<span class="dm-label-long"></span><span class="dm-label-short"></span>`;
+    offerGo.querySelector(".dm-label-long").textContent = `Zoom for ${region.name} data`;
+    offerGo.querySelector(".dm-label-short").textContent = `${String(region.code).toUpperCase()} Data`;
     offerGo.setAttribute("href", REGIONS_BASE);
     offerGo.removeAttribute("role");
     offerGo.setAttribute("aria-label", `Zoom in for ${region.name} data`);
@@ -5772,44 +6733,89 @@ function updateBorderHandoff() {
   else setOffer("resting", null);
 }
 
+// the one read of the boundary manifest, shared by the border handoff and
+// the home shade. country pages revalidate it against the host's etag
+// (no-cache), so a new country launch reaches every page without a
+// cache-pin ceremony; the global map keeps default caching — the etag
+// still revalidates. both readers defer it past map load (below) so the
+// manifest stays off the critical path
+let regionManifestRead = null;
+function readRegionManifest() {
+  if (!regionManifestRead) {
+    regionManifestRead = fetch(`${REGIONS_BASE}_shared/data/region-bboxes.json`, HANDOFF_HOME ? { cache: "no-cache" } : undefined)
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+  }
+  return regionManifestRead;
+}
+
+// the manifest is not needed to draw the map, so its readers wait for the
+// map's own load and then for an idle slot (setTimeout where
+// requestIdleCallback is missing). a page prerendered from the switcher
+// (speculation rules) reads it only when the visitor arrives, so an unseen
+// prerender never fetches the manifest
+function afterLoadWhenIdle(arm) {
+  const armWhenIdle = () => {
+    if (document.prerendering) {
+      document.addEventListener("prerenderingchange", armWhenIdle, { once: true });
+      return;
+    }
+    if ("requestIdleCallback" in window) window.requestIdleCallback(arm, { timeout: 5000 });
+    else window.setTimeout(arm, 1);
+  };
+  if (map.loaded()) armWhenIdle();
+  else map.once("load", armWhenIdle);
+}
+
+// country pages draw their home shade from the same read
+// country pages draw their home shade from the same read; a failure to
+// build it leaves the map unshaded rather than raising
+if (HANDOFF_HOME) afterLoadWhenIdle(() => readRegionManifest().then(applyHomeShade).catch(() => {}));
+
 // near me can land the camera outside this country entirely (the phone
 // is in another country); the choropleth has nothing to paint there, so
 // the data layer reads off while its panels keep talking about a census
 // the viewport no longer shows. make the state honest: turn the census
-// off and fold its panel. only the crossing itself acts — a user who
+// off, which also hides its panel (syncCensusPanel) while leaving the
+// panel's open or folded state for the layer's return (jb 2026-10-14).
+// only the crossing itself acts — a user who
 // re-enables the layer while abroad (to browse this map's data from
 // afar) is not fought on every subsequent watch fix.
 let lastFixWasAbroad = false;
-geolocate.on("geolocate", (event) => {
-  if (!handoffRegions || !event || !event.coords) return;
-  const lng = normaliseLng(event.coords.longitude);
-  const lat = event.coords.latitude;
+// the manifest now arrives after map load, so a fix can precede it. the
+// latest fix is kept and judged when the manifest lands
+let latestFix = null;
+function foldCensusForAbroad() {
+  if (!censusState.enabled) return;
+  void setCensusEnabled(false);
+}
+function judgeFix() {
+  if (!handoffRegions || !latestFix) return;
+  const lng = normaliseLng(latestFix.longitude);
+  const lat = latestFix.latitude;
   const home = handoffRegions.find((r) => r.code === HANDOFF_HOME);
   // home means on home land or over water inside the home rectangle —
   // the same nulls the handoff resolver treats as "not a neighbour"
   const abroad = Boolean(home) &&
     !window.RegionResolve.regionHasPoint(home, lng, lat) &&
     !home.boxes.some((b) => window.RegionResolve.boxContains(b, lng, lat, 0));
-  if (abroad && !lastFixWasAbroad && censusState.enabled) {
-    void setCensusEnabled(false);
-    censusPanelOpen = false;
-    syncCensusPanel();
-  }
+  if (abroad && !lastFixWasAbroad) foldCensusForAbroad();
   lastFixWasAbroad = abroad;
+}
+geolocate.on("geolocate", (event) => {
+  if (!event || !event.coords) return;
+  latestFix = event.coords;
+  judgeFix();
 });
 
 if (offerGo && !RC.disableBorderHandoff) {
-  // country pages revalidate the manifest against the host's etag
-  // (no-cache), so a new country launch reaches every page without a
-  // cache-pin ceremony; the global map keeps default caching — the etag
-  // still revalidates — and defers the fetch past window load so the
-  // manifest stays off the critical path
   const armOffers = () => {
-    fetch(`${REGIONS_BASE}_shared/data/region-bboxes.json`, HANDOFF_HOME ? { cache: "no-cache" } : undefined)
-      .then((res) => (res.ok ? res.json() : null))
+    readRegionManifest()
       .then((doc) => {
         if (!doc || !Array.isArray(doc.regions)) return;
         handoffRegions = doc.regions;
+        // a fix that arrived before the manifest is judged now
+        judgeFix();
         // the global map also learns the countries without a page, for
         // the contribute entry alone; deferred behind the page manifest
         if (!HANDOFF_HOME) {
@@ -5846,7 +6852,7 @@ if (offerGo && !RC.disableBorderHandoff) {
             if (target instanceof Element && target.closest(
               "button, a, input, select, textarea, label, #dock, #counts-wrap, #key-wrap, #census-wrap, #wordmark, #corner-refresh, .maplibregl-ctrl"
             )) return;
-            const interactive = [LAYERS.places, LAYERS.overview, CENSUS.fill, PULOTU.layer]
+            const interactive = [LAYERS.places, LAYERS.overview, LAYERS.possible, CENSUS.fill, PULOTU.layer]
               .filter((id) => id && map.getLayer(id));
             if (interactive.length && map.queryRenderedFeatures(e.point, { layers: interactive }).length) return;
             const pick = handoffNeighbourAt(normaliseLng(e.lngLat.lng), e.lngLat.lat);
@@ -5871,9 +6877,9 @@ if (offerGo && !RC.disableBorderHandoff) {
       })
       .catch(() => {});
   };
-  if (HANDOFF_HOME) armOffers();
-  else if (document.readyState === "complete") armOffers();
-  else window.addEventListener("load", armOffers, { once: true });
+  // every consumer null-checks handoffRegions, and arming ends in
+  // updateBorderHandoff(), so a late arrival only delays the pill
+  afterLoadWhenIdle(armOffers);
   // the offer engine claims the main zone's clicks in every non-resting
   // state; this listener registers before the switcher's (script order),
   // so resting clicks fall through to the panel as usual

@@ -9,6 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { stamp } from "./stamp_csp.mjs";
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sourcePath = path.join(repoRoot, "docs/operational-definition.md");
 const targetPath = path.join(repoRoot, "apps/guides/definition.html");
@@ -95,14 +97,17 @@ const render = (markdown) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Places of Worship — ${escapeHtml(title)}</title>
+  <title>religionmap.org · ${escapeHtml(title)}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="guide.css">
 </head>
 <body class="definition-guide">
+  <div class="guide-band">
+    <p class="guide-band-name"><a href="../global/">religionmap.org</a><span class="guide-band-sep" aria-hidden="true">·</span><span class="guide-band-guide">Operational definition</span></p>
+    <a class="guide-band-portal" href="../regions/nz/verification.html">Open the portal</a>
+  </div>
   <header class="page-header">
     <div class="header-inner">
-      <p class="eyebrow">Places of Worship research project</p>
       <h1>${escapeHtml(title)}</h1>
       <p class="purpose">${inline(lead)}</p>
       <nav class="site-nav" aria-label="Guide links">
@@ -124,7 +129,7 @@ ${toc}
 ${body}
   </main>
   <footer>
-    <p>Places of Worship research project · definition adopted ${escapeHtml(adopted)} · rendered from docs/operational-definition.md</p>
+    <p>religionmap.org · definition adopted ${escapeHtml(adopted)} · rendered from docs/operational-definition.md</p>
   </footer>
 </body>
 </html>
@@ -132,7 +137,8 @@ ${body}
 };
 
 const mode = process.argv[2];
-const rendered = render(fs.readFileSync(sourcePath, "utf8"));
+// the guide is a served page, so it carries the content security policy
+const rendered = stamp(render(fs.readFileSync(sourcePath, "utf8")), path.relative(repoRoot, targetPath));
 if (mode === "--write") {
   fs.writeFileSync(targetPath, rendered);
   console.log(`wrote ${path.relative(repoRoot, targetPath)}`);

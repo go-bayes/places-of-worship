@@ -151,12 +151,19 @@
     } catch (err) {
       // private-mode storage failures cost only the return row
     }
-    let prefetchReady = currentCode
+    // country pages warm neighbours after the map's first idle. the global
+    // map warms its guessed home country (NZ by default) once the overview
+    // source has loaded its tiles, not at window load, so the warm no longer
+    // competes with the overview tiles; first idle also counts, for a page
+    // whose overview layer is switched off
+    const readyAtInit = currentCode
       ? window.__DATAMAP_FIRST_IDLE__ === true
-      : document.readyState === "complete";
+      : window.__DATAMAP_OVERVIEW_LOADED__ === true || window.__DATAMAP_FIRST_IDLE__ === true;
+    let prefetchReady = false;
 
     function connectionAllowsPrefetch() {
-      // explicit data-saving and very slow connections disable all warming
+      // explicit data-saving (navigator.connection.saveData) and very slow
+      // connections disable all warming, the NZ warm included
       const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
       if (!connection) return true;
       return !connection.saveData && connection.effectiveType !== "2g" && connection.effectiveType !== "slow-2g";
@@ -245,14 +252,14 @@
       });
     }
 
-    async function prefetchCountry(code, includeSummary, includeBoundary) {
+    async function prefetchCountry(code, includeSummary, includeBoundary, includePage = true) {
       if (!connectionAllowsPrefetch() || code === currentCode) return;
       try {
         const regions = await loadCatalogue();
         const region = regions.find((item) => item.code === code);
         if (!region) return;
         const pageUrl = new URL(region.url.replace(/^apps\/regions\//, ""), hubUrl);
-        queuePrefetch(pageUrl, region.html_bytes);
+        if (includePage) queuePrefetch(pageUrl, region.html_bytes);
         if (includeSummary) queuePrefetch(new URL(region.summary[0], pageUrl), region.summary[3]);
         if (includeBoundary) queuePrefetch(new URL(region.boundary[0], pageUrl), region.boundary[3]);
       } catch (err) {
@@ -337,6 +344,13 @@
     }
 
     function markPrefetchReady() {
+      // a page prerendered from another page's switcher (speculation rules
+      // below) may never be shown, so its own warming waits until the
+      // visitor actually arrives; the same function listener registers once
+      if (document.prerendering) {
+        document.addEventListener("prerenderingchange", markPrefetchReady, { once: true });
+        return;
+      }
       prefetchReady = true;
       flushPrefetchQueue();
       warmHome();
@@ -344,8 +358,8 @@
     }
 
     document.addEventListener("datamap:first-idle", markPrefetchReady, { once: true });
-    if (!currentCode && !prefetchReady) window.addEventListener("load", markPrefetchReady, { once: true });
-    if (prefetchReady) { warmHome(); void warmNeighbours(); }
+    if (!currentCode) document.addEventListener("datamap:overview-loaded", markPrefetchReady, { once: true });
+    if (readyAtInit) markPrefetchReady();
     // border handoff uses the same network guard, idle gate, and page
     // budget; an offer on screen is strong intent, so the summary and
     // boundary warm alongside the page shell (budget-capped as ever)
@@ -416,6 +430,40 @@
       statusEl = panel.querySelector("#dm-status");
       filterEl.addEventListener("input", () => renderList(filterEl.value));
       filterEl.addEventListener("keydown", onFilterKeys);
+      addRowPrerenderRule();
+    }
+
+    // a country row the pointer rests on (about 200 ms) or presses is
+    // prerendered, so the click activates a page whose document, scripts
+    // and basemap style are already loaded. the rule matches rows inside
+    // the list only: the current page's row is excluded, and the
+    // border-handoff pill sits outside the list by design (its href carries
+    // the live camera and it writes sessionStorage at click time). a
+    // prerender can spend one basemap load (the maintainer's decision of
+    // 2026-10-13); chrome keeps at most two moderate prerenders. the script
+    // element is built by hand because rules set through innerHTML are
+    // never registered; browsers without the api skip it
+    let rowsPrerender = false;
+    function addRowPrerenderRule() {
+      if (!connectionAllowsPrefetch()) return;
+      if (!window.HTMLScriptElement || typeof HTMLScriptElement.supports !== "function" ||
+          !HTMLScriptElement.supports("speculationrules")) return;
+      const rules = document.createElement("script");
+      rules.type = "speculationrules";
+      rules.textContent = JSON.stringify({
+        prerender: [{
+          source: "document",
+          where: {
+            and: [
+              { selector_matches: "#dm-list a.dm-item" },
+              { not: { selector_matches: '[aria-current="page"]' } }
+            ]
+          },
+          eagerness: "moderate"
+        }]
+      });
+      document.head.appendChild(rules);
+      rowsPrerender = true;
     }
 
     function visibleItems() {
@@ -482,7 +530,7 @@
         name.className = "dm-name";
         name.textContent = `← Back to ${previousRegion.name}`;
         back.appendChild(name);
-        const warm = () => { void prefetchCountry(previousRegion.code, true, true); };
+        const warm = () => { void prefetchCountry(previousRegion.code, true, true, !rowsPrerender); };
         back.addEventListener("pointerenter", warm, { once: true });
         back.addEventListener("focus", warm, { once: true });
         back.addEventListener("touchstart", warm, { once: true, passive: true });
@@ -518,8 +566,13 @@
         }
         if (c.code) {
           // hover, focus or touch is strong intent: warm the whole pair
-          // so the destination's census layer opens from cache too
-          const warm = () => { void prefetchCountry(c.code, true, true); };
+          // so the destination's census layer opens from cache too. where
+          // the prerender rule runs, it fetches the page shell itself, so
+          // the shell is skipped. the census pair still warms here for
+          // browsers without the api and under the shared byte budget;
+          // where the rule runs, the prerendered page has already fetched
+          // both from its startup census fetch, so this warm is a cache hit
+          const warm = () => { void prefetchCountry(c.code, true, true, !rowsPrerender); };
           a.addEventListener("pointerenter", warm, { once: true });
           a.addEventListener("focus", warm, { once: true });
           a.addEventListener("touchstart", warm, { once: true, passive: true });

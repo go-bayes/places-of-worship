@@ -86,43 +86,130 @@
         const imageryAttribution = '&copy; <a href="https://www.maptiler.com/copyright/">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
         // r-u3: dark streets raster with a key, a css filter without one;
         // imagery never darkens
-        const streetsDarkUrl = key ? `https://api.maptiler.com/maps/streets-v2-dark/{z}/{x}/{y}.png?key=${encodeURIComponent(key)}` : "";
+        const streetsDarkUrl = key ? `https://api.maptiler.com/maps/streets-v2-dark/{z}/{x}/{y}.webp?key=${encodeURIComponent(key)}` : "";
         let streetsCurrentUrl = streetsUrl;
+        // maptiler's raster styles are 512 px tiles. below 1.5 device pixels
+        // per css pixel they are drawn in a 512 css px slot one zoom lower
+        // (a quarter of the tiles, labels at full size); from 1.5 up the
+        // default mapping already serves them as @2x. no detectRetina (it
+        // lowers maxZoom) and no maxNativeZoom (z19 tiles serve map zoom 20)
+        function imageryTileOptions(baseMinZoom) {
+            const ratio = Number(window.devicePixelRatio) || 1;
+            if (ratio >= 1.5) return { tileSize: 256, zoomOffset: 0, minZoom: baseMinZoom };
+            // tile zoom is map zoom - 1, so the layer must not draw below map zoom 1
+            return { tileSize: 512, zoomOffset: -1, minZoom: Math.max(1, baseMinZoom) };
+        }
+        // a key maptiler refuses (an origin it does not allow, an exhausted
+        // plan) must not leave the reviewer on a map of "invalid key"
+        // notices: img tiles render even on 403, so one fetch probe reads
+        // the real status the first time imagery is used, and a refusal
+        // drops the map to the openstreetmap tiles under the dark filter
+        // and retires the imagery buttons, as the ra portal does
+        let imageryBroken = false;
+        let imageryProbe = null;
+        let imageryTilePainted = false;
+        let imageryProbeStart = null;
+        // the probe asks for the style's tiles.json (about 0.5 KB, refused
+        // with the same 403 as a tile) once the first maptiler tile has
+        // painted, or after eight seconds, so it starts after the first tile
+        // loads rather than alongside the first request
+        function probeImagery() {
+            if (imageryProbe || !key) return imageryProbe;
+            const url = `https://api.maptiler.com/maps/hybrid/tiles.json?key=${encodeURIComponent(key)}`;
+            const firstTile = imageryTilePainted
+                ? Promise.resolve()
+                : new Promise(resolve => {
+                    imageryProbeStart = resolve;
+                    setTimeout(resolve, 8000);
+                });
+            imageryProbe = firstTile
+                .then(() => fetch(url))
+                .then(response => { if (!response.ok) markImageryBroken(); })
+                .catch(() => markImageryBroken());
+            return imageryProbe;
+        }
+        function noteImageryTilePainted() {
+            imageryTilePainted = true;
+            const start = imageryProbeStart;
+            imageryProbeStart = null;
+            if (start) start();
+        }
+        function markImageryBroken() {
+            if (imageryBroken) return;
+            imageryBroken = true;
+            syncStreetsTheme();
+            setBasemap("streets");
+            container.querySelectorAll(".basemap-toggle button").forEach(button => {
+                if (button.dataset.basemap !== "streets") {
+                    button.setAttribute("disabled", "true");
+                    button.title = "Imagery is unavailable right now";
+                }
+            });
+        }
         function syncStreetsTheme() {
             const dark = document.documentElement?.getAttribute?.("data-theme-effective") === "dark";
             const tileContainer = streets.getContainer?.();
-            if (streetsDarkUrl) {
-                const url = dark ? streetsDarkUrl : streetsUrl;
-                if (url !== streetsCurrentUrl) {
-                    streetsCurrentUrl = url;
-                    streets.setUrl?.(url);
-                    // the attribution lives on the layer, so a later add
-                    // reads the right one; a layer on the map swaps it now
-                    const previous = streets.options.attribution;
-                    const next = dark ? imageryAttribution : attribution;
-                    streets.options.attribution = next;
-                    if (map.attributionControl && map.hasLayer(streets) && previous !== next) {
-                        map.attributionControl.removeAttribution(previous);
-                        map.attributionControl.addAttribution(next);
-                    }
+            // a refused key takes the no-key path: the openstreetmap tiles
+            // back on the layer, filtered in the dark
+            const useDark = Boolean(streetsDarkUrl) && !imageryBroken && dark;
+            const url = useDark ? streetsDarkUrl : streetsUrl;
+            // the dark raster is served on the same key as the imagery,
+            // and a refusal shows only to the probe
+            if (useDark) probeImagery();
+            if (streetsDarkUrl && url !== streetsCurrentUrl) {
+                streetsCurrentUrl = url;
+                // the dark raster is a 512 px tile and the openstreetmap
+                // raster is 256 px, so the tile mapping follows the url
+                // setUrl()'s redraw ignores options.minZoom, so a layer on
+                // the map is not redrawn: the url is set without a redraw,
+                // the tiles are dropped, and _setView() (leaflet 1.9.4,
+                // vendored) resets the grid for the new tile size and draws
+                // only if the map zoom is within the layer's limits; a layer
+                // off the map is reset when added
+                Object.assign(streets.options, useDark
+                    ? imageryTileOptions(minZoom)
+                    : { tileSize: 256, zoomOffset: 0, minZoom });
+                const canReset = Boolean(streets._map) && typeof streets._setView === "function" && typeof streets._removeAllTiles === "function";
+                streets.setUrl?.(url, canReset);
+                if (canReset) {
+                    streets._removeAllTiles();
+                    streets._setView(streets._map.getCenter(), streets._map.getZoom());
                 }
-                tileContainer?.classList?.remove("streets-tiles-filtered");
-            } else {
-                tileContainer?.classList?.toggle("streets-tiles-filtered", dark);
+                // the attribution lives on the layer, so a later add
+                // reads the right one; a layer on the map swaps it now
+                const previous = streets.options.attribution;
+                const next = useDark ? imageryAttribution : attribution;
+                streets.options.attribution = next;
+                if (map.attributionControl && map.hasLayer(streets) && previous !== next) {
+                    map.attributionControl.removeAttribution(previous);
+                    map.attributionControl.addAttribution(next);
+                }
             }
+            tileContainer?.classList?.toggle("streets-tiles-filtered", dark && !useDark);
         }
         syncStreetsTheme();
+        // the layer's container is made anew each time a basemap swap puts
+        // it back, so the filter class is set again on each add
+        streets.on("add", syncStreetsTheme);
+        // the dark raster is maptiler's too: its first tile releases the probe
+        streets.on("tileload", () => {
+            if (streetsDarkUrl && streetsCurrentUrl === streetsDarkUrl) noteImageryTilePainted();
+        });
         window.addEventListener?.("pow-theme-change", syncStreetsTheme);
         const layers = { streets };
         if (key) {
-            layers.satellite = L.tileLayer(`https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=${encodeURIComponent(key)}`, { attribution: imageryAttribution, maxZoom: 20, minZoom });
-            layers.hybrid = L.tileLayer(`https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${encodeURIComponent(key)}`, { attribution: imageryAttribution, maxZoom: 20, minZoom });
+            // satellite-v2 stays .jpg: its .webp returns the same jpeg bytes
+            layers.satellite = L.tileLayer(`https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=${encodeURIComponent(key)}`, { attribution: imageryAttribution, maxZoom: 20, ...imageryTileOptions(minZoom) });
+            layers.hybrid = L.tileLayer(`https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.webp?key=${encodeURIComponent(key)}`, { attribution: imageryAttribution, maxZoom: 20, ...imageryTileOptions(minZoom) });
+            layers.satellite.on("tileload", noteImageryTilePainted);
+            layers.hybrid.on("tileload", noteImageryTilePainted);
         }
         let basemap = "streets";
         let basemapUserChosen = false;
 
         function setBasemap(name) {
-            const next = layers[name] ? name : "streets";
+            const next = layers[name] && !(imageryBroken && name !== "streets") ? name : "streets";
+            if (next !== "streets") probeImagery();
             if (next !== basemap) {
                 // the incoming tiles go on before the outgoing come off: with
                 // only the country-scale dots layer left for a moment, leaflet
@@ -135,6 +222,7 @@
                 layers[next].bringToBack();
                 basemap = next;
                 map.getContainer().classList.toggle("basemap-imagery", next !== "streets");
+                syncMarkEdges();
             }
             container.querySelectorAll(".basemap-toggle button").forEach(button => {
                 button.setAttribute("aria-pressed", button.dataset.basemap === basemap ? "true" : "false");
@@ -172,51 +260,70 @@
         }
 
         // the unreviewed places: off by default on the review page (jb
-        // 2026-09-04: the reviewer's work is the queue, and the overview
-        // tier costs a few hundred kilobytes per tile), switchable on
-        let dotLayers = places ? places.createLayers(L) : null;
-        let pointsMode = "off";
+        // 2026-09-04: the reviewer's work is the queue, and the dot
+        // tiles cost bandwidth), switchable on
+        // below zoom 8 the dots come from the page country's own ra-dots
+        // archive (the tiles name a country by iso code, gb where the project
+        // says uk); a country without one gets the slim overview sample
+        const tileIso = String(registry?.iso2 || options.countryCode || "").toLowerCase();
+        // on the light streets map each dot takes a dark outer edge
+        // (proposed 2026-11-20); syncMarkEdges redraws when that changes
+        let dotLayers = places ? places.createLayers(L, { countryCode: tileIso, edged: () => places.edgeWanted(map) }) : null;
+        let markEdgesOn = places ? places.edgeWanted(map) : false;
+        function syncMarkEdges() {
+            if (!places || !dotLayers) return;
+            const on = places.edgeWanted(map);
+            if (on === markEdgesOn) return;
+            markEdgesOn = on;
+            places.redraw(map, dotLayers);
+        }
+        window.addEventListener?.("pow-theme-change", syncMarkEdges);
+        let pointsOn = false;
         function syncDots() {
             if (!places || !dotLayers) return;
-            if (pointsMode === "off") places.removeFrom(map, dotLayers);
-            else places.addTo(map, dotLayers);
-            const note = container.querySelector("#reviewPointsNote");
-            if (note) {
-                note.textContent = pointsMode === "off"
-                    ? "Unreviewed places are off; turn them on here to see every open case in amber."
-                    : "amber dots are today's OpenStreetMap places, every one an open case until reviewed";
-            }
+            if (pointsOn) places.addTo(map, dotLayers);
+            else places.removeFrom(map, dotLayers);
         }
 
-        const legend = L.control({ position: "bottomleft" });
-        legend.onAdd = () => {
-            const div = L.DomUtil.create("div", "points-legend-control");
-            div.innerHTML = `
-                ${dotLayers ? `
-                <select id="reviewPointsSelect" aria-label="Unreviewed places">
-                    <option value="off" selected>Unreviewed places: off</option>
-                    <option value="all">Unreviewed places: on</option>
-                </select>
-                <div id="reviewPointsNote" class="points-mode-note"></div>` : ""}
-                <div class="map-legend">
-                    <span class="legend-caption">Submissions in this queue</span>
-                    <span class="legend-row"><span class="legend-dot vm-nomination-swatch"></span>nomination awaiting review</span>
-                    <span class="legend-row"><span class="legend-dot vm-in-review-swatch"></span>in review</span>
-                    <span class="legend-row"><span class="legend-dot vm-disputed-swatch"></span>changes requested or reopened</span>
-                    <span class="legend-row"><span class="legend-dot vm-validated-present-swatch"></span>reviewed or exported</span>
-                    <span class="legend-row"><span class="legend-dot vm-unvalidated-swatch"></span>not yet reviewed (open case)</span>
-                    ${dotLayers ? `<span class="legend-row"><span class="legend-dot context-dot-swatch"></span>unreviewed place, no submission yet</span>` : ""}
+        // the marker legend, in the ra portal's words for the same rings, and
+        // under it, beside the bar, the phone's copy of the theme control
+        const legendHtml = `
+            <div class="map-legend">
+                <span class="legend-caption">Submissions in this queue</span>
+                <span class="legend-row"><span class="legend-dot vm-nomination-swatch"></span>nomination awaiting review</span>
+                <span class="legend-row"><span class="legend-dot vm-in-review-swatch"></span>in review</span>
+                <span class="legend-row"><span class="legend-dot vm-disputed-swatch"></span>changes requested or reopened</span>
+                <span class="legend-row"><span class="legend-dot vm-validated-present-swatch"></span>reviewed or exported</span>
+                <span class="legend-row"><span class="legend-dot vm-unvalidated-swatch"></span>not yet reviewed (open case)</span>
+                ${dotLayers ? `<span class="legend-row"><span class="legend-dot context-dot-swatch"></span>unreviewed place, no submission yet</span>` : ""}
+            </div>
+            <div class="map-data-theme">
+                <span class="map-data-theme-label" id="reviewMapThemeLabel">Theme</span>
+                <div class="theme-control" role="group" aria-labelledby="reviewMapThemeLabel">
+                    <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+                    <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+                    <button type="button" data-theme-choice="auto" aria-pressed="false">Auto</button>
                 </div>
-            `;
-            L.DomEvent.disableClickPropagation(div);
-            L.DomEvent.disableScrollPropagation(div);
-            div.querySelector("#reviewPointsSelect")?.addEventListener("change", event => {
-                pointsMode = event.target.value;
-                syncDots();
-            });
-            return div;
-        };
-        legend.addTo(map);
+            </div>
+        `;
+        // the map data panel (2026-11-03): it folds to one bar carrying the
+        // grip, a count of the queue on the map and the points switch, as
+        // on the ra portal (js/review-map-data.js); without that script the
+        // map has no legend and still works
+        const mapData = window.PowReviewMapData
+            ? window.PowReviewMapData.create(L, map, {
+                legendHtml,
+                pointsAvailable: Boolean(dotLayers),
+                onPointsChange: (on) => {
+                    pointsOn = on;
+                    syncDots();
+                },
+            })
+            : null;
+        // the phone's theme control sits in the panel (proposed 2026-11-20;
+        // the header has no room for it under 700 px), built after theme.js
+        // wires the page, so it is bound here
+        if (mapData?.parts?.root) window.PowTheme?.bind?.(mapData.parts.root);
         syncDots();
 
         const markerLayer = L.layerGroup().addTo(map);
@@ -225,6 +332,26 @@
         const tasksByTaskId = new Map();
         let rows = [];
         let selectedTaskId = "";
+
+        // the recentre button (jb 2026-10-01): back to the selected case,
+        // else the queue as its first load framed it, else the country's
+        // opening view. it sits under the basemap pill at the top right:
+        // this map is short (440 px by default, 200 px at the least) and
+        // the map data panel at the bottom left opens upward into the
+        // column under the zoom buttons
+        function recentreTarget() {
+            const selected = markersByTaskId.get(selectedTaskId);
+            if (selected) {
+                const at = selected.getLatLng();
+                return { latlng: [at.lat, at.lng], minZoom: 16, label: "Recentre the map on the selected case" };
+            }
+            if (markersByTaskId.size) {
+                const bounds = L.latLngBounds([...markersByTaskId.values()].map(marker => marker.getLatLng()));
+                if (bounds.isValid()) return { bounds: bounds.pad(0.2), maxZoom: 12, label: "Recentre the map on the queue" };
+            }
+            return { centre, zoom, label: `Recentre the map on ${countryName || "the country"}` };
+        }
+        window.PowRecentreControl?.create(L, map, { position: "topright", id: "reviewRecentreButton", resolve: recentreTarget });
 
         function popupHtml(task) {
             const coords = task.geometry?.coordinates || [];
@@ -336,6 +463,7 @@
             rows = Array.isArray(nextRows) ? nextRows : [];
             selectedTaskId = nextSelectedId || "";
             rebuildMarkers();
+            mapData?.setCount(markersByTaskId.size, rows.length);
             const selected = rows.find(row => row?.task?.task_id === selectedTaskId)?.task || null;
             drawContext(selected);
             // the first load frames the queue; later loads keep the view
@@ -365,12 +493,24 @@
                 const hit = places.nearestDot(L, map, dotLayers, event.containerPoint);
                 if (!hit) return;
                 const props = hit.feature.properties || {};
+                // a dot of the grid-thinned overview names nothing: zoom in
+                // to where every place is named rather than open an empty popup
+                if (places.isRepresentativeDot && places.isRepresentativeDot(props)) {
+                    const target = Math.min(map.getMaxZoom(), Math.max(places.PLACES_MIN_ZOOM, Math.floor(map.getZoom()) + 2));
+                    map.flyTo(hit.latlng, target, { duration: 0.6 });
+                    return;
+                }
                 const lat = hit.latlng.lat;
                 const lng = hit.latlng.lng;
+                const osmId = String(props.osm_id ?? "");
+                const osmType = props.osm_type;
                 const matched = rows.find(row => {
                     const task = row?.task;
                     if (!task) return false;
-                    if (props.osm_id !== undefined && String(task.matched_osm_id || "") === String(props.osm_id)) return true;
+                    const sameId = osmId && String(task.matched_osm_id ?? "") === osmId;
+                    // a typed key takes precedence over proximity or a bare id
+                    if (osmId && osmType) return sameId && task.osm_object_type === osmType;
+                    if (sameId) return true;
                     const coords = task.geometry?.coordinates || [];
                     return coords.length >= 2 && Math.abs(Number(coords[1]) - lat) < 5e-5 && Math.abs(Number(coords[0]) - lng) < 5e-5;
                 });
@@ -402,7 +542,7 @@
             });
         }
 
-        return { map, setQueue, select, setBasemap, validationState };
+        return { map, setQueue, select, setBasemap, validationState, mapData };
     }
 
     window.PowReviewMap = { create, validationState, isNomination };

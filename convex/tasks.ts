@@ -31,8 +31,11 @@ import {
   assertMaxString,
   assertTaskReasonLimit,
 } from "./lib/limits";
+import { DECIDED_REOPEN_REASON_MIN, isDecidedTaskStatus, sideRouteRefusal } from "./lib/intakeGate";
+import { isRateLimitError } from "@convex-dev/rate-limiter";
+import { intakeRateLimiter } from "./lib/rateLimits";
 import { appendTaskEvent } from "./lib/taskEvents";
-import { evidenceDraftDoc, reviewDecisionDoc, taskDoc, taskEventDoc } from "./lib/validators";
+import { evidenceDraftDoc, reviewDecisionDoc, taskDoc, taskEventDoc, userDoc } from "./lib/validators";
 
 type IssueTaskType =
   | "possible_duplicate"
@@ -84,6 +87,15 @@ async function getTaskOrThrow(ctx: QueryCtx | MutationCtx, taskId: string): Prom
   return task;
 }
 
+// claim, release, skip and provisional close have no reason to record, so
+// they refuse a decided task outright; reopenTask is the one route back
+function assertSideRouteAllowed(taskStatus: string): void {
+  const refusal = sideRouteRefusal(taskStatus);
+  if (refusal !== null) {
+    throw new Error(refusal);
+  }
+}
+
 // shared with revisionSeed.ts, which seeds through the same task shape
 export function assertTaskSeedTextLimits(taskRecord: {
   task_id: string;
@@ -123,6 +135,95 @@ export function assertTaskSeedTextLimits(taskRecord: {
   }
 }
 
+type ListTasksArgs = {
+  countryCode: string;
+  batchId?: string;
+  status?: Doc<"tasks">["status"];
+  priority?: Doc<"tasks">["priority"];
+  limit?: number;
+};
+
+// the listTasks read, shared with raLanding so the role-scoped promotion
+// gates hold by one body of code and cannot drift between the two queries
+async function listTasksFor(ctx: QueryCtx, user: Doc<"users">, args: ListTasksArgs): Promise<Doc<"tasks">[]> {
+  // promotion gate (docs/development/revision-pipeline-all-countries.md,
+  // phase R1): tasks in a draft batch stay invisible to RA queues until a
+  // curator promotes the batch to active. Reviewers and above still see
+  // draft batches so they can inspect a seed before promotion.
+  const privileged = canReview(user.roles);
+  const limit = Math.min(Math.max(args.limit ?? 250, 1), 1000);
+  const batchId = args.batchId;
+  if (batchId !== undefined && !privileged) {
+    const scopedBatch = await ctx.db
+      .query("task_batches")
+      .withIndex("by_batch_id", (q) => q.eq("batch_id", batchId))
+      .unique();
+    if (scopedBatch !== null && scopedBatch.status === "draft") {
+      return [];
+    }
+  }
+  let tasks: Doc<"tasks">[];
+  if (batchId !== undefined && args.status !== undefined) {
+    const status = args.status;
+    tasks = await ctx.db
+      .query("tasks")
+      .withIndex("by_batch_status", (q) => q.eq("batch_id", batchId).eq("status", status))
+      .take(limit);
+  } else if (batchId !== undefined) {
+    tasks = await ctx.db
+      .query("tasks")
+      .withIndex("by_batch_status", (q) => q.eq("batch_id", batchId))
+      .take(limit);
+  } else if (args.status !== undefined) {
+    const status = args.status;
+    tasks = await ctx.db
+      .query("tasks")
+      .withIndex("by_country_status", (q) =>
+        q.eq("country_code", args.countryCode).eq("status", status),
+      )
+      .take(limit);
+  } else {
+    // per-status indexed reads keep every status bucket represented; a
+    // single prefix take would fill up on alphabetically-early statuses
+    const collected: Doc<"tasks">[] = [];
+    for (const status of taskStatusValues) {
+      collected.push(
+        ...(await ctx.db
+          .query("tasks")
+          .withIndex("by_country_status", (q) => q.eq("country_code", args.countryCode).eq("status", status))
+          .take(limit)),
+      );
+    }
+    tasks = collected
+      .sort((left, right) => left._creationTime - right._creationTime)
+      .slice(0, limit);
+  }
+
+  if (batchId !== undefined) {
+    tasks = tasks.filter((task) => task.country_code === args.countryCode);
+  }
+
+  // country-wide reads for non-privileged users also exclude draft
+  // batches; a country has at most a handful of them at a time
+  if (!privileged) {
+    const draftBatches = await ctx.db
+      .query("task_batches")
+      .withIndex("by_country_status", (q) =>
+        q.eq("country_code", args.countryCode).eq("status", "draft"),
+      )
+      .collect();
+    if (draftBatches.length > 0) {
+      const draftBatchIds = new Set(draftBatches.map((batch) => batch.batch_id));
+      tasks = tasks.filter((task) => !draftBatchIds.has(task.batch_id));
+    }
+  }
+
+  if (args.priority !== undefined) {
+    return tasks.filter((task) => task.priority === args.priority);
+  }
+  return tasks;
+}
+
 export const listTasks = query({
   args: {
     countryCode: v.string(),
@@ -134,82 +235,7 @@ export const listTasks = query({
   returns: v.array(taskDoc),
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin", "service"]);
-    // promotion gate (docs/development/revision-pipeline-all-countries.md,
-    // phase R1): tasks in a draft batch stay invisible to RA queues until a
-    // curator promotes the batch to active. Reviewers and above still see
-    // draft batches so they can inspect a seed before promotion.
-    const privileged = canReview(user.roles);
-    const limit = Math.min(Math.max(args.limit ?? 250, 1), 1000);
-    const batchId = args.batchId;
-    if (batchId !== undefined && !privileged) {
-      const scopedBatch = await ctx.db
-        .query("task_batches")
-        .withIndex("by_batch_id", (q) => q.eq("batch_id", batchId))
-        .unique();
-      if (scopedBatch !== null && scopedBatch.status === "draft") {
-        return [];
-      }
-    }
-    let tasks: Doc<"tasks">[];
-    if (batchId !== undefined && args.status !== undefined) {
-      const status = args.status;
-      tasks = await ctx.db
-        .query("tasks")
-        .withIndex("by_batch_status", (q) => q.eq("batch_id", batchId).eq("status", status))
-        .take(limit);
-    } else if (batchId !== undefined) {
-      tasks = await ctx.db
-        .query("tasks")
-        .withIndex("by_batch_status", (q) => q.eq("batch_id", batchId))
-        .take(limit);
-    } else if (args.status !== undefined) {
-      const status = args.status;
-      tasks = await ctx.db
-        .query("tasks")
-        .withIndex("by_country_status", (q) =>
-          q.eq("country_code", args.countryCode).eq("status", status),
-        )
-        .take(limit);
-    } else {
-      // per-status indexed reads keep every status bucket represented; a
-      // single prefix take would fill up on alphabetically-early statuses
-      const collected: Doc<"tasks">[] = [];
-      for (const status of taskStatusValues) {
-        collected.push(
-          ...(await ctx.db
-            .query("tasks")
-            .withIndex("by_country_status", (q) => q.eq("country_code", args.countryCode).eq("status", status))
-            .take(limit)),
-        );
-      }
-      tasks = collected
-        .sort((left, right) => left._creationTime - right._creationTime)
-        .slice(0, limit);
-    }
-
-    if (batchId !== undefined) {
-      tasks = tasks.filter((task) => task.country_code === args.countryCode);
-    }
-
-    // country-wide reads for non-privileged users also exclude draft
-    // batches; a country has at most a handful of them at a time
-    if (!privileged) {
-      const draftBatches = await ctx.db
-        .query("task_batches")
-        .withIndex("by_country_status", (q) =>
-          q.eq("country_code", args.countryCode).eq("status", "draft"),
-        )
-        .collect();
-      if (draftBatches.length > 0) {
-        const draftBatchIds = new Set(draftBatches.map((batch) => batch.batch_id));
-        tasks = tasks.filter((task) => !draftBatchIds.has(task.batch_id));
-      }
-    }
-
-    if (args.priority !== undefined) {
-      return tasks.filter((task) => task.priority === args.priority);
-    }
-    return tasks;
+    return await listTasksFor(ctx, user, args);
   },
 });
 
@@ -240,6 +266,58 @@ async function latestReviewDecision(ctx: QueryCtx, taskId: string): Promise<Doc<
   return decisions.sort((left, right) => right.created_at - left.created_at)[0] ?? null;
 }
 
+type ListMyTasksArgs = {
+  statuses?: Doc<"tasks">["status"][];
+  countryCode?: string;
+  batchId?: string;
+  limit?: number;
+};
+
+type MyTaskRow = {
+  task: Doc<"tasks">;
+  latestDraft: Doc<"evidence_drafts"> | null;
+  latestReview: Doc<"review_decisions"> | null;
+};
+
+// the listMyTasks read, shared with raLanding
+async function listMyTasksFor(ctx: QueryCtx, user: Doc<"users">, args: ListMyTasksArgs): Promise<MyTaskRow[]> {
+  const limit = Math.min(Math.max(args.limit ?? 100, 1), 500);
+  const statuses = args.statuses ?? [
+    "in_progress",
+    "draft_saved",
+    "needs_review",
+    "unresolved_note",
+    "changes_requested",
+    "skipped",
+    "reviewed",
+    "pi_accepted",
+    "exported",
+  ];
+  const results: Doc<"tasks">[] = [];
+  for (const status of statuses) {
+    const tasks = await ctx.db
+      .query("tasks")
+      .withIndex("by_assignee_status", (q) => q.eq("assigned_to", user._id).eq("status", status))
+      .take(limit);
+    results.push(...tasks);
+  }
+  const filtered = results
+    .filter((task) => args.countryCode === undefined || task.country_code === args.countryCode)
+    .filter((task) => args.batchId === undefined || task.batch_id === args.batchId)
+    .sort((left, right) => (right.last_event_at ?? right.updated_at) - (left.last_event_at ?? left.updated_at))
+    .slice(0, limit);
+
+  const rows = [];
+  for (const task of filtered) {
+    rows.push({
+      task,
+      latestDraft: await latestDraftForTask(ctx, task.task_id, user),
+      latestReview: await latestReviewDecision(ctx, task.task_id),
+    });
+  }
+  return rows;
+}
+
 export const listMyTasks = query({
   args: {
     statuses: v.optional(v.array(taskStatus)),
@@ -254,41 +332,7 @@ export const listMyTasks = query({
   })),
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
-    const limit = Math.min(Math.max(args.limit ?? 100, 1), 500);
-    const statuses = args.statuses ?? [
-      "in_progress",
-      "draft_saved",
-      "needs_review",
-      "unresolved_note",
-      "changes_requested",
-      "skipped",
-      "reviewed",
-      "pi_accepted",
-      "exported",
-    ];
-    const results: Doc<"tasks">[] = [];
-    for (const status of statuses) {
-      const tasks = await ctx.db
-        .query("tasks")
-        .withIndex("by_assignee_status", (q) => q.eq("assigned_to", user._id).eq("status", status))
-        .take(limit);
-      results.push(...tasks);
-    }
-    const filtered = results
-      .filter((task) => args.countryCode === undefined || task.country_code === args.countryCode)
-      .filter((task) => args.batchId === undefined || task.batch_id === args.batchId)
-      .sort((left, right) => (right.last_event_at ?? right.updated_at) - (left.last_event_at ?? left.updated_at))
-      .slice(0, limit);
-
-    const rows = [];
-    for (const task of filtered) {
-      rows.push({
-        task,
-        latestDraft: await latestDraftForTask(ctx, task.task_id, user),
-        latestReview: await latestReviewDecision(ctx, task.task_id),
-      });
-    }
-    return rows;
+    return await listMyTasksFor(ctx, user, args);
   },
 });
 
@@ -305,6 +349,144 @@ export const getTask = query({
     const task = await getTaskOrThrow(ctx, args.taskId);
     const latestDraft = await latestDraftForTask(ctx, args.taskId, user);
     return { task, latestDraft };
+  },
+});
+
+// slim projections for the RA landing: the fields the portal reads from a
+// landing row, nothing more. The full draft and review keep coming from
+// listTaskEvidence and the review queue when a task is opened. The key
+// allow-lists are asserted in tasks-landing.node-test.mjs so a later field
+// cannot leak evidence text into the landing by default.
+const slimDraft = v.object({
+  evidence_draft_id: v.string(),
+  draft_status: evidenceDraftDoc.fields.draft_status,
+  action: v.optional(v.string()),
+  source_title: v.optional(v.string()),
+  created_at: v.number(),
+  updated_at: v.number(),
+});
+
+const slimReview = v.object({
+  decision_status: reviewDecisionDoc.fields.decision_status,
+  decision_note: v.optional(v.string()),
+  required_follow_up: v.optional(v.string()),
+  created_at: v.number(),
+});
+
+const slimMyWorkRow = v.object({
+  task: taskDoc,
+  latestDraft: v.union(slimDraft, v.null()),
+  latestReview: v.union(slimReview, v.null()),
+});
+
+function slimDraftOf(draft: Doc<"evidence_drafts"> | null) {
+  if (draft === null) return null;
+  return {
+    evidence_draft_id: draft.evidence_draft_id,
+    draft_status: draft.draft_status,
+    ...(draft.action !== undefined ? { action: draft.action } : {}),
+    ...(draft.source_title !== undefined ? { source_title: draft.source_title } : {}),
+    created_at: draft.created_at,
+    updated_at: draft.updated_at,
+  };
+}
+
+function slimReviewOf(review: Doc<"review_decisions"> | null) {
+  if (review === null) return null;
+  return {
+    decision_status: review.decision_status,
+    ...(review.decision_note !== undefined ? { decision_note: review.decision_note } : {}),
+    ...(review.required_follow_up !== undefined ? { required_follow_up: review.required_follow_up } : {}),
+    created_at: review.created_at,
+  };
+}
+
+function slimMyWorkOf(row: MyTaskRow) {
+  return {
+    task: row.task,
+    latestDraft: slimDraftOf(row.latestDraft),
+    latestReview: slimReviewOf(row.latestReview),
+  };
+}
+
+// the signed-in RA landing in one round trip: users:me, listTasks for the
+// batch (or the country), listTasks for the country's manual batch, and
+// listMyTasks. Identity comes from the session only. Role and promotion
+// gates are inherited by calling the shared helpers behind listTasks and
+// listMyTasks. No identity returns a null user and empty lists, as users:me
+// does, so the client keeps one path for a dropped token.
+export const raLanding = query({
+  args: {
+    countryCode: v.string(),
+    batchId: v.optional(v.string()),
+    myStatuses: v.optional(v.array(taskStatus)),
+    limit: v.optional(v.number()),
+    // false skips the manual batch and my-work reads for pages that show
+    // neither (the default is to include them)
+    includeMine: v.optional(v.boolean()),
+  },
+  returns: v.object({
+    user: v.union(userDoc, v.null()),
+    tasks: v.array(taskDoc),
+    manualTasks: v.array(taskDoc),
+    myWork: v.array(slimMyWorkRow),
+  }),
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (identity === null) {
+      return { user: null, tasks: [], manualTasks: [], myWork: [] };
+    }
+    const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
+    const tasks = await listTasksFor(ctx, user, {
+      countryCode: args.countryCode,
+      batchId: args.batchId,
+      limit: args.limit,
+    });
+    if (args.includeMine === false) {
+      return { user, tasks, manualTasks: [], myWork: [] };
+    }
+    const manualTasks = await listTasksFor(ctx, user, {
+      countryCode: args.countryCode,
+      batchId: manualBatchId(args.countryCode),
+      limit: args.limit,
+    });
+    const myWork = (await listMyTasksFor(ctx, user, { statuses: args.myStatuses, limit: 200 })).map(slimMyWorkOf);
+    return { user, tasks, manualTasks, myWork };
+  },
+});
+
+// one landing row after a save, skip or withdraw, so the portal need not
+// re-read three lists. Same gates as the lists: the task must be the
+// caller's (or the caller may review), and a draft batch is invisible to a
+// caller who cannot review (null, as listTasks omits it).
+export const raTaskRow = query({
+  args: {
+    taskId: v.string(),
+  },
+  returns: v.union(slimMyWorkRow, v.null()),
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
+    const task = await getTaskOrThrow(ctx, args.taskId);
+    // stricter than assertOwnsOrCanReview, which admits any caller when the
+    // task is unassigned: a released task still carries the earlier
+    // contributor's review note, which only a reviewer or the assignee may read.
+    if (!canReview(user.roles) && task.assigned_to !== user._id) {
+      return null;
+    }
+    if (!canReview(user.roles)) {
+      const batch = await ctx.db
+        .query("task_batches")
+        .withIndex("by_batch_id", (q) => q.eq("batch_id", task.batch_id))
+        .unique();
+      if (batch !== null && batch.status === "draft") {
+        return null;
+      }
+    }
+    return slimMyWorkOf({
+      task,
+      latestDraft: await latestDraftForTask(ctx, task.task_id, user),
+      latestReview: await latestReviewDecision(ctx, task.task_id),
+    });
   },
 });
 
@@ -540,6 +722,7 @@ export const claimTask = mutation({
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     const task = await getTaskOrThrow(ctx, args.taskId);
     assertOwnsOrCanReview(user._id, user.roles, task.assigned_to);
+    assertSideRouteAllowed(task.status);
 
     const now = Date.now();
     const newStatus = task.status === "open" || task.status === "reopened" ? "in_progress" : task.status;
@@ -576,6 +759,7 @@ export const releaseTask = mutation({
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     const task = await getTaskOrThrow(ctx, args.taskId);
     assertOwnsOrCanReview(user._id, user.roles, task.assigned_to);
+    assertSideRouteAllowed(task.status);
 
     const now = Date.now();
     await ctx.db.patch(task._id, {
@@ -612,6 +796,7 @@ export const skipTask = mutation({
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     const task = await getTaskOrThrow(ctx, args.taskId);
     assertOwnsOrCanReview(user._id, user.roles, task.assigned_to);
+    assertSideRouteAllowed(task.status);
 
     const now = Date.now();
     await ctx.db.patch(task._id, {
@@ -686,6 +871,7 @@ export const markProvisionallyClosed = mutation({
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     const task = await getTaskOrThrow(ctx, args.taskId);
     assertOwnsOrCanReview(user._id, user.roles, task.assigned_to);
+    assertSideRouteAllowed(task.status);
 
     const now = Date.now();
     await ctx.db.patch(task._id, {
@@ -724,22 +910,70 @@ export const reopenTask = mutation({
     // reviewers/curators/admins (portal feature, 2026-07-08)
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     const task = await getTaskOrThrow(ctx, args.taskId);
-    // ra-initiated reopens are limited to tasks under review or closed
-    // pending review; reviewers/curators/admins may reopen any task
-    // exported tasks stay closed to ra reopens so export bookkeeping
-    // is undisturbed (JB ruling 2026-07-08)
+    // ra-initiated reopens cover tasks under review, closed pending review,
+    // and decided tasks (reviewed, pi_accepted, exported); reviewers,
+    // curators and admins may reopen any task. a reopen from a decided
+    // status needs a reason and is flagged on the task (JB ruling 2026-10-15)
     const raReopenable = new Set([
       "needs_review",
       "unresolved_note",
       "provisionally_closed",
       "reviewed",
+      "pi_accepted",
+      "exported",
     ]);
     if (!canReview(user.roles) && !raReopenable.has(task.status)) {
       throw new Error("This task is not in a state a research assistant can reopen.");
     }
+    const previousStatus = task.status;
+    const fromDecided = isDecidedTaskStatus(task.status) ? task.status : null;
+    const decided = fromDecided !== null;
+    const reason = decided ? args.reason.trim() : args.reason;
+    if (decided && reason.length < DECIDED_REOPEN_REASON_MIN) {
+      throw new Error(
+        `Give a reason of at least ${DECIDED_REOPEN_REASON_MIN} characters to reopen a task that has been reviewed, accepted, or exported.`,
+      );
+    }
+    assertTaskReasonLimit("reopen reason", reason);
+    // an ra's reopens from a decided status are limited per user, 20 an
+    // hour (reserved security review, 2026-10-15); review roles are not
+    if (decided && !canReview(user.roles)) {
+      try {
+        await intakeRateLimiter.limit(ctx, "decidedReopenPerUser", { key: user._id, throws: true });
+      } catch (error) {
+        if (isRateLimitError(error)) {
+          throw new Error("You have reopened 20 decided tasks in the last hour. Try again later, or ask a reviewer to reopen it.");
+        }
+        throw error;
+      }
+      // and 60 an hour across all users (JB, 2026-10-15), so several
+      // accounts cannot together reopen decided work faster than a
+      // reviewer can follow
+      try {
+        await intakeRateLimiter.limit(ctx, "decidedReopenGlobal", { throws: true });
+      } catch (error) {
+        if (isRateLimitError(error)) {
+          throw new Error("Too many reopens of decided tasks across the project in the last hour. Try again later, or ask a reviewer to reopen it.");
+        }
+        throw error;
+      }
+    }
     const now = Date.now();
     await ctx.db.patch(task._id, {
       status: "reopened",
+      // a flag already on the task means it has not been accepted afresh
+      // since the first reopen, so the first reopen's record stands; the
+      // event log holds every later reopen
+      ...(fromDecided !== null && task.reopened_after_decision === undefined
+        ? {
+          reopened_after_decision: {
+            from_status: fromDecided,
+            reopened_at: now,
+            reopened_by: user._id,
+            reason,
+          },
+        }
+        : {}),
       updated_at: now,
       last_event_at: now,
     });
@@ -748,11 +982,160 @@ export const reopenTask = mutation({
       eventType: "reopened",
       actorUserId: user._id,
       actorRole: chooseActorRole(user, ["ra", "reviewer", "curator", "admin"]),
-      previousStatus: task.status,
+      previousStatus,
       newStatus: "reopened",
-      reason: args.reason,
+      reason,
     });
     return { task_id: args.taskId, status: "reopened" as const };
+  },
+});
+
+// how many rows of one table the revert check will read before it fails
+// closed: a task with more history than this is not one to revert quietly
+const REVERT_SCAN_BUDGET = 200;
+
+type WriteStamp = { created_at?: number; updated_at?: number; recorded_at?: number };
+
+function wroteAtOf(row: WriteStamp): number {
+  return Math.max(row.created_at ?? 0, row.updated_at ?? 0, row.recorded_at ?? 0);
+}
+
+// rows that can be updated after they are created: read within the budget
+// and compare each row's latest write time
+const REVERT_UPDATABLE_TABLES = [
+  ["evidence_drafts", "by_task_status"],
+  ["evidence_attachments", "by_task_status"],
+  ["historical_claims", "by_task_and_created_at"],
+  ["site_occupancies", "by_task_and_created_at"],
+  ["review_decisions", "by_task"],
+] as const;
+
+// append-only rows: the newest row by creation order says whether any was
+// written since
+const REVERT_APPEND_ONLY_TABLES = [
+  ["evidence_versions", "by_task"],
+  ["evidence_head_changes", "by_task"],
+  ["task_acceptances", "by_task"],
+  ["agent_reviews", "by_task"],
+] as const;
+
+const REVERT_WRITTEN_SINCE = "Something has been written to this task since it was reopened, so the reopen can no longer be reverted. Record a new decision through the review workflow instead.";
+const REVERT_TOO_MUCH_HISTORY = "This task has too much recorded history to check that nothing was written since it was reopened, so the reopen cannot be reverted here. Record a new decision through the review workflow instead.";
+
+// throws unless nothing has been written to the task at or after `since`;
+// reads a bounded number of rows and fails closed past the budget
+async function assertNothingWrittenSince(ctx: MutationCtx, taskId: string, since: number): Promise<void> {
+  const db = ctx.db as any;
+  for (const [table, index] of REVERT_UPDATABLE_TABLES) {
+    const rows: WriteStamp[] = await db
+      .query(table)
+      .withIndex(index, (q: any) => q.eq("task_id", taskId))
+      .take(REVERT_SCAN_BUDGET + 1);
+    if (rows.some((row) => wroteAtOf(row) >= since)) throw new Error(REVERT_WRITTEN_SINCE);
+    if (rows.length > REVERT_SCAN_BUDGET) throw new Error(REVERT_TOO_MUCH_HISTORY);
+  }
+  for (const [table, index] of REVERT_APPEND_ONLY_TABLES) {
+    const [newest]: WriteStamp[] = await db
+      .query(table)
+      .withIndex(index, (q: any) => q.eq("task_id", taskId))
+      .order("desc")
+      .take(1);
+    if (newest !== undefined && wroteAtOf(newest) >= since) throw new Error(REVERT_WRITTEN_SINCE);
+  }
+  // an unchanged resubmission writes a receipt and no event; receipts are
+  // indexed by draft, so read the newest of each of the task's drafts
+  const drafts: Array<{ evidence_draft_id: string }> = await db
+    .query("evidence_drafts")
+    .withIndex("by_task_status", (q: any) => q.eq("task_id", taskId))
+    .take(REVERT_SCAN_BUDGET + 1);
+  if (drafts.length > REVERT_SCAN_BUDGET) throw new Error(REVERT_TOO_MUCH_HISTORY);
+  for (const draft of drafts) {
+    const [newest]: WriteStamp[] = await db
+      .query("evidence_submission_receipts")
+      .withIndex("by_draft", (q: any) => q.eq("evidence_draft_id", draft.evidence_draft_id))
+      .order("desc")
+      .take(1);
+    if (newest !== undefined && wroteAtOf(newest) >= since) throw new Error(REVERT_WRITTEN_SINCE);
+  }
+  // agent annotations indexed by task and time: any at or after `since`
+  const judgment = await db
+    .query("agent_judgments")
+    .withIndex("by_task", (q: any) => q.eq("context.task_id", taskId).gte("created_at", since))
+    .take(1);
+  if (judgment.length > 0) throw new Error(REVERT_WRITTEN_SINCE);
+  const firstPass = await db
+    .query("agent_first_pass_receipts")
+    .withIndex("by_task", (q: any) => q.eq("task_id", taskId).gte("created_at", since))
+    .take(1);
+  if (firstPass.length > 0) throw new Error(REVERT_WRITTEN_SINCE);
+}
+
+// a reviewer, curator, admin or the PI may undo a reopen made from a decided
+// status, but only while nothing has been written to the task since: the
+// task goes back to the status it held, exactly as before, and the flag
+// clears (JB, 2026-10-15). acceptance rows, review decisions and export
+// batch fields are not touched
+export const revertReopen = mutation({
+  args: {
+    taskId: v.string(),
+    reason: v.string(),
+  },
+  returns: v.object({
+    task_id: v.string(),
+    status: v.union(v.literal("reviewed"), v.literal("pi_accepted"), v.literal("exported")),
+  }),
+  handler: async (ctx, args) => {
+    const user = await requireUser(ctx, ["reviewer", "curator", "admin", "pi"]);
+    const task = await getTaskOrThrow(ctx, args.taskId);
+    const flag = task.reopened_after_decision;
+    if (task.status !== "reopened" || flag === undefined) {
+      throw new Error("Only a task reopened from a decision, and still reopened, can have its reopen reverted.");
+    }
+    const reason = args.reason.trim();
+    if (reason.length < DECIDED_REOPEN_REASON_MIN) {
+      throw new Error(`Give a reason of at least ${DECIDED_REOPEN_REASON_MIN} characters to revert a reopen.`);
+    }
+    assertTaskReasonLimit("revert reason", reason);
+
+    const since = flag.reopened_at;
+    // reopenTask writes updated_at, last_event_at and the flag's time in one
+    // stamp, so a task row touched since (a seeding update, say) differs
+    if (task.updated_at !== since || task.last_event_at !== since) {
+      throw new Error(REVERT_WRITTEN_SINCE);
+    }
+    // the only event at or after the first reopen is that reopen itself; a
+    // claim, a note, a draft save or a second reopen is another
+    const events = await ctx.db
+      .query("task_events")
+      .withIndex("by_task_time", (q) => q.eq("task_id", args.taskId).gte("occurred_at", since))
+      .take(2);
+    const onlyTheReopen = events.length === 1
+      && events[0].event_type === "reopened"
+      && events[0].actor_user_id === flag.reopened_by
+      && events[0].previous_status === flag.from_status
+      && events[0].new_status === "reopened";
+    if (!onlyTheReopen) {
+      throw new Error(REVERT_WRITTEN_SINCE);
+    }
+    await assertNothingWrittenSince(ctx, args.taskId, since);
+
+    const now = Date.now();
+    await ctx.db.patch(task._id, {
+      status: flag.from_status,
+      reopened_after_decision: undefined,
+      updated_at: now,
+      last_event_at: now,
+    });
+    await appendTaskEvent(ctx, {
+      taskId: args.taskId,
+      eventType: "reopen_reverted",
+      actorUserId: user._id,
+      actorRole: chooseActorRole(user, ["reviewer", "curator", "admin", "pi"]),
+      previousStatus: "reopened",
+      newStatus: flag.from_status,
+      reason,
+    });
+    return { task_id: args.taskId, status: flag.from_status };
   },
 });
 
@@ -783,8 +1166,7 @@ export const addTaskNote = mutation({
   },
 });
 
-export const createIssueTask = mutation({
-  args: {
+export const createIssueTaskArgs = v.object({
     countryCode: v.string(),
     name: v.string(),
     issueType: v.union(
@@ -817,8 +1199,8 @@ export const createIssueTask = mutation({
     // from a task rather than a context dot (jb 2026-09-07): the issue
     // task names it and the task gets a note pointing at the revision
     sourceTaskId: v.optional(v.string()),
-  },
-  returns: v.union(
+  });
+export const createIssueTaskResult = v.union(
     v.object({
       task_id: v.string(),
       status: v.union(v.literal("open"), v.literal("in_progress")),
@@ -830,8 +1212,10 @@ export const createIssueTask = mutation({
       status: v.union(v.literal("open"), v.literal("in_progress")),
       deduped: v.literal(false),
     }),
-  ),
-  handler: async (ctx, args) => {
+  );
+
+// shared transaction body; the legacy endpoint retains its input and result contracts
+export async function createIssueTaskHandler(ctx: MutationCtx, args: typeof createIssueTaskArgs.type): Promise<typeof createIssueTaskResult.type> {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     assertMaxString("issue country code", args.countryCode, SHORT_TEXT_MAX);
     assertMaxString("issue task name", args.name, TASK_NAME_MAX);
@@ -1030,11 +1414,15 @@ export const createIssueTask = mutation({
       status: assign ? ("in_progress" as const) : ("open" as const),
       deduped: false as const,
     };
-  },
+  }
+
+export const createIssueTask = mutation({
+  args: createIssueTaskArgs.fields,
+  returns: createIssueTaskResult,
+  handler: createIssueTaskHandler,
 });
 
-export const createManualCandidateTask = mutation({
-  args: {
+export const createManualCandidateTaskArgs = v.object({
     countryCode: v.string(),
     name: v.string(),
     address: v.optional(v.string()),
@@ -1051,13 +1439,15 @@ export const createManualCandidateTask = mutation({
     // the entry stays separate and both tasks carry the link
     probableSameAs: v.optional(v.array(probableSameAsInput)),
     clientContext: v.optional(v.any()),
-  },
-  returns: v.object({
+  });
+export const createManualCandidateTaskResult = v.object({
     task_id: v.string(),
     candidate_site_id: v.string(),
     status: v.literal("in_progress"),
-  }),
-  handler: async (ctx, args) => {
+  });
+
+// shared transaction body; the legacy endpoint retains its input and result contracts
+export async function createManualCandidateTaskHandler(ctx: MutationCtx, args: typeof createManualCandidateTaskArgs.type): Promise<typeof createManualCandidateTaskResult.type> {
     const user = await requireUser(ctx, ["ra", "reviewer", "curator", "admin"]);
     assertMaxString("nomination country code", args.countryCode, SHORT_TEXT_MAX);
     assertProbableSameAsInputs(args.probableSameAs);
@@ -1149,7 +1539,12 @@ export const createManualCandidateTask = mutation({
       clientContext: args.clientContext,
     });
     return { task_id: taskId, candidate_site_id: candidateSiteId, status: "in_progress" as const };
-  },
+  }
+
+export const createManualCandidateTask = mutation({
+  args: createManualCandidateTaskArgs.fields,
+  returns: createManualCandidateTaskResult,
+  handler: createManualCandidateTaskHandler,
 });
 
 // answers a reviewer's return-for-comment question (jb 2026-09-01): the

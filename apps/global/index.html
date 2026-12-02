@@ -2,25 +2,36 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-mf20V4t+tXxwgQLv/jHRy4S2p29WEnz4tCI8GM3MUv4='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Places of Worship | MapLibre Flat Prototype</title>
-  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
-  <link href="../shared/map-shell.css?v=20260904a" rel="stylesheet">
-  <link href="styles/maplibre-flat.css?v=20260904a" rel="stylesheet">
+  <title>religionmap.org</title>
+  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
+  <link href="../shared/map-shell.css?v=20261103d" rel="stylesheet">
+  <link href="styles/maplibre-flat.css?v=20261123c" rel="stylesheet">
 </head>
 <body>
   <div id="region-root"></div>
   <script src="config.public.js"></script>
-  <script src="config.js"></script>
-  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js" integrity="sha384-uofOi1moPDuBpTo0FkNAG4WsnGegNBw9g6c0yU85W9DOyVkz3Ht2vKC744Y92hu0" crossorigin="anonymous"></script>
+  <!-- timezone -> landing camera table, so the map can open on the visitor's
+       own country without a permission prompt (homeView below) -->
+  <script src="../shared/data/tz-home.js?v=20261013a"></script>
   <script>
     // global world map: homeless config — no countryCode, no census, no
     // geocode bias. path bases point one level shallower than country pages.
     window.REGION_CONFIG = {
-      title: "Places of Worship | MapLibre Flat Prototype",
+      title: "religionmap.org",
+      // the default camera, used when the visitor's timezone names no
+      // country in the table or a shared link carries its own #map=
       center: [174.7762, -41.2865],
       initialZoom: 4.5,
+      // open on the visitor's own country, named by the device timezone
+      homeView: "auto",
       keyPlacement: "top-centre",
+      // the world map keeps drawing the NZ statistical-area outlines when
+      // the view reaches Aotearoa (unchanged behaviour); every other page
+      // omits this key and requests no polygon tiles
+      polygonsTileset: "nz-polygons",
       regionsBase: "../regions/",
       schemaBase: "../../schemas/",
       onboardStorageKey: "pow-onboard-dismissed",
@@ -56,7 +67,8 @@
     };
   </script>
   <script src="../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../regions/_shared/region-map.js?v=20260921a"></script>
-  <script src="../shared/datamaps-switcher.js?v=20260717d"></script>
+  <script src="../shared/data/country-registry.js?v=20260903a"></script>
+  <script src="../regions/_shared/region-map.js?v=20261202u"></script>
+  <script src="../shared/datamaps-switcher.js?v=20261013a"></script>
 </body>
 </html>
