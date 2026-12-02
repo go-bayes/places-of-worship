@@ -116,6 +116,26 @@ export function handLinkedRolesOf(user: Doc<"users">): string[] {
   return HAND_LINKED_ROLES.filter((role) => user.roles.includes(role));
 }
 
+// whether the row's current workos link, for this subject, was confirmed by
+// hand: the row's latest link or unlink event (user_auth_events, in the
+// order written) is a link of this subject with hand_linked. an unlink
+// retires every confirmation before it, so a relink starts unconfirmed
+export async function currentLinkHandConfirmed(
+  ctx: QueryCtx | MutationCtx,
+  userId: Id<"users">,
+  subject: string,
+): Promise<boolean> {
+  const events = await ctx.db
+    .query("user_auth_events")
+    .withIndex("by_user", (q) => q.eq("user_id", userId))
+    .collect();
+  const latest = events.at(-1);
+  return latest !== undefined
+    && latest.action === "link_workos"
+    && latest.workos_subject === subject
+    && latest.hand_linked === true;
+}
+
 // a row carrying the service role is an internal actor; it never opens to a
 // browser session, whatever other roles it holds
 export function holdsServiceRole(user: Doc<"users">): boolean {
@@ -152,14 +172,10 @@ export async function findUserForIdentity(
   if (linked === null) return null;
   if (holdsServiceRole(linked)) throw new Error("Service accounts cannot sign in.");
   // a contributor's link that predates a reviewer, curator, admin or pi role
-  // does not carry that role: the link must have been verified by hand
+  // does not carry that role: the current link must have been verified by
+  // hand
   if (handLinkedRolesOf(linked).length > 0) {
-    const events = await ctx.db
-      .query("user_auth_events")
-      .withIndex("by_user", (q) => q.eq("user_id", linked._id))
-      .collect();
-    const verified = events.some((event) => event.action === "link_workos" && event.workos_subject === subject && event.hand_linked === true);
-    if (!verified) {
+    if (!(await currentLinkHandConfirmed(ctx, linked._id, subject))) {
       throw new Error("This account's role needs its WorkOS link confirmed by hand before it can be used. Ask the project lead.");
     }
   }

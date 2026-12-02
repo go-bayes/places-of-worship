@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { projectRole, userStatus } from "./model";
-import { assertGoogleAccepted, findUserForIdentity, googleRollbackEnabled, handLinkedRolesOf, holdsServiceRole, isWorkosIdentity, normaliseEmail, requireUser } from "./lib/auth";
+import { assertGoogleAccepted, currentLinkHandConfirmed, findUserForIdentity, googleRollbackEnabled, handLinkedRolesOf, holdsServiceRole, isWorkosIdentity, normaliseEmail, requireUser } from "./lib/auth";
 
 declare const process: {
   env: Record<string, string | undefined>;
@@ -405,11 +405,7 @@ export const adminLinkWorkosSubject = internalMutation({
       if (args.handLinked !== true) {
         return { user_id: user._id, changed: false };
       }
-      const events = await ctx.db
-        .query("user_auth_events")
-        .withIndex("by_user", (q) => q.eq("user_id", user._id))
-        .collect();
-      if (events.some((event) => event.action === "link_workos" && event.workos_subject === subject && event.hand_linked === true)) {
+      if (await currentLinkHandConfirmed(ctx, user._id, subject)) {
         return { user_id: user._id, changed: false };
       }
       await ctx.db.insert("user_auth_events", {

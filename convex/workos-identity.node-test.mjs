@@ -281,6 +281,15 @@ test("a contributor's link does not carry a reviewer, curator, admin or pi role 
   // confirming again records nothing more
   assert.deepEqual(await link(rows, { email: "ra@example.org", workosSubject: "user_ra", handLinked: true }), { user_id: "ra_1", changed: false });
   assert.equal(events(rows).length, 2);
+  // an unlink retires the confirmation: the same account relinked as a
+  // contributor is refused the role until confirmed by hand again
+  await unlink(rows, { email: "ra@example.org" });
+  await adminUpsertUser._handler(ctxAs(rows, null), { email: "ra@example.org", roles: ["ra"] });
+  await link(rows, { email: "ra@example.org", workosSubject: "user_ra" });
+  await adminUpsertUser._handler(ctxAs(rows, null), { email: "ra@example.org", roles: ["pi"] });
+  await assert.rejects(requireUser(ctxAs(rows, identity), ["pi"]), /needs its WorkOS link confirmed by hand/);
+  assert.deepEqual(await link(rows, { email: "ra@example.org", workosSubject: "user_ra", handLinked: true }), { user_id: "ra_1", changed: true });
+  assert.equal((await requireUser(ctxAs(rows, identity), ["pi"]))._id, "ra_1");
   // a hand link of one account does not carry over to a replacement
   await unlink(rows, { email: "ra@example.org" });
   await assert.rejects(link(rows, { email: "ra@example.org", workosSubject: "user_ra2" }), /link it by hand/);

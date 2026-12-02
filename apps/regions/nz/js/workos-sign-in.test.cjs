@@ -313,7 +313,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   {
     const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers: { "users:claimInvite": "user_1", "tasks:raLanding": landing } });
     page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
-    page.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: PORTAL_PATH, initials: "JB", signedInAt: Date.now() }));
+    page.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: PORTAL_PATH, initials: "JB", signedInAt: Date.now(), subject: "user_01" }));
     page.authkitState.user = { id: "user_01" };
     page.authkitState.tokens = [jwtWithExpIn(300)];
     const client = new page.window.PowConvexTaskClient(workosConfig);
@@ -322,6 +322,22 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     assert.deepEqual(page.log.fetches.map((entry) => entry.path), ["users:claimInvite", "tasks:raLanding"]);
     assert.deepEqual(page.log.fetches[0].args, { initials: "JB" });
     assert.equal(page.sessionStorage.getItem("powWorkosReturn:v1"), null);
+  }
+
+  // 7b. a hand-off made for another account (a different account signed in
+  // in another tab after the callback) lends its initials to nobody: the
+  // restored account claims for itself, without them
+  {
+    const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers: { "users:claimInvite": "user_1", "tasks:raLanding": landing } });
+    page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    page.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: PORTAL_PATH, initials: "JB", signedInAt: Date.now(), subject: "user_02" }));
+    page.authkitState.user = { id: "user_01" };
+    page.authkitState.tokens = [jwtWithExpIn(300)];
+    const client = new page.window.PowConvexTaskClient(workosConfig);
+    assert.equal((await client.restoreSessionWithLanding(landingArgs)).user._id, "user_1");
+    const claims = page.log.fetches.filter((entry) => entry.path === "users:claimInvite");
+    assert.equal(claims.length, 1);
+    assert.deepEqual(claims[0].args, {}, "the other account's initials are not sent");
   }
 
   // 8. a refusal from the backend (here: an account not linked yet) ends
@@ -635,7 +651,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     const answers = { "users:claimInvite": "offline", "tasks:raLanding": landing };
     const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers });
     page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
-    page.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: PORTAL_PATH, initials: "JB", signedInAt: Date.now() }));
+    page.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: PORTAL_PATH, initials: "JB", signedInAt: Date.now(), subject: "user_01" }));
     page.authkitState.user = { id: "user_01" };
     page.authkitState.tokens = [jwtWithExpIn(300)];
     const client = new page.window.PowConvexTaskClient(workosConfig);
@@ -708,6 +724,35 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(reloaded.authToken, theirs);
   }
 
+  // 10k2. a tab signing out before any renewal has noticed that another
+  // tab's account now holds the shared session leaves that session alone
+  {
+    const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers: { "tasks:raLanding": landing } });
+    page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    page.localStorage.setItem("powWorkosClaimed:v1", "user_01");
+    page.authkitState.user = { id: "user_01" };
+    page.authkitState.tokens = [jwtWithExpIn(300)];
+    const older = new page.window.PowConvexTaskClient(workosConfig);
+    await older.restoreSessionWithLanding(landingArgs);
+    assert.equal(page.localStorage.getItem("powWorkosSessionOwner:v1"), "user_01");
+    // another tab signs in a different account on the same device
+    page.authkitState.user = { id: "user_02" };
+    page.authkitState.tokens = [jwtWithExpIn(300, { sub: "user_02" })];
+    page.log.tokenCalls = 0;
+    page.localStorage.setItem("powWorkosClaimed:v1", "user_02");
+    const newer = new page.window.PowConvexTaskClient(workosConfig);
+    await newer.restoreSessionWithLanding(landingArgs);
+    assert.equal(page.localStorage.getItem("powWorkosSessionOwner:v1"), "user_02");
+    older.signOut({ deliberate: true });
+    assert.equal(older.signedIn, false);
+    assert.equal(page.log.signOuts.length, 0, "the newer account's workos session is left alone");
+    assert.equal(page.localStorage.getItem(`workos:refresh-token:${CLIENT_ID}`), "rt_1");
+    // the owner's own sign-out ends it
+    newer.signOut({ deliberate: true });
+    assert.equal(page.log.signOuts.length, 1);
+    assert.equal(page.localStorage.getItem("powWorkosSessionOwner:v1"), null);
+  }
+
   // 10l. a validation error that quotes a name with "Token" in it is a
   // refusal, not an expired sign-in
   {
@@ -754,6 +799,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], pathname: "/apps/regions/nz/auth-callback.html", search: "?code=abc&state=" });
     page.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: "/apps/regions/nz/review.html?country=vu", initials: "JB", startedAt: Date.now() }));
     page.authkitState.exchange = true;
+    page.authkitState.user = { id: "user_07" };
     assert.equal(await page.window.PowConvexTaskClient.completeWorkosCallback(workosConfig), true);
     assert.equal(page.log.created[0].options.devMode, true);
     assert.equal(page.log.created[0].options.redirectUri, `${ORIGIN}/apps/regions/nz/auth-callback.html`);
@@ -761,6 +807,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     const marked = JSON.parse(page.sessionStorage.getItem("powWorkosReturn:v1"));
     assert.ok(marked.signedInAt > 0);
     assert.equal(marked.initials, "JB");
+    assert.equal(marked.subject, "user_07", "the hand-off names the account the exchange signed in");
 
     const foreign = makePage({ config: workosConfig, files: ["convex-task-client.js"], pathname: "/apps/regions/nz/auth-callback.html", search: "?code=abc" });
     foreign.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: "https://evil.example/steal" }));

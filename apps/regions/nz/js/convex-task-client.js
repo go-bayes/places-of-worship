@@ -60,6 +60,27 @@
     // which workos user this device has claimed for (users:claimInvite), so
     // later loads skip the claim; cleared at sign-out
     const WORKOS_CLAIMED_KEY = "powWorkosClaimed:v1";
+    // the workos user whose session this device's shared refresh credential
+    // last belonged to, written by the tab that established it; a tab
+    // established for another user leaves that credential alone at sign-out
+    const WORKOS_OWNER_KEY = "powWorkosSessionOwner:v1";
+
+    function readWorkosOwner() {
+        try {
+            return window.localStorage.getItem(WORKOS_OWNER_KEY) || "";
+        } catch (error) {
+            return "";
+        }
+    }
+
+    function writeWorkosOwner(subject) {
+        try {
+            if (subject) window.localStorage.setItem(WORKOS_OWNER_KEY, subject);
+            else window.localStorage.removeItem(WORKOS_OWNER_KEY);
+        } catch (error) {
+            // blocked storage: no owner kept
+        }
+    }
 
     function workosClaimRecorded(workosUserId) {
         if (!workosUserId) return false;
@@ -324,8 +345,11 @@
             this.clearAuth();
             if (this.usesWorkos) {
                 // once another tab's account holds the shared workos session,
-                // this tab leaves it, and the device's copy, to that account
-                if (!this.workosAccountChanged) this.endWorkosSession();
+                // whether or not a renewal here has noticed yet, this tab
+                // leaves it, and the device's copy, to that account
+                const owner = readWorkosOwner();
+                const ownsSession = !owner || !this.workosPinnedSubject || owner === this.workosPinnedSubject;
+                if (!this.workosAccountChanged && ownsSession) this.endWorkosSession();
                 return;
             }
             if (deliberate && window.google?.accounts?.id?.disableAutoSelect) {
@@ -349,6 +373,7 @@
             }
             forgetWorkosRefreshToken(this.config.workosClientId);
             recordWorkosClaim("");
+            writeWorkosOwner("");
         }
 
         // where workos sends a sign-out: the contributor portal on this
@@ -414,6 +439,7 @@
                 this.clearAuth();
                 throw accountChangedError();
             }
+            if (!this.workosPinnedSubject && subject) writeWorkosOwner(subject);
             this.workosPinnedSubject = subject;
             this.authToken = token || "";
             this.authExpiresAt = jwtExpiryMs(this.authToken);
@@ -495,7 +521,11 @@
             // refuses it, until claimInvite activates it. after a sign-in, and
             // on the first load of a device that has not claimed for this
             // workos user, claim first
-            const completed = takeCompletedWorkosReturn();
+            let completed = takeCompletedWorkosReturn();
+            // the hand-off is this tab's only if it names the account restored
+            // here: another tab may have signed a different account in since
+            // the callback, and its initials must not go to that account
+            if (completed && completed.subject !== this.workosPinnedSubject) completed = null;
             const workosUserId = String(authkit.getUser()?.id || "");
             if (completed || !workosClaimRecorded(workosUserId)) {
                 try {
@@ -1244,14 +1274,19 @@
             return false;
         }
         let exchanged = false;
+        // the workos user this exchange signed in: the portal uses the
+        // hand-off (its initials) only for that same account
+        let subject = "";
         try {
-            await (await loadWorkosLibrary()).createClient(settings.workosClientId, {
+            const authkit = await (await loadWorkosLibrary()).createClient(settings.workosClientId, {
                 devMode: true,
                 redirectUri: `${window.location.origin}${window.location.pathname}`,
-                onRedirectCallback: () => {
+                onRedirectCallback: (params) => {
                     exchanged = true;
+                    subject = String(params?.user?.id || jwtSubject(params?.accessToken) || "");
                 },
             });
+            if (!subject) subject = String(authkit?.getUser?.()?.id || "");
         } catch (error) {
             exchanged = false;
         }
@@ -1260,7 +1295,7 @@
             report("Sign-in did not complete. Go back and sign in again.", back);
             return false;
         }
-        writeWorkosReturn({ ...(handOff || {}), signedInAt: Date.now() });
+        writeWorkosReturn({ ...(handOff || {}), signedInAt: Date.now(), subject });
         window.location.replace(back);
         return true;
     };
