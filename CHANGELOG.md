@@ -4,8 +4,8 @@
 
 ### 2026-12-02 (wording edits to definition 0.1.7 from the prose linter)
 
-- Proposed copy edits to `docs/operational-definition.md` and its dated 0.1.7 snapshot, drawn from a prose-linter pass: 29 edits restore omitted relative pronouns, name the referents of "the two" and bring subjects closer to their verbs. No rule changes. Copy-edited ruling sentences keep their register ids; the definition stamp, the generated register copies and `apps/guides/definition.html` are regenerated.
-- Files: `docs/operational-definition.md`, `docs/development/place-of-worship-definition-2026-11-16-v0.1.7.md`, `docs/ruling-register.json`, `convex/lib/rulingRegister.generated.ts`, `apps/regions/nz/js/ruling-register.generated.js`, `apps/guides/definition.html`.
+- Proposed copy edits to `docs/operational-definition.md` and its dated 0.1.7 snapshot, drawn from a prose-linter pass: 29 edits restore omitted relative pronouns, name the referents of "the two" and bring subjects closer to their verbs. No rule changes. Copy-edited ruling sentences keep their register ids; the definition stamp, the generated register copies, `apps/guides/definition.html` and the export fixtures are regenerated.
+- Files: `docs/operational-definition.md`, `docs/development/place-of-worship-definition-2026-11-16-v0.1.7.md`, `docs/ruling-register.json`, `convex/lib/rulingRegister.generated.ts`, `apps/regions/nz/js/ruling-register.generated.js`, `apps/guides/definition.html`, and the export fixtures under `schemas/fixtures/pow-export-bundle.v2/` and `crates/pow-cli/tests/fixtures/pow-export-bundle.v2-legacy-authority/`, which carry the definition's checksum.
 
 ### 2026-12-02 (rulings on definition 0.1.7)
 
