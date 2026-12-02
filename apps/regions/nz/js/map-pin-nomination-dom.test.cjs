@@ -1508,6 +1508,35 @@ for (const order of [[0, 1], [1, 0]]) {
   assert.strictEqual(url.searchParams.get("batch"), "nz-test");
 }
 
+// "Back to the map" asks about issue fields typed without the dirty flag, and
+// waits while anything for the place is still running
+{
+  const loaded = branchPortal();
+  const { app, document, window: win } = loaded;
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  document.querySelectorAll = selector => (selector.includes("#detailPanel textarea") ? [{ value: "Parish history", defaultValue: "" }] : []);
+  const asked = [];
+  win.confirm = message => { asked.push(message); return false; };
+  assert.strictEqual(app.leaveTaskView(), false, "an issue source typed alone was left without asking");
+  assert.strictEqual(asked.length, 1);
+  document.querySelectorAll = () => [];
+  app.entrySubmitsInFlight = 1;
+  win.confirm = () => { throw new Error("asked during a filing"); };
+  assert.strictEqual(app.leaveTaskView(), false, "the pane was left during a filing");
+  app.entrySubmitsInFlight = 0;
+  app.backend = { requestsInFlight: 1 };
+  assert.strictEqual(app.leaveTaskView(), false, "the pane was left during a backend call");
+}
+// a coordinate-only revise link keeps its coordinates on the detailed link
+{
+  const loaded = branchPortal();
+  loaded.window.location.href = "https://example.org/apps/regions/nz/verification.html?batch=nz-test&revise=1&lat=-41.2&lng=174.7";
+  const url = new URL(loaded.app.detailedEntryUrl());
+  assert.strictEqual(url.searchParams.get("lat"), "-41.2", "the revise link lost its latitude");
+  assert.strictEqual(url.searchParams.get("lng"), "174.7");
+  assert.strictEqual(url.searchParams.get("revise"), "1");
+}
+
 console.log("map-pin-nomination-dom tests passed");
 })().catch(error => {
   console.error(error);

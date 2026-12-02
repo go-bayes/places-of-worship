@@ -8112,11 +8112,25 @@ class NzVerificationMap {
         this.enterPinMode();
     }
 
+    // any text typed in the work pane's fields (an issue note, its source
+    // title or link), which do not all mark the form dirty
+    detailPaneTextTyped() {
+        const fields = document.querySelectorAll?.("#detailPanel textarea, #detailPanel input[type='text'], #detailPanel input[type='url'], #detailPanel input:not([type])") || [];
+        return Array.from(fields).some(field => !field.readOnly && !field.disabled && String(field.value || "").trim() !== "" && field.value !== field.defaultValue);
+    }
+
     // "Back to the map" on a task opened in Add / Revise: unsaved changes are
     // asked about, then the same checks as Done
     leaveTaskView() {
-        const typed = (document.getElementById("issueNoteInput")?.value || "").trim();
-        if ((this.formDirty || typed) && !window.confirm("Leave this place without saving your changes?")) return false;
+        // anything still running for this place (a filing, a save, any
+        // backend call) settles on this pane first
+        if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0
+            || this.detailLoadsInFlight > 0 || this.backend?.requestsInFlight > 0) {
+            const status = document.getElementById("copyStatus");
+            if (status) status.textContent = "Wait for the current step to finish, then go back to the map.";
+            return false;
+        }
+        if ((this.formDirty || this.detailPaneTextTyped()) && !window.confirm("Leave this place without saving your changes?")) return false;
         if (!this.finishConfirmation()) return false;
         this.clearFormDirty();
         return true;
@@ -9031,8 +9045,11 @@ class NzVerificationMap {
     detailedEntryUrl() {
         const url = new URL(window.location.href);
         url.searchParams.set("detailed", "1");
-        // a map-pin link belongs to this page's notice, not to the form
-        for (const name of ["nominate", "lat", "lng"]) url.searchParams.delete(name);
+        // a map-pin link belongs to this page's notice, not to the form;
+        // other routes (a revise link) keep their coordinates
+        if (url.searchParams.get("nominate") === "1") {
+            for (const name of ["nominate", "lat", "lng"]) url.searchParams.delete(name);
+        }
         return url.toString();
     }
 
