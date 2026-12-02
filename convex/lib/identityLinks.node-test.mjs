@@ -61,6 +61,10 @@ function tasksDb(rows) {
   return {
     reads,
     query(table) {
+      // the registry tables are empty here: no place is registered yet
+      if (table === "places" || table === "place_refs") {
+        return { withIndex() { return { async take() { return []; } }; } };
+      }
       assert.equal(table, "tasks");
       return {
         withIndex(index, range) {
@@ -180,8 +184,12 @@ test("a link to a place in another country is accepted", async () => {
 test("a link that resolves to this task's own place is refused", async () => {
   // another task on this task's site, named by its task id or source record
   const rows = [...known, { task_id: "revise-nz-1-n200", matched_current_site_id: "n200", source_record_id: "nz_places:abc#n200" }];
-  await assert.rejects(resolve(["revise-nz-1-n200"], thisTask, rows), /resolves to this task's own place \(n200\)/);
+  // by its source record, the other task names the shared site: refused
   await assert.rejects(resolve(["nz_places:abc#n200"], thisTask, rows), /own place/);
+  // by its task id, it may be another place at the same point (two chapels
+  // at one hospital point): the task id is stored, and the registry
+  // refuses a self-link at acceptance if the two turn out to be one place
+  assert.deepEqual(await resolve(["revise-nz-1-n200"], thisTask, rows), ["revise-nz-1-n200"]);
   // the place an internal-intake task names by osm reference
   const intake = known.find((row) => row.task_id === "agent-research:k1");
   const other = [...known, { task_id: "nz-workpack-2", source_record_id: "nz-osm-date-tag-way-777", matched_osm_id: "777", osm_object_type: "way" }];
@@ -225,4 +233,70 @@ test("resolution reads only through the five task indexes", async () => {
   const db = tasksDb(known);
   await resolveIdentityLinks(db, thisTask, ["osm:node/100"]);
   assert.deepEqual(db.reads, ["by_matched_site", "by_candidate_site", "by_osm", "by_task_id", "by_source_record_id"]);
+});
+
+// review_v2: typed place links (definition 0.1.7)
+import { assertPlaceLinks, distinctPlaceLinkRefs, PLACE_LINK_RULES, ANY_BASIS_PLACE_LINKS } from "./identityLinks.ts";
+
+const pl = (link_type, other_place_ref = "n77", extra = {}) => ({ link_type, other_place_ref, ...extra });
+
+test("each basis requires its link type and refuses the types it does not allow", () => {
+  assert.throws(() => assertPlaceLinks("successor_at_new_site", []), /A successor at a new site needs a "predecessor" link/);
+  assert.doesNotThrow(() => assertPlaceLinks("successor_at_new_site", [pl("predecessor")]));
+  assert.throws(() => assertPlaceLinks("end_and_new_foundation", [pl("predecessor")]), /"linked by location" link/);
+  assert.doesNotThrow(() => assertPlaceLinks("end_and_new_foundation", [pl("by_location"), pl("predecessor")]));
+  assert.throws(() => assertPlaceLinks("merge", []), /"merged into"/);
+  assert.throws(() => assertPlaceLinks("split", []), /"split from"/);
+  assert.throws(() => assertPlaceLinks("uncertain", []), /"possible continuation"/);
+  assert.doesNotThrow(() => assertPlaceLinks("same_site", [pl("moved_from")]));
+  assert.doesNotThrow(() => assertPlaceLinks("same_site", []));
+  assert.throws(() => assertPlaceLinks("new_candidate", [pl("predecessor")]), /does not fit a new place/);
+  assert.throws(() => assertPlaceLinks("same_site", [pl("possible_continuation")]), /does not fit same place/);
+  assert.throws(() => assertPlaceLinks("relocation", []), /no longer an identity basis/);
+});
+
+test("shares a precinct, reuses a building and part of fit any basis, with dates", () => {
+  for (const basis of [...Object.keys(PLACE_LINK_RULES), undefined]) {
+    for (const type of ANY_BASIS_PLACE_LINKS) {
+      const required = basis === undefined ? [] : PLACE_LINK_RULES[basis].required.map((t) => pl(t, "n5"));
+      assert.doesNotThrow(() => assertPlaceLinks(basis, [...required, pl(type)]), `${basis} ${type}`);
+    }
+  }
+  // the gate's "no" answer: two places, the reviewer links them as sharing a precinct from a date
+  assert.doesNotThrow(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "candidate:nz-2", { start: { mode: "known", date: "1998" } })]));
+  assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "2001" }, end: { mode: "known", date: "1999" } })]), /ends before it starts/);
+  assert.throws(() => assertPlaceLinks("new_candidate", [pl("shares_precinct", "n1", { start: { mode: "known", date: "19x9" } })]), /YYYY/);
+});
+
+test("place links are bounded, printable and named once per type", () => {
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "  ")]), /cannot be blank/);
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "x".repeat(201))]), /200 characters/);
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "n" + String.fromCharCode(7))]), /control characters/);
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "n1"), pl("merged_into", " n1 ")]), /given twice/);
+  assert.throws(() => assertPlaceLinks("merge", Array.from({ length: 11 }, (_, i) => pl("merged_into", `n${i + 1}`))), /at most 10/);
+  assert.throws(() => assertPlaceLinks("merge", [pl("merged_into", "n1", { note: "x".repeat(2049) })]), /note/);
+  // one place may carry two types; it is resolved once
+  assert.deepEqual(distinctPlaceLinkRefs([pl("by_location", " n1"), pl("predecessor", "n1 "), pl("shares_precinct", "n2")]), ["n1", "n2"]);
+});
+
+test("a registry id resolves to the place that holds it, and a minted id the registry lacks is unmatched", async () => {
+  const held = "pow:abcdefghijklmnopqrstuvwxyz";
+  const absent = "pow:zyxwvutsrqponmlkjihgfedcba";
+  const base = tasksDb(known);
+  const db = {
+    query(table) {
+      if (table !== "places") return base.query(table);
+      return {
+        withIndex(index, range) {
+          assert.equal(index, "by_site_id");
+          let value;
+          range({ eq(field, v) { assert.equal(field, "site_id"); value = v; return this; } });
+          return { async take(n) { return [{ site_id: held }].filter((row) => row.site_id === value).slice(0, n); } };
+        },
+      };
+    },
+  };
+  assert.deepEqual(await resolveIdentityLinks(db, thisTask, [held]), [held]);
+  await assert.rejects(resolveIdentityLinks(db, thisTask, [absent]), (error) => error.message.startsWith(UNMATCHED_LINK_PREFIX));
+  assert.deepEqual(await resolveIdentityLinks(db, thisTask, [absent], true), [absent]);
 });
