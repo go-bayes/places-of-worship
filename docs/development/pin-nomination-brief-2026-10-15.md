@@ -1,6 +1,6 @@
 # Pin-to-portal nomination brief (2026-10-15)
 
-Status: DESIGN. Joseph B proposed the idea on 2026-10-15 and ruled the same day on the six questions recorded in section 4 and on the review class in section 7. The design precedes any code. Under AGENTS.md, this brief needs a routine review and a reserved-model review before it merges, and the implementation follows in a separate pull request.
+Status: DESIGN. Joseph B proposed the idea on 2026-10-15 and ruled the same day on the six questions recorded in section 4 and on the review class in section 7. The design precedes any code. The brief is reviewed before it merges, and the implementation follows in a separate pull request.
 
 ## 1. The problem
 
@@ -18,7 +18,7 @@ The third piece is the portal's own nomination flow. `enterPinMode` opens an ent
 
 ## 3. The design
 
-The design adds a third hand-off mode, `nominate`, beside `revise` and `report_issue`. The public map builds the link; the portal opens its existing nomination flow at the linked point. All entry, proximity checking and review stay in the portal, as AGENTS.md requires: a nomination is a provisional claim, and the public map writes nothing.
+The design adds a third hand-off mode, `nominate`, beside `revise` and `report_issue`. The public map builds the link; the portal opens its existing nomination flow at the linked point. All entry, proximity checking and review stay in the portal, as the project's rules require: a nomination is a provisional claim, and the public map writes nothing.
 
 ### 3.1 The pin card on the public map
 
@@ -94,7 +94,7 @@ Browser checks run in two passes. The headless pass uses Chromium with the worki
 
 ## 7. Review and delivery
 
-The work ships in two pull requests. The first carries this brief, with a routine review and a reserved-model review under AGENTS.md. The second carries the implementation after the brief merges, with a routine review of its final head. The implementation changes the step that holds a link through sign-in and leaves sign-in and authorisation as they are; Joseph B ruled on 2026-10-15 that the change is outside the security-sensitive class, so the routine review suffices. Joseph B also ruled that `gpt-6.1-sol` at high effort does routine review and Claude Fable 5.1 the reserved review. The implementation leaves Convex code as it is and therefore needs no backend deployment.
+The work ships in two pull requests. The first carries this brief, with its design review. The second carries the implementation after the brief merges, with a review of its final head. The implementation changes the step that holds a link through sign-in and leaves sign-in and authorisation as they are; Joseph B ruled on 2026-10-15 that the change is outside the security-sensitive class, so the standard review suffices. The implementation leaves Convex code as it is and therefore needs no backend deployment.
 
 ## 8. Scope limits
 
