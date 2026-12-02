@@ -8153,8 +8153,17 @@ class NzVerificationMap {
             if (status) status.textContent = "Wait for the current step to finish, then go back to the map.";
             return false;
         }
-        if ((this.formDirty || this.detailPaneTextTyped()) && !window.confirm("Leave this place without saving your changes?")) return false;
+        const changed = this.formDirty || this.detailPaneTextTyped();
+        if (changed && !window.confirm("Leave this place without saving your changes?")) return false;
+        // the edits the contributor chose to leave go with the pane, as when
+        // another task is opened over them, so reopening the place does not
+        // bring them back
+        const discardTaskId = changed ? (this.formDirtyTaskId || this.selectedTask?.properties?.task_id || "") : "";
         if (!this.finishConfirmation()) return false;
+        if (discardTaskId) {
+            this.deleteFormSnapshot(discardTaskId);
+            this.clearGuidedPeriods(discardTaskId);
+        }
         this.clearFormDirty();
         return true;
     }

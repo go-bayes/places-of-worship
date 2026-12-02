@@ -1174,6 +1174,9 @@ function refreshPinCard() {
   const focused = pinCardContent.contains(document.activeElement) ? document.activeElement.textContent : "";
   const fresh = pinCardElement(pinMarker.getLngLat());
   pinCardContent.replaceChildren(...Array.from(fresh.childNodes));
+  // the card may now be wider; placing it again lets maplibre choose an
+  // anchor that keeps it inside the map
+  pinCard.setLngLat(pinMarker.getLngLat());
   if (focused && pinCardContent.querySelectorAll) {
     const again = Array.from(pinCardContent.querySelectorAll("a, button")).find((node) => node.textContent === focused);
     if (again) again.focus();

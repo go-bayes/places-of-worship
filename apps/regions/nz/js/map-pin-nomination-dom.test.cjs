@@ -223,6 +223,7 @@ for (const [label, search, mode] of [
   app.resumeRapidPinFromDevice = () => calls.push("resumeRapidPinFromDevice");
   app.onBackendSignedIn({ _id: "user_1" }, { refreshTasks: false });
   assert.strictEqual(calls.filter(call => call === "applyPendingDeepLink").length, 1, `${label}: the link was not applied exactly once`);
+  assert.ok(calls.includes("renderInitialDetail") && calls.includes("renderBackendPanel"), `${label}: a repaint did not run`);
   assert.ok(calls.indexOf("applyPendingDeepLink") > calls.indexOf("renderInitialDetail"), `${label}: the link was applied before the repaint`);
   assert.ok(calls.indexOf("applyPendingDeepLink") > calls.indexOf("renderBackendPanel"), `${label}: the link was applied before the panel repaint`);
 }
@@ -1621,6 +1622,23 @@ for (const order of [[0, 1], [1, 0]]) {
   assert.strictEqual(app.endStaleSignIn(), true);
   assert.strictEqual(signedOut, 1, "the client kept the expired session");
   assert.strictEqual(app.backendUser, null);
+}
+
+// leaving a place with changes the contributor chose to drop removes them
+// from the device, so reopening the place does not restore them
+{
+  const loaded = branchPortal();
+  const { app, window: win } = loaded;
+  app.selectedTask = { properties: { task_id: "task_5" } };
+  app.formDirty = true;
+  app.formDirtyTaskId = "task_5";
+  const dropped = [];
+  app.deleteFormSnapshot = taskId => dropped.push(["snapshot", taskId]);
+  app.clearGuidedPeriods = taskId => dropped.push(["periods", taskId]);
+  app.renderInitialDetail = () => {};
+  win.confirm = () => true;
+  assert.strictEqual(app.leaveTaskView(), true);
+  assert.deepStrictEqual(dropped, [["snapshot", "task_5"], ["periods", "task_5"]], "the dropped edits stayed on the device");
 }
 
 console.log("map-pin-nomination-dom tests passed");
