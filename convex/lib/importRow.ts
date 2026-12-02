@@ -110,7 +110,7 @@ export function importRowDateProblems(
 // consulted date as the curator wrote it
 export function evidenceSourceDate(consultedDate: string | undefined): string | undefined {
   const date = consultedDate?.trim() ?? "";
-  return isValidObservationDate(date) ? date : undefined;
+  return isValidObservationDate(date) ? consultedDate : undefined;
 }
 
 // the curator's confirmations that cover a record's own dates, or undefined

@@ -424,3 +424,14 @@ test("a submission receipt alone records a submission", async () => {
   await submit(w, ra, "d1");
   assert.equal(row.draft_status, "submitted");
 });
+
+test("a save naming another contributor's record is refused for ownership before any date is compared", async () => {
+  const { w, ra } = await setup();
+  const other = await w.addUser("ra-other", ["ra"]);
+  await w.addTask({ task_id: "task-open-1", ...VU });
+  await w.addTask({ task_id: "task-open-2", ...VU });
+  await save(w, ra, "d1", guided({ lifecycle_date: "1700" }), "task-open-1");
+  for (const draft of [guided({ lifecycle_date: "0000" }), guided()]) {
+    await assert.rejects(save(w, other, "d1", draft, "task-open-2"), /belongs to another user/);
+  }
+});

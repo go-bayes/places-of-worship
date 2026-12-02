@@ -228,6 +228,24 @@ test("an over-long event text fails an import batch even when the row also has a
   assert.equal(w.rows.evidence_drafts.length, 0);
 });
 
+test("an occupancy place ignores a last date on a later period row, as before stage 1", async () => {
+  const { w } = await setup();
+  const closed = { end_mode: "known", end_basis: "closure_stated", end_reason: "closed", still_active_asof: undefined };
+  const result = await importOccupancy(w, [
+    occupancyRow({ ...closed, end_date: "1900" }),
+    occupancyRow({ ...closed, segment_index: 1, start_date: "1910", start_basis: "reopening_stated", end_date: "1920", last_date: "1920-02-30" }),
+  ]);
+  assert.equal(result.imported, 1);
+});
+
+test("a consulted date outside 1000 to 2100 fails the occupancy batch at any precision", async () => {
+  const { w } = await setup();
+  await w.db.patch(w.rows.users.find((u) => u.auth_subject === "service-subject")._id, { email: "service@example.org" });
+  for (const consulted_date of ["2101", "2101-01-01"]) {
+    await assert.rejects(batchImport.adminImportOccupancyBatch._handler(w.anonymous(), { actor_email: "service@example.org", batchId: `occ-${consulted_date}`, countryCode: "VU", source: { ...importSource, consulted_date }, rows: [occupancyRow()] }), /consulted date/);
+  }
+});
+
 test("an occupancy place already imported is skipped before the new date rules", async () => {
   const { w, service } = await setup();
   await w.addDraft({ evidence_draft_id: "earlier", task_id: "task-vu-1", source_claim_key: sourceClaimKey(importSource.title, "entry 1"), claim_hash: "h1", created_by: service._id });

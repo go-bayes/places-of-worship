@@ -753,6 +753,14 @@ export async function saveEvidenceDraftHandler(ctx: MutationCtx, args: typeof sa
       .withIndex("by_evidence_draft_id", (q) => q.eq("evidence_draft_id", draftId))
       .unique();
 
+    // the record's contract and owner are checked first, as before stage 1,
+    // so nothing below reads another contributor's stored dates
+    if (existing !== null) {
+      assertNotRapidContract(existing, "the general draft route");
+      if (existing.created_by !== user._id && !canReviewEvidence(user)) {
+        throw new Error("Evidence draft belongs to another user.");
+      }
+    }
     // an edit is bound to the task its record belongs to: that task's country
     // sets the floor, its status the gate, and its history takes the event
     if (existing !== null && existing.task_id !== args.taskId) {
@@ -780,10 +788,6 @@ export async function saveEvidenceDraftHandler(ctx: MutationCtx, args: typeof sa
       assertConfirmedDates(confirmed, evidenceDateFields(inserted).map((field) => field.value));
       await ctx.db.insert("evidence_drafts", inserted);
     } else {
-      assertNotRapidContract(existing, "the general draft route");
-      if (existing.created_by !== user._id && !canReviewEvidence(user)) {
-        throw new Error("Evidence draft belongs to another user.");
-      }
       if (
         existing.created_by === user._id
         && !canReviewEvidence(user)

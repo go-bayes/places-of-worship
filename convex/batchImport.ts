@@ -16,9 +16,8 @@ import {
   assertMaxString,
   assertTaskReasonLimit,
   evidenceDateFields,
-  isValidPartialDateBeforeStage1,
 } from "./lib/limits";
-import { assertConfirmedDates } from "./lib/partialDates";
+import { assertConfirmedDates, isValidObservationDate } from "./lib/partialDates";
 import { assertLocationAssertion } from "./lib/locationAssertions";
 import { assertOccupancySet, type OccupancySegmentInput } from "./lib/occupancies";
 import { groupImportRows, rowHasOccupancy, segmentFromImportRow } from "./lib/occupancyImport";
@@ -381,7 +380,7 @@ export const adminImportOccupancyBatch = internalMutation({
       // rows' own dates and the curator's confirmations. a place's first_date
       // is read from its first row, so its confirmation goes on that row
       const dateProblems = rows.flatMap((row, index) => importRowDateProblems(
-        index === 0 ? row : { ...row, first_date: undefined },
+        index === 0 ? row : { ...row, first_date: undefined, last_date: undefined },
         floorYear,
         index === 0 ? OCCUPANCY_CONFIRMABLE_COLUMNS : OCCUPANCY_CONFIRMABLE_COLUMNS.filter((column) => column !== "first_date"),
       ));
@@ -498,7 +497,7 @@ export const adminImportOccupancyBatch = internalMutation({
       // they find; the date checks stage 1 adds, the curator's confirmations
       // among them, then reject the place alone, as a rejected row
       const consulted = args.source.consulted_date?.trim() ?? "";
-      if (consulted && (!isValidPartialDateBeforeStage1(consulted) || Number(consulted.slice(0, 4)) < 1000)) {
+      if (consulted && !isValidObservationDate(consulted)) {
         throw new Error("Use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100 for the source's consulted date.");
       }
       const importedReason = `Bulk occupancy import, batch ${args.batchId}, entry ${locator}.`;
