@@ -27,7 +27,7 @@ export function canReview(
     || userRoles.includes("pi");
 }
 
-// workos authkit sessions. the plan (jb, 2026-12-02): workos becomes the
+// workos authkit sessions. the plan: workos becomes the
 // sole sign-in, and the project's users table stays the authority for roles
 // and access. two rules hold here:
 // - the backend, not the page, decides whether workos sign-in is live: the

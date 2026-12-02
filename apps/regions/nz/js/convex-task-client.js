@@ -3,7 +3,7 @@
         enabled: false,
         url: "",
         googleClientId: "",
-        // workos authkit sessions (jb 2026-11-03): set, the portals sign in
+        // workos authkit sessions: set, the portals sign in
         // through workos (google behind it) and the session renews silently;
         // empty, they keep the google id token below
         workosClientId: "",

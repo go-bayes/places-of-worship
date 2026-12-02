@@ -1,4 +1,4 @@
-// workos sign-in, step 1 (jb, 2026-12-02): the backend decides whether
+// workos sign-in, step 1: the backend decides whether
 // workos sign-in is live (POW_AUTH_WORKOS=1 on the deployment, off by
 // default), and a workos identity reaches only the row an admin linked to
 // its workos user id (users:adminLinkWorkosSubject). no email is read for a

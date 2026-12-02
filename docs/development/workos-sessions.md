@@ -6,7 +6,7 @@ Status: step 1 of 4 is built and switched off. Merging step 1 changes nothing fo
 
 The contributor portal (`apps/regions/nz/verification.html`) and the review portal (`apps/regions/nz/review.html`) sign in with a Google ID token. The token lasts one hour, and only Google One Tap can renew it, which iOS Safari declines, so contributors in the field are signed out mid-entry. WorkOS AuthKit issues a short access token together with a refresh token, and renews the access token silently.
 
-## Decisions (2 December 2026)
+## Design
 
 1. WorkOS AuthKit becomes the project's sole sign-in, with Google as a WorkOS connection and a one-time email code as the other method. The project's `users` table stays the authority for roles and access.
 2. The backend, not the page, decides which sign-in is live. The deployment setting `POW_AUTH_WORKOS` is off unless set to `1`, and while it is off the backend refuses every WorkOS identity, whatever the page's `workosClientId` says.

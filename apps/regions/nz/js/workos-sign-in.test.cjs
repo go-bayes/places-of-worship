@@ -1,4 +1,4 @@
-// workos sessions (jb 2026-11-03): with workosClientId set in
+// workos sessions: with workosClientId set in
 // convex-config.js the shared client asks authkit for the access token
 // before every request, a session authkit cannot renew signs out as an
 // expired sign-in, a backend refusal reaches the sign-in card once, and the
