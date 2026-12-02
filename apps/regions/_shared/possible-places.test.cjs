@@ -457,7 +457,7 @@ function interactiveMap(rendered, isMobile) {
     PORTAL_BASE: "../nz/", CONTRIBUTE_ROUTES: {}, SHARED_BASE: "../../shared/",
     CONFIG: { streetViewMinZoom: 13, tiles: { possible: "possible/tiles" } },
     GOOGLE_MAPS_KEY: "", pinLocation: null, userLocation: null, focusPlace() {}, distanceRowsHtml: () => "",
-    makePopupDraggable() {}, clampPopupToViewport() {}, showClickHint() {},
+    makePopupDraggable() {}, clampPopupToViewport() {}, showClickHint() {}, closePinCard() {},
     openCensusPopup(feature) { controls.census = feature; },
     requestAnimationFrame: (fn) => fn(),
     setTimeout: (fn) => queued.push(fn),

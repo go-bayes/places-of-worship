@@ -88,10 +88,10 @@ assert.doesNotMatch(runtime, /census-legend-note[^\n]*today's/);
 // every html page that loads a changed script carries the bumped query
 // scripts with later changes carry their own stamps
 const stamps = {
-    "region-map.js": "20261202u", // remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
+    "region-map.js": "20261202w", // nominate from the map pin: pin card, portal link, card refreshed when outlines land; before that, remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
     "datamaps-switcher.js": "20261013a", // switcher rows prerender; warming waits for activation
     "unvalidated-places.js": "20261124f", // september archives; theme edge redraw at the rounded zoom
-    "verification-map.js": "20261202h", // definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links; the observation-date check moves to partial-date.js
+    "verification-map.js": "20261202n", // nominate link branch and pin notice; before that, definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links; the observation-date check moves to partial-date.js
     "partial-date.js": "20261125a", // the portal's observation-date check, reached by the shared date test
     "rapid-entry-contract.js": "20261125a", // the observation date is a real date from 1000 to 2100
     "function-chain-contract.js": "20261202j", // the v2 frequency list and link context, with the partial-date check exported for the shared date test; a target year before 1000 padded to four digits
@@ -100,7 +100,7 @@ const stamps = {
     "occupancy-contract.js": "20261202j", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap; a year before 1000 padded to four digits
     "occupancy-review.js": "20261202c", // definition 0.1.7 statuses, link lanes, bridging and the v4 rule wording
     "task-presentation.js": "20261015c", // decided-status and reopen-flag helpers
-    "convex-task-client.js": "20261202b", // reads a v2 set's community links
+    "convex-task-client.js": "20261202n", // counts calls in flight; before that, reads a v2 set's community links
     "review-portal.js": "20261202d", // review_v2 decisions: findings, typed links, criteria, rulings, the grouping check, a bridge per gap and the rejected-candidate download
     "review-map.js": "20261124f", // osm type and id from a clicked dot; theme control and dot edges on light streets
 };
