@@ -7739,7 +7739,7 @@ class NzVerificationMap {
         // the whole record against a blank one: cards, gap answer, shared
         // source and its switch, and the chain. generated ids, the place key
         // entering placement writes, and timestamps are not entries
-        const skip = new Set(["id", "linkId", "submissionId", "saved_at", "placeKey", "referenceDate", "loadedFrom"]);
+        const skip = new Set(["id", "linkId", "submissionId", "saved_at", "placeKey", "referenceDate", "loadedFrom", "moreOpen"]);
         const norm = value => {
             if (Array.isArray(value)) return value.map(norm);
             if (value && typeof value === "object") {
@@ -7787,7 +7787,7 @@ class NzVerificationMap {
         if (held.chain && window.PowFunctionChain?.chainTouched?.(held.chain)) return true;
         // ids the renderer assigns (the card's and its link's) are not entries
         const filled = value => {
-            const { id, linkId, ...rest } = value || {};
+            const { id, linkId, moreOpen, ...rest } = value || {};
             return JSON.stringify(Object.keys(rest).sort()
                 .filter(name => rest[name] !== "" && rest[name] !== null && rest[name] !== undefined && rest[name] !== false)
                 .map(name => [name, rest[name]]));
@@ -7934,6 +7934,9 @@ class NzVerificationMap {
         const expiresAt = Number(this.backend?.authExpiresAt) || 0;
         const expired = expiresAt > 0 && Date.now() >= expiresAt;
         if (this.backend?.signedIn !== false && !expired) return false;
+        // the client lets go of the expired session too (not a deliberate
+        // sign-out), so nothing keeps calling the backend with it
+        this.backend?.signOut?.();
         this.backendUser = null;
         this.backendLastError = "Your session expired. Sign in again.";
         this.renderBackendPanel();

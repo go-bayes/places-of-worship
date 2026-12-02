@@ -1603,6 +1603,26 @@ for (const order of [[0, 1], [1, 0]]) {
   assert.strictEqual(app.detailPaneTextTyped(), false, "the browser's implicit choice counted as a change");
 }
 
+// an expanded optional section on a blank card is not kept work
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  const blank = app.occupancyBlankSegment({ referenceDate: "", referenceDateFromParent: true });
+  loaded.storage.setItem(periodsKey, JSON.stringify({ segments: [{ ...blank, id: "segment_1", moreOpen: true }], sameSource: false }));
+  assert.strictEqual(app.keptRapidPeriods(), false, "an opened section counted as kept work");
+}
+// ending a stale sign-in signs the client out too
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  let signedOut = 0;
+  app.backend = { signedIn: false, signOut: () => { signedOut += 1; } };
+  app.renderBackendPanel = () => {};
+  assert.strictEqual(app.endStaleSignIn(), true);
+  assert.strictEqual(signedOut, 1, "the client kept the expired session");
+  assert.strictEqual(app.backendUser, null);
+}
+
 console.log("map-pin-nomination-dom tests passed");
 })().catch(error => {
   console.error(error);

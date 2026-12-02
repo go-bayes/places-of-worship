@@ -436,6 +436,7 @@ function loadCard(opts, cleared) {
   assert.ok(runtime.includes('pinElement.addEventListener("keydown", (event) => onPinKeydown(event))'), "the pin's keydown runs onPinKeydown");
   assert.ok(/function refreshPinCard\(\) \{[\s\S]{0,700}replaceChildren[\s\S]{0,300}again\.focus\(\)/.test(runtime), "refreshing the card updates it in place and keeps the focused control");
   assert.ok(!lift("function refreshPinCard(").includes(".setDOMContent("), "refreshing the card calls setDOMContent, which moves focus");
+  assert.ok(runtime.includes('window.addEventListener("blur", () => { pinKeyHeld = ""; });'), "leaving the window does not end a held pin key");
   assert.ok(/event\.key !== "Escape" \|\| !pinCard\) return;[\s\S]{0,260}closePinCard\(\);\s*if \(focusInCard && pinMarker\) pinMarker\.getElement\(\)\.focus\(\);/.test(runtime), "Escape inside the card returns focus to the pin");
   assert.ok(/pinDragging\) return;[\s\S]{0,120}openPinCard\(\)/.test(lift("function onPinClick(")), "the click keeps the drag guard, then opens the card");
 }
