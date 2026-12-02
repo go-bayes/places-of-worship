@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-02 (staged draft withdrawn)
+
+- The staged Central African Republic draft (`apps/regions/_staged/cf/`: map page, overview and three data files) is no longer served. Nothing linked to it, but it was reachable by direct address while its publication awaits a ruling. The files remain in history and can be restored once the ruling is made.
+
 ### 2026-12-02 (definition 0.1.7 in the portal)
 
 - Derivation v4 (`occupancy_derivation_v4`, `convex/lib/occupancies.ts`, mirrored line for line in `apps/regions/nz/js/occupancy-contract.js`). Each community-use link is derived on its own and then rolled up to the place. Inside a period, the card's claim (established worship, worship without evidence of establishment, other use only, or silence) and the year's position give the status: a known founding or closure year of established worship is in use (`boundary_year_attested`), "at some time within" a period is uncertain, a single dated rite without established practice is uncertain. Outside a link's periods the nearest evidence governs: a stated founding, reopening or arrival and a stated closure or departure give not in use for that link, and years no source covers are `unknown`, never not in use. Site-level not-in-use evidence comes only from other-use cards, a closure with no later worship and a founding with no earlier worship. A gap between two records of one community with different sources is bridgeable; a reviewer's bridge (`occupancies:recordBridge`) makes those years in use with basis `bridged` and records the gap in `target_year_gap_years`. `communities_in_use` is null when any in-use link is unnamed, so it is null for every v1 record. The inputs hash covers the v2 fields, link ids, active bridges and the enabled proposed rules; the v3 hash is kept verbatim, with golden vectors, for the migration guard.
