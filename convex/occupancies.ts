@@ -12,6 +12,8 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { assertOwnsOrCanReview, canReview, chooseActorRole, requireUser, type ProjectRole } from "./lib/auth";
 import { dateFloorYear, targetYearsOrEmpty } from "./lib/countryYears";
+import { isFirstSubmission } from "./lib/firstSubmission";
+import { assertEvidenceDraftDates } from "./lib/limits";
 import { isHistoricalClaimParentContract } from "./lib/historicalClaims";
 import { assertConfirmers, confirmationsFor, confirmersForRoles } from "./lib/partialDates";
 import {
@@ -1396,6 +1398,11 @@ export async function submitOccupanciesHandler(ctx: MutationCtx, args: typeof su
 
     const task = await getTaskOrThrow(ctx, args.taskId);
     const parent = await getParentEvidenceOrThrow(ctx, args.parentEvidenceDraftId);
+    // deep-time stage 1: periods give their parent a new evidence version, so
+    // a parent never submitted meets the date checks stage 1 adds first
+    if (await isFirstSubmission(ctx, parent)) {
+      assertEvidenceDraftDates(parent, dateFloorYear(task.country_code));
+    }
     if (!ACTIVE_HISTORY_STATUSES.has(task.status)) {
       throw new Error("This task is closed for history entry. Ask JB to reopen it before adding periods.");
     }

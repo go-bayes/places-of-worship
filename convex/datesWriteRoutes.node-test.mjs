@@ -250,12 +250,12 @@ test("review rejection: rejecting a never-submitted draft meets the stage 1 chec
   assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d2").draft_status, "draft");
 });
 
-test("findings: a finding may carry another passage's date as stored, a legacy member included", () => {
+test("findings: a finding may carry its passage's stored date or an undated move's fallback, a legacy member included", () => {
   const first = { passage_key: "resumption|0910|link:a", kind: "resumption", passage_date: { mode: "known", date: "0910" }, link_ids: ["link:a"], occupancy_ids: ["s0"] };
   const moved = { passage_key: "move|moved_from|n77", kind: "move", passage_date: { mode: "known", date: "0905" }, link_ids: [], occupancy_ids: [] };
   const legacy = { passage_key: "community_change|chain|1920|Community B", kind: "community_change", passage_date: { mode: "known", date: "1920", not_later_than: "0000" }, link_ids: [], occupancy_ids: [] };
   const finding = (passage, passage_date) => ({ passage_key: passage.passage_key, passage_date, relation: "continues", rejected_reading: "The later worship began a new place.", account_source: "Parish history", competing: false });
-  const check = (findings) => assertIdentityFindings({ passages: [first, moved, legacy], findings, accepting: false, identityDecision: undefined, placeLinks: [], segments: [] });
+  const check = (findings) => assertIdentityFindings({ passages: [first, moved, legacy], findings, accepting: false, identityDecision: undefined, placeLinks: [{ link_type: "moved_from", other_place_ref: "n77" }], segments: [] });
   assert.doesNotThrow(() => check([finding(moved, { mode: "known", date: "0910" })]));
   assert.doesNotThrow(() => check([finding(legacy, legacy.passage_date)]));
   assert.throws(() => check([finding(moved, { mode: "known", date: "0911" })]), /must be a date as YYYY/);
@@ -350,4 +350,25 @@ test("a record made active without a submission meets the stage 1 checks before 
   await withdraw(w, ra, "d1");
   await assert.rejects(evidence.restoreEvidenceDraft._handler(w.as(curator), { evidenceDraftId: "d1", reason: "Restoring the record for review." }), /lifecycle date 1590 is earlier than 1600/);
   assert.equal(row.draft_status, "withdrawn");
+});
+
+test("a version written by a review, a period set or a migration is not a submission", async () => {
+  const { w, ra } = await setup();
+  await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
+  row.draft_status = "submitted";
+  for (const kind of ["reviewer_edit", "occupancy_set_recorded", "migration_copy"]) {
+    w.rows.evidence_versions.push({ _id: `evidence_versions_${kind}`, evidence_draft_id: "d1", version_kind: kind, version_index: w.rows.evidence_versions.length });
+  }
+  row.evidence_version_hash = "sha256:" + "0".repeat(64);
+  await assert.rejects(submit(w, ra, "d1"), /lifecycle date 1590 is earlier than 1600/);
+});
+
+test("only an undated moved_from link's finding may take the portal's fallback date", () => {
+  const first = { passage_key: "community_change|chain|0920|Community B", kind: "community_change", passage_date: { mode: "known", date: "0920" }, link_ids: [], occupancy_ids: [] };
+  const moved = { passage_key: "move|moved_from|n77", kind: "move", passage_date: { mode: "known", date: "1960" }, link_ids: [], occupancy_ids: [] };
+  const finding = (passage, passage_date) => ({ passage_key: passage.passage_key, passage_date, relation: "continues", rejected_reading: "The later worship began a new place.", account_source: "Parish history", competing: false });
+  const check = (placeLinks) => assertIdentityFindings({ passages: [first, moved], findings: [finding(moved, { mode: "known", date: "0920" })], accepting: false, identityDecision: undefined, placeLinks, segments: [] });
+  assert.throws(() => check([{ link_type: "moved_from", other_place_ref: "n77", start: { mode: "known", date: "1960" } }]), /must be a date as YYYY/);
+  assert.doesNotThrow(() => check([{ link_type: "moved_from", other_place_ref: "n77" }]));
 });

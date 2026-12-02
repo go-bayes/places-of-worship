@@ -383,12 +383,16 @@ export type IdentityFindingsCheck = {
 // refused at acceptance, and a new-place basis is refused while
 // worship continues across a passage
 // the stored dates a finding on this passage may carry as they stand: its
-// own, and for a moved_from passage the date the portal falls back on, that
-// of the first passage in the record's order that is not a moved_from move
-function storedDatesFor(passage: IdentityPassage, passages: readonly IdentityPassage[]): ChainDate[] {
+// own, and for the passage of an undated moved_from link the date the portal
+// falls back on, that of the first passage in the record's order that is not
+// a moved_from move
+function storedDatesFor(passage: IdentityPassage, passages: readonly IdentityPassage[], placeLinks: readonly PlaceLinkInput[]): ChainDate[] {
   const movedFrom = (row: IdentityPassage) => row.passage_key.startsWith(movedFromPassageKey(""));
   const dates = [passage.passage_date];
-  if (movedFrom(passage)) {
+  const undatedLink = placeLinks.some((link) => link.link_type === "moved_from"
+    && movedFromPassageKey(link.other_place_ref) === passage.passage_key
+    && link.start === undefined && link.end === undefined);
+  if (movedFrom(passage) && undatedLink) {
     const first = passages.find((row) => !movedFrom(row));
     if (first !== undefined) dates.push(first.passage_date);
   }
@@ -403,7 +407,7 @@ export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   findings.forEach((finding, index) => {
     const passage = byKey.get(finding.passage_key);
     const label = passage ? `Identity finding for "${passageLabel(passage)}"` : `Identity finding ${index + 1}`;
-    assertIdentityFindingShape(finding, label, passage === undefined ? [] : storedDatesFor(passage, check.passages));
+    assertIdentityFindingShape(finding, label, passage === undefined ? [] : storedDatesFor(passage, check.passages, check.placeLinks));
     if (passage === undefined) {
       throw new Error(`${label} names a passage the record no longer shows. Reload the task and answer its current passages.`);
     }
