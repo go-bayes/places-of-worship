@@ -16,7 +16,7 @@ export type RulingEntry = {
   readonly first_words: string;
 };
 
-export const DEFINITION_STAMP: DefinitionStamp = Object.freeze({"definition_version":"0.1.7","definition_revision":"2026-12-02","definition_sha256":"ae3d53d4fab1c467f57b271cca5544359a1df6f21551432b8acd5b9bb6cf9a88"});
+export const DEFINITION_STAMP: DefinitionStamp = Object.freeze({"definition_version":"0.1.7","definition_revision":"2026-12-02","definition_sha256":"3643f789d881c82bd4e12918068a53b43c8ee4859d6ba541d7cc6a6ef46f990e"});
 
 export const RULINGS: readonly RulingEntry[] = Object.freeze([
   {"ruling_id":"R-2026-12-02-01","date":"2026-12-02","status":"ruled","section":"Purpose and entity","first_words":"A cathedral's side chapels are part of the"},
@@ -122,4 +122,33 @@ export const RULINGS: readonly RulingEntry[] = Object.freeze([
   {"ruling_id":"R-2026-12-02-52","date":"2026-12-02","status":"ruled","section":"Version history","first_words":"After an adversarial review of the draft, the"},
   {"ruling_id":"R-2026-12-02-53","date":"2026-12-02","status":"proposed","section":"Version history","first_words":"The worked examples under Worship by or for"},
   {"ruling_id":"R-2026-12-02-54","date":"2026-12-02","status":"proposed","section":"Version history","first_words":"The worked examples under Worship by or for"},
+  {"ruling_id":"R-2026-12-02-55","date":"2026-12-02","status":"ruled","section":"Purpose and entity","first_words":"That space stays part of the host body's"},
+  {"ruling_id":"R-2026-12-02-56","date":"2026-12-02","status":"ruled","section":"Purpose and entity","first_words":"The hall stays a space of the parish's"},
+  {"ruling_id":"R-2026-12-02-57","date":"2026-12-02","status":"ruled","section":"Purpose and entity","first_words":"With no link in use, the year is"},
+  {"ruling_id":"R-2026-12-02-58","date":"2026-12-02","status":"ruled","section":"Purpose and entity","first_words":"Otherwise the year is uncertain if the evidence"},
+  {"ruling_id":"R-2026-12-02-59","date":"2026-12-02","status":"ruled","section":"Criteria","first_words":"The Sukkah Mobile example under Worked examples shows"},
+  {"ruling_id":"R-2026-12-02-60","date":"2026-12-02","status":"ruled","section":"Mapping","first_words":"Within one plotted point we count one place"},
+  {"ruling_id":"R-2026-12-02-61","date":"2026-12-02","status":"ruled","section":"Evidence, privacy, and limits","first_words":"When we widen the uncertainty, the published record"},
+  {"ruling_id":"R-2026-12-02-62","date":"2026-12-02","status":"ruled","section":"Cemeteries and homes","first_words":"In a domestic setting, we say that a"},
+  {"ruling_id":"R-2026-12-02-63","date":"2026-12-02","status":"ruled","section":"Identity over time","first_words":"One location can hold several sites, such as"},
+  {"ruling_id":"R-2026-12-02-64","date":"2026-12-02","status":"ruled","section":"Identity over time","first_words":"At Latimer Square in Christchurch, St John's parish"},
+  {"ruling_id":"R-2026-12-02-65","date":"2026-12-02","status":"ruled","section":"Moves to another site","first_words":"At the destination, one of four cases applies"},
+  {"ruling_id":"R-2026-12-02-66","date":"2026-12-02","status":"ruled","section":"Moves to another site","first_words":"Continuation of or succession to an existing place"},
+  {"ruling_id":"R-2026-12-02-67","date":"2026-12-02","status":"ruled","section":"Moves to another site","first_words":"Continuation of or succession to an existing place"},
+  {"ruling_id":"R-2026-12-02-68","date":"2026-12-02","status":"ruled","section":"Moves to another site","first_words":"Joining an active place of worship: if the"},
+  {"ruling_id":"R-2026-12-02-69","date":"2026-12-02","status":"ruled","section":"Moves to another site","first_words":"No succession to an earlier place of worship:"},
+  {"ruling_id":"R-2026-12-02-70","date":"2026-12-02","status":"ruled","section":"Worked examples","first_words":"If another body later takes over the worship"},
+  {"ruling_id":"R-2026-12-02-71","date":"2026-12-02","status":"ruled","section":"Worked examples","first_words":"St John's parish made the site available (ruling,"},
+  {"ruling_id":"R-2026-12-02-72","date":"2026-12-02","status":"ruled","section":"Worked examples","first_words":"Between the demolition and the opening in August"},
+  {"ruling_id":"R-2026-12-02-73","date":"2026-12-02","status":"ruled","section":"Worked examples","first_words":"Two identifiers, if both uses meet the criteria"},
+  {"ruling_id":"R-2026-12-02-74","date":"2026-12-02","status":"ruled","section":"Worked examples","first_words":"It left Whakatāne in 1879 by an arrangement"},
+  {"ruling_id":"R-2026-12-02-75","date":"2026-12-02","status":"ruled","section":"Worked examples","first_words":"The place at its original site becomes inactive"},
+  {"ruling_id":"R-2026-12-02-76","date":"2026-12-02","status":"ruled","section":"Worked examples","first_words":"A church shifted within the ground it used"},
+  {"ruling_id":"R-2026-12-02-77","date":"2026-12-02","status":"ruled","section":"Worked examples","first_words":"A joint-family compound of dozens whose worship is"},
+  {"ruling_id":"R-2026-12-02-78","date":"2026-12-02","status":"ruled","section":"Measurement over time","first_words":"A year is not in use when evidence"},
+  {"ruling_id":"R-2026-12-02-79","date":"2026-12-02","status":"ruled","section":"Measurement over time","first_words":"The year is uncertain when neither can be"},
+  {"ruling_id":"R-2026-12-02-80","date":"2026-12-02","status":"ruled","section":"Measurement over time","first_words":"Years that no evidence covers are unknown, not"},
+  {"ruling_id":"R-2026-12-02-81","date":"2026-12-02","status":"ruled","section":"Version history","first_words":"A burial ground belonging to a place of"},
+  {"ruling_id":"R-2026-12-02-82","date":"2026-12-02","status":"ruled","section":"Version history","first_words":"A burial ground belonging to a place of"},
+  {"ruling_id":"R-2026-12-02-83","date":"2026-12-02","status":"ruled","section":"Version history","first_words":"The repairs that followed the final review were"},
 ] as RulingEntry[]);
