@@ -138,6 +138,10 @@ export default defineSchema({
 
   users: defineTable({
     auth_subject: v.optional(v.string()),
+    // the workos user id (the token's sub) an admin linked to this row
+    // (users:adminLinkWorkosSubject); a workos sign-in reaches the row only
+    // by this id (convex/lib/auth.ts)
+    workos_subject: v.optional(v.string()),
     email: v.optional(v.string()),
     display_name: v.optional(v.string()),
     initials: v.string(),
@@ -147,8 +151,23 @@ export default defineSchema({
     updated_at: v.number(),
   })
     .index("by_auth_subject", ["auth_subject"])
+    .index("by_workos_subject", ["workos_subject"])
     .index("by_email", ["email"])
     .index("by_status", ["status"]),
+
+  // each link and unlink of a person's workos account, written only by the
+  // admin-key mutations users:adminLinkWorkosSubject and
+  // users:adminUnlinkWorkosSubject (docs/development/workos-sessions.md)
+  user_auth_events: defineTable({
+    user_id: v.id("users"),
+    action: v.union(v.literal("link_workos"), v.literal("unlink_workos")),
+    workos_subject: v.string(),
+    note: v.string(),
+    // true when the project lead verified this link by hand, which a row
+    // that reviews, curates or administers needs (convex/lib/auth.ts)
+    hand_linked: v.optional(v.boolean()),
+    created_at: v.number(),
+  }).index("by_user", ["user_id"]),
 
   task_batches: defineTable({
     batch_id: v.string(),
