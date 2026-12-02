@@ -314,12 +314,21 @@ def rule_normal_form(text: str) -> str:
     return ''.join(out).strip(' ')
 
 
+def case_fold(text: str) -> str:
+    """unicode case folding as far as it can yield an ascii letter, the only part that can
+    match an admitted name: the policy's explicit table (the full case foldings that differ
+    from lower case and contain an ascii character), else the code point's own lower case.
+    the typescript and rust validators apply the same table and per-code-point lower case."""
+    fold = cited_name_rule()['recurrence_case_fold']
+    return ''.join(fold.get(char) or char.lower() for char in text)
+
+
 def recurrence_form(text: str) -> str:
-    return rule_normal_form(unicodedata.normalize('NFKC', text))
+    return rule_normal_form(case_fold(unicodedata.normalize('NFKC', text)))
 
 
 _LEFT_BOUNDARY = frozenset(' \t\n\r("')
-_RIGHT_BOUNDARY = frozenset(' \t\n\r.,;:!?)"')
+_RIGHT_PUNCTUATION = frozenset('.,;:!?)"')
 _QUOTE_BOUNDARY = frozenset(' .,;:!?()[]"\'')
 def parse_name(text: str, start: int) -> dict | None:
     if start < 0 or start >= len(text) or (start and text[start - 1] not in _LEFT_BOUNDARY):
@@ -355,11 +364,40 @@ def parse_name(text: str, start: int) -> dict | None:
         pos += 1
     if not tokens or len(' '.join(tokens)) < 3 or (len(tokens) == 3 and pos < len(text) and text[pos] == ' ' and token_at(pos + 1) is not None):
         return None
-    if pos < len(text) and text[pos] not in _RIGHT_BOUNDARY:
+    if not _name_ends_at(text, pos, stops):
         return None
     value = text[start:pos]
     bare = ' '.join(tokens)
     return {'start': start, 'end': pos, 'text': value, 'key': name_key(value), 'bare': bare, 'bare_key': name_key(bare)}
+
+
+def _name_ends_at(text: str, pos: int, stops) -> bool:
+    """an admissible name ends at the end of the text, at one of . , ; : ! ? ) " not followed
+    directly by an ascii letter, or at one ascii space followed by the end of the text or by a
+    character that is neither whitespace nor an ascii capital, unless a title starts there. so a
+    tab, a line break, a repeated space or a following capital (an initial, a fourth name) makes
+    the whole name inadmissible instead of admitting its prefix."""
+    if pos >= len(text):
+        return True
+    if text[pos] in _RIGHT_PUNCTUATION:
+        return pos + 1 >= len(text) or not _ascii_letter(text[pos + 1])
+    if text[pos] != ' ':
+        return False
+    after = pos + 1
+    if after >= len(text):
+        return True
+    if text[after] in _DETECTOR_WHITESPACE:
+        return False
+    if 'A' <= text[after] <= 'Z':
+        end = after
+        while end < len(text) and text[end] in _NAME_CHARS:
+            end += 1
+        return text[after:end] in stops
+    return True
+
+
+def _ascii_letter(char: str) -> bool:
+    return 'A' <= char <= 'Z' or 'a' <= char <= 'z'
 
 
 def parsed_names(text: str) -> list[dict]:

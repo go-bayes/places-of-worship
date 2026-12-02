@@ -157,6 +157,27 @@ class CitedNameTests(unittest.TestCase):
         self.assertEqual(lib.parsed_names("Rev'd Jo"), [])
         self.assertTrue(lib.find_personal_details("Rev'd Jo"))
 
+    def test_case_fold_table_is_unicode_full_folding_to_ascii(self):
+        # the policy's table holds exactly the full case foldings that differ from lower case
+        # and contain an ascii character; typescript and rust read the same table
+        expected = {chr(n): chr(n).casefold() for n in range(0x110000)
+                    if not 0xD800 <= n <= 0xDFFF and chr(n).casefold() != chr(n).lower()
+                    and any(ord(x) < 128 for x in chr(n).casefold())}
+        self.assertEqual(lib.cited_name_rule()['recurrence_case_fold'], expected)
+        self.assertEqual(lib.recurrence_form('PASTOR GRO' + chr(0x1E9E)), 'pastor gross')
+        self.assertEqual(lib.recurrence_form('Gro' + chr(0xDF)), 'gross')
+        self.assertEqual(lib.recurrence_form('AL' + chr(0x130)), 'ali' + chr(0x307))
+        self.assertEqual(lib.recurrence_form('ﬁ'), 'fi')
+
+    def test_whole_name_or_nothing_at_the_right_boundary(self):
+        for text in ['Pastor Pat Example\tSmith', 'Pastor Pat Example\nSmith', 'Pastor Pat Example  Smith',
+                     'Pastor Pat Example J. Smith', 'Pastor Pat Example.Smith', 'Pastor Pat Example' + chr(0x85) + 'Smith',
+                     'Pastor Pat Example\t']:
+            self.assertIsNone(lib.parse_name(text, 0), repr(text))
+        for text in ['Pastor Pat Example', 'Pastor Pat Example. Then', 'Pastor Pat Example is here',
+                     'Pastor Pat Example Dr Jo', 'Pastor Pat Example, 1891', 'Pastor Pat Example ']:
+            self.assertEqual(lib.parse_name(text, 0)['end'], 18, repr(text))
+
     def test_declared_spans_only(self):
         admission = lib.Admission(frozenset({lib.name_key(NAME)}), {'claims[0].value': ((0, 17),)})
         self.assertEqual(lib.mask_spans(NAME + ' ' + NAME, 'dossier.claims[0].value', admission), ' ' * 17 + ' ' + NAME)

@@ -84,6 +84,47 @@ test("cited-name admissions require the deployment flag before any write", async
   }
 });
 
+// ruling of 2026-12-02: a cited name may be stored privately, never shown to every contributor.
+// the intake rows that carry an admitted name are readable by review roles only; a contributor
+// (role ra) gets none of them through the portal reads
+test("an admitted cited name is not readable by a contributor", async () => {
+  const { listTaskEvidence, getEvidenceDraft } = await import("./evidence.ts");
+  const { getTask } = await import("./tasks.ts");
+  const { listAgentReviewsForTask } = await import("./claudeReviews.ts");
+  const { listEvidenceVersions } = await import("./evidenceVersions.ts");
+  const value = structuredClone(bundle);
+  const claim = value.dossier.claims[0];
+  claim.value = "opened 1891 under Rev'd Pat Example";
+  claim.quoted_support = "built in 1891 under Rev'd Pat Example";
+  value.dossier.personal_details_quarantine.items = [
+    { kind: "person_name", context_claim_id: claim.claim_id, admitted_by_rule: "public_source_cited.v1", field: "value", start: 18, end: 35 },
+    { kind: "person_name", context_claim_id: claim.claim_id, admitted_by_rule: "public_source_cited.v1", field: "quoted_support", start: 20, end: 37 },
+  ];
+  value.dossier.personal_details_quarantine.item_count = 2;
+  const text = JSON.stringify(value), hash = sha256(text);
+  const ctx = context();
+  process.env.POW_INTERNAL_AGENT_INGEST_ENABLED = "true";
+  let receipt;
+  try {
+    process.env.POW_CITED_NAME_RULE_ENABLED = "1";
+    receipt = await ingestBundle._handler(ctx, { bundleJson: text, bundleHash: hash });
+  } finally {
+    delete process.env.POW_CITED_NAME_RULE_ENABLED;
+  }
+  assert.match(ctx.rows.evidence_drafts[0].evidence_note, /Rev'd Pat Example/);
+  ctx.rows.users.push({ _id: "users_ra", auth_subject: "human", status: "active", roles: ["ra"] });
+  const carriesName = (result) => JSON.stringify(result ?? null).includes("Pat Example");
+  assert.equal(carriesName(await listTaskEvidence._handler(ctx, { taskId: receipt.task_id })), false);
+  assert.equal(carriesName((await getTask._handler(ctx, { taskId: receipt.task_id })).latestDraft), false);
+  assert.equal(carriesName(await listEvidenceVersions._handler(ctx, { evidenceDraftId: receipt.evidence_draft_id })), false);
+  await assert.rejects(getEvidenceDraft._handler(ctx, { evidenceDraftId: receipt.evidence_draft_id }), /another user/);
+  await assert.rejects(getReceipt._handler(ctx, { receiptId: receipt.receipt_id }), /role/);
+  await assert.rejects(listAgentReviewsForTask._handler(ctx, { taskId: receipt.task_id }), /role/);
+  // a reviewer reads the private intake rows, name included
+  ctx.rows.users.find((user) => user._id === "users_ra").roles = ["reviewer"];
+  assert.equal(carriesName(await listTaskEvidence._handler(ctx, { taskId: receipt.task_id })), true);
+});
+
 test("an exact retry of receipted bytes returns the receipt even when current rules refuse them", async () => {
   process.env.POW_INTERNAL_AGENT_INGEST_ENABLED = "true";
   const ctx = context();

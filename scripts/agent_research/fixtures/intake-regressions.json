@@ -3042,5 +3042,411 @@
         "Jo chapel"
       ]
     ]
+  },
+  {
+    "name": "cited name: tab continues the name",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Example\tUnquoted"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Example"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 36
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 38
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "cited name: line break continues the name",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Example\nUnquoted"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Example"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 36
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 38
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "cited name: repeated space continues the name",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Example  Unquoted"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Example"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 36
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 38
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "cited name: initial follows the name",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Example J. Unquoted"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Example"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 36
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 38
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "cited name: full stop joins the name",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Example.Unquoted"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Example"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 36
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 38
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "cited name: sentence ends after the name",
+    "valid": true,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Example. Rebuilt 1902"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Example"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 36
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 38
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "cited name: capital sharp s place recurrence",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Gross"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Gross"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 34
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 36
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ],
+      [
+        "/dossier/place/name",
+        "PAT GROẞ chapel"
+      ]
+    ]
+  },
+  {
+    "name": "cited name: sharp s place recurrence",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Gross"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Gross"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 34
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 36
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ],
+      [
+        "/dossier/place/name",
+        "Pat Groß chapel"
+      ]
+    ]
+  },
+  {
+    "name": "cited name: dotted capital I place recurrence",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Ali"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Ali"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 32
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 34
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ],
+      [
+        "/dossier/place/name",
+        "PAT ALİ chapel"
+      ]
+    ]
+  },
+  {
+    "name": "cited name: unrelated sharp s word in place",
+    "valid": true,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Example"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Example"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 36
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 38
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ],
+      [
+        "/dossier/place/name",
+        "Straße chapel"
+      ]
+    ]
   }
 ]

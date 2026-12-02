@@ -143,7 +143,8 @@ const DETECTOR_WHITESPACE = (char: string): boolean => RULE_WHITESPACE(char.code
 const NAME_CHAR = (char: string | undefined): boolean => char !== undefined && /^[A-Za-z'-]$/.test(char);
 const ASCII_WORD = (char: string): boolean => /^[A-Za-z0-9_]$/.test(char);
 const LEFT_BOUNDARY = new Set([" ", "\t", "\n", "\r", "(", '"']);
-const RIGHT_BOUNDARY = new Set([" ", "\t", "\n", "\r", ".", ",", ";", ":", "!", "?", ")", '"']);
+const RIGHT_PUNCTUATION = new Set([".", ",", ";", ":", "!", "?", ")", '"']);
+const ASCII_LETTER = (char: string | undefined): boolean => char !== undefined && /^[A-Za-z]$/.test(char);
 const QUOTE_BOUNDARY = new Set([" ", ".", ",", ";", ":", "!", "?", "(", ")", "[", "]", '"', "'"]);
 const nameKey = (text: string): string => text.replace(/[A-Z]/g, char => String.fromCharCode(char.charCodeAt(0) + 32));
 type ParsedName = { start: number; end: number; text: string; key: string; bare: string; bareKey: string };
@@ -172,6 +173,25 @@ export function explicitTitleHits(text: string): Array<{ start: number; end: num
   return hits;
 }
 
+// an admissible name ends at the end of the text, at one of . , ; : ! ? ) " not followed directly
+// by an ascii letter, or at one ascii space followed by the end of the text or by a character that
+// is neither whitespace nor an ascii capital, unless a title starts there. a tab, a line break, a
+// repeated space or a following capital makes the whole name inadmissible (lib.py _name_ends_at)
+function nameEndsAt(chars: string[], pos: number): boolean {
+  if (pos >= chars.length) return true;
+  if (RIGHT_PUNCTUATION.has(chars[pos])) return !ASCII_LETTER(chars[pos + 1]);
+  if (chars[pos] !== " ") return false;
+  const after = pos + 1;
+  if (after >= chars.length) return true;
+  if (DETECTOR_WHITESPACE(chars[after])) return false;
+  if (/^[A-Z]$/.test(chars[after])) {
+    let end = after;
+    while (NAME_CHAR(chars[end])) end++;
+    return citedNameRule.stop_titles.includes(chars.slice(after, end).join(""));
+  }
+  return true;
+}
+
 // the admissible-name parser over a code-point array, so a scan of every position stays linear in practice
 function parseNameAt(chars: string[], start: number): ParsedName | null {
   if (start < 0 || start >= chars.length || (start > 0 && !LEFT_BOUNDARY.has(chars[start - 1]))) return null;
@@ -196,7 +216,7 @@ function parseNameAt(chars: string[], start: number): ParsedName | null {
     pos++;
   }
   if (!tokens.length || tokens.join(" ").length < 3 || (tokens.length === 3 && chars[pos] === " " && tokenAt(pos + 1))) return null;
-  if (pos < chars.length && !RIGHT_BOUNDARY.has(chars[pos])) return null;
+  if (!nameEndsAt(chars, pos)) return null;
   const value = chars.slice(start, pos).join(""), bare = tokens.join(" ");
   return { start, end: pos, text: value, key: nameKey(value), bare, bareKey: nameKey(bare) };
 }
@@ -224,8 +244,17 @@ function admittedKnownKeys(admitted: ReadonlySet<string>): Set<string> {
   }
   return keys;
 }
+// unicode case folding as far as it can yield an ascii letter: the policy's explicit table, else
+// the code point's own lower case (lib.py case_fold)
+const CASE_FOLD: Readonly<Record<string, string>> = citedNameRule.recurrence_case_fold;
+export function caseFold(text: string): string {
+  let out = "";
+  for (const char of text) out += Object.hasOwn(CASE_FOLD, char) ? CASE_FOLD[char] : char.toLowerCase();
+  return out;
+}
+
 export function recurrenceForm(text: string): string {
-  return ruleNormalForm(text.normalize("NFKC"));
+  return ruleNormalForm(caseFold(text.normalize("NFKC")));
 }
 
 export type NameAdmission = { admitted: Set<string>; spans: Map<string, Array<[number, number]>> };

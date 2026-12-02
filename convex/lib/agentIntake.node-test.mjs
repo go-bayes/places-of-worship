@@ -34,6 +34,17 @@ test("explicit cited-name parser, detector, mask and quote", () => {
   assert.deepEqual(parsedNames("Rev'd Jo"), []);
   assert.equal(recurrenceForm("Ｐａｔ\u3000Ｅｘａｍｐｌｅ"), "pat example");
   assert.equal(recurrenceForm("ＲＥＶ’Ｄ\tＰＡＴ"), "rev'd pat");
+  // unicode case folding to ascii from the policy table, as lib.py case_fold
+  assert.equal(recurrenceForm("PASTOR GRO" + String.fromCodePoint(0x1e9e)), "pastor gross");
+  assert.equal(recurrenceForm("Gro" + String.fromCodePoint(0xdf)), "gross");
+  assert.equal(recurrenceForm("AL" + String.fromCodePoint(0x130)), "ali" + String.fromCodePoint(0x307));
+  // a whole name or nothing: no prefix before a tab, line break, repeated space, initial or joined word
+  for (const text of ["Pastor Pat Example\tSmith", "Pastor Pat Example\nSmith", "Pastor Pat Example  Smith", "Pastor Pat Example J. Smith", "Pastor Pat Example.Smith", "Pastor Pat Example" + String.fromCodePoint(0x85) + "Smith", "Pastor Pat Example\t"]) {
+    assert.deepEqual(parsedNames(text).filter(n => n.start === 0), [], JSON.stringify(text));
+  }
+  for (const text of ["Pastor Pat Example", "Pastor Pat Example. Then", "Pastor Pat Example is here", "Pastor Pat Example Dr Jo", "Pastor Pat Example, 1891", "Pastor Pat Example "]) {
+    assert.equal(parsedNames(text)[0]?.end, 18, JSON.stringify(text));
+  }
   assert.equal(maskDeclaredSpans("Rev'd Pat Example Rev'd Pat Example", "dossier.claims[0].value", admission), " ".repeat(17) + " Rev'd Pat Example");
   assert.equal(maskDeclaredSpans("Rev'd Pat Example", "dossier.claims[0].quoted_support", admission), "Rev'd Pat Example");
   assert.equal(quoteContainsName("(Rev'd Pat Example)", "rev'd pat example"), true);

@@ -89,7 +89,7 @@
         "note",
         "source.source_name"
       ],
-      "description": "An item admits one exact parsed clergy-name span in a qualifying claim field when the claim quotation contains the bounded name key. Exact parsed occurrences of admitted names are masked only in claim-field values; every other recurrence, including bare names and embedded known values, is refused. Explicit title search supplements existing detectors and invalid spans refuse the record.",
+      "description": "An item admits one exact parsed clergy-name span in a qualifying claim field when the claim quotation contains the bounded name key. Exact parsed occurrences of admitted names are masked only in claim-field values; every other recurrence, including bare names and embedded known values, is refused. Explicit title search supplements existing detectors and invalid spans refuse the record. A name is admitted whole or not at all: after it comes the end of the text, closing punctuation not followed by a letter, or one space followed by neither whitespace nor a capital outside a title. Recurrences are compared after NFKC and Unicode case folding (recurrence_case_fold, then each code point's lower case).",
       "stop_titles": [
         "Rev'd",
         "Reverend",
@@ -107,7 +107,26 @@
         "Mrs",
         "Ms",
         "Dr"
-      ]
+      ],
+      "recurrence_case_fold": {
+        "\u00df": "ss",
+        "\u0149": "\u02bcn",
+        "\u017f": "s",
+        "\u01f0": "j\u030c",
+        "\u1e96": "h\u0331",
+        "\u1e97": "t\u0308",
+        "\u1e98": "w\u030a",
+        "\u1e99": "y\u030a",
+        "\u1e9a": "a\u02be",
+        "\u1e9e": "ss",
+        "\ufb00": "ff",
+        "\ufb01": "fi",
+        "\ufb02": "fl",
+        "\ufb03": "ffi",
+        "\ufb04": "ffl",
+        "\ufb05": "st",
+        "\ufb06": "st"
+      }
     }
   }
 }

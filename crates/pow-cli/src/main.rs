@@ -1300,9 +1300,40 @@ fn rule_normal_form(text: &str) -> String {
     out.trim_matches(' ').to_owned()
 }
 
+/// Unicode case folding as far as it can yield an ASCII letter: the policy's explicit table, else
+/// the code point's own lower case (lib.py `case_fold`).
+fn case_fold(text: &str) -> String {
+    static TABLE: std::sync::OnceLock<BTreeMap<char, String>> = std::sync::OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        let policy: Value =
+            serde_json::from_str(SCREEN_POLICY).expect("screen policy is valid JSON");
+        policy["cited_name_rules"]["public_source_cited.v1"]["recurrence_case_fold"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(key, value)| {
+                let mut chars = key.chars();
+                let character = chars.next()?;
+                if chars.next().is_some() {
+                    return None;
+                }
+                Some((character, value.as_str()?.to_owned()))
+            })
+            .collect()
+    });
+    let mut out = String::new();
+    for character in text.chars() {
+        match table.get(&character) {
+            Some(folded) => out.push_str(folded),
+            None => out.extend(character.to_lowercase()),
+        }
+    }
+    out
+}
+
 fn recurrence_form(text: &str) -> String {
     let normalised = icu_normalizer::ComposingNormalizerBorrowed::new_nfkc().normalize(text);
-    rule_normal_form(&normalised)
+    rule_normal_form(&case_fold(&normalised))
 }
 
 fn rule_whitespace(character: char) -> bool {
@@ -1469,10 +1500,7 @@ fn parse_name_at(chars: &[char], start: usize, rule: &Value) -> Option<ParsedNam
     {
         return None;
     }
-    if chars
-        .get(pos)
-        .is_some_and(|c| !" \t\n\r.,;:!?)\"".contains(*c))
-    {
+    if !name_ends_at(chars, pos, rule) {
         return None;
     }
     let value: String = chars[start..pos].iter().collect();
@@ -1485,6 +1513,43 @@ fn parse_name_at(chars: &[char], start: usize, rule: &Value) -> Option<ParsedNam
         bare_key: name_key(&bare),
         bare,
     })
+}
+
+/// An admissible name ends at the end of the text, at one of `. , ; : ! ? ) "` not followed
+/// directly by an ASCII letter, or at one ASCII space followed by the end of the text or by a
+/// character that is neither whitespace nor an ASCII capital, unless a title starts there. A tab,
+/// a line break, a repeated space or a following capital makes the whole name inadmissible
+/// (lib.py `_name_ends_at`).
+fn name_ends_at(chars: &[char], pos: usize, rule: &Value) -> bool {
+    let Some(&character) = chars.get(pos) else {
+        return true;
+    };
+    if ".,;:!?)\"".contains(character) {
+        return !chars.get(pos + 1).is_some_and(char::is_ascii_alphabetic);
+    }
+    if character != ' ' {
+        return false;
+    }
+    let after = pos + 1;
+    let Some(&next) = chars.get(after) else {
+        return true;
+    };
+    if detector_whitespace(next) {
+        return false;
+    }
+    if next.is_ascii_uppercase() {
+        let mut end = after;
+        while chars.get(end).is_some_and(|c| name_char(*c)) {
+            end += 1;
+        }
+        let token: String = chars[after..end].iter().collect();
+        return rule["stop_titles"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|title| title.as_str() == Some(token.as_str()));
+    }
+    true
 }
 
 fn parsed_names(text: &str, rule: &Value) -> Vec<ParsedName> {
@@ -1640,9 +1705,9 @@ fn cited_name_coverage(
                         ) {
                             return None;
                         }
-                        field.split('.').fold(Some(claim), |node, part| {
-                            node.and_then(|value| value.get(part))
-                        })
+                        field
+                            .split('.')
+                            .try_fold(claim, |node, part| node.get(part))
                     })
                 })
                 .and_then(Value::as_str);
@@ -1674,7 +1739,7 @@ fn cited_name_coverage(
                 != Some("public_source_cited.v1")
                 || item.get("kind").and_then(Value::as_str) != Some("person_name")
                 || !valid_locator
-                || !quote.is_some_and(|quote| !rule_normal_form(quote).is_empty())
+                || quote.is_none_or(|quote| rule_normal_form(quote).is_empty())
                 || !matched
                     .as_ref()
                     .zip(quote)
@@ -5622,6 +5687,40 @@ mod tests {
             "Rev'd Pat Example-Smith",
             "rev'd pat example"
         ));
+    }
+
+    #[test]
+    fn cited_name_case_fold_and_whole_name_boundary() {
+        let policy: Value = serde_json::from_str(SCREEN_POLICY).unwrap();
+        let rule = &policy["cited_name_rules"]["public_source_cited.v1"];
+        assert_eq!(recurrence_form("PASTOR GRO\u{1e9e}"), "pastor gross");
+        assert_eq!(recurrence_form("Gro\u{df}"), "gross");
+        assert_eq!(recurrence_form("AL\u{130}"), "ali\u{307}");
+        for text in [
+            "Pastor Pat Example\tSmith",
+            "Pastor Pat Example\nSmith",
+            "Pastor Pat Example  Smith",
+            "Pastor Pat Example J. Smith",
+            "Pastor Pat Example.Smith",
+            "Pastor Pat Example\u{85}Smith",
+            "Pastor Pat Example\t",
+        ] {
+            assert!(parse_name(text, 0, rule).is_none(), "{text:?}");
+        }
+        for text in [
+            "Pastor Pat Example",
+            "Pastor Pat Example. Then",
+            "Pastor Pat Example is here",
+            "Pastor Pat Example Dr Jo",
+            "Pastor Pat Example, 1891",
+            "Pastor Pat Example ",
+        ] {
+            assert_eq!(
+                parse_name(text, 0, rule).map(|n| n.end),
+                Some(18),
+                "{text:?}"
+            );
+        }
     }
 
     #[test]
