@@ -65,11 +65,13 @@
     // established for another user leaves that credential alone at sign-out
     const WORKOS_OWNER_KEY = "powWorkosSessionOwner:v1";
 
+    // "" when no session is recorded (signed out); null when storage cannot
+    // be read, in which case no tab can tell and none is stopped
     function readWorkosOwner() {
         try {
             return window.localStorage.getItem(WORKOS_OWNER_KEY) || "";
         } catch (error) {
-            return "";
+            return null;
         }
     }
 
@@ -295,6 +297,7 @@
             // whether a renewal has since brought another account's token
             this.workosPinnedSubject = "";
             this.workosAccountChanged = false;
+            this.workosSignInMismatch = false;
             if (this.usesWorkos) {
                 // the session lives in authkit's refresh token; a google
                 // token left from before the switch is dropped
@@ -348,7 +351,7 @@
                 // whether or not a renewal here has noticed yet, this tab
                 // leaves it, and the device's copy, to that account
                 const owner = readWorkosOwner();
-                const ownsSession = !owner || !this.workosPinnedSubject || owner === this.workosPinnedSubject;
+                const ownsSession = owner === null || owner === "" || !this.workosPinnedSubject || owner === this.workosPinnedSubject;
                 if (!this.workosAccountChanged && ownsSession) this.endWorkosSession();
                 return;
             }
@@ -451,6 +454,21 @@
         async ensureWorkosToken() {
             if (this.workosAccountChanged) throw accountChangedError();
             if (!this.authkit || !this.authToken) return;
+            // before anything is sent: the device's session still belongs to
+            // this tab's account. another tab's sign-out leaves no owner, and
+            // a sign-in elsewhere names another; either way this tab stops
+            // without touching the shared session
+            const owner = readWorkosOwner();
+            if (owner === "" && this.workosPinnedSubject) {
+                this.workosAccountChanged = true;
+                this.clearAuth();
+                throw expiredSignInError();
+            }
+            if (owner && this.workosPinnedSubject && owner !== this.workosPinnedSubject) {
+                this.workosAccountChanged = true;
+                this.clearAuth();
+                throw accountChangedError();
+            }
             let token;
             try {
                 token = await this.authkit.getAccessToken();
@@ -503,6 +521,12 @@
             }
             // a fresh session: this tab now belongs to whichever workos user
             // authkit holds
+            // after a sign-in that came back as another account, this page
+            // restores nobody; a new sign-in or a reload starts afresh
+            if (this.workosSignInMismatch) {
+                this.clearAuth();
+                return false;
+            }
             this.workosPinnedSubject = "";
             this.workosAccountChanged = false;
             try {
@@ -521,11 +545,19 @@
             // refuses it, until claimInvite activates it. after a sign-in, and
             // on the first load of a device that has not claimed for this
             // workos user, claim first
-            let completed = takeCompletedWorkosReturn();
-            // the hand-off is this tab's only if it names the account restored
-            // here: another tab may have signed a different account in since
-            // the callback, and its initials must not go to that account
-            if (completed && completed.subject !== this.workosPinnedSubject) completed = null;
+            const completed = takeCompletedWorkosReturn();
+            // a sign-in just completed must open as the account it signed in.
+            // if the device now holds another account (another tab signed in,
+            // or renewed an older session, in between), nothing is sent: this
+            // tab drops its copy, leaves the shared session alone, and asks
+            // for the sign-in again
+            if (completed && completed.subject !== this.workosPinnedSubject) {
+                this.workosAccountChanged = true;
+                this.workosSignInMismatch = true;
+                this.clearAuth();
+                this.signInError = new Error("Another WorkOS account signed in on this device while you were signing in. Sign in again.");
+                return false;
+            }
             const workosUserId = String(authkit.getUser()?.id || "");
             if (completed || !workosClaimRecorded(workosUserId)) {
                 try {
@@ -1287,6 +1319,9 @@
                 },
             });
             if (!subject) subject = String(authkit?.getUser?.()?.id || "");
+            // the device's shared session now belongs to this account: tabs
+            // established for another stop before their next request
+            if (exchanged && subject) writeWorkosOwner(subject);
         } catch (error) {
             exchanged = false;
         }
