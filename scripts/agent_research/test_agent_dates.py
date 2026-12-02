@@ -59,6 +59,9 @@ class AgentDatesTest(unittest.TestCase):
         self.assertTrue(any('source_date' in e for e in garbage))
         self.assertEqual(intake.source_date_day('1999-05-01T10:30:00Z'), '1999-05-01')
         self.assertIsNone(intake.source_date_day('0731Tgarbage'))
+        self.assertIsNone(intake.source_date_day('1999-05-01T10:30:00Z\n'))
+        newline = self.errors(with_claim(source={'source_date': '1999-05-01T10:30:00Z\n'}))
+        self.assertTrue(any('source_date' in e for e in newline))
 
     def test_partial_dates_take_ascii_digits_only(self):
         with self.assertRaises(ValueError):

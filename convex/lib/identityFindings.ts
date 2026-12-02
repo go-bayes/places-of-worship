@@ -309,11 +309,21 @@ export function worshipContinuesAcross(segments: readonly PassageSegmentRow[], d
   });
 }
 
-function assertChainDateShape(label: string, date: ChainDate): void {
+// true when two chain dates name the same mode and the same members
+function sameChainDate(a: ChainDate, b: ChainDate): boolean {
+  return a.mode === b.mode && t(a.date) === t(b.date) && t(a.not_earlier_than) === t(b.not_earlier_than) && t(a.not_later_than) === t(b.not_later_than);
+}
+
+// a finding's date keeps the check from before stage 1 (1000 to 2100), except
+// that it may be its passage's own date exactly: that date comes from the
+// evidence the passage was derived from, which met the stage 1 date checks,
+// with its floor and confirmations, when it was written (deep-time stage 1)
+function assertChainDateShape(label: string, date: ChainDate, passageDate?: ChainDate): void {
+  assertChainDateMembers(label, date);
+  if (passageDate !== undefined && sameChainDate(date, passageDate)) return;
   const check = (name: string, value: string | undefined) => {
     if (!isValidPartialDateBeforeStage1(t(value))) throw new Error(`${label}: ${name} must be a date as YYYY, YYYY-MM, or YYYY-MM-DD.`);
   };
-  assertChainDateMembers(label, date);
   if (date.mode === "known") check("the date", date.date);
   else if (date.mode === "between") {
     check("the earliest date", date.not_earlier_than);
@@ -326,9 +336,9 @@ function assertChainDateShape(label: string, date: ChainDate): void {
 // checks one finding against the identity rules: every finding names
 // the reading it set aside; succeeds names the manner of passage; neither
 // names why; uncertain names the evidence that would settle it
-export function assertIdentityFindingShape(finding: IdentityFinding, label = "Identity finding"): void {
+export function assertIdentityFindingShape(finding: IdentityFinding, label = "Identity finding", passageDate?: ChainDate): void {
   if (t(finding.passage_key).length === 0) throw new Error(`${label}: name the passage it answers.`);
-  assertChainDateShape(label, finding.passage_date);
+  assertChainDateShape(label, finding.passage_date, passageDate);
   const rejected = t(finding.rejected_reading);
   if (rejected.length < MIN_REJECTED_READING) throw new Error(`${label}: record the reading you set aside (at least ${MIN_REJECTED_READING} characters).`);
   if (rejected.length > MEDIUM_TEXT_MAX) throw new Error(`${label}: the rejected reading must be ${MEDIUM_TEXT_MAX} characters or fewer.`);
@@ -377,7 +387,7 @@ export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   findings.forEach((finding, index) => {
     const passage = byKey.get(finding.passage_key);
     const label = passage ? `Identity finding for "${passageLabel(passage)}"` : `Identity finding ${index + 1}`;
-    assertIdentityFindingShape(finding, label);
+    assertIdentityFindingShape(finding, label, passage?.passage_date);
     if (passage === undefined) {
       throw new Error(`${label} names a passage the record no longer shows. Reload the task and answer its current passages.`);
     }

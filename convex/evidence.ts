@@ -25,6 +25,7 @@ import { evidenceIntakeRefusal, isDecidedTaskStatus } from "./lib/intakeGate";
 import { dateFloorYear, targetYearsOrEmpty } from "./lib/countryYears";
 import { assertConfirmedDates, assertConfirmers, carriedConfirmations, confirmersForRoles, type ConfirmedDate } from "./lib/partialDates";
 import { assignedTaskPeriodProblem } from "./lib/assignedTaskPeriods";
+import { isFirstSubmission } from "./lib/firstSubmission";
 import { assertOccupancySet, functionChainContextFor, occupancyReferenceDate } from "./lib/occupancies";
 import { assertChainAgreesWithPeriods, assertFunctionChain } from "./lib/functionChain";
 import { intakeRateLimiter } from "./lib/rateLimits";
@@ -573,25 +574,6 @@ function datesToCheck(
   return EVIDENCE_DATE_FIELD_NAMES.filter((field) => before[field] !== after[field]);
 }
 
-// deep-time stage 1: whether a submission route's call is the row's first
-// submission. an editable draft has never been submitted. a withdrawn row has
-// been only when the ledger shows its latest withdrawal left an active
-// status; a row withdrawn while still a draft meets every check on
-// submission. a withdrawal with no ledger entry predates the ledger and keeps
-// the reading the routes made before stage 1
-async function isFirstSubmission(ctx: MutationCtx, draft: Doc<"evidence_drafts">): Promise<boolean> {
-  if (draft.draft_status === "draft") return true;
-  if (draft.draft_status !== "withdrawn") return false;
-  const changes = await ctx.db
-    .query("evidence_head_changes")
-    .withIndex("by_draft_time", (q) => q.eq("evidence_draft_id", draft.evidence_draft_id))
-    .order("desc")
-    .take(200);
-  const withdrawal = changes.find((row) => row.new_status === "withdrawn");
-  if (withdrawal === undefined) return false;
-  return withdrawal.previous_status !== "submitted" && withdrawal.previous_status !== "unresolved_note";
-}
-
 // deep-time stage 1 (ruling 7): the confirmed dates a record holds after a
 // write. a list the write sends replaces the stored one (its writer's roles
 // were checked); otherwise a stored entry survives only while every field
@@ -671,7 +653,7 @@ async function importSubmittedSpreadsheetDraft(
   // field on a first submission and otherwise to the fields the patch changes
   const floorYear = dateFloorYear(task.country_code);
   if (existing !== null && finalDraftStatuses.has(existing.draft_status)) {
-    assertEvidenceDraftSubmission(item.draft, false, floorYear, { changed: [] });
+    assertEvidenceDraftSubmission(item.draft, false, floorYear, { record: patched(existing, draftRecord), changed: [] });
     return "skipped_final";
   }
   assertEvidenceDraftSubmission(item.draft, false, floorYear, {

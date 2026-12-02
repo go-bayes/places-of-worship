@@ -13,6 +13,10 @@ const { assertFunctionChain } = await import("./lib/functionChain.ts");
 const { assertPlaceLinks } = await import("./lib/identityLinks.ts");
 const { assertIdentityFindingShape } = await import("./lib/identityFindings.ts");
 const { sourceDateDay, validateAgentReviewBundle } = await import("./lib/agentIntake.ts");
+const reviews = await import("./reviews.ts");
+const { deriveFunctions } = await import("./lib/functionChain.ts");
+const { legalStandingForYear } = await import("./lib/historicalClaims.ts");
+const { assertIdentityFindings } = await import("./lib/identityFindings.ts");
 
 const VU = { country_code: "VU", target_years: [1989, 1999, 2009, 2020], geometry: { type: "Point", coordinates: [168.32, -17.74] } };
 
@@ -87,7 +91,7 @@ test("round 3, edit recheck: an edit that keeps every date, purpose and confirma
   const both = [{ date: "0731", confirmed_by: "contributor" }, { date: "1590", confirmed_by: "contributor" }];
   await save(w, ra, "d1", guided({ source_date_or_capture_date: "0731", lifecycle_date: "1590", confirmed_dates: both }));
   await submit(w, ra, "d1");
-  await save(w, reviewer, "d1", guided({ source_type: "archive_record", source_date_or_capture_date: "0731", lifecycle_date: "1590", evidence_note: "The yearbook records the station's founding." }));
+  await save(w, reviewer, "d1", guided({ source_type: "official_register", source_date_or_capture_date: "0731", lifecycle_date: "1590", evidence_note: "The yearbook records the station's founding." }));
   assert.deepEqual(w.row("evidence_drafts", "evidence_draft_id", "d1").confirmed_dates, both);
 });
 
@@ -169,4 +173,63 @@ test("round 3, agent intake: a source date is read whole before its day is taken
   Object.assign(bundle.dossier.claims[0], { date_start: null, date_end: null, date_precision: "unknown", confirmed_dates: [{ date: "0731", confirmed_by: "agent" }] });
   bundle.dossier.claims[0].source.source_date = "0731Tgarbage";
   assert.throws(() => validateAgentReviewBundle(bundle, JSON.stringify(bundle)), /source_date/);
+});
+
+// the second merge review of the repairs (head 8b8dcf1e)
+
+test("round 3b, review promotion: a decision cannot make a never-submitted draft active past the stage 1 checks", async () => {
+  const { w, ra, reviewer } = await setup();
+  await save(w, ra, "d1", guided());
+  await submit(w, ra, "d1");
+  await save(w, ra, "d2", guided({ lifecycle_date: "1590" }));
+  const decide = (draftId) => reviews.recordReviewDecision._handler(w.as(reviewer), { taskId: "task-vu-1", decision: { evidence_draft_id: draftId, decision_status: "needs_more_evidence", decision_note: "Please check the date." } });
+  await assert.rejects(decide("d2"), /lifecycle date 1590 is earlier than 1600/);
+  assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d2").draft_status, "draft");
+  await decide("d1");
+  assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d1").draft_status, "submitted");
+});
+
+test("round 3b, findings: a finding may carry its passage's own date before 1000, and no other", () => {
+  const passage = { passage_key: "resumption|0920|link:a", kind: "resumption", passage_date: { mode: "known", date: "0920" }, link_ids: ["link:a"], occupancy_ids: ["s1"] };
+  const finding = (passage_date) => ({ passage_key: passage.passage_key, passage_date, relation: "continues", rejected_reading: "The later worship began a new place.", account_source: "Parish history", competing: false });
+  const check = (findings) => assertIdentityFindings({ passages: [passage], findings, accepting: true, identityDecision: undefined, placeLinks: [], segments: [] });
+  assert.doesNotThrow(() => check([finding({ mode: "known", date: "0920" })]));
+  assert.throws(() => check([finding({ mode: "known", date: "0921" })]), /must be a date as YYYY/);
+  assert.throws(() => check([finding({ mode: "known", date: "0920", not_later_than: "0930" })]), /does not belong/);
+});
+
+test("round 3b, final rows: a partial replay of a withdrawn spreadsheet row is skipped, read as the record it would leave", async () => {
+  const { w, service, curator } = await setup();
+  await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s1", draft: guided({ source_date_or_capture_date: "0731", confirmed_dates: [{ date: "0731", confirmed_by: "curator" }] }) }]);
+  await withdraw(w, curator, "s1");
+  const partial = guided({ source_date_or_capture_date: "0731" });
+  delete partial.source_type;
+  const result = await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "s1", draft: partial }]);
+  assert.equal(result.drafts.skipped_final, 1);
+});
+
+test("round 3b, capture timestamps: an unversioned import reads the day of any well-formed timestamp", async () => {
+  const { w, service } = await setup();
+  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z"];
+  for (const [index, value] of values.entries()) {
+    const row = guided({ source_type: "field_observation", source_date_or_capture_date: value });
+    delete row.observation_contract_version;
+    await spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: `t${index}`, draft: row }]);
+    assert.equal(w.row("evidence_drafts", "evidence_draft_id", `t${index}`).source_date_or_capture_date, value);
+  }
+  const garbage = guided({ source_type: "field_observation", source_date_or_capture_date: "2020-01-01Tnoon" });
+  delete garbage.observation_contract_version;
+  await assert.rejects(spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "t9", draft: garbage }]), /observation or capture date/);
+});
+
+test("round 3b, target years before 1000: the function and legal-standing derivations pad the year", () => {
+  const chain = {
+    contract_version: "function_chain_v1",
+    start: { label: "Community A", date: { mode: "known", date: "0900" } },
+    changes: [{ change: "denomination_changed", date: { mode: "known", date: "0920" }, label: "Community B" }],
+  };
+  assert.deepEqual(deriveFunctions(chain, [890, 910, 925]).map((row) => [row.target_year, row.label]), [[910, "Community A"], [925, "Community B"]]);
+  const claim = { claim_kind: "legal_standing", value_code: "tolerated", earliest_supported_date: "0900", latest_supported_date: "0950", continues_through_observation: false };
+  assert.equal(legalStandingForYear([claim], 925), "tolerated");
+  assert.equal(legalStandingForYear([claim], 960), "not_stated");
 });

@@ -225,7 +225,9 @@ function claimSpan(claim: DatedClaim): { lower: string; upper: string } | undefi
 function claimCoversYear(claim: DatedClaim, year: number): boolean {
   const span = claimSpan(claim);
   if (span === undefined) return false;
-  return span.lower <= `${year}-12-31` && span.upper >= `${year}-01-01`;
+  // a target year before 1000 is written with four digits, as stored dates are
+  const text = String(year).padStart(4, "0");
+  return span.lower <= `${text}-12-31` && span.upper >= `${text}-01-01`;
 }
 
 function active(claim: DatedClaim): boolean {

@@ -94,7 +94,7 @@ const stamps = {
     "verification-map.js": "20261202h", // definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links; the observation-date check moves to partial-date.js
     "partial-date.js": "20261125a", // the portal's observation-date check, reached by the shared date test
     "rapid-entry-contract.js": "20261125a", // the observation date is a real date from 1000 to 2100
-    "function-chain-contract.js": "20261202c", // the v2 frequency list and link context, with the partial-date check exported for the shared date test
+    "function-chain-contract.js": "20261202j", // the v2 frequency list and link context, with the partial-date check exported for the shared date test; a target year before 1000 padded to four digits
     "status-vocabulary.js": "20261202c", // the shared label table of definition 0.1.7, with one glyph table and existence words
     "definition-rules.js": "20261202a", // the proposed-rule switch and open-decision defaults
     "occupancy-contract.js": "20261202j", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap; a year before 1000 padded to four digits

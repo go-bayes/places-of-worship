@@ -249,7 +249,7 @@ SOURCE_TIMESTAMP = re.compile(r'^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3
 def source_date_day(value):
     if 'T' not in value:
         return value
-    match = SOURCE_TIMESTAMP.match(value)
+    match = SOURCE_TIMESTAMP.fullmatch(value)
     return match.group(1) if match else None
 
 
