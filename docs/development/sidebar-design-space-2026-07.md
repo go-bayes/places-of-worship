@@ -1,6 +1,6 @@
 # Data sidebar design space and overlay-ready layer model
 
-Drafted 2026-07-16. This note records a deliberate widening of the sidebar design space, the direction chosen, and the layer model the sidebar must be ready to carry when economic and demographic overlays arrive. Provenance: a GPT-5.6 (high effort) brainstorm over the live runtime on 2026-07-16, curated and decided by the conductor; design authority stays with the project lead, and nothing here is built yet.
+Drafted 2026-07-16. This note records a deliberate widening of the sidebar design space, the direction chosen, and the layer model the sidebar must be ready to carry when economic and demographic overlays arrive. Provenance: an AI-assisted brainstorm over the live runtime on 2026-07-16, curated and decided in review; design authority stays with the project lead, and nothing here is built yet.
 
 ## The problem
 

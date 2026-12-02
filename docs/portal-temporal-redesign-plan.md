@@ -4,9 +4,8 @@
 
 Status: SUPERSEDED (2026-09-04); previously RULED (JB, 2026-08-31) — all twelve section-6 decisions ruled;
 section 7 records the rulings, three amendments, and two follow-up items.
-Produced 2026-08-28 from two independent model designs (Fable 5 with full
-session context; Opus 5 independently on the temporal model), reconciled by
-the session conductor. No code in this plan has been implemented.
+Produced 2026-08-28 from two independent model designs, reconciled into one
+plan. No code in this plan has been implemented.
 
 Portal hub: `docs/portal-data-entry-plan.md`. Related contracts:
 `docs/convex-task-layer-spec.md`, `docs/field-observation-packet-spec.md`.
@@ -365,7 +364,7 @@ plus nominations. **D12** yes — already effected on dev (Bob invited
   the established home for review screenshots — named and referenced from
   the design doc so the reviewed version is identifiable. Renders are
   never committed. A render that must survive the machine or cross
-  machines is banked to the project GCS bucket via the pow-research
+  machines is banked to the project GCS bucket via the private research tier's
   push/pull scripts, on the same rule as other large files. Artifact links
   remain useful from any browser (they are not tied to a machine) but must
   never be the only form of a design put to JB for ruling.

@@ -1,0 +1,54 @@
+# public information boundary check, with the committed built-in patterns only.
+#
+# no secret is read here: project-specific patterns stay out of public CI, and maintainers run them
+# locally before pushing (node scripts/check_public_boundary.mjs --help). the job runs on
+# pull_request_target so that the scanner comes from the base branch (trusted/), not from the pull
+# request, and it never executes or checks out pull-request code: the commits to scan are fetched
+# quietly into an empty repository (subject/) and read as git objects, so neither branch names nor
+# commit subjects reach the log. the log names where a finding is and which built-in rule fired,
+# never the matched text. opaque files missing from the base branch's review list are printed as an
+# advisory. the job blocks a merge only if main requires this check (branch protection).
+name: public boundary
+
+on:
+  pull_request_target:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: check out the trusted scanner (base branch, or main on push)
+        uses: actions/checkout@v4
+        with:
+          path: trusted
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: fetch the commits to scan, as data
+        env:
+          REPO_URL: https://github.com/${{ github.repository }}
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          # the pull request's base, or on a push the commit main pointed at before it
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          git init --quiet subject
+          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            git -C subject fetch --quiet --no-tags "$REPO_URL" "$TARGET_SHA" "$BASE_SHA" > /dev/null 2>&1 || { echo "fetch failed"; exit 1; }
+            echo "RANGE=$BASE_SHA..$TARGET_SHA" >> "$GITHUB_ENV"
+          else
+            git -C subject fetch --quiet --no-tags "$REPO_URL" "$TARGET_SHA" > /dev/null 2>&1 || { echo "fetch failed"; exit 1; }
+            echo "RANGE=$TARGET_SHA" >> "$GITHUB_ENV"
+          fi
+      - name: public information boundary
+        working-directory: subject
+        env:
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        # the tip tree, then the commit messages, paths and blobs introduced in the range (all of history
+        # for a new branch); on a pull request the branch name is read from the event file
+        run: node ../trusted/scripts/check_public_boundary.mjs --ci --rev "$TARGET_SHA" --commits "$RANGE" --branch-from-event --reviewed-list ../trusted/scripts/public-boundary-reviewed-binaries.txt
