@@ -146,6 +146,17 @@ portals see.
 `docs/development/convex-auth-google.config.example.ts` is kept only as a small
 reference copy of the same configuration.
 
+`convex/auth.config.ts` also accepts WorkOS AuthKit access tokens, for the
+planned move to WorkOS as the portals' sole sign-in. It reads
+`WORKOS_CLIENT_ID` from the deployment environment, which must be set before
+the backend is pushed. The backend refuses WorkOS identities unless the
+deployment sets `POW_AUTH_WORKOS=1`; once it does, Google identities are
+accepted only while `POW_AUTH_GOOGLE_ROLLBACK=1` is also set. A WorkOS
+identity is matched only to the `users` row an admin linked to its WorkOS
+user ID, a Google identity by `auth_subject` as before. The portals still
+sign in with Google; their WorkOS client is built at the switchover. The
+plan, the setup and the switch are in `docs/development/workos-sessions.md`.
+
 The deploy key and any OAuth client secret are not public. Configure secrets in
 the Convex dashboard, GitHub secrets, or a local shell environment. Do not paste
 them into chat or commit them.

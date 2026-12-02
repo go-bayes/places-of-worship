@@ -58,13 +58,15 @@ and export bundles. Accepted changes become research data only after export,
 
 | Function | Kind | Roles | Purpose | Writes |
 | --- | --- | --- | --- | --- |
-| `me` | query | signed-in user or anonymous | Return the current project user record, or `null` if not signed in. | None |
-| `bootstrapFirstAdmin` | mutation | setup token plus authenticated user | Create the first active admin when the deployment has no users. | `users` |
+| `me` | query | signed-in user or anonymous | Return the current project user record, or `null` if not signed in. A Google identity is matched by `auth_subject`; a WorkOS identity only by the row linked to its WorkOS user ID (`workos_subject`), and never a disabled row. WorkOS identities are refused unless the deployment sets `POW_AUTH_WORKOS=1`; once it does, Google identities are refused unless `POW_AUTH_GOOGLE_ROLLBACK=1` (`convex/lib/auth.ts`, `findUserForIdentity`; `docs/development/workos-sessions.md`). | None |
+| `bootstrapFirstAdmin` | mutation | setup token plus authenticated user | Create the first active admin when the deployment has no users. Refuses a WorkOS identity: the first admin is made through Google. | `users` |
 | `bootstrapPendingInvites` | mutation | setup token | Create the initial pending admin and RA invites before users claim them. | `users` |
 | `inviteUser` | mutation | `admin` | Create or update a pending invitation and assigned roles. | `users` |
-| `claimInvite` | mutation | invited authenticated user | Bind a pending email invitation to the Google-authenticated subject. | `users` |
+| `claimInvite` | mutation | invited authenticated user | Through Google: bind a pending email invitation to the Google subject (`auth_subject`), as before, for a row never linked to a WorkOS account. A row that is or has been linked (`workos_subject`, or a record in `user_auth_events`) is taken, pending or active, only while the deployment sets `POW_AUTH_GOOGLE_ROLLBACK=1`, with an email Google reports as verified, and never a row bound to another Google account, a service row or a disabled row. Once `POW_AUTH_WORKOS=1`, Google identities are accepted only while that flag is set. Through WorkOS: activate the pending row linked to the WorkOS user ID; nothing is bound, and an account no row is linked to is refused. | `users` |
 | `listUsers` | query | `admin` | List project users, optionally filtered by status. | None |
 | `adminUpsertUser` | internal mutation | `admin key` | Repair a user record: patch roles on an existing user while preserving status (unlike `inviteUser`, which resets active users to pending), or insert a pending invite when no row matches the email. | `users` |
+| `adminLinkWorkosSubject` | internal mutation | `admin key` | Link a WorkOS user ID to the row with the given email, ahead of the person's first WorkOS sign-in, with a note. Refuses service and disabled rows, a row linked to another WorkOS account and a WorkOS account linked to another row; admin, reviewer, curator and PI rows need `handLinked: true`. Called again for the same account with `handLinked: true`, it records the hand confirmation a contributor's link needs once the row gains one of those roles; a WorkOS identity reaches such a row only through a hand-confirmed link. | `users`, `user_auth_events` |
+| `adminUnlinkWorkosSubject` | internal mutation | `admin key` | Remove a row's WorkOS link, with a note, for a person who replaced their WorkOS account; status and roles are kept, and the row stays WorkOS-managed for Google's `claimInvite`. | `users`, `user_auth_events` |
 
 ## `tasks.ts`
 
