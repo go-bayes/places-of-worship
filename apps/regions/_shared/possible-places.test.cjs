@@ -599,7 +599,7 @@ function interactiveMap(rendered, isMobile) {
     assert.match(lastPopup().html, /popup-title">Unnamed place</);
     assert.match(lastPopup().html, /class="popup-revise" href="[^"]*osm_type=way&amp;osm_id=269736970"/);
     assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/way\/269736970"[^>]*>Open OSM</);
-    if (isMobile) assert.doesNotMatch(lastPopup().html, /Edit in OSM/, "the phone popup carries no editor link");
+    if (isMobile) assert.doesNotMatch(lastPopup().html, /Edit in OSM/, "the phone card is built without an editor link");
     else assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=269736970"[^>]*>Edit in OSM</, "the desktop popup opens the editor at the record");
     click(90, 100);
     assert.match(lastPopup().html, /openstreetmap\.org\/way\/814470552/);

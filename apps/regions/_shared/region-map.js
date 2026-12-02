@@ -839,7 +839,7 @@ function osmEditUrl(type, id) {
     : "";
 }
 // the popup's edit link, only where the tile names the object. phones get
-// none: the editor does not work on them (r-d2, 2026-09-04)
+// none, because the editor does not work on them
 function osmEditLinkHtml(props, isMobile) {
   const p = props || {};
   const href = isMobile ? "" : osmEditUrl(p.osm_type, p.osm_id);

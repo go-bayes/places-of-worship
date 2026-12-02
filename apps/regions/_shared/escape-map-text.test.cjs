@@ -63,6 +63,12 @@ const noRawMarkup = (html, message) => {
   assert.equal(osmEditUrl("node", "1&way=2"), "");
   assert.equal(osmEditUrl("area", "1"), "");
   assert.equal(osmEditUrl("node", undefined), "");
+  // the link builder itself: present on desktop, absent on a phone and without an object
+  const { osmEditLinkHtml } = load(["escText", "osmEditUrl", "osmEditLinkHtml"]);
+  assert.match(osmEditLinkHtml({ osm_type: "way", osm_id: 9 }, false), /href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=9"[^>]*>Edit in OSM</);
+  assert.equal(osmEditLinkHtml({ osm_type: "way", osm_id: 9 }, true), "");
+  assert.equal(osmEditLinkHtml({}, false), "");
+  assert.equal(osmEditLinkHtml(null, false), "");
 }
 
 // hover and pinned label, and the census area builders
