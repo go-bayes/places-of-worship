@@ -661,6 +661,13 @@ export async function rederive(
       }
       continue;
     }
+    // a rejected v4 proposal that v5 would derive the same way, from the
+    // same inputs, stays rejected: the version change alone reopens nothing
+    if (existing !== null && existing.review_state === "reviewer_rejected"
+      && existing.derivation_version === OCCUPANCY_DERIVATION_VERSION_V4
+      && existing.inputs_hash === v4HashForYear(year) && !wouldChange(existing, presence)) {
+      continue;
+    }
     if (existing !== null && versionOnly(existing)) {
       if (wouldChange(existing, presence)) {
         await ctx.db.patch(existing._id, { pending_rederivation: pendingFrom(presence, now), updated_at: now });
@@ -1565,7 +1572,14 @@ export async function applyYearDecision(
     if (fresh === undefined) {
       throw new Error(`The newer derivation gives no ${year} state; reject this year, or re-derive the record before deciding it.`);
     }
-    const conflict = presenceConflicts(contributorObservedStatuses(parent)[String(year)], fresh.derived_status);
+    // the contributor's own reading of the year, restored from beneath an
+    // earlier reviewer decision, as rederive reads it
+    let observedStatus = contributorObservedStatuses(parent)[String(year)];
+    if (REVIEWER_SET_BASES.has(((parent.target_year_basis ?? {}) as Record<string, string>)[String(year)] ?? "")) {
+      const own = (await observedYearsBeneathDecisions(ctx, parent.evidence_draft_id, [year])).get(String(year)) ?? null;
+      if (own !== null) observedStatus = own.status;
+    }
+    const conflict = presenceConflicts(observedStatus, fresh.derived_status);
     if (action === "confirm" && conflict) {
       throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
     }
@@ -1969,14 +1983,11 @@ export async function recordBridgeForParent(
   if (inputs.bridges.some((b) => b.link_id === gap.link_id && b.from_year === gap.from_year && b.to_year === gap.to_year)) {
     throw new Error("This gap is already bridged.");
   }
-  // a year held under v3 or earlier would stay as it is, and the bridge
-  // would confirm nothing: the reviewer settles it first. a v4 year is not
-  // held, since the bridge enters the v4 hash as it enters the current one,
-  // so the bridge resets and confirms it as it does a current year
+  // a year held under an earlier derivation version would stay as it is,
+  // and the bridge would confirm nothing: the reviewer settles it first
   const held = (await presenceRows(ctx, parent.evidence_draft_id)).filter((row) =>
     row.target_year >= gap.from_year && row.target_year <= gap.to_year
-    && CONFIRMED_STATES.has(row.review_state)
-    && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION_V4);
+    && CONFIRMED_STATES.has(row.review_state) && row.derivation_version !== OCCUPANCY_DERIVATION_VERSION);
   if (held.length > 0) {
     throw new Error(`${held.map((row) => row.target_year).sort((a, b) => a - b).join(", ")} ${held.length === 1 ? "was" : "were"} confirmed under the earlier rules. Confirm or override ${held.length === 1 ? "that year" : "those years"} under the current rules before bridging.`);
   }
