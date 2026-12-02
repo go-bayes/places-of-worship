@@ -383,7 +383,19 @@ test("v4 to v5: overriding a pending not in use back to in use keeps the correct
   const live = db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded");
   assert.equal(live.length, locations.length);
   assert.ok(live.every((l) => l.review_state === "reviewer_overridden" && l.override_latitude === -43.6 && l.override_uncertainty_radius_m === 500));
-  // overriding to not in use takes the location away, as the newer derivation does
+  // a later confirmation of the derived not in use, on the same record, takes
+  // the kept location away; so does a later override to not in use
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "confirm", undefined, undefined, 5);
+  assert.deepEqual([row2018().review_state, row2018().derived_status], ["reviewer_confirmed", "absent"]);
+  assert.equal(db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, 0);
+  const third = await world();
+  await rederive(third.ctx, third.taskDoc, third.draft, ra._id, "ra", 3);
+  const row3 = () => third.db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  await applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "Worship continued; the council register is wrong.", { status: "present" }, 4);
+  assert.equal(third.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, locations.length);
+  await applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "A later source shows other use only.", { status: "absent" }, 5);
+  assert.equal(third.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, 0);
+  // overriding to not in use straight away takes the location away, as the newer derivation does
   const second = await world();
   await rederive(second.ctx, second.taskDoc, second.draft, ra._id, "ra", 3);
   const again = second.db.tables.derived_target_year_states.find((r) => r.target_year === 2018);

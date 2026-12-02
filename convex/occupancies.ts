@@ -1660,10 +1660,22 @@ export async function applyYearDecision(
       yearLocations = await currentYearLocations();
     }
   }
+  // a decision that writes not in use for a year settled under the current
+  // derivation takes away any location row kept from an earlier version (an
+  // earlier override kept it while the year was in use): the current
+  // derivation gives a not-in-use year no location
+  const dropKeptLocations = async (status: string) => {
+    if (status !== "absent" || presence.derivation_version !== OCCUPANCY_DERIVATION_VERSION) return;
+    for (const row of yearLocations.filter((l) => l.derivation_version !== OCCUPANCY_DERIVATION_VERSION)) {
+      await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
+    }
+    yearLocations = await currentYearLocations();
+  };
   if (!settledUnderCurrent && action === "confirm" && presence.conflicts_observation) {
     throw new Error(`The derived ${year} state conflicts with an observed status; override it with a note or reject it.`);
   }
   if (action === "confirm") {
+    await dropKeptLocations(presence.derived_status);
     await ctx.db.patch(presence._id, { review_state: "reviewer_confirmed", override_status: undefined, ...settled, updated_at: now });
     for (const row of yearLocations) {
       if (row.review_state !== "reviewer_confirmed") await ctx.db.patch(row._id, { review_state: "reviewer_confirmed", updated_at: now });
@@ -1694,6 +1706,7 @@ export async function applyYearDecision(
       throw new Error(`The ${year} state as now derived has no location to correct, so a point or radius would not be kept. Override the status alone, then record the place's location for that year in its periods.`);
     }
     const status = override.status ?? presence.derived_status;
+    await dropKeptLocations(status);
     await ctx.db.patch(presence._id, { review_state: "reviewer_overridden", override_status: status, ...settled, updated_at: now });
     for (const row of yearLocations) {
       await ctx.db.patch(row._id, {
