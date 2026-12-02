@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-52luzJfmbZGZyjdyBUw4G00YaBRki6AoE0cSlTzbnIU='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-bXkie6oP5gHd8Cq+7LYEpaZHGlU9QT1+1gnWOLWkXCk='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Sweden · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,9 +11,8 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Sweden research map; every string traces to
-    // docs/manifests/se-church-membership-1972-2025.json, the committed area
-    // summary, the dated licence assessment, or the live REGION_CONFIG.
+    // public record for the Sweden research map; every string traces to the
+    // source record, the committed area summary, or the live REGION_CONFIG.
     window.OVERVIEW_CONFIG = {
       countryCode: "SE",
       countryName: "Sweden",
@@ -38,7 +37,7 @@
           href: "https://www.svenskakyrkan.se/filer/1374643/Medlemmar%20i%20Svenska%20kyrkan%201972-2025.pdf?id=3016165",
           construct: "Administrative Church of Sweden membership, national total",
           years: "1972–2025 (annual; 1981 has null metrics)",
-          licence: "No reuse terms stated; used with attribution pending confirmation"
+          licence: "No reuse terms stated; used with attribution, and reuse terms have not been confirmed by the Church of Sweden"
         },
         {
           name: "geoBoundaries gbOpen Sweden ADM0",
@@ -51,7 +50,7 @@
       accessData: {
         sourceOfRecord: "Church of Sweden (Svenska kyrkan), <a href=\"https://www.svenskakyrkan.se/statistik\" target=\"_blank\" rel=\"noopener\">Medlemmar i Svenska kyrkan 1972-2025</a>, retrieved 13 July 2026; boundaries from <a href=\"https://www.geoboundaries.org/\" target=\"_blank\" rel=\"noopener\">geoBoundaries</a> Sweden ADM0 (2019).",
         tables: "The Church of Sweden series prints annual national member counts, membership percentages, and year-on-year percentage changes for 1972–2025. The area-summary religious_affiliation fields carry the printed Church of Sweden membership values without recomputation or precision loss. The source prints no population base, no no-religion measure, and no metrics for 1981.",
-        licence: "The Church of Sweden series states no reuse terms and ships with attribution pending confirmation. The geoBoundaries Sweden ADM0 boundary uses the Open Government Licence v3.0.",
+        licence: "The Church of Sweden series states no reuse terms and is published with attribution; reuse terms have not been confirmed by the Church of Sweden. The geoBoundaries Sweden ADM0 boundary uses the Open Government Licence v3.0.",
         script: "scripts/build_se_area_summary.R",
         manifests: [
           { label: "se-church-membership-1972-2025", href: "docs/manifests/se-church-membership-1972-2025.json" }

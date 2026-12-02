@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-d2LPPVON/V/j7jZ19exTYoUpGZaOUbOVzBxEHf2LxfU='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-uQo9/pmIEUbPnxJZvNyeJRMfNgFNUInoY05ieH129hE='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · North Macedonia · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -12,8 +12,7 @@
   <div id="overview-root"></div>
   <script>
     // public record for the North Macedonia research map; every string traces to
-    // research/countries/mk/route-probe.md, the manifest
-    // docs/manifests/mk-census-religion-2021.json, or the live REGION_CONFIG in
+    // the data product in apps/regions/mk/data/ or the live REGION_CONFIG in
     // apps/regions/mk/index.html.
     window.OVERVIEW_CONFIG = {
       countryCode: "MK",
@@ -41,7 +40,7 @@
           href: "https://www.stat.gov.mk/publikacii/2022/POPIS_DZS_web_EN.pdf",
           construct: "Census religious affiliation by municipality, count-valued, thirteen verbatim categories, total resident population (all ages)",
           years: "2021",
-          licence: "No open-data licence stated. Each SSO census book carries the instruction 'When using data contained here, please cite the source'. Derived municipality summaries ship with attribution to the State Statistical Office of the Republic of North Macedonia under the standing build-then-ask ruling; an SSO reuse-confirmation ask is with the project lead. Licence status: needs_review."
+          licence: "No open-data licence stated. Each SSO census book carries the instruction 'When using data contained here, please cite the source'. Derived municipality summaries are published with attribution to the State Statistical Office of the Republic of North Macedonia; reuse terms have not been confirmed by the SSO. Licence status: needs_review."
         },
         {
           name: "OCHA COD-AB North Macedonia ADM2 boundaries",
@@ -54,7 +53,7 @@
       accessData: {
         sourceOfRecord: "State Statistical Office of the Republic of North Macedonia, <a href=\"https://www.stat.gov.mk/\" target=\"_blank\" rel=\"noopener\">SSO</a>: the Census of Population, Households and Dwellings 2021, table T-06, religion by municipality; boundaries from <a href=\"https://data.humdata.org/dataset/cod-ab-mkd\" target=\"_blank\" rel=\"noopener\">OCHA COD-AB North Macedonia ADM2</a>.",
         tables: "Table T-06 is the source of record for the shipped shares. It prints integer counts for thirteen religion categories across the 80 municipalities. Every municipality row's thirteen categories sum to its printed total resident population, and every one of the thirteen religion columns sums to its printed national total; the 80 leaf totals and the thirteen national category totals each sum to the printed national 1,836,713. The City of Skopje aggregate equals the sum of its ten constituent municipalities in every category. Both margins close integer-exact; no cell is suppressed (the English-edition footnote, that religion categories refer to occurrences over 500 at the country level, is a category-selection note, not cell suppression). The MakStat PxWeb API navigation is disabled to automated access; the enduring published census book is therefore the transcription source, and it reconciles exactly. The area-summary religious_affiliation_percent field sums the nine affiliation lines; no_religion_percent is the single Non-believer (atheist) line; the Undeclared, Unknown, and administratively-sourced lines stay in the denominator and in neither slot.",
-        licence: "No open-data licence is stated on any SSO census product. The SSO asserts copyright ('© Државен завод за статистика' / '© State Statistical Office', stat.gov.mk/KopjrajtStatistika_en.aspx, retrieved 2026-07-12); each census book instructs 'When using data contained here, please cite the source'. This product is a derived aggregate of an openly published table, leaking no microdata; the municipality summaries ship with attribution to the State Statistical Office of the Republic of North Macedonia under the standing build-then-ask ruling while a reuse confirmation is pending (licence_status needs_review). The OCHA COD-AB North Macedonia ADM2 boundary is CC BY-IGO per the HDX release metadata, source EuroGeographics and the SSO NTES nomenclature.",
+        licence: "No open-data licence is stated on any SSO census product. The SSO asserts copyright ('© Државен завод за статистика' / '© State Statistical Office', stat.gov.mk/KopjrajtStatistika_en.aspx, retrieved 2026-07-12); each census book instructs 'When using data contained here, please cite the source'. This product is a derived aggregate of an openly published table, leaking no microdata; the municipality summaries are published with attribution to the State Statistical Office of the Republic of North Macedonia; reuse terms have not been confirmed by the SSO (licence_status needs_review). The OCHA COD-AB North Macedonia ADM2 boundary is CC BY-IGO per the HDX release metadata, source EuroGeographics and the SSO NTES nomenclature.",
         script: "scripts/build_mk_area_summary.R",
         manifests: [
           { label: "mk-census-religion-2021", href: "docs/manifests/mk-census-religion-2021.json" }

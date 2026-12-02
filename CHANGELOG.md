@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### 2026-12-02 (internal process wording removed from published data and pages)
+
+- The census-religion data products and their map pages state each source's licence, attribution and caveats as public facts. Wording about the project's internal process is gone: references to internal rulings and approvals, the shorthand for licence handling while reuse terms are unconfirmed, outstanding or planned requests to statistics offices and the contact addresses used for them, references to private correspondence and internal notes, task numbers, and agent working notes. Where an office has not confirmed reuse terms, the text now says so; where an office confirmed them, the text gives the date. Licence names, quoted provider terms, attribution strings, required notices, numbers and methods are unchanged.
+- Data products (`apps/regions/<cc>/data/`) of 46 countries change text fields only: licence names and `redistribution_limits` where they carried process wording, and some `notes`, `access_limits`, `site_snapshot.notes`, `data_status_note`, `generated_by`, indicator and visual-layer descriptions, and row-level `population_total_basis`. `quality_flag` tokens that named the process lose that part (for example `licence_needs_review_build_then_ask` becomes `licence_needs_review`), in the JSON and its CSV copy. Keys, row values and status codes are unchanged; the map reads none of the renamed tokens. The columnar copies (`*.columns.json`), their manifest and the page pins are regenerated.
+- The region pages (`index.html`, `overview.html`) and the hub (`apps/regions/index.html`) are cleaned of the same wording in their credits, licence notes and code comments, and the overview pages no longer point to research notes held outside this repository. Content-security-policy hashes and the region catalogue are regenerated.
+- A new CI check, `scripts/check_public_text.mjs`, fails when a data product or region page carries any of the patterns in `scripts/public-text-markers.json`. The area-summary builders kept in the project's private records source `scripts/lib/public_text_guard.R`, which reads the same patterns and stops a build before it writes a product that carries them, so a rebuild cannot restore the wording. A builder run from this repository writes its build manifest under `docs/manifests/`; `.gitignore` now keeps those files local. Tests: `scripts/check_public_text.node-test.mjs`.
+- `docs/using-the-census-religion-data.md`, `docs/data-storage-pipeline.md` and `docs/development/layer-families-design-2026-08-29.md` describe licence handling in the same plain terms.
+- Earlier versions of these files remain in the repository's history.
+
 ### 2026-12-02 (personal details removed from public data files)
 
 - `apps/regions/nz/data/nz_places.json` no longer carries the `phone` field: 593 of its 3,618 records held a telephone number copied from OpenStreetMap, some of them mobiles. The current maps do not read the field; two archived map prototypes show it only when it is present.

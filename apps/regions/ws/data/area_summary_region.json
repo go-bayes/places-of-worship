@@ -5,7 +5,7 @@
   "country_code": "WS",
   "data_status": "staged_coarser_grain_partial_layer",
   "data_status_note": "The four-region layer is an exact roll-up of the committed 51-constituency product.",
-  "partial_layer": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until the Samoa Bureau of Statistics supplies a constituency vector; the full constituency table ships in the committed data product.",
+  "partial_layer": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until a licensed constituency boundary layer is available; the full constituency table ships in the committed data product.",
   "boundary_set": {
     "boundary_set_id": "ws-statistical-region-2011-spc-pdh",
     "country_code": "WS",
@@ -28,13 +28,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "apps/regions/ws/data/area_summary_constituency.json",
       "licence": {
-        "name": "SBS asserts a bare copyright with no explicit reuse grant (verbatim: \"Copyright ©  Samoa Bureau of Statistics (SBS), Apia, Samoa, 2022.\"). No SBS terms-of-use or open-data licence page was located. This build ships derived aggregate rates with SBS attribution under the project lead's use-for-now ruling (2026-07-11). Written SBS confirmation of reuse terms remains pending. The licence position is needs_review.",
+        "name": "SBS asserts a bare copyright with no explicit reuse grant (verbatim: \"Copyright ©  Samoa Bureau of Statistics (SBS), Apia, Samoa, 2022.\"). No SBS terms-of-use or open-data licence page was located. This build publishes derived aggregate rates with attribution to SBS. Reuse terms have not been confirmed by SBS. The licence position is needs_review.",
         "url": "https://www.sbs.gov.ws/",
         "attribution": "Source: Samoa Bureau of Statistics (SBS), Census of Samoa 2021, Table 2"
       },
       "citation": "Samoa Bureau of Statistics, Population and Housing Census 2021, Table 2: Total population by sex, religion and place of residence.",
       "access_limits": "Public download from the SBS website; the workbook sha256 is a build gate.",
-      "redistribution_limits": "SBS grants no explicit reproduction permission; the 2021 report prints only a bare copyright. This build publishes DERIVED aggregate rates with SBS attribution and holds raw inputs git-ignored; the project lead approved the use-for-now position on 2026-07-11 (PI task 3), and written SBS confirmation of reuse terms is the clean path and remains pending (licence_status needs_review).",
+      "redistribution_limits": "SBS grants no explicit reproduction permission; the 2021 report prints only a bare copyright. This build publishes DERIVED aggregate rates with SBS attribution and holds raw inputs git-ignored; reuse terms have not been confirmed by SBS (licence_status needs_review).",
       "notes": "The region product reads the committed 51-constituency summary as its governed census input and sums every published count by the area_code prefix. The four-region result is exact arithmetic on the census workbook's own hierarchy; no value is allocated or inferred."
     },
     {
@@ -65,7 +65,7 @@
       "method": "Sum the committed constituency population_total values by the aua, nwu, rou, and sav area_code prefixes.",
       "temporal_coverage": "2021 Census of Samoa, Table 2.",
       "spatial_coverage": "Four census statistical regions.",
-      "quality_notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until the Samoa Bureau of Statistics supplies a constituency vector; the full constituency table ships in the committed data product."
+      "quality_notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until a licensed constituency boundary layer is available; the full constituency table ships in the committed data product."
     },
     {
       "indicator_id": "religious_affiliation_percent",
@@ -76,7 +76,7 @@
       "method": "100 times the summed constituency religious_affiliation_count divided by the summed constituency population_total.",
       "temporal_coverage": "2021 Census of Samoa, Table 2.",
       "spatial_coverage": "Four census statistical regions.",
-      "quality_notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until the Samoa Bureau of Statistics supplies a constituency vector; the full constituency table ships in the committed data product."
+      "quality_notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until a licensed constituency boundary layer is available; the full constituency table ships in the committed data product."
     },
     {
       "indicator_id": "no_religion_percent",
@@ -87,7 +87,7 @@
       "method": "100 times the summed constituency NO RELIGION count divided by the summed constituency population_total.",
       "temporal_coverage": "2021 Census of Samoa, Table 2.",
       "spatial_coverage": "Four census statistical regions.",
-      "quality_notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until the Samoa Bureau of Statistics supplies a constituency vector; the full constituency table ships in the committed data product."
+      "quality_notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until a licensed constituency boundary layer is available; the full constituency table ships in the committed data product."
     }
   ],
   "visual_layers": [
@@ -109,7 +109,7 @@
       "aggregation_rule": "Exact sum of committed constituency counts by census-region area_code prefix.",
       "uncertainty_display": "quality_flag",
       "default_visibility": true,
-      "notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until the Samoa Bureau of Statistics supplies a constituency vector; the full constituency table ships in the committed data product."
+      "notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until a licensed constituency boundary layer is available; the full constituency table ships in the committed data product."
     },
     {
       "visual_layer_id": "ws-region-no-religion-share",
@@ -129,7 +129,7 @@
       "aggregation_rule": "Exact sum of committed constituency counts by census-region area_code prefix.",
       "uncertainty_display": "quality_flag",
       "default_visibility": false,
-      "notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until the Samoa Bureau of Statistics supplies a constituency vector; the full constituency table ships in the committed data product."
+      "notes": "Religion is published and staged for 51 electoral constituencies, but no licensed constituency boundary layer exists. The map renders the census's four statistical regions, the workbook's own roll-up, until a licensed constituency boundary layer is available; the full constituency table ships in the committed data product."
     }
   ],
   "rows": [

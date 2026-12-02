@@ -14,7 +14,7 @@
     "source_dataset_id": null,
     "snapshot_date": null,
     "basis": "no governed Burkina Faso place-of-worship snapshot is included in this census-affiliation release",
-    "notes": "The Burkina Faso lane ships census-affiliation metrics only."
+    "notes": "This Burkina Faso product carries census-affiliation metrics only."
   },
   "source_datasets": [
     {
@@ -32,7 +32,7 @@
       "citation": "INSD, Recensement général de la population et de l'habitation 2006, État et structure de la population, Table A5.5 (13 regions).",
       "access_limits": "Open web PDF.",
       "redistribution_limits": "INSD publication reuse rights are unresolved. The cached legal page footer states “© 2020 INSD - Tous droits reservés” and the same page subjects published data to a named Accord de licence de données ouvertes (“L’accès aux Données publiées par l’Institut national de la statistique et de la démographie, y compris les Données mises à disposition sur ce site web et sur l’Open Data Portal, ainsi que leur utilisation, sont soumis aux exigences énoncées dans l’Accord de licence de données ouvertes.”) whose linked text was not captured in this cache. The cached 2019 microdata catalogue terms state “Les données et autres matériels ne seront pas redistribués ou vendus à d'autres personnes, institutions ou organisations sans l'accord écrit l'INSD.”; those catalogue terms govern the microdata and do not establish a publication licence for the cached census PDFs or a derived map product.",
-      "notes": "Exact category counts for 13 regions and the national row on the full resident denominator 14,017,262. The 45 provincial rows in Tables A5.4-A5.6 remain a documented but unverified route and are not extracted in this lane."
+      "notes": "Exact category counts for 13 regions and the national row on the full resident denominator 14,017,262. The 45 provincial rows in Tables A5.4-A5.6 remain a documented but unverified route and are not extracted in this product."
     },
     {
       "source_dataset_id": "insd-rgph-2019-resultats-definitifs",

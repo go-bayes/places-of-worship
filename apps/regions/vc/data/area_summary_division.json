@@ -4,7 +4,7 @@
   "generated_by": "pipeline/build_vc_area_summary.R",
   "country_code": "VC",
   "data_status": "staged_percentage_only_partial_layer",
-  "data_status_note": "Staged for the conductor gate. The product contains two census waves and eleven opt-in Christian-denomination shares at census-division grain.",
+  "data_status_note": "The product contains two census waves and eleven opt-in Christian-denomination shares at census-division grain.",
   "partial_layer": "Percentage-only census tables covering Christian denominations only; shares of division population, with the non-Christian, no-religion, and not-stated remainder unprinted at this grain.",
   "boundary_set": {
     "boundary_set_id": "vc-census-division-2012-uscb-demobase-adm1",
@@ -28,13 +28,13 @@
       "retrieval_date": "2026-07-13",
       "local_path": "research/countries/vc/division-tables-transcription-2026-07-13.md",
       "licence": {
-        "name": "All rights reserved; needs review under build-then-ask posture",
+        "name": "All rights reserved; reuse terms not yet confirmed",
         "url": "https://stats.gov.vc/terms-and-conditions/",
         "attribution": "Statistical Office, Government of Saint Vincent and the Grenadines"
       },
       "citation": "Statistical Office, Government of Saint Vincent and the Grenadines. Population and Housing Census Report 2012, Tables 2.12 and 2.13.",
-      "access_limits": "The source tables are image-only. The conductor transcription is the authoritative build input.",
-      "redistribution_limits": "Derived division summaries ship with attribution while the Statistical Office reuse-confirmation ask is recorded for the PI; the source site states all rights reserved.",
+      "access_limits": "The source tables are image-only. A manual transcription of the printed tables is the authoritative build input.",
+      "redistribution_limits": "The source site states all rights reserved and no reuse terms are stated. The derived division summaries are published with attribution to the Statistical Office; reuse terms have not been confirmed by the Statistical Office.",
       "notes": "Percentage-only census tables covering Christian denominations only; shares of division population, with the non-Christian, no-religion, and not-stated remainder unprinted at this grain."
     },
     {
@@ -45,7 +45,7 @@
       "retrieval_date": "2026-07-13",
       "local_path": "research/countries/vc/data/raw/geometry_recon/uscb-svg-2012-census-data.zip",
       "licence": {
-        "name": "U.S. government work posture",
+        "name": "U.S. government work",
         "url": "https://www2.census.gov/foia/ds_policies/ds027.pdf",
         "attribution": "U.S. Census Bureau Demobase"
       },

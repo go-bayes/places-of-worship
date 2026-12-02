@@ -25,13 +25,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/ki_census/ki_census_tables_1990.xlsx",
       "licence": {
-        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and are published as summaries only, not raw data; KINSO confirmed and encouraged this use on 2026-07-13. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://nso.gov.ki",
         "attribution": "Kiribati National Statistics Office, 1990 Census of Population and Housing"
       },
       "citation": "Kiribati National Statistics Office, 1990 Census, Table 10 Religion by Island.",
       "access_limits": null,
-      "redistribution_limits": "Derived island summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived island summaries only; no reuse licence is stated, and KINSO confirmed and encouraged this use on 2026-07-13.",
       "notes": "All persons, all ages; 23-island roster. Reconciled at build time against the printed island and category margins."
     },
     {
@@ -42,13 +42,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/ki_census/ki_census_tables_1995.xlsx",
       "licence": {
-        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and are published as summaries only, not raw data; KINSO confirmed and encouraged this use on 2026-07-13. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://nso.gov.ki",
         "attribution": "Kiribati National Statistics Office, 1995 Census of Population and Housing"
       },
       "citation": "Kiribati National Statistics Office, 1995 Census, Table 10 Religion by Island.",
       "access_limits": null,
-      "redistribution_limits": "Derived island summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived island summaries only; no reuse licence is stated, and KINSO confirmed and encouraged this use on 2026-07-13.",
       "notes": "All persons, all ages; 20-island roster. Reconciled at build time against the printed island and category margins."
     },
     {
@@ -59,13 +59,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/ki_census/ki_census_tables_2000.xlsx",
       "licence": {
-        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and are published as summaries only, not raw data; KINSO confirmed and encouraged this use on 2026-07-13. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://nso.gov.ki",
         "attribution": "Kiribati National Statistics Office, 2000 Census of Population and Housing"
       },
       "citation": "Kiribati National Statistics Office, 2000 Census, Table 10 Religion by Island.",
       "access_limits": null,
-      "redistribution_limits": "Derived island summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived island summaries only; no reuse licence is stated, and KINSO confirmed and encouraged this use on 2026-07-13.",
       "notes": "All persons, all ages; 23-island roster. Reconciled at build time against the printed island and category margins."
     },
     {
@@ -76,13 +76,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/ki_census/ki_census_tables_2005.xlsx",
       "licence": {
-        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and are published as summaries only, not raw data; KINSO confirmed and encouraged this use on 2026-07-13. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://nso.gov.ki",
         "attribution": "Kiribati National Statistics Office, 2005 Census of Population and Housing"
       },
       "citation": "Kiribati National Statistics Office, 2005 Census, Table 10 Religion by Island.",
       "access_limits": null,
-      "redistribution_limits": "Derived island summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived island summaries only; no reuse licence is stated, and KINSO confirmed and encouraged this use on 2026-07-13.",
       "notes": "All persons, all ages; 23-island roster. Reconciled at build time against the printed island and category margins."
     },
     {
@@ -93,13 +93,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/ki_census/ki_census_tables_2010.xlsx",
       "licence": {
-        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and are published as summaries only, not raw data; KINSO confirmed and encouraged this use on 2026-07-13. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://nso.gov.ki",
         "attribution": "Kiribati National Statistics Office, 2010 Census of Population and Housing"
       },
       "citation": "Kiribati National Statistics Office, 2010 Census, Table 10 Religion by Island.",
       "access_limits": null,
-      "redistribution_limits": "Derived island summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived island summaries only; no reuse licence is stated, and KINSO confirmed and encouraged this use on 2026-07-13.",
       "notes": "All persons, all ages; 23-island roster. Reconciled at build time against the printed island and category margins."
     },
     {
@@ -110,13 +110,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/ki_census/ki_2015_census_report_vol1.pdf",
       "licence": {
-        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and are published as summaries only, not raw data; KINSO confirmed and encouraged this use on 2026-07-13. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://nso.gov.ki",
         "attribution": "Kiribati National Statistics Office, 2015 Population Census"
       },
       "citation": "Kiribati National Statistics Office, 2015 Population Census Report Volume 1, Table 6.",
       "access_limits": null,
-      "redistribution_limits": "Derived island summaries only; no reuse licence is stated. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "Derived island summaries only; no reuse licence is stated, and KINSO confirmed and encouraged this use on 2026-07-13.",
       "notes": "All persons; 24-island roster with Betio enumerated separately from South Tarawa. Population and No religion transcribed from the printed table images; the 14 printed categories sum to 110,136 nationally and No religion sums to 51."
     },
     {
@@ -127,13 +127,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/ki_census/ki_2020_general_report.pdf",
       "licence": {
-        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and ship STAGED pending a PI licence ruling (summaries-not-raw-data stance). The restricted Pacific Data Hub microdata are unused and do not bind.",
+        "name": "The KINSO census reports (2015 Vol 1, 2020 General Report) and the historical Excel tables (1990-2010) carry no stated reuse licence and no rights page. The SPC/KINSO Census Atlas 2022 carries an explicit partial-reproduction-with- acknowledgement clause (recorded, but the Atlas island pies are not used for the 1990-2015 island waves). The derived island summaries carry attribution to the Kiribati National Statistics Office (and SPC) and are published as summaries only, not raw data; KINSO confirmed and encouraged this use on 2026-07-13. The restricted Pacific Data Hub microdata are unused and do not bind.",
         "url": "https://nso.gov.ki",
         "attribution": "Kiribati National Statistics Office, 2020 Population and Housing Census"
       },
       "citation": "Kiribati National Statistics Office, 2020 Population and Housing Census General Report, Table G-3.",
       "access_limits": null,
-      "redistribution_limits": "National context only; not published as an island wave. Ships STAGED pending a PI ruling.",
+      "redistribution_limits": "National context only; not published as an island wave.",
       "notes": "National religion only (island religion in 2020 is published as Census Atlas pie charts and held in licensed microdata). Seventeen categories sum to 119,438; KPC (10,016) and KUC (25,322) combine to 35,338, the Atlas KUC-KPC collapse. Carried as recorded national context, never as an island wave."
     },
     {
@@ -256,7 +256,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -282,7 +282,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -308,7 +308,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -334,7 +334,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -360,7 +360,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -386,7 +386,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -412,7 +412,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -438,7 +438,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -464,7 +464,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -490,7 +490,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -516,7 +516,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -542,7 +542,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -568,7 +568,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -594,7 +594,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -620,7 +620,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -646,7 +646,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -672,7 +672,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -698,7 +698,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -724,7 +724,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -750,7 +750,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -776,7 +776,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -802,7 +802,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -828,7 +828,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -854,7 +854,7 @@
         "kinso-census-1990-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1990_eight_category;no_not_stated_category;nine_person_unaccounted_residual_disclosed_south_tarawa_abemama_tabiteuea;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -880,7 +880,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -906,7 +906,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -932,7 +932,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -958,7 +958,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -984,7 +984,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1010,7 +1010,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1036,7 +1036,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1062,7 +1062,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1088,7 +1088,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1114,7 +1114,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1140,7 +1140,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1166,7 +1166,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1192,7 +1192,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1218,7 +1218,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1244,7 +1244,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1270,7 +1270,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1296,7 +1296,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1322,7 +1322,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1348,7 +1348,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1374,7 +1374,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1400,7 +1400,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;enumerated_within_combined_phoenix_line_column_1995;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;enumerated_within_combined_phoenix_line_column_1995;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1426,7 +1426,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;enumerated_within_combined_phoenix_line_column_1995;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;enumerated_within_combined_phoenix_line_column_1995;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1452,7 +1452,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;enumerated_within_combined_phoenix_line_column_1995;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;enumerated_within_combined_phoenix_line_column_1995;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1478,7 +1478,7 @@
         "kinso-census-1995-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;enumerated_within_combined_phoenix_line_column_1995;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;enumerated_within_combined_phoenix_line_column_1995;frame_1995_six_category;no_no_religion_category_affiliation_equals_population;phoenix_and_line_islands_enumerated_in_one_combined_column;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1504,7 +1504,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1530,7 +1530,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1556,7 +1556,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1582,7 +1582,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1608,7 +1608,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1634,7 +1634,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1660,7 +1660,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1686,7 +1686,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1712,7 +1712,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1738,7 +1738,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1764,7 +1764,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1790,7 +1790,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1816,7 +1816,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1842,7 +1842,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1868,7 +1868,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1894,7 +1894,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1920,7 +1920,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1946,7 +1946,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1972,7 +1972,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -1998,7 +1998,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2024,7 +2024,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2050,7 +2050,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2076,7 +2076,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2102,7 +2102,7 @@
         "kinso-census-2000-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2000_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2128,7 +2128,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2154,7 +2154,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2180,7 +2180,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2206,7 +2206,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2232,7 +2232,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2258,7 +2258,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2284,7 +2284,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2310,7 +2310,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2336,7 +2336,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2362,7 +2362,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2388,7 +2388,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2414,7 +2414,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2440,7 +2440,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2466,7 +2466,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2492,7 +2492,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2518,7 +2518,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2544,7 +2544,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2570,7 +2570,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2596,7 +2596,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2622,7 +2622,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2648,7 +2648,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2674,7 +2674,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2700,7 +2700,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2726,7 +2726,7 @@
         "kinso-census-2005-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2005_nine_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2752,7 +2752,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2778,7 +2778,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2804,7 +2804,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2830,7 +2830,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2856,7 +2856,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2882,7 +2882,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2908,7 +2908,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "count_includes_betio_enumerated_within_south_tarawa_through_2010;frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2934,7 +2934,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "unit_absent_this_wave;betio_enumerated_within_south_tarawa_through_2010;frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2960,7 +2960,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -2986,7 +2986,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3012,7 +3012,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3038,7 +3038,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3064,7 +3064,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3090,7 +3090,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3116,7 +3116,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3142,7 +3142,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3168,7 +3168,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3194,7 +3194,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3220,7 +3220,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3246,7 +3246,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3272,7 +3272,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3298,7 +3298,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3324,7 +3324,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3350,7 +3350,7 @@
         "kinso-census-2010-table10-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2010_twelve_category;not_stated_residual_in_denominator;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3376,7 +3376,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3402,7 +3402,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3428,7 +3428,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3454,7 +3454,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3480,7 +3480,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3506,7 +3506,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3532,7 +3532,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3558,7 +3558,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3584,7 +3584,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3610,7 +3610,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3636,7 +3636,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3662,7 +3662,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3688,7 +3688,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3714,7 +3714,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3740,7 +3740,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3766,7 +3766,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3792,7 +3792,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3818,7 +3818,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3844,7 +3844,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3870,7 +3870,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3896,7 +3896,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3922,7 +3922,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3948,7 +3948,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     },
     {
       "country_code": "KI",
@@ -3974,7 +3974,7 @@
         "kinso-census-2015-report-table6-religion-by-island",
         "geoboundaries-kir-adm2-2017"
       ],
-      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review_pending_pi_task_15;boundary_odbl_1_0"
+      "quality_flag": "frame_2015_fourteen_category;no_not_stated_category;betio_enumerated_separately;census_affiliation;all_persons_all_ages_universe;single_select_reported_religion;broad_affiliation_comparable_1990_2015;denomination_detail_widens_over_time;licence_needs_review;boundary_odbl_1_0"
     }
   ]
 }

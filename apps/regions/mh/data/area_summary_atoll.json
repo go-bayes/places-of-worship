@@ -25,13 +25,13 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/mh_census/mh_2021_census_vol1.pdf",
       "licence": {
-        "name": "The 2021 RMI Census Volume 1 carries an explicit EPPSO/SPC partial-reproduction- with-acknowledgement clause (quoted verbatim in the manifest). The derived atoll summaries carry attribution to the RMI Economic Policy, Planning and Statistics Office (EPPSO) and the Pacific Community (SPC) and ship under the build-then-ask ruling while an EPPSO courtesy reuse-confirmation ask goes out; a PI ruling confirms the clause suffices for the project's derived summaries.",
+        "name": "The 2021 RMI Census Volume 1 carries an explicit EPPSO/SPC partial-reproduction- with-acknowledgement clause. The derived atoll summaries carry attribution to the RMI Economic Policy, Planning and Statistics Office (EPPSO) and the Pacific Community (SPC) and are published under that clause; EPPSO has not confirmed reuse terms.",
         "url": "https://sdd.spc.int/digital_library/republic-marshall-islands-2021-census-report-volume-1-basic-tables-and",
         "attribution": "Marshall Islands EPPSO and Pacific Community (SPC), 2021 RMI Census of Population and Housing"
       },
       "citation": "Marshall Islands EPPSO and SPC, 2021 RMI Census Report Volume 1: Basic Tables and Administrative Report, Table 9.",
       "access_limits": null,
-      "redistribution_limits": "Derived atoll summaries only. Ships with EPPSO/SPC attribution under the partial-reproduction clause and the build-then-ask ruling, pending a PI licence ruling.",
+      "redistribution_limits": "Derived atoll summaries only. Published with EPPSO/SPC attribution under the partial-reproduction clause; the licence position is under review.",
       "notes": "All persons, all ages; 25 atoll/island rows x 16 religion categories. Every atoll row closes to its printed total, the 25 rows close column-wise to the national totals for all 16 categories, and Rural (8,963) + Urban (32,612) = Total (41,575). Bikini and Rongelap print zero population."
     },
     {
@@ -154,7 +154,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -252,7 +252,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -350,7 +350,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -448,7 +448,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -546,7 +546,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0;zero_population_atoll;no_boundary_feature_map_join_excludes_bikini;shares_null_zero_denominator",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0;zero_population_atoll;no_boundary_feature_map_join_excludes_bikini;shares_null_zero_denominator",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -644,7 +644,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -742,7 +742,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -840,7 +840,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -938,7 +938,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1036,7 +1036,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1134,7 +1134,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1232,7 +1232,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1330,7 +1330,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1428,7 +1428,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1526,7 +1526,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1624,7 +1624,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1722,7 +1722,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1820,7 +1820,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -1918,7 +1918,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -2016,7 +2016,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -2114,7 +2114,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0;zero_population_atoll;has_boundary_feature;shares_null_zero_denominator",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0;zero_population_atoll;has_boundary_feature;shares_null_zero_denominator",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -2212,7 +2212,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -2310,7 +2310,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -2408,7 +2408,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",
@@ -2506,7 +2506,7 @@
         "mh-census-2021-vol1-table-9-religion",
         "geoboundaries-mhl-adm1-2017"
       ],
-      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_pending_pi_ruling_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
+      "quality_flag": "census_affiliation;all_persons_all_ages_universe;denominator_resident_population_atoll_total;affiliation=sum_of_fifteen_religious_categories;no_religion=none_line_only_no_separate_refused_or_notstated;single_wave_2021;source_frame_2021_sixteen_category;licence_needs_review_eppso_spc_partial_reproduction_clause;boundary_odbl_1_0",
       "composition": [
         {
           "label_verbatim": "United Church of Christ",

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-1GymJ+y1xhfWILP9WZa7vkCKdSpEdJePDkEE3Ca9mVA='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-nie7kLKQPaHpH/ztPXKzQI3NnImoFUJevUMONMlMkwI='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Sri Lanka · Map overview</title>
   <link href="../../shared/map-shell.css" rel="stylesheet">
@@ -11,8 +11,7 @@
 <body>
   <div id="overview-root"></div>
   <script>
-    // public record for the Sri Lanka research map; every string traces to
-    // research/countries/lk/route-probe.md (probe and build appendix), the
+    // public record for the Sri Lanka research map; every string traces to the
     // data product apps/regions/lk/data/area_summary_district.json (indicator
     // declarations, quality flags, and source), or the live REGION_CONFIG in
     // apps/regions/lk/index.html. the minority-share design declarations, the
@@ -43,14 +42,14 @@
           href: "https://www.statistics.gov.lk/abstract2023/CHAP2/2.14.pdf",
           construct: "Census religion by person, exact counts in six categories (Buddhist, Hindu/Hindus, Islam/Muslims, Roman Catholic/Catholics, Other Christian/Christians, Other/Others) by district; the harmonised pre-2024 waves in one table, with the 2001 northern and eastern coverage gap marked on the page",
           years: "1981, 2001, 2012",
-          licence: "DCS asserts all rights reserved (website footer, quoted verbatim in the probe); no open-data licence located. The project lead confirmed on 2026-07-11 that the derived-summaries-with-attribution stance extends to DCS; the derived category summaries ship with DCS attribution while a reuse ask is outgoing, and the page reverts in a single commit if DCS objects. The raw census PDFs stay git-ignored"
+          licence: "DCS asserts all rights reserved (website footer); no open-data licence located. The derived category summaries ship with DCS attribution; reuse terms have not been confirmed by DCS, and the page will be withdrawn if DCS objects. The raw census PDFs stay git-ignored"
         },
         {
           name: "DCS Census of Population and Housing 2024, Preliminary Report, Table A3 (district counts and percentages) and Table 8 (national)",
           href: "https://www.statistics.gov.lk/Resource/en/Population/CPH_2024/Population_Preliminary_Report.pdf",
           construct: "Census religion by person, exact counts in the six-category census-table frame (Buddhist, Hindu, Islam, Roman Catholic, Other Christian, Other) by district; the 2024 wave, full island (25 districts), with the national row (total 21,781,800; Buddhist 15,199,093) as the reconciliation anchor",
           years: "2024",
-          licence: "DCS asserts all rights reserved; no open-data licence located. Derived summaries ship with DCS attribution while a reuse ask is outgoing (project-lead ruling, 2026-07-11); raw report PDF stays git-ignored"
+          licence: "DCS asserts all rights reserved; no open-data licence located. Derived summaries ship with DCS attribution; reuse terms have not been confirmed by DCS; raw report PDF stays git-ignored"
         },
         {
           name: "geoBoundaries LKA ADM3 (Divisional Secretariat) boundaries, dissolved to the 25 districts",
@@ -61,10 +60,10 @@
         }
       ],
       accessData: {
-        note: "DCS asserts all rights reserved with no open-data licence located; the project lead confirmed on 2026-07-11 that the derived-summaries-with-attribution stance extends to DCS and a reuse ask is outgoing. The committed products are the derived area summary and a simplified district boundary only; the raw census PDFs and the boundary GeoJSON are not committed.",
+        note: "DCS asserts all rights reserved with no open-data licence located, and reuse terms have not been confirmed by DCS. The committed products are the derived area summary and a simplified district boundary only; the raw census PDFs and the boundary GeoJSON are not committed.",
         sourceOfRecord: "Department of Census and Statistics (DCS), Sri Lanka: <a href=\"https://www.statistics.gov.lk/abstract2023/CHAP2/2.14.pdf\" target=\"_blank\" rel=\"noopener\">Statistical Abstract 2023 Table 2.14</a> (1981, 2012 district counts) with the standalone 2001 district table (p9p9Religion.pdf) for 2001, and the <a href=\"https://www.statistics.gov.lk/Resource/en/Population/CPH_2024/Population_Preliminary_Report.pdf\" target=\"_blank\" rel=\"noopener\">Census 2024 Preliminary Report Table A3</a> for 2024; boundaries from <a href=\"https://www.geoboundaries.org/\" target=\"_blank\" rel=\"noopener\">geoBoundaries LKA ADM3</a>, dissolved to the 25 districts.",
         tables: "The district religion tables are the source of record: 25 modern districts by four waves, each printing Buddhist, Hindu, Islam, Roman Catholic, Other Christian and Other as exact counts. Every district total equals the sum of its six categories, and every district category column sums exactly to the published national anchor per wave (1981 14,846,750 on 24 districts; 2001 16,929,689 on the 18 enumerated districts; 2012 20,359,439; 2024 21,781,800). The area-summary religious_affiliation_percent field carries the Buddhist reference-group share and no_religion_percent carries its exact complement, the minority share; each row's quality_flag carries the verbatim six-category composition. The seven 2001 unenumerated districts carry the DCS estimated total and null religion; 1981 Kilinochchi is null.",
-        licence: "DCS asserts all rights reserved (\"@ All Rights Reserved\", website footer) with no open-data licence located. The project lead confirmed on 2026-07-11 that the derived-summaries-with-attribution stance extends to DCS; the derived category summaries therefore ship with DCS attribution while a reuse ask is outgoing, and the page reverts in a single commit if DCS objects. The geoBoundaries LKA ADM3 geometry is CC BY 3.0 IGO with attribution, OCHA ROAP / Survey Department of Sri Lanka lineage.",
+        licence: "DCS asserts all rights reserved (\"@ All Rights Reserved\", website footer) with no open-data licence located. The derived category summaries ship with DCS attribution; reuse terms have not been confirmed by DCS, and the page will be withdrawn if DCS objects. The geoBoundaries LKA ADM3 geometry is CC BY 3.0 IGO with attribution, OCHA ROAP / Survey Department of Sri Lanka lineage.",
         script: "scripts/build_lk_area_summary.R",
         manifests: [
           { label: "lk-census-religion-1981-2024", href: "docs/manifests/lk-census-religion-1981-2024.json" }

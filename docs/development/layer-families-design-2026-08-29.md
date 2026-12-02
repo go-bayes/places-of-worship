@@ -69,7 +69,7 @@ Protestant station locations from atlases; Catholic mission stations (Jan
   not shareable today.
 - **Governance:** product = private-tier build script + `manifests/*.json`
   + licence line; measurement-diversity principle (kinds displayed side by
-  side, never blended); build-then-ask licence posture.
+  side, never blended); a licence position recorded for every source.
 
 ## The unit of analysis (JB, 2026-08-29, governing)
 

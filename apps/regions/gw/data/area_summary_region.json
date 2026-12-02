@@ -14,7 +14,7 @@
     "source_dataset_id": null,
     "snapshot_date": null,
     "basis": "no governed Guinea-Bissau place-of-worship snapshot is included in this census-religion release",
-    "notes": "The Guinea-Bissau lane ships census-religion percentage metrics only."
+    "notes": "This Guinea-Bissau product carries census-religion percentage metrics only."
   },
   "source_datasets": [
     {
@@ -31,7 +31,7 @@
       },
       "citation": "INE Guiné-Bissau, 3º Recenseamento Geral da População e Habitação 2009 (RGPH-2009), Características socioculturais, Quadro 4 (religion by region).",
       "access_limits": "Open web PDF.",
-      "redistribution_limits": "The INE site carries an all-rights-reserved footer verbatim: Instituto Nacional de Estatistica da Guiné-Bissau 1991-2020 © Todos os direitos reservados No open-data licence was located. Reuse of the derived percentages is needs_review pending a project-lead ruling. Recorded ask: May transcribed one-decimal regional percentages from the INE RGPH-2009 sociocultural report be published as a derived map product, given the site's all-rights-reserved footer and no located open-data licence? Mirrors the open BF/CI reuse questions; not decided in this lane.",
+      "redistribution_limits": "The INE site carries an all-rights-reserved footer verbatim: Instituto Nacional de Estatistica da Guiné-Bissau 1991-2020 © Todos os direitos reservados No open-data licence was located. The derived percentages are published with attribution to INE Guiné-Bissau; reuse terms have not been confirmed by INE Guiné-Bissau.",
       "notes": "Eight regions plus the Sector Autónomo de Bissau, one-decimal column percentages, six categories (including a large ND non-response share), no counts. The prose in section 3.4.2 misstates two table values (Oio Muçulmana 47,1 vs table 42,1; Gabú/Bafatá order); Quadro 4 is internally consistent and is trusted. No percentage was altered."
     },
     {

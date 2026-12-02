@@ -34,7 +34,7 @@
       "citation": "Department of Statistics, St Kitts and Nevis, Population by Religious Belief, 2011; National Census Report 2001, St. Kitts and Nevis, Table 2.3.",
       "access_limits": null,
       "redistribution_limits": "Free reuse under the Open Licence Agreement with acknowledgement. Source: Department of Statistics, St Kitts and Nevis. Contains information licenced under the Department of Statistics, St Kitts and Nevis's Open Licence Agreement.",
-      "notes": "Religion is published for the whole federation only. Table 2.3 supplies printed one-decimal percentages for 1991 and counts for 2001. The DOS-SKN HTML table supplies counts for 2011. Dynamic HTML byte drift from the 2026-07-12 probe was verified by the conductor."
+      "notes": "Religion is published for the whole federation only. Table 2.3 supplies printed one-decimal percentages for 1991 and counts for 2001. The DOS-SKN HTML table supplies counts for 2011. The dynamic HTML page changed bytes after the 2026-07-12 retrieval; its substantive content was verified as unchanged."
     },
     {
       "source_dataset_id": "geoboundaries-kna-adm1-9469f09",

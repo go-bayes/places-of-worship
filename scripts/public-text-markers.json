@@ -1,0 +1,91 @@
+{
+  "_comment": "internal process wording that must not appear in published data products or region pages. Read by scripts/check_public_text.mjs (CI) and scripts/lib/public_text_guard.R (area-summary builders). Each pattern must work in both JavaScript and PCRE.",
+  "scope": "^apps/regions/(?:index\\.html|[^/]+/(?:data/.+\\.(?:json|csv)|index\\.html|overview\\.html))$|^apps/shared/data/.+\\.json$",
+  "markers": [
+    {
+      "name": "build-then-ask wording",
+      "pattern": "build[-_ ]then[-_ ]ask",
+      "flags": "i"
+    },
+    {
+      "name": "internal ruling",
+      "pattern": "\\brulings?\\b|-ruled\\b",
+      "flags": "i"
+    },
+    {
+      "name": "internal ratification",
+      "pattern": "\\bratified\\b|-ratified\\b",
+      "flags": "i"
+    },
+    {
+      "name": "investigator reference",
+      "pattern": "\\bPI(?:[- ](?:ruling|ruled|ratified|approval|task|directive|ship|licence|follow-up|question)\\b|/project)|\\b(?:for|with|to|under) the PI\\b|\\bunder PI\\b|\\(PI, ",
+      "flags": ""
+    },
+    {
+      "name": "investigator directive",
+      "pattern": "\\bpi directive\\b",
+      "flags": "i"
+    },
+    {
+      "name": "project-lead reference",
+      "pattern": "\\bproject[- ]lead\\b",
+      "flags": "i"
+    },
+    {
+      "name": "conductor reference",
+      "pattern": "\\bconductor",
+      "flags": "i"
+    },
+    {
+      "name": "internal task number",
+      "pattern": "\\btask[- ]\\d+\\b",
+      "flags": "i"
+    },
+    {
+      "name": "outstanding ask",
+      "pattern": "\\b(?:courtesy|reuse|reuse-confirmation|confirmation|SBS|NSO|BBS|BSS|NBS|data) asks?\\b|\\basks? (?:is|are|goes|was) (?:outgoing|out|recorded|sent|with)\\b|\\brecorded ask\\b|\\bnot sent\\b",
+      "flags": "i"
+    },
+    {
+      "name": "courtesy note",
+      "pattern": "\\bcourtesy (?:ask|asks|note|confirmation|reuse|unblock)",
+      "flags": "i"
+    },
+    {
+      "name": "unblock wording",
+      "pattern": "\\bunblock",
+      "flags": "i"
+    },
+    {
+      "name": "agent lane",
+      "pattern": "\\b(?:this|boundary|page|membership|research|separate) lane\\b|\\blane (?:held|is held|2026)",
+      "flags": "i"
+    },
+    {
+      "name": "internal stance",
+      "pattern": "\\b(?:attribution|raw-data|raw data|build-then-ask) stance\\b|\\bstance (?:for|extends)\\b",
+      "flags": "i"
+    },
+    {
+      "name": "precedent family",
+      "pattern": "\\b[A-Z]{2}(?:/[A-Z]{2,7})+ (?:line|family)\\b",
+      "flags": ""
+    },
+    {
+      "name": "single-commit revert",
+      "pattern": "single[- ]commit",
+      "flags": "i"
+    },
+    {
+      "name": "private correspondence",
+      "pattern": "correspondence/|user support reply",
+      "flags": "i"
+    },
+    {
+      "name": "internal rule name",
+      "pattern": "stop-don['’]t-tune|use-for-now|middle-path",
+      "flags": "i"
+    }
+  ]
+}

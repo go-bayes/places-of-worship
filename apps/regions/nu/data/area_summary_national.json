@@ -25,7 +25,7 @@
       "retrieval_date": "2026-07-11",
       "local_path": "data/raw/nu_census/nu_2022_census_report.txt",
       "licence": {
-        "name": "Niue census SPC-family partial-reproduction-with-acknowledgement clause: partial reproduction or translation authorised for scientific, educational or research purposes provided Statistics Niue / SPC and the source document are acknowledged (2011 and 2006 reports, byte-matched). The 2022 report carries no reuse clause (documented vacuum); covered by the census-family clause and the build-then-ask ruling. geoBoundaries NIU ADM0 boundary is CC BY 4.0.",
+        "name": "Niue census SPC-family partial-reproduction-with-acknowledgement clause: partial reproduction or translation authorised for scientific, educational or research purposes provided Statistics Niue / SPC and the source document are acknowledged (2011 and 2006 reports, byte-matched). The 2022 report carries no reuse clause (documented vacuum); covered by the census-family clause. geoBoundaries NIU ADM0 boundary is CC BY 4.0.",
         "url": "https://niuestatistics.nu/download/35/census/2793/2022-niue-census-of-population-and-housing-report.pdf",
         "attribution": "Source: Statistics Niue and the Pacific Community (SPC), Niue Census of Population and Housing (2006 report Appendix Table 2 for 1986-2006; 2022 report Table 3.3 for 2011/2017/2022)."
       },
@@ -106,7 +106,7 @@
       "aggregation_rule": null,
       "uncertainty_display": "quality_flag",
       "default_visibility": true,
-      "notes": "A single national polygon is intentional under the small-country clause: Niue publishes census religion at national geography only. The broad-affiliation spine (Ekalesia Niue, Roman Catholic, Latter Day Saints, Seventh Day Adventist, Jehovah's Witness, Others, None) is comparable across all eight waves; the pre-2011 / 2011+ 'Not stated' frame seam is disclosed."
+      "notes": "A single national polygon is intentional: Niue publishes census religion at national geography only. The broad-affiliation spine (Ekalesia Niue, Roman Catholic, Latter Day Saints, Seventh Day Adventist, Jehovah's Witness, Others, None) is comparable across all eight waves; the pre-2011 / 2011+ 'Not stated' frame seam is disclosed."
     },
     {
       "visual_layer_id": "nu-adm0-no-religion",

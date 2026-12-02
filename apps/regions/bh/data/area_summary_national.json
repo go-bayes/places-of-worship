@@ -67,7 +67,7 @@
     {
       "indicator_id": "religious_affiliation_percent",
       "label": "Muslim (%)",
-      "description": "Reference-group share: the share of Bahrain's 2020 census population reporting the reference group, Muslim. Declared construct under the minority-share design (project-lead ruling 2026-07-11): the reference group is Bahrain's largest published national category, held constant. The value is that group's share of the census frame, never a measure of affiliation versus non-affiliation.",
+      "description": "Reference-group share: the share of Bahrain's 2020 census population reporting the reference group, Muslim. Declared construct under the minority-share design: the reference group is Bahrain's largest published national category, held constant. The value is that group's share of the census frame, never a measure of affiliation versus non-affiliation.",
       "unit": "percent",
       "denominator_indicator_id": "population_total",
       "method": "100 * Muslim / all-persons total.",
