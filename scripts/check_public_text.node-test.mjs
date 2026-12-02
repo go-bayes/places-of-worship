@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { inScope, loadMarkers, scanText, MARKERS_FILE } from "./check_public_text.mjs";
+import { inScope, loadMarkers, scanText, LFS_POINTER, MARKERS_FILE } from "./check_public_text.mjs";
 
 const { scope, markers } = loadMarkers(readFileSync(MARKERS_FILE, "utf8"));
 const rulesFired = (text) => scanText(text, markers).map((f) => f.rule);
@@ -32,6 +32,11 @@ test("internal process wording is found", () => {
     [join("documented-discrepancy", "ruling"), "internal ruling"],
     [join("both", "ruled construct", "fields"), "internal ruling"],
     ["cache at " + "/" + "Users" + "/" + "someone/raw.pdf", "absolute local path"],
+    ["flag_x_pi_ratified_2031", "investigator token"],
+    ["licence_needs_review_pending_pi_task_99", "investigator token"],
+    ["licence_needs_review_pending_pi_task_99", "internal task number"],
+    ['"notes": "used with attribution, ' + 'pending\\nconfirmation"', "pending confirmation"],
+    ['"notes": "approved (task\\n99)"', "internal task number"],
   ];
   for (const [text, rule] of cases) assert.ok(rulesFired(text).includes(rule), text + " -> " + rule);
 });
@@ -52,6 +57,8 @@ test("published facts pass", () => {
     "Conductor Street, Wellington",
     "the bus conductor and the choir",
     "a Supreme Court ruling of 1974 on the community's status",
+    "a Supreme Court ruling of 2031-01-02",
+    "a court ruling of 2031-08-24",
     "Image courtesy of the National Library",
     "Square Lane, Petone",
     "Italy is the first attendance map in the practice lane",
@@ -74,6 +81,8 @@ test("scope covers data products, region pages and data notes only", () => {
     "data/nz_places.geojson",
     "docs/using-the-census-religion-data.md",
     "docs/development/data-source-register-2026-08-14.md",
+    "docs/development/data-source-register-round2-2026-08-14.md",
+    "docs/development/layer-families-design-2026-08-29.md",
   ]) assert.ok(inScope(path, scope), path);
   for (const path of [
     "docs/operational-definition.md",
@@ -83,4 +92,9 @@ test("scope covers data products, region pages and data notes only", () => {
   ]) assert.ok(!inScope(path, scope), path);
   assert.ok(inScope("apps/regions/xx/index.html", scope, ["apps/regions/xx"]));
   assert.ok(!inScope("apps/regions/xx/index.html", scope, ["apps/regions/x"]));
+});
+
+test("a Git LFS pointer is recognised so it is reported as not checked", () => {
+  assert.ok(LFS_POINTER.test("version https://git-lfs.github.com/spec/v1\noid sha256:" + "0".repeat(64) + "\nsize 1\n"));
+  assert.ok(!LFS_POINTER.test('{"type": "FeatureCollection"}'));
 });

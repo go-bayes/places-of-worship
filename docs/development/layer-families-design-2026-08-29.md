@@ -1,6 +1,6 @@
 # Layer families: area domains, collections, and submaps — design
 
-Status: design note of 2026-08-29. The adopted decisions are stated below, and the remaining decisions are listed as open. Each step in the build sequence is specified in its own brief.
+Status: design note of 2026-08-29. The adopted decisions are stated below, and the remaining decisions are listed as open. Each step in the build sequence is a separate pull request.
 
 ## Context
 

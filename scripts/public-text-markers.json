@@ -1,6 +1,6 @@
 {
   "_comment": "internal process wording that must not appear in published data products, region pages or data notes. Read by scripts/check_public_text.mjs (CI) and scripts/lib/public_text_guard.R (area-summary builders). Each pattern must work in both JavaScript and PCRE; matching ignores case unless flags omit i.",
-  "scope": "^apps/regions/(?:index\\.html|[^/]+/(?:data/.+\\.(?:json|csv|geojson)|index\\.html|overview\\.html))$|^apps/shared/data/.+\\.(?:json|csv)$|^data/[^/]+\\.(?:json|csv|geojson)$|^docs/(?:using-the-census-religion-data|data-storage-pipeline)\\.md$|^docs/development/data-source-register(?:-round2)?-2026-08-14\\.md$",
+  "scope": "^apps/regions/(?:index\\.html|[^/]+/(?:data/.+\\.(?:json|csv|geojson)|index\\.html|overview\\.html))$|^apps/shared/data/.+\\.(?:json|csv)$|^data/[^/]+\\.(?:json|csv|geojson)$|^docs/(?:using-the-census-religion-data|data-storage-pipeline)\\.md$|^docs/development/(?:data-source-register(?:-round2)?-2026-08-14|layer-families-design-2026-08-29)\\.md$",
   "markers": [
     {
       "name": "build-then-ask wording",
@@ -9,7 +9,7 @@
     },
     {
       "name": "internal ruling",
-      "pattern": "\\b(?:PI|project[- ]lead|conductor|standing|internal|project|investigator|use-for-now|middle-path|ship|licence|reuse|small-cell|documented-discrepancy|preliminary-disclosure)(?:['’]s)?[- ](?:[a-z-]+ )?rulings?\\b|\\bruling,? (?:of |dated )?\\d{4}-\\d{2}-\\d{2}|\\(ruling\\b|\\bruled (?:construct|grain|approved)|-ruled\\b|\\brulings? (?:pending|required|sheet)\\b",
+      "pattern": "\\b(?:PI|project[- ]lead|conductor|standing|internal|project|investigator|use-for-now|middle-path|ship|licence|reuse|small-cell|documented-discrepancy|preliminary-disclosure)(?:['’]s)?[- ](?:[a-z-]+ )?rulings?\\b|\\(ruling\\b|\\bruled (?:construct|grain|approved)|-ruled\\b|\\brulings? (?:pending|required|sheet)\\b",
       "flags": "i"
     },
     {
@@ -24,7 +24,7 @@
     },
     {
       "name": "investigator token",
-      "pattern": "\\bpi[_ ](?:directive|ruling|ruled|ratified|approval|task)",
+      "pattern": "(?<![a-z0-9])pi[_ ](?:directive|ruling|ruled|ratified|approval|task)",
       "flags": "i"
     },
     {
@@ -39,7 +39,7 @@
     },
     {
       "name": "internal task number",
-      "pattern": "\\btask[- _]\\d+\\b",
+      "pattern": "(?<![a-z0-9])task[- _]\\d+(?![0-9])",
       "flags": "i"
     },
     {
