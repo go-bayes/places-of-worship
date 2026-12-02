@@ -5,6 +5,9 @@
 ### 2026-12-02 (cited clergy names kept privately for review)
 
 - Agent research can now keep a clergy name inside a claim when the claim quotes the whole name verbatim from a public source on the project's allowlist, so a human reviewer can check the name against the cited page. The project lead ruled on 2 December 2026: "remove names if we can. otherwise do not. generally ruling should be to avoid posting names on the front end (but we may store them privatedly if the names are part of a documented resource or otherwise in the public domain)". The rule, `public_source_cited.v1`, applies our reading of that ruling: an admitted name is stored only in the private review layer, beside the locator of the source it was quoted from; only the review roles can read it; and no public page, overview, guide or public export shows it. Contributors in the research-assistant role cannot read it either. Only the internal runner admits names: the pilot, whose redacted dossiers are written into this repository, the Watts import and the first pass withhold every name. The rule is off on every deployment until `POW_CITED_NAME_RULE_ENABLED` is set, and the export and public gates of the next stage come first. It covers names led by `Rev'd`, `Reverend`, `Revd`, `Fr`, `Father`, `Pastor`, `Vicar`, `Archdeacon`, `Bishop`, `Canon` or `Dean`, and admits a name whole or not at all: the name must end the text or come before closing punctuation, so a name in running text is withheld and the unquoted rest of a longer name is never let through. The same name outside the claims (in the place name, the status assessment or the reviewer's text) is withheld and refused, compared on its letters after Unicode decomposition and case folding, so `GROẞ`, a hyphen variant and an accented spelling all match. Names led by `Mr`, `Mrs`, `Ms` or `Dr`, telephone numbers and email addresses stay withheld. The quarantine block records each admission as its own item naming the claim, the field and the name's position, and the Python, TypeScript and Rust validators re-check each one from the record, held to agreement by shared test cases. The backend change widens the intake validator and adds optional fields, so every bundle accepted before stays accepted.
+### 2026-12-02 (staged draft withdrawn)
+
+- The staged Central African Republic draft (`apps/regions/_staged/cf/`: map page, overview and three data files) is no longer served. Nothing linked to it, but it was reachable by direct address while its publication awaits a ruling. The files remain in history and can be restored once the ruling is made.
 
 ### 2026-12-02 (public information boundary)
 
@@ -12,6 +15,7 @@
 - The tile builders (`tools/tiles-r2/build_tiles_v2.py`, `build_places_v2.py`) write build outputs as `build-cache:<file>` and reduce local paths in manifests, validation reports and input statistics to `<work>/` placeholders before writing, so a build no longer records the machine or its directories. Manifests regenerate each output's commands from the build flags instead of copying them from `build-info.json`, and keep only an allowlist of the source's mbtiles metadata fields. Manifest identities are unchanged. `scrub_build_records.py` and `test_public_records.py` no longer name a host; the test now builds a manifest and checks it.
 - `AGENTS.md` is no longer tracked and is git-ignored; the agent instructions are kept in the project's private records, and the public boundary rules are in `docs/people/README.md`. Public docs no longer point at it. `docs/people/README.md` widens the private category to infrastructure, private paths, repository and bucket names, agent instructions, agent branch names and internal deliberation.
 - Private repository paths, bucket names and a machine name are replaced by neutral pointers in docs, scripts and page comments; `scripts/build_vu_woodberry_import.py` and `scripts/build_vu_council_list_tasks.py` read the private data directory from `POW_PRIVATE_DATA_DIR` or their arguments. Review memos are reduced to public decision records, internal process notes are removed from earlier changelog entries, and two personal contact addresses are dropped from the source register.
+
 
 ### 2026-12-02 (definition 0.1.7 in the portal)
 
@@ -106,6 +110,21 @@
 
 - Lamps is an unlinked experimental globe that shows mapped places of worship as lights and pillars under the sun for a selected time.
 - Relief is an unlinked experimental map and table that show the density and diversity of mapped places of worship across a city in hexagonal cells.
+
+### 2026-11-20 (maintenance documents corrected)
+
+- Documented GitHub Pages as the production host for `religionmap.org` and Cloudflare Pages as the host for the project and preview addresses. The custom-domain cutover to Cloudflare Pages remains planned.
+- Corrected the schema inventory to identify which area-summary schemas use the source dataset and visual layer schemas. Labelled the August repository stocktake's proposed deletions as historical.
+- Updated the notes on submission receipts and evidence versions to record that PR #153 closed unmerged. The original plan relied on the pull request for the client switch and end-to-end verification of provider linking.
+
+### 2026-11-20 (country overview footer and the Germany map)
+
+- Country overviews no longer show the "Country card on GitHub" footer link. The link pointed at country-card pages that this repository no longer contains, so it returned a 404 on all 102 overviews. The hub and global-map links are unchanged.
+- The Germany map no longer offers "Points: period". Its configuration declared a dated-places file that was never shipped, so the option failed silently. A new test, `apps/regions/_shared/country-data-paths.test.cjs`, fails when a country configuration declares a local boundary, summary, columnar or dated-places file that is absent.
+
+### 2026-11-20 (country portal redirects share one script)
+
+- The contributor and reviewer redirect pages of the 22 countries outside New Zealand now load one shared script, `apps/regions/_shared/portal-redirect.js`, in place of 44 inline copies. Addresses, query strings and the no-JavaScript link behave as before. An ordinary URL fragment, such as `#section`, is now carried through the redirect; the inline scripts dropped it.
 
 ### 2026-11-16 (review rulings carried into the standing documents)
 
