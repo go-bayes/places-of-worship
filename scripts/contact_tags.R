@@ -27,6 +27,8 @@ contact_value_pattern <- paste(
   # international number: + country code, then at least six more digits; a
   # signed decimal such as a coordinate is not a number
   "\\+(?!\\d{1,3}\\.\\d)\\d{1,3}[ .-]?\\(?\\d{1,4}\\)?(?:[ .-]?\\d){5,}",
+  # international number written in dotted groups
+  "\\+\\d{1,3}(?:\\.\\d{1,4}){2,}",
   # domestic number with a leading 0 area or mobile prefix; a full stop may
   # end the sentence but not continue a decimal
   "(?<!\\d)(?<!\\d\\.)\\(?0\\d{1,3}\\)?[ .-]?\\d{3}[ .-]?\\d{3,4}(?!\\d|\\.\\d)",
@@ -35,7 +37,7 @@ contact_value_pattern <- paste(
   # a run of seven or more digits after a telephone label
   "\\b(?i:phone|ph|tel|telephone|mobile|mob|cell|fax|call|ring|text|txt|whatsapp)\\b[ :.#-]*\\(?\\+?\\d(?:[ ().-]?\\d){6,}",
   # a named office holder
-  paste0("\\b(?i:imam|iman|pastor|priest|vicar|reverend|revd|rev|father|fr|rabbi|sheikh|shaykh|swami|elder)\\b\\.?\\s+(?:(?i:is)\\s+)?", contact_name_start),
+  paste0("\\b(?i:imam|iman|pastor|priest|vicar|reverend|revd|rev|father|fr|rabbi|sheikh|shaykh|swami|elder)\\b\\.?(?::\\s*|\\s+)(?:(?i:is)\\s+)?", contact_name_start),
   sep = "|"
 )
 

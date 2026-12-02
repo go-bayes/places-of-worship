@@ -295,6 +295,16 @@
       "key": "note",
       "value": "Father and son built the hall",
       "drop": false
+    },
+    {
+      "key": "note",
+      "value": "After-hours +64.9.000.0000.",
+      "drop": true
+    },
+    {
+      "key": "note",
+      "value": "Pastor: J. Example",
+      "drop": true
     }
   ]
 }
