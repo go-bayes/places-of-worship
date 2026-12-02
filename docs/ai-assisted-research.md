@@ -58,7 +58,7 @@ Joseph Watts (Joseph W), who leads the project's Christchurch validation study, 
 | Interim refusal of records with personal details | built 2026-09-24 |
 | Withhold-and-hold review of personal details | adopted 2026-09-24; built in stages |
 | Living persons named in records, on published surfaces | pseudonyms only, ruled 2026-09-26 (contributors may be credited by name or avatar); replaces the cited clergy-name relaxation of 2026-09-24 |
-| Personal names on public pages; cited clergy names kept for review | the project lead directed on 2026-12-02 "to avoid posting names on the front end", and allowed names to be stored privately when they come from a documented or public-domain source; the project implements this by showing no personal name on public pages and keeping a cited clergy name only in the private review layer, readable by reviewers; the cited-name rule is built and stays switched off |
+| Personal names on public pages; cited clergy names kept for review | adopted 2026-12-02: showing no personal name on public pages and keeping a cited clergy name only in the private review layer, readable by reviewers; the cited-name rule is built and stays switched off |
 | Institutional data-governance approval before sending public place content overseas | ruled unnecessary 2026-09-24 |
 | Vanuatu submissions in the closure measurement | declined until a machine-verified cultural clearance exists |
 | Reader set, dispatcher, proposer, provider credentials in the backend, reader isolation, run ledger, collaborator channel | adopted 2026-09-24; built in bounded steps |
