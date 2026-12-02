@@ -213,7 +213,7 @@ test("final rows: a partial replay of a withdrawn spreadsheet row is skipped, re
 
 test("capture timestamps: an unversioned import reads the day of any well-formed timestamp", async () => {
   const { w, service } = await setup();
-  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z", "2020-01-01T12:34:56,5Z", "2020-01-01T12:34:56.1234567890Z", "2020-01-01T12:34:56+1200", "2020-01-01T12:34:56+12", "2020-01-01T12:34", "2020-01-01T12:30,5Z", "2020-01-01T123456Z", "2020-01-01T24:00:00Z"];
+  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z", "2020-01-01T12:34:56,5Z", "2020-01-01T12:34:56.1234567890Z", "2020-01-01T12:34:56+1200", "2020-01-01T12:34:56+12", "2020-01-01T12:34", "2020-01-01T12:30,5Z", "2020-01-01T123456Z", "2020-01-01T24:00:00Z", "2020-01-01T24:00.0Z", "2020-01-01T2400,0Z"];
   for (const [index, value] of values.entries()) {
     const row = guided({ source_type: "field_observation", source_date_or_capture_date: value });
     delete row.observation_contract_version;
@@ -306,14 +306,14 @@ test("a draft rejected before it was ever submitted, under the earlier rules, me
 });
 
 test("a record with neither a version nor a submission event meets every check, whatever its status", async () => {
-  const { w, ra, reviewer } = await setup();
+  const { w, ra, reviewer, service } = await setup();
   await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
   const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
   // the state an earlier needs-more-evidence decision left: active, never submitted
   row.draft_status = "submitted";
   await assert.rejects(submit(w, ra, "d1"), /lifecycle date 1590 is earlier than 1600/);
   await assert.rejects(save(w, reviewer, "d1", guided({ lifecycle_date: "1590", evidence_note: "A note only." })), /lifecycle date 1590 is earlier than 1600/);
-  await assert.rejects(spreadsheet(w, reviewer, [{ task_id: "task-vu-1", evidence_draft_id: "d1", draft: { evidence_note: "A note only." } }]));
+  await assert.rejects(spreadsheet(w, service, [{ task_id: "task-vu-1", evidence_draft_id: "d1", draft: { evidence_note: "A note only." } }]), /lifecycle date 1590 is earlier than 1600/);
   assert.equal(w.rows.evidence_versions.length, 0);
 });
 
@@ -371,4 +371,33 @@ test("only an undated moved_from link's finding may take the portal's fallback d
   const check = (placeLinks) => assertIdentityFindings({ passages: [first, moved], findings: [finding(moved, { mode: "known", date: "0920" })], accepting: false, identityDecision: undefined, placeLinks, segments: [] });
   assert.throws(() => check([{ link_type: "moved_from", other_place_ref: "n77", start: { mode: "known", date: "1960" } }]), /must be a date as YYYY/);
   assert.doesNotThrow(() => check([{ link_type: "moved_from", other_place_ref: "n77" }]));
+});
+
+test("a first submission whose content matches a version a review wrote is recorded as a submission", async () => {
+  const { w, ra, reviewer } = await setup();
+  await save(w, ra, "d1", guided());
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
+  // an earlier decision made it active without a submission; a reviewer's note-only save then versioned it
+  row.draft_status = "submitted";
+  await save(w, reviewer, "d1", guided({ evidence_note: "The yearbook records the station's founding." }));
+  const result = await evidence.submitEvidenceDraftHandler(w.as(ra), { evidenceDraftId: "d1" });
+  assert.equal(result.deduped, false);
+  assert.ok(w.rows.task_events.some((event) => event.evidence_draft_id === "d1" && event.event_type === "submitted_for_review"));
+});
+
+test("a review or derivation version of a never-submitted record meets the stage 1 checks", async () => {
+  const { w, ra, reviewer } = await setup();
+  await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
+  row.draft_status = "submitted";
+  const { recordEvidenceVersion } = await import("./evidenceVersions.ts");
+  await assert.rejects(recordEvidenceVersion(w.as(reviewer), { draftRowId: row._id, actor: reviewer, kind: "reviewer_derivation_decision", now: Date.now() }), /lifecycle date 1590 is earlier than 1600/);
+  assert.equal(w.rows.evidence_versions.length, 0);
+});
+
+test("a stored parent date the earlier check accepts stays a claim's reference date", async () => {
+  const { historicalClaimReferenceDate } = await import("./lib/historicalClaims.ts");
+  assert.equal(historicalClaimReferenceDate("2101-01-01", "2026-12-02").referenceDateBasis, "parent_evidence_date");
+  assert.equal(historicalClaimReferenceDate("0731", "2026-12-02").referenceDateBasis, "claim_recorded_date");
+  assert.equal(historicalClaimReferenceDate("0731", "2026-12-02", [{ date: "0731", confirmed_by: "curator" }]).referenceDateBasis, "parent_evidence_date");
 });

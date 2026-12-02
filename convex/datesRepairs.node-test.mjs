@@ -194,6 +194,18 @@ test("an occupancy row whose first date is below the floor is a rejected row, no
   assert.equal(confirmed.imported, 1);
 });
 
+test("an occupancy row with a date problem and a contract problem fails the batch, as before stage 1", async () => {
+  const { w } = await setup();
+  await assert.rejects(importOccupancy(w, [occupancyRow({ first_date: "1590", notes: "x".repeat(2001) }), occupancyRow({ row_number: 2, source_locator: "entry 2", claim_hash: "h2" })]));
+  assert.equal(w.rows.evidence_drafts.length, 0);
+});
+
+test("an occupancy batch with an impossible consulted date fails, as before stage 1", async () => {
+  const { w } = await setup();
+  await w.db.patch(w.rows.users.find((u) => u.auth_subject === "service-subject")._id, { email: "service@example.org" });
+  await assert.rejects(batchImport.adminImportOccupancyBatch._handler(w.anonymous(), { actor_email: "service@example.org", batchId: "occ-2", countryCode: "VU", source: { ...importSource, consulted_date: "2020-02-30" }, rows: [occupancyRow()] }));
+});
+
 test("an occupancy place already imported is skipped before the new date rules", async () => {
   const { w, service } = await setup();
   await w.addDraft({ evidence_draft_id: "earlier", task_id: "task-vu-1", source_claim_key: sourceClaimKey(importSource.title, "entry 1"), claim_hash: "h1", created_by: service._id });

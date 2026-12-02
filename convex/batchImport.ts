@@ -381,11 +381,8 @@ export const adminImportOccupancyBatch = internalMutation({
         floorYear,
         index === 0 ? OCCUPANCY_CONFIRMABLE_COLUMNS : OCCUPANCY_CONFIRMABLE_COLUMNS.filter((column) => column !== "first_date"),
       ));
-      if (dateProblems.length > 0) {
-        rejected += 1;
-        rowReports.push({ row_number: rowNumber, status: "rejected", problems: dateProblems });
-        continue;
-      }
+      // a place these refuse is a rejected row, reported once the checks that
+      // fail the batch, as they did before stage 1, have run on its evidence
 
       // the task point: the row's point, else the first period's point
       const firstPoint = periodRows
@@ -396,7 +393,7 @@ export const adminImportOccupancyBatch = internalMutation({
         : firstPoint;
       if (point === undefined) {
         rejected += 1;
-        rowReports.push({ row_number: rowNumber, status: "rejected", problems: ["A place with periods needs a point: give lat and lng, or latitude and longitude on its first period."] });
+        rowReports.push({ row_number: rowNumber, status: "rejected", problems: [...dateProblems, "A place with periods needs a point: give lat and lng, or latitude and longitude on its first period."] });
         continue;
       }
       const privacyFlag = base.culturally_sensitive === "yes" ? ("needs_review" as const) : ("clear" as const);
@@ -419,7 +416,7 @@ export const adminImportOccupancyBatch = internalMutation({
       }
       if (segmentProblems.length > 0) {
         rejected += 1;
-        rowReports.push({ row_number: rowNumber, status: "rejected", problems: segmentProblems });
+        rowReports.push({ row_number: rowNumber, status: "rejected", problems: [...dateProblems, ...segmentProblems] });
         continue;
       }
 
@@ -464,7 +461,9 @@ export const adminImportOccupancyBatch = internalMutation({
         source_type: args.source.source_type,
         source_title: args.source.title,
         source_url_or_file: args.source.url_or_file ?? args.source.archive_ref,
-        source_date_or_capture_date: evidenceSourceDate(args.source.consulted_date),
+        // the consulted date as written, as before stage 1: the contract check
+        // below fails the batch on one that is not a real date
+        source_date_or_capture_date: args.source.consulted_date,
         source_id: registerSource.source_id,
         source_locator: locator,
         locality_raw: base.locality,
@@ -490,9 +489,16 @@ export const adminImportOccupancyBatch = internalMutation({
         claim_hash: base.claim_hash,
         import_batch_id: args.batchId,
       };
-      // the date checks stage 1 adds run first, so a place they refuse is a
-      // rejected row, not a failed batch; the submission contract from before
-      // stage 1 then fails the batch, as it did, on any other problem
+      // the submission contract from before stage 1 fails the batch, as it
+      // did, on any problem it finds; the date checks stage 1 adds then
+      // reject the place alone, as a rejected row
+      assertEvidenceDraftLimits(draftRecord);
+      assertEvidenceDraftSubmission(draftRecord, false, floorYear, { changed: [] });
+      if (dateProblems.length > 0) {
+        rejected += 1;
+        rowReports.push({ row_number: rowNumber, status: "rejected", problems: dateProblems });
+        continue;
+      }
       try {
         assertEvidenceDraftDates(draftRecord, floorYear);
       } catch (error) {
@@ -500,8 +506,6 @@ export const adminImportOccupancyBatch = internalMutation({
         rowReports.push({ row_number: rowNumber, status: "rejected", problems: [error instanceof Error ? error.message : String(error)] });
         continue;
       }
-      assertEvidenceDraftLimits(draftRecord);
-      assertEvidenceDraftSubmission(draftRecord, false, floorYear);
 
 
       await ctx.db.insert("tasks", {

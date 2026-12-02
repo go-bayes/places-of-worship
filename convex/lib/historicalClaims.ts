@@ -3,9 +3,10 @@ import {
   MEDIUM_TEXT_MAX,
   URL_OR_FILE_MAX,
   assertMaxString,
+  isValidPartialDateBeforeStage1,
 } from "./limits.ts";
 import { DEFAULT_DATE_FLOOR_YEAR } from "./countryYears.ts";
-import { assertConfirmedDates, assertHistoricalDate, isConfirmedDate, isValidHistoricalDate, isValidObservationDate, type ConfirmedDate } from "./partialDates.ts";
+import { assertConfirmedDates, assertHistoricalDate, isConfirmedDate, isValidHistoricalDate, type ConfirmedDate } from "./partialDates.ts";
 import {
   LEGAL_STANDING_CODES,
   LEGAL_STANDING_NOT_STATED,
@@ -47,15 +48,15 @@ export function isHistoricalClaimParentContract(value: string | undefined): bool
 }
 
 // uses the parent evidence date when available and otherwise records the claim date.
-// a parent date from 1000 to 2100 counts, as before stage 1; a documentary
-// source's date before 1000 counts only when the parent confirms it
+// a parent date the check from before stage 1 accepts counts, as it did; a
+// documentary source's date before 1000 counts only when the parent confirms it
 export function historicalClaimReferenceDate(
   parentEvidenceDate: string | undefined,
   claimRecordedDate: string,
   parentConfirmed?: readonly ConfirmedDate[],
 ): HistoricalClaimReference {
   const parentDate = parentEvidenceDate?.trim() ?? "";
-  if (parentDate && (isValidObservationDate(parentDate) || (isValidHistoricalDate(parentDate) && isConfirmedDate(parentConfirmed, parentDate)))) {
+  if (parentDate && (isValidPartialDateBeforeStage1(parentDate) || (isValidHistoricalDate(parentDate) && isConfirmedDate(parentConfirmed, parentDate)))) {
     return {
       referenceDate: parentDate,
       referenceDateBasis: "parent_evidence_date",

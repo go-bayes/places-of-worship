@@ -4,7 +4,9 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { evidenceHeadChangeKind, evidenceVersionKind } from "./model";
 import { canReview, requireUser } from "./lib/auth";
-import { MEDIUM_TEXT_MAX, TASK_REASON_MAX, assertMaxString } from "./lib/limits";
+import { MEDIUM_TEXT_MAX, TASK_REASON_MAX, assertEvidenceDraftDates, assertMaxString } from "./lib/limits";
+import { dateFloorYear } from "./lib/countryYears";
+import { isFirstSubmission, SUBMISSION_VERSION_KINDS } from "./lib/firstSubmission";
 import { isObjectHash } from "./lib/canonicalJson";
 import {
   actorId,
@@ -307,6 +309,15 @@ async function recordVersionRow(
   }
   if ((await versionByHash(ctx, built.object_hash)) !== null) {
     throw new Error("An evidence version with this hash already exists; retry the submission.");
+  }
+  // deep-time stage 1: a new version of a record no submission route has
+  // recorded meets the date checks stage 1 adds, whichever route writes it,
+  // so no review, period or derivation version carries a date those checks
+  // refuse. a submission route has made the checks itself, and a migration
+  // copies stored content as it stands, so both are exempt here
+  if (!SUBMISSION_VERSION_KINDS.has(args.kind) && args.kind !== "migration_copy" && await isFirstSubmission(ctx, row)) {
+    const task = await ctx.db.query("tasks").withIndex("by_task_id", (q) => q.eq("task_id", row.task_id)).unique();
+    assertEvidenceDraftDates(row, dateFloorYear(task?.country_code));
   }
   // captured before the patch below, which is the row's only content write
   // in this function; the ledger records the hash the row held before it

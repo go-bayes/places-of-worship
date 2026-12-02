@@ -1021,6 +1021,9 @@ export default defineSchema({
   })
     .index("by_object_hash", ["object_hash"])
     .index("by_draft_version", ["evidence_draft_id", "version_index"])
+    // deep-time stage 1: whether a submission route versioned a record
+    // (lib/firstSubmission.ts)
+    .index("by_draft_kind", ["evidence_draft_id", "version_kind"])
     .index("by_family_version", ["evidence_family_id", "version_index"])
     .index("by_task", ["task_id"]),
 

@@ -1120,8 +1120,9 @@ export async function submitEvidenceDraftHandler(ctx: MutationCtx, args: typeof 
     // the submission contract as before stage 1, on every call; the checks
     // stage 1 adds apply on the draft's first submission, since this route
     // writes no date of its own
+    const first = await isFirstSubmission(ctx, draft);
     assertEvidenceDraftSubmission(draft, false, dateFloorYear(task.country_code), {
-      changed: datesToCheck(draft, {}, await isFirstSubmission(ctx, draft)),
+      changed: datesToCheck(draft, {}, first),
     });
     // a receipt-backed retry answers from its receipt before the gate and
     // before any status write (review finding 2026-09-12: the draft and task
@@ -1160,7 +1161,9 @@ export async function submitEvidenceDraftHandler(ctx: MutationCtx, args: typeof 
       now,
       idempotencyKey: args.clientSubmissionId === undefined ? undefined : `submit:${user._id}:${args.clientSubmissionId}`,
     });
-    if (!version.created && draft.draft_status === "submitted") {
+    // a first submission whose content matches an existing version (one a
+    // review or a migration wrote) is still recorded as a submission
+    if (!version.created && draft.draft_status === "submitted" && !first) {
       return { task_id: draft.task_id, evidence_draft_id: args.evidenceDraftId, task_status: "needs_review" as const, evidence_version_hash: version.object_hash, deduped: true };
     }
     await markDraftSubmitted(ctx, draft, task, user, now, args.note, undefined, version.object_hash);

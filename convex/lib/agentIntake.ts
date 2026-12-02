@@ -336,7 +336,7 @@ export function validateDossierRecord(d: Record<string, any>): Map<string, strin
 // well-formed ISO 8601 timestamp. any other text after the day is refused
 // whole, before a calendar check or a confirmation reads it. intake.py and
 // pow validate-agent read it the same way
-const SOURCE_TIMESTAMP = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|:[0-5][0-9](?:[.,][0-9]+|:(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?|(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|[0-5][0-9](?:[.,][0-9]+|(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?|24(?::00(?::00(?:[.,]0+)?)?|00(?:00(?:[.,]0+)?)?)?)(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)?$/;
+const SOURCE_TIMESTAMP = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|:[0-5][0-9](?:[.,][0-9]+|:(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?|(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|[0-5][0-9](?:[.,][0-9]+|(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?|24(?:[.,]0+|:00(?:[.,]0+|:00(?:[.,]0+)?)?|00(?:[.,]0+|00(?:[.,]0+)?)?)?)(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)?$/;
 export function sourceDateDay(value: string): string {
   if (!value.includes("T")) return value;
   const match = SOURCE_TIMESTAMP.exec(value);
