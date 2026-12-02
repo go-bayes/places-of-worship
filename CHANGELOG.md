@@ -108,6 +108,12 @@
 - Lamps is an unlinked experimental globe that shows mapped places of worship as lights and pillars under the sun for a selected time.
 - Relief is an unlinked experimental map and table that show the density and diversity of mapped places of worship across a city in hexagonal cells.
 
+### 2026-11-20 (maintenance documents corrected)
+
+- Documented GitHub Pages as the production host for `religionmap.org` and Cloudflare Pages as the host for the project and preview addresses. The custom-domain cutover to Cloudflare Pages remains planned.
+- Corrected the schema inventory to identify which area-summary schemas use the source dataset and visual layer schemas. Labelled the August repository stocktake's proposed deletions as historical.
+- Updated the notes on submission receipts and evidence versions to record that PR #153 closed unmerged. The original plan relied on the pull request for the client switch and end-to-end verification of provider linking.
+
 ### 2026-11-20 (country overview footer and the Germany map)
 
 - Country overviews no longer show the "Country card on GitHub" footer link. The link pointed at country-card pages that this repository no longer contains, so it returned a 404 on all 102 overviews. The hub and global-map links are unchanged.
