@@ -253,7 +253,10 @@ export default defineSchema({
   })
     .index("by_task_time", ["task_id", "occurred_at"])
     .index("by_actor_time", ["actor_user_id", "occurred_at"])
-    .index("by_event_type_time", ["event_type", "occurred_at"]),
+    .index("by_event_type_time", ["event_type", "occurred_at"])
+    // deep-time stage 1: whether an evidence record was ever submitted
+    // (lib/firstSubmission.ts)
+    .index("by_draft_event", ["evidence_draft_id", "event_type"]),
 
   evidence_drafts: defineTable({
     evidence_draft_id: v.string(),

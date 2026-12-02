@@ -121,6 +121,8 @@ test("a guided retry under its submission key answers before the new date rules"
   const { w, ra } = await setup();
   const key = `${ra._id}:22222222-2222-4222-8222-222222222222`;
   await w.addDraft({ ...guided({ lifecycle_date: "1590" }), evidence_draft_id: "g1", task_id: "task-vu-1", draft_status: "submitted", created_by: ra._id, guided_submission_key: key });
+  // its submission, as the guided route records it
+  w.rows.task_events.push({ _id: "task_events_g1", event_id: "g1-submitted", task_id: "task-vu-1", event_type: "submitted_for_review", evidence_draft_id: "g1", occurred_at: 1, actor_role: "ra" });
   const retry = await evidence.submitEvidenceDraftWithOccupanciesHandler(w.as(ra), { evidenceDraftId: "g1", clientSubmissionId: "22222222-2222-4222-8222-222222222222", segments: [] });
   assert.equal(retry.deduped, true);
 });

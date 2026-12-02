@@ -270,6 +270,11 @@ export const restoreEvidenceDraft = mutation({
     }
     const restoredStatus: "submitted" | "unresolved_note" =
       wasActive && latestRetirement?.previous_status === "unresolved_note" ? "unresolved_note" : "submitted";
+    // deep-time stage 1: a record made active without ever being submitted
+    // meets the date checks stage 1 adds before it returns to review
+    if (await isFirstSubmission(ctx, draft)) {
+      assertEvidenceDraftDates(draft, dateFloorYear(task.country_code));
+    }
 
     const now = Date.now();
     // the author's other active drafts on the task are superseded exactly as
@@ -507,6 +512,7 @@ async function upsertSpreadsheetTask(ctx: any, taskRecord: any, user: Doc<"users
     : taskRecord.status ?? "needs_review";
   await ctx.db.patch(existing._id, {
     ...taskRecord,
+    country_code: existing.country_code,
     status,
     assigned_to: existing.assigned_to,
     claimed_by: existing.claimed_by,
@@ -568,7 +574,7 @@ function dateFieldReadings(record: DatedRecord): Record<EvidenceDateFieldName, s
 function datesToCheck(
   existing: (DatedRecord & { draft_status: string }) | null,
   written: object,
-  firstSubmission: boolean = existing === null || existing.draft_status === "draft",
+  firstSubmission: boolean,
 ): EvidenceDateFieldName[] {
   if (existing === null || firstSubmission) return [...EVIDENCE_DATE_FIELD_NAMES];
   const before = dateFieldReadings(existing);
@@ -660,7 +666,7 @@ async function importSubmittedSpreadsheetDraft(
   }
   assertEvidenceDraftSubmission(item.draft, false, floorYear, {
     record: patched(existing, draftRecord),
-    changed: datesToCheck(existing, draftRecord),
+    changed: datesToCheck(existing, draftRecord, existing === null || await isFirstSubmission(ctx, existing)),
   });
   const actorRole = chooseActorRole(user, ["service", "admin"]);
   // the task-level intake gate (pi ruling 2026-09-11) covers the import
@@ -807,7 +813,7 @@ export async function saveEvidenceDraftHandler(ctx: MutationCtx, args: typeof sa
       // other date check applied to this route before stage 1
       const record = patched(existing, written);
       if (staysSubmitted) {
-        assertEvidenceDraftDates(record, dateFloorYear(task.country_code), datesToCheck(existing, written));
+        assertEvidenceDraftDates(record, dateFloorYear(task.country_code), datesToCheck(existing, written, await isFirstSubmission(ctx, existing)));
       } else {
         assertConfirmedDates(confirmed, evidenceDateFields(record).map((field) => field.value));
       }

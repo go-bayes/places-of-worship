@@ -316,11 +316,11 @@ function sameChainDate(a: ChainDate, b: ChainDate): boolean {
 }
 
 // a finding's date keeps the check from before stage 1 (1000 to 2100), except
-// that it may be exactly the date of a passage the record shows, its own or
-// another (the portal dates an undated move by the record's first passage):
-// that date comes from the evidence the passages were derived from, which met
-// the date checks in force, with its floor and confirmations, when it was
-// written (deep-time stage 1), and it is accepted as stored
+// that it may be exactly the stored date of the passage it answers, or, for a
+// moved_from passage, of the record's first other passage, which the portal
+// gives an undated move: that date comes from the evidence the passages were
+// derived from, which met the date checks in force, with its floor and
+// confirmations, when it was written (deep-time stage 1)
 function assertChainDateShape(label: string, date: ChainDate, passageDates: readonly ChainDate[] = []): void {
   if (passageDates.some((passageDate) => sameChainDate(date, passageDate))) return;
   assertChainDateMembers(label, date);
@@ -382,6 +382,19 @@ export type IdentityFindingsCheck = {
 // each from its own source. resumed worship found neither or uncertain is
 // refused at acceptance, and a new-place basis is refused while
 // worship continues across a passage
+// the stored dates a finding on this passage may carry as they stand: its
+// own, and for a moved_from passage the date the portal falls back on, that
+// of the first passage in the record's order that is not a moved_from move
+function storedDatesFor(passage: IdentityPassage, passages: readonly IdentityPassage[]): ChainDate[] {
+  const movedFrom = (row: IdentityPassage) => row.passage_key.startsWith(movedFromPassageKey(""));
+  const dates = [passage.passage_date];
+  if (movedFrom(passage)) {
+    const first = passages.find((row) => !movedFrom(row));
+    if (first !== undefined) dates.push(first.passage_date);
+  }
+  return dates;
+}
+
 export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   const findings = check.findings ?? [];
   if (findings.length > MAX_IDENTITY_FINDINGS) throw new Error(`A decision records at most ${MAX_IDENTITY_FINDINGS} identity findings.`);
@@ -390,7 +403,7 @@ export function assertIdentityFindings(check: IdentityFindingsCheck): void {
   findings.forEach((finding, index) => {
     const passage = byKey.get(finding.passage_key);
     const label = passage ? `Identity finding for "${passageLabel(passage)}"` : `Identity finding ${index + 1}`;
-    assertIdentityFindingShape(finding, label, passage === undefined ? [] : check.passages.map((row) => row.passage_date));
+    assertIdentityFindingShape(finding, label, passage === undefined ? [] : storedDatesFor(passage, check.passages));
     if (passage === undefined) {
       throw new Error(`${label} names a passage the record no longer shows. Reload the task and answer its current passages.`);
     }

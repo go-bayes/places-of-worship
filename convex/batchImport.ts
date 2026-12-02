@@ -10,6 +10,7 @@ import {
   SHORT_TEXT_MAX,
   TASK_BRIEF_MAX,
   URL_OR_FILE_MAX,
+  assertEvidenceDraftDates,
   assertEvidenceDraftLimits,
   assertEvidenceDraftSubmission,
   assertMaxString,
@@ -489,16 +490,18 @@ export const adminImportOccupancyBatch = internalMutation({
         claim_hash: base.claim_hash,
         import_batch_id: args.batchId,
       };
-      // the evidence record meets the submission contract before anything is
-      // written, so a refused place is a rejected row, never a failed batch
+      // the date checks stage 1 adds run first, so a place they refuse is a
+      // rejected row, not a failed batch; the submission contract from before
+      // stage 1 then fails the batch, as it did, on any other problem
       try {
-        assertEvidenceDraftLimits(draftRecord);
-        assertEvidenceDraftSubmission(draftRecord, false, floorYear);
+        assertEvidenceDraftDates(draftRecord, floorYear);
       } catch (error) {
         rejected += 1;
         rowReports.push({ row_number: rowNumber, status: "rejected", problems: [error instanceof Error ? error.message : String(error)] });
         continue;
       }
+      assertEvidenceDraftLimits(draftRecord);
+      assertEvidenceDraftSubmission(draftRecord, false, floorYear);
 
 
       await ctx.db.insert("tasks", {

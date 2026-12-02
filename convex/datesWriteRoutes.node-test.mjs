@@ -170,7 +170,8 @@ test("agent intake: a source date is read whole before its day is taken", () => 
   assert.equal(sourceDateDay("1999-05-01T10:30+12:00"), "1999-05-01");
   assert.throws(() => sourceDateDay("0731Tgarbage"), /ISO 8601 timestamp/);
   assert.equal(sourceDateDay("1999-05-01T10:30,5Z"), "1999-05-01");
-  for (const mixed of ["1999-05-01T12:3412Z", "1999-05-01T12:3456Z", "1999-05-01T1234:56Z"]) assert.throws(() => sourceDateDay(mixed), /ISO 8601 timestamp/);
+  for (const mixed of ["1999-05-01T12:3412Z", "1999-05-01T12:3456Z", "1999-05-01T1234:56Z", "1999-05-01T24:00:01Z"]) assert.throws(() => sourceDateDay(mixed), /ISO 8601 timestamp/);
+  assert.equal(sourceDateDay("1999-05-01T24:00:00Z"), "1999-05-01");
   const fixture = JSON.parse(fs.readFileSync(new URL("../scripts/agent_research/fixtures/internal-review-bundle.json", import.meta.url), "utf8"));
   const bundle = structuredClone(fixture);
   Object.assign(bundle.dossier.claims[0], { date_start: null, date_end: null, date_precision: "unknown", confirmed_dates: [{ date: "0731", confirmed_by: "agent" }] });
@@ -212,7 +213,7 @@ test("final rows: a partial replay of a withdrawn spreadsheet row is skipped, re
 
 test("capture timestamps: an unversioned import reads the day of any well-formed timestamp", async () => {
   const { w, service } = await setup();
-  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z", "2020-01-01T12:34:56,5Z", "2020-01-01T12:34:56.1234567890Z", "2020-01-01T12:34:56+1200", "2020-01-01T12:34:56+12", "2020-01-01T12:34", "2020-01-01T12:30,5Z", "2020-01-01T123456Z"];
+  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z", "2020-01-01T12:34:56,5Z", "2020-01-01T12:34:56.1234567890Z", "2020-01-01T12:34:56+1200", "2020-01-01T12:34:56+12", "2020-01-01T12:34", "2020-01-01T12:30,5Z", "2020-01-01T123456Z", "2020-01-01T24:00:00Z"];
   for (const [index, value] of values.entries()) {
     const row = guided({ source_type: "field_observation", source_date_or_capture_date: value });
     delete row.observation_contract_version;
@@ -286,6 +287,9 @@ test("a static-map task upsert cannot move an existing task to another country",
     tasks,
   });
   await assert.rejects(upsert([vuTask("task-vu-1", "CZ")]), /belongs to VU; an import cannot move it to CZ/);
+  // the same country in another letter case is the same country, and the stored code stays
+  assert.equal((await upsert([vuTask("task-vu-1", "vu")])).updated, 1);
+  assert.equal(w.row("tasks", "task_id", "task-vu-1").country_code, "VU");
   assert.equal(w.row("tasks", "task_id", "task-vu-1").country_code, "VU");
   assert.equal((await upsert([vuTask("task-vu-1")])).updated, 1);
   assert.equal((await upsert([vuTask("task-cz-new", "CZ")])).inserted, 1);
@@ -301,14 +305,24 @@ test("a draft rejected before it was ever submitted, under the earlier rules, me
   await assert.rejects(submit(w, ra, "d1"), /lifecycle date 1590 is earlier than 1600/);
 });
 
-test("a record with no recorded history keeps the reading from before stage 1", async () => {
-  const { w, ra } = await setup();
+test("a record with neither a version nor a submission event meets every check, whatever its status", async () => {
+  const { w, ra, reviewer } = await setup();
   await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
   const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
-  row.draft_status = "rejected";
-  w.rows.task_events.splice(0, w.rows.task_events.length);
-  await submit(w, ra, "d1");
-  assert.equal(row.draft_status, "submitted");
+  // the state an earlier needs-more-evidence decision left: active, never submitted
+  row.draft_status = "submitted";
+  await assert.rejects(submit(w, ra, "d1"), /lifecycle date 1590 is earlier than 1600/);
+  await assert.rejects(save(w, reviewer, "d1", guided({ lifecycle_date: "1590", evidence_note: "A note only." })), /lifecycle date 1590 is earlier than 1600/);
+  await assert.rejects(spreadsheet(w, reviewer, [{ task_id: "task-vu-1", evidence_draft_id: "d1", draft: { evidence_note: "A note only." } }]));
+  assert.equal(w.rows.evidence_versions.length, 0);
+});
+
+test("an imported nomination left as a draft is not a submission", async () => {
+  const { w, ra } = await setup();
+  await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
+  w.rows.task_events.push({ _id: "task_events_imp", event_id: "imp", task_id: "task-vu-1", event_type: "imported", new_status: "draft_saved", evidence_draft_id: "d1", occurred_at: 1, actor_role: "service" });
+  await withdraw(w, ra, "d1");
+  await assert.rejects(submit(w, ra, "d1"), /lifecycle date 1590 is earlier than 1600/);
 });
 
 test("a submitted record without a version, rejected and submitted again, keeps its replay", async () => {
@@ -319,9 +333,21 @@ test("a submitted record without a version, rejected and submitted again, keeps 
   // a record submitted before evidence versions: its history holds the
   // submission event alone
   w.rows.evidence_versions.splice(0, w.rows.evidence_versions.length);
+  assert.ok(w.rows.task_events.some((event) => event.evidence_draft_id === "d1" && event.event_type === "submitted_for_review"));
   delete row.evidence_version_hash;
   row.draft_status = "rejected";
   row.lifecycle_date = "1590";
   await submit(w, ra, "d1");
   assert.equal(row.draft_status, "submitted");
+});
+
+test("a record made active without a submission meets the stage 1 checks before it is restored", async () => {
+  const { w, ra, curator } = await setup();
+  await save(w, ra, "d1", guided({ lifecycle_date: "1590" }));
+  const row = w.row("evidence_drafts", "evidence_draft_id", "d1");
+  // an earlier decision made it active without a submission; it is then withdrawn
+  row.draft_status = "submitted";
+  await withdraw(w, ra, "d1");
+  await assert.rejects(evidence.restoreEvidenceDraft._handler(w.as(curator), { evidenceDraftId: "d1", reason: "Restoring the record for review." }), /lifecycle date 1590 is earlier than 1600/);
+  assert.equal(row.draft_status, "withdrawn");
 });

@@ -58,7 +58,12 @@ async function seed(w, author, draftId, status, { hash = true, overrides = {}, i
   const row = await w.addDraft({ ...stored(overrides), evidence_draft_id: draftId, task_id: "task-vu-1", draft_status: status, created_by: author._id });
   // a key given as undefined is absent from the stored row, whatever the harness defaults
   for (const [key, value] of Object.entries(overrides)) if (value === undefined) delete row[key];
-  if (!hash) return { row, version: null };
+  if (!hash) {
+    // a record submitted before evidence versions: its history holds the
+    // submission event the route wrote
+    w.rows.task_events.push({ _id: `task_events_${draftId}`, event_id: `${draftId}-submitted`, task_id: "task-vu-1", event_type: status === "unresolved_note" ? "submitted_unresolved_note" : "submitted_for_review", evidence_draft_id: draftId, occurred_at: 1, actor_role: "ra" });
+    return { row, version: null };
+  }
   const version = await recordEvidenceVersion(w.as(author), { draftRowId: row._id, actor: author, kind: "submitted", now: Date.now(), idempotencyKey });
   return { row, version };
 }
@@ -72,8 +77,6 @@ function spreadsheet(w, user, drafts) {
   });
 }
 const saveAs = (w, user, draftId, content) => evidence.saveEvidenceDraftHandler(w.as(user), { taskId: "task-vu-1", evidenceDraftId: draftId, draft: content });
-
-// the third review's inputs (findings 4, 10 and 11)
 
 test("exact replays of older records keep main's outcome", async () => {
   const { w, ra, reviewer, service } = await setup();

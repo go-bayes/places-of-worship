@@ -1108,7 +1108,7 @@ fn agent_floor_year(country_code: Option<&str>) -> i32 {
 /// and intake.py read it the same way.
 fn source_date_day(value: &str) -> Option<&str> {
     static SOURCE_TIMESTAMP: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-        regex::Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|:[0-5][0-9](?:[.,][0-9]+|:(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?|(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|[0-5][0-9](?:[.,][0-9]+|(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?)(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)?$")
+        regex::Regex::new(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|:[0-5][0-9](?:[.,][0-9]+|:(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?|(?:[01][0-9]|2[0-3])(?:[.,][0-9]+|[0-5][0-9](?:[.,][0-9]+|(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?|24(?::00(?::00(?:[.,]0+)?)?|00(?:00(?:[.,]0+)?)?)?)(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)?$")
             .expect("source timestamp pattern compiles")
     });
     if !value.contains('T') {
@@ -5536,10 +5536,12 @@ mod tests {
         assert_eq!(source_date_day("1999-05-01T10:30:00Z"), Some("1999-05-01"));
         assert_eq!(source_date_day("0731Tgarbage"), None);
         assert_eq!(source_date_day("1999-05-01T10:30,5Z"), Some("1999-05-01"));
+        assert_eq!(source_date_day("1999-05-01T24:00:00Z"), Some("1999-05-01"));
         for mixed in [
             "1999-05-01T12:3412Z",
             "1999-05-01T12:3456Z",
             "1999-05-01T1234:56Z",
+            "1999-05-01T24:00:01Z",
         ] {
             assert_eq!(source_date_day(mixed), None, "{mixed}");
         }

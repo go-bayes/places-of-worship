@@ -137,6 +137,7 @@ export async function submitHistoricalClaimHandler(ctx: MutationCtx, args: typeo
     const { referenceDate, referenceDateBasis } = historicalClaimReferenceDate(
       parent.source_date_or_capture_date,
       new Date().toISOString().slice(0, 10),
+      parent.confirmed_dates,
     );
     assertConfirmers(args.claim.confirmed_dates, confirmersForRoles(user.roles));
     assertHistoricalClaim(args.claim, referenceDate, dateFloorYear(task.country_code));

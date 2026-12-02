@@ -62,7 +62,8 @@ class AgentDatesTest(unittest.TestCase):
         self.assertIsNone(intake.source_date_day('1999-05-01T10:30:00Z\n'))
         self.assertEqual(intake.source_date_day('1999-05-01T10:30:00,5+1200'), '1999-05-01')
         self.assertEqual(intake.source_date_day('1999-05-01T10:30,5Z'), '1999-05-01')
-        for mixed in ('1999-05-01T12:3412Z', '1999-05-01T12:3456Z', '1999-05-01T1234:56Z'):
+        self.assertEqual(intake.source_date_day('1999-05-01T24:00:00Z'), '1999-05-01')
+        for mixed in ('1999-05-01T12:3412Z', '1999-05-01T12:3456Z', '1999-05-01T1234:56Z', '1999-05-01T24:00:01Z'):
             self.assertIsNone(intake.source_date_day(mixed))
         newline = self.errors(with_claim(source={'source_date': '1999-05-01T10:30:00Z\n'}))
         self.assertTrue(any('source_date' in e for e in newline))
