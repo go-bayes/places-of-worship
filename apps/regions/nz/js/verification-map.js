@@ -13222,6 +13222,9 @@ class NzVerificationMap {
         const button = block?.querySelector(".attachment-upload-button");
         if (!files.length) return;
         if (button) button.disabled = true;
+        // counted, so a second upload started elsewhere keeps the flag set
+        // until the last one settles
+        this.attachmentUploadsActive = (this.attachmentUploadsActive || 0) + 1;
         this.attachmentUploadInFlight = true;
         let added = 0;
         try {
@@ -13253,7 +13256,8 @@ class NzVerificationMap {
             const base = error.message || "Upload failed.";
             if (status) status.textContent = added > 0 ? `${base} ${added} file(s) were added before the failure.` : base;
         } finally {
-            this.attachmentUploadInFlight = false;
+            this.attachmentUploadsActive = Math.max((this.attachmentUploadsActive || 1) - 1, 0);
+            this.attachmentUploadInFlight = this.attachmentUploadsActive > 0;
             // a successful upload settles the promised-files reminder
             if (added > 0 && this.pendingEvidenceAttachTaskId === taskId) {
                 this.pendingEvidenceAttachTaskId = null;

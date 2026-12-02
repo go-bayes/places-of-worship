@@ -1440,4 +1440,12 @@ for (const [label, setup] of [
   assert.strictEqual(app.backendUser, null);
 }
 
+// two uploads: the flag stays set until the last one settles, in either order
+{
+  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+  const start = source.indexOf("this.attachmentUploadsActive = (this.attachmentUploadsActive || 0) + 1;");
+  assert.ok(start > 0, "uploads are not counted");
+  assert.ok(/this\.attachmentUploadsActive = Math\.max\(\(this\.attachmentUploadsActive \|\| 1\) - 1, 0\);\s*this\.attachmentUploadInFlight = this\.attachmentUploadsActive > 0;/.test(source), "the flag clears before the last upload settles");
+}
+
 console.log("map-pin-nomination-dom tests passed");
