@@ -254,7 +254,7 @@ async function loadReview(search) {
     },
   };
   class Client {
-    constructor() { calls.clients += 1; this.configured = true; this.authToken = "test"; this.canRestoreSession = true; }
+    constructor() { calls.clients += 1; this.configured = true; this.authToken = "test"; }
     async restoreSession() { return { display_name: "Reviewer" }; }
     async listReviewQueue(options) { calls.queues.push(options.countryCode); return []; }
   }

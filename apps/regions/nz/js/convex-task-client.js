@@ -3,10 +3,6 @@
         enabled: false,
         url: "",
         googleClientId: "",
-        // workos authkit sessions: set, the portals sign in
-        // through workos (google behind it) and the session renews silently;
-        // empty, they keep the google id token below
-        workosClientId: "",
         countryCode: "NZ",
     };
     const AUTH_REFRESH_MARGIN_MS = 5 * 60 * 1000;
@@ -18,171 +14,6 @@
     const AUTH_STORAGE_KEY = "powConvexAuth:v1";
     const GSI_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
     const scriptLoads = new Map();
-
-    // workos mode. authkit-js keeps its refresh token in this page's local
-    // storage (devMode: true, set explicitly): its production mode renews
-    // through a cookie on api.workos.com, which ios safari blocks as a
-    // third-party cookie. the page's strict
-    // content-security-policy is the mitigation; with the custom auth
-    // domain set up at the switch, the client can move to production mode.
-    // the key is authkit-js 0.20.5's own
-    // (src/utils/session-data.ts), read only to know whether a session can
-    // be restored before the library loads
-    const WORKOS_REFRESH_KEY_PREFIX = "workos:refresh-token";
-    // the sign-in hand-off in this tab's session storage: where to return,
-    // the ra's initials for claimInvite, and, once the callback page has
-    // exchanged the code, when it did
-    const WORKOS_RETURN_KEY = "powWorkosReturn:v1";
-    const WORKOS_CALLBACK_PAGE = "auth-callback.html";
-    const WORKOS_SIGN_OUT_PAGE = "verification.html";
-    const WORKOS_RETURN_MAX_AGE_MS = 15 * 60 * 1000;
-
-    function workosRefreshTokenStored(clientId) {
-        try {
-            return Boolean(
-                window.localStorage.getItem(`${WORKOS_REFRESH_KEY_PREFIX}:${clientId}`)
-                || window.localStorage.getItem(WORKOS_REFRESH_KEY_PREFIX),
-            );
-        } catch (error) {
-            return false;
-        }
-    }
-
-    function forgetWorkosRefreshToken(clientId) {
-        try {
-            window.localStorage.removeItem(`${WORKOS_REFRESH_KEY_PREFIX}:${clientId}`);
-            window.localStorage.removeItem(WORKOS_REFRESH_KEY_PREFIX);
-        } catch (error) {
-            // storage unavailable: nothing kept
-        }
-    }
-
-    // which workos user this device has claimed for (users:claimInvite), so
-    // later loads skip the claim; cleared at sign-out
-    const WORKOS_CLAIMED_KEY = "powWorkosClaimed:v1";
-    // the workos user whose session this device's shared refresh credential
-    // last belonged to, written by the tab that established it; a tab
-    // established for another user leaves that credential alone at sign-out
-    const WORKOS_OWNER_KEY = "powWorkosSessionOwner:v1";
-
-    // "" when no session is recorded (signed out); null when storage cannot
-    // be read, in which case no tab can tell and none is stopped
-    function readWorkosOwner() {
-        try {
-            return window.localStorage.getItem(WORKOS_OWNER_KEY) || "";
-        } catch (error) {
-            return null;
-        }
-    }
-
-    function writeWorkosOwner(subject) {
-        try {
-            if (subject) window.localStorage.setItem(WORKOS_OWNER_KEY, subject);
-            else window.localStorage.removeItem(WORKOS_OWNER_KEY);
-        } catch (error) {
-            // blocked storage: no owner kept
-        }
-    }
-
-    function workosClaimRecorded(workosUserId) {
-        if (!workosUserId) return false;
-        try {
-            return window.localStorage.getItem(WORKOS_CLAIMED_KEY) === workosUserId;
-        } catch (error) {
-            return false;
-        }
-    }
-
-    function recordWorkosClaim(workosUserId) {
-        try {
-            if (workosUserId) window.localStorage.setItem(WORKOS_CLAIMED_KEY, workosUserId);
-            else window.localStorage.removeItem(WORKOS_CLAIMED_KEY);
-        } catch (error) {
-            // blocked storage: the next load claims again
-        }
-    }
-
-    function readWorkosReturn() {
-        try {
-            const record = JSON.parse(window.sessionStorage.getItem(WORKOS_RETURN_KEY) || "null");
-            return record && typeof record === "object" ? record : null;
-        } catch (error) {
-            return null;
-        }
-    }
-
-    function writeWorkosReturn(record) {
-        try {
-            if (record) window.sessionStorage.setItem(WORKOS_RETURN_KEY, JSON.stringify(record));
-            else window.sessionStorage.removeItem(WORKOS_RETURN_KEY);
-        } catch (error) {
-            // blocked storage: the return falls back to the portal's own page
-        }
-    }
-
-    // the hand-off of a sign-in the callback page has just completed, taken
-    // once; an old or unfinished hand-off is dropped
-    function takeCompletedWorkosReturn() {
-        const record = readWorkosReturn();
-        if (!record?.signedInAt) return null;
-        writeWorkosReturn(null);
-        return Date.now() - Number(record.signedInAt) <= WORKOS_RETURN_MAX_AGE_MS ? record : null;
-    }
-
-    // a same-origin path to return to, never another site: the stored value
-    // came from this tab, but the callback page treats it as input
-    function sameOriginReturn(value, fallback) {
-        try {
-            const url = new URL(String(value || ""), window.location.href);
-            if (url.origin !== window.location.origin) return fallback;
-            if (url.pathname.endsWith(`/${WORKOS_CALLBACK_PAGE}`)) return fallback;
-            const path = `${url.pathname}${url.search}${url.hash}`;
-            // a path that opens with // (or /\) reads as another host when
-            // handed to location.replace
-            if (!path.startsWith("/") || /^\/[/\\]/.test(path)) return fallback;
-            return path;
-        } catch (error) {
-            return fallback;
-        }
-    }
-
-    // the vendored authkit build, loaded on first workos use only, so the
-    // portals load nothing more in google mode. the path runs from the
-    // portal pages in apps/regions/nz/ to apps/vendor/; the callback page
-    // loads the same file with a script tag of the same address
-    const WORKOS_LIBRARY_SRC = "../../vendor/authkit-js@0.20.5/dist/authkit.iife.min.js?v=20261103a";
-
-    async function loadWorkosLibrary() {
-        if (!window.WorkOSAuthKit?.createClient) {
-            try {
-                await loadScriptOnce(WORKOS_LIBRARY_SRC);
-            } catch (error) {
-                // reported by workosLibrary() below
-            }
-        }
-        return workosLibrary();
-    }
-
-    function workosLibrary() {
-        const library = window.WorkOSAuthKit;
-        if (!library?.createClient) {
-            throw new Error("WorkOS sign-in did not load. Reload the page, then try again.");
-        }
-        return library;
-    }
-
-    // an authkit failure that leaves the session in place (network, 5xx,
-    // rate limit, lock timeout) as opposed to one that ends it. a fetch that
-    // never reached workos rejects with a TypeError, which authkit passes on
-    function isTransientAuthkitError(error) {
-        return error?.isTransient === true || error?.name === "TypeError";
-    }
-
-    function expiredSignInError() {
-        const error = new Error("Your sign-in expired. Sign in again, then retry.");
-        error.authExpired = true;
-        return error;
-    }
 
     // a deployment that predates a function answers with this message; the
     // client then falls back to the reads it replaces, so it can ship before
@@ -254,28 +85,6 @@
         }
     }
 
-    // the subject (the workos user id) a workos access token names
-    function jwtSubject(token) {
-        const payload = String(token || "").split(".")[1];
-        if (!payload) return "";
-        try {
-            const normalised = payload.replaceAll("-", "+").replaceAll("_", "/");
-            const decoded = JSON.parse(atob(normalised.padEnd(Math.ceil(normalised.length / 4) * 4, "=")));
-            return typeof decoded.sub === "string" ? decoded.sub : "";
-        } catch (error) {
-            return "";
-        }
-    }
-
-    // another tab on this origin signed in to a different workos account,
-    // and authkit's shared refresh credential now belongs to it
-    function accountChangedError() {
-        const error = new Error("This browser is now signed in to a different WorkOS account in another tab. Reload the page to continue as that account.");
-        error.authExpired = true;
-        error.accountChanged = true;
-        return error;
-    }
-
     class PowConvexTaskClient {
         constructor(config) {
             this.config = normaliseConfig(config);
@@ -286,24 +95,6 @@
             this.credentialWaiters = [];
             this.signInOptions = {};
             this.user = null;
-            // workos mode: the authkit client, made on first need, and a
-            // refusal from the last sign-in that the sign-in card says once
-            this.authkit = null;
-            this.authkitPromise = null;
-            this.signInError = null;
-            this.workosClaimed = false;
-            this.workosClaimRefusal = null;
-            // the workos user this tab's session was established for, and
-            // whether a renewal has since brought another account's token
-            this.workosPinnedSubject = "";
-            this.workosAccountChanged = false;
-            this.workosSignInMismatch = false;
-            if (this.usesWorkos) {
-                // the session lives in authkit's refresh token; a google
-                // token left from before the switch is dropped
-                writeStoredAuthToken("");
-                return;
-            }
             // a token kept from before a reload comes back with its refresh
             // timer; restoreSession() then names the user again. a token
             // inside its refresh margin is dropped rather than restored
@@ -316,280 +107,22 @@
             }
         }
 
-        // one constant switches both portals: workosClientId in
-        // convex-config.js. empty keeps the google id token
-        get usesWorkos() {
-            return Boolean(this.config.workosClientId);
-        }
-
         get configured() {
-            const signIn = this.usesWorkos ? this.config.workosClientId : this.config.googleClientId;
-            return Boolean(this.config.enabled && this.config.url && signIn);
+            return Boolean(this.config.enabled && this.config.url && this.config.googleClientId);
         }
 
         get signedIn() {
             return Boolean(this.authToken && this.user);
         }
 
-        // whether a reload can name the user without the sign-in card: a
-        // kept google token, or a kept workos refresh token
-        get canRestoreSession() {
-            if (!this.configured) return false;
-            return this.usesWorkos
-                ? workosRefreshTokenStored(this.config.workosClientId)
-                : Boolean(this.authToken);
-        }
-
         // deliberate: the sign-out button. google's auto-select cooldown is
         // for a chosen sign-out only; an expiry must not make the next
-        // automatic re-selection less likely. in workos mode every sign-out
-        // ends the workos session as well, so the kept refresh token goes
+        // automatic re-selection less likely
         signOut({ deliberate = false } = {}) {
             this.clearAuth();
-            if (this.usesWorkos) {
-                // once another tab's account holds the shared workos session,
-                // whether or not a renewal here has noticed yet, this tab
-                // leaves it, and the device's copy, to that account
-                const owner = readWorkosOwner();
-                const ownsSession = owner === null || owner === "" || !this.workosPinnedSubject || owner === this.workosPinnedSubject;
-                if (!this.workosAccountChanged && ownsSession) this.endWorkosSession();
-                return;
-            }
             if (deliberate && window.google?.accounts?.id?.disableAutoSelect) {
                 window.google.accounts.id.disableAutoSelect();
             }
-        }
-
-        // authkit's sign-out without leaving the page: it forgets the
-        // session in memory and storage and asks workos to end it. the
-        // device copy is cleared here too, for a session authkit never
-        // loaded on this page
-        endWorkosSession() {
-            const authkit = this.authkit;
-            if (authkit) {
-                try {
-                    const ending = authkit.signOut({ navigate: false, returnTo: this.workosSignOutUri() });
-                    ending?.catch?.(() => {});
-                } catch (error) {
-                    // no session in memory: nothing for workos to end
-                }
-            }
-            forgetWorkosRefreshToken(this.config.workosClientId);
-            recordWorkosClaim("");
-            writeWorkosOwner("");
-        }
-
-        // where workos sends a sign-out: the contributor portal on this
-        // origin (localhost when checked locally), one sign-out uri per
-        // origin. the page stays put; the redirect only answers the fetch
-        workosSignOutUri() {
-            if (this.config.workosSignOutUri) return this.config.workosSignOutUri;
-            return new URL(WORKOS_SIGN_OUT_PAGE, window.location.href).href;
-        }
-
-        // the address workos returns to: one callback page beside the
-        // portals, so one redirect uri per origin serves both
-        workosRedirectUri() {
-            if (this.config.workosRedirectUri) return this.config.workosRedirectUri;
-            return new URL(WORKOS_CALLBACK_PAGE, window.location.href).href;
-        }
-
-        // the authkit client, made once per page. creating it renews a kept
-        // session from its refresh token
-        async ensureAuthKit() {
-            if (!this.usesWorkos) return null;
-            if (!this.authkitPromise) {
-                this.authkitPromise = Promise.resolve()
-                    .then(() => loadWorkosLibrary())
-                    .then((library) => library.createClient(this.config.workosClientId, {
-                        devMode: true,
-                        redirectUri: this.workosRedirectUri(),
-                        onRefresh: ({ accessToken }) => {
-                            // a renewal replaces the token only for a live
-                            // session, and only with this tab's own account
-                            if (!this.authToken) return;
-                            try {
-                                this.setWorkosAccessToken(accessToken);
-                            } catch (error) {
-                                // another account: the next request reports it
-                            }
-                        },
-                        // the session could not be renewed: end it here, so
-                        // the next request reads as an expired sign-in
-                        onRefreshFailure: () => this.signOut(),
-                    }))
-                    .then((authkit) => {
-                        this.authkit = authkit;
-                        return authkit;
-                    }, (error) => {
-                        this.authkitPromise = null;
-                        throw error;
-                    });
-            }
-            return this.authkitPromise;
-        }
-
-        // installs a workos access token. a tab keeps the workos user it was
-        // established for: authkit's refresh credential is shared by every
-        // tab on this origin, so a renewal can bring another account's token
-        // once a different account signs in elsewhere. such a token is never
-        // installed; the tab drops its session without ending the other
-        // account's, and asks for a reload
-        setWorkosAccessToken(token) {
-            const subject = jwtSubject(token);
-            if (this.workosPinnedSubject && subject !== this.workosPinnedSubject) {
-                this.workosAccountChanged = true;
-                this.clearAuth();
-                throw accountChangedError();
-            }
-            if (!this.workosPinnedSubject && subject) writeWorkosOwner(subject);
-            this.workosPinnedSubject = subject;
-            this.authToken = token || "";
-            this.authExpiresAt = jwtExpiryMs(this.authToken);
-        }
-
-        // the token for the next request, renewed by authkit when close to
-        // expiry. a session authkit cannot renew is over (signed out, and
-        // the error says so); a transient failure leaves it for a retry
-        async ensureWorkosToken() {
-            if (this.workosAccountChanged) throw accountChangedError();
-            if (!this.authkit || !this.authToken) return;
-            // before anything is sent: the device's session still belongs to
-            // this tab's account. another tab's sign-out leaves no owner, and
-            // a sign-in elsewhere names another; either way this tab stops
-            // without touching the shared session
-            const owner = readWorkosOwner();
-            if (owner === "" && this.workosPinnedSubject) {
-                this.workosAccountChanged = true;
-                this.clearAuth();
-                throw expiredSignInError();
-            }
-            if (owner && this.workosPinnedSubject && owner !== this.workosPinnedSubject) {
-                this.workosAccountChanged = true;
-                this.clearAuth();
-                throw accountChangedError();
-            }
-            let token;
-            try {
-                token = await this.authkit.getAccessToken();
-            } catch (error) {
-                if (isTransientAuthkitError(error)) {
-                    const transient = new Error("Could not renew your sign-in just now. Check the connection, then retry.");
-                    transient.transient = true;
-                    throw transient;
-                }
-                this.signOut();
-                throw expiredSignInError();
-            }
-            this.setWorkosAccessToken(token);
-        }
-
-        // the sign-in button in workos mode: a redirect to workos, google
-        // behind it, and back through the callback page to this page
-        async startWorkosSignIn(options = {}) {
-            const authkit = await this.ensureAuthKit();
-            writeWorkosReturn({
-                returnTo: sameOriginReturn(window.location.href, ""),
-                initials: options.initials || "",
-                startedAt: Date.now(),
-            });
-            await authkit.signIn();
-        }
-
-        // after a reload or the return from workos: a live workos session
-        // gives the request token, and a sign-in just completed claims its
-        // invitation first. false when there is no session to name
-        async prepareWorkosSession() {
-            if (!this.configured) return false;
-            if (this.authToken && this.authkit?.getUser?.()) return true;
-            let authkit;
-            try {
-                authkit = await this.ensureAuthKit();
-            } catch (error) {
-                this.signInError = error;
-                return false;
-            }
-            if (!authkit.getUser()) {
-                // authkit drops a refresh token workos refuses; one still
-                // kept means the renewal failed in transit, and the session
-                // waits for the connection
-                if (workosRefreshTokenStored(this.config.workosClientId)) {
-                    this.signInError = new Error("Could not reach WorkOS to renew your sign-in. Check the connection, then reload.");
-                }
-                this.clearAuth();
-                return false;
-            }
-            // a fresh session: this tab now belongs to whichever workos user
-            // authkit holds
-            // after a sign-in that came back as another account, this page
-            // restores nobody; a new sign-in or a reload starts afresh
-            if (this.workosSignInMismatch) {
-                this.clearAuth();
-                return false;
-            }
-            this.workosPinnedSubject = "";
-            this.workosAccountChanged = false;
-            try {
-                this.setWorkosAccessToken(await authkit.getAccessToken());
-            } catch (error) {
-                if (isTransientAuthkitError(error)) {
-                    this.signInError = new Error("Could not reach WorkOS to renew your sign-in. Check the connection, then reload.");
-                    this.clearAuth();
-                } else {
-                    this.signOut();
-                }
-                return false;
-            }
-            // the claim comes before any other request: a row an admin linked
-            // ahead of time stays pending, and every function but users:me
-            // refuses it, until claimInvite activates it. after a sign-in, and
-            // on the first load of a device that has not claimed for this
-            // workos user, claim first
-            const completed = takeCompletedWorkosReturn();
-            // a sign-in just completed must open as the account it signed in.
-            // if the device now holds another account (another tab signed in,
-            // or renewed an older session, in between), nothing is sent: this
-            // tab drops its copy, leaves the shared session alone, and asks
-            // for the sign-in again
-            if (completed && completed.subject !== this.workosPinnedSubject) {
-                this.workosAccountChanged = true;
-                this.workosSignInMismatch = true;
-                this.clearAuth();
-                this.signInError = new Error("Another WorkOS account signed in on this device while you were signing in. Sign in again.");
-                return false;
-            }
-            const workosUserId = String(authkit.getUser()?.id || "");
-            if (completed || !workosClaimRecorded(workosUserId)) {
-                try {
-                    await this.claimInvite(completed?.initials || "");
-                    recordWorkosClaim(workosUserId);
-                } catch (error) {
-                    // a claim that failed in transit keeps the hand-off, and
-                    // with it the ra's initials, for the retry
-                    if (completed && (error?.network || error?.transient)) writeWorkosReturn(completed);
-                    this.endRestoreWithError(error);
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        // a restore that failed. google: the kept token is dropped, as
-        // before. workos: a refusal from the backend (an account not linked
-        // yet, a disabled row) ends the session and is kept for the sign-in
-        // card; a network failure keeps the session for the next reload
-        endRestoreWithError(error) {
-            if (!this.usesWorkos) {
-                this.clearAuth();
-                return;
-            }
-            if (error?.network || error?.transient) {
-                this.signInError = new Error("Could not reach the project backend. Check the connection, then reload.");
-                this.clearAuth();
-                return;
-            }
-            if (!error?.authExpired) this.signInError = error;
-            this.signOut();
         }
 
         clearAuth() {
@@ -728,7 +261,6 @@
         // after a reload: the kept token names the user again, or is
         // dropped so the sign-in card shows
         async restoreSession() {
-            if (this.usesWorkos && !(await this.prepareWorkosSession())) return null;
             if (!this.configured || !this.authToken) return null;
             if (this.user) return this.user;
             // the backend vouches for the kept token, so nothing waits for
@@ -740,33 +272,17 @@
             // loads, and is retried until the token expires
             this.warmGoogle();
             try {
-                let user = (await this.me()) || null;
-                // a workos sign-in whose hand-off was lost (another tab
-                // finished it), or whose linked row is pending again, still
-                // claims it here
-                if (this.needsWorkosClaim(user)) {
-                    await this.claimInvite("");
-                    user = (await this.me()) || null;
-                }
-                this.user = user;
-                if (!this.user) {
-                    if (this.usesWorkos) {
-                        this.endRestoreWithError(new Error("This WorkOS account is not linked to a project account yet. Ask the project lead to link it."));
-                    } else {
-                        this.clearAuth();
-                    }
-                }
+                this.user = (await this.me()) || null;
+                if (!this.user) this.clearAuth();
                 return this.user;
             } catch (error) {
-                this.endRestoreWithError(error);
+                this.clearAuth();
                 return null;
             }
         }
 
-        // starts google's script and initialisation without waiting for it;
-        // workos mode needs no google script
+        // starts google's script and initialisation without waiting for it
         warmGoogle() {
-            if (this.usesWorkos) return;
             this.ensureGoogleInitialised().catch(() => false);
         }
 
@@ -799,15 +315,12 @@
         // unavailable or failed for a reason the old reads will report in
         // their own words; the user is then named by users:me as before
         async restoreSessionWithLanding(args) {
-            if (this.usesWorkos && !(await this.prepareWorkosSession())) return { user: null, landing: null };
             if (!this.configured || !this.authToken) return { user: null, landing: null };
             if (this.user) return { user: this.user, landing: null };
             this.warmGoogle();
             try {
                 const landing = await this.readLanding(args);
                 if (landing) {
-                    // the user is named only once a needed claim has succeeded
-                    if (this.needsWorkosClaim(landing.user)) await this.claimInvite("");
                     this.user = landing.user;
                     return { user: this.user, landing };
                 }
@@ -835,17 +348,6 @@
         async renderSignInButton(container, options = {}) {
             if (!this.configured || !container) return;
             this.signInOptions = options;
-            if (this.usesWorkos) {
-                this.renderWorkosSignInButton(container, options);
-                // a refusal from the last sign-in or restore, said once
-                const pending = this.signInError;
-                if (pending) {
-                    this.signInError = null;
-                    await null;
-                    options.onError?.(pending);
-                }
-                return;
-            }
             await this.ensureGoogleInitialised();
             window.google.accounts.id.renderButton(container, {
                 theme: "outline",
@@ -857,39 +359,11 @@
             });
         }
 
-        // the workos sign-in button: one of the page's own buttons, so no
-        // google script or frame loads. a caller's width is kept as the
-        // google button's was
-        renderWorkosSignInButton(container, options = {}) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "primary workos-sign-in";
-            button.textContent = "Sign in with Google";
-            if (options.width && button.style) {
-                button.style.width = `${options.width}px`;
-                button.style.maxWidth = "100%";
-            }
-            button.addEventListener("click", () => {
-                button.disabled = true;
-                this.startWorkosSignIn(options).catch((error) => {
-                    button.disabled = false;
-                    options.onError?.(error);
-                });
-            });
-            container.replaceChildren(button);
-        }
-
         async request(kind, path, args = {}) {
             if (!this.configured) {
                 throw new Error("Convex is not configured for this map.");
             }
-            // workos: authkit hands out the access token, renewing it when
-            // close to expiry, before every request
-            if (this.usesWorkos) {
-                await this.ensureWorkosToken();
-            } else {
-                await this.ensureFreshToken();
-            }
+            await this.ensureFreshToken();
             const endpoint = kind === "query" ? "query" : kind === "action" ? "action" : "mutation";
             const headers = {
                 "Content-Type": "application/json",
@@ -898,7 +372,7 @@
             if (this.authToken) {
                 headers.Authorization = `Bearer ${this.authToken}`;
             }
-            const send = () => fetch(`${this.config.url}/api/${endpoint}`, {
+            const response = await fetch(`${this.config.url}/api/${endpoint}`, {
                 method: "POST",
                 headers,
                 body: JSON.stringify({
@@ -907,88 +381,13 @@
                     args: [compactObject(args)],
                 }),
             });
-            if (!this.usesWorkos) {
-                // google mode: every answer is read exactly as before workos
-                const response = await send();
-                const text = await response.text();
-                let payload;
-                try {
-                    payload = text ? JSON.parse(text) : {};
-                } catch (error) {
-                    throw new Error(text || `Convex ${kind} failed.`);
-                }
-                return this.readConvexAnswer(kind, response, text, payload);
-            }
-            let response;
+            const text = await response.text();
+            let payload;
             try {
-                response = await send();
+                payload = text ? JSON.parse(text) : {};
             } catch (error) {
-                // offline or blocked: marked, so a restore keeps the session
-                error.network = true;
-                throw error;
+                throw new Error(text || `Convex ${kind} failed.`);
             }
-            let text;
-            try {
-                text = await response.text();
-            } catch (error) {
-                // the connection dropped while the answer was read
-                error.network = true;
-                throw error;
-            }
-            let payload = null;
-            try {
-                payload = text ? JSON.parse(text) : null;
-            } catch (error) {
-                payload = null;
-            }
-            // workos mode: the backend or something in front of it did not
-            // answer: a rate limit, a 5xx, or an empty body or one that is not
-            // convex's json.
-            // convex answers a function that throws with 560 and a json error,
-            // which stays a refusal. transient failures keep a workos session
-            // and its claim for a retry, as an offline request does
-            const unauthorised = response.status === 401 || response.status === 403;
-            const transientStatus = response.status === 429
-                || (response.status >= 500 && response.status !== 560);
-            if (!unauthorised && (payload === null || typeof payload !== "object" || transientStatus)) {
-                const transient = new Error(`The project backend did not answer (HTTP ${response.status}). Check the connection, then retry.`);
-                transient.transient = true;
-                throw transient;
-            }
-            return this.readWorkosAnswer(kind, response, text, payload && typeof payload === "object" ? payload : {});
-        }
-
-        // convex's answer in workos mode. a successful answer is returned
-        // before anything is read as an expiry, since a result may carry
-        // contributor text that says "token"; only a 401, or an error that
-        // opens with convex's or requireUser's words for a missing sign-in,
-        // ends the workos session, so a validation error quoting a name
-        // never does. an ok answer that is neither a success nor an error is
-        // not convex's, and is transient
-        readWorkosAnswer(kind, response, text, payload) {
-            if (response.ok && payload.status === "success") return payload.value;
-            const message = payload.errorMessage || text || `Convex ${kind} failed.`;
-            if (
-                response.status === 401
-                || /^(Authentication required|Unauthenticated)\b/.test(payload.errorMessage || "")
-            ) {
-                this.signOut();
-                throw expiredSignInError();
-            }
-            if (!response.ok && response.status !== 560) {
-                throw new Error(message);
-            }
-            if (payload.status === "error") {
-                throw new Error(message);
-            }
-            const transient = new Error(`The project backend did not answer (HTTP ${response.status}). Check the connection, then retry.`);
-            transient.transient = true;
-            throw transient;
-        }
-
-        // convex's answer in google mode, read exactly as before workos: an
-        // expired sign-in signs out, a failed function throws its message
-        readConvexAnswer(kind, response, text, payload) {
             const message = payload.errorMessage || text || `Convex ${kind} failed.`;
             if (
                 response.status === 401
@@ -1013,32 +412,9 @@
         }
 
         async claimInvite(initials) {
-            // workos: a claim the backend refused (an account not linked yet,
-            // a disabled row) stays refused for the rest of
-            // the page's life, and is reported without asking again; a
-            // network failure or an expired sign-in may be retried
-            if (this.usesWorkos && this.workosClaimRefusal) throw this.workosClaimRefusal;
-            let claimed;
-            try {
-                claimed = await this.request("mutation", "users:claimInvite", {
-                    initials: initials || undefined,
-                });
-            } catch (error) {
-                if (this.usesWorkos && !error?.network && !error?.transient && !error?.authExpired) {
-                    this.workosClaimRefusal = error;
-                }
-                throw error;
-            }
-            this.workosClaimed = this.usesWorkos;
-            return claimed;
-        }
-
-        // a workos session whose linked row is still pending claims it once
-        // per page: the claim activates it (convex/users.ts). a workos
-        // session only ever sees its own linked row
-        needsWorkosClaim(user) {
-            if (!this.usesWorkos || !user || this.workosClaimed) return false;
-            return user.status === "pending";
+            return await this.request("mutation", "users:claimInvite", {
+                initials: initials || undefined,
+            });
         }
 
         async listTasks(args) {
@@ -1291,49 +667,6 @@
             return await this.request("mutation", "tasks:respondToReviewerComment", args);
         }
     }
-
-    // the callback page (auth-callback.html): authkit exchanges the code
-    // workos returned, keeping the refresh token on the device; the hand-off
-    // is marked complete for the portal's claimInvite, and the tab returns
-    // to the page that started the sign-in. a failed exchange stays on the
-    // callback page with a link back
-    PowConvexTaskClient.completeWorkosCallback = async function (config, report = () => {}) {
-        const settings = normaliseConfig(config);
-        const handOff = readWorkosReturn();
-        const back = sameOriginReturn(handOff?.returnTo, "verification.html");
-        if (!settings.workosClientId) {
-            report("WorkOS sign-in is not switched on for this site.", back);
-            return false;
-        }
-        let exchanged = false;
-        // the workos user this exchange signed in: the portal uses the
-        // hand-off (its initials) only for that same account
-        let subject = "";
-        try {
-            const authkit = await (await loadWorkosLibrary()).createClient(settings.workosClientId, {
-                devMode: true,
-                redirectUri: `${window.location.origin}${window.location.pathname}`,
-                onRedirectCallback: (params) => {
-                    exchanged = true;
-                    subject = String(params?.user?.id || jwtSubject(params?.accessToken) || "");
-                },
-            });
-            if (!subject) subject = String(authkit?.getUser?.()?.id || "");
-            // the device's shared session now belongs to this account: tabs
-            // established for another stop before their next request
-            if (exchanged && subject) writeWorkosOwner(subject);
-        } catch (error) {
-            exchanged = false;
-        }
-        if (!exchanged) {
-            writeWorkosReturn(null);
-            report("Sign-in did not complete. Go back and sign in again.", back);
-            return false;
-        }
-        writeWorkosReturn({ ...(handOff || {}), signedInAt: Date.now(), subject });
-        window.location.replace(back);
-        return true;
-    };
 
     window.PowConvexTaskClient = PowConvexTaskClient;
 })();

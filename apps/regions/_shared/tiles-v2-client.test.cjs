@@ -91,17 +91,15 @@ const stamps = {
     "region-map.js": "20261202u", // remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
     "datamaps-switcher.js": "20261013a", // switcher rows prerender; warming waits for activation
     "unvalidated-places.js": "20261124f", // september archives; theme edge redraw at the rounded zoom
-    "verification-map.js": "20261202w", // a kept workos session restores like a kept google token; definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links
+    "verification-map.js": "20261202g", // definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links
     "status-vocabulary.js": "20261202c", // the shared label table of definition 0.1.7, with one glyph table and existence words
     "definition-rules.js": "20261202a", // the proposed-rule switch and open-decision defaults
     "occupancy-contract.js": "20261202e", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap
     "occupancy-review.js": "20261202c", // definition 0.1.7 statuses, link lanes, bridging and the v4 rule wording
     "task-presentation.js": "20261015c", // decided-status and reopen-flag helpers
-    "convex-task-client.js": "20261202zb", // workos sessions (off until the switch); in workos mode transient 5xx, 429, non-json answers and dropped connections keep the session, google mode answers as before; reads a v2 set's community links
-    "review-portal.js": "20261202w", // a kept workos session restores like a kept google token; review_v2 decisions: findings, typed links, criteria, rulings, the grouping check, a bridge per gap and the rejected-candidate download
+    "convex-task-client.js": "20261202b", // reads a v2 set's community links
+    "review-portal.js": "20261202d", // review_v2 decisions: findings, typed links, criteria, rulings, the grouping check, a bridge per gap and the rejected-candidate download
     "review-map.js": "20261124f", // osm type and id from a clicked dot; theme control and dot edges on light streets
-    "convex-config.js": "20261202x", // workosClientId, empty until the backend's switch is on
-    "authkit.iife.min.js": "20261103a", // vendored authkit-js 0.20.5 browser build: a tag on the callback page only; the portals load it on first workos use (WORKOS_LIBRARY_SRC in convex-task-client.js)
 };
 // stylesheets that changed with a script, checked the same way
 stamps["maplibre-flat.css"] = "20261123c"; // the key's possible-or-former row
