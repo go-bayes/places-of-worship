@@ -274,17 +274,7 @@ for (const [label, search, mode] of [
 
 
 
-// --- the nominate branch, precedence and the notice (brief 3.2, changes 4 and 5) ---
-const { mapPinPrecedence } = loadPortal().window.NzVerificationMap;
-assert.strictEqual(typeof mapPinPrecedence, "function", "mapPinPrecedence is not exposed");
-const pin = { latitude: -41.2865, longitude: 174.7762, zoom: 17 };
-assert.strictEqual(mapPinPrecedence({ rapidLane: true, savedPin: pin }), "saved_entry");
-assert.strictEqual(mapPinPrecedence({ rapidLane: false, savedPin: pin }), "apply", "the detailed lane with a pin");
-assert.strictEqual(mapPinPrecedence({ rapidLane: true, savedPin: null }), "apply", "no record");
-assert.strictEqual(mapPinPrecedence({ rapidLane: true, savedPin: undefined }), "apply");
-assert.strictEqual(mapPinPrecedence({ rapidLane: true, savedPin: { latitude: "x", longitude: 1 } }), "apply", "a non-finite pin");
-assert.strictEqual(mapPinPrecedence({ rapidLane: true, savedPin: { latitude: -41.2 } }), "apply", "a pin without a longitude");
-
+// --- the nominate branch and the notice (brief 3.2, changes 4 and 5) ----------
 // a portal with a signed-in contributor, the nominate notice mounted, and the
 // pin methods recording their calls (calls) instead of needing leaflet
 const branchPortal = ({ search = nominateSearch, storage = {}, real = [] } = {}) => {
@@ -365,20 +355,71 @@ const callNames = loaded => loaded.calls.map(call => call[0]);
   assert.strictEqual(loaded.app.pendingDeepLink, null);
 }
 
-// precedence from the device record, read before the mode changes
+// --- the link waits while anything else is open or in flight ------------------
 const savedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: periodsSeed });
-const otherCountryStorage = () => ({ "powRapidDraft:AU:rapid-pin": draftSeed });
+const waitingReason = loaded => (noticeKind(loaded) === "waiting" ? loaded.notice.getAttribute("data-reason") : null);
+const noticeText = loaded => findNodes(loaded.notice, node => node.tagName === "span").map(node => node.textContent).join("");
 
-{
-  const loaded = branchPortal({ storage: otherCountryStorage() });
-  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
-  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "another country's record held the link back");
+// each activity keeps the link waiting with its own reason. nothing is asked
+// (confirm throws in this harness), discarded, cleared or moved, and the
+// notice's button changes nothing while the activity stands
+for (const [label, setup, reason, options = {}] of [
+  ["an open entry", ({ app }) => { app.portalMode = "add"; app.pinMode = true; app.pinMarker = { latlng: { lat: -42, lng: 173 } }; }, "entry"],
+  ["a revision", ({ app }) => { app.portalMode = "add"; app.pinMode = true; app.reviseContext = { latitude: -41.2, longitude: 174.7 }; }, "revision"],
+  ["a quick photo open", ({ app }) => { app.quickPhoto = {}; }, "photo"],
+  ["a quick photo still sending after its card closed", ({ app }) => { app.quickPhotoSendsInFlight = 1; }, "photo"],
+  ["a submission in flight", ({ app }) => { app.entrySubmitsInFlight = 1; }, "submission"],
+  ["an attachment upload", ({ app }) => { app.attachmentUploadInFlight = true; }, "attachments"],
+  ["promised attachments", ({ app }) => { app.pendingEvidenceAttachTaskId = "task_9"; }, "attachments"],
+  ["a location request", ({ app }) => { app.locationRequestsInFlight = 1; }, "location"],
+  ["unsaved changes in add", ({ app }) => { app.portalMode = "add"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
+  ["unsaved changes in another activity", ({ app }) => { app.portalMode = "assigned"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
+  ["a saved entry with a pin", () => {}, "saved", { storage: savedStorage() }],
+  ["typed values kept without a pin", () => {}, "saved", { storage: { [draftKey]: JSON.stringify({ values: { pinNameInput: "Place A" } }) } }],
+  ["period cards kept alone", () => {}, "saved", { storage: { [periodsKey]: periodsSeed } }],
+]) {
+  const loaded = branchPortal(options);
+  const { app } = loaded;
+  setup(loaded);
+  const snapshot = () => ({
+    draft: loaded.storage.getItem(draftKey),
+    periods: loaded.storage.getItem(periodsKey),
+    pin: app.pinMarker,
+    pinMode: app.pinMode,
+    revise: app.reviseContext,
+    photo: app.quickPhoto,
+    mode: app.portalMode,
+    dirty: app.formDirty,
+  });
+  const before = snapshot();
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.deepStrictEqual(callNames(loaded), [], `${label}: the link acted`);
+  assert.strictEqual(waitingReason(loaded), reason, `${label}: wrong reason`);
+  assert.strictEqual(app.mapPinRequest.startedEntry, false, `${label}: the request was marked as started`);
+  assert.ok(noticeText(loaded).startsWith("A nomination from the map is waiting at (-41.28650, 174.77620). "), `${label}: the notice did not name the point`);
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.deepStrictEqual(callNames(loaded), [], `${label}: the button acted`);
+  assert.strictEqual(waitingReason(loaded), reason, `${label}: the button changed the reason`);
+  assert.deepStrictEqual(snapshot(), before, `${label}: something another activity holds changed`);
 }
+
+// once the activity has ended, the button opens a fresh nomination at the pin
 {
-  const loaded = branchPortal({ storage: { [draftKey]: JSON.stringify({ values: { pinNameInput: "Place A" } }) } });
-  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
-  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "typed values alone held the link back");
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(waitingReason(loaded), "photo");
+  assert.ok(noticeText(loaded).includes("A quick photo is open or being sent"), "the notice did not say what is in the way");
+  app.quickPhoto = null;
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"]);
+  assert.strictEqual(app.mapPinRequest.startedEntry, true);
+  assert.strictEqual(noticeKind(loaded), null);
 }
+
+// the detailed lane does not read the quick-entry records, so they neither
+// hold the link back nor change
 {
   const loaded = branchPortal({ search: `${nominateSearch}&detailed=1`, storage: savedStorage() });
   loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
@@ -387,149 +428,19 @@ const otherCountryStorage = () => ({ "powRapidDraft:AU:rapid-pin": draftSeed });
   assert.strictEqual(loaded.storage.getItem(periodsKey), periodsSeed);
 }
 
-// storage that throws reads as no saved entry, and nothing throws
+// another country's record does not hold the link back
+{
+  const loaded = branchPortal({ storage: { "powRapidDraft:AU:rapid-pin": draftSeed } });
+  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "another country's record held the link back");
+}
+
+// storage that throws reads as nothing saved, and nothing throws
 {
   const loaded = branchPortal({ storage: savedStorage() });
   loaded.storage.getItem = () => { throw new Error("blocked"); };
   assert.doesNotThrow(() => loaded.app.applyNominateLink(loaded.app.pendingDeepLink));
   assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"]);
-}
-
-// a saved entry resumes and the link waits in the notice (portal mode not yet add)
-const waitingText = "A nomination from the map is waiting at (-41.28650, 174.77620)";
-{
-  const loaded = branchPortal({ storage: savedStorage(), real: ["setPortalMode"] });
-  const { app, calls } = loaded;
-  app.applyNominateLink(app.pendingDeepLink);
-  assert.strictEqual(app.portalMode, "add");
-  assert.deepStrictEqual(callNames(loaded), ["resume"], "the saved entry did not resume once through setPortalMode");
-  assert.ok(!calls.some(call => call[0] === "placePin"), "the link's point was placed over a saved entry");
-  assert.strictEqual(noticeKind(loaded), "waiting");
-  assert.ok(loaded.notice.textContent.startsWith(waitingText), `notice text was: ${loaded.notice.textContent}`);
-  assert.strictEqual(app.mapPinRequest.startedEntry, false);
-  const buttons = findNodes(loaded.notice, node => node.tagName === "button").map(node => node.textContent);
-  assert.deepStrictEqual(buttons, ["Nominate at the map pin", "Dismiss"]);
-  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed, "the saved entry changed");
-}
-
-// ... and with the mode already add, the resume runs through resumeRapidPinFromDevice
-{
-  const loaded = branchPortal({ storage: savedStorage() });
-  loaded.app.portalMode = "add";
-  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
-  assert.deepStrictEqual(callNames(loaded), ["resume"]);
-  assert.strictEqual(noticeKind(loaded), "waiting");
-  assert.ok(loaded.notice.textContent.startsWith(waitingText));
-}
-
-// a saved entry and a link without usable coordinates
-{
-  const loaded = branchPortal({ search: "?batch=nz-test&nominate=1&lat=abc&lng=1", storage: savedStorage() });
-  loaded.app.portalMode = "add";
-  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
-  assert.strictEqual(noticeKind(loaded), "waiting");
-  assert.strictEqual(loaded.notice.textContent.split("Nominate at the map pin")[0], "A nomination from the map is waiting; the link held no usable location");
-}
-
-// unsaved changes kept at the mode prompt: no pin, and the unsaved notice
-{
-  const loaded = branchPortal({ real: ["setPortalMode"] });
-  const { app, window: win } = loaded;
-  app.portalMode = "assigned";
-  app.formDirty = true;
-  const asked = [];
-  win.confirm = message => { asked.push(message); return false; };
-  app.applyNominateLink(app.pendingDeepLink);
-  assert.strictEqual(asked.length, 1, "the portal's own prompt did not appear once");
-  assert.strictEqual(app.portalMode, "assigned");
-  assert.ok(!callNames(loaded).includes("placePin") && !callNames(loaded).includes("enterPinMode"));
-  assert.strictEqual(noticeKind(loaded), "unsaved");
-  assert.ok(loaded.notice.textContent.startsWith(waitingText));
-  // the button runs the branch again, and the prompt asks its usual question
-  win.confirm = () => true;
-  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
-  assert.strictEqual(app.portalMode, "add");
-  assert.ok(callNames(loaded).includes("placePin"), "the retry placed no pin");
-  assert.strictEqual(noticeKind(loaded), null);
-  assert.strictEqual(app.mapPinRequest.startedEntry, true);
-}
-
-// a saved entry behind unsaved changes elsewhere: the mode stays, so the notice says so
-{
-  const loaded = branchPortal({ storage: savedStorage(), real: ["setPortalMode"] });
-  loaded.app.portalMode = "assigned";
-  loaded.app.formDirty = true;
-  loaded.window.confirm = () => false;
-  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
-  assert.strictEqual(loaded.app.portalMode, "assigned");
-  assert.deepStrictEqual(callNames(loaded), [], "the saved entry resumed under the refused prompt");
-  assert.strictEqual(noticeKind(loaded), "unsaved");
-}
-
-// a saved entry behind a dirty form: the button re-checks precedence, so the
-// confirmed discard clears the entry and the pin lands at the link's point
-{
-  const loaded = branchPortal({ storage: savedStorage(), real: ["setPortalMode"] });
-  const { app, window: win } = loaded;
-  app.portalMode = "assigned";
-  app.formDirty = true;
-  win.confirm = () => false;
-  app.applyNominateLink(app.pendingDeepLink);
-  assert.strictEqual(noticeKind(loaded), "unsaved");
-  assert.strictEqual(app.portalMode, "assigned");
-  win.confirm = () => true;
-  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
-  assert.strictEqual(loaded.storage.getItem(draftKey), null, "the retry left the saved record");
-  assert.strictEqual(loaded.storage.getItem(periodsKey), null, "the retry left the period cards");
-  assert.strictEqual(app.portalMode, "add");
-  const placed = loaded.calls.filter(call => call[0] === "placePin");
-  assert.strictEqual(placed.length, 1, "the retry did not place the pin");
-  assert.deepStrictEqual({ ...placed[0][1] }, { lat: -41.2865, lng: 174.7762 });
-  assert.strictEqual(app.mapPinRequest.startedEntry, true);
-  assert.strictEqual(noticeKind(loaded), null);
-}
-
-// ... and a refused discard on that retry leaves both stores and the mode alone
-{
-  const loaded = branchPortal({ storage: savedStorage(), real: ["setPortalMode"] });
-  const { app, window: win } = loaded;
-  app.portalMode = "assigned";
-  app.formDirty = true;
-  win.confirm = () => false;
-  app.applyNominateLink(app.pendingDeepLink);
-  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
-  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed);
-  assert.strictEqual(loaded.storage.getItem(periodsKey), periodsSeed);
-  assert.strictEqual(app.portalMode, "assigned");
-  assert.strictEqual(noticeKind(loaded), "unsaved");
-}
-
-// the notice button with a saved entry: only a confirmed choice discards it
-{
-  const loaded = branchPortal({ storage: savedStorage() });
-  const { app, window: win } = loaded;
-  app.portalMode = "add";
-  app.applyNominateLink(app.pendingDeepLink);
-  app.pinConfirmed = { latitude: -41.2865, longitude: 174.7762 };
-  const press = () => findNodes(loaded.notice, node => node.tagName === "button")[0].click();
-  let asked = 0;
-  win.confirm = () => { asked += 1; return false; };
-  press();
-  assert.strictEqual(asked, 1, "the discard did not ask first");
-  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed, "a refused discard changed the record");
-  assert.strictEqual(loaded.storage.getItem(periodsKey), periodsSeed, "a refused discard changed the period cards");
-  assert.ok(!callNames(loaded).includes("placePin"), "a refused discard placed the pin");
-  assert.strictEqual(noticeKind(loaded), "waiting");
-
-  win.confirm = () => { asked += 1; return true; };
-  press();
-  assert.strictEqual(loaded.storage.getItem(draftKey), null, "the confirmed discard left the record");
-  assert.strictEqual(loaded.storage.getItem(periodsKey), null, "the confirmed discard left the period cards");
-  const placed = loaded.calls.filter(call => call[0] === "placePin");
-  assert.strictEqual(placed.length, 1, "the branch did not run again");
-  assert.deepStrictEqual({ ...placed[0][1] }, { lat: -41.2865, lng: 174.7762 });
-  assert.strictEqual(noticeKind(loaded), null);
-  assert.strictEqual(app.mapPinRequest.startedEntry, true);
 }
 
 // outside assignment mode the link is not applied; the notice names the standard portal
@@ -782,66 +693,6 @@ for (const [label, options, setup] of [
   assert.strictEqual(reloaded.app.pendingDeepLink, null, "a reload restored the retired link");
 }
 
-// --- the notice button over an entry the request did not start ---------------
-// the saved entry takes precedence and the link waits; the RA leaves that
-// entry and opens another, placing an unconfirmed pin at (-42, 173). the
-// button discards that entry (asking first when something would be lost)
-// and only then opens the link's entry, with its pin at the link's point
-const otherEntryPortal = () => {
-  const loaded = retiringPortal({ realPlacement: true, storage: savedStorage() });
-  const { app } = loaded;
-  app.portalMode = "add";
-  app.applyNominateLink(app.pendingDeepLink);
-  assert.strictEqual(noticeKind(loaded), "waiting");
-  // the saved entry is gone; the RA opens another and drops a pin by hand
-  loaded.storage.removeItem(draftKey);
-  app.enterPinMode();
-  loaded.clickMap({ lat: -42, lng: 173 });
-  assert.deepStrictEqual({ ...app.pinMarker.getLatLng() }.lat, -42);
-  loaded.press = () => findNodes(loaded.notice, node => node.tagName === "button")[0].click();
-  loaded.pinAt = () => ({ lat: app.pinMarker?.getLatLng().lat, lng: app.pinMarker?.getLatLng().lng });
-  return loaded;
-};
-
-// an unconfirmed pin with nothing typed: nothing to lose, so no prompt
-{
-  const loaded = otherEntryPortal();
-  const { app } = loaded;
-  loaded.press();
-  assert.strictEqual(app.pinMode, true, "the link's entry did not open");
-  assert.deepStrictEqual(loaded.pinAt(), { lat: -41.2865, lng: 174.7762 }, "the pin is not at the link's point");
-  assert.strictEqual(app.pinConfirmed, null, "the link's pin was confirmed");
-  assert.strictEqual(app.mapPinRequest?.startedEntry, true, "the request did not start the entry");
-  assert.strictEqual(noticeKind(loaded), null, "the notice stayed over the started entry");
-  assert.deepStrictEqual(loaded.urls, [], "the link was retired before its pin was confirmed");
-}
-
-// the other entry holds typed text: a refused prompt leaves it and the notice
-{
-  const loaded = otherEntryPortal();
-  const { app, window: win } = loaded;
-  app.formDirty = true;
-  const marker = app.pinMarker;
-  let asked = 0;
-  win.confirm = () => { asked += 1; return false; };
-  loaded.press();
-  assert.strictEqual(asked, 1, "the discard did not ask first");
-  assert.strictEqual(app.pinMode, true, "a refused discard closed the other entry");
-  assert.strictEqual(app.pinMarker, marker, "a refused discard replaced the other entry's pin");
-  assert.deepStrictEqual(loaded.pinAt(), { lat: -42, lng: 173 }, "a refused discard moved the other entry's pin");
-  assert.strictEqual(app.formDirty, true, "a refused discard cleared the typed text");
-  assert.strictEqual(noticeKind(loaded), "waiting", "a refused discard hid the notice");
-  assert.strictEqual(app.mapPinRequest?.startedEntry, false, "a refused discard marked the request started");
-  // confirmed, the other entry goes and the link's entry opens at its point
-  win.confirm = () => { asked += 1; return true; };
-  loaded.press();
-  assert.strictEqual(asked, 2);
-  assert.deepStrictEqual(loaded.pinAt(), { lat: -41.2865, lng: 174.7762 }, "the confirmed discard did not place the link's pin");
-  assert.strictEqual(app.pinConfirmed, null);
-  assert.strictEqual(app.mapPinRequest?.startedEntry, true);
-  assert.strictEqual(noticeKind(loaded), null);
-}
-
 // --- the detailed lane leaves quick-entry periods untouched (brief 3.2, change 5)
 // the real enterPinMode, placePin, confirmPinLocation, exitPinMode and
 // discardEntryAttempt run with reconciliation unstubbed over a populated
@@ -873,11 +724,15 @@ const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsS
   unchanged("discarding");
 }
 
-// control: in the quick-entry lane entering still reconciles the cards' place
+// in the quick-entry lane, cards kept from another place hold the link back
+// untouched; entering pin mode by hand still reconciles them, as before
 {
   const loaded = retiringPortal({ realPlacement: true, realReconcile: true, storage: { [periodsKey]: keyedPeriodsSeed } });
   const { app, storage } = loaded;
   app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(waitingReason(loaded), "saved", "kept cards did not hold the link back");
+  assert.strictEqual(storage.getItem(periodsKey), keyedPeriodsSeed, "the link changed the kept cards");
+  app.enterPinMode();
   const held = JSON.parse(storage.getItem(periodsKey));
   assert.strictEqual(held.placeKey, "new-place", "quick-entry lane: entering did not reconcile the cards' place");
   assert.ok(!(held.segments || []).some(segment => segment.id === "segment_1"), "quick-entry lane: another place's cards were kept");
@@ -941,55 +796,6 @@ const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsS
   app.backendUser = { _id: "user_1" };
   app.applyPendingDeepLink();
   assert.strictEqual(noticeKind(loaded), "waiting", "the held link did not wait again after sign-in");
-}
-
-// already in add with unsaved changes: the link asks before it replaces them
-{
-  const loaded = branchPortal({ real: ["setPortalMode"] });
-  const { app, window: win } = loaded;
-  app.portalMode = "add";
-  app.formDirty = true;
-  app.formDirtyTaskId = "task_7";
-  const asked = [];
-  win.confirm = message => { asked.push(message); return false; };
-  app.applyNominateLink(app.pendingDeepLink);
-  assert.deepStrictEqual(asked, ["You have unsaved entries. Discard them and nominate at the map pin?"]);
-  assert.strictEqual(noticeKind(loaded), "unsaved", "refusing the prompt did not leave the link waiting");
-  assert.deepStrictEqual(callNames(loaded), [], "refusing the prompt still opened the link's entry");
-  assert.strictEqual(app.formDirty, true, "refusing the prompt cleared the unsaved changes");
-  // the notice's button asks again; accepted, the link's entry opens
-  win.confirm = message => { asked.push(message); return true; };
-  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
-  assert.strictEqual(asked.length, 2, "the notice button did not ask about unsaved changes");
-  assert.deepStrictEqual(callNames(loaded), ["setView", "enterPinMode", "placePin"]);
-  assert.strictEqual(app.formDirty, false);
-  assert.strictEqual(app.mapPinRequest.startedEntry, true);
-  assert.strictEqual(noticeKind(loaded), null);
-}
-
-// a saved entry keeps the map on its own pin: whether the resume runs now or
-// ran before (a kept sign-in) the map is set on the saved pin, not the link
-for (const [label, resumedBefore] of [["resumed now", false], ["resumed before", true]]) {
-  const loaded = branchPortal({ storage: savedStorage() });
-  const { app } = loaded;
-  const savedPoint = { lat: -45.8788, lng: 170.5028 };
-  const savedMarker = { getLatLng: () => savedPoint };
-  app.portalMode = "add";
-  if (resumedBefore) {
-    app.pinMode = true;
-    app.pinMarker = savedMarker;
-  }
-  app.resumeRapidPinFromDevice = () => {
-    loaded.calls.push(["resume"]);
-    if (app.pinMode) return false;
-    app.pinMode = true;
-    app.pinMarker = savedMarker;
-    return true;
-  };
-  app.applyNominateLink(app.pendingDeepLink);
-  assert.deepStrictEqual(callNames(loaded), ["resume", "setView"], `${label}: unexpected calls`);
-  assert.strictEqual(loaded.calls[1][1], savedPoint, `${label}: the map was not set on the saved pin`);
-  assert.strictEqual(noticeKind(loaded), "waiting");
 }
 
 // --- open entries, refresh expiry, submissions in flight, held-link sign-out --
@@ -1076,32 +882,6 @@ for (const [label, resumedBefore] of [["resumed now", false], ["resumed before",
 }
 
 // --- kept evidence, quick photo, a stale client sign-in and the start-up view --
-
-// evidence kept on the device without a pin (back to map) is asked about
-// before the notice's button discards another open entry
-{
-  const keptOnly = JSON.stringify({ values: { pinNameInput: "Place A" } });
-  const loaded = branchPortal({ storage: { [draftKey]: keptOnly } });
-  const { app, window: win } = loaded;
-  app.portalMode = "add";
-  app.pinMode = true;
-  app.pinMarker = { latlng: { lat: -42, lng: 173 } };
-  app.applyNominateLink(app.pendingDeepLink);
-  assert.strictEqual(noticeKind(loaded), "waiting");
-  const asked = [];
-  win.confirm = message => { asked.push(message); return false; };
-  const button = () => findNodes(loaded.notice, node => node.tagName === "button")[0];
-  button().click();
-  assert.strictEqual(asked.length, 1, "kept evidence was discarded without a prompt");
-  assert.strictEqual(loaded.storage.getItem(draftKey), keptOnly, "refusing the prompt lost the kept evidence");
-  assert.strictEqual(app.pinMode, true, "refusing the prompt closed the open entry");
-  win.confirm = message => { asked.push(message); return true; };
-  button().click();
-  assert.strictEqual(asked.length, 2);
-  assert.strictEqual(loaded.storage.getItem(draftKey), null, "accepting the prompt kept the evidence");
-  assert.deepStrictEqual(callNames(loaded).slice(-3), ["setView", "enterPinMode", "placePin"], "the linked entry did not open");
-  assert.strictEqual(app.mapPinRequest.startedEntry, true);
-}
 
 // an open quick photo (or one being sent) holds the card: the link waits and
 // the notice's button does nothing until the photo is closed

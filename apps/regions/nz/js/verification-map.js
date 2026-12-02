@@ -701,16 +701,18 @@ function strictCoordinate(raw) {
     return Number(trimmed);
 }
 
-// which comes first when a nominate link arrives: an entry saved on the
-// device, or the link's point. a saved entry is the one the resume would
-// reopen on this page: the quick-entry lane, with a pin whose coordinates
-// are finite. typed values without a pin are not a saved entry
-function mapPinPrecedence({ rapidLane, savedPin } = {}) {
-    if (rapidLane === true && Number.isFinite(savedPin?.latitude) && Number.isFinite(savedPin?.longitude)) {
-        return "saved_entry";
-    }
-    return "apply";
-}
+// what the map-pin notice says keeps a nominate link waiting, by reason
+const MAP_PIN_WAIT_REASONS = {
+    entry: "Another entry is open; finish it or cancel it first.",
+    revision: "A revision is open; finish it or cancel it first.",
+    photo: "A quick photo is open or being sent; finish or cancel it first.",
+    submission: "An entry is being submitted; wait for it to finish.",
+    attachments: "Files for your last entry are still to be added or are uploading; add them or leave that entry first.",
+    location: "The portal is still finding your position; wait for it to finish.",
+    unsaved: "You have unsaved changes; save or cancel them first.",
+    saved: "An entry is saved on this device; reopen it from Add / Revise to submit or discard it first.",
+    unavailable: "The nomination could not open here yet.",
+};
 
 // public-map hand-off (jb 2026-09-03): ?revise=1 opens the revise flow for
 // the linked place; ?report_issue=1 keeps the standalone issue form;
@@ -3007,7 +3009,8 @@ class NzVerificationMap {
         // the one place a held link is applied, after the repaint above,
         // for the google button and a kept sign-in alike
         this.applyPendingDeepLink();
-        this.resumeRapidPinFromDevice();
+        // a refresh above that found the session expired has signed out
+        if (this.backendUser) this.resumeRapidPinFromDevice();
     }
 
     // a sign-in kept on the device from before a reload (a phone discards
@@ -4008,6 +4011,7 @@ class NzVerificationMap {
         const button = document.getElementById("locateMeButton");
         if (button) button.disabled = true;
         this.locateNote("Finding your position…");
+        this.locationRequestsInFlight = (this.locationRequestsInFlight || 0) + 1;
         try {
             const fix = await this.requestPosition();
             this.lastPositionFix = fix;
@@ -4017,6 +4021,7 @@ class NzVerificationMap {
         } catch (error) {
             this.locateNote(error.message);
         } finally {
+            this.locationRequestsInFlight = Math.max((this.locationRequestsInFlight || 1) - 1, 0);
             if (button) button.disabled = false;
         }
     }
@@ -4078,6 +4083,7 @@ class NzVerificationMap {
         }
         if (button) button.disabled = true;
         if (status) status.textContent = "Finding your position…";
+        this.locationRequestsInFlight = (this.locationRequestsInFlight || 0) + 1;
         try {
             const fix = await this.requestPosition();
             this.lastPositionFix = fix;
@@ -4094,6 +4100,7 @@ class NzVerificationMap {
             if (status) status.textContent = error.message;
             return false;
         } finally {
+            this.locationRequestsInFlight = Math.max((this.locationRequestsInFlight || 1) - 1, 0);
             if (button) button.disabled = false;
         }
     }
@@ -5203,6 +5210,8 @@ class NzVerificationMap {
         };
         const zoom = Number.isFinite(this.map?.getZoom?.()) ? this.map.getZoom() : POSITION_ZOOM;
         if (send) send.disabled = true;
+        // counted apart from the card: cancelling the card does not stop the send
+        this.quickPhotoSendsInFlight = (this.quickPhotoSendsInFlight || 0) + 1;
         if (status) status.textContent = "Sending securely for review...";
         try {
             const result = await this.backend.submitCurrentObservation({
@@ -5277,6 +5286,8 @@ class NzVerificationMap {
             }
             if (send) send.disabled = false;
             refuse(`${error.message || "Could not send the photo."} Nothing was sent — try again.`);
+        } finally {
+            this.quickPhotoSendsInFlight = Math.max((this.quickPhotoSendsInFlight || 1) - 1, 0);
         }
     }
 
@@ -7502,7 +7513,7 @@ class NzVerificationMap {
         // sign-out during startup retires it) and no entry or quick photo
         // owns the view
         const centre = link.mode !== "nominate"
-            || (this.pendingDeepLink?.mode === "nominate" && !this.pinMode && !this.quickPhoto);
+            || (this.pendingDeepLink?.mode === "nominate" && !this.pinMode && !this.quickPhoto && !this.reviseContext);
         if (link.hasCoords && centre) {
             this.map.setView([link.latitude, link.longitude], Math.max(this.map.getZoom(), 16));
         }
@@ -7564,9 +7575,11 @@ class NzVerificationMap {
         }
     }
 
-    // the nominate branch (brief 3.2, changes 4 and 5). the saved entry is
-    // read before setPortalMode, which itself resumes a saved entry when the
-    // mode changes to add
+    // the nominate branch (brief 3.2, changes 4 and 5). the link holds a
+    // request and opens a fresh nomination at its point only when the portal
+    // is idle; otherwise it waits in the notice, which names what is in the
+    // way. it never discards, replaces, clears or moves anything another
+    // activity holds, and never asks the contributor to discard
     applyNominateLink(link) {
         this.mapPinRequest = {
             latitude: link.latitude,
@@ -7574,53 +7587,47 @@ class NzVerificationMap {
             hasCoords: Boolean(link.hasCoords),
             startedEntry: false,
         };
+        this.openMapPinWhenIdle();
+    }
+
+    // what keeps the link waiting, or null when the portal is idle. any open
+    // entry or revision, a quick photo open or being sent, a submission, an
+    // attachment step or a location request in flight, unsaved changes, and
+    // (quick-entry lane) an entry or period cards kept on this device
+    mapPinBusyReason() {
+        if (this.reviseContext) return "revision";
+        if (this.pinMode) return "entry";
+        if (this.quickPhoto || this.quickPhotoSendsInFlight > 0) return "photo";
+        if (this.entrySubmitsInFlight > 0) return "submission";
+        if (this.attachmentUploadInFlight || this.pendingEvidenceAttachTaskId) return "attachments";
+        if (this.locationRequestsInFlight > 0) return "location";
+        if (this.formDirty) return "unsaved";
+        if (RAPID_NOMINATION_ENTRY) {
+            const keptPeriods = this.guidedPeriodsByTaskId?.get(RAPID_PIN_PERIODS_KEY)?.segments?.length
+                || this.readGuidedPeriodsStorage(RAPID_PIN_PERIODS_KEY);
+            if (this.readRapidDraft("rapid-pin") || keptPeriods) return "saved";
+        }
+        return null;
+    }
+
+    // opens the waiting request when nothing is in the way; otherwise the
+    // notice names what is
+    openMapPinWhenIdle() {
         const request = this.mapPinRequest;
+        if (!request) return;
         if (!ASSIGNMENT_MODE) {
             this.renderMapPinNotice("standard_portal");
             return;
         }
-        const precedence = mapPinPrecedence({
-            rapidLane: RAPID_NOMINATION_ENTRY,
-            savedPin: this.readRapidDraft("rapid-pin")?.pin,
-        });
-        if (precedence === "saved_entry") {
-            // the saved entry resumes: through setPortalMode when the mode
-            // changes to add, directly when it is add already
-            if (this.portalMode === "add") {
-                this.resumeRapidPinFromDevice();
-            } else {
-                this.setPortalMode("add");
-            }
-            // the map shows the saved entry's pin, not the waiting point: a
-            // kept sign-in may have resumed the entry before
-            // maybeOpenIssueDeepLink centred the map on the link
-            const savedLatLng = this.pinMode ? this.pinMarker?.getLatLng?.() : null;
-            if (savedLatLng) this.map.setView(savedLatLng, this.map.getZoom(), { animate: false });
-            this.renderMapPinNotice(this.portalMode === "add" ? "waiting" : "unsaved");
+        const busy = this.mapPinBusyReason();
+        if (busy) {
+            this.renderMapPinNotice("waiting", busy);
             return;
         }
-        // another entry already open (a pin placed while a kept sign-in
-        // loaded, or an entry opened while the link waited): enterPinMode and
-        // placePin would keep that entry and its pin, so the link waits and
-        // the notice's button discards that entry first. an open quick photo
-        // holds the same card and waits likewise
-        if (this.pinMode || this.quickPhoto) {
-            this.renderMapPinNotice("waiting");
-            return;
-        }
-        // already in add, setPortalMode returns before its question about
-        // unsaved changes, so it is asked here; refused, the link waits
-        if (this.portalMode === "add" && this.formDirty) {
-            if (!window.confirm("You have unsaved entries. Discard them and nominate at the map pin?")) {
-                this.renderMapPinNotice("unsaved");
-                return;
-            }
-            this.clearFormDirty();
-        }
+        // idle: the mode change has nothing to ask about and nothing to resume
         this.setPortalMode("add");
         if (this.portalMode !== "add") {
-            // the RA kept unsaved changes at the mode prompt
-            this.renderMapPinNotice("unsaved");
+            this.renderMapPinNotice("waiting", this.mapPinBusyReason() || "unavailable");
             return;
         }
         if (request.hasCoords) {
@@ -7631,7 +7638,7 @@ class NzVerificationMap {
         // the request has started an entry only once that entry is open with
         // its pin; otherwise it keeps waiting in the notice
         if (!this.pinMode || (request.hasCoords && !this.pinMarker)) {
-            this.renderMapPinNotice("waiting");
+            this.renderMapPinNotice("waiting", "unavailable");
             return;
         }
         request.startedEntry = true;
@@ -7648,13 +7655,13 @@ class NzVerificationMap {
     }
 
     // one notice, in the sidebar outside the detail panel so repaints leave
-    // it be. kind is "waiting" (a saved entry came first), "unsaved" (the RA
-    // kept unsaved changes at the mode prompt), "standard_portal" (the page
-    // is not in assignment mode) or null to hide it. built with DOM nodes and
-    // textContent, never innerHTML
-    renderMapPinNotice(kind) {
+    // it be. kind is "waiting" (with the reason from mapPinBusyReason),
+    // "standard_portal" (the page is not in assignment mode) or null to hide
+    // it. built with DOM nodes and textContent, never innerHTML
+    renderMapPinNotice(kind, reason = null) {
         const notice = document.getElementById("mapPinNotice");
         this.mapPinNoticeKind = kind || null;
+        this.mapPinNoticeReason = kind === "waiting" ? reason : null;
         if (!notice) return;
         notice.textContent = "";
         if (!kind) {
@@ -7662,6 +7669,7 @@ class NzVerificationMap {
             return;
         }
         notice.setAttribute("data-kind", kind);
+        if (reason) notice.setAttribute("data-reason", reason);
         const append = (tag, text) => {
             const node = document.createElement(tag);
             node.textContent = text;
@@ -7675,14 +7683,15 @@ class NzVerificationMap {
         } else {
             const request = this.mapPinRequest;
             append("span", request?.hasCoords
-                ? `A nomination from the map is waiting at (${request.latitude.toFixed(5)}, ${request.longitude.toFixed(5)})`
-                : "A nomination from the map is waiting; the link held no usable location");
+                ? `A nomination from the map is waiting at (${request.latitude.toFixed(5)}, ${request.longitude.toFixed(5)}). `
+                : "A nomination from the map is waiting; the link held no usable location. ");
+            append("span", `${MAP_PIN_WAIT_REASONS[reason] || MAP_PIN_WAIT_REASONS.unavailable} It opens when you press Nominate at the map pin with nothing else open.`);
             const nominate = append("button", "Nominate at the map pin");
             nominate.setAttribute("type", "button");
             nominate.addEventListener("click", () => this.nominateAtMapPin());
             const dismiss = append("button", "Dismiss");
             dismiss.setAttribute("type", "button");
-            // dismissing releases the request whether or not it started an entry
+            // dismissing releases the request; nothing else is touched
             dismiss.addEventListener("click", () => this.releaseMapPinRequest());
         }
         notice.hidden = false;
@@ -7707,9 +7716,8 @@ class NzVerificationMap {
     // deliberate sign-out has already released it): the request goes back
     // behind sign-in as a held link, so the sign-in card names its point
     // again, onBackendSignedIn applies it after the next sign-in, and the
-    // notice, whose button could otherwise discard the device record and
-    // open placement while signed out, is hidden. an entry the request has
-    // already started stays as it is
+    // notice, whose button could otherwise open placement while signed out,
+    // is hidden. an entry the request has already started stays as it is
     holdMapPinRequestForSignIn() {
         const request = this.mapPinRequest;
         if (!request || request.startedEntry) return;
@@ -7733,12 +7741,9 @@ class NzVerificationMap {
         this.renderMapPinNotice(null);
     }
 
-    // the notice's button re-checks precedence as it stands now. a saved
-    // entry in the way, or an open entry the request did not start, goes
-    // through the existing discard, which asks first when something would be
-    // lost and clears the record and its period cards; refused, all stay.
-    // with neither, the branch runs again and setPortalMode asks its usual
-    // question about unsaved changes
+    // the notice's button checks the sign-in and then opens the request if
+    // the portal is idle; otherwise the notice names what is in the way and
+    // nothing changes
     nominateAtMapPin() {
         const request = this.mapPinRequest;
         if (!request) return;
@@ -7749,21 +7754,7 @@ class NzVerificationMap {
             this.holdMapPinRequestForSignIn();
             return;
         }
-        // an entry being submitted finishes first: its success clears the
-        // device record and leaves pin mode, which would close the linked
-        // entry opened meanwhile. an open quick photo (also while it is being
-        // sent) holds the same card. the link keeps waiting
-        if (this.entrySubmitsInFlight > 0 || this.quickPhoto) return;
-        const precedence = mapPinPrecedence({
-            rapidLane: RAPID_NOMINATION_ENTRY,
-            savedPin: this.readRapidDraft("rapid-pin")?.pin,
-        });
-        const otherEntryOpen = Boolean(this.pinMode && !request.startedEntry);
-        // evidence kept on the device (back to map keeps the typed values
-        // without a pin) is lost by the discard too, so it also asks first
-        const keptDraft = Boolean(RAPID_NOMINATION_ENTRY && this.readRapidDraft("rapid-pin"));
-        if ((precedence === "saved_entry" || otherEntryOpen) && !this.discardEntryAttempt({ keptDraft })) return;
-        this.applyNominateLink(request);
+        this.openMapPinWhenIdle();
     }
 
     focusNominationPanel() {
@@ -13633,8 +13624,8 @@ class NzVerificationMap {
     // state (jb 2026-09-02): the device draft is discarded, pin mode torn
     // down, and nothing is left behind to resume. asks first only when
     // there is something to lose
-    discardEntryAttempt({ confirmFirst = true, keptDraft = false } = {}) {
-        const somethingToLose = Boolean(this.formDirty || this.pinConfirmed || this.quickPhotoCarry || keptDraft);
+    discardEntryAttempt({ confirmFirst = true } = {}) {
+        const somethingToLose = Boolean(this.formDirty || this.pinConfirmed || this.quickPhotoCarry);
         if (confirmFirst && somethingToLose && !window.confirm("Discard this entry? Nothing has been saved.")) return false;
         // the quick-entry draft belongs to the quick-entry lane alone
         if (RAPID_NOMINATION_ENTRY) {
@@ -14919,7 +14910,6 @@ class NzVerificationMap {
 }
 
 NzVerificationMap.deepLinkContextFromParams = deepLinkContextFromParams;
-NzVerificationMap.mapPinPrecedence = mapPinPrecedence;
 window.NzVerificationMap = NzVerificationMap;
 if (!window.__POW_TEST_NO_BOOTSTRAP__) {
     window.nzVerificationMap = new NzVerificationMap();
