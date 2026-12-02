@@ -1336,7 +1336,7 @@
     {
       "source_dataset_id": "vnso-1999-census-main-report-t2-10",
       "name": "1999 Vanuatu National Population and Housing Census, Main Report, Table 2.10: population by religion and island of residence",
-      "provider": "Vanuatu National Statistics Office (VNSO); print volume digitised by Guy Lavender Forsyth",
+      "provider": "Vanuatu National Statistics Office (VNSO); print volume digitised by a project collaborator",
       "url": null,
       "retrieval_date": "2026-07-06",
       "local_path": "apps/regions/vu/data/source/vu_religion_by_province_1999_mainreport_t2_10.csv",
@@ -1346,7 +1346,7 @@
         "attribution": "Vanuatu National Statistics Office"
       },
       "citation": "Vanuatu National Statistics Office (2000). The 1999 Vanuatu National Population and Housing Census, Main Report. Port Vila.",
-      "notes": "Print-only volume (previously located only at NLA Canberra/SPC Noumea); scan received from Guy Lavender Forsyth 2026-07-06 and transcribed at province level. Every province row sums exactly to its total and provinces sum to the national row, which matches the national series in Table 30 of the 2020 Analytical Report (its 1999 refuse-to-answer 2,374 equals this table's do-not-want-to-say 320 plus not-stated 2,054). Provinces include urban municipalities (Efate row carries Port Vila; Santo carries Luganville). Island-level rows exist in the scan and await transcription for the area-council harmonisation work."
+      "notes": "Print-only volume (previously located only at NLA Canberra/SPC Noumea); scan received from a project collaborator 2026-07-06 and transcribed at province level. Every province row sums exactly to its total and provinces sum to the national row, which matches the national series in Table 30 of the 2020 Analytical Report (its 1999 refuse-to-answer 2,374 equals this table's do-not-want-to-say 320 plus not-stated 2,054). Provinces include urban municipalities (Efate row carries Port Vila; Santo carries Luganville). Island-level rows exist in the scan and await transcription for the area-council harmonisation work."
     },
     {
       "source_dataset_id": "vbos-2020-census-basic-tables-t3-5",
@@ -1518,7 +1518,7 @@
     }
   ],
   "data_status": "census_religion_live",
-  "data_status_note": "Census religious affiliation is live for provinces in 1999, 2009 and 2020 (1999 Main Report Table 2.10, digitised by Guy Lavender Forsyth; Basic Tables Volume 1 Table 3.5 for 2009 and 2020). Denomination shares, including customary beliefs, extend back to the 1967 first census (McArthur & Yaxley Table A, aggregated island->province); the 1967 wave covers persons aged 15+ with no no-religion category, so its affiliation and no-religion shares are left undefined. The 2020 provincial values include the urban municipalities by derivation so all years share one basis. National religion series back to 1989 sits in apps/regions/vu/data/source/.",
+  "data_status_note": "Census religious affiliation is live for provinces in 1999, 2009 and 2020 (1999 Main Report Table 2.10, digitised by a project collaborator; Basic Tables Volume 1 Table 3.5 for 2009 and 2020). Denomination shares, including customary beliefs, extend back to the 1967 first census (McArthur & Yaxley Table A, aggregated island->province); the 1967 wave covers persons aged 15+ with no no-religion category, so its affiliation and no-religion shares are left undefined. The 2020 provincial values include the urban municipalities by derivation so all years share one basis. National religion series back to 1989 sits in apps/regions/vu/data/source/.",
   "generated_at": "2026-07-12T03:27:52Z",
   "generated_by": "scripts/build_vu_area_summary.R",
   "schema_version": "area-summary.v2",
