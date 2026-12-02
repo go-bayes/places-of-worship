@@ -485,4 +485,18 @@ test("a confirmation added to a source date that cites imagery meets the cited-s
   await assert.rejects(save(w, curator, "d1", guided({ source_date_or_capture_date: "0920-05-01", confirmed_dates: [{ date: "0920-05-01", confirmed_by: "curator" }] })), /cited source is imagery or a field observation/);
   // a note-only edit still saves
   await save(w, curator, "d1", guided({ source_date_or_capture_date: "0920-05-01", evidence_note: "A note only." }));
+  // a source date stored as a timestamp is read by its day
+  delete row.observation_contract_version;
+  row.source_date_or_capture_date = "0920-05-01T12:00:00Z";
+  const legacy = guided({ source_date_or_capture_date: "0920-05-01T12:00:00Z", evidence_note: "A note only.", confirmed_dates: [{ date: "0920-05-01", confirmed_by: "curator" }] });
+  delete legacy.observation_contract_version;
+  await assert.rejects(save(w, curator, "d1", legacy), /cited source is imagery or a field observation/);
+});
+
+test("a decided spreadsheet row under another task is skipped, and the batch goes on", async () => {
+  const { w, service } = await setup();
+  await w.addDraft({ evidence_draft_id: "s9", task_id: "task-vu-1", draft_status: "accepted_for_export", created_by: service._id });
+  const result = await spreadsheet(w, service, [{ task_id: "task-vu-2", evidence_draft_id: "s9", draft: guided() }, { task_id: "task-vu-2", evidence_draft_id: "s10", draft: guided() }]);
+  assert.equal(result.drafts.skipped_final, 1);
+  assert.equal(result.drafts.inserted, 1);
 });

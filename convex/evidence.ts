@@ -630,12 +630,6 @@ async function importSubmittedSpreadsheetDraft(
     .query("evidence_drafts")
     .withIndex("by_evidence_draft_id", (q: any) => q.eq("evidence_draft_id", draftId))
     .unique();
-  // an existing record stays bound to its own task, as on the direct and
-  // atomic save routes: the import neither moves it nor checks it against
-  // another task's floor
-  if (existing !== null && existing.task_id !== item.task_id) {
-    throw new Error("This evidence record belongs to another task; import it under its own task.");
-  }
   // the 0.1.7 column contract applies to every incoming row, a decided one too
   assertWideEvidenceRowFields(item.draft.generated_wide_row, taskTargetYears(task));
 
@@ -663,6 +657,13 @@ async function importSubmittedSpreadsheetDraft(
   if (existing !== null && finalDraftStatuses.has(existing.draft_status)) {
     assertEvidenceDraftSubmission(item.draft, false, floorYear, { record: patched(existing, draftRecord), changed: [] });
     return "skipped_final";
+  }
+  // an existing record the import would write stays bound to its own task,
+  // as on the direct and atomic save routes: the import neither moves it nor
+  // checks it against another task's floor. a decided row is skipped above,
+  // as before
+  if (existing !== null && existing.task_id !== item.task_id) {
+    throw new Error("This evidence record belongs to another task; import it under its own task.");
   }
   const importFirst = existing === null || await isFirstSubmission(ctx, existing);
   await assertCitedSourcePurpose(ctx, importFirst ? null : existing, patched(existing, draftRecord));

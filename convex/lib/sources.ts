@@ -97,9 +97,10 @@ type CitingRecord = {
   observation_contract_version?: string;
   confirmed_dates?: readonly { date: string; confirmed_by: string }[];
 };
-// the confirmer the record lists for its own source date, or ""
+// the confirmer the record lists for its own source date, read as the date
+// rules read it (a capture timestamp by its day), or ""
 function sourceDateConfirmer(record: CitingRecord): string {
-  const date = record.source_date_or_capture_date?.trim() ?? "";
+  const date = evidenceDateFields(record as Parameters<typeof evidenceDateFields>[0]).find((field) => field.key !== "lifecycle_date")?.value ?? "";
   return (record.confirmed_dates ?? []).find((entry) => entry.date === date)?.confirmed_by ?? "";
 }
 export async function assertCitedSourcePurpose(
