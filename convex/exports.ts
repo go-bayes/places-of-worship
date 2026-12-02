@@ -29,10 +29,27 @@ import { assertMaxString, TASK_REASON_MAX } from "./lib/limits";
 import { objectHash, withoutUndefined } from "./lib/canonicalJson";
 import { sha256 } from "./lib/sha256";
 import { assertDecisionSnapshotConsistent } from "./reviews";
-import { isWideEvidenceExportEligible } from "./lib/exportEligibility";
+import { authorityDraftIdsByTask, exportAuthorityDecision, wideRowFromRecord, wideTargetYearStatuses } from "./lib/exportEligibility";
+import {
+  buildPlaceFiles,
+  siteIdPublicByForm,
+  taskIsPrivate,
+  REJECTED_CANDIDATE_KINDS,
+  rejectedCandidateRow,
+  wideRowTaskIds,
+  wideV2Columns,
+  type RejectedCandidateRow,
+  type TaskExportInput,
+  type TaskPlace,
+} from "./lib/placeExport";
+import { placeBySiteId, placeForTask, placeNamedBySiteId, placesForRef, splitSourcePlace } from "./lib/placeRegistry";
+import { mapRefOf, registryRefsOf } from "./lib/placeRefs";
+import { assertOneRowPerPlace, assertPlaceYearGrid } from "./lib/portalContracts";
+import { DEFINITION_STAMP } from "./lib/rulingRegister.generated.ts";
+import { OCCUPANCY_DERIVATION_VERSION } from "./lib/occupancies";
 import { targetYearsOrEmpty } from "./lib/countryYears";
 import { locationOutcomeColumns } from "./lib/locationOutcome";
-import { readGeneratedWideRow, wideEvidenceFields, wideEvidenceRowValues } from "./lib/wideEvidenceFields";
+import { exportedWideEvidenceFields, readGeneratedWideRow, wideEvidenceFields, wideEvidenceRowValues } from "./lib/wideEvidenceFields";
 import { exportBatchDoc, exportRunDoc, userDoc } from "./lib/validators";
 
 // frozen exports (docs/development/frozen-exports.md, D20 step two): freezing
@@ -95,14 +112,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function acceptedEvidenceDraftIds(reviewDecisions: Doc<"review_decisions">[]): Set<string> {
-  return new Set(
-    reviewDecisions
-      .map((decision) => decision.evidence_draft_id)
-      .filter((draftId): draftId is string => draftId !== undefined),
-  );
-}
-
 // the target-year columns of an accepted draft's row reflect the draft's
 // current statuses and bases (reviewer confirmation happens after the row
 // was generated) and the confirmed or overridden derived location for the
@@ -113,7 +122,8 @@ function overlayTargetYears(
   targetYears: readonly number[],
   draftLocations: Doc<"derived_year_locations">[],
 ): Record<string, unknown> {
-  const statuses = (draft.target_year_statuses ?? {}) as Record<string, string>;
+  // every accepted place: a year with no status on the draft is written not_assessed
+  const statuses = wideTargetYearStatuses(draft.target_year_statuses as Record<string, unknown> | undefined, targetYears);
   const bases = (draft.target_year_basis ?? {}) as Record<string, string>;
   // pr-f: the confirmed or overridden denomination per year, never a proposal
   const denominations = (draft.target_year_denominations ?? {}) as Record<string, string>;
@@ -124,8 +134,8 @@ function overlayTargetYears(
   for (const year of targetYears) {
     const key = String(year);
     const status = statuses[key];
-    if (status !== undefined) out[`target_year_${year}_status`] = status;
-    if (status !== undefined && status !== "not_assessed") {
+    out[`target_year_${year}_status`] = status;
+    if (status !== "not_assessed") {
       out[`target_year_${year}_basis`] = bases[key] ?? "source_observation";
     }
     if (useLevels[key] !== undefined) out[`target_year_${year}_use_level`] = useLevels[key];
@@ -164,63 +174,79 @@ function siteEvidenceWideCsv(
   reviewDecisions: Doc<"review_decisions">[],
   derivedLocations: Doc<"derived_year_locations">[] = [],
   tasks: Doc<"tasks">[] = [],
+  taskAcceptances: Doc<"task_acceptances">[] = [],
+  // pow-export-bundle.v2: the tasks that form a row (one per site_id) and
+  // the v2 columns of each
+  v2?: { rowTaskIds: ReadonlySet<string>; columns: ReadonlyMap<string, Record<string, unknown>> },
 ): { csv: string; rowCount: number; fieldCount: number; fieldMismatchCount: number } {
-  const acceptedDraftIds = acceptedEvidenceDraftIds(reviewDecisions);
+  // no forks (definition 0.1.7): one row per task, from the draft its current export
+  // authority names; a draft an earlier, superseded acceptance named stays
+  // in evidence_drafts.jsonl and review_decisions.jsonl only
+  const authorityDraftIds = authorityDraftIdsByTask(reviewDecisions, taskAcceptances);
   const tasksByTaskId = new Map(tasks.map((task) => [task.task_id, task]));
   // the header is the shared column list for the country's waves (pr-b0);
   // every row is placed by column name, so a draft saved under an earlier
   // or divergent field list loses nothing and shifts nothing
   const targetYears = targetYearsOrEmpty(countryCode);
   const fields = wideEvidenceFields(targetYears);
+  // the columns written: the deprecated probability columns stay while
+  // DECISION_DEFAULTS.keep_probability_column holds
+  const headerFields = exportedWideEvidenceFields(targetYears);
   const rows: Record<string, unknown>[] = [];
   let fieldMismatchCount = 0;
 
   for (const draft of evidenceDrafts) {
-    if (!acceptedDraftIds.has(draft.evidence_draft_id)) {
+    if (authorityDraftIds.get(draft.task_id) !== draft.evidence_draft_id) {
       continue;
     }
-    if (!isWideEvidenceExportEligible(draft)) {
+    if (v2 !== undefined && !v2.rowTaskIds.has(draft.task_id)) {
       continue;
     }
+    // every accepted place: the authority draft always forms a row. a draft with no
+    // generated row (a rapid nomination), or an unreadable one, is given
+    // the columns its task and its own fields record
     let generated;
     try {
       generated = readGeneratedWideRow(draft.generated_wide_row);
     } catch {
       generated = undefined;
     }
-    if (generated === undefined) {
-      continue;
+    if (generated !== undefined) {
+      const sameFields = generated.fields.length === fields.length
+        && generated.fields.every((field, index) => field === fields[index]);
+      if (!sameFields) {
+        fieldMismatchCount += 1;
+      }
     }
-    const sameFields = generated.fields.length === fields.length
-      && generated.fields.every((field, index) => field === fields[index]);
-    if (!sameFields) {
-      fieldMismatchCount += 1;
-    }
+    const baseRow = generated?.row ?? wideRowFromRecord(tasksByTaskId.get(draft.task_id), draft);
     // the reviewer's ruling on a moved pin rides beside the row's own point
     const ruling = acceptingDecisionForDraft(reviewDecisions, draft.evidence_draft_id);
     rows.push({
       ...overlayTargetYears(
-        generated.row,
+        baseRow,
         draft,
         targetYears,
         derivedLocations.filter((l) => l.parent_evidence_draft_id === draft.evidence_draft_id),
       ),
       ...locationOutcomeColumns(tasksByTaskId.get(draft.task_id), ruling?.location_outcome),
+      ...(v2?.columns.get(draft.task_id) ?? {}),
     });
   }
+  // the counting unit: never two wide rows for one place
+  assertOneRowPerPlace(rows.filter((row) => typeof row.site_id === "string" && row.site_id !== "") as { site_id: string }[]);
 
   if (rows.length === 0) {
     return { csv: "", rowCount: 0, fieldCount: 0, fieldMismatchCount };
   }
 
-  const lines = [csvLine(fields)];
+  const lines = [csvLine(headerFields)];
   for (const row of rows) {
-    lines.push(csvLine(wideEvidenceRowValues(row, fields)));
+    lines.push(csvLine(wideEvidenceRowValues(row, headerFields)));
   }
   return {
     csv: `${lines.join("\n")}\n`,
     rowCount: rows.length,
-    fieldCount: fields.length,
+    fieldCount: headerFields.length,
     fieldMismatchCount,
   };
 }
@@ -229,6 +255,10 @@ function siteEvidenceWideCsv(
 // filenames the bundle always carries (export_manifest.json plus the
 // content files), their content types, and the flat key each is returned
 // under from getExportBundle's `files` object.
+// the contract every new bundle is written under (frozen-exports.md);
+// pow-cli and the materialiser read v1 and v2
+export const BUNDLE_CONTRACT = "pow-export-bundle.v2";
+
 const FILE_CONTENT_TYPES: Record<string, string> = {
   "tasks.jsonl": "application/x-ndjson",
   "task_events.jsonl": "application/x-ndjson",
@@ -245,7 +275,14 @@ const FILE_CONTENT_TYPES: Record<string, string> = {
   "evidence_head_changes.jsonl": "application/x-ndjson",
   "task_acceptances.jsonl": "application/x-ndjson",
   "review_snapshots.jsonl": "application/x-ndjson",
+  // pow-export-bundle.v2 (definition 0.1.7)
+  "place_year_states.jsonl": "application/x-ndjson",
+  "community_use_links.jsonl": "application/x-ndjson",
+  "place_links.jsonl": "application/x-ndjson",
+  "place_registry.jsonl": "application/x-ndjson",
 };
+
+const V2_PLACE_FILENAMES: ReadonlySet<string> = new Set(["place_year_states.jsonl", "community_use_links.jsonl", "place_links.jsonl", "place_registry.jsonl"]);
 
 const FILE_KEYS: Record<string, string> = {
   "export_manifest.json": "export_manifest_json",
@@ -263,6 +300,10 @@ const FILE_KEYS: Record<string, string> = {
   "evidence_versions.jsonl": "evidence_versions_jsonl",
   "evidence_head_changes.jsonl": "evidence_head_changes_jsonl",
   "task_acceptances.jsonl": "task_acceptances_jsonl",
+  "place_year_states.jsonl": "place_year_states_jsonl",
+  "community_use_links.jsonl": "community_use_links_jsonl",
+  "place_links.jsonl": "place_links_jsonl",
+  "place_registry.jsonl": "place_registry_jsonl",
   "review_snapshots.jsonl": "review_snapshots_jsonl",
 };
 
@@ -442,6 +483,143 @@ async function collectBundleRows(
     }
   }
 
+  // pow-export-bundle.v2: each task's place in the registry, and the typed
+  // place links and community-use links of its authority decision and draft
+  const taskPlaces = new Map<string, TaskPlace | null>();
+  const placeLinks: Doc<"place_links">[] = [];
+  const occupancyLinks: Doc<"occupancy_links">[] = [];
+  const toSiteIds: Record<string, string | null> = {};
+  const retiredSources = new Map<string, TaskPlace[]>();
+  // each place read while following retirements, read once per bundle
+  // however many tasks' lineages reach it. a retired source is listed only
+  // for its retirement, so its refs are not read (a registry row lists only
+  // refs a clear task of the bundle carries, which that task's own row
+  // supplies). whether its own site_id may be published is settled by its
+  // form where it can be (an openstreetmap object or a minted pow: id), and
+  // only otherwise by reading whether a task registered under it was ever
+  // cleared
+  const lineagePlaces = new Map<string, TaskPlace | null>();
+  const lineagePlace = async (siteId: string): Promise<TaskPlace | null> => {
+    if (lineagePlaces.has(siteId)) return lineagePlaces.get(siteId) ?? null;
+    const place = await placeBySiteId(ctx, siteId);
+    const read: TaskPlace | null = place === null
+      ? null
+      : {
+        place,
+        refs: [],
+        ...(place.status === "retired" && !siteIdPublicByForm(place.site_id) ? { id_cleared: await placeIdEverCleared(ctx, place) } : {}),
+      };
+    lineagePlaces.set(siteId, read);
+    return read;
+  };
+  for (const task of tasks) {
+    const place = await placeForTask(ctx, task.task_id);
+    taskPlaces.set(
+      task.task_id,
+      place === null
+        ? null
+        : { place, refs: await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", place.site_id)).collect() },
+    );
+    const { authority } = exportAuthorityDecision(
+      reviewDecisions.filter((decision) => decision.task_id === task.task_id),
+      taskAcceptances.filter((row) => row.task_id === task.task_id),
+    );
+    if (authority === null) continue;
+    const links: Doc<"place_links">[] = await ctx.db
+      .query("place_links")
+      .withIndex("by_review_decision_id", (q: any) => q.eq("review_decision_id", authority.review_decision_id))
+      .collect();
+    placeLinks.push(...links);
+    for (const link of links) {
+      if (Object.hasOwn(toSiteIds, link.to_ref)) continue;
+      // a registry site_id names its own place, even where another place
+      // shares its osm point; any other ref names the one place holding it
+      const bySiteId = await placeNamedBySiteId(ctx, link.to_ref);
+      const named = bySiteId !== null ? [bySiteId] : await placesForRef(ctx, link.to_ref);
+      toSiteIds[link.to_ref] = named.length === 1 ? named[0].site_id : null;
+    }
+    // the places this task's place replaced by a split (a typed split_from
+    // link, or a v1 split's linked places), read so the bundle records the
+    // source's retirement even when the source's own task is not in it
+    const ownPlace = taskPlaces.get(task.task_id);
+    if (ownPlace !== null && ownPlace !== undefined) {
+      const sourceRefs = [
+        ...links.filter((link) => link.link_type === "split_from").map((link) => link.to_ref),
+        ...(authority.identity_decision === "split" ? authority.linked_site_ids ?? [] : []),
+      ];
+      const sources: TaskPlace[] = [];
+      // each retired place is listed once, and the places it replaced are
+      // followed back from it however it was found, so a chain of splits or
+      // merges retires every earlier place. the walk runs to the end of the
+      // lineage, however long: each step reads one place and its refs, a
+      // place already listed is never read or queued again, and a lineage
+      // too large for one transaction's reads fails the freeze rather than
+      // listing part of it. a place the registry names as replaced but does
+      // not hold is refused for the same reason
+      const visited = new Set<string>();
+      const queue: [string, string][] = [];
+      let head = 0;
+      const enqueue = (sourceId: string, successorId: string): void => {
+        if (!visited.has(sourceId)) queue.push([sourceId, successorId]);
+      };
+      const addSource = (source: TaskPlace | null, successorId: string): void => {
+        if (source === null || source.place.status !== "retired" || !source.place.replaced_by.includes(successorId)) return;
+        if (visited.has(source.place.site_id)) return;
+        visited.add(source.place.site_id);
+        sources.push(source);
+        for (const earlier of source.place.replaces ?? []) enqueue(earlier, source.place.site_id);
+      };
+      for (const ref of [...new Set(sourceRefs)].sort()) {
+        const named = await splitSourcePlace(ctx, ref);
+        addSource(named === null ? null : await lineagePlace(named.site_id), ownPlace.place.site_id);
+      }
+      // the registry's own record of what each place replaces, whatever
+      // decision retired it (a split, a merge into this place, a successor
+      // reaccepted as the same place), followed back through earlier
+      // retirements
+      for (const id of ownPlace.place.replaces ?? []) enqueue(id, ownPlace.place.site_id);
+      while (head < queue.length) {
+        const [sourceId, successorId] = queue[head];
+        head += 1;
+        if (visited.has(sourceId)) continue;
+        const source = await lineagePlace(sourceId);
+        if (source === null) {
+          throw new Error(`The place ${successorId} replaces ${sourceId}, which is not in the place registry; the bundle cannot record that place's retirement.`);
+        }
+        addSource(source, successorId);
+      }
+      sources.sort((a, b) => (a.place.site_id < b.place.site_id ? -1 : 1));
+      if (sources.length > 0) retiredSources.set(task.task_id, sources);
+    }
+    if (authority.evidence_draft_id !== undefined) {
+      occupancyLinks.push(
+        ...(await ctx.db.query("occupancy_links").withIndex("by_parent", (q: any) => q.eq("parent_draft_id", authority.evidence_draft_id)).collect()),
+      );
+    }
+  }
+
+  // places a public row of this bundle would name although no task of the
+  // bundle carries them (a retired source, another successor, a link's
+  // other end): each is named only when its own evidence is cleared
+  const bundleSites = new Set([...taskPlaces.values()].filter((place): place is TaskPlace => place !== null).map((place) => place.place.site_id));
+  const externalCandidates = new Set<string>();
+  for (const place of taskPlaces.values()) for (const id of place?.place.replaced_by ?? []) externalCandidates.add(id);
+  // a retired source is listed for its retirement alone (its own id is
+  // settled above, without a clearance read), and a successor that is
+  // itself a listed source needs none either: only a successor outside the
+  // lineage (another place split from the same source, say) is read
+  const lineageIds = new Set([...retiredSources.values()].flatMap((sources) => sources.map((source) => source.place.site_id)));
+  for (const sources of retiredSources.values()) {
+    for (const source of sources) {
+      for (const id of source.place.replaced_by) if (!lineageIds.has(id)) externalCandidates.add(id);
+    }
+  }
+  for (const siteId of Object.values(toSiteIds)) if (siteId !== null) externalCandidates.add(siteId);
+  const externalClearSites = new Set<string>();
+  for (const siteId of [...externalCandidates].sort()) {
+    if (!bundleSites.has(siteId) && (await placeEvidenceCleared(ctx, siteId))) externalClearSites.add(siteId);
+  }
+
   return {
     taskIds,
     reviewDecisionIds,
@@ -460,7 +638,98 @@ async function collectBundleRows(
     evidenceHeadChanges,
     taskAcceptances,
     reviewSnapshots,
+    taskPlaces,
+    placeLinks,
+    occupancyLinks,
+    toSiteIds,
+    retiredSources,
+    externalClearSites,
   };
+}
+
+// whether a place outside a bundle may be named in its public rows: every
+// task registered under it is accepted or exported now, and its current
+// export authority still holds (the evidence version it pinned is the
+// draft's current one) with a draft, current periods and current claims
+// that are all clear. a place with no such task, or with any task reopened
+// or not cleared, is not named
+async function placeEvidenceCleared(ctx: any, siteId: string): Promise<boolean> {
+  const refs: Doc<"place_refs">[] = await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", siteId)).collect();
+  const taskIds = [...new Set(refs.filter((ref) => ref.ref_kind === "task").map((ref) => ref.ref))].sort();
+  if (taskIds.length === 0) return false;
+  for (const taskId of taskIds) {
+    const task = await taskByTaskId(ctx, taskId);
+    if (task === null || (task.status !== "pi_accepted" && task.status !== "exported")) return false;
+    const decisions: Doc<"review_decisions">[] = await ctx.db.query("review_decisions").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
+    const acceptances: Doc<"task_acceptances">[] = await ctx.db.query("task_acceptances").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
+    const { authority } = exportAuthorityDecision(decisions, acceptances);
+    if (authority === null || authority.evidence_draft_id === undefined) return false;
+    const draftId = authority.evidence_draft_id;
+    const drafts: Doc<"evidence_drafts">[] = await ctx.db.query("evidence_drafts").withIndex("by_task_status", (q: any) => q.eq("task_id", taskId)).collect();
+    const draft = drafts.find((row) => row.evidence_draft_id === draftId);
+    // the draft is still the accepted record: a draft since withdrawn,
+    // superseded or sent back for review does not clear the place
+    if (draft === undefined || draft.draft_status !== "accepted_for_export") return false;
+    if (authority.evidence_version_hash !== undefined && draft.evidence_version_hash !== authority.evidence_version_hash) return false;
+    const current = <T extends { parent_evidence_draft_id: string; claim_status?: string }>(rows: T[]) =>
+      rows.filter((row) => row.parent_evidence_draft_id === draftId && (row.claim_status === undefined || row.claim_status === "submitted"));
+    const occupancies: Doc<"site_occupancies">[] = await ctx.db.query("site_occupancies").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
+    const claims: Doc<"historical_claims">[] = await ctx.db.query("historical_claims").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
+    if (taskIsPrivate({ draft, occupancies: current(occupancies), claims: current(claims) })) return false;
+  }
+  return true;
+}
+
+// whether a retired place's own site_id may be published beside a
+// successor, when its form does not settle it (a candidate id or a source
+// record): some task registered under the place was accepted, at any time,
+// with an authority draft whose draft, periods and claims were all clear.
+// its id was then public, or could have been, so listing its retirement
+// discloses nothing new. the id of a place no task ever cleared is never
+// published. the minting task, whose map ref the id usually is, is read
+// first (four or five index ranges); the place's other tasks only when it
+// was never cleared
+async function placeIdEverCleared(ctx: any, place: Pick<Doc<"places">, "site_id" | "minted_from_task_id">): Promise<boolean> {
+  if (await taskEverCleared(ctx, place.minted_from_task_id)) return true;
+  const refs: Doc<"place_refs">[] = await ctx.db.query("place_refs").withIndex("by_site_id", (q: any) => q.eq("site_id", place.site_id)).collect();
+  const taskIds = [...new Set(refs.filter((ref) => ref.ref_kind === "task" && ref.ref !== place.minted_from_task_id).map((ref) => ref.ref))].sort();
+  for (const taskId of taskIds) if (await taskEverCleared(ctx, taskId)) return true;
+  return false;
+}
+
+// whether a task was ever accepted with an authority draft whose draft,
+// current periods and current claims were all clear
+async function taskEverCleared(ctx: any, taskId: string): Promise<boolean> {
+  const acceptances: Doc<"task_acceptances">[] = await ctx.db.query("task_acceptances").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
+  const accepted = acceptances.filter((row) => row.outcome === "accepted");
+  const draftIds = new Set(accepted.map((row) => row.evidence_draft_id).filter((id): id is string => id !== undefined));
+  // an acceptance that does not record its draft, or a task accepted
+  // before acceptances were recorded, is read through its decisions
+  if (accepted.length === 0 || accepted.some((row) => row.evidence_draft_id === undefined)) {
+    const decisions: Doc<"review_decisions">[] = await ctx.db.query("review_decisions").withIndex("by_task", (q: any) => q.eq("task_id", taskId)).collect();
+    if (accepted.length === 0) {
+      const legacy = exportAuthorityDecision(decisions, acceptances).authority?.evidence_draft_id;
+      if (legacy !== undefined) draftIds.add(legacy);
+    }
+    for (const row of accepted) {
+      if (row.evidence_draft_id !== undefined) continue;
+      const draftId = decisions.find((decision) => decision.review_decision_id === row.review_decision_id && decision.decision_status === "accepted_for_export")?.evidence_draft_id;
+      if (draftId !== undefined) draftIds.add(draftId);
+    }
+  }
+  if (draftIds.size === 0) return false;
+  const drafts: Doc<"evidence_drafts">[] = await ctx.db.query("evidence_drafts").withIndex("by_task_status", (q: any) => q.eq("task_id", taskId)).collect();
+  const clearDrafts = [...draftIds].sort()
+    .map((draftId) => drafts.find((row) => row.evidence_draft_id === draftId))
+    .filter((draft): draft is Doc<"evidence_drafts"> => draft !== undefined && draft.privacy_flag === "clear");
+  if (clearDrafts.length === 0) return false;
+  const occupancies: Doc<"site_occupancies">[] = await ctx.db.query("site_occupancies").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
+  const claims: Doc<"historical_claims">[] = await ctx.db.query("historical_claims").withIndex("by_task_and_created_at", (q: any) => q.eq("task_id", taskId)).collect();
+  return clearDrafts.some((draft) => {
+    const current = <T extends { parent_evidence_draft_id: string; claim_status?: string }>(rows: T[]) =>
+      rows.filter((row) => row.parent_evidence_draft_id === draft.evidence_draft_id && (row.claim_status === undefined || row.claim_status === "submitted"));
+    return !taskIsPrivate({ draft, occupancies: current(occupancies), claims: current(claims) });
+  });
 }
 
 // builds the manifest object and every file's exact text, for a batch, at a
@@ -473,8 +742,56 @@ type BundleRows = Awaited<ReturnType<typeof collectBundleRows>>;
 
 // every content file's exact text (all but export_manifest.json) and its
 // record count, for the collected rows
+// each task's export inputs, for the v2 columns and files: its authority
+// decision and draft and the rows hanging off that draft
+function taskExportInputs(rows: BundleRows): TaskExportInput[] {
+  const inputs: TaskExportInput[] = [];
+  for (const task of rows.tasks) {
+    const { authority, acceptedAcceptances } = exportAuthorityDecision(
+      rows.reviewDecisions.filter((decision) => decision.task_id === task.task_id),
+      rows.taskAcceptances.filter((row) => row.task_id === task.task_id),
+    );
+    if (authority === null || authority.evidence_draft_id === undefined) continue;
+    const draft = rows.evidenceDrafts.find((row) => row.evidence_draft_id === authority.evidence_draft_id);
+    if (draft === undefined) continue;
+    const ofDraft = <T extends { parent_evidence_draft_id: string }>(list: T[]) =>
+      list.filter((row) => row.parent_evidence_draft_id === draft.evidence_draft_id);
+    const current = <T extends { claim_status?: string }>(list: T[]) =>
+      list.filter((row) => row.claim_status === undefined || row.claim_status === "submitted");
+    inputs.push({
+      task,
+      map_ref: mapRefOf(task),
+      place: rows.taskPlaces.get(task.task_id) ?? null,
+      decision: authority,
+      acceptance_created_at: acceptedAcceptances[0]?.review_decision_id === authority.review_decision_id
+        ? acceptedAcceptances[0].created_at
+        : null,
+      draft,
+      derived_states: ofDraft(rows.derivedStates),
+      occupancies: current(ofDraft(rows.occupancies)),
+      claims: current(ofDraft(rows.historicalClaims)),
+      occupancy_links: rows.occupancyLinks.filter((row) => row.parent_draft_id === draft.evidence_draft_id),
+      place_links: rows.placeLinks.filter((row) => row.task_id === task.task_id),
+      to_site_ids: rows.toSiteIds,
+      own_refs: registryRefsOf(task),
+      retired_sources: rows.retiredSources.get(task.task_id) ?? [],
+    });
+  }
+  return inputs;
+}
+
 function bundleFileTexts(countryCode: string, rows: BundleRows) {
-  const wide = siteEvidenceWideCsv(countryCode, rows.evidenceDrafts, rows.reviewDecisions, rows.derivedLocations, rows.tasks);
+  const targetYears = targetYearsOrEmpty(countryCode);
+  const inputs = taskExportInputs(rows);
+  const wide = siteEvidenceWideCsv(countryCode, rows.evidenceDrafts, rows.reviewDecisions, rows.derivedLocations, rows.tasks, rows.taskAcceptances, {
+    rowTaskIds: wideRowTaskIds(inputs),
+    columns: new Map(inputs.map((input) => [input.task.task_id, wideV2Columns(input, targetYears)])),
+  });
+  // the counting unit (frozen-exports.md): one row per active site_id and
+  // target year, refused here rather than published if ever broken
+  const placeFiles = buildPlaceFiles(inputs, targetYears, { externalClearSites: rows.externalClearSites });
+  assertPlaceYearGrid(placeFiles.place_year_states, placeFiles.place_registry, targetYears);
+  assertOneRowPerPlace(placeFiles.place_registry);
 
   const fileTexts: Record<string, string> = {
     "tasks.jsonl": jsonl(rows.tasks),
@@ -492,6 +809,10 @@ function bundleFileTexts(countryCode: string, rows: BundleRows) {
     "evidence_head_changes.jsonl": jsonl(rows.evidenceHeadChanges),
     "task_acceptances.jsonl": jsonl(rows.taskAcceptances),
     "review_snapshots.jsonl": jsonl(rows.reviewSnapshots),
+    "place_year_states.jsonl": jsonl(placeFiles.place_year_states),
+    "community_use_links.jsonl": jsonl(placeFiles.community_use_links),
+    "place_links.jsonl": jsonl(placeFiles.place_links),
+    "place_registry.jsonl": jsonl(placeFiles.place_registry),
   };
   const recordCounts: Record<string, number> = {
     "tasks.jsonl": rows.tasks.length,
@@ -509,8 +830,12 @@ function bundleFileTexts(countryCode: string, rows: BundleRows) {
     "evidence_head_changes.jsonl": rows.evidenceHeadChanges.length,
     "task_acceptances.jsonl": rows.taskAcceptances.length,
     "review_snapshots.jsonl": rows.reviewSnapshots.length,
+    "place_year_states.jsonl": placeFiles.place_year_states.length,
+    "community_use_links.jsonl": placeFiles.community_use_links.length,
+    "place_links.jsonl": placeFiles.place_links.length,
+    "place_registry.jsonl": placeFiles.place_registry.length,
   };
-  return { wide, fileTexts, recordCounts };
+  return { wide, fileTexts, recordCounts, placeFiles };
 }
 
 async function buildBundle(
@@ -524,7 +849,15 @@ async function buildBundle(
   filesByFilename: Record<string, BuiltFile>;
 }> {
   const rows = await collectBundleRows(ctx, batch);
-  const { wide, fileTexts, recordCounts } = bundleFileTexts(batch.country_code, rows);
+  const { wide, fileTexts, recordCounts, placeFiles } = bundleFileTexts(batch.country_code, rows);
+  // the counting unit: a frozen bundle never holds a row with no site_id.
+  // a task accepted before the registry is registered by the backfill
+  // first; a draft preview still shows it, listed in unregistered_task_ids
+  if (includeHash && placeFiles.unregistered_task_ids.length > 0) {
+    throw new Error(
+      `Export batch ${batch.export_batch_id}: ${placeFiles.unregistered_task_ids.join(", ")} ${placeFiles.unregistered_task_ids.length === 1 ? "has" : "have"} no place in the registry, so ${placeFiles.unregistered_task_ids.length === 1 ? "its row" : "their rows"} would carry no site_id. Run places:backfillRegistry, then freeze again.`,
+    );
+  }
 
   const filesManifest = Object.keys(fileTexts)
     .sort()
@@ -539,8 +872,18 @@ async function buildBundle(
     }));
 
   const manifestFields: Record<string, unknown> = {
-    bundle_contract: "pow-export-bundle.v1",
+    bundle_contract: BUNDLE_CONTRACT,
     hash_contract: "pow-object.v1",
+    // definition 0.1.7: the definition text and derivation version the
+    // bundle was compiled under (rows keep their own), and the counting
+    // unit with the tasks the place files leave out and why
+    definition_stamp: { ...DEFINITION_STAMP },
+    derivation_version: OCCUPANCY_DERIVATION_VERSION,
+    place_count_unit: "site_id",
+    unregistered_task_ids: placeFiles.unregistered_task_ids,
+    private_task_ids: placeFiles.private_task_ids,
+    retired_place_task_ids: placeFiles.retired_place_task_ids,
+    places_with_several_tasks: placeFiles.places_with_several_tasks,
     export_batch_id: batch.export_batch_id,
     country_code: batch.country_code,
     schema_version: batch.schema_version,
@@ -629,18 +972,13 @@ async function assertTaskExportAuthority(
     .query("task_acceptances")
     .withIndex("by_task", (q: any) => q.eq("task_id", taskId))
     .collect();
-  const acceptedAcceptances = acceptances
-    .filter((row) => row.outcome === "accepted")
-    .sort((a, b) => b.created_at - a.created_at);
   // the decision that carries the task's current export authority is the
   // one its latest accepted acceptance names; earlier accepted decisions on
   // the task are retained history and are not checked here (they may since
   // have changed without bearing on what is exported now). a task with no
-  // acceptance row (pre-layer) falls back to the newest accepted decision
-  const authorityId = acceptedAcceptances[0]?.review_decision_id;
-  const authority = authorityId !== undefined
-    ? accepted.find((decision) => decision.review_decision_id === authorityId) ?? null
-    : [...accepted].sort((a, b) => b.created_at - a.created_at)[0] ?? null;
+  // acceptance row (pre-layer) falls back to the newest accepted decision.
+  // the bundle's wide csv applies the same rule (exportAuthorityDecision)
+  const { authorityId, authority, acceptedAcceptances } = exportAuthorityDecision(accepted, acceptances);
   if (authorityId !== undefined && authority === null) {
     throw new Error(
       `Task ${taskId}: the accepted acceptance names decision ${authorityId}, which is not an accepted-for-export decision on this task.`,
@@ -685,7 +1023,7 @@ function manifestIdBytes(ids: readonly string[]): number {
 // the csv header line the batch's site_evidence_wide.csv carries once,
 // whatever the number of rows
 function wideCsvHeaderBytes(countryCode: string): number {
-  return utf8Length(`${csvLine(wideEvidenceFields(targetYearsOrEmpty(countryCode)))}\n`);
+  return utf8Length(`${csvLine(exportedWideEvidenceFields(targetYearsOrEmpty(countryCode)))}\n`);
 }
 
 // the bytes one id adds to the batch row's lists: the id and its quotes and
@@ -804,6 +1142,60 @@ function batchWouldExceed(
   }
   return null;
 }
+
+// definition 0.1.7: rejected candidates a curator may
+// list and download as jsonl: rejections as not meeting the criteria, as a
+// civic observance, or as a component of another place. a rejection counts
+// only while it is the newest decision on its task. these rows stay out of
+// the frozen bundle. one page of rejected decisions is read per call
+const REJECTED_PAGE = 100;
+
+const rejectedCandidateDoc = v.object({
+  review_decision_id: v.string(),
+  task_id: v.string(),
+  country_code: v.string(),
+  name: v.string(),
+  map_ref: v.union(v.string(), v.null()),
+  rejection_kind: v.string(),
+  criteria_assessment: v.any(),
+  decision_note: v.string(),
+  decided_at: v.number(),
+  latitude: v.union(v.number(), v.null()),
+  longitude: v.union(v.number(), v.null()),
+});
+
+export const listRejectedCandidates = query({
+  args: { countryCode: v.string(), cursor: v.union(v.string(), v.null()) },
+  returns: v.object({
+    page: v.array(rejectedCandidateDoc),
+    is_done: v.boolean(),
+    continue_cursor: v.string(),
+  }),
+  handler: async (ctx, args) => {
+    await requireUser(ctx, ["curator", "admin"]);
+    const result = await ctx.db
+      .query("review_decisions")
+      .withIndex("by_decision_status", (q) => q.eq("decision_status", "rejected"))
+      .paginate({ numItems: REJECTED_PAGE, cursor: args.cursor });
+    const page: RejectedCandidateRow[] = [];
+    for (const decision of result.page) {
+      if (decision.rejection_kind === undefined || !REJECTED_CANDIDATE_KINDS.includes(decision.rejection_kind)) continue;
+      const task = await taskByTaskId(ctx, decision.task_id);
+      if (task === null || task.country_code !== args.countryCode) continue;
+      const decisions = await decisionsForTask(ctx, decision.task_id);
+      const newest = [...decisions].sort((a, b) => b.created_at - a.created_at)[0];
+      if (newest?.review_decision_id !== decision.review_decision_id) continue;
+      const draft = decision.evidence_draft_id === undefined
+        ? null
+        : await ctx.db
+          .query("evidence_drafts")
+          .withIndex("by_evidence_draft_id", (q) => q.eq("evidence_draft_id", decision.evidence_draft_id!))
+          .unique();
+      page.push(rejectedCandidateRow(decision, task, mapRefOf(task), draft?.privacy_flag));
+    }
+    return { page, is_done: result.isDone, continue_cursor: result.continueCursor };
+  },
+});
 
 export const listExportBatches = query({
   args: {
@@ -1459,7 +1851,7 @@ export const completeFreeze = internalMutation({
       frozen_at: frozenAt,
       freeze_completed_at: now,
       frozen_by_attempt_id: args.attemptId,
-      bundle_contract: "pow-export-bundle.v1",
+      bundle_contract: BUNDLE_CONTRACT,
       manifest_hash: pendingManifest.manifest_hash as string,
       frozen_files: args.storedFiles.map((file) => ({
         filename: file.filename,
@@ -1797,6 +2189,12 @@ const exportBundleFiles = v.object({
   evidence_head_changes_jsonl: v.string(),
   task_acceptances_jsonl: v.string(),
   review_snapshots_jsonl: v.string(),
+  // pow-export-bundle.v2; absent for a batch stored under v1, whose
+  // manifest does not declare them
+  place_year_states_jsonl: v.optional(v.string()),
+  community_use_links_jsonl: v.optional(v.string()),
+  place_links_jsonl: v.optional(v.string()),
+  place_registry_jsonl: v.optional(v.string()),
 });
 
 // getExportBundle: an action returning the manifest, the sixteen files as
@@ -1823,6 +2221,81 @@ type ExportBundleResult = {
   files: Infer<typeof exportBundleFiles>;
   disposition: ExportBundleDisposition;
 };
+
+// a frozen batch's stored members against its manifest's files[]: every
+// declared file is stored with the declared sha256 and byte length, and
+// nothing but the manifest itself is stored undeclared
+export function assertStoredMembersMatchManifest(
+  exportBatchId: string,
+  manifest: Record<string, unknown>,
+  stored: readonly { filename: string; sha256: string; byte_length: number }[],
+): void {
+  const declared = Array.isArray(manifest.files) ? (manifest.files as { filename?: unknown; sha256?: unknown; byte_length?: unknown }[]) : [];
+  const byName = new Map(stored.map((entry) => [entry.filename, entry]));
+  for (const file of declared) {
+    const name = typeof file.filename === "string" ? file.filename : "";
+    const entry = byName.get(name);
+    if (entry === undefined) {
+      throw new Error(`Export batch ${exportBatchId}: the manifest declares ${name || "a file with no name"}, which is not stored.`);
+    }
+    if (entry.sha256 !== file.sha256 || entry.byte_length !== file.byte_length) {
+      throw new Error(`Export batch ${exportBatchId}: stored file ${name} does not match the hash and length its manifest declares.`);
+    }
+  }
+  const names = new Set(declared.map((file) => file.filename));
+  for (const entry of stored) {
+    if (entry.filename !== "export_manifest.json" && !names.has(entry.filename)) {
+      throw new Error(`Export batch ${exportBatchId}: stored file ${entry.filename} is not declared in its manifest.`);
+    }
+  }
+}
+
+// the members a stored bundle must hold under the contract it was frozen
+// under: the manifest and every content file that contract names, each
+// once. null for a contract this reader does not know
+export function requiredBundleMembers(contract: unknown): string[] | null {
+  const content = Object.keys(FILE_CONTENT_TYPES);
+  if (contract === "pow-export-bundle.v1") return ["export_manifest.json", ...content.filter((name) => !V2_PLACE_FILENAMES.has(name))].sort();
+  if (contract === "pow-export-bundle.v2") return ["export_manifest.json", ...content].sort();
+  return null;
+}
+
+// a frozen batch's manifest and stored members against the contract it
+// pins: every member the contract requires is declared (the manifest
+// itself aside) and stored exactly once, and nothing else is declared or
+// stored, so a manifest and storage list that agree in leaving a member out
+// are refused rather than certified
+export function assertContractMembers(
+  exportBatchId: string,
+  contract: unknown,
+  manifest: Record<string, unknown>,
+  stored: readonly { filename: string }[],
+): void {
+  const required = requiredBundleMembers(contract);
+  if (required === null) {
+    throw new Error(`Export batch ${exportBatchId}: bundle contract ${String(contract)} is not one this reader verifies.`);
+  }
+  const declared = (Array.isArray(manifest.files) ? (manifest.files as { filename?: unknown }[]) : []).map((file) => String(file.filename));
+  const tally = (names: readonly string[]) => {
+    const counts = new Map<string, number>();
+    for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+    return counts;
+  };
+  const lists: [string, Map<string, number>, readonly string[]][] = [
+    ["declared in its manifest", tally(declared), required.filter((name) => name !== "export_manifest.json")],
+    ["stored", tally(stored.map((entry) => entry.filename)), required],
+  ];
+  for (const [where, counts, expected] of lists) {
+    for (const name of expected) {
+      const count = counts.get(name) ?? 0;
+      if (count === 0) throw new Error(`Export batch ${exportBatchId}: ${String(contract)} requires ${name}, which is not ${where}.`);
+      if (count > 1) throw new Error(`Export batch ${exportBatchId}: ${name} is ${where} ${count} times; ${String(contract)} holds it once.`);
+    }
+    for (const name of [...counts.keys()].sort()) {
+      if (!expected.includes(name)) throw new Error(`Export batch ${exportBatchId}: ${name} is ${where}, but ${String(contract)} has no such member.`);
+    }
+  }
+}
 
 export const getExportBundle = action({
   args: { exportBatchId: v.string() },
@@ -1912,8 +2385,36 @@ export const getExportBundle = action({
         );
       }
 
+      // the manifest is the one this batch froze: its hash and contract are
+      // the batch's own pins, so a replaced manifest is refused even when it
+      // reproduces its own hash
+      if (batch.manifest_hash !== undefined && storedHash !== batch.manifest_hash) {
+        throw new Error(
+          `Export batch ${args.exportBatchId}: export_manifest.json carries manifest_hash ${storedHash}, but the batch froze ${batch.manifest_hash}.`,
+        );
+      }
+      if (batch.bundle_contract !== undefined && manifestRecord.bundle_contract !== batch.bundle_contract) {
+        throw new Error(
+          `Export batch ${args.exportBatchId}: export_manifest.json declares bundle contract ${String(manifestRecord.bundle_contract)}, but the batch froze ${batch.bundle_contract}.`,
+        );
+      }
+
+      // the stored members are exactly the files the manifest declares,
+      // each with its declared hash and length: a missing or undeclared
+      // member is refused rather than certified
+      assertStoredMembersMatchManifest(args.exportBatchId, manifestRecord, batch.frozen_files);
+
+      // and they hold exactly the members the pinned contract requires,
+      // each once, so a manifest and storage list that agree in leaving a
+      // member out are refused too
+      assertContractMembers(args.exportBatchId, batch.bundle_contract ?? manifestRecord.bundle_contract, manifestRecord, batch.frozen_files);
+
+      // a stored bundle is served as stored: a file its manifest does not
+      // declare (the v2 place files of a v1 batch) is left out rather than
+      // served empty, so materialising it adds no undeclared file
       const flat: Record<string, string> = {};
       for (const [filename, key] of Object.entries(FILE_KEYS)) {
+        if (V2_PLACE_FILENAMES.has(filename) && filesByFilename[filename] === undefined) continue;
         flat[key] = filesByFilename[filename] ?? "";
       }
 

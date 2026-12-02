@@ -1,4 +1,4 @@
-// verification for materialised `pow-export-bundle.v1` directories
+// verification for materialised `pow-export-bundle.v1` and `.v2` directories
 // (docs/development/frozen-exports-brief-2026-09-12.md, section 7). the
 // manifest hash and the evidence-version envelopes reuse the canonical
 // module's existing helpers rather than forking them. review-snapshot
@@ -20,6 +20,61 @@ use crate::canonical;
 use crate::{ExportAction, ExportArgs, ReportFormat, sha256_hex, terminal_safe};
 
 const BUNDLE_CONTRACT: &str = "pow-export-bundle.v1";
+// definition 0.1.7: v2 adds the place-level files and the counting unit
+// (docs/development/frozen-exports.md, "Counting unit")
+const BUNDLE_CONTRACT_V2: &str = "pow-export-bundle.v2";
+const V2_PLACE_FILES: [&str; 4] = [
+    "community_use_links.jsonl",
+    "place_links.jsonl",
+    "place_registry.jsonl",
+    "place_year_states.jsonl",
+];
+// the content files every bundle of either contract holds, beside
+// export_manifest.json (convex/exports.ts, requiredBundleMembers); a v2
+// bundle also holds the place files
+const V1_CONTENT_FILES: [&str; 15] = [
+    "derived_state_events.jsonl",
+    "derived_target_year_functions.jsonl",
+    "derived_target_year_states.jsonl",
+    "derived_year_locations.jsonl",
+    "evidence_drafts.jsonl",
+    "evidence_head_changes.jsonl",
+    "evidence_versions.jsonl",
+    "historical_claims.jsonl",
+    "review_decisions.jsonl",
+    "review_snapshots.jsonl",
+    "site_evidence_wide.csv",
+    "site_occupancies.jsonl",
+    "task_acceptances.jsonl",
+    "task_events.jsonl",
+    "tasks.jsonl",
+];
+
+/// The bundle contract a manifest declares and verification checked it
+/// against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BundleContract {
+    V1,
+    V2,
+}
+
+impl BundleContract {
+    fn label(self) -> &'static str {
+        match self {
+            BundleContract::V1 => BUNDLE_CONTRACT,
+            BundleContract::V2 => BUNDLE_CONTRACT_V2,
+        }
+    }
+
+    /// the content files the contract requires, each exactly once
+    fn members(self) -> BTreeSet<&'static str> {
+        let mut members: BTreeSet<&'static str> = V1_CONTENT_FILES.into_iter().collect();
+        if self == BundleContract::V2 {
+            members.extend(V2_PLACE_FILES);
+        }
+        members
+    }
+}
 
 /// One failed check, named by which check group it belongs to and, when the
 /// failure is about a particular file, which file.
@@ -38,6 +93,9 @@ struct ExportVerifyReport {
     manifest_hash: Option<String>,
     errors: Vec<CheckError>,
     notes: Vec<String>,
+    /// the contract the manifest declares, when it is one this reader knows
+    #[serde(skip)]
+    contract: Option<BundleContract>,
 }
 
 /// `pow export` dispatch. Returns true when the bundle failed verification,
@@ -66,6 +124,72 @@ fn push_error(
         file: file.map(str::to_owned),
         message: message.into(),
     });
+}
+
+/// Whether a file being validated or staged is a member of a frozen bundle.
+pub(crate) enum BundleMembership {
+    /// no export_manifest.json sits beside the file
+    NotInBundle,
+    /// the bundle beside the file verifies and its manifest lists the file
+    /// under its own name, so the file's bytes are the frozen bytes; the
+    /// contract it verified under decides which rules its rows carry
+    Verified(BundleContract),
+    /// a manifest sits beside the file, but the bundle does not verify or
+    /// does not list the file; the reason is given
+    Unverified(String),
+}
+
+/// A file is read as frozen export output only when the bundle beside it
+/// verifies in full and lists it: a site_id column or a file name alone is
+/// not evidence of where a file came from.
+pub(crate) fn bundle_membership(input: &Path) -> BundleMembership {
+    let dir = match input.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    if !dir.join("export_manifest.json").is_file() {
+        return BundleMembership::NotInBundle;
+    }
+    let Some(name) = input.file_name().and_then(|name| name.to_str()) else {
+        return BundleMembership::Unverified("the file has no readable name".to_owned());
+    };
+    let listed = fs::read(dir.join("export_manifest.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|manifest| {
+            manifest
+                .get("files")
+                .and_then(Value::as_array)
+                .map(|files| {
+                    files
+                        .iter()
+                        .any(|entry| entry.get("filename").and_then(Value::as_str) == Some(name))
+                })
+        })
+        .unwrap_or(false);
+    if !listed {
+        return BundleMembership::Unverified(format!(
+            "the export_manifest.json beside it does not list {name}"
+        ));
+    }
+    match verify_bundle(dir) {
+        Ok(report) if report.valid => match report.contract {
+            Some(contract) => BundleMembership::Verified(contract),
+            None => {
+                BundleMembership::Unverified("the bundle declares no known contract".to_owned())
+            }
+        },
+        Ok(report) => BundleMembership::Unverified(
+            report
+                .errors
+                .iter()
+                .map(|error| error.message.as_str())
+                .take(3)
+                .collect::<Vec<_>>()
+                .join("; "),
+        ),
+        Err(error) => BundleMembership::Unverified(format!("{error:#}")),
+    }
 }
 
 /// One `files[]` entry from the manifest, with the fields verification needs.
@@ -100,6 +224,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
             manifest_hash: None,
             errors,
             notes,
+            contract: None,
         });
     };
 
@@ -109,20 +234,27 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         .map(str::to_owned);
 
     // check 1: contract labels, frozen/hash presence, manifest_hash.
-    match manifest_object
+    let contract = match manifest_object
         .get("bundle_contract")
         .and_then(Value::as_str)
     {
-        Some(BUNDLE_CONTRACT) => {}
-        other => push_error(
-            &mut errors,
-            "manifest",
-            Some("export_manifest.json"),
-            format!("bundle_contract must be {BUNDLE_CONTRACT:?}, found {other:?}"),
-        ),
-    }
+        Some(BUNDLE_CONTRACT) => Some(BundleContract::V1),
+        Some(BUNDLE_CONTRACT_V2) => Some(BundleContract::V2),
+        other => {
+            push_error(
+                &mut errors,
+                "manifest",
+                Some("export_manifest.json"),
+                format!(
+                    "bundle_contract must be {BUNDLE_CONTRACT:?} or {BUNDLE_CONTRACT_V2:?}, found {other:?}"
+                ),
+            );
+            None
+        }
+    };
+    let is_v2 = contract == Some(BundleContract::V2);
     match manifest_object.get("hash_contract").and_then(Value::as_str) {
-        Some(contract) if contract == canonical::HASH_CONTRACT => {}
+        Some(hash_contract) if hash_contract == canonical::HASH_CONTRACT => {}
         other => push_error(
             &mut errors,
             "manifest",
@@ -153,6 +285,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
             manifest_hash: None,
             errors,
             notes,
+            contract,
         });
     }
     let declared_manifest_hash = manifest_hash_declared.expect("checked above").to_owned();
@@ -261,6 +394,33 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         .iter()
         .map(|entry| entry.filename.clone())
         .collect();
+    // the manifest lists exactly the members its contract requires, as
+    // Convex retrieval demands (convex/exports.ts, assertContractMembers):
+    // a manifest and a directory that agree in leaving a member out, or in
+    // carrying one the contract does not name, are refused
+    if let Some(contract) = contract {
+        let required = contract.members();
+        for name in &required {
+            if !listed.contains(*name) {
+                push_error(
+                    &mut errors,
+                    "files",
+                    Some(name),
+                    format!("a {} manifest must list this file", contract.label()),
+                );
+            }
+        }
+        for name in &listed {
+            if name != "export_manifest.json" && !required.contains(name.as_str()) {
+                push_error(
+                    &mut errors,
+                    "files",
+                    Some(name),
+                    format!("{} has no such member", contract.label()),
+                );
+            }
+        }
+    }
     let mut on_disk_entries =
         fs::read_dir(dir).with_context(|| format!("reading directory {}", dir.display()))?;
     while let Some(entry) = on_disk_entries.next().transpose()? {
@@ -632,6 +792,32 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
     // keep only the greatest (created_at, _creationTime) accepted row per
     // task, and apply the decision/draft/task chain to that row alone.
     let mut acceptances_by_task: BTreeMap<&str, Vec<&Map<String, Value>>> = BTreeMap::new();
+    // whether each task's authority draft is private (privacy_flag not
+    // clear), for the v2 privacy check
+    let mut task_private: BTreeMap<String, bool> = BTreeMap::new();
+    // the drafts with a current period or claim that is not clear: their
+    // task is private even when the draft itself is clear, as the exporter
+    // reads it (convex/lib/placeExport.ts, taskIsPrivate)
+    let mut uncleared_drafts: BTreeSet<String> = BTreeSet::new();
+    if is_v2 {
+        // parse failures in these files are reported by their own checks
+        let mut ignored = Vec::new();
+        for name in ["site_occupancies.jsonl", "historical_claims.jsonl"] {
+            for row in read_jsonl_objects(name, file_bytes.get(name), &mut ignored) {
+                let current = matches!(
+                    row.get("claim_status").and_then(Value::as_str),
+                    None | Some("submitted")
+                );
+                if current && row.get("privacy_flag").and_then(Value::as_str) != Some("clear") {
+                    if let Some(parent) =
+                        row.get("parent_evidence_draft_id").and_then(Value::as_str)
+                    {
+                        uncleared_drafts.insert(parent.to_owned());
+                    }
+                }
+            }
+        }
+    }
     for row in &acceptance_rows {
         if let Some(task_id) = row.get("task_id").and_then(Value::as_str) {
             acceptances_by_task.entry(task_id).or_default().push(row);
@@ -639,58 +825,95 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
     }
 
     for task_id in &included_task_ids {
-        let latest = acceptances_by_task
+        // the decision carrying the task's export authority, chosen as the
+        // exporter chooses it (exportAuthorityDecision in
+        // convex/lib/exportEligibility.ts): the one the task's latest
+        // accepted acceptance names, or, for a task accepted before the
+        // acceptance layer and so carrying no acceptance row, the task's
+        // newest accepted_for_export decision. a task whose acceptance rows
+        // hold no accepted one (it was returned) has no authority
+        let task_acceptances = acceptances_by_task
             .get(task_id.as_str())
-            .into_iter()
-            .flatten()
-            .copied()
-            .filter(|row| row.get("outcome").and_then(Value::as_str) == Some("accepted"))
-            .max_by(|a, b| {
-                let key = |row: &&Map<String, Value>| {
-                    (
-                        row.get("created_at")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(f64::MIN),
-                        row.get("_creationTime")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(f64::MIN),
-                    )
+            .map(Vec::as_slice)
+            .unwrap_or_default();
+        let latest = newest_row(
+            task_acceptances
+                .iter()
+                .copied()
+                .filter(|row| row.get("outcome").and_then(Value::as_str) == Some("accepted")),
+            "acceptance_id",
+        );
+        let (review_decision_id, named_by) = match latest {
+            Some(row) => {
+                let acceptance_id = row
+                    .get("acceptance_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or("<unknown acceptance_id>");
+                let Some(review_decision_id) =
+                    row.get("review_decision_id").and_then(Value::as_str)
+                else {
+                    push_error(
+                        &mut errors,
+                        "acceptance",
+                        Some("task_acceptances.jsonl"),
+                        format!(
+                            "accepted acceptance {acceptance_id:?} carries no review_decision_id"
+                        ),
+                    );
+                    continue;
                 };
-                key(a)
-                    .partial_cmp(&key(b))
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
-        let Some(row) = latest else {
-            push_error(
-                &mut errors,
-                "acceptance",
-                Some("task_acceptances.jsonl"),
-                format!("task {task_id:?} has no accepted acceptance"),
-            );
-            continue;
-        };
-        let acceptance_id = row
-            .get("acceptance_id")
-            .and_then(Value::as_str)
-            .unwrap_or("<unknown acceptance_id>");
-        let Some(review_decision_id) = row.get("review_decision_id").and_then(Value::as_str) else {
-            push_error(
-                &mut errors,
-                "acceptance",
-                Some("task_acceptances.jsonl"),
-                format!("accepted acceptance {acceptance_id:?} carries no review_decision_id"),
-            );
-            continue;
+                (
+                    review_decision_id,
+                    format!("accepted acceptance {acceptance_id:?}"),
+                )
+            }
+            None if task_acceptances.is_empty() => {
+                let fallback = newest_row(
+                    decision_rows.iter().filter(|row| {
+                        row.get("task_id").and_then(Value::as_str) == Some(task_id.as_str())
+                            && row.get("decision_status").and_then(Value::as_str)
+                                == Some("accepted_for_export")
+                    }),
+                    "review_decision_id",
+                );
+                let Some(review_decision_id) = fallback
+                    .and_then(|row| row.get("review_decision_id"))
+                    .and_then(Value::as_str)
+                else {
+                    push_error(
+                        &mut errors,
+                        "acceptance",
+                        Some("task_acceptances.jsonl"),
+                        format!(
+                            "task {task_id:?} has no accepted acceptance and no \
+                             accepted_for_export decision"
+                        ),
+                    );
+                    continue;
+                };
+                (
+                    review_decision_id,
+                    format!(
+                        "the newest accepted decision of task {task_id:?}, which has no acceptance row"
+                    ),
+                )
+            }
+            None => {
+                push_error(
+                    &mut errors,
+                    "acceptance",
+                    Some("task_acceptances.jsonl"),
+                    format!("task {task_id:?} has no accepted acceptance"),
+                );
+                continue;
+            }
         };
         let Some(decision) = decision_by_id.get(review_decision_id) else {
             push_error(
                 &mut errors,
                 "acceptance",
                 Some("task_acceptances.jsonl"),
-                format!(
-                    "accepted acceptance {acceptance_id:?} names missing review_decision_id \
-                     {review_decision_id:?}"
-                ),
+                format!("{named_by} names missing review_decision_id {review_decision_id:?}"),
             );
             continue;
         };
@@ -700,8 +923,8 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
                 "acceptance",
                 Some("review_decisions.jsonl"),
                 format!(
-                    "decision {review_decision_id:?}, named by accepted acceptance \
-                     {acceptance_id:?}, is not accepted_for_export"
+                    "decision {review_decision_id:?}, named by {named_by}, is not \
+                     accepted_for_export"
                 ),
             );
             continue;
@@ -726,6 +949,11 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
             );
             continue;
         };
+        if let Some(draft_task) = draft.get("task_id").and_then(Value::as_str) {
+            let private = draft.get("privacy_flag").and_then(Value::as_str) != Some("clear")
+                || uncleared_drafts.contains(draft_id);
+            task_private.insert(draft_task.to_owned(), private);
+        }
         if draft.get("draft_status").and_then(Value::as_str) != Some("accepted_for_export") {
             push_error(
                 &mut errors,
@@ -764,6 +992,10 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         }
     }
 
+    if is_v2 {
+        verify_place_files(&file_bytes, &task_private, &mut errors);
+    }
+
     let valid = errors.is_empty();
     Ok(ExportVerifyReport {
         valid,
@@ -772,7 +1004,341 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         manifest_hash: Some(declared_manifest_hash),
         errors,
         notes,
+        contract,
     })
+}
+
+/// check 7 (pow-export-bundle.v2): the counting unit and privacy. counts are
+/// recovered from place identifiers, so place_registry.jsonl has one row
+/// per site_id, place_year_states.jsonl has exactly one row for each active
+/// site_id and each target year and none for a retired or unknown one, and
+/// site_evidence_wide.csv holds exactly one row for each active site_id and
+/// no row without a site_id. no row of a task whose evidence is private (its
+/// authority draft, or a current period or claim on it, is not clear)
+/// enters a place file, and no place file names such a task.
+fn verify_place_files(
+    file_bytes: &BTreeMap<String, Vec<u8>>,
+    task_private: &BTreeMap<String, bool>,
+    errors: &mut Vec<CheckError>,
+) {
+    let registry = read_jsonl_objects(
+        "place_registry.jsonl",
+        file_bytes.get("place_registry.jsonl"),
+        errors,
+    );
+    let states = read_jsonl_objects(
+        "place_year_states.jsonl",
+        file_bytes.get("place_year_states.jsonl"),
+        errors,
+    );
+    let use_links = read_jsonl_objects(
+        "community_use_links.jsonl",
+        file_bytes.get("community_use_links.jsonl"),
+        errors,
+    );
+    let place_links = read_jsonl_objects(
+        "place_links.jsonl",
+        file_bytes.get("place_links.jsonl"),
+        errors,
+    );
+
+    let mut registered = BTreeSet::new();
+    let mut active = BTreeSet::new();
+    for row in &registry {
+        let Some(site_id) = row.get("site_id").and_then(Value::as_str) else {
+            push_error(
+                errors,
+                "counting",
+                Some("place_registry.jsonl"),
+                "a row carries no site_id",
+            );
+            continue;
+        };
+        if !registered.insert(site_id.to_owned()) {
+            push_error(
+                errors,
+                "counting",
+                Some("place_registry.jsonl"),
+                format!("site_id {site_id:?} has more than one row"),
+            );
+        }
+        if row.get("status").and_then(Value::as_str) == Some("active") {
+            active.insert(site_id.to_owned());
+        }
+    }
+
+    // the bundle's target years come from the wide csv header alone, so a
+    // year missing for every place, and an extra year added for every place,
+    // are both caught; a country with no configured waves has none
+    let header_years: Option<BTreeSet<i64>> = file_bytes
+        .get("site_evidence_wide.csv")
+        .filter(|bytes| !bytes.is_empty())
+        .and_then(|bytes| {
+            let mut reader = csv::ReaderBuilder::new()
+                .flexible(true)
+                .from_reader(bytes.as_slice());
+            reader.headers().ok().map(|headers| {
+                headers
+                    .iter()
+                    .filter_map(|name| {
+                        name.strip_prefix("target_year_")
+                            .and_then(|rest| rest.strip_suffix("_status"))
+                            .and_then(|digits| digits.parse::<i64>().ok())
+                    })
+                    .collect()
+            })
+        });
+    let mut years = BTreeSet::new();
+    let mut cells = BTreeSet::new();
+    // each (site_id, year) row's status, for the comparison with the wide csv
+    let mut cell_status: BTreeMap<(String, i64), String> = BTreeMap::new();
+    for row in &states {
+        let site_id = row.get("site_id").and_then(Value::as_str);
+        let year = row.get("target_year").and_then(Value::as_i64);
+        let (Some(site_id), Some(year)) = (site_id, year) else {
+            push_error(
+                errors,
+                "counting",
+                Some("place_year_states.jsonl"),
+                "a row lacks a site_id or a target_year",
+            );
+            continue;
+        };
+        years.insert(year);
+        if header_years
+            .as_ref()
+            .is_some_and(|expected| !expected.contains(&year))
+        {
+            push_error(
+                errors,
+                "counting",
+                Some("place_year_states.jsonl"),
+                format!(
+                    "site_id {site_id:?} has a row for {year}, which is not a target year of the bundle"
+                ),
+            );
+        }
+        if !cells.insert((site_id.to_owned(), year)) {
+            push_error(
+                errors,
+                "counting",
+                Some("place_year_states.jsonl"),
+                format!("site_id {site_id:?} has more than one row for {year}"),
+            );
+        } else if let Some(status) = row.get("status").and_then(Value::as_str) {
+            cell_status.insert((site_id.to_owned(), year), status.to_owned());
+        }
+        if !active.contains(site_id) {
+            push_error(
+                errors,
+                "counting",
+                Some("place_year_states.jsonl"),
+                format!("site_id {site_id:?} is not an active place in place_registry.jsonl"),
+            );
+        }
+    }
+    // every active place has a wide row, so a bundle with active places and
+    // an empty wide csv is refused here rather than skipped
+    let expected_years = match &header_years {
+        Some(header) => header.clone(),
+        None => {
+            if !active.is_empty() {
+                push_error(
+                    errors,
+                    "counting",
+                    Some("site_evidence_wide.csv"),
+                    "place_registry.jsonl lists active places but site_evidence_wide.csv has no rows",
+                );
+            }
+            years.clone()
+        }
+    };
+    for site_id in &active {
+        for year in &expected_years {
+            if !cells.contains(&(site_id.clone(), *year)) {
+                push_error(
+                    errors,
+                    "counting",
+                    Some("place_year_states.jsonl"),
+                    format!("site_id {site_id:?} has no row for {year}"),
+                );
+            }
+        }
+    }
+
+    if let Some(bytes) = file_bytes.get("site_evidence_wide.csv")
+        && !bytes.is_empty()
+    {
+        let mut reader = csv::ReaderBuilder::new()
+            .flexible(true)
+            .from_reader(bytes.as_slice());
+        let column = reader
+            .headers()
+            .ok()
+            .and_then(|headers| headers.iter().position(|name| name == "site_id"));
+        match column {
+            None => push_error(
+                errors,
+                "counting",
+                Some("site_evidence_wide.csv"),
+                "a pow-export-bundle.v2 wide csv must carry a site_id column",
+            ),
+            Some(column) => {
+                let privacy_column = reader
+                    .headers()
+                    .ok()
+                    .and_then(|headers| headers.iter().position(|name| name == "privacy_flag"));
+                // each target year's status column, by position
+                let status_columns: Vec<(i64, usize)> = reader
+                    .headers()
+                    .map(|headers| {
+                        headers
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(index, name)| {
+                                name.strip_prefix("target_year_")
+                                    .and_then(|rest| rest.strip_suffix("_status"))
+                                    .and_then(|digits| digits.parse::<i64>().ok())
+                                    .map(|year| (year, index))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let mut seen = BTreeSet::new();
+                for record in reader.records().flatten() {
+                    let site_id = record.get(column).unwrap_or_default();
+                    if site_id.is_empty() {
+                        push_error(
+                            errors,
+                            "counting",
+                            Some("site_evidence_wide.csv"),
+                            "a row carries no site_id",
+                        );
+                        continue;
+                    }
+                    if !seen.insert(site_id.to_owned()) {
+                        push_error(
+                            errors,
+                            "counting",
+                            Some("site_evidence_wide.csv"),
+                            format!("site_id {site_id:?} has more than one row"),
+                        );
+                    }
+                    // a clear row stands for an active place of the registry;
+                    // a row that is not clear is refused by the privacy rule
+                    let clear = privacy_column
+                        .and_then(|index| record.get(index))
+                        .is_none_or(|flag| flag == "clear");
+                    if clear && !active.contains(site_id) {
+                        push_error(
+                            errors,
+                            "counting",
+                            Some("site_evidence_wide.csv"),
+                            format!(
+                                "site_id {site_id:?} has a clear row but is not an active place in place_registry.jsonl"
+                            ),
+                        );
+                    }
+                    // a clear row and the annual grid state each year of the
+                    // place alike, so counting either file gives one answer;
+                    // a year with no grid row is reported above
+                    if clear {
+                        for (year, index) in &status_columns {
+                            let wide_status = record.get(*index).unwrap_or_default();
+                            if let Some(grid_status) = cell_status.get(&(site_id.to_owned(), *year))
+                                && wide_status != grid_status
+                            {
+                                push_error(
+                                    errors,
+                                    "counting",
+                                    Some("site_evidence_wide.csv"),
+                                    format!(
+                                        "site_id {site_id:?} reads {wide_status:?} for {year} here but {grid_status:?} in place_year_states.jsonl"
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                }
+                for site_id in &active {
+                    if !seen.contains(site_id) {
+                        push_error(
+                            errors,
+                            "counting",
+                            Some("site_evidence_wide.csv"),
+                            format!("active site_id {site_id:?} has no row"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    for (filename, rows) in [
+        ("place_year_states.jsonl", &states),
+        ("community_use_links.jsonl", &use_links),
+        ("place_links.jsonl", &place_links),
+    ] {
+        for row in rows {
+            let Some(task_id) = row.get("task_id").and_then(Value::as_str) else {
+                continue;
+            };
+            if task_private.get(task_id) == Some(&true) {
+                push_error(
+                    errors,
+                    "privacy",
+                    Some(filename),
+                    format!(
+                        "task {task_id:?}'s evidence is not cleared for publication, yet it has a row here"
+                    ),
+                );
+            }
+        }
+    }
+    // a registry row or a place link never names a private task: as a task
+    // ref, as the minting task, or as the other end of a link
+    let is_private = |task_id: &str| task_private.get(task_id) == Some(&true);
+    for row in &registry {
+        let site_id = row
+            .get("site_id")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let mut named: Vec<&str> = row
+            .get("refs")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|item| item.get("ref_kind").and_then(Value::as_str) == Some("task"))
+            .filter_map(|item| item.get("ref").and_then(Value::as_str))
+            .collect();
+        if let Some(minted) = row.get("minted_from_task_id").and_then(Value::as_str) {
+            named.push(minted);
+        }
+        for task_id in named.into_iter().filter(|task_id| is_private(task_id)) {
+            push_error(
+                errors,
+                "privacy",
+                Some("place_registry.jsonl"),
+                format!(
+                    "site_id {site_id:?} names task {task_id:?}, whose evidence is not cleared for publication"
+                ),
+            );
+        }
+    }
+    for row in &place_links {
+        if let Some(to_ref) = row.get("to_ref").and_then(Value::as_str)
+            && is_private(to_ref)
+        {
+            push_error(
+                errors,
+                "privacy",
+                Some("place_links.jsonl"),
+                format!(
+                    "a link names task {to_ref:?}, whose evidence is not cleared for publication"
+                ),
+            );
+        }
+    }
 }
 
 /// Read every non-empty line of a `.jsonl` file already loaded into memory
@@ -812,6 +1378,27 @@ fn read_jsonl_objects(
 /// newline (which yields no extra empty line) and of invalid UTF-8 (lossily
 /// decoded, since a decoding error will already have been reported by the
 /// sha256/byte_length check).
+// the newest row by created_at, equal times falling back to the greater id,
+// so the choice never depends on row order (newestFirst in
+// convex/lib/exportEligibility.ts)
+fn newest_row<'a>(
+    rows: impl Iterator<Item = &'a Map<String, Value>>,
+    id_field: &str,
+) -> Option<&'a Map<String, Value>> {
+    rows.max_by(|a, b| {
+        let created = |row: &Map<String, Value>| {
+            row.get("created_at")
+                .and_then(Value::as_f64)
+                .unwrap_or(f64::MIN)
+        };
+        let id = |row: &'a Map<String, Value>| row.get(id_field).and_then(Value::as_str);
+        created(a)
+            .partial_cmp(&created(b))
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| id(a).cmp(&id(b)))
+    })
+}
+
 fn split_nonempty_lines(bytes: &[u8]) -> Vec<(usize, &str)> {
     let text = match std::str::from_utf8(bytes) {
         Ok(text) => text,
@@ -1015,14 +1602,9 @@ mod tests {
         text.into_bytes()
     }
 
-    const DEFAULT_ORDER: [&str; 6] = [
-        "evidence_drafts.jsonl",
-        "evidence_versions.jsonl",
-        "review_decisions.jsonl",
-        "review_snapshots.jsonl",
-        "task_acceptances.jsonl",
-        "tasks.jsonl",
-    ];
+    // every member of a v1 bundle, sorted; the files a test's rows do not
+    // fill are empty
+    const DEFAULT_ORDER: [&str; 15] = V1_CONTENT_FILES;
 
     fn file_bytes_for(rows: &BundleRows, filename: &str) -> Vec<u8> {
         match filename {
@@ -1032,6 +1614,7 @@ mod tests {
             "evidence_drafts.jsonl" => jsonl_bytes(&rows.evidence_drafts),
             "evidence_versions.jsonl" => jsonl_bytes(&rows.evidence_versions),
             "review_snapshots.jsonl" => jsonl_bytes(&rows.review_snapshots),
+            other if V1_CONTENT_FILES.contains(&other) => Vec::new(),
             other => panic!("unknown test bundle file {other}"),
         }
     }
@@ -1583,9 +2166,607 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// The committed fixture bundle produced by the TypeScript builder
-    /// (schemas/fixtures/pow-export-bundle.v1) must verify cleanly: the two
-    /// sides of the contract are checked against the same fixture.
+    /// The committed v2 fixture bundle produced by the TypeScript builder
+    /// (schemas/fixtures/pow-export-bundle.v2) must verify cleanly, place
+    /// files and counting unit included.
+    #[test]
+    fn the_committed_v2_fixture_bundle_verifies() {
+        let report = verify_bundle(&v2_fixture()).expect("verify");
+        assert!(
+            report.valid,
+            "expected the committed v2 fixture bundle to verify, got errors: {:#?}",
+            report.errors
+        );
+    }
+
+    /// A task accepted before the acceptance layer carries an accepted review
+    /// decision and no acceptance row. The bundle in
+    /// tests/fixtures/pow-export-bundle.v2-legacy-authority is what the real
+    /// registry backfill and freeze serve for such a task (written by
+    /// tests/fixtures/legacy_authority_bundle.mjs): the exporter takes the
+    /// newest accepted decision as its authority, and so must the verifier.
+    #[test]
+    fn a_backfilled_and_frozen_legacy_task_with_no_acceptance_row_verifies() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/pow-export-bundle.v2-legacy-authority");
+        let acceptances = fs::read(dir.join("task_acceptances.jsonl")).expect("acceptances");
+        assert!(split_nonempty_lines(&acceptances).is_empty());
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.valid, "{:#?}", report.errors);
+        // its place is counted once, with one row for each target year
+        let years = fs::read(dir.join("place_year_states.jsonl")).expect("place years");
+        let rows: Vec<Value> = split_nonempty_lines(&years)
+            .into_iter()
+            .map(|(_, line)| serde_json::from_str(line).expect("row"))
+            .collect();
+        let sites: BTreeSet<&str> = rows
+            .iter()
+            .filter_map(|row| row["site_id"].as_str())
+            .collect();
+        assert_eq!(sites.len(), 1);
+        assert_eq!(rows.len(), 4);
+    }
+
+    /// The fallback picks the task's newest accepted decision, as the
+    /// exporter does, whatever order the rows are in; a task with no
+    /// acceptance row and no accepted decision has no authority.
+    #[test]
+    fn a_task_with_no_acceptance_row_takes_its_newest_accepted_decision() {
+        // two accepted decisions on one task with no acceptance row: the
+        // older names draft-0, the newer draft-1, and only the draft whose
+        // status is given is accepted_for_export
+        let legacy = |order: [usize; 2], accepted_draft: &str| {
+            let mut rows = valid_rows();
+            rows.task_acceptances.clear();
+            let mut newer = rows.review_decisions[0].clone();
+            newer["created_at"] = json!(2);
+            let mut older = newer.clone();
+            older["review_decision_id"] = json!("decision-0");
+            older["evidence_draft_id"] = json!("draft-0");
+            older["created_at"] = json!(1);
+            let pair = [older, newer];
+            rows.review_decisions = order.iter().map(|&i| pair[i].clone()).collect();
+            let mut draft_0 = rows.evidence_drafts[0].clone();
+            draft_0["evidence_draft_id"] = json!("draft-0");
+            rows.evidence_drafts.push(draft_0);
+            for draft in &mut rows.evidence_drafts {
+                let status = if draft["evidence_draft_id"] == json!(accepted_draft) {
+                    "accepted_for_export"
+                } else {
+                    "superseded"
+                };
+                draft["draft_status"] = json!(status);
+            }
+            rows
+        };
+        let verify = |label: &str, rows: &BundleRows| {
+            let dir = unique_temp_dir(label);
+            let (manifest, disk) = build_bundle(rows);
+            write_bundle(&dir, &manifest, &disk);
+            let report = verify_bundle(&dir).expect("verify");
+            fs::remove_dir_all(&dir).ok();
+            report
+        };
+        for order in [[0, 1], [1, 0]] {
+            // the newest decision's draft is the accepted one
+            let report = verify("legacy-newest", &legacy(order, "draft-1"));
+            assert!(report.valid, "order {order:?}: {:#?}", report.errors);
+            // the older decision's draft is: the newest still rules
+            let report = verify("legacy-older", &legacy(order, "draft-0"));
+            assert!(
+                report.errors.iter().any(|error| error.check == "acceptance"
+                    && error.message.contains("\"draft-1\"'s draft_status")),
+                "order {order:?}: {:#?}",
+                report.errors
+            );
+        }
+        // no acceptance row and no accepted decision
+        let mut rows = valid_rows();
+        rows.task_acceptances.clear();
+        rows.review_decisions[0]["decision_status"] = json!("needs_changes");
+        let report = verify("legacy-none", &rows);
+        assert!(report.errors.iter().any(|error| error.check == "acceptance"
+            && error.message.contains("no accepted_for_export decision")));
+    }
+
+    fn v2_fixture() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/fixtures/pow-export-bundle.v2")
+    }
+
+    fn v1_fixture() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/fixtures/pow-export-bundle.v1")
+    }
+
+    /// A copy of the v2 fixture, edited by `change`, with its manifest's
+    /// files[] and manifest_hash recomputed, so only the edit can fail.
+    fn resealed_v2_copy(label: &str, change: impl Fn(&Path)) -> std::path::PathBuf {
+        resealed_copy(&v2_fixture(), label, change)
+    }
+
+    /// A copy of a fixture bundle, edited by `change`, whose manifest's
+    /// files[] is rewritten to list exactly the files then in the
+    /// directory, with their hashes, lengths and counts, and whose
+    /// manifest_hash is recomputed: the manifest and the directory agree,
+    /// so only what the edit did to the content can fail.
+    fn resealed_copy(fixture: &Path, label: &str, change: impl Fn(&Path)) -> std::path::PathBuf {
+        let dir = unique_temp_dir(label);
+        for entry in fs::read_dir(fixture).expect("read fixture") {
+            let entry = entry.expect("fixture entry");
+            fs::copy(entry.path(), dir.join(entry.file_name())).expect("copy fixture file");
+        }
+        change(&dir);
+        let manifest_text =
+            fs::read_to_string(dir.join("export_manifest.json")).expect("read manifest");
+        let mut manifest: Map<String, Value> =
+            serde_json::from_str(&manifest_text).expect("parse manifest");
+        let declared: BTreeMap<String, Map<String, Value>> = manifest["files"]
+            .as_array()
+            .expect("files[]")
+            .iter()
+            .map(|entry| {
+                let entry = entry.as_object().expect("entry").clone();
+                (
+                    entry["filename"].as_str().expect("filename").to_owned(),
+                    entry,
+                )
+            })
+            .collect();
+        let mut on_disk: Vec<String> = fs::read_dir(&dir)
+            .expect("read copy")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .filter(|name| name != "export_manifest.json" && name != "SHA256SUMS")
+            .collect();
+        on_disk.sort();
+        let mut files = Vec::new();
+        for filename in on_disk {
+            let bytes = fs::read(dir.join(&filename)).expect("read file");
+            let mut entry = declared.get(&filename).cloned().unwrap_or_else(|| {
+                let mut entry = Map::new();
+                entry.insert("filename".to_owned(), json!(filename));
+                entry.insert("content_type".to_owned(), json!("application/x-ndjson"));
+                entry
+            });
+            entry.insert("sha256".to_owned(), json!(sha256_hex(&bytes)));
+            entry.insert("byte_length".to_owned(), json!(bytes.len()));
+            if let Ok(Some(count)) = count_records(&filename, &bytes) {
+                entry.insert("record_count".to_owned(), json!(count));
+            }
+            files.push(Value::Object(entry));
+        }
+        manifest.insert("files".to_owned(), Value::Array(files));
+        let sealed = seal_manifest(manifest);
+        let text = serde_json::to_string_pretty(&sealed).expect("serialise manifest") + "\n";
+        fs::write(dir.join("export_manifest.json"), text).expect("write manifest");
+        dir
+    }
+
+    fn append_first_line(path: &Path) {
+        let text = fs::read_to_string(path).expect("read file");
+        let first = text.lines().next().expect("a first line").to_owned();
+        fs::write(path, format!("{text}{first}\n")).expect("write file");
+    }
+
+    #[test]
+    fn a_v2_place_year_with_two_rows_is_detected() {
+        let dir = resealed_v2_copy("v2-duplicate-year", |dir| {
+            append_first_line(&dir.join("place_year_states.jsonl"));
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(
+            report.errors.iter().any(|error| error.check == "counting"
+                && error.message.contains("more than one row for"))
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_place_with_a_missing_year_is_detected() {
+        let dir = resealed_v2_copy("v2-missing-year", |dir| {
+            let path = dir.join("place_year_states.jsonl");
+            let text = fs::read_to_string(&path).expect("read file");
+            let kept: Vec<&str> = text.lines().skip(1).collect();
+            fs::write(&path, kept.join("\n") + "\n").expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|error| error.check == "counting" && error.message.contains("has no row for"))
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_wide_csv_with_two_rows_for_one_site_is_detected() {
+        let dir = resealed_v2_copy("v2-wide-duplicate", |dir| {
+            let path = dir.join("site_evidence_wide.csv");
+            let text = fs::read_to_string(&path).expect("read file");
+            let row = text.lines().nth(1).expect("a data row").to_owned();
+            fs::write(&path, format!("{text}{row}\n")).expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.file.as_deref() == Some("site_evidence_wide.csv")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_place_row_for_a_private_task_is_detected() {
+        let dir = resealed_v2_copy("v2-private", |dir| {
+            let path = dir.join("evidence_drafts.jsonl");
+            let text = fs::read_to_string(&path).expect("read file");
+            assert!(text.contains("\"privacy_flag\":\"clear\""));
+            fs::write(
+                &path,
+                text.replace(
+                    "\"privacy_flag\":\"clear\"",
+                    "\"privacy_flag\":\"restricted\"",
+                ),
+            )
+            .expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "privacy"
+            && error.file.as_deref() == Some("place_year_states.jsonl")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_task_with_a_restricted_period_on_a_clear_draft_is_private() {
+        let dir = resealed_v2_copy("v2-private-period", |dir| {
+            let path = dir.join("site_occupancies.jsonl");
+            let text = fs::read_to_string(&path).expect("read file");
+            assert!(text.contains("\"privacy_flag\":\"clear\""));
+            fs::write(
+                &path,
+                text.replace(
+                    "\"privacy_flag\":\"clear\"",
+                    "\"privacy_flag\":\"restricted\"",
+                ),
+            )
+            .expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "privacy"
+            && error.file.as_deref() == Some("place_year_states.jsonl")));
+        assert!(report.errors.iter().any(|error| error.check == "privacy"
+            && error.file.as_deref() == Some("place_registry.jsonl")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    // replaces the first data row's site_id cell in the wide csv
+    fn rewrite_wide_site_id(dir: &Path, site_id: &str) {
+        let path = dir.join("site_evidence_wide.csv");
+        let text = fs::read_to_string(&path).expect("read file");
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        let row = lines[1].clone();
+        let rest = row.split_once(',').expect("a site_id cell").1;
+        lines[1] = format!("{site_id},{rest}");
+        fs::write(&path, lines.join("\n") + "\n").expect("write file");
+    }
+
+    #[test]
+    fn a_v2_wide_row_without_a_site_id_is_detected() {
+        let dir = resealed_v2_copy("v2-wide-blank", |dir| rewrite_wide_site_id(dir, ""));
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.file.as_deref() == Some("site_evidence_wide.csv")
+            && error.message.contains("carries no site_id")));
+        // the active place then has no wide row
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.message.contains("has no row")
+            && error.file.as_deref() == Some("site_evidence_wide.csv")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_wide_row_for_a_place_the_registry_does_not_hold_is_detected() {
+        let dir = resealed_v2_copy("v2-wide-stray", |dir| {
+            rewrite_wide_site_id(dir, "osm:node/1")
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.message.contains("is not an active place")
+            && error.file.as_deref() == Some("site_evidence_wide.csv")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_year_added_for_every_place_is_detected() {
+        let dir = resealed_v2_copy("v2-extra-year", |dir| {
+            let path = dir.join("place_year_states.jsonl");
+            let text = fs::read_to_string(&path).expect("read file");
+            // one more year, 2999, for every place: the grid stays full, so
+            // only the header comparison can catch it
+            let first_year =
+                serde_json::from_str::<Map<String, Value>>(text.lines().next().expect("a row"))
+                    .expect("row")["target_year"]
+                    .clone();
+            let mut extra = String::new();
+            for line in text.lines() {
+                let mut row: Map<String, Value> = serde_json::from_str(line).expect("row");
+                if row["target_year"] == first_year {
+                    row.insert("target_year".to_owned(), json!(2999));
+                    extra.push_str(&serde_json::to_string(&row).expect("row json"));
+                    extra.push('\n');
+                }
+            }
+            assert!(!extra.is_empty());
+            fs::write(&path, format!("{text}{extra}")).expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.message.contains("not a target year of the bundle")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_bundle_with_active_places_and_an_empty_wide_csv_is_detected() {
+        let dir = resealed_v2_copy("v2-empty-wide", |dir| {
+            fs::write(dir.join("site_evidence_wide.csv"), "").expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "counting"
+            && error.file.as_deref() == Some("site_evidence_wide.csv")
+            && error.message.contains("has no rows")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_bundle_for_a_country_with_no_waves_needs_no_place_years() {
+        let dir = resealed_v2_copy("v2-no-waves", |dir| {
+            let path = dir.join("site_evidence_wide.csv");
+            let text = fs::read_to_string(&path).expect("read file");
+            let mut reader = csv::ReaderBuilder::new().from_reader(text.as_bytes());
+            let headers = reader.headers().expect("headers").clone();
+            let keep: Vec<usize> = headers
+                .iter()
+                .enumerate()
+                .filter(|(_, name)| !name.starts_with("target_year_"))
+                .map(|(index, _)| index)
+                .collect();
+            let mut writer = csv::Writer::from_writer(Vec::new());
+            writer
+                .write_record(keep.iter().map(|&index| &headers[index]))
+                .expect("header");
+            for record in reader.records() {
+                let record = record.expect("record");
+                writer
+                    .write_record(keep.iter().map(|&index| &record[index]))
+                    .expect("record");
+            }
+            fs::write(&path, writer.into_inner().expect("csv bytes")).expect("write file");
+            fs::write(dir.join("place_year_states.jsonl"), "").expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            !report.errors.iter().any(|error| error.check == "counting"),
+            "{:#?}",
+            report.errors
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    // sets one named cell of every data row of a bundle's wide csv
+    fn set_wide_cell(dir: &Path, column: &str, value: &str) {
+        let path = dir.join("site_evidence_wide.csv");
+        let text = fs::read_to_string(&path).expect("read file");
+        let mut reader = csv::ReaderBuilder::new().from_reader(text.as_bytes());
+        let headers = reader.headers().expect("headers").clone();
+        let index = headers
+            .iter()
+            .position(|name| name == column)
+            .expect("the column");
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(&headers).expect("header");
+        for record in reader.records() {
+            let mut cells: Vec<String> =
+                record.expect("record").iter().map(str::to_owned).collect();
+            cells[index] = value.to_owned();
+            writer.write_record(&cells).expect("record");
+        }
+        fs::write(&path, writer.into_inner().expect("csv bytes")).expect("write file");
+    }
+
+    #[test]
+    fn a_bundle_missing_a_member_its_contract_requires_is_refused() {
+        let template_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/templates/ra-historical-site-evidence");
+        for (fixture, label) in [(v1_fixture(), "v1"), (v2_fixture(), "v2")] {
+            // the file is gone from the directory and from the manifest,
+            // which is rehashed: only the contract can catch it
+            let dir = resealed_copy(&fixture, &format!("{label}-missing-member"), |dir| {
+                fs::remove_file(dir.join("derived_year_locations.jsonl")).expect("remove file");
+            });
+            let report = verify_bundle(&dir).expect("verify");
+            assert!(!report.valid, "{label}");
+            assert!(
+                report.errors.iter().any(|error| error.check == "files"
+                    && error.file.as_deref() == Some("derived_year_locations.jsonl")
+                    && error.message.contains("must list")),
+                "{label}: {:#?}",
+                report.errors
+            );
+            // the wide csv beside it is then read as a working sheet
+            let wide = dir.join("site_evidence_wide.csv");
+            if fs::metadata(&wide).expect("wide csv").len() > 0 {
+                let summary = crate::validate_csv(&wide, &template_dir).expect("validate");
+                assert!(
+                    summary
+                        .warnings
+                        .iter()
+                        .any(|warning| warning.message.contains("checked as a working sheet")),
+                    "{label}: {:#?}",
+                    summary.warnings
+                );
+                assert!(!summary.errors.is_empty(), "{label}");
+            }
+            fs::remove_dir_all(&dir).ok();
+        }
+    }
+
+    #[test]
+    fn a_bundle_carrying_a_member_its_contract_does_not_name_is_refused() {
+        let dir = resealed_copy(&v1_fixture(), "v1-extra-member", |dir| {
+            fs::write(dir.join("place_registry.jsonl"), "").expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(
+            report.errors.iter().any(|error| error.check == "files"
+                && error.file.as_deref() == Some("place_registry.jsonl")),
+            "{:#?}",
+            report.errors
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_wide_status_that_disagrees_with_its_place_year_row_is_detected() {
+        // the wide csv says absent where the grid says present, and the
+        // grid says absent where the wide csv says present: either way the
+        // two files would count a different number of places for 1999
+        let wide_changed = resealed_v2_copy("v2-wide-status", |dir| {
+            set_wide_cell(dir, "target_year_1999_status", "absent");
+        });
+        let grid_changed = resealed_v2_copy("v2-grid-status", |dir| {
+            let path = dir.join("place_year_states.jsonl");
+            let text = fs::read_to_string(&path).expect("read file");
+            let mut out = String::new();
+            for line in text.lines() {
+                let mut row: Map<String, Value> = serde_json::from_str(line).expect("row");
+                if row["target_year"] == json!(1999) {
+                    assert_eq!(row["status"], json!("present"));
+                    row.insert("status".to_owned(), json!("absent"));
+                }
+                out.push_str(&serde_json::to_string(&row).expect("row json"));
+                out.push('\n');
+            }
+            fs::write(&path, out).expect("write file");
+        });
+        for dir in [wide_changed, grid_changed] {
+            let report = verify_bundle(&dir).expect("verify");
+            assert!(!report.valid);
+            assert!(
+                report.errors.iter().any(|error| error.check == "counting"
+                    && error.file.as_deref() == Some("site_evidence_wide.csv")
+                    && error.message.contains("for 1999")
+                    && error.message.contains("place_year_states.jsonl")),
+                "{:#?}",
+                report.errors
+            );
+            fs::remove_dir_all(&dir).ok();
+        }
+        // the shipped bundle's two files agree
+        assert!(verify_bundle(&v2_fixture()).expect("verify").valid);
+    }
+
+    #[test]
+    fn a_verified_v1_bundle_wide_csv_needs_no_site_id_and_stages() {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let template_dir = repo.join("docs/templates/ra-historical-site-evidence");
+        // a non-empty v1 bundle: its wide csv has the pre-0.1.7 header,
+        // which has no site_id column
+        let dir = resealed_copy(&v1_fixture(), "v1-wide-rows", |dir| {
+            let header: Vec<&str> = crate::LEGACY_WIDE_HEADER.trim().split(',').collect();
+            assert!(!header.contains(&"site_id"));
+            let values: BTreeMap<&str, &str> = BTreeMap::from([
+                ("evidence_row_id", "row-1"),
+                ("country_code", "NZ"),
+                ("source_type", "denominational_directory"),
+                ("matched_current_site_id", "n701"),
+                ("target_year_2018_status", "present"),
+                ("privacy_flag", "clear"),
+                ("licence_flag", "clear"),
+            ]);
+            let mut writer = csv::Writer::from_writer(Vec::new());
+            writer.write_record(&header).expect("header");
+            writer
+                .write_record(
+                    header
+                        .iter()
+                        .map(|name| values.get(name).copied().unwrap_or("")),
+                )
+                .expect("row");
+            fs::write(
+                dir.join("site_evidence_wide.csv"),
+                writer.into_inner().expect("csv bytes"),
+            )
+            .expect("write file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.valid, "{:#?}", report.errors);
+        let wide = dir.join("site_evidence_wide.csv");
+        let summary = crate::validate_csv(&wide, &template_dir).expect("validate");
+        assert_eq!(summary.records_checked, 1);
+        assert!(summary.errors.is_empty(), "{:#?}", summary.errors);
+        assert!(summary.warnings.is_empty(), "{:#?}", summary.warnings);
+        // staging reads it through the same validator; the database sits
+        // outside the bundle, which lists every file beside the manifest
+        let db = unique_temp_dir("v1-wide-rows-db").join("staging.sqlite");
+        let outcome = crate::stage(crate::StageArgs {
+            input: wide,
+            db: db.clone(),
+            schema_dir: repo.join("schemas"),
+            template_dir,
+            format: crate::InputFormat::Auto,
+            report: ReportFormat::Text,
+        })
+        .expect("stage");
+        match outcome {
+            crate::StageOutcome::Staged(summary) => assert_eq!(summary.records_stored, 1),
+            crate::StageOutcome::Rejected(summary) => panic!("refused: {:#?}", summary.errors),
+        }
+        fs::remove_dir_all(db.parent().expect("db dir")).ok();
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_verified_v2_bundle_wide_row_that_is_not_cleared_is_refused() {
+        let template_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/templates/ra-historical-site-evidence");
+        let dir = resealed_v2_copy("v2-wide-restricted", |dir| {
+            set_wide_cell(dir, "privacy_flag", "restricted");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.valid, "{:#?}", report.errors);
+        let summary = crate::validate_csv(&dir.join("site_evidence_wide.csv"), &template_dir)
+            .expect("validate");
+        assert!(
+            summary
+                .errors
+                .iter()
+                .any(|error| error.field.as_deref() == Some("privacy_flag")),
+            "{:#?}",
+            summary.errors
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_v2_manifest_without_a_place_file_is_detected() {
+        let dir = resealed_v2_copy("v2-missing-file", |dir| {
+            fs::remove_file(dir.join("place_links.jsonl")).expect("remove file");
+        });
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(report.errors.iter().any(|error| error.check == "files"
+            && error.file.as_deref() == Some("place_links.jsonl")
+            && error.message.contains("must list")));
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The committed v1 fixture bundle (schemas/fixtures/pow-export-bundle.v1),
+    /// the last one the builder wrote under v1, must still verify: the
+    /// reader accepts both contracts.
     #[test]
     fn the_committed_typescript_fixture_bundle_verifies() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1605,8 +2786,14 @@ mod tests {
     /// which only this path catches.
     #[test]
     fn a_bundle_materialised_by_the_python_script_verifies() {
+        for contract in ["pow-export-bundle.v1", "pow-export-bundle.v2"] {
+            materialise_and_verify(contract);
+        }
+    }
+
+    fn materialise_and_verify(contract: &str) {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let fixture = repo.join("schemas/fixtures/pow-export-bundle.v1");
+        let fixture = repo.join("schemas/fixtures").join(contract);
         let manifest_text =
             fs::read_to_string(fixture.join("export_manifest.json")).expect("read manifest");
         let manifest: Value = serde_json::from_str(&manifest_text).expect("parse manifest");
@@ -1614,7 +2801,10 @@ mod tests {
         // one `files.<key>` string per declared file, key = filename with
         // dots as underscores (convex/exports.ts FILE_KEYS), manifest verbatim
         let mut files = Map::new();
-        files.insert("export_manifest_json".to_owned(), Value::String(manifest_text));
+        files.insert(
+            "export_manifest_json".to_owned(),
+            Value::String(manifest_text),
+        );
         for entry in manifest["files"].as_array().expect("files[]") {
             let filename = entry["filename"].as_str().expect("filename");
             let text = fs::read_to_string(fixture.join(filename)).expect("read fixture file");
@@ -1622,10 +2812,13 @@ mod tests {
         }
         let bundle = json!({ "export_manifest": manifest, "files": files });
 
-        let dir = unique_temp_dir("materialised");
+        let dir = unique_temp_dir(&format!("materialised-{contract}"));
         let bundle_path = dir.join("bundle.json");
-        fs::write(&bundle_path, serde_json::to_vec(&bundle).expect("encode bundle"))
-            .expect("write bundle");
+        fs::write(
+            &bundle_path,
+            serde_json::to_vec(&bundle).expect("encode bundle"),
+        )
+        .expect("write bundle");
         let out = dir.join("out");
         let status = std::process::Command::new("python3")
             .arg(repo.join("scripts/materialise_convex_export.py"))

@@ -36,6 +36,9 @@ test("the reviewer check names every linked record and keeps the entries separat
   assert.match(check.message, /Presbyterian Church Fresh Wota \(task vu-a, 38 m away\)/);
   assert.match(check.message, /an unnamed record \(task vu-b\)/);
   assert.match(check.message, /stay separate/);
+  // definition 0.1.7: a different organising body means two places at one
+  // point, linked as sharing a precinct, never merged for nearness
+  assert.match(check.message, /If a different body organises the worship of each, keep both and link them as sharing a precinct/);
 });
 
 test("the earlier record's note names the new entry", () => {

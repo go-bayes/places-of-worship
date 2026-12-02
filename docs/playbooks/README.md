@@ -7,7 +7,7 @@ paths, step order, decision rules, and acceptance checks.
 
 Rules for the executing agent:
 
-- Read the playbook fully, then `AGENTS.md`, before touching anything.
+- Read the playbook fully before touching anything.
 - Stay inside the playbook's scope; park discoveries as notes at the end
   of the playbook file rather than expanding the work.
 - Never touch `apps/regions/*/verification.html`, `review.html`, or the
@@ -19,14 +19,13 @@ Rules for the executing agent:
   regardless of everything else.
 - Every playbook ends the same way: update `CHANGELOG.md` (dated entry
   under Unreleased), reconcile any doc the change makes stale
-  (`AGENTS.md` Where To Look, README links), commit to `main` with an
+  (README links), commit to `main` with an
   imperative lowercase subject ≤72 chars, no AI co-author trailer, push.
 - Mark the playbook's Status line DONE with the commit hash.
 
 The research playbooks (country survey, deep-history schema, external
 evidence gathering, US data map, US deep past, manifest-and-docs, VU
-spreadsheets) moved to the private research tier
-(`~/GIT/pow-research/docs/playbooks/`) for the work phase. The platform
+spreadsheets) moved to the private research tier for the work phase. The platform
 playbooks remain here:
 
 | Playbook | Task | Depends on |

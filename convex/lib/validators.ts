@@ -54,6 +54,43 @@ export const exportRunDoc = v.object({
   ...schema.tables.export_runs.validator.fields,
 });
 
+// definition 0.1.7 tables
+export const occupancyLinkDoc = v.object({
+  _id: v.id("occupancy_links"),
+  _creationTime: v.number(),
+  ...schema.tables.occupancy_links.validator.fields,
+});
+
+export const occupancyBridgeDoc = v.object({
+  _id: v.id("occupancy_bridges"),
+  _creationTime: v.number(),
+  ...schema.tables.occupancy_bridges.validator.fields,
+});
+
+export const placeDoc = v.object({
+  _id: v.id("places"),
+  _creationTime: v.number(),
+  ...schema.tables.places.validator.fields,
+});
+
+export const placeRefDoc = v.object({
+  _id: v.id("place_refs"),
+  _creationTime: v.number(),
+  ...schema.tables.place_refs.validator.fields,
+});
+
+export const communityDoc = v.object({
+  _id: v.id("communities"),
+  _creationTime: v.number(),
+  ...schema.tables.communities.validator.fields,
+});
+
+export const placeLinkDoc = v.object({
+  _id: v.id("place_links"),
+  _creationTime: v.number(),
+  ...schema.tables.place_links.validator.fields,
+});
+
 export const siteOccupancyDoc = v.object({
   _id: v.id("site_occupancies"),
   _creationTime: v.number(),

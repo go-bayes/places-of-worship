@@ -10,6 +10,7 @@ const vm = require("node:vm");
 
 const read = (...parts) => fs.readFileSync(path.join(__dirname, ...parts), "utf8");
 const theme = read("..", "..", "_shared", "theme.css");
+const state = read("..", "..", "_shared", "state.css");
 const page = read("..", "verification.html");
 const review = read("..", "review.html");
 const source = read("verification-map.js");
@@ -52,7 +53,7 @@ const token = (name) => {
 // 3. the text pills keep the amber caution triad
 {
     assert.match(page, /\.status-uncertain \{\s*background: var\(--uncertain-soft\);\s*color: var\(--uncertain\);/);
-    assert.match(page, /\.skip-badge \{[^}]*var\(--caution-strong\)/);
+    assert.match(state, /\.state-pill\.tone-act \{\s*border-color: var\(--caution-strong\);\s*background: var\(--caution-soft\);\s*color: var\(--caution\);/);
 }
 
 // 4. the corrected comment: the validated-absent ring is --ink, near-white
@@ -90,10 +91,24 @@ const context = vm.createContext({
     URLSearchParams, Map, Set, Date, Number, String, Boolean, Object, Array, Math, JSON, RegExp, Intl, console, setTimeout, clearTimeout, Promise, Error,
     L: { divIcon: (options) => options },
 });
-for (const file of ["occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
+for (const file of ["status-vocabulary.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
     vm.runInContext(read(file), context, { filename: file });
 }
 const app = Object.create(window.NzVerificationMap.prototype);
+
+// 5b. unknown is hatched in its own pair, never the not-in-use grey or the
+//     hollow not-assessed mark
+{
+    const icon = app.createIcon("medium", "unknown", "validated_present");
+    assert.match(icon.html, /class="verification-marker vm-validated-present vm-status-unknown"/);
+    assert.doesNotMatch(icon.html, /background:/, "the hatch comes from the class, not an inline fill");
+    assert.match(page, /\.verification-marker\.vm-status-unknown,\s*\.legend-mark\.legend-fill-unknown \{\s*background: repeating-linear-gradient\(45deg, var\(--unknown\)/);
+    assert.match(page, /\.status-unknown \{\s*background: var\(--unknown-soft\);\s*color: var\(--unknown\);/);
+    for (const name of ["unknown", "unknown-soft"]) {
+        assert.notEqual(token(name), token("absent"), `--${name} is not the not-in-use grey`);
+        assert.notEqual(token(name), token("not-assessed"), `--${name} is not the not-assessed blue`);
+    }
+}
 
 // 5. a marker draws the uncertain fill in indigo inside the red-violet ring
 {
@@ -105,18 +120,27 @@ const app = Object.create(window.NzVerificationMap.prototype);
     assert.match(open.html, /var\(--marker-uncertain\)/);
 }
 
-// 6. the legend grid: four fill rows by four ring columns, each cell a
-//    marker the map draws, then the single marks
+// 6. the legend grid: five fill rows (the yearly statuses of definition
+//    0.1.7) by four ring columns, each cell a marker the map draws, then
+//    the glosses and the single marks
 {
     const html = app.mapDataLegendHtml("tiles");
     const columns = [...html.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map(match => match[1]);
     assert.deepEqual(columns, ["open case", "validated", "validated absent", "disputed"]);
-    const rows = [...html.matchAll(/<th scope="row">([^<]+)<\/th>/g)].map(match => match[1]);
-    assert.deepEqual(rows, ["present", "absent", "uncertain", "not assessed"]);
+    const rows = [...html.matchAll(/<th scope="row"><span class="status-glyph" aria-hidden="true">([^<]+)<\/span>([^<]+)<\/th>/g)].map(match => [match[1], match[2]]);
+    assert.deepEqual(rows, [["●", "In use"], ["✕", "Not in use"], ["◐", "Uncertain"], ["?", "Unknown"], ["○", "Not assessed"]]);
     const cells = [...html.matchAll(/<span class="verification-marker legend-mark ([^"]+)" role="img" aria-label="([^"]+)">/g)];
-    assert.equal(cells.length, 16);
-    assert.deepEqual(cells[10].slice(1), ["legend-fill-uncertain vm-validated-absent", "uncertain, validated absent"]);
-    assert.deepEqual(cells[15].slice(1), ["vm-unknown vm-disputed", "not assessed, disputed"]);
+    assert.equal(cells.length, 20);
+    assert.deepEqual(cells[10].slice(1), ["legend-fill-uncertain vm-validated-absent", "Uncertain, validated absent"]);
+    assert.deepEqual(cells[12].slice(1), ["legend-fill-unknown vm-unvalidated", "Unknown, open case"]);
+    assert.deepEqual(cells[19].slice(1), ["vm-unknown vm-disputed", "Not assessed, disputed"]);
+    // the glosses of uncertain, unknown and not assessed show at all times
+    const glosses = [...html.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)].map(match => [match[1], match[2]]);
+    assert.deepEqual(glosses, [
+        ["Uncertain", "the evidence leaves open whether worship took place"],
+        ["Unknown", "no source covers this year"],
+        ["Not assessed", "not yet reviewed"],
+    ]);
     assert.match(html, /<caption>Fill: status in the target year · Ring: validation<\/caption>/);
     const singles = html.slice(html.indexOf("legend-singles"));
     assert.ok(singles.indexOf("in review") < singles.indexOf("your nomination"));

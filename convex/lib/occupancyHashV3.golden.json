@@ -1,0 +1,105 @@
+{
+  "note": "inputs hashes from the occupancy_derivation_v3 code as it stood before derivation v4; occupancyInputsHashV3 must reproduce them, or the rederive guard would reset every confirmation",
+  "vectors": [
+    {
+      "name": "founding to still active, regular",
+      "segments": [
+        {
+          "occupancy_id": "t:u:occupancy:a:0",
+          "segment_index": 0,
+          "start_mode": "known",
+          "start_date": "1888",
+          "start_basis": "founding_stated",
+          "end_mode": "still_active",
+          "still_active_asof": "2024-05",
+          "end_basis": "unknown",
+          "use_frequency": "regular",
+          "latitude": -41.282,
+          "longitude": 174.768,
+          "location_mode": "building_identified",
+          "location_basis": "map_placement"
+        }
+      ],
+      "hash": "0b72a17237a545bb8150dd20e9afdf34361c9bd4331e75924ac72d68267cb7c0"
+    },
+    {
+      "name": "missing frequency reads as regular",
+      "segments": [
+        {
+          "occupancy_id": "t:u:occupancy:a:0",
+          "segment_index": 0,
+          "start_mode": "known",
+          "start_date": "1888",
+          "start_basis": "founding_stated",
+          "end_mode": "still_active",
+          "still_active_asof": "2024-05",
+          "end_basis": "unknown",
+          "latitude": -41.282,
+          "longitude": 174.768,
+          "location_mode": "building_identified",
+          "location_basis": "map_placement"
+        }
+      ],
+      "hash": "0b72a17237a545bb8150dd20e9afdf34361c9bd4331e75924ac72d68267cb7c0"
+    },
+    {
+      "name": "two periods with bounds, radius and an uncertain frequency",
+      "segments": [
+        {
+          "occupancy_id": "t:u:occupancy:b:0",
+          "segment_index": 0,
+          "start_mode": "between",
+          "start_not_earlier_than": "1887",
+          "start_not_later_than": "1889",
+          "start_basis": "founding_stated",
+          "end_mode": "known",
+          "end_date": "2014",
+          "end_basis": "closure_stated",
+          "end_reason": "desacralised",
+          "use_frequency": "regular",
+          "latitude": -41.282,
+          "longitude": 174.768,
+          "location_mode": "building_identified",
+          "location_basis": "map_placement",
+          "uncertainty_radius_m": 25
+        },
+        {
+          "occupancy_id": "t:u:occupancy:b:1",
+          "segment_index": 1,
+          "start_mode": "known",
+          "start_date": "2014",
+          "start_basis": "first_seen_only",
+          "end_mode": "after",
+          "end_not_earlier_than": "2019",
+          "end_basis": "last_seen_only",
+          "end_reason": "unknown",
+          "use_frequency": "uncertain",
+          "latitude": -41.2825,
+          "longitude": 174.7685,
+          "location_mode": "approximate_area",
+          "location_basis": "source_description",
+          "uncertainty_radius_m": 200
+        }
+      ],
+      "hash": "a4df749a5df3aefcf696b78bd1c6cb1351fbcbc0fad47904c38f7de17157efdc"
+    },
+    {
+      "name": "undated start, by end",
+      "segments": [
+        {
+          "occupancy_id": "t:u:occupancy:c:0",
+          "segment_index": 0,
+          "start_mode": "unknown",
+          "start_basis": "unknown",
+          "end_mode": "unknown",
+          "end_basis": "unknown",
+          "latitude": -41.282,
+          "longitude": 174.768,
+          "location_mode": "building_identified",
+          "location_basis": "map_placement"
+        }
+      ],
+      "hash": "5a56828f6b338ff41f09a2fdab4023ee243d3ad98ca9cf7b3fd81a020e0cd0f7"
+    }
+  ]
+}

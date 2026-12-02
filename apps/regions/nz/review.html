@@ -14,13 +14,13 @@
     <link rel="preconnect" href="https://accounts.google.com">
     <link rel="stylesheet" href="../../vendor/leaflet@1.9.4/dist/leaflet.css">
     <!-- theme: the choice is applied to <html> before paint (r-u2) -->
-    <script src="../_shared/theme.js?v=20260921a"></script>
-    <link rel="stylesheet" href="../_shared/theme.css?v=20261103a">
+    <script src="../_shared/theme.js?v=20261120b"></script>
+    <link rel="stylesheet" href="../_shared/theme.css?v=20261202b">
     <link rel="stylesheet" href="../_shared/state.css?v=20260921a">
     <link rel="stylesheet" href="../_shared/map-data-panel.css?v=20261103a">
     <style>
         /* colour, type, spacing and radius tokens live in
-           ../_shared/theme.css (dark) */
+           ../_shared/theme.css (dark and light) */
 
         * {
             box-sizing: border-box;
@@ -237,6 +237,8 @@
             .review-intro { order: 3; flex-basis: 100%; }
             .header-account { order: 4; flex-basis: 100%; flex-wrap: wrap; }
             .header-account .account-roles { display: none; }
+            /* the theme control moves to the map data panel on a phone */
+            .review-header .theme-control { display: none; }
         }
 
         /* side by side only: the two sets of named positions above the
@@ -1120,8 +1122,10 @@
         @media (max-width: 900px), (orientation: portrait) {
             .layout,
             .detail-grid,
+            /* minmax keeps a long ruling or option from widening the
+               stacked form past a 320 px viewport */
             .decision-form {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
 
             /* stacked, the page scrolls: the queue keeps its own height and
@@ -1227,6 +1231,45 @@
         .occupancy-scatter .os-point.approx { fill: var(--caution-soft); fill-opacity: 0.8; stroke: var(--caution-strong); stroke-width: 1.2; stroke-dasharray: 3 2; }
         .occupancy-scatter .os-label { font-size: 13px; font-weight: 600; fill: var(--ink); }
         .occupancy-scatter-legend { font-size: var(--fs-xs); }
+
+        /* definition 0.1.7 review form: identity findings per passage, typed
+           place links, criteria 1 to 3, the rejection kind and the rulings
+           cited; the year grid's unknown pill, link lanes, bridge button and
+           pending-rederivation chip */
+        .pill.unknown { background: var(--unknown-soft); color: var(--unknown); border: 1px dashed var(--unknown); }
+        .identity-coding-rule { display: block; margin-top: 4px; }
+        .identity-accounts summary, #rulingsCitedPicker summary { cursor: pointer; font-weight: 600; }
+        .passage-finding { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); }
+        .passage-finding legend { font-weight: 600; padding: 0 4px; }
+        .finding-account { display: grid; gap: 4px; margin-bottom: 8px; }
+        .finding-account + .finding-account { border-top: 1px dashed var(--line); padding-top: 8px; }
+        /* a checkbox row keeps its box small, beside its words, and the whole
+           row is the 44 px touch target */
+        .inline-check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: 400; color: var(--ink); }
+        .inline-check input[type="checkbox"] { width: auto; min-height: 0; flex: none; margin: 0; padding: 0; }
+        .place-link-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 4px 10px; align-items: end; margin: 6px 0; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+        .place-link-cell { display: grid; gap: 2px; align-content: end; }
+        .place-link-cell label { margin-bottom: 0; }
+        .place-link-gloss { grid-column: 1 / -1; }
+        .rulings-section { font-weight: 600; font-size: var(--fs-sm); margin: 8px 0 2px; }
+        .status-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 4px; font-size: var(--fs-xs); }
+        .pill .status-glyph, .pill > span[aria-hidden="true"] { margin-right: 4px; }
+        .pill.indigo { background: var(--uncertain-soft); color: var(--uncertain); }
+        .community-new { display: grid; gap: 4px; margin: 6px 0; }
+        .criteria-assessment { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; }
+        .criteria-assessment legend { font-weight: 600; padding: 0 4px; }
+        .criterion-row { display: grid; gap: 4px; margin: 6px 0; }
+        .rulings-list { max-height: 360px; overflow: auto; display: grid; gap: 0; margin-top: 6px; }
+        .link-lanes { margin: 10px 0; font-size: var(--fs-sm); }
+        .link-lane { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+        .link-lane-name { min-width: 12em; font-weight: 600; }
+        .link-lane-years { display: flex; flex-wrap: wrap; gap: 4px; }
+        .community-links { margin: 10px 0; font-size: var(--fs-sm); }
+        .community-link-row { padding: 6px 0; border-top: 1px solid var(--line); }
+        .community-link-row details { margin-top: 4px; }
+        .status-gloss { font-size: var(--fs-xs); }
+        .period-legal-standing { display: block; }
+        .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -1239,6 +1282,13 @@
         </div>
         <p class="review-intro" id="pageIntro">Decisions here reach the public map only after an export bundle passes <code>pow</code> validation.</p>
         <div id="headerAccount" class="header-account" hidden></div>
+        <!-- theme choice (proposed 2026-11-20): dark by default, light for
+             sunlight, auto follows the device -->
+        <div class="theme-control" role="group" aria-label="Theme">
+            <button type="button" data-theme-choice="dark" aria-pressed="true">Dark</button>
+            <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+            <button type="button" data-theme-choice="auto" aria-pressed="false">Auto</button>
+        </div>
         <a class="header-guide" href="https://religionmap.org/apps/guides/pi.html" target="_blank" rel="noopener">Guide</a>
     </header>
 
@@ -1345,21 +1395,24 @@
     <script src="../../vendor/leaflet.vectorgrid@1.3.0/dist/Leaflet.VectorGrid.bundled.js"></script>
     <script src="../../shared/data/country-registry.js?v=20260903a"></script>
     <script src="../../global/config.public.js"></script>
-    <script src="js/unvalidated-places.js?v=20261013b"></script>
+    <script src="js/unvalidated-places.js?v=20261124f"></script>
     <script src="js/source-links.js?v=20260904a"></script>
     <script src="js/recentre-control.js?v=20261001a"></script>
     <script src="js/review-map-data.js?v=20261103a"></script>
-    <script src="js/review-map.js?v=20261103a"></script>
+    <script src="js/review-map.js?v=20261124f"></script>
     <script src="js/review-panes.js?v=20261103a"></script>
     <script src="js/convex-config.js?v=20260523-vanuatu"></script>
-    <script src="js/convex-task-client.js?v=20261103a"></script>
+    <script src="js/convex-task-client.js?v=20261202b"></script>
     <script src="js/claude-review-panel.js?v=20260825-ai-review"></script>
     <script src="js/confidence-panel.js?v=20261001c"></script>
     <script src="js/location-assertion-contract.js?v=20260902a"></script>
     <script src="js/osm-history.js?v=20260902c"></script>
-    <script src="js/occupancy-review.js?v=20261019a"></script>
+    <script src="js/status-vocabulary.js?v=20261202c"></script>
+    <script src="js/ruling-register.generated.js?v=20261202a"></script>
+    <script src="js/historical-claim-contract.js?v=20261202e"></script>
+    <script src="js/occupancy-review.js?v=20261202c"></script>
     <script src="js/review-snapshot-content.js?v=20261001c"></script>
     <script src="js/task-presentation.js?v=20261015c"></script>
-    <script src="js/review-portal.js?v=20261103e"></script>
+    <script src="js/review-portal.js?v=20261202d"></script>
 </body>
 </html>

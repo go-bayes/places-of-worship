@@ -148,3 +148,18 @@ test("the chain writes the period it closes and the period it splits (brief 2.2,
   assert.equal(back.changes[3].frequency, "annual");
   assert.deepEqual(mirror.payload(back).changes, mirror.payload(FIXTURES["kohekohe fictional continuation (brief section 4b)"]).changes);
 });
+
+test("occupancy_v2 context: the mirror refuses what the server refuses", () => {
+  const base = FIXTURES["start known only by a date"];
+  const shared = { ...base, changes: [{ change: "shared_use_began", label: "Methodist", note: "", frequency: "", dateMode: "known", date: "2016", notEarlierThan: "", notLaterThan: "", around: false }] };
+  const need = { ...base, changes: [{ change: "use_became_intermittent", label: "", note: "", frequency: "on_occasion_of_need", dateMode: "known", date: "2016", notEarlierThan: "", notLaterThan: "", around: false }] };
+  const unsure = { ...need, changes: [{ ...need.changes[0], frequency: "uncertain" }] };
+  const contexts = [undefined, { occupancyContract: "occupancy_v2", namedLinkCount: 1 }, { occupancyContract: "occupancy_v2", namedLinkCount: 2 }];
+  for (const chain of [shared, need, unsure]) {
+    for (const context of contexts) {
+      let server = "";
+      try { assertFunctionChain(mirror.payload(chain), REF, undefined, context); } catch (error) { server = error.message; }
+      assert.equal(mirror.validateChain(chain, REF, context), server, JSON.stringify(context));
+    }
+  }
+});

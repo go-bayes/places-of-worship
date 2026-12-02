@@ -8,11 +8,11 @@ The goal is a yearly pull of every OpenStreetMap `amenity=place_of_worship` reco
 
 | Script | Source | Scope | Outputs | Status |
 |---|---|---|---|---|
-| `scripts/build_nz_osm_temporal_candidates.R` | ohsome `elements/centroid`, one request per object type per year, true point-in-time | NZ, two hard-coded bounding boxes; years 2013 to 2025 at a 1 September anchor | gitignored files under `data/intermediate/nz_osm_temporal/` (raw, normalised, cleaned, candidates, date-tag rows, manifest) | logic sound; needs `httr` installed on green |
+| `scripts/build_nz_osm_temporal_candidates.R` | ohsome `elements/centroid`, one request per object type per year, true point-in-time | NZ, two hard-coded bounding boxes; years 2013 to 2025 at a 1 September anchor | gitignored files under `data/intermediate/nz_osm_temporal/` (raw, normalised, cleaned, candidates, date-tag rows, manifest) | logic sound; needs `httr` installed on the build machine |
 | `scripts/extract_global_data.R` | Overpass via `osmdata`, bbox then polygon clip | all ISO-A2 countries from Natural Earth, serial, 2 s sleep, resumable by file presence | `data/raw/osm/<date>/<cc>_places_raw.json` plus a snapshot manifest | current state only: the date argument names a folder, not a historical query |
 | `normalize` / `clean` / `deduplicate_global_places.R` | reads the files above | per country or whole snapshot | normalised, cleaned, deduplicated files with manifests | run; `clean` holds the shared `keep_record()` rules the NZ script reuses |
-| `pow-research/pipeline/build_osm_dated_places_products.R` | ohsome with 30 s and 60 s retry back-off | 21 hand-configured countries | dated-places map products; manifest with SHA-256 per file and a 12-character combined version hash | closest prototype of the hash-manifest pattern |
-| `pow-research/pipeline/build_vu_area_scaffold.R` | Overpass, raw curl | Vanuatu | `archive/osm-vu-pow/pow_vu.json` with manifest | one-off, not reusable |
+| `build_osm_dated_places_products.R` (in the project's private records) | ohsome with 30 s and 60 s retry back-off | 21 hand-configured countries | dated-places map products; manifest with SHA-256 per file and a 12-character combined version hash | closest prototype of the hash-manifest pattern |
+| `build_vu_area_scaffold.R` (in the project's private records) | Overpass, raw curl | Vanuatu | `archive/osm-vu-pow/pow_vu.json` with manifest | one-off, not reusable |
 
 The only country pulled year by year is New Zealand. The 7 May 2026 strict run produced 4,777 year-difference rows and cleaned snapshot counts of 775 (2013), 2,012 (2018), 3,335 (2023) and 3,350 (2025). Those files still sit only in a gitignored local cache.
 
