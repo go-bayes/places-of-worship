@@ -2719,7 +2719,7 @@ class NzVerificationMap {
     nominateSignInNoteText(link) {
         // outside assignment mode the nomination opens in the standard
         // portal, through a link shown after sign-in
-        const after = ASSIGNMENT_MODE ? "it opens here after sign-in" : "after sign-in, a link opens it in the standard portal in a new tab";
+        const after = ASSIGNMENT_MODE ? "it opens here after sign-in, once nothing else is open" : "after sign-in, a link opens it in the standard portal in a new tab";
         if (!link?.hasCoords) {
             return `Sign in to nominate a missing place of worship; the link held no usable location, so you will drop the pin yourself${ASSIGNMENT_MODE ? "" : `; ${after}`}.`;
         }

@@ -161,7 +161,7 @@ const nominateSearch = "?batch=nz-test&nominate=1&lat=-41.2865&lng=174.7762&emai
   loaded.app.renderBackendPanel();
   assert.strictEqual(
     loaded.elements.get("pendingLinkNote").textContent,
-    "Sign in to nominate the place at the pin (-41.28650, 174.77620); it opens here after sign-in",
+    "Sign in to nominate the place at the pin (-41.28650, 174.77620); it opens here after sign-in, once nothing else is open",
     "the sign-in card did not name the pin",
   );
   assert.ok(!panel.innerHTML.includes("174.77620"), "the card text went through innerHTML");
@@ -1025,7 +1025,7 @@ const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsS
   assert.strictEqual(app.pendingDeepLink?.mode, "nominate", "the request was not held for sign-in");
   assert.strictEqual(
     loaded.elements.get("pendingLinkNote").textContent,
-    "Sign in to nominate the place at the pin (-41.28650, 174.77620); it opens here after sign-in",
+    "Sign in to nominate the place at the pin (-41.28650, 174.77620); it opens here after sign-in, once nothing else is open",
     "the sign-in card did not name the held point",
   );
   // a stale press on the old button (confirm throws if asked) does nothing
