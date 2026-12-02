@@ -31,6 +31,12 @@ export function loadMarkers(raw) {
 // also read joined to the next, with that line's indent and comment marker dropped
 const CONTINUATION = /^\s*(?:\/\/+|\*|#|<!--)?\s*/;
 
+// escaped line breaks and tabs read as spaces, and any run of white space as one space, as the
+// builder guards read decoded values; reported columns are positions in the normalised line
+export function normaliseSpace(line) {
+  return line.replace(/\\[nrt]/g, " ").replace(/\s+/g, " ");
+}
+
 export function scanText(text, markers) {
   const findings = [];
   const lines = text.split(/\r?\n/);
@@ -39,11 +45,11 @@ export function scanText(text, markers) {
     for (const marker of markers) {
       marker.re.lastIndex = 0;
       // inside a JSON or CSV string a line break is written as an escape; read it as a space
-      const line = lines[i].replace(/\\[nrt]/g, " ");
+      const line = normaliseSpace(lines[i]);
       let m = marker.re.exec(line);
       if (!m && next) {
         marker.re.lastIndex = 0;
-        const joined = line + " " + next.replace(/\\[nrt]/g, " ");
+        const joined = line + " " + normaliseSpace(next);
         const j = marker.re.exec(joined);
         // a match wholly inside the next line is reported on that line
         if (j && j.index < line.length) m = j;

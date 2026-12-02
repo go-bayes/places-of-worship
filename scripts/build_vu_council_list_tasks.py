@@ -119,14 +119,14 @@ def _e(n, religion, code, locality, basis, confidence, osm=None, note="", record
 
 _e(1, "Apostolic", "", "Freswota 3", "described_locality", "low")
 _e(2, "United Pentecostal Church", "christian.pentecostal", None, "osm_name_match", "medium", "node/5349063832",
-   "Location phrase names the Lycée Antoine de Bougainville (not in OSM). Point is OSM 'United Pentecostal Church' near Anabrou; the name match is partial, confirm.")
+   "Location phrase names the Lycée Antoine de Bougainville (not in OSM). Point is OSM 'United Pentecostal Church' near Anabrou; the name match is partial.")
 _e(3, "Christian (affiliation not stated)", "christian", "Nambatu", "described_locality", "low")
 _e(4, "Christian (affiliation not stated)", "christian", "Pango", "described_locality", "low")
 _e(5, "Pentecostal", "christian.pentecostal", "Ohlen Freswind", "described_locality", "low")
 _e(6, "Anglican", "christian.anglican", "Seaside", "described_locality", "low")
 _e(7, "Presbyterian", "christian.presbyterian", "Erakor", "described_locality", "low")
 _e(8, "Presbyterian (youth)", "christian.presbyterian", None, "osm_name_match", "medium", "node/5349175323",
-   "Council gives 'Port Vila' only. Point is OSM 'Malasitapu' in Freswota; the survey batch has a Freswota site at the same point. Confirm this is a worship site, not only a youth programme.")
+   "Council gives 'Port Vila' only. Point is OSM 'Malasitapu' in Freswota; the survey batch has a Freswota site at the same point. Whether this is a worship site or only a youth programme is not established.")
 _e(9, "Christian (affiliation not stated)", "christian", "Tebakor", "described_locality", "low")
 _e(10, "Christian Mission Fellowship International", "christian.pentecostal", "Simbolo", "described_locality", "low",
    note="See entry 53, also CMFI at Simbolo; possibly the same congregation.")

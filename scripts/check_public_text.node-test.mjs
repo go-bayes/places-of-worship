@@ -37,6 +37,10 @@ test("internal process wording is found", () => {
     ["licence_needs_review_pending_pi_task_99", "internal task number"],
     ['"notes": "used with attribution, ' + 'pending\\nconfirmation"', "pending confirmation"],
     ['"notes": "approved (task\\n99)"', "internal task number"],
+    ['"notes": "used with attribution, pending\\r\\nconfirmation"', "pending confirmation"],
+    ['"notes": "used with attribution, pending\\n  confirmation"', "pending confirmation"],
+    ["approved (task  99)", "internal task number"],
+    ["approved (task\t99)", "internal task number"],
   ];
   for (const [text, rule] of cases) assert.ok(rulesFired(text).includes(rule), text + " -> " + rule);
 });

@@ -3551,7 +3551,7 @@
       "source_dataset_ids": [
         "pbs-census-2023-table9-religion-district"
       ],
-      "quality_flag": "census_religion_2023_verbatim_frame;eight_category_partition;no_no_religion_or_not_stated_category;minority_share_two_slot_design;reference_group=muslim;religious_affiliation_percent=muslim_reference_group_share;no_religion_percent=minority_share_exact_complement;minority_share=christian+hindu_jati+qadiani_ahmadi+scheduled_castes+sikh+parsi+others;exact_printed_counts;no_small_cell_suppression;printed_unit=KARACHI WEST DISTRICT;province=Sindh;categories_verbatim[MUSLIM=2619785;CHRISTIAN=50192;HINDU JATI=7744;QADIANI/AHMADI=361;SCHEDULED CASTES=105;SIKH=603;PARSI=222;OTHERS=368];derived_display_combine_of=sd-karachi-west+sd-keamari;combine_reason=licensed_boundary_vintage_2022_predates_2020_keamari_split;published_rows_unchanged_verbatim;documented_combine"
+      "quality_flag": "census_religion_2023_verbatim_frame;eight_category_partition;no_no_religion_or_not_stated_category;minority_share_two_slot_design;reference_group=muslim;religious_affiliation_percent=muslim_reference_group_share;no_religion_percent=minority_share_exact_complement;minority_share=christian+hindu_jati+qadiani_ahmadi+scheduled_castes+sikh+parsi+others;exact_printed_counts;no_small_cell_suppression;printed_unit=KARACHI WEST DISTRICT;province=Sindh;categories_verbatim[MUSLIM=2619785;CHRISTIAN=50192;HINDU JATI=7744;QADIANI/AHMADI=361;SCHEDULED CASTES=105;SIKH=603;PARSI=222;OTHERS=368];derived_display_combine_of=sd-karachi-west+sd-keamari;combine_reason=2022_boundary_release_depicts_pre_split_geography;published_rows_unchanged_verbatim;documented_combine"
     }
   ]
 }
