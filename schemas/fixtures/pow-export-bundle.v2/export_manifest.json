@@ -4,7 +4,7 @@
   "definition_stamp": {
     "definition_version": "0.1.7",
     "definition_revision": "2026-12-02",
-    "definition_sha256": "3643f789d881c82bd4e12918068a53b43c8ee4859d6ba541d7cc6a6ef46f990e"
+    "definition_sha256": "1e726e72cd83b401202ea0b90b1d0c840e6ba5fbb8780e543c4d4eb2d991cbbc"
   },
   "derivation_version": "occupancy_derivation_v4",
   "place_count_unit": "site_id",
@@ -37,7 +37,7 @@
     "sha256:aaf1606db2eba8ced2974ce68398fd983d45fa38886136147d4b21639b328bc5"
   ],
   "review_snapshot_hashes": [
-    "9b50801d947872af0ef22864db0760c4d1fc4374e89d00f96b8babd6f4b3a898"
+    "af974d0027752c83cc7ee91029e32df9c0045ae2023ef890a866d71dfab54434"
   ],
   "files": [
     {
@@ -65,7 +65,7 @@
       "filename": "derived_target_year_states.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 4,
-      "sha256": "0b77261ef5ffe83fe58125b5711184941aa945aef5203c71229870e4e4f48865",
+      "sha256": "9158336ca8c171152db685ca474dbf1b3869cd98dbf9ed842e2c8aca9a7d1156",
       "byte_length": 3187
     },
     {
@@ -121,21 +121,21 @@
       "filename": "place_year_states.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 4,
-      "sha256": "da2aa100aefe0e7e285706fbd23c7790362046a4433ad480c879b69811d81645",
+      "sha256": "e591308f46e052cff34f5f759511b4b729e1567a48a7fab2287b750d737767ae",
       "byte_length": 1432
     },
     {
       "filename": "review_decisions.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 1,
-      "sha256": "7ae4a8de7cc57ee9582a32195d2a7042055ae300e6b0ae7b74d7bb165d3421f0",
+      "sha256": "1a4d8ac3ba021f4e91c474944146e8567392ff17a9da887e4311a3e0e6d30582",
       "byte_length": 721
     },
     {
       "filename": "review_snapshots.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 1,
-      "sha256": "68e4ff57c41c7e9d16f7badc26df17d7997f06d5d69276bca4c2da04d00ad891",
+      "sha256": "c0a81296b709ad6363746e4976d0e70da32d3bfd4fded56bbaeadeb26bebf04b",
       "byte_length": 16783
     },
     {
@@ -165,7 +165,7 @@
       "filename": "task_events.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 6,
-      "sha256": "244e08d7accc8387af17723716c4a3a4cbab98114acd895347859449976144fa",
+      "sha256": "db150eed3185c0952469bbb11e309d1d5e411cdb88881df8064fc66dd6adebf3",
       "byte_length": 3031
     },
     {
@@ -176,5 +176,5 @@
       "byte_length": 551
     }
   ],
-  "manifest_hash": "sha256:baca84334450adb4be1165a6a4e1dadd88c686a307d1dcba2b97f916fdc1654d"
+  "manifest_hash": "sha256:0a77f8425831066b5d678b7a47ff06c75a9b8f9b6997d5001d9ab3c68a49120e"
 }
