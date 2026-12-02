@@ -3002,9 +3002,10 @@ class NzVerificationMap {
         if (this.selectedTask) {
             // sign-in after an expired save must not wipe typed values
             this.renderDetailPreservingForm(this.selectedTask);
-        } else {
+        } else if (!ASSIGNMENT_MODE || this.detailPanelAtRest()) {
             // the resting card was painted signed out, before the mode was
-            // known; a restored mode must not keep the other mode's intro
+            // known; a restored mode must not keep the other mode's intro.
+            // a pane holding anything else (an issue form) is left as it is
             this.renderInitialDetail();
         }
         // the one place a held link is applied, after the repaint above,
@@ -7261,18 +7262,20 @@ class NzVerificationMap {
         document.getElementById("openNextTaskButton")?.addEventListener("click", guarded(() => this.openNextAvailableTask()));
         document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => this.enterPinMode()));
         // back to the resting pane, so a waiting map-pin nomination can open
-        document.getElementById("confirmDoneButton")?.addEventListener("click", guarded(() => {
+        document.getElementById("confirmDoneButton")?.addEventListener("click", () => {
             // files or a caption chosen here and not yet added stay until the
-            // contributor adds or clears them
+            // contributor adds or clears them; checked before the leave
+            // question, which forgets the promised-files reminder
             if (this.attachmentFilesChosen()) {
                 const statusEl = document.getElementById("confirmPaneStatus");
                 if (statusEl) statusEl.textContent = "Add the chosen files with Add file(s), or clear them, before leaving.";
                 return;
             }
+            if (!this.confirmLeavePendingAttachments()) return;
             this.selectedTask = null;
             this.issueFormOpenTaskId = null;
             this.renderInitialDetail();
-        }));
+        });
         document.getElementById("addKnownHistoryButton")?.addEventListener("click", guarded(() => this.renderHistoricalClaimEntry(knownHistory)));
         document.getElementById("addOccupancyButton")?.addEventListener("click", guarded(() => this.renderOccupancyEntry(knownHistory, { restore: Boolean(this.occupancyDraft && this.occupancyDraft.taskId === knownHistory?.taskId) })));
         document.getElementById("undoSkipButton")?.addEventListener("click", () => this.undoSkip(props.task_id));
@@ -7675,11 +7678,55 @@ class NzVerificationMap {
         const key = RAPID_PIN_PERIODS_KEY;
         // the tab's own cards and the device copy, which another tab may
         // have written since
-        return this.periodsHeldAsWork(this.guidedPeriodsByTaskId?.get(key))
-            || this.periodsHeldAsWork(this.readGuidedPeriodsStorage(key));
+        const copies = [this.guidedPeriodsByTaskId?.get(key), this.readGuidedPeriodsStorage(key)];
+        return copies.some(held => this.periodsHeldAsWork(held) || this.periodsHeldAsWorkByFields(held));
     }
 
     periodsHeldAsWork(held) {
+        const key = RAPID_PIN_PERIODS_KEY;
+        if (!held?.segments?.length) return false;
+        // the whole record against a blank one: cards, gap answer, shared
+        // source and its switch, and the chain. generated ids, the place key
+        // entering placement writes, and timestamps are not entries
+        const skip = new Set(["id", "linkId", "submissionId", "saved_at", "placeKey", "referenceDate", "loadedFrom"]);
+        const norm = value => {
+            if (Array.isArray(value)) return value.map(norm);
+            if (value && typeof value === "object") {
+                return Object.keys(value).sort()
+                    .filter(name => !skip.has(name))
+                    .map(name => [name, norm(value[name])])
+                    .filter(([, inner]) => inner !== "" && inner !== null && inner !== undefined && inner !== false
+                        && !(Array.isArray(inner) && inner.length === 0));
+            }
+            return value;
+        };
+        try {
+            const referenceDate = held.referenceDate || this.guidedReferenceDate(key);
+            const blank = {
+                segments: [this.occupancyBlankSegment({ referenceDate, referenceDateFromParent: true })],
+                gapAnswer: "",
+                gapNote: "",
+                sameSource: this.guidedPeriodsDefaultSameSource(key),
+                provenance: this.occupancyBlankProvenance(),
+                chain: window.PowFunctionChain ? window.PowFunctionChain.blankChain() : null,
+            };
+            const record = {
+                segments: held.segments,
+                gapAnswer: held.gapAnswer || "",
+                gapNote: held.gapNote || "",
+                sameSource: held.sameSource === undefined ? blank.sameSource : held.sameSource !== false,
+                provenance: held.provenance || blank.provenance,
+                chain: held.chain || blank.chain,
+            };
+            return JSON.stringify(norm(record)) !== JSON.stringify(norm(blank));
+        } catch (error) {
+            return true;
+        }
+    }
+
+    // the earlier, field-by-field comparison, kept as a second test: either
+    // reading kept work keeps the link waiting
+    periodsHeldAsWorkByFields(held) {
         const key = RAPID_PIN_PERIODS_KEY;
         if (!held?.segments?.length) return false;
         if (held.segments.length > 1 || held.gapAnswer || held.gapNote) return true;
@@ -7761,9 +7808,19 @@ class NzVerificationMap {
     // it. built with DOM nodes and textContent, never innerHTML
     renderMapPinNotice(kind, reason = null) {
         const notice = document.getElementById("mapPinNotice");
+        const reasonText = `${MAP_PIN_WAIT_REASONS[reason] || MAP_PIN_WAIT_REASONS.unavailable} It opens when you press Nominate at the map pin with nothing else open.`;
+        // a waiting notice shown again only changes its reason, in place, so
+        // a keyboard user stays on the button they pressed
+        const update = kind === "waiting" && this.mapPinNoticeKind === "waiting" && this.mapPinReasonNode && notice && !notice.hidden;
         this.mapPinNoticeKind = kind || null;
         this.mapPinNoticeReason = kind === "waiting" ? reason : null;
         if (!notice) return;
+        if (update) {
+            this.mapPinReasonNode.textContent = reasonText;
+            if (reason) notice.setAttribute("data-reason", reason);
+            return;
+        }
+        this.mapPinReasonNode = null;
         notice.textContent = "";
         if (!kind) {
             notice.hidden = true;
@@ -7781,12 +7838,16 @@ class NzVerificationMap {
             append("span", "Nominations from the map open in the ");
             const anchor = append("a", "standard portal");
             anchor.setAttribute("href", this.standardPortalHref());
+            // a new tab, so nothing open on this page is left behind
+            anchor.setAttribute("target", "_blank");
+            anchor.setAttribute("rel", "noopener");
+            append("span", " (opens in a new tab).");
         } else {
             const request = this.mapPinRequest;
             append("span", request?.hasCoords
                 ? `A nomination from the map is waiting at (${request.latitude.toFixed(5)}, ${request.longitude.toFixed(5)}). `
                 : "A nomination from the map is waiting; the link held no usable location. ");
-            append("span", `${MAP_PIN_WAIT_REASONS[reason] || MAP_PIN_WAIT_REASONS.unavailable} It opens when you press Nominate at the map pin with nothing else open.`);
+            this.mapPinReasonNode = append("span", reasonText);
             const nominate = append("button", "Nominate at the map pin");
             nominate.setAttribute("type", "button");
             nominate.addEventListener("click", () => this.nominateAtMapPin());

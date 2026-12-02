@@ -393,6 +393,10 @@ for (const [label, setup, reason, options = {}] of [
     element("detailPanel", { innerHTML: "<h2>Report an issue</h2><p>data-detail-rest</p>", querySelector: () => null });
   }, "task"],
   ["a task-list refresh", ({ app }) => { app.refreshesInFlight = 1; }, "submission"],
+  ["the same-source switch changed on a blank card", ({ app }) => {
+    const blank = app.occupancyBlankSegment({ referenceDate: "", referenceDateFromParent: true });
+    app.guidedPeriodsByTaskId.set("rapid-pin-periods", { segments: [{ ...blank, id: "segment_1" }], sameSource: !app.guidedPeriodsDefaultSameSource("rapid-pin-periods") });
+  }, "saved"],
   ["a source-only period card", () => {}, "saved", { storage: { [periodsKey]: JSON.stringify({ segments: [{ id: "segment_1", sourceTitle: "Parish history" }] }) } }],
   ["an assigned task open", ({ app }) => { app.portalMode = "assigned"; app.selectedTask = { properties: { task_id: "task_3" } }; }, "task"],
   ["a known-history or period form open", ({ document }) => { document.body.classList.contains = name => name === "entry-open"; }, "task"],
@@ -425,8 +429,10 @@ for (const [label, setup, reason, options = {}] of [
   assert.strictEqual(waitingReason(loaded), reason, `${label}: wrong reason`);
   assert.strictEqual(app.mapPinRequest.startedEntry, false, `${label}: the request was marked as started`);
   assert.ok(noticeText(loaded).startsWith("A nomination from the map is waiting at (-41.28650, 174.77620). "), `${label}: the notice did not name the point`);
-  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  const pressed = findNodes(loaded.notice, node => node.tagName === "button")[0];
+  pressed.click();
   assert.deepStrictEqual(callNames(loaded), [], `${label}: the button acted`);
+  assert.ok(findNodes(loaded.notice, node => node.tagName === "button")[0] === pressed, `${label}: the re-check rebuilt the notice and dropped focus`);
   assert.strictEqual(waitingReason(loaded), reason, `${label}: the button changed the reason`);
   assert.deepStrictEqual(snapshot(), before, `${label}: something another activity holds changed`);
 }
@@ -471,10 +477,40 @@ for (const [label, setup] of [
   assert.strictEqual(callNames(loaded).filter(name => name === "setView").length, 0, `${label}: start-up moved the map`);
 }
 
-// Done on a submission's confirmation leaves chosen files and captions be
+// Done on a submission's confirmation leaves chosen files and captions be,
+// and checks them before the leave question that forgets the reminder
 {
   const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
-  assert.ok(/confirmDoneButton"\)\?\.addEventListener\("click", guarded\(\(\) => \{[\s\S]{0,300}if \(this\.attachmentFilesChosen\(\)\) \{/.test(source), "Done does not check chosen files and captions");
+  const done = source.slice(source.indexOf('getElementById("confirmDoneButton")?.addEventListener'));
+  const chosenAt = done.indexOf("this.attachmentFilesChosen()");
+  const leaveAt = done.indexOf("this.confirmLeavePendingAttachments()");
+  assert.ok(chosenAt > 0 && leaveAt > chosenAt && leaveAt < 900, "Done does not check chosen files before the leave question");
+}
+
+// outside assignment mode the standard-portal link opens in a new tab
+{
+  const loaded = branchPortal({ search: "?nominate=1&lat=-41.2865&lng=174.7762" });
+  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
+  const anchor = findNodes(loaded.notice, node => node.tagName === "a")[0];
+  assert.strictEqual(noticeKind(loaded), "standard_portal");
+  assert.strictEqual(anchor.getAttribute("target"), "_blank", "the standard-portal link leaves this page");
+  assert.strictEqual(anchor.getAttribute("rel"), "noopener");
+}
+
+// a sign-in leaves an occupied work pane as it is, so a held link waits
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  loaded.element("detailPanel", { innerHTML: "<h2>Report an issue</h2>" });
+  let repaints = 0;
+  app.renderInitialDetail = () => { repaints += 1; };
+  app.restorePortalMode = () => {};
+  app.applyFilters = () => {};
+  app.selectedTask = null;
+  app.onBackendSignedIn({ _id: "user_1" }, { refreshTasks: false });
+  assert.strictEqual(repaints, 0, "the sign-in repainted an occupied pane");
+  assert.deepStrictEqual(callNames(loaded).filter(name => name === "enterPinMode"), [], "the link opened over the occupied pane");
+  assert.strictEqual(waitingReason(loaded), "task");
 }
 
 // a record holding only its timestamp is not kept work
@@ -577,7 +613,7 @@ for (const [label, setup] of [
   loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
   assert.deepStrictEqual(loaded.calls, [], "a nominate link was applied outside assignment mode");
   assert.strictEqual(noticeKind(loaded), "standard_portal");
-  assert.strictEqual(loaded.notice.textContent, "Nominations from the map open in the standard portal");
+  assert.strictEqual(loaded.notice.textContent, "Nominations from the map open in the standard portal (opens in a new tab).");
   const [anchor] = findNodes(loaded.notice, node => node.tagName === "a");
   const href = new URL(anchor.getAttribute("href"), "https://example.org");
   assert.strictEqual(href.pathname, "/apps/regions/nz/verification.html");
