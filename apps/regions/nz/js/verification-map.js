@@ -701,11 +701,6 @@ function strictCoordinate(raw) {
     return Number(trimmed);
 }
 
-// the quick-entry fields a contributor fills in, as opposed to those the
-// form fills with a default
-const RAPID_DRAFT_WORK_FIELDS = ["currentStatus", "sourceTitle", "sourceReference", "sourceId", "sourceLocator", "saveSourceToRegister",
-    "denominationRaw", "directObservation", "uncertaintyNote", "flagForDiscussion", "discussionNote", "hasEvidenceFiles"];
-
 // what the map-pin notice says keeps a nominate link waiting, by reason
 const MAP_PIN_WAIT_REASONS = {
     entry: "Another entry is open; finish it or cancel it first.",
@@ -7718,14 +7713,13 @@ class NzVerificationMap {
         if (!record) return false;
         const pin = record.pin;
         if (Number.isFinite(pin?.latitude) && Number.isFinite(pin?.longitude)) return true;
-        // only what the contributor enters counts; the form's own defaults
-        // (the basis, the privacy flag, today's date) and a record written
-        // after the form was discarded hold nothing
-        const values = record.values || {};
-        return RAPID_DRAFT_WORK_FIELDS.some(name => {
-            const value = values[name];
-            return typeof value === "string" ? value.trim() !== "" : value === true;
-        });
+        // the saved place fields (name, address, locality) and any value
+        // count, defaults included, since a later entry would restore them;
+        // only a record written after the form was gone (every value empty)
+        // holds nothing
+        const filled = value => (typeof value === "string" ? value.trim() !== "" : value === true || (value !== null && typeof value === "object"));
+        if (Object.values(record.extra || {}).some(filled)) return true;
+        return Object.entries(record.values || {}).some(([name, value]) => (name === "denominationLabelBasis" ? value !== "unknown" && filled(value) : filled(value)));
     }
 
     // quick-entry period cards that differ from the blank card entering

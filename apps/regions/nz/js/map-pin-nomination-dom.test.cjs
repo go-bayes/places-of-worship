@@ -1575,15 +1575,23 @@ for (const order of [[0, 1], [1, 0]]) {
   assert.strictEqual(app.leaveTaskView(), true);
 }
 
-// a record written after the form was discarded, or holding only the form's
-// defaults, is not kept work
+// a record written after the form was gone (every value empty) is not kept
+// work; a saved name, or any value including a default, is
 {
-  const loaded = branchPortal({ storage: { [draftKey]: JSON.stringify({ values: {
-    currentStatus: "", observationBasis: "osm_record", observedOn: "2026-12-02", sourceTitle: "", sourceReference: "", sourceId: "",
+  const absent = {
+    currentStatus: "", observationBasis: "", observedOn: "", sourceTitle: "", sourceReference: "", sourceId: "",
     sourceLocator: "", saveSourceToRegister: false, denominationRaw: "", denominationLabelBasis: "unknown", directObservation: "",
-    uncertaintyNote: "", privacyFlag: "needs_review", flagForDiscussion: false, discussionNote: "", hasEvidenceFiles: false,
-  } }) } });
-  assert.strictEqual(loaded.app.keptRapidDraft(), false, "a record of defaults counted as kept work");
+    uncertaintyNote: "", privacyFlag: "", flagForDiscussion: false, discussionNote: "", hasEvidenceFiles: false,
+  };
+  for (const [label, record, expected] of [
+    ["a record written after the form was gone", { values: absent, extra: {} }, false],
+    ["a saved place name", { values: absent, extra: { name: "St Mary" } }, true],
+    ["a privacy choice", { values: { ...absent, privacyFlag: "restricted" } }, true],
+    ["an observation date", { values: { ...absent, observedOn: "2026-10-14" } }, true],
+  ]) {
+    const loaded = branchPortal({ storage: { [draftKey]: JSON.stringify(record) } });
+    assert.strictEqual(loaded.app.keptRapidDraft(), expected, `${label}: wrong reading`);
+  }
 }
 // an untouched select with no option marked selected does not count as changed
 {

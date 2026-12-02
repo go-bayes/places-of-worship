@@ -1237,6 +1237,8 @@ document.addEventListener("keyup", (event) => {
     event.stopPropagation();
   }
 }, true);
+// a release outside the tab never arrives; leaving the window ends the hold
+window.addEventListener("blur", () => { pinKeyHeld = ""; });
 
 function setPin(lngLat) {
   const coords = [lngLat.lng, lngLat.lat];
