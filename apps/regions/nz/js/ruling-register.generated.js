@@ -2,7 +2,7 @@
 // portal copy of convex/lib/rulingRegister.generated.ts; the portal loads it
 // through a plain <script> tag
 (function () {
-    const DEFINITION_STAMP = Object.freeze({"definition_version":"0.1.7","definition_revision":"2026-12-02","definition_sha256":"381d5557d6eb530f55dc4db139e60ba4e470be408f935a4044736bbe0cc4adf8"});
+    const DEFINITION_STAMP = Object.freeze({"definition_version":"0.1.7","definition_revision":"2026-12-02","definition_sha256":"11fa3b563b1c4f95f2a8f66366456ce1dde5c5e3cdc296ddfd5468e3d9ef63b6"});
     const RULINGS = Object.freeze([
         Object.freeze({"ruling_id":"R-2026-12-02-01","date":"2026-12-02","status":"ruled","section":"Purpose and entity","first_words":"A cathedral's side chapels are part of the"}),
         Object.freeze({"ruling_id":"R-2026-12-02-02","date":"2026-12-02","status":"proposed","section":"Purpose and entity","first_words":"That space stays part of the host body's"}),
