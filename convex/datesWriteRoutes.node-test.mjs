@@ -456,3 +456,11 @@ test("a country code re-imported with spaces keeps the country's floor", async (
   await save(w, ra, "c1", guided({ lifecycle_date: "1200" }), "task-cz-open");
   await submit(w, ra, "c1");
 });
+
+test("a documentary date before 1000 cannot rest on a cited imagery source", async () => {
+  const { w, ra } = await setup();
+  w.rows.sources.push({ _id: "sources_1", source_id: "src-imagery", source_type: "street_imagery", status: "active", title: "Street imagery" });
+  await save(w, ra, "d1", guided({ source_id: "src-imagery", source_date_or_capture_date: "0920", confirmed_dates: [{ date: "0920", confirmed_by: "contributor" }] }));
+  await assert.rejects(submit(w, ra, "d1"), /cited source is imagery or a field observation/);
+  assert.equal(w.rows.evidence_versions.length, 0);
+});

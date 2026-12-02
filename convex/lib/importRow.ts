@@ -3,6 +3,7 @@
 // (partialDates.node-test.mjs) can reach them. the workbench module
 // apps/workbench/src/data/batchImport.ts applies the same rules
 import { isValidHistoricalDate, isValidObservationDate, type ConfirmedDate } from "./partialDates.ts";
+import { evidenceDateFields } from "./limits.ts";
 
 // the shape of a partial date the import accepted before stage 1
 const PARTIAL_DATE_FORM = /^[0-9]{4}(-[0-9]{2})?(-[0-9]{2})?$/;
@@ -110,8 +111,10 @@ export function importRowDateProblems(
 // consulted date as the curator wrote it
 export function evidenceSourceDate(consultedDate: string | undefined): string | undefined {
   const date = consultedDate?.trim() ?? "";
-  // a blank date is kept as supplied, as before stage 1
-  return date === "" || isValidObservationDate(date) ? consultedDate : undefined;
+  // a blank date is kept as supplied, as before stage 1, and so is a capture
+  // timestamp whose day is an observation date (read by its day, limits.ts)
+  const day = evidenceDateFields({ source_date_or_capture_date: date }).find((field) => field.key === "source_date:observation")?.value ?? "";
+  return date === "" || isValidObservationDate(date) || isValidObservationDate(day) ? consultedDate : undefined;
 }
 
 // the curator's confirmations that cover a record's own dates, or undefined

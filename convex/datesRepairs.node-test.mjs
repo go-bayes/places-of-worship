@@ -246,6 +246,12 @@ test("a consulted date outside 1000 to 2100 fails the occupancy batch at any pre
   }
 });
 
+test("a nomination keeps a capture timestamp as its evidence date, as before stage 1", async () => {
+  const { w, curator } = await setup();
+  await nominate(w, curator, [nominationRow()], { ...importSource, consulted_date: "2020-05-01T10:30:00Z" });
+  assert.equal(w.rows.evidence_drafts.at(-1).source_date_or_capture_date, "2020-05-01T10:30:00Z");
+});
+
 test("an occupancy place already imported is skipped before the new date rules", async () => {
   const { w, service } = await setup();
   await w.addDraft({ evidence_draft_id: "earlier", task_id: "task-vu-1", source_claim_key: sourceClaimKey(importSource.title, "entry 1"), claim_hash: "h1", created_by: service._id });

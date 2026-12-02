@@ -4,7 +4,8 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { evidenceHeadChangeKind, evidenceVersionKind } from "./model";
 import { canReview, requireUser } from "./lib/auth";
-import { MEDIUM_TEXT_MAX, TASK_REASON_MAX, assertEvidenceDraftDates, assertMaxString } from "./lib/limits";
+import { MEDIUM_TEXT_MAX, TASK_REASON_MAX, assertEvidenceDraftDates, assertMaxString, evidenceDateFields } from "./lib/limits";
+import { isCaptureSource } from "./lib/partialDates";
 import { dateFloorYear } from "./lib/countryYears";
 import { isFirstSubmission, SUBMISSION_VERSION_KINDS } from "./lib/firstSubmission";
 import { isObjectHash } from "./lib/canonicalJson";
@@ -315,6 +316,18 @@ async function recordVersionRow(
   // so no review, period or derivation version carries a date those checks
   // refuse. a submission route has made the checks itself, and a migration
   // copies stored content as it stands, so both are exempt here
+  // a documentary date before 1000 rests on its source being documentary:
+  // a cited register source that is imagery or a field observation makes
+  // the date an observation date, which keeps 1000 to 2100
+  if (args.kind !== "migration_copy" && row.source_id !== undefined) {
+    const early = evidenceDateFields(row).find((field) => field.key === "source_date:documentary" && Number(field.value.slice(0, 4)) < 1000);
+    if (early !== undefined) {
+      const cited = await ctx.db.query("sources").withIndex("by_source_id", (q) => q.eq("source_id", row.source_id!)).unique();
+      if (cited !== null && isCaptureSource(cited.source_type)) {
+        throw new Error("The cited source is imagery or a field observation, so its date is a capture date: use YYYY, YYYY-MM, or YYYY-MM-DD from 1000 to 2100.");
+      }
+    }
+  }
   if (!SUBMISSION_VERSION_KINDS.has(args.kind) && args.kind !== "migration_copy" && await isFirstSubmission(ctx, row)) {
     const task = await ctx.db.query("tasks").withIndex("by_task_id", (q) => q.eq("task_id", row.task_id)).unique();
     assertEvidenceDraftDates(row, dateFloorYear(task?.country_code));
