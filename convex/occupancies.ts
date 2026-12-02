@@ -663,12 +663,23 @@ export async function rederive(
     }
     // a rejected v4 proposal that v5 would derive the same way, from the
     // same inputs, stays rejected: the version change alone reopens nothing
+    // so does one whose pending newer result the reviewer rejected, while the
+    // current derivation still gives that result
+    const storedPending = existing?.pending_rederivation;
+    const rejectedPending = storedPending !== undefined && storedPending.derived_status === presence.derived_status && storedPending.rule_id === presence.rule_id
+      && (storedPending.use_level ?? "not_stated") === (presence.use_level ?? "not_stated");
     if (existing !== null && existing.review_state === "reviewer_rejected"
       && existing.derivation_version === OCCUPANCY_DERIVATION_VERSION_V4
-      && existing.inputs_hash === v4HashForYear(year) && !wouldChange(existing, presence)) {
+      && existing.inputs_hash === v4HashForYear(year) && (!wouldChange(existing, presence) || rejectedPending)) {
       continue;
     }
     if (existing !== null && versionOnly(existing)) {
+      // naming or matching a community is outside the hash: the count
+      // follows it here too, without touching the decision
+      const count = presence.communities_in_use ?? null;
+      if ((existing.communities_in_use ?? null) !== count) {
+        await ctx.db.patch(existing._id, { communities_in_use: count, updated_at: now });
+      }
       if (wouldChange(existing, presence)) {
         await ctx.db.patch(existing._id, { pending_rederivation: pendingFrom(presence, now), updated_at: now });
         pending.push(year);

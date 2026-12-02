@@ -215,6 +215,28 @@ test("v4 to v5: confirming the pending result checks it against the contributor'
   await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018, "confirm", undefined, undefined, 6), /conflicts with an observed status/);
 });
 
+test("v4 to v5: a confirmed v4 year rejected while its pending result was shown stays rejected on re-derivation", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2018: "reviewer_confirmed" });
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  assert.equal(row2018().pending_rederivation.derived_status, "absent");
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "reject", "Neither result fits the sources.", undefined, 4);
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
+  assert.deepEqual([row2018().review_state, row2018().derivation_version], ["reviewer_rejected", "occupancy_derivation_v4"]);
+});
+
+test("v4 to v5: a confirmed v4 year held by the guard still follows a community's naming in its count", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed" }).map((r) => ({ ...r, communities_in_use: 5 }));
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
+  const row2013 = db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  const fresh = lib.derivePresence(segments, task.target_years).find((p) => p.target_year === 2013);
+  assert.deepEqual([row2013.review_state, row2013.derivation_version, row2013.inputs_hash, row2013.communities_in_use], ["reviewer_confirmed", "occupancy_derivation_v4", V4_GOLDEN_HASH, fresh.communities_in_use ?? null]);
+});
+
 test("v4 to v5: a rejected v4 proposal that v5 derives the same stays rejected; one that changes is proposed again", async () => {
   const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
   const stored = v4StoredRows(segments, { 2013: "reviewer_rejected", 2018: "reviewer_rejected" });
