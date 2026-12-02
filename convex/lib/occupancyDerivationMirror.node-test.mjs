@@ -187,6 +187,25 @@ test("overlapping gaps: both are offered, and a bridge on the later-sorting link
   assert.deepEqual(fromServer[0].bridgeable_gaps.map((g) => [g.link_id, g.gap_years]), [[A, 9], [B, 5]]);
 });
 
+test("a gap before the year 1000 meets the other use inside it, on both sides", () => {
+  const cards = [
+    v2({ cardKind: "attestation", startMode: "known", startDate: "0920", startBasis: "first_seen_only", sourceTitle: "Annals", sourceReference: "archive:0920" }),
+    v2({ cardKind: "attestation", startMode: "known", startDate: "0930", startBasis: "first_seen_only", sourceTitle: "Charter", sourceReference: "archive:0930" }),
+    v2({ occurrence: "did_not_take_place", startMode: "known", startDate: "0925", startBasis: "first_seen_only", endMode: "known", endDate: "0925", endBasis: "last_seen_only", endReason: "unknown", sourceTitle: "Survey", sourceReference: "archive:0925" }),
+  ];
+  const segments = storedFromCards(cards);
+  // without the other use, the gap 921 to 929 is offered
+  assert.deepEqual(bridgeableGaps(segments.slice(0, 2)).map((g) => [g.from_year, g.to_year]), [[921, 929]]);
+  assert.deepEqual(mirror.bridgeableGaps(cards.slice(0, 2)), bridgeableGaps(segments.slice(0, 2)));
+  // with it, no bridge crosses the documented other use
+  assert.deepEqual(bridgeableGaps(segments), []);
+  assert.deepEqual(mirror.bridgeableGaps(cards), []);
+  const years = [920, 925, 930];
+  assert.equal(comparable(mirror.derivePresence(cards, years, { links: LINKS }), "mirror"), comparable(derivePresence(segments, years, { links: LINKS }), "server"));
+  const rows = derivePresence(segments, years, { links: LINKS });
+  assert.deepEqual(rows.map((row) => row.segment_rules.length > 0), [true, true, true]);
+});
+
 test("every presence rule fires at least once across the fixtures", () => {
   const fired = new Set();
   for (const cards of [...Object.values(FIXTURES), ...Object.values(V2_FIXTURES)]) {

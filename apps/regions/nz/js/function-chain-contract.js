@@ -290,8 +290,9 @@
         const { states } = compileChain(chain);
         const out = [];
         for (const year of targetYears || []) {
-            const yStart = `${year}-01-01`;
-            const yEnd = `${year}-12-31`;
+            // a target year before 1000 is written with four digits, as stored dates are
+            const yStart = `${String(year).padStart(4, "0")}-01-01`;
+            const yEnd = `${String(year).padStart(4, "0")}-12-31`;
             let row = null;
             for (let i = 0; i < states.length && row === null; i += 1) {
                 const state = states[i];
@@ -467,6 +468,8 @@
     }
 
     window.PowFunctionChain = Object.freeze({
+        // exported for the shared date test (convex/lib/partialDates.node-test.mjs)
+        isValidPartialDate,
         chainFromPayload,
         CONTRACT_VERSION,
         CHANGES,
