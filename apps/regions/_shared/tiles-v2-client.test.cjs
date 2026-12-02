@@ -100,7 +100,7 @@ const stamps = {
     "occupancy-contract.js": "20261202j", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap; a year before 1000 padded to four digits
     "occupancy-review.js": "20261202c", // definition 0.1.7 statuses, link lanes, bridging and the v4 rule wording
     "task-presentation.js": "20261015c", // decided-status and reopen-flag helpers
-    "convex-task-client.js": "20261202b", // reads a v2 set's community links
+    "convex-task-client.js": "20261202n", // counts calls in flight; before that, reads a v2 set's community links
     "review-portal.js": "20261202d", // review_v2 decisions: findings, typed links, criteria, rulings, the grouping check, a bridge per gap and the rejected-candidate download
     "review-map.js": "20261124f", // osm type and id from a clicked dot; theme control and dot edges on light streets
 };

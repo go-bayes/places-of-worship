@@ -7659,7 +7659,10 @@ class NzVerificationMap {
         if (this.reviseContext) return "revision";
         if (this.pinMode) return "entry";
         if (this.quickPhoto || this.quickPhotoPicking || this.quickPhotoSendsInFlight > 0) return "photo";
-        if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0 || this.detailLoadsInFlight > 0) return "submission";
+        // any backend call still running (a revision starting, a storage
+        // check, a save) counts, whoever started it
+        if (this.entrySubmitsInFlight > 0 || this.transportBusy || this.refreshesInFlight > 0 || this.detailLoadsInFlight > 0
+            || this.backend?.requestsInFlight > 0) return "submission";
         // the promised-files reminder holds only while its confirmation is
         // mounted; once the contributor has left that pane it is stale
         const reminder = this.pendingEvidenceAttachTaskId && document.getElementById("confirmAttachmentsBlock");

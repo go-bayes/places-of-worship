@@ -1440,12 +1440,48 @@ for (const [label, setup] of [
   assert.strictEqual(app.backendUser, null);
 }
 
-// two uploads: the flag stays set until the last one settles, in either order
+// two uploads: the link and Done wait until the last one settles, in either
+// order, through the real upload method (asynchronous, so the rest of the
+// file runs inside this function)
+(async () => {
+for (const order of [[0, 1], [1, 0]]) {
+  const loaded = branchPortal();
+  const { app, context } = loaded;
+  const deferred = [];
+  app.backend = {
+    requestAttachmentUpload: () => new Promise((resolve, reject) => deferred.push({ resolve, reject })),
+    confirmAttachmentUpload: async () => {},
+  };
+  app.refreshAttachmentList = () => {};
+  app.syncFilePickCount = () => {};
+  const block = { querySelector: () => null };
+  const runs = [
+    app.uploadFiles("task_a", block, [{ name: "a.jpg", type: "image/jpeg", size: 10 }], ""),
+    app.uploadFiles("task_b", block, [{ name: "b.jpg", type: "image/jpeg", size: 10 }], ""),
+  ];
+  assert.strictEqual(app.mapPinBusyReason(), "attachments");
+  deferred[order[0]].reject(new Error("first settled"));
+  await runs[order[0]];
+  assert.strictEqual(app.mapPinBusyReason(), "attachments", `order ${order}: the link stopped waiting after the first upload`);
+  app.selectedTask = { properties: { task_id: "task_b" } };
+  assert.strictEqual(app.finishConfirmation(), false, `order ${order}: Done left after the first upload`);
+  app.selectedTask = null;
+  deferred[order[1]].reject(new Error("second settled"));
+  await runs[order[1]];
+  assert.strictEqual(app.attachmentUploadInFlight, false);
+  assert.strictEqual(app.mapPinBusyReason(), null, `order ${order}: the link still waits after both uploads`);
+}
+
+// a backend call still running keeps the link waiting
 {
-  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
-  const start = source.indexOf("this.attachmentUploadsActive = (this.attachmentUploadsActive || 0) + 1;");
-  assert.ok(start > 0, "uploads are not counted");
-  assert.ok(/this\.attachmentUploadsActive = Math\.max\(\(this\.attachmentUploadsActive \|\| 1\) - 1, 0\);\s*this\.attachmentUploadInFlight = this\.attachmentUploadsActive > 0;/.test(source), "the flag clears before the last upload settles");
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.backend = { requestsInFlight: 1 };
+  assert.strictEqual(app.mapPinBusyReason(), "submission");
 }
 
 console.log("map-pin-nomination-dom tests passed");
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
