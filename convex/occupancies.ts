@@ -1604,12 +1604,26 @@ export async function applyYearDecision(
         bridgeable: fresh.bridgeable,
         bridgeable_gaps: fresh.bridgeable_gaps,
       };
-      await ctx.db.patch(presence._id, refreshed);
-      for (const row of yearLocations) {
-        await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
-      }
       const freshLocations = deriveLocations(inputs.segments, presences, targetYears).filter((l) => l.target_year === year);
-      await insertYearLocations(ctx, task, parent, year, freshLocations, inputsHash, "reviewer_confirmed", now);
+      // checked before any write: a point or radius needs a location row
+      if (action === "override" && override !== undefined && (override.latitude !== undefined || override.uncertainty_radius_m !== undefined)
+        && (presence.pending_rederivation !== undefined ? freshLocations.length : yearLocations.length) === 0) {
+        throw new Error(`The ${year} state as now derived has no location to correct, so a point or radius would not be kept. Override the status alone, then record the place's location for that year in its periods.`);
+      }
+      await ctx.db.patch(presence._id, refreshed);
+      if (presence.pending_rederivation !== undefined) {
+        for (const row of yearLocations) {
+          await ctx.db.patch(row._id, { review_state: "superseded", updated_at: now });
+        }
+        await insertYearLocations(ctx, task, parent, year, freshLocations, inputsHash, "reviewer_confirmed", now);
+      } else {
+        // the same result under the current version: the year's location
+        // rows, with any earlier reviewer correction, stay; only their
+        // version and hash move with the year
+        for (const row of yearLocations) {
+          await ctx.db.patch(row._id, { derivation_version: OCCUPANCY_DERIVATION_VERSION, inputs_hash: inputsHash, updated_at: now });
+        }
+      }
       presence = { ...presence, ...refreshed, pending_rederivation: undefined };
       yearLocations = await currentYearLocations();
     }
@@ -1643,6 +1657,9 @@ export async function applyYearDecision(
     }
     if ((override.latitude === undefined) !== (override.longitude === undefined)) {
       throw new Error("An overriding point needs both latitude and longitude.");
+    }
+    if ((override.latitude !== undefined || override.uncertainty_radius_m !== undefined) && yearLocations.length === 0) {
+      throw new Error(`The ${year} state as now derived has no location to correct, so a point or radius would not be kept. Override the status alone, then record the place's location for that year in its periods.`);
     }
     const status = override.status ?? presence.derived_status;
     await ctx.db.patch(presence._id, { review_state: "reviewer_overridden", override_status: status, ...settled, updated_at: now });
@@ -1800,6 +1817,13 @@ export const decideDerivedYear = mutation({
       uncertainty_radius_m: v.optional(v.number()),
       label: v.optional(v.string()),
     })),
+    // the year as the reviewer saw it: its status, rule and any pending
+    // newer result. when given, a year that changed since is refused
+    expected: v.optional(v.object({
+      derived_status: v.string(),
+      rule_id: v.string(),
+      pending_status: v.optional(v.string()),
+    })),
   },
   returns: v.object({
     target_year: v.number(),
@@ -1844,6 +1868,13 @@ export const decideDerivedYear = mutation({
     );
     if (presence === undefined) {
       throw new Error(`No derived state exists for ${args.targetYear} on this evidence record.`);
+    }
+    if (args.expected !== undefined && (
+      presence.derived_status !== args.expected.derived_status
+      || presence.rule_id !== args.expected.rule_id
+      || presence.pending_rederivation?.derived_status !== args.expected.pending_status
+    )) {
+      throw new Error(`The derived ${args.targetYear} state changed after this view loaded. Look at it again, then decide.`);
     }
     const now = Date.now();
     const yearFields = (row: Doc<"evidence_drafts"> | null) => JSON.stringify([

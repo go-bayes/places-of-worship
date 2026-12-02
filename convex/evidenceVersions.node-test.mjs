@@ -750,6 +750,18 @@ async function derivedScene() {
   return w;
 }
 
+test("a presence decision bound to the year as the reviewer saw it is refused once the year has changed", async () => {
+  const w = await derivedScene();
+  const row = w.rows.derived_target_year_states.find((r) => r.target_year === 2013);
+  const decide = (expected) => decideDerivedYear._handler(w.as(w.reviewer), { taskId: "task_1", parentEvidenceDraftId: "task_1:draft_a", targetYear: 2013, action: "confirm", expected });
+  // a pending newer result the reviewer was not shown, or another status
+  await assert.rejects(decide({ derived_status: row.derived_status, rule_id: row.rule_id, pending_status: "absent" }), /changed after this view loaded/);
+  await assert.rejects(decide({ derived_status: "uncertain", rule_id: row.rule_id }), /changed after this view loaded/);
+  assert.equal(w.draft.target_year_statuses?.["2013"], undefined);
+  const decision = await decide({ derived_status: row.derived_status, rule_id: row.rule_id });
+  assert.equal(decision.review_state, "reviewer_confirmed");
+});
+
 test("a reviewer's confirmation of a derived year writes the status and a child version", async () => {
   const w = await derivedScene();
   const parentVersion = version(w);

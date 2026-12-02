@@ -1671,7 +1671,7 @@ function human(value) {
             <div>
                 <label for="${id("status")}">Status</label>
                 <select id="${id("status")}" name="status">
-                    <option value="">Keep derived (${escapeHtml(statusText(presence.derived_status))})</option>
+                    <option value="">Keep derived (${escapeHtml(statusText(presence.pending_rederivation?.derived_status || presence.derived_status))})</option>
                     ${OVERRIDE_STATUS_OPTIONS.map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join("")}
                 </select>
             </div>
@@ -1710,7 +1710,15 @@ function human(value) {
     }
 
     // one per-year decision against the server; the panel alone re-renders
-    async function decideOccupancyYear(task, parentId, year, action, note, override, derivation) {
+    // the year as the reviewer sees it, sent with a presence decision so the
+    // server refuses one that changed after the view loaded
+    function expectedOfPresence(presence) {
+        if (!presence) return undefined;
+        const pending = presence.pending_rederivation?.derived_status;
+        return { derived_status: presence.derived_status, rule_id: presence.rule_id, ...(pending ? { pending_status: pending } : {}) };
+    }
+
+    async function decideOccupancyYear(task, parentId, year, action, note, override, derivation, expected) {
         if (state.occupancyBusy) return;
         state.occupancyBusy = true;
         try {
@@ -1722,6 +1730,7 @@ function human(value) {
                 ...(derivation ? { derivation } : {}),
                 ...(note ? { note } : {}),
                 ...(override ? { override } : {}),
+                ...(expected ? { expected } : {}),
             });
             const stateWords = String(result.review_state || "").replaceAll("_", " ");
             const written = result.written_status
@@ -1869,7 +1878,7 @@ function human(value) {
                         const action = button.dataset.occAction;
                         if (action === "confirm") {
                             rowEl.querySelectorAll("[data-occ-action]").forEach((b) => { b.disabled = true; });
-                            decideOccupancyYear(task, parentId, year, "confirm");
+                            decideOccupancyYear(task, parentId, year, "confirm", undefined, undefined, undefined, expectedOfPresence(presence));
                             return;
                         }
                         if (!formHost || !presence) return;
@@ -1928,7 +1937,7 @@ function human(value) {
                             }
                             form.querySelector('button[type="submit"]').disabled = true;
                             statusEl.textContent = "Recording...";
-                            decideOccupancyYear(task, parentId, year, action, note, override);
+                            decideOccupancyYear(task, parentId, year, action, note, override, undefined, expectedOfPresence(presence));
                         });
                         form.note.focus();
                     });
