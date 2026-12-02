@@ -561,7 +561,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     const config = mode === "workos" ? workosConfig : googleConfig;
     const page = makePage({
       config,
-      files: ["convex-task-client.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"],
+      files: ["convex-task-client.js", "status-vocabulary.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"],
       ids: ["backendPanel", "googleSignInButton"],
     });
     const app = Object.create(page.window.NzVerificationMap.prototype);
