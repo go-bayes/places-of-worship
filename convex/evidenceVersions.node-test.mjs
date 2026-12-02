@@ -44,6 +44,7 @@ function world() {
     derived_year_locations: [], derived_target_year_functions: [], derived_state_events: [],
     review_decisions: [], agent_reviews: [], sources: [], task_batches: [],
     task_acceptances: [], export_batches: [], review_snapshots: [],
+    places: [], place_refs: [], place_links: [], occupancy_links: [], occupancy_bridges: [], communities: [],
   };
   const counters = {};
   let creationTime = 1_780_000_000_000;

@@ -21,14 +21,14 @@
          stays a light workspace and keeps its own colours below -->
     <link rel="stylesheet" href="../../shared/map-shell.css">
     <!-- theme: the choice is applied to <html> before paint (r-u2) -->
-    <script src="../_shared/theme.js?v=20260921a"></script>
-    <link rel="stylesheet" href="../_shared/theme.css?v=20261103a">
+    <script src="../_shared/theme.js?v=20261120b"></script>
+    <link rel="stylesheet" href="../_shared/theme.css?v=20261202b">
     <link rel="stylesheet" href="../_shared/state.css?v=20260921a">
 
     <style>
         :root {
             /* colour, type, spacing and radius tokens live in
-               ../_shared/theme.css (dark); this page keeps only
+               ../_shared/theme.css (dark and light); this page keeps only
                its layout tokens below */
         }
 
@@ -132,6 +132,11 @@
 
         .nav-links a:hover {
             background: var(--action-soft);
+        }
+
+        /* the theme control sits at the row's end, where r-u2 put it */
+        .nav-links .theme-control {
+            margin-left: auto;
         }
 
         /* the one dominant action in the sidebar: adding a missing place.
@@ -750,6 +755,21 @@
         .status-not-assessed {
             background: var(--not-assessed-soft);
             color: var(--not-assessed);
+        }
+
+        /* definition 0.1.7: unknown, no source covers the year. its own
+           pair, never the not-in-use grey or the not-assessed blue */
+        .status-unknown {
+            background: var(--unknown-soft);
+            color: var(--unknown);
+        }
+
+        /* the non-colour cue of a yearly status */
+        .status-glyph {
+            display: inline-block;
+            min-width: 1em;
+            margin-right: 4px;
+            text-align: center;
         }
 
         .temporal-note {
@@ -2229,6 +2249,13 @@
             border-color: var(--muted);
         }
 
+        /* unknown (no source covers the year): hatched, so it reads apart
+           from every flat fill and from the hollow not-assessed mark */
+        .verification-marker.vm-status-unknown,
+        .legend-mark.legend-fill-unknown {
+            background: repeating-linear-gradient(45deg, var(--unknown) 0 2px, var(--unknown-soft) 2px 4px);
+        }
+
         /* Six-state validation RING treatments (docs/portal-ra-issues-and-pin-drops.md).
            Each state wears a ring, never a fill hue, so status never competes
            with the religion/context fill. The plain .verification-marker above
@@ -2502,6 +2529,30 @@
 
         .legend-mark.legend-fill-uncertain {
             background: var(--marker-uncertain);
+        }
+
+        /* the glosses of uncertain, unknown and not assessed, always shown */
+        .legend-glosses {
+            display: grid;
+            gap: 4px;
+            margin: 6px 0 8px;
+            font-size: var(--fs-xs);
+            color: var(--muted);
+        }
+
+        .legend-glosses div {
+            display: flex;
+            gap: 6px;
+        }
+
+        .legend-glosses dt {
+            font-weight: 600;
+            color: var(--ink);
+            white-space: nowrap;
+        }
+
+        .legend-glosses dd {
+            margin: 0;
         }
 
         /* without target years: a neutral slate stands for any fill */
@@ -3014,6 +3065,24 @@
             border-left: 4px solid var(--entry);
             border-radius: var(--r-sm);
             background: var(--panel-2);
+            /* a fieldset defaults to min-content width, and an auto grid
+               track to its widest item, so a long option would push the
+               card past a 320 px viewport */
+            min-width: 0;
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .occupancy-card label,
+        .occupancy-card select,
+        .occupancy-card fieldset,
+        .occupancy-card details,
+        .occupancy-card .field-grid > * {
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .occupancy-card label {
+            grid-template-columns: minmax(0, 1fr);
         }
 
         .occupancy-card legend {
@@ -3023,9 +3092,23 @@
             font-weight: 600;
         }
 
+        /* a required chip inside a card's grid label sits beside its words,
+           never as a row of its own that reads like a disabled input */
+        .occupancy-card .req-chip {
+            justify-self: start;
+            width: max-content;
+            max-width: 100%;
+        }
+
+        .occupancy-card .occupancy-coverage legend {
+            margin-bottom: 6px;
+        }
+
         .occupancy-block {
             display: grid;
+            grid-template-columns: minmax(0, 1fr);
             gap: 8px;
+            min-width: 0;
         }
 
         .occupancy-block-title {
@@ -3064,8 +3147,53 @@
             font-weight: 600;
         }
 
-        .occupancy-form [hidden] {
+        .occupancy-form [hidden],
+        .occupancy-card [hidden],
+        .community-gate[hidden],
+        .community-gate [hidden] {
             display: none !important;
+        }
+
+        /* definition 0.1.7 card fields: coverage and "What does the source
+           show?" are fieldsets inside the card, without the card's frame */
+        .occupancy-card fieldset.occupancy-block {
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+
+        .occupancy-card fieldset.occupancy-block legend {
+            padding: 0;
+            color: var(--ink);
+        }
+
+        .occupancy-community-ref {
+            font-weight: 600;
+        }
+
+        .occupancy-flag {
+            color: var(--caution);
+        }
+
+        /* the one-body gate under the cards */
+        .community-gate {
+            display: grid;
+            gap: 8px;
+            margin: 8px 0;
+            padding: 10px 12px;
+            border: 1px solid var(--control-line);
+            border-radius: var(--r-sm);
+            background: var(--panel-2);
+        }
+
+        .community-gate-question {
+            margin: 0;
+            font-weight: 600;
+        }
+
+        .community-gate-referral {
+            display: grid;
+            gap: 8px;
         }
 
         .history-count {
@@ -3491,6 +3619,12 @@
                 padding: 0 12px;
             }
 
+            /* the bar keeps exit and guide; the theme control moves to the
+               map data panel on a phone */
+            .sidebar-header .nav-links .theme-control {
+                display: none;
+            }
+
             body.assignment-mode .sidebar .sidebar-header .pilot-note {
                 grid-column: 1 / -1;
                 margin-top: 6px;
@@ -3583,6 +3717,13 @@
                 <div class="nav-links">
                     <a href="../../global/">Exit</a>
                     <a href="https://religionmap.org/apps/guides/ra.html" target="_blank" rel="noopener">Guide</a>
+                    <!-- theme choice (proposed 2026-11-20): dark by default,
+                         light for sunlight, auto follows the device -->
+                    <div class="theme-control" role="group" aria-label="Theme">
+                        <button type="button" data-theme-choice="dark" aria-pressed="true">Dark</button>
+                        <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+                        <button type="button" data-theme-choice="auto" aria-pressed="false">Auto</button>
+                    </div>
                 </div>
                 <div id="modeNotice" class="pilot-note"></div>
             </header>
@@ -3655,9 +3796,10 @@
                             Target-year status
                             <select id="statusFilter">
                                 <option value="all">All statuses</option>
-                                <option value="present">Present</option>
-                                <option value="absent">Absent</option>
+                                <option value="present">In use</option>
+                                <option value="absent">Not in use</option>
                                 <option value="uncertain">Uncertain</option>
+                                <option value="unknown">Unknown</option>
                                 <option value="not_assessed">Not assessed</option>
                             </select>
                         </label>
@@ -3672,7 +3814,7 @@
             <section class="stats" aria-live="polite">
                 <div class="stat"><strong id="shownCount">0</strong><span>shown</span></div>
                 <div class="stat"><strong id="highCount">0</strong><span>high</span></div>
-                <div class="stat"><strong id="presentCount">0</strong><span>present</span></div>
+                <div class="stat"><strong id="presentCount">0</strong><span>in use</span></div>
                 <div class="stat"><strong id="lifecycleNeededCount">0</strong><span>needs dates</span></div>
             </section>
 
@@ -3711,19 +3853,22 @@
     <script src="js/convex-config.js?v=20261103a"></script>
     <!-- workos sign-in, used only when convex-config.js sets workosClientId -->
     <script src="../../vendor/authkit-js@0.20.5/dist/authkit.iife.min.js?v=20261103a"></script>
-    <script src="js/convex-task-client.js?v=20261103e"></script>
-    <script src="js/wide-evidence-fields.js?v=20260907a"></script>
+    <script src="js/convex-task-client.js?v=20261202w"></script>
+    <script src="js/wide-evidence-fields.js?v=20261202b"></script>
     <script src="js/rapid-entry-contract.js?v=20260901a"></script>
-    <script src="js/historical-claim-contract.js?v=20260902a"></script>
-    <script src="js/date-floor.js?v=20260902a"></script>
-    <script src="js/occupancy-contract.js?v=20261019a"></script>
-    <script src="js/function-chain-contract.js?v=20260903a"></script>
+    <script src="js/historical-claim-contract.js?v=20261202e"></script>
+    <script src="js/date-floor.js?v=20261124b"></script>
+    <script src="js/status-vocabulary.js?v=20261202c"></script>
+    <!-- the proposed-rule switch and open-decision defaults the period mirror reads -->
+    <script src="js/definition-rules.js?v=20261202a"></script>
+    <script src="js/occupancy-contract.js?v=20261202e"></script>
+    <script src="js/function-chain-contract.js?v=20261202b"></script>
     <script src="js/location-assertion-contract.js?v=20260902a"></script>
     <script src="js/osm-history.js?v=20260902c"></script>
     <script src="js/source-links.js?v=20260904a"></script>
-    <script src="js/unvalidated-places.js?v=20261013b"></script>
+    <script src="js/unvalidated-places.js?v=20261124f"></script>
     <script src="js/task-presentation.js?v=20261015c"></script>
     <script src="js/recentre-control.js?v=20261001a"></script>
-    <script src="js/verification-map.js?v=20261103c"></script>
+    <script src="js/verification-map.js?v=20261202w"></script>
 </body>
 </html>

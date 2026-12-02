@@ -38,7 +38,7 @@ const context = vm.createContext({
   window, document, localStorage, sessionStorage: localStorage,
   URLSearchParams, Map, Set, Date, Number, String, Boolean, Object, Array, Math, JSON, RegExp, Intl, console, setTimeout, clearTimeout,
 });
-for (const file of ["occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
+for (const file of ["status-vocabulary.js", "occupancy-contract.js", "function-chain-contract.js", "task-presentation.js", "verification-map.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context, { filename: file });
 }
 
@@ -66,7 +66,10 @@ const evidence = {
 
 // 1. a build year alone: the chain stays untouched and the periods submit
 const state = app.guidedPeriodsState("task_loburn");
-Object.assign(state.segments[0], { startDate: "1875", startBasis: "founding_stated", endMode: "still_active", stillActiveAsof: "2026-09" });
+// definition 0.1.7: the periods carry their own confidence (never the
+// evidence's numeric assessment) and a multi-year period its coverage
+state.provenance.confidence = "moderate";
+Object.assign(state.segments[0], { startDate: "1875", startBasis: "founding_stated", endMode: "still_active", stillActiveAsof: "2026-09", coverage: "throughout" });
 assert.equal(app.guidedPeriodsError("task_loburn", evidence), "", "a build year on its own must not be refused");
 assert.equal(app.guidedChainTouched("task_loburn"), false, "reading the cards must not mark the chain as touched");
 assert.equal(state.chain.start.date, "", "the period's date must not be copied into the chain state");

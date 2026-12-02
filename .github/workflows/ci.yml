@@ -28,8 +28,14 @@ jobs:
           node scripts/build_definition_guide.mjs --check
           node scripts/osm_confidence_judgments.mjs --check
           node scripts/stamp_csp.mjs --check
+          node crates/pow-cli/tests/fixtures/legacy_authority_bundle.mjs --check
+      - name: check the ruling register against the definition
+        # main's register is the base: an id there must survive here
+        run: |
+          git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+          node scripts/check_ruling_register.mjs --check --base origin/main
       - name: test evidence submission contract
-        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs
+        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs scripts/check_ruling_register.node-test.mjs
       - name: typecheck workbench
         working-directory: apps/workbench
         run: |
@@ -55,6 +61,7 @@ jobs:
           node apps/regions/_shared/region-map-startup.test.cjs
           node apps/regions/_shared/census-chrome.test.cjs
           node apps/regions/_shared/tiles-v2-client.test.cjs
+          node apps/regions/_shared/possible-places.test.cjs
           node apps/regions/_shared/denomination-filter.test.cjs
           node apps/regions/_shared/counts-label.test.cjs
           node apps/regions/_shared/escape-map-text.test.cjs
@@ -80,6 +87,11 @@ jobs:
           node apps/regions/nz/js/link-nearby-place-dom.test.cjs
           node apps/regions/nz/js/marker-tooltip-escape.test.cjs
           node apps/regions/nz/js/map-legend-grid.test.cjs
+          node apps/regions/nz/js/definition-card-dom.test.cjs
+          node apps/regions/nz/js/basemap-and-drafts.test.cjs
+          node apps/regions/nz/js/chain-default-and-gap-unsure.test.cjs
+          node apps/regions/nz/js/card-source-bridge.test.cjs
+          node apps/regions/nz/js/historical-claim-form.test.cjs
           node apps/shared/region-resolve.test.cjs
       - name: dated-places builder tests
         run: python3 -m unittest scripts/test_build_occupancy_dated_places.py
@@ -106,6 +118,9 @@ jobs:
         run: |
           python3 -m unittest scripts/test_area_summary_columns.py
           python3 scripts/build_area_summary_columns.py --check
+      - name: labs tests
+        # quoted so node expands the glob; the shell's ** stops one level down
+        run: node --test 'apps/labs/**/*.node-test.mjs'
 
   rust:
     runs-on: ubuntu-latest
