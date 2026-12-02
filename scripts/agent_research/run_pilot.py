@@ -67,7 +67,11 @@ def run_reader(place: dict, backend: str, run_dir: Path, redact_dir: Path, run_i
     if out_path.exists() and not force:
         existing = lib.read_json(out_path)
         key = lib.idempotency_key(place["place_ref"], PROMPT_VERSION, DEFAULT_MODELS[backend], place["seed_source"])
-        if existing["run_manifest"]["idempotency_key"] == key and existing["run_manifest"]["exit_status"] == "completed":
+        rule_bearing = any("admitted_by_rule" in item for item in
+                           (existing.get("personal_details_quarantine") or {}).get("items") or [])
+        # a cached dossier that kept a cited name is never copied towards the public repository
+        if (existing["run_manifest"]["idempotency_key"] == key and existing["run_manifest"]["exit_status"] == "completed"
+                and not rule_bearing):
             print(f"  {backend}: reusing {out_path.name}")
             lib.write_json(redact_dir / out_path.name, lib.redact_quarantine(json.loads(json.dumps(existing))))
             return out_path

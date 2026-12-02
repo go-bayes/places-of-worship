@@ -1531,16 +1531,45 @@ fn parse_name_at(chars: &[char], start: usize, rule: &Value) -> Option<ParsedNam
 }
 
 /// An admissible name ends at the end of the text, or at a run of `. , ; : ! ? ) "` followed by the
-/// end of the text or by whitespace; anything else after it makes the whole name inadmissible, so
-/// no prefix of a longer name is admitted (lib.py `_name_ends_at`).
+/// end of the text, or by whitespace and then an ASCII character other than a capital letter or the
+/// start of a title; anything else after it makes the whole name inadmissible, so no prefix of a
+/// longer name is admitted (lib.py `_name_ends_at`).
 fn name_ends_at(chars: &[char], mut pos: usize) -> bool {
-    while chars.get(pos).is_some_and(|c| ".,;:!?)\"".contains(*c)) {
-        pos += 1;
-        if chars.get(pos).is_none_or(|c| detector_whitespace(*c)) {
-            return true;
-        }
+    let punctuation = |c: &char| ".,;:!?)\"".contains(*c);
+    let Some(first) = chars.get(pos) else {
+        return true;
+    };
+    if !punctuation(first) {
+        return false;
     }
-    pos >= chars.len()
+    while chars.get(pos).is_some_and(punctuation) {
+        pos += 1;
+    }
+    let Some(&after) = chars.get(pos) else {
+        return true;
+    };
+    if !detector_whitespace(after) {
+        return false;
+    }
+    while chars.get(pos).is_some_and(|c| detector_whitespace(*c)) {
+        pos += 1;
+    }
+    let Some(&next) = chars.get(pos) else {
+        return true;
+    };
+    if next.is_ascii_uppercase() {
+        let mut end = pos;
+        while chars.get(end).is_some_and(|c| name_char(*c)) {
+            end += 1;
+        }
+        let token: String = chars[pos..end].iter().collect();
+        return cited_name_rule()["stop_titles"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|title| title.as_str() == Some(token.as_str()));
+    }
+    next.is_ascii()
 }
 
 fn parsed_names(text: &str, rule: &Value) -> Vec<ParsedName> {
@@ -5713,12 +5742,17 @@ mod tests {
             "Pastor Pat \u{100}poro",
             "Pastor Pat Smith\u{2011}Jones",
             "Pastor Pat Example,Smith",
+            "Pastor Pat Example. Then",
+            "Pastor Pat Jones, Jr.",
+            "Pastor Pat St. Example",
+            "Pastor Pat Example, \u{c9}vrard",
         ] {
             assert!(parse_name(text, 0, rule).is_none(), "{text:?}");
         }
         for text in [
             "Pastor Pat Example",
-            "Pastor Pat Example. Then",
+            "Pastor Pat Example, the vicar",
+            "Pastor Pat Example, Bishop Jo Sample",
             "Pastor Pat Example, 1891",
             "Pastor Pat Example).",
             "Pastor Pat Example;\nnext",

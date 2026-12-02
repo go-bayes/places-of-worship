@@ -295,6 +295,10 @@ def run_openrouter(system_prompt: str, user_prompt: str, model: str, timeout_s: 
 # assembly
 
 
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
 def assemble_dossier(place: dict, output: dict, backend: str, model_requested: str, manifest_fields: dict,
                      started_at: str, ended_at: str, duration_s: float, run_id: str, allowlist_version: str,
                      exit_status: str = "completed", admit_cited_names: bool = False) -> dict:
@@ -317,7 +321,8 @@ def assemble_dossier(place: dict, output: dict, backend: str, model_requested: s
             "date_end": raw.get("date_end") or None,
             "date_precision": raw.get("date_precision", "unknown"),
             "source": source,
-            "quoted_support": (raw.get("quoted_support") or "")[:600],
+            # a clipped quotation ends in an ellipsis, so a name cut at the limit never looks whole
+            "quoted_support": _clip(raw.get("quoted_support") or "", 600),
             "evidential_weight": raw.get("evidential_weight", "inferred"),
             "reader": reader,
             "confidence": raw.get("confidence", "low"),

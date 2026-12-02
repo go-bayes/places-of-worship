@@ -43,10 +43,10 @@ test("explicit cited-name parser, detector, mask and quote", () => {
   assert.equal(recurrenceSkeleton("AL" + String.fromCodePoint(0x130)), "ali");
   // a whole name or nothing: no prefix before a tab, line break, repeated space, initial or joined word
   const cp = (code) => String.fromCodePoint(code);
-  for (const text of ["Pastor Pat Example\tSmith", "Pastor Pat Example\nSmith", "Pastor Pat Example  Smith", "Pastor Pat Example J. Smith", "Pastor Pat Example.Smith", "Pastor Pat Example" + cp(0x85) + "Smith", "Pastor Pat Example\t", "Pastor Pat Example is here", "Pastor Pat Example Dr Jo", "Pastor Pat Example ", "Pastor Pat Bishop", "Pastor Pat de Silva", "Pastor Pat van Dijk", "Pastor Pat " + cp(0xc9) + "vrard", "Pastor Pat " + cp(0x100) + "poro", "Pastor Pat Smith" + cp(0x2011) + "Jones", "Pastor Pat Example,Smith"]) {
+  for (const text of ["Pastor Pat Example\tSmith", "Pastor Pat Example\nSmith", "Pastor Pat Example  Smith", "Pastor Pat Example J. Smith", "Pastor Pat Example.Smith", "Pastor Pat Example" + cp(0x85) + "Smith", "Pastor Pat Example\t", "Pastor Pat Example is here", "Pastor Pat Example Dr Jo", "Pastor Pat Example ", "Pastor Pat Bishop", "Pastor Pat de Silva", "Pastor Pat van Dijk", "Pastor Pat " + cp(0xc9) + "vrard", "Pastor Pat " + cp(0x100) + "poro", "Pastor Pat Smith" + cp(0x2011) + "Jones", "Pastor Pat Example,Smith", "Pastor Pat Example. Then", "Pastor Pat Jones, Jr.", "Pastor Pat St. Example", "Pastor Pat Example, " + cp(0xc9) + "vrard"]) {
     assert.deepEqual(parsedNames(text).filter(n => n.start === 0), [], JSON.stringify(text));
   }
-  for (const text of ["Pastor Pat Example", "Pastor Pat Example. Then", "Pastor Pat Example, 1891", "Pastor Pat Example).", "Pastor Pat Example;\nnext"]) {
+  for (const text of ["Pastor Pat Example", "Pastor Pat Example, the vicar", "Pastor Pat Example, Bishop Jo Sample", "Pastor Pat Example, 1891", "Pastor Pat Example).", "Pastor Pat Example;\nnext"]) {
     assert.equal(parsedNames(text)[0]?.end, 18, JSON.stringify(text));
   }
   assert.equal(quoteContainsName("Pastor Pat Example", "pastor pat"), false);

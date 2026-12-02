@@ -193,11 +193,36 @@ class CitedNameTests(unittest.TestCase):
         lib.quarantine_dossier(dossier, admit_cited_names=True)
         self.assertFalse(any('admitted_by_rule' in item for item in dossier['personal_details_quarantine']['items']))
         self.assertNotIn("Rev'd Pat Example", json.dumps(dossier['claims'], ensure_ascii=False))
+        self.assertNotIn('Pat-Example', dossier['place']['name'])
         lib.redact_quarantine(dossier)
         lib.bundle_quarantine(dossier)
         bundle = fixture('internal-review-bundle.json')
         bundle['dossier'] = dossier
         self.assertEqual(intake.validate_bundle(bundle), [])
+
+    def test_variant_of_a_withheld_name_demotes_the_admission(self):
+        dossier = self.dossier()
+        dossier['claims'][1]['note'] = 'Dr Pat-Example wrote the history.'
+        lib.quarantine_dossier(dossier, admit_cited_names=True)
+        self.assertFalse(any('admitted_by_rule' in item for item in dossier['personal_details_quarantine']['items']))
+        self.assertNotIn('Pat Example', json.dumps(dossier['claims'], ensure_ascii=False))
+        self.assertNotIn('Pat-Example', json.dumps(dossier['claims'], ensure_ascii=False))
+
+    def test_pilot_withholds_a_dotted_title(self):
+        # the legacy expression misses "Pastor." with a full stop; the producer's explicit title
+        # search withholds it from the pilot's copies
+        name = 'Pastor. Pat Example'
+        dossier = self.dossier(value=f'opened 1891 under {name}', quote=f'built in 1891 under {name}')
+        lib.quarantine_dossier(dossier)
+        lib.redact_quarantine(dossier)
+        self.assertNotIn('Pat Example', json.dumps(dossier, ensure_ascii=False))
+
+    def test_clipped_quotation_never_ends_in_a_whole_name(self):
+        import research_place
+        quote = 'x' * 589 + ' Pastor Pat Bishop'
+        clipped = research_place._clip(quote, 600)
+        self.assertEqual(len(clipped), 600)
+        self.assertEqual(lib.parsed_names(clipped), [])
 
     def test_case_fold_table_is_unicode_full_folding_to_ascii(self):
         # the policy's table holds exactly the full case foldings that differ from lower case
@@ -217,10 +242,11 @@ class CitedNameTests(unittest.TestCase):
                      'Pastor Pat Example\t', 'Pastor Pat Example is here', 'Pastor Pat Example Dr Jo',
                      'Pastor Pat Example ', 'Pastor Pat Bishop', 'Pastor Pat de Silva', 'Pastor Pat van Dijk',
                      'Pastor Pat ' + chr(0xC9) + 'vrard', 'Pastor Pat ' + chr(0x100) + 'poro',
-                     'Pastor Pat Smith' + chr(0x2011) + 'Jones', 'Pastor Pat Example,Smith']:
+                     'Pastor Pat Smith' + chr(0x2011) + 'Jones', 'Pastor Pat Example,Smith', 'Pastor Pat Example. Then',
+                     'Pastor Pat Jones, Jr.', 'Pastor Pat St. Example', 'Pastor Pat Example, ' + chr(0xC9) + 'vrard']:
             self.assertIsNone(lib.parse_name(text, 0), repr(text))
-        for text in ['Pastor Pat Example', 'Pastor Pat Example. Then', 'Pastor Pat Example, 1891',
-                     'Pastor Pat Example).', 'Pastor Pat Example;\nnext']:
+        for text in ['Pastor Pat Example', 'Pastor Pat Example, the vicar', 'Pastor Pat Example, 1891',
+                     'Pastor Pat Example).', 'Pastor Pat Example;\nnext', 'Pastor Pat Example, Bishop Jo Sample']:
             self.assertEqual(lib.parse_name(text, 0)['end'], 18, repr(text))
 
     def test_declared_spans_only(self):

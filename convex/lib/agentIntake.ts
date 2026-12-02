@@ -172,14 +172,24 @@ export function explicitTitleHits(text: string): Array<{ start: number; end: num
 }
 
 // an admissible name ends at the end of the text, or at a run of . , ; : ! ? ) " followed by the
-// end of the text or by whitespace; anything else after it makes the whole name inadmissible, so
-// no prefix of a longer name is admitted (lib.py _name_ends_at)
+// end of the text, or by whitespace and then an ascii character other than a capital letter or the
+// start of a title; anything else after it makes the whole name inadmissible, so no prefix of a
+// longer name is admitted (lib.py _name_ends_at)
 function nameEndsAt(chars: string[], pos: number): boolean {
-  while (pos < chars.length && RIGHT_PUNCTUATION.has(chars[pos])) {
-    pos++;
-    if (pos >= chars.length || DETECTOR_WHITESPACE(chars[pos])) return true;
+  if (pos >= chars.length) return true;
+  if (!RIGHT_PUNCTUATION.has(chars[pos])) return false;
+  while (pos < chars.length && RIGHT_PUNCTUATION.has(chars[pos])) pos++;
+  if (pos >= chars.length) return true;
+  if (!DETECTOR_WHITESPACE(chars[pos])) return false;
+  while (pos < chars.length && DETECTOR_WHITESPACE(chars[pos])) pos++;
+  if (pos >= chars.length) return true;
+  const next = chars[pos];
+  if (/^[A-Z]$/.test(next)) {
+    let end = pos;
+    while (NAME_CHAR(chars[end])) end++;
+    return citedNameRule.stop_titles.includes(chars.slice(pos, end).join(""));
   }
-  return pos >= chars.length;
+  return next.codePointAt(0)! < 128;
 }
 
 // the admissible-name parser over a code-point array, so a scan of every position stays linear in practice

@@ -89,7 +89,7 @@
         "note",
         "source.source_name"
       ],
-      "description": "An item admits one exact parsed clergy-name span in a qualifying claim field when the claim quotation contains the same whole parsed name. A name is admitted whole or not at all: it must end at the end of the text or at closing punctuation followed by whitespace or the end. Exact parsed occurrences of admitted names are masked only in claim-field values; every other recurrence of a name or its bare form is refused, compared on the ASCII letters left after NFKD and case folding (recurrence_case_fold, then each code point's lower case). Explicit title search supplements existing detectors and invalid spans refuse the record. Only the internal runner admits names; first-pass records never carry rule items.",
+      "description": "An item admits one exact parsed clergy-name span in a qualifying claim field when the claim quotation contains the same whole parsed name. A name is admitted whole or not at all: it must end at the end of the text, or at closing punctuation followed by the end or by whitespace and an ASCII character other than a capital letter outside a title. Exact parsed occurrences of admitted names are masked only in claim-field values; every other recurrence of a name or its bare form is refused, compared on the ASCII letters left after NFKD and case folding (recurrence_case_fold, then each code point's lower case). Explicit title search supplements existing detectors and invalid spans refuse the record. Only the internal runner admits names; first-pass records never carry rule items.",
       "stop_titles": [
         "Rev'd",
         "Reverend",

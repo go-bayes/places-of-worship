@@ -375,16 +375,36 @@ def parse_name(text: str, start: int) -> dict | None:
 
 
 def _name_ends_at(text: str, pos: int) -> bool:
-    """an admissible name ends at the end of the text, or at a run of . , ; : ! ? ) " that is
-    followed by the end of the text or by whitespace. anything else after the name (a space and a
-    further word, a tab, a line break, a hyphen variant or a letter) makes the whole name
-    inadmissible, so a prefix of a longer name (Pastor Pat before Bishop, de Silva or Évrard) is
-    never admitted while the rest of the name goes unquoted and unscreened."""
+    """an admissible name ends at the end of the text, or at a run of . , ; : ! ? ) " followed by
+    the end of the text, or by whitespace and then an ascii character other than a capital letter
+    or the start of a title. anything else after the name (a space and a further word, a tab, a
+    line break, a hyphen variant, a letter, Jr. or St. Example) makes the whole name inadmissible,
+    so a prefix of a longer name (Pastor Pat before Bishop, de Silva or Évrard) is never admitted
+    while the rest of the name goes unquoted and unscreened."""
+    if pos >= len(text):
+        return True
+    if text[pos] not in _RIGHT_PUNCTUATION:
+        return False
     while pos < len(text) and text[pos] in _RIGHT_PUNCTUATION:
         pos += 1
-        if pos >= len(text) or text[pos] in _DETECTOR_WHITESPACE:
-            return True
-    return pos >= len(text)
+    if pos >= len(text):
+        return True
+    if text[pos] not in _DETECTOR_WHITESPACE:
+        return False
+    while pos < len(text) and text[pos] in _DETECTOR_WHITESPACE:
+        pos += 1
+    if pos >= len(text):
+        return True
+    # after the punctuation, an ascii character other than a capital letter, or the start of a
+    # title (a list of names); a capital (Jr., St. Example, a new sentence) or any non-ascii
+    # character could continue the name, so the name is inadmissible
+    nxt = text[pos]
+    if 'A' <= nxt <= 'Z':
+        end = pos
+        while end < len(text) and text[end] in _NAME_CHARS:
+            end += 1
+        return text[pos:end] in cited_name_rule()['stop_titles']
+    return ord(nxt) < 128
 
 
 def parsed_names(text: str) -> list[dict]:
@@ -512,6 +532,21 @@ def has_unadmitted_detail(text: str, admitted=Admission(), path: str = '') -> bo
     return (bool(_PHONE.search(masked) or _EMAIL.search(masked)) or
             bool(_HONORIFIC_NAME.search(masked)) or
             bool(admitted and (explicit_title_hits(masked) or recurs(masked, admitted.keys))))
+
+
+def skeleton_spans(text: str, form: str) -> list[tuple[int, int]]:
+    """the code-point spans of text whose letters spell form under recurrence_skeleton."""
+    letters, origin = [], []
+    for index, char in enumerate(text):
+        for letter in recurrence_skeleton(char):
+            letters.append(letter)
+            origin.append(index)
+    skeleton = ''.join(letters)
+    spans, at = [], skeleton.find(form) if form else -1
+    while at >= 0:
+        spans.append((origin[at], origin[at + len(form) - 1] + 1))
+        at = skeleton.find(form, at + 1)
+    return spans
 
 
 def recurs(text: str, keys) -> bool:
@@ -653,6 +688,9 @@ def screen_spans(value, schema, root, hash_fields, known: dict[str, str] | None 
                   if not any(left <= start and end <= right for left, right in regex_spans)]
         if not _digest_exempt(norm, checked, is_key, hash_fields):
             spans += [("hash_outside_field", span) for span in hash_token_spans(checked)]
+        if admitted:
+            spans += [("known_value", span) for form in map(recurrence_skeleton, admitted_known_keys(admitted.keys))
+                      for span in skeleton_spans(checked, form)]
         for value_, pattern, digest in needles:
             if normalise_detail(value_) in normalise_detail(checked):
                 match = pattern.search(checked)
@@ -751,7 +789,9 @@ def quarantine_dossier(dossier: dict, extra_names: list[str] | None = None, cita
                 for name in retainable(target, path, text, admitted):
                     chars[name['start']:name['end']] = [' '] * (name['end'] - name['start'])
                 checked = ''.join(chars)
-            details = find_personal_details(checked, explicit=bool(admitted))
+            # the producer always runs the explicit title search, so a form the legacy expression
+            # misses (Pastor. Pat Example) is withheld from every output, the pilot's included
+            details = find_personal_details(checked, explicit=True)
             pattern_withheld.extend(d['value'] for d in details)
             details += [e for e in extra if e["value"] in text]
             if not details:
@@ -816,6 +856,11 @@ def quarantine_dossier(dossier: dict, extra_names: list[str] | None = None, cita
             if any(normalise_detail(value) and any(normalise_detail(value) in form or form in normalise_detail(value)
                                                         for form in forms) for value in withheld):
                 demoted.add(key)
+            # the same comparison on letters, so a spelling variant (Dr Pat-Example) also wins
+            letter_forms = {recurrence_skeleton(name['text']), recurrence_skeleton(name['bare'])}
+            if any(recurrence_skeleton(value) and any(recurrence_skeleton(value) in form or form in recurrence_skeleton(value)
+                                                       for form in letter_forms if form) for value in withheld):
+                demoted.add(key)
         seen = set()
         for index, claim in enumerate(trial.get('claims', [])):
             for field, text in _claim_fields(claim):
@@ -845,6 +890,35 @@ def quarantine_dossier(dossier: dict, extra_names: list[str] | None = None, cita
         admitted -= demoted
     # the final passes run on the dossier itself, so callers' references stay valid.
     items, _ = redact_passes(dossier, admitted)
+    # a spelling variant of a name the cited-name pass identified (Pat-Example, Pat Smith‑Jones)
+    # survives the known-value pass; withhold it wherever it is not a retained occurrence, so a
+    # demoted name leaves no trace for the place name, the task row or a public copy
+    identified = sorted({form for name in original_names.values()
+                         for form in (recurrence_skeleton(name['text']), recurrence_skeleton(name['bare'])) if form},
+                        key=len, reverse=True)
+
+    def withhold_variants(parent, key, path, norm, text, is_key):
+        if parent is None or is_key or path.startswith("personal_details_quarantine") or not identified:
+            return None
+        names = retainable(dossier, path, text, admitted)
+        bounds = [(0, len(text))] if not names else [
+            (start, end) for start, end in zip([0] + [n['end'] for n in names], [n['start'] for n in names] + [len(text)])]
+        out, pos = [], 0
+        for start, end in bounds:
+            out.append(text[pos:start])
+            segment = text[start:end]
+            for form in identified:
+                for left, right in reversed(skeleton_spans(segment, form)):
+                    items.append({"kind": "person_name", "context_claim_id": _claim_context(dossier.get("claims", []), path),
+                                  "value": segment[left:right]})
+                    segment = segment[:left] + "[person_name withheld]" + segment[right:]
+            out.append(segment)
+            pos = end
+        out.append(text[pos:])
+        replaced = ''.join(out)
+        return replaced if replaced != text else None
+
+    _walk_screened(dossier, schema, root, withhold_variants)
     rule_items = []
     for claim_index, claim in enumerate(dossier.get("claims", [])):
         quote = claim.get('quoted_support')

@@ -3190,8 +3190,8 @@
     ]
   },
   {
-    "name": "cited name: sentence ends after the name",
-    "valid": true,
+    "name": "cited name: capital after a full stop refused",
+    "valid": false,
     "changes": [
       [
         "/dossier/claims/0/value",
@@ -3678,6 +3678,84 @@
       [
         "/dossier/place/name",
         "Pát Éxample chapel"
+      ]
+    ]
+  },
+  {
+    "name": "cited name: suffix after a comma",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat Jones, Jr."
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat Jones"
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 34
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 36
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
+      ]
+    ]
+  },
+  {
+    "name": "cited name: abbreviation inside a name",
+    "valid": false,
+    "changes": [
+      [
+        "/dossier/claims/0/value",
+        "opened 1891 under Pastor Pat St. Example"
+      ],
+      [
+        "/dossier/claims/0/quoted_support",
+        "built in 1891 under Pastor Pat St."
+      ],
+      [
+        "/dossier/personal_details_quarantine/items",
+        [
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "value",
+            "start": 18,
+            "end": 31
+          },
+          {
+            "kind": "person_name",
+            "context_claim_id": "osm:way/1:codex:c01",
+            "admitted_by_rule": "public_source_cited.v1",
+            "field": "quoted_support",
+            "start": 20,
+            "end": 33
+          }
+        ]
+      ],
+      [
+        "/dossier/personal_details_quarantine/item_count",
+        2
       ]
     ]
   }
