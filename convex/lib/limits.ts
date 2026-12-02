@@ -185,7 +185,7 @@ export function assertRapidCurrentObservation(draft: EvidenceDraftLimitInput): v
 // record may carry a full capture timestamp, read by its day; anything else
 // after the day is kept whole, so it fails the date check. confirmation
 // matching and the date rules read the same values
-const LEGACY_CAPTURE_TIMESTAMP = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,9})?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])?$/;
+const LEGACY_CAPTURE_TIMESTAMP = /^([0-9]{4}-[0-9]{2}-[0-9]{2})T(?:[01][0-9]|2[0-3])(?::?[0-5][0-9](?::?(?:[0-5][0-9]|60)(?:[.,][0-9]+)?)?)?(?:Z|[+-](?:[01][0-9]|2[0-3])(?::?[0-5][0-9])?)?$/;
 export type EvidenceDateField = { key: "source_date:observation" | "source_date:documentary" | "lifecycle_date"; value: string };
 
 export function evidenceDateFields(draft: EvidenceDraftLimitInput): EvidenceDateField[] {

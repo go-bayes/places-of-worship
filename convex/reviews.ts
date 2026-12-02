@@ -284,14 +284,12 @@ export async function applyReviewDecision(ctx: MutationCtx, args: { taskId: stri
     if (args.decision.decision_status === "accepted_for_export" && draft === null) {
       throw new Error("Accepted-for-export decisions require an evidence draft.");
     }
-    // deep-time stage 1: a decision that makes a record never yet submitted
-    // active (submitted or accepted) meets the date checks stage 1 adds, as
-    // its first submission would, so a later submission cannot skip them
-    if (
-      draft !== null
-      && draftStatusForDecision(args.decision.decision_status) !== "rejected"
-      && await isFirstSubmission(ctx, draft)
-    ) {
+    // deep-time stage 1: a decision moves a record never yet submitted out
+    // of its editable or withdrawn state (to submitted, accepted or
+    // rejected, from which a reopened task can submit it again), so it meets
+    // the date checks stage 1 adds, as its first submission would, and no
+    // later submission can skip them
+    if (draft !== null && await isFirstSubmission(ctx, draft)) {
       assertEvidenceDraftDates(draft, dateFloorYear(task.country_code));
     }
     if (args.decision.decision_status === "accepted_for_export" && draft?.agent_intake_only === true) {

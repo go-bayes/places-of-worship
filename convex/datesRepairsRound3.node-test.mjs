@@ -210,7 +210,7 @@ test("round 3b, final rows: a partial replay of a withdrawn spreadsheet row is s
 
 test("round 3b, capture timestamps: an unversioned import reads the day of any well-formed timestamp", async () => {
   const { w, service } = await setup();
-  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z"];
+  const values = ["2020-01-01T12:34:56Z", "2020-01-01T12:34:56+00:00", "2020-01-01T12:34:56.123456Z", "2020-01-01T12:34:56,5Z", "2020-01-01T12:34:56.1234567890Z", "2020-01-01T12:34:56+1200", "2020-01-01T12:34:56+12", "2020-01-01T12:34"];
   for (const [index, value] of values.entries()) {
     const row = guided({ source_type: "field_observation", source_date_or_capture_date: value });
     delete row.observation_contract_version;
@@ -232,4 +232,30 @@ test("round 3b, target years before 1000: the function and legal-standing deriva
   const claim = { claim_kind: "legal_standing", value_code: "tolerated", earliest_supported_date: "0900", latest_supported_date: "0950", continues_through_observation: false };
   assert.equal(legalStandingForYear([claim], 925), "tolerated");
   assert.equal(legalStandingForYear([claim], 960), "not_stated");
+});
+
+// the third merge review (head 9e6a49d0)
+
+test("round 3c, review rejection: rejecting a never-submitted draft meets the stage 1 checks too", async () => {
+  const { w, ra, reviewer } = await setup();
+  await save(w, ra, "d1", guided());
+  await submit(w, ra, "d1");
+  await save(w, ra, "d2", guided({ lifecycle_date: "1590" }));
+  await assert.rejects(
+    reviews.recordReviewDecision._handler(w.as(reviewer), { taskId: "task-vu-1", decision: { evidence_draft_id: "d2", decision_status: "rejected", decision_note: "The date is wrong." } }),
+    /lifecycle date 1590 is earlier than 1600/,
+  );
+  assert.equal(w.row("evidence_drafts", "evidence_draft_id", "d2").draft_status, "draft");
+});
+
+test("round 3c, findings: a finding may carry another passage's date as stored, a legacy member included", () => {
+  const first = { passage_key: "resumption|0910|link:a", kind: "resumption", passage_date: { mode: "known", date: "0910" }, link_ids: ["link:a"], occupancy_ids: ["s0"] };
+  const moved = { passage_key: "move|moved_from|n77", kind: "move", passage_date: { mode: "known", date: "0905" }, link_ids: [], occupancy_ids: [] };
+  const legacy = { passage_key: "community_change|chain|1920|Community B", kind: "community_change", passage_date: { mode: "known", date: "1920", not_later_than: "0000" }, link_ids: [], occupancy_ids: [] };
+  const finding = (passage, passage_date) => ({ passage_key: passage.passage_key, passage_date, relation: "continues", rejected_reading: "The later worship began a new place.", account_source: "Parish history", competing: false });
+  const check = (findings) => assertIdentityFindings({ passages: [first, moved, legacy], findings, accepting: false, identityDecision: undefined, placeLinks: [], segments: [] });
+  assert.doesNotThrow(() => check([finding(moved, { mode: "known", date: "0910" })]));
+  assert.doesNotThrow(() => check([finding(legacy, legacy.passage_date)]));
+  assert.throws(() => check([finding(moved, { mode: "known", date: "0911" })]), /must be a date as YYYY/);
+  assert.throws(() => check([finding(legacy, { mode: "known", date: "1920", not_later_than: "1930" })]), /does not belong/);
 });
