@@ -2,8 +2,8 @@
 """Seed Vanuatu verification tasks from the Vanuatu Christian Council's list of Port Vila churches.
 
 Input: the council's list as a project collaborator transcribed it ("Churches in Port Vila and
-Their Locations.docx", received 2026-09-04; filed off-Git in the project's private records as
-vcc_churches_in_port_vila_2026.docx). Pass the file's path as the
+Their Locations.docx", kept outside the repository as vcc_churches_in_port_vila_2026.docx).
+Pass the file's path as the
 first argument, or set POW_PRIVATE_DATA_DIR to the private data directory. The list names 61
 churches said to be operating in Port Vila in September 2026, each with a rough location
 phrase. Names and location phrases are kept verbatim, typos included, as transcribed.
@@ -56,10 +56,9 @@ TAXONOMY_VERSION = "2026-06-12.1"
 # the council attests 2026 only, earlier years stay not_assessed unless the RA learns more
 TARGET_YEARS = [1989, 1999, 2009, 2020]
 SOURCE_CITATION = (
-    "Vanuatu Christian Council (2026). Churches in Port Vila and their locations. Personal communication "
-    "to a project collaborator, September 2026: a list of churches operating in Port Vila brainstormed by "
-    "council staff, not an official council publication or internal report; transcribed verbatim by a "
-    "project collaborator and received on 2026-09-04."
+    "Vanuatu Christian Council (2026). Churches in Port Vila and their locations. Personal communication, "
+    "September 2026: a list of churches operating in Port Vila brainstormed by council staff, not an "
+    "official council publication or internal report; typed up verbatim by a project collaborator."
 )
 PORT_VILA_CENTROID = (-17.7415, 168.3150)
 

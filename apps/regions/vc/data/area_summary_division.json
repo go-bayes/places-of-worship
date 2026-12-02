@@ -26,7 +26,7 @@
       "provider": "Statistical Office, Government of Saint Vincent and the Grenadines",
       "url": "https://stats.gov.vc/wp-content/uploads/2018/11/Population-and-Housing-Census-Report-2012.pdf",
       "retrieval_date": "2026-07-13",
-      "local_path": "research/countries/vc/division-tables-transcription-2026-07-13.md",
+      "local_path": null,
       "licence": {
         "name": "All rights reserved; reuse terms not yet confirmed",
         "url": "https://stats.gov.vc/terms-and-conditions/",
@@ -43,7 +43,7 @@
       "provider": "U.S. Census Bureau",
       "url": "https://www.census.gov/library/visualizations/time-series/demo/demobase-stvincent-grenadines.html",
       "retrieval_date": "2026-07-13",
-      "local_path": "research/countries/vc/data/raw/geometry_recon/uscb-svg-2012-census-data.zip",
+      "local_path": null,
       "licence": {
         "name": "U.S. government work",
         "url": "https://www2.census.gov/foia/ds_policies/ds027.pdf",

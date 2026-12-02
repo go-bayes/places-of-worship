@@ -27,7 +27,7 @@
       "licence": {
         "name": "The Seychelles National Bureau of Statistics (NBS) Terms and Conditions (nbs.gov.sc/terms-and-conditions) state: 'You may reproduce short extracts from the content appearing on the site provided that the source is stated and prior written consent is obtained from the NBS' and 'All rights not expressly granted are reserved.' The website footer reads 'Copyright (c) 2026 National Bureau of Statistics Seychelles. All Rights Reserved.' No open-data licence is stated. The derived aggregate summaries are published with NBS attribution; reuse terms have not been confirmed by NBS. Licence status: needs_review. The boundary is the OCHA COD-AB, sourced from NBS, licensed CC BY-IGO (accepted).",
         "url": "https://www.nbs.gov.sc/terms-and-conditions",
-        "attribution": "Source: Seychelles National Bureau of Statistics, Population and Housing Census 2022 (Table B4.1). Derived district religion shares; contains NBS information reproduced with attribution pending reuse confirmation."
+        "attribution": "Source: Seychelles National Bureau of Statistics, Population and Housing Census 2022 (Table B4.1). Derived district religion shares; contains NBS information reproduced with attribution; NBS has not confirmed reuse terms."
       },
       "citation": "Seychelles National Bureau of Statistics, Population and Housing Census 2022, Table B4.1.",
       "access_limits": "The nbs.gov.sc /downloads component WAF-blocks scripted retrieval; the report was cached from a byte-faithful Internet Archive snapshot.",

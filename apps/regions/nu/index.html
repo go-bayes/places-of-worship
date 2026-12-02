@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-2SDQPwtc/dWYw4UR/w7yeuIwqbqs6UI+/9IkEwsNZoU='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-bSSPFMtYgq9/23uYkh5xRJTub4wtdUhp/wTzAVMFKSU='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>religionmap.org · Niue</title>
   <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
@@ -49,7 +49,7 @@
           summary: "data/area_summary_national.json",
           codeProp: "area_code",
           nameProp: "area_name",
-          credit: "Census religion © Statistics Niue (Niue Statistics Office) and the Pacific Community (SPC), reproduced in part for scientific, educational or research purposes with acknowledgement · Boundaries © geoBoundaries NIU ADM0 (CC BY 4.0, source Sentinel-2 10m Land Cover)"
+          credit: "Census religion © Statistics Niue (Niue Statistics Office) and the Pacific Community (SPC); 1986-2006 reproduced in part for scientific, educational or research purposes with acknowledgement; 2011-2022 from the 2022 Niue Census of Population and Household Report, Niue Statistics Office, Alofi · Boundaries © geoBoundaries NIU ADM0 (CC BY 4.0, source Sentinel-2 10m Land Cover)"
         }
       },
       defaultLevel: "national",
@@ -104,13 +104,13 @@
       wordmarkLinks: [
         { id: "wordmark-global", label: "religionmap.org", href: "../../global/", title: "Open the global map" }
       ],
-      // the Statistics Niue / SPC clause authorises partial reproduction for
-      // scientific, educational or research purposes provided Statistics Niue /
-      // SPC and the source document are acknowledged (byte-matched in the 2006
-      // and 2011 reports); the 2022 report carries no reuse clause (documented
-      // vacuum), covered by the census-family clause. These acknowledgements are
-      // a licence obligation, not decoration. geoBoundaries NIU ADM0 is CC BY 4.0.
-      censusSourceAttribution: 'Source: Statistics Niue (Niue Statistics Office) and the Pacific Community (SPC), Niue Census of Population and Housing (2006 report Appendix Table 2 for 1986-2006; 2022 report Table 3.3 for 2011/2017/2022), reproduced in part for scientific, educational or research purposes with acknowledgement of Statistics Niue, SPC and the source document. Census religion © <a href="https://niuestatistics.nu/" target="_blank" rel="noopener">Statistics Niue</a> and the <a href="https://www.spc.int/" target="_blank" rel="noopener">Pacific Community (SPC)</a> &middot; Boundaries © <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> NIU ADM0 (CC BY 4.0, source Sentinel-2 10m Land Cover)',
+      // the 2006 and 2011 reports authorise partial reproduction for scientific,
+      // educational or research purposes provided Statistics Niue / SPC and the
+      // source document are acknowledged; the 2006 report supplies 1986-2006.
+      // the 2022 report, which supplies 2011/2017/2022, prints a required
+      // citation and no reuse clause, and Statistics Niue has not confirmed reuse
+      // terms for its tables. geoBoundaries NIU ADM0 is CC BY 4.0.
+      censusSourceAttribution: 'Source: Statistics Niue (Niue Statistics Office) and the Pacific Community (SPC), Niue Census of Population and Housing (2006 report Appendix Table 2 for 1986-2006; 2022 report Table 3.3 for 2011/2017/2022). The 2006 report figures are reproduced in part for scientific, educational or research purposes with acknowledgement of Statistics Niue, SPC and the source document. The 2022 report figures are cited as 2022 Niue Census of Population and Household Report, Niue Statistics Office, Alofi; reuse terms for the 2022 tables have not been confirmed by Statistics Niue. Census religion © <a href="https://niuestatistics.nu/" target="_blank" rel="noopener">Statistics Niue</a> and the <a href="https://www.spc.int/" target="_blank" rel="noopener">Pacific Community (SPC)</a> &middot; Boundaries © <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> NIU ADM0 (CC BY 4.0, source Sentinel-2 10m Land Cover)',
       censusFlagNote: "* Statistics Niue publishes Niue's census religion at national geography only in every wave; no wave tabulates religion by village; the map therefore shades a single national polygon. Percentages use each wave's printed resident-population total (2,531 / 2,239 / 2,088 / 1,736 / 1,538 / 1,460 / 1,591 / 1,564). The broad-affiliation spine and None are comparable across all eight waves; a frame seam is disclosed, where 1986-2006 split None from a separate Not stated line and 2011/2017/2022 fold refusals into Others. Each wave's counts come from its contemporaneous report; the 2022 report's republished 1997/2001/2006 columns do not reconcile and are a documented discrepancy record, never used as a source."
     };
   </script>

@@ -95,4 +95,3 @@ Licence positions differ by statistics office and are recorded per manifest in t
 - [Religious change in the census-religion corpus](religious-change-highlights.md) — what the shipped products document, with figures.
 - [Measurement diversity principle](development/measurement-diversity-principle.md) — why regimes are displayed rather than harmonised away.
 - [Data storage pipeline](data-storage-pipeline.md) — how products and manifests are governed.
-- [Minority-share metric design](development/minority-share-metric.md) — the two-slot variant in full.

@@ -27,13 +27,25 @@ export function loadMarkers(raw) {
   };
 }
 
+// a phrase can wrap onto the next line (a code comment or a wrapped paragraph), so each line is
+// also read joined to the next, with that line's indent and comment marker dropped
+const CONTINUATION = /^\s*(?:\/\/+|\*|#|<!--)?\s*/;
+
 export function scanText(text, markers) {
   const findings = [];
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i += 1) {
+    const next = i + 1 < lines.length ? lines[i + 1].replace(CONTINUATION, "") : "";
     for (const marker of markers) {
       marker.re.lastIndex = 0;
-      const m = marker.re.exec(lines[i]);
+      let m = marker.re.exec(lines[i]);
+      if (!m && next) {
+        marker.re.lastIndex = 0;
+        const joined = lines[i] + " " + next;
+        const j = marker.re.exec(joined);
+        // a match wholly inside the next line is reported on that line
+        if (j && j.index < lines[i].length) m = j;
+      }
       if (m) findings.push({ line: i + 1, column: m.index + 1, rule: marker.name, match: m[0] });
     }
   }
