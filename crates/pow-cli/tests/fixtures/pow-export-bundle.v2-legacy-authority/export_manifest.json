@@ -4,7 +4,7 @@
   "definition_stamp": {
     "definition_version": "0.1.7",
     "definition_revision": "2026-12-02",
-    "definition_sha256": "4551fdf4a40676b6177b5f9ffa55a7f8a7462d83f93b5149f2bc374ccd7f5d8f"
+    "definition_sha256": "381d5557d6eb530f55dc4db139e60ba4e470be408f935a4044736bbe0cc4adf8"
   },
   "derivation_version": "occupancy_derivation_v4",
   "place_count_unit": "site_id",
@@ -173,5 +173,5 @@
       "byte_length": 551
     }
   ],
-  "manifest_hash": "sha256:cd0a14a46b89d27340cbd503260dde4b01900cb427ecf9ac207e82178b339d9c"
+  "manifest_hash": "sha256:2a4ef37d4a24e4005df682a6a754dd70eb79dadb0377433f606397c8feedd516"
 }
