@@ -594,6 +594,14 @@
         return `The current rules would derive: ${statusLabel(pending.derived_status)}${rule ? ` (${rule})` : ""}`;
     }
 
+    // whether the portal greys out Confirm for a conflict. a row waiting on a
+    // newer derivation carries the conflict flag of its stored status; the
+    // server checks the newer result against the contributor's own reading
+    // on confirm, so the portal leaves that check to it
+    function confirmBlockedByConflict(presence) {
+        return presence?.conflicts_observation === true && !presence?.pending_rederivation;
+    }
+
     // a period's legal standing, read from the claims at the period's start
     // year. "" when the record carries no legal-standing claim: no screen
     // records one yet, so a line reading "Not stated" on every period would
@@ -620,6 +628,7 @@
         linkLanes,
         bridgeLabel,
         pendingRederivationText,
+        confirmBlockedByConflict,
         periodLegalStanding,
         PRESENCE_RULE_TEXT,
         LOCATION_RULE_TEXT,

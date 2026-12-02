@@ -145,7 +145,7 @@ test("rederiveUnconfirmed re-derives only undecided parents and marks the rest",
   const run = await rederiveUnconfirmed._handler(ctx, { dryRun: false, cursor: null, actorUserId: "users:curator" });
   assert.deepEqual(run.rederived, ["draft_1"]);
   const rows = (parent) => db.tables.derived_target_year_states.filter((r) => r.parent_evidence_draft_id === parent);
-  assert.ok(rows("draft_1").every((r) => r.derivation_version === "occupancy_derivation_v4"));
+  assert.ok(rows("draft_1").every((r) => r.derivation_version === "occupancy_derivation_v5"));
   assert.deepEqual(rows("draft_1").map((r) => `${r.target_year}:${r.derived_status}:${r.rule_id}`), ["2013:uncertain:legacy_uncertain_frequency", "2018:unknown:beyond_active_anchor", "2023:unknown:beyond_active_anchor"]);
   // the accepted task's confirmed years keep their status, with the v4 result pending
   assert.ok(rows("draft_2").every((r) => r.review_state === "reviewer_confirmed" && r.derivation_version === "occupancy_derivation_v3"));
@@ -166,13 +166,13 @@ test("confirming a year that waits on the v4 result takes that result: status, r
   const written = await applyYearDecision({ db }, reviewer, task, parent, row, "confirm", undefined, undefined, 5000);
   assert.equal(written, "unknown");
   const after = db.tables.derived_target_year_states.find((r) => r._id === row._id);
-  assert.deepEqual([after.derived_status, after.rule_id, after.derivation_version, after.review_state, after.pending_rederivation], ["unknown", "beyond_active_anchor", "occupancy_derivation_v4", "reviewer_confirmed", undefined]);
+  assert.deepEqual([after.derived_status, after.rule_id, after.derivation_version, after.review_state, after.pending_rederivation], ["unknown", "beyond_active_anchor", "occupancy_derivation_v5", "reviewer_confirmed", undefined]);
   assert.notEqual(after.inputs_hash, lib.occupancyInputsHashV3([db.tables.site_occupancies.find((o) => o.occupancy_id === "o2")]));
   assert.equal(parent.target_year_statuses["2018"], "unknown");
   assert.equal(parent.target_year_basis["2018"], "reviewer_confirmed_derivation");
   // the year's locations follow the confirmed v4 result
   const live = db.tables.derived_year_locations?.filter((l) => l.parent_evidence_draft_id === "draft_2" && l.target_year === 2018 && l.review_state !== "superseded") ?? [];
-  assert.ok(live.every((l) => l.derivation_version === "occupancy_derivation_v4" && l.inputs_hash === after.inputs_hash && l.review_state === "reviewer_confirmed"));
+  assert.ok(live.every((l) => l.derivation_version === "occupancy_derivation_v5" && l.inputs_hash === after.inputs_hash && l.review_state === "reviewer_confirmed"));
 });
 
 test("overriding a year that waits on the v4 result refreshes it first, so no decided year stays under v3", async () => {
@@ -184,14 +184,17 @@ test("overriding a year that waits on the v4 result refreshes it first, so no de
   const reviewer = { _id: "users:reviewer", roles: ["reviewer"] };
   const task = db.tables.tasks.find((t) => t.task_id === "task_2");
   const parent = db.tables.evidence_drafts.find((d) => d.evidence_draft_id === "draft_2");
-  // a location-only override: the status is the derivation's own
-  const written = await applyYearDecision({ db }, reviewer, task, parent, row, "override", "The radius is wider than the record says.", { uncertainty_radius_m: 800 }, 5000);
-  assert.equal(written, "unknown");
+  // a location-only override is refused: the newer result has no location
+  // row to carry the radius, so it would be dropped
+  await assert.rejects(applyYearDecision({ db }, reviewer, task, parent, row, "override", "The radius is wider than the record says.", { uncertainty_radius_m: 800 }, 5000), /no location to correct/);
+  assert.equal(db.tables.derived_target_year_states.find((r) => r._id === row._id).derivation_version, "occupancy_derivation_v3");
+  const written = await applyYearDecision({ db }, reviewer, task, parent, row, "override", "The sources leave the year open.", { status: "uncertain" }, 5001);
+  assert.equal(written, "uncertain");
   const after = db.tables.derived_target_year_states.find((r) => r._id === row._id);
-  assert.deepEqual([after.derived_status, after.derivation_version, after.review_state, after.override_status, after.pending_rederivation], ["unknown", "occupancy_derivation_v4", "reviewer_overridden", "unknown", undefined]);
-  assert.deepEqual([parent.target_year_statuses["2018"], parent.target_year_basis["2018"]], ["unknown", "reviewer_override"]);
+  assert.deepEqual([after.derived_status, after.derivation_version, after.review_state, after.override_status, after.pending_rederivation], ["unknown", "occupancy_derivation_v5", "reviewer_overridden", "uncertain", undefined]);
+  assert.deepEqual([parent.target_year_statuses["2018"], parent.target_year_basis["2018"]], ["uncertain", "reviewer_override"]);
   const live = db.tables.derived_year_locations?.filter((l) => l.parent_evidence_draft_id === "draft_2" && l.target_year === 2018 && l.review_state !== "superseded") ?? [];
-  assert.ok(live.every((l) => l.derivation_version === "occupancy_derivation_v4" && l.review_state === "reviewer_overridden" && l.override_uncertainty_radius_m === 800));
+  assert.equal(live.length, 0);
 });
 
 test("rederiveUnconfirmed leaves a reviewed task's accepted draft and a superseded draft alone", async () => {

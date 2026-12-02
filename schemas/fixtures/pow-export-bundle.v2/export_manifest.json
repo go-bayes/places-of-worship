@@ -6,7 +6,7 @@
     "definition_revision": "2026-12-02",
     "definition_sha256": "381d5557d6eb530f55dc4db139e60ba4e470be408f935a4044736bbe0cc4adf8"
   },
-  "derivation_version": "occupancy_derivation_v4",
+  "derivation_version": "occupancy_derivation_v5",
   "place_count_unit": "site_id",
   "unregistered_task_ids": [],
   "private_task_ids": [],
@@ -37,7 +37,7 @@
     "sha256:aaf1606db2eba8ced2974ce68398fd983d45fa38886136147d4b21639b328bc5"
   ],
   "review_snapshot_hashes": [
-    "512c32fc9f02bfe4fd89c1a0465b34b3cec18ad5c78e952b07741535ca7f0ca2"
+    "1a0c56fc874902794acfc508ba2742abdb77813113272a2ea9fe83501cb826ce"
   ],
   "files": [
     {
@@ -51,7 +51,7 @@
       "filename": "derived_state_events.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 5,
-      "sha256": "0ec28b5d73136546af3d0603ef807da8f361c39eb2effe66120d2bc7daa69e84",
+      "sha256": "2099882e09abd5f136fa5e781589b9c156aab34090fb33445aec902e760a7ac1",
       "byte_length": 4291
     },
     {
@@ -65,14 +65,14 @@
       "filename": "derived_target_year_states.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 4,
-      "sha256": "a8164a8045ca4a8bfdc35885eeab48362b429c11ac8db6462da11a92d5104254",
+      "sha256": "822c0c549fb057c0c39832ab54c7fc0d24318cca7f70dc41a7a0d8f8be0663d1",
       "byte_length": 3187
     },
     {
       "filename": "derived_year_locations.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 4,
-      "sha256": "9c514f1f721a295488a380c603c10c93dd6dee26752ed3bf25872bfd06fd05d3",
+      "sha256": "dbd4aa1e6a1c1d6d91620e324ede40788f159eb64f3390f873b9157eff0c4681",
       "byte_length": 2943
     },
     {
@@ -121,21 +121,21 @@
       "filename": "place_year_states.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 4,
-      "sha256": "0d96f5f20df805665ba6d9a6d4a707cacf66ab1f9fcc85b380eb70fdeaf06586",
+      "sha256": "b96f4b110878d0ee41d61edfe0ebff34f8159abb101e1bcb3af2c1dd9203a7ff",
       "byte_length": 1432
     },
     {
       "filename": "review_decisions.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 1,
-      "sha256": "d2ad0cd208d0b16a9328e5ad426af45946b5be8651819df7d25bc9aa67561a50",
+      "sha256": "e068babfb74a5399c6f5e32abdaad63649b2b2ff3be17f9bbed728df65bbcaa8",
       "byte_length": 721
     },
     {
       "filename": "review_snapshots.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 1,
-      "sha256": "c911beae5fe156b7392f18f8d7ff74af5681be4ab5d827995342447f28004c21",
+      "sha256": "ec0b32655666efa04d558a7a98963b5669eee406f53f205bb4c7abdaf6dcdf37",
       "byte_length": 16783
     },
     {
@@ -144,7 +144,7 @@
       "record_count": 1,
       "field_count": 164,
       "field_list_mismatch_count": 0,
-      "sha256": "84646d416d35f6f6a992208b0ae654711c962c982fb7c6a154d2b61467f93a4a",
+      "sha256": "7f092f70897013bcf1ab56a8128745a170588fce80c64e175f2c12b8107306d5",
       "byte_length": 4475
     },
     {
@@ -165,7 +165,7 @@
       "filename": "task_events.jsonl",
       "content_type": "application/x-ndjson",
       "record_count": 6,
-      "sha256": "2e1e079222fc75c1d901881a4c73b565b0562e39efe9c001c80db67e5a712e6d",
+      "sha256": "0af592aa53850cad22108dcaafe7c0f657b051c2c95b8e2c49d723794ff17976",
       "byte_length": 3031
     },
     {
@@ -176,5 +176,5 @@
       "byte_length": 551
     }
   ],
-  "manifest_hash": "sha256:c7fcaf71cab801923805146ed2296039c39955c13a20c8662f0748268f35bad3"
+  "manifest_hash": "sha256:77773df4c7449e59dcc6aeb92585f535ab58f6288d5c32ad9535d789e43a60c0"
 }

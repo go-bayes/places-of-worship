@@ -21,7 +21,7 @@ registerHooks({
 });
 
 const occupancies = await import("../occupancies.ts");
-const { applyYearDecision, assignLinkCommunityForParent, markPendingRederivation, recordBridgeForParent, rederive } = occupancies;
+const { applyYearDecision, assignLinkCommunityForParent, bulkConfirmSkipReason, markPendingRederivation, recordBridgeForParent, rederive } = occupancies;
 const lib = await import("./occupancies.ts");
 
 function fakeDb(seed) {
@@ -111,7 +111,7 @@ test("a version-only change keeps confirmed years and records what v4 would deri
   assert.equal(byYear(2018).derived_status, "uncertain");
   assert.deepEqual([byYear(2018).pending_rederivation.derived_status, byYear(2018).pending_rederivation.rule_id], ["unknown", "beyond_active_anchor"]);
   // 2023: unconfirmed, so it is re-derived
-  assert.deepEqual([byYear(2023).review_state, byYear(2023).derived_status, byYear(2023).derivation_version], ["derived_unconfirmed", "unknown", "occupancy_derivation_v4"]);
+  assert.deepEqual([byYear(2023).review_state, byYear(2023).derived_status, byYear(2023).derivation_version], ["derived_unconfirmed", "unknown", "occupancy_derivation_v5"]);
   // a confirmation settles the pending value and stamps the definition
   await applyYearDecision(ctx, reviewer, taskDoc, draft, byYear(2018), "confirm", undefined, undefined, 6);
   assert.equal(byYear(2018).pending_rederivation, undefined);
@@ -123,6 +123,184 @@ test("a version-only change keeps confirmed years and records what v4 would deri
   await rederive(ctx, taskDoc, draft, ra._id, "ra", 7);
   assert.deepEqual([byYear(2013).review_state, byYear(2018).review_state, byYear(2018).derived_status], ["derived_unconfirmed", "derived_unconfirmed", "present"]);
   assert.equal(byYear(2018).pending_rederivation, undefined);
+});
+
+// v4 to v5. link a: worship took place throughout 2010 to 2020, not shown
+// established (uncertain); link b: the site used for other purposes only,
+// 2015 to 2022. in 2018 no link is in use, a link is uncertain and the site
+// is not in use: v4 gave uncertain, v5 gives not in use. a valid set
+const V4_LINK_B = "link:bbbbbbbbbbbbbbbb";
+const v4a = row("o:0", { contract_version: "occupancy_v2", segment_index: 0, link_id: "link:aaaaaaaaaaaaaaaa", card_kind: "period", occurrence: "took_place", established_basis: [], coverage: "throughout", start_mode: "known", start_date: "2010", start_basis: "first_seen_only", end_mode: "known", end_date: "2020", end_basis: "last_seen_only", end_reason: "unknown", source_reference: "archive:parish-history" });
+const v4b = row("o:1", { contract_version: "occupancy_v2", segment_index: 1, link_id: V4_LINK_B, card_kind: "period", occurrence: "did_not_take_place", established_basis: [], start_mode: "known", start_date: "2015", start_basis: "first_seen_only", end_mode: "known", end_date: "2022", end_basis: "last_seen_only", end_reason: "unknown", source_title: "Council register", source_reference: "https://example.org/register" });
+// the hash occupancy_derivation_v4 stored for this set (computed at the
+// commit before v5, where it was the current hash), so the guard's rebuilt
+// v4 hash is checked against v4 itself
+const V4_GOLDEN_HASH = "63cf43c3f4fa0108446478a9327aada0f8b492c2a881a129d41aab79287536c6";
+const RULES_V4 = { link_rollup_not_in_use_before_uncertain: false };
+
+function v4StoredRows(segments, states) {
+  return lib.derivePresence(segments, task.target_years, { rules: RULES_V4 }).map((p) => ({
+    derived_state_id: `draft_1:presence:${p.target_year}`,
+    task_id: "task_1",
+    parent_evidence_draft_id: "draft_1",
+    target_year: p.target_year,
+    derived_status: p.derived_status,
+    rule_id: p.rule_id,
+    segment_rules: p.segment_rules,
+    derivation_version: "occupancy_derivation_v4",
+    inputs_hash: V4_GOLDEN_HASH,
+    review_state: states[p.target_year] ?? "derived_unconfirmed",
+    conflicts_observation: false,
+    created_at: 1,
+    updated_at: 1,
+  }));
+}
+
+// the location rows v4 stored for one year, under v4's version and hash
+function v4LocationRows(segments, year, extra = {}) {
+  const presences = lib.derivePresence(segments, task.target_years, { rules: RULES_V4 });
+  return lib.deriveLocations(segments, presences, task.target_years).filter((l) => l.target_year === year).map((l) => ({
+    derived_location_id: `draft_1:location:${year}:${l.occupancy_id}`, task_id: "task_1", parent_evidence_draft_id: "draft_1", target_year: year,
+    occupancy_id: l.occupancy_id, location_status: l.location_status, rule_id: l.rule_id, latitude: l.latitude, longitude: l.longitude,
+    location_mode: l.location_mode, location_basis: l.location_basis, derivation_version: "occupancy_derivation_v4", inputs_hash: V4_GOLDEN_HASH,
+    review_state: "reviewer_confirmed", created_at: 1, updated_at: 1, ...extra,
+  }));
+}
+
+test("v4 to v5: the set is valid, and its v4 hash is the one v4 stored", () => {
+  assert.doesNotThrow(() => lib.assertOccupancySet([v4a, v4b], "2024-06", { latitude: task.geometry.coordinates[1], longitude: task.geometry.coordinates[0] }, undefined, [{ link_id: V4_LINK_B, grouping_basis: "not_sure" }]));
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  assert.equal(lib.occupancyInputsHash(segments, { rules: RULES_V4, version: lib.OCCUPANCY_DERIVATION_VERSION_V4 }), V4_GOLDEN_HASH);
+  assert.notEqual(lib.occupancyInputsHash(segments), V4_GOLDEN_HASH);
+  const brief = (rows) => rows.map((p) => `${p.target_year}:${p.derived_status}`);
+  assert.deepEqual(brief(lib.derivePresence(segments, task.target_years, { rules: RULES_V4 })), ["2013:uncertain", "2018:uncertain", "2023:unknown"]);
+  assert.deepEqual(brief(lib.derivePresence(segments, task.target_years)), ["2013:uncertain", "2018:absent", "2023:unknown"]);
+});
+
+test("v4 to v5: a confirmed v4 year keeps its status and records the ruled roll-up order as pending; an unconfirmed one is re-derived", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed", 2018: "reviewer_confirmed" });
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  const result = await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
+  assert.deepEqual(result.pending, [2018]);
+  const byYear = (year) => db.tables.derived_target_year_states.find((r) => r.target_year === year);
+  // 2013: v5 gives the same, so the confirmed v4 row is untouched
+  assert.deepEqual([byYear(2013).review_state, byYear(2013).derivation_version, byYear(2013).inputs_hash, byYear(2013).pending_rederivation], ["reviewer_confirmed", "occupancy_derivation_v4", V4_GOLDEN_HASH, undefined]);
+  // 2018: confirmed uncertain under v4 stays so, with not in use pending
+  assert.deepEqual([byYear(2018).review_state, byYear(2018).derived_status, byYear(2018).derivation_version], ["reviewer_confirmed", "uncertain", "occupancy_derivation_v4"]);
+  assert.deepEqual([byYear(2018).pending_rederivation.derived_status, byYear(2018).pending_rederivation.rule_id, byYear(2018).pending_rederivation.derivation_version], ["absent", "other_purposes_only", "occupancy_derivation_v5"]);
+  // 2023: unconfirmed, so it is re-derived under v5
+  assert.deepEqual([byYear(2023).review_state, byYear(2023).derived_status, byYear(2023).derivation_version], ["derived_unconfirmed", "unknown", "occupancy_derivation_v5"]);
+  // a confirmation takes the v5 result
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, byYear(2018), "confirm", undefined, undefined, 6);
+  assert.deepEqual([byYear(2018).review_state, byYear(2018).derived_status, byYear(2018).derivation_version, byYear(2018).pending_rederivation], ["reviewer_confirmed", "absent", "occupancy_derivation_v5", undefined]);
+  // a confirmed v4 row whose stored hash no longer matches its inputs is a
+  // real input change, and resets as before
+  const stale = await seededWorld([v4a, v4b], { derived_target_year_states: stored.map((r) => ({ ...r, inputs_hash: "edited" })) });
+  await rederive(stale.ctx, stale.taskDoc, stale.draft, ra._id, "ra", 7);
+  assert.ok(stale.db.tables.derived_target_year_states.every((r) => r.review_state === "derived_unconfirmed" && r.derivation_version === "occupancy_derivation_v5"));
+});
+
+test("v4 to v5: confirming the pending result checks it against the contributor's own reading beneath the earlier decision", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2018: "reviewer_confirmed" });
+  // the contributor read 2018 as uncertain; the reviewer confirmed the v4 uncertain over it
+  const decided = { ...parent, target_year_statuses: { 2018: "uncertain" }, target_year_basis: { 2018: "reviewer_confirmed_derivation" } };
+  const version = { evidence_draft_id: "draft_1", version_index: 1, envelope_json: JSON.stringify({ payload: { evidence: { target_year_statuses: { 2018: "uncertain" }, target_year_basis: {} } } }) };
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { evidence_drafts: [decided], evidence_versions: [version], derived_target_year_states: stored });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
+  const row2018 = db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  assert.equal(row2018.pending_rederivation.derived_status, "absent");
+  // uncertain observed against a derived not in use is a conflict: confirm is refused
+  await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018, "confirm", undefined, undefined, 6), /conflicts with an observed status/);
+});
+
+test("a pending result the current derivation no longer repeats is refused on confirm and override, and a re-derivation refreshes it", async () => {
+  // a pending result recorded under earlier code (here: v4's uncertain where
+  // v5 now gives not in use) is what the reviewer was shown; the decision
+  // never takes a different current result in its place
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2018: "reviewer_confirmed" }).map((r) => (r.target_year === 2018
+    ? { ...r, pending_rederivation: { derivation_version: "occupancy_derivation_v5", derived_status: "uncertain", rule_id: r.rule_id, computed_at: 2 } }
+    : r));
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  const before = JSON.stringify(db.tables);
+  await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "confirm", undefined, undefined, 3), /has changed since it was recorded/);
+  await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "override", "The parish history settles it.", { status: "present" }, 4), /has changed since it was recorded/);
+  assert.equal(JSON.stringify(db.tables), before);
+  // the next re-derivation records the current result, which then settles
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
+  assert.equal(row2018().pending_rederivation.derived_status, "absent");
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "confirm", undefined, undefined, 6);
+  assert.deepEqual([row2018().review_state, row2018().derived_status, row2018().derivation_version], ["reviewer_confirmed", "absent", "occupancy_derivation_v5"]);
+});
+
+test("a re-derivation clears a pending result on a held year whose stored result the current derivation repeats", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  // 2013: v5 repeats the stored v4 result; a pending result left from earlier code is stale
+  const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed" }).map((r) => (r.target_year === 2013
+    ? { ...r, pending_rederivation: { derivation_version: "occupancy_derivation_v5", derived_status: "unknown", rule_id: "after_last_record", computed_at: 2 } }
+    : r));
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
+  assert.deepEqual([row2013().review_state, row2013().derivation_version, row2013().pending_rederivation], ["reviewer_confirmed", "occupancy_derivation_v4", undefined]);
+});
+
+test("bulk confirmation leaves a year waiting on a newer result to a per-year decision", () => {
+  const year = { rule_id: "other_purposes_only", derived_status: "absent", conflicts_observation: false };
+  assert.equal(bulkConfirmSkipReason(year, []), null);
+  assert.equal(bulkConfirmSkipReason({ ...year, pending_rederivation: { derivation_version: "occupancy_derivation_v5", derived_status: "uncertain", rule_id: "within_start_window", computed_at: 1 } }, []), "a year waiting on a newer result needs a per-year decision");
+  // the earlier reasons are unchanged
+  assert.equal(bulkConfirmSkipReason({ ...year, rule_id: "bridged", derived_status: "present" }, []), "a bridged year needs a per-year decision");
+  assert.equal(bulkConfirmSkipReason({ ...year, rule_id: "within_start_window", derived_status: "uncertain" }, []), "uncertain years need a per-year decision");
+  assert.equal(bulkConfirmSkipReason({ ...year, rule_id: "after_last_record", derived_status: "unknown" }, []), null);
+  assert.equal(bulkConfirmSkipReason({ ...year, conflicts_observation: true }, []), "conflicts with an observed status");
+  assert.equal(bulkConfirmSkipReason({ ...year, rule_id: "inside_interval", derived_status: "present" }, [{ rule_id: "imputed_from_nearest" }]), "location is uncertain or imputed");
+});
+
+test("v4 to v5: a v4 year rejected while a different v5 result was pending is put to the reviewer once under v5", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2018: "reviewer_confirmed" });
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "reject", "Neither result fits the sources.", undefined, 4);
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
+  assert.deepEqual([row2018().review_state, row2018().derived_status, row2018().derivation_version], ["derived_unconfirmed", "absent", "occupancy_derivation_v5"]);
+  // rejected again under v5, it stays rejected: its hash is now the current one
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "reject", "Neither result fits the sources.", undefined, 6);
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 7);
+  assert.equal(row2018().review_state, "reviewer_rejected");
+});
+
+test("v4 to v5: a confirmed v4 year held by the guard still follows a community's naming in its count", async () => {
+  // one community worshipping throughout 2010 to 2020: in use in 2013 and 2018
+  const established = row("o:0", { contract_version: "occupancy_v2", segment_index: 0, link_id: LINK, card_kind: "period", occurrence: "took_place", established_basis: ["named_as_functioning"], coverage: "throughout", start_mode: "known", start_date: "2010", start_basis: "first_seen_only", end_mode: "known", end_date: "2020", end_basis: "last_seen_only", end_reason: "unknown", source_reference: "archive:parish-history" });
+  const segments = [occupancies.segmentOf(established)];
+  const v4Hash = lib.occupancyInputsHash(segments, { rules: RULES_V4, version: lib.OCCUPANCY_DERIVATION_VERSION_V4 });
+  const stored = lib.derivePresence(segments, task.target_years, { rules: RULES_V4 }).map((p) => ({
+    derived_state_id: `draft_1:presence:${p.target_year}`, task_id: "task_1", parent_evidence_draft_id: "draft_1", target_year: p.target_year,
+    derived_status: p.derived_status, rule_id: p.rule_id, use_level: p.use_level, segment_rules: p.segment_rules, derivation_version: "occupancy_derivation_v4", inputs_hash: v4Hash,
+    review_state: "reviewer_confirmed", conflicts_observation: false, communities_in_use: p.communities_in_use ?? null, created_at: 1, updated_at: 1,
+  }));
+  // unnamed when v4 stored it
+  assert.equal(stored.find((r) => r.target_year === 2013).communities_in_use, null);
+  const { db, ctx, draft, taskDoc } = await seededWorld([established], { derived_target_year_states: stored, occupancy_links: [linkRow] });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
+  const row2013 = db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  assert.deepEqual([row2013.review_state, row2013.derived_status, row2013.derivation_version, row2013.inputs_hash, row2013.communities_in_use], ["reviewer_confirmed", "present", "occupancy_derivation_v4", v4Hash, 1]);
+});
+
+test("v4 to v5: a rejected v4 proposal that v5 derives the same stays rejected; one that changes is proposed again", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2013: "reviewer_rejected", 2018: "reviewer_rejected" });
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
+  const byYear = (year) => db.tables.derived_target_year_states.find((r) => r.target_year === year);
+  assert.deepEqual([byYear(2013).review_state, byYear(2013).derivation_version, byYear(2013).inputs_hash], ["reviewer_rejected", "occupancy_derivation_v4", V4_GOLDEN_HASH]);
+  assert.deepEqual([byYear(2018).review_state, byYear(2018).derived_status, byYear(2018).derivation_version], ["derived_unconfirmed", "absent", "occupancy_derivation_v5"]);
 });
 
 test("markPendingRederivation marks decided parents without touching their statuses", async () => {
@@ -170,6 +348,150 @@ test("a reviewer bridges a gap; the bridge survives a resubmission and goes stal
   await rederive(ctx, taskDoc, draft, ra._id, "ra", 6);
   assert.equal(db.tables.occupancy_bridges[0].status, "stale");
   assert.deepEqual([byYear(2013).derived_status, byYear(2013).rule_id], ["unknown", "between_attestations"]);
+});
+
+test("v4 to v5: a bridge is refused over a year confirmed under v4 until the reviewer settles it", async () => {
+  const segments = [occupancies.segmentOf(founding), occupancies.segmentOf(later)];
+  const v4Hash = lib.occupancyInputsHash(segments, { rules: { link_rollup_not_in_use_before_uncertain: false }, version: lib.OCCUPANCY_DERIVATION_VERSION_V4 });
+  const stored = lib.derivePresence(segments, task.target_years, { rules: { link_rollup_not_in_use_before_uncertain: false } }).map((p) => ({
+    derived_state_id: `draft_1:presence:${p.target_year}`, task_id: "task_1", parent_evidence_draft_id: "draft_1", target_year: p.target_year,
+    derived_status: p.derived_status, rule_id: p.rule_id, segment_rules: p.segment_rules, derivation_version: "occupancy_derivation_v4", inputs_hash: v4Hash,
+    review_state: p.target_year === 2013 ? "reviewer_confirmed" : "derived_unconfirmed", conflicts_observation: false, created_at: 1, updated_at: 1,
+  }));
+  const { db, ctx, draft, taskDoc } = await seededWorld([founding, later], { occupancy_links: [linkRow], derived_target_year_states: stored });
+  await assert.rejects(recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 1889, toYear: 2022, note: "Parish records show continuous services." }, 3), /2013 was confirmed under the earlier rules/);
+  assert.equal((db.tables.occupancy_bridges ?? []).length, 0);
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  assert.equal(row2013().review_state, "reviewer_confirmed");
+  // v5 derives 2013 as v4 did, so nothing is pending; confirming it again
+  // settles it under v5, and the bridge then goes through
+  assert.equal(row2013().pending_rederivation, undefined);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2013(), "confirm", undefined, undefined, 4);
+  assert.deepEqual([row2013().review_state, row2013().derivation_version], ["reviewer_confirmed", "occupancy_derivation_v5"]);
+  const result = await recordBridgeForParent(ctx, reviewer, taskDoc, draft, { linkId: LINK, fromYear: 1889, toYear: 2022, note: "Parish records show continuous services." }, 5);
+  assert.deepEqual(result.bridged_years, [2013, 2018]);
+});
+
+test("v4 to v5: confirming a v4 year that v5 would change, before any re-derivation marked it, decides the status shown", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, {});
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  assert.equal(row2018().pending_rederivation, undefined);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "confirm", undefined, undefined, 4);
+  assert.deepEqual([row2018().review_state, row2018().derived_status, row2018().derivation_version], ["reviewer_confirmed", "uncertain", "occupancy_derivation_v4"]);
+  assert.equal(draft.target_year_statuses["2018"], "uncertain");
+});
+
+test("v4 to v5: settling an unchanged v4 year keeps the reviewer's earlier location correction", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2013: "reviewer_overridden" }).map((r) => (r.target_year === 2013 ? { ...r, override_status: r.derived_status } : r));
+  const presences = lib.derivePresence(segments, task.target_years, { rules: RULES_V4 });
+  const locations = lib.deriveLocations(segments, presences, task.target_years).filter((l) => l.target_year === 2013).map((l, i) => ({
+    derived_location_id: `draft_1:location:2013:${l.occupancy_id}`, task_id: "task_1", parent_evidence_draft_id: "draft_1", target_year: 2013,
+    occupancy_id: l.occupancy_id, location_status: l.location_status, rule_id: l.rule_id, latitude: l.latitude, longitude: l.longitude,
+    location_mode: l.location_mode, location_basis: l.location_basis, derivation_version: "occupancy_derivation_v4", inputs_hash: V4_GOLDEN_HASH,
+    review_state: "reviewer_overridden", override_latitude: -43.6, override_longitude: 172.7, created_at: 1, updated_at: 1,
+  }));
+  assert.ok(locations.length > 0);
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored, derived_year_locations: locations });
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2013(), "override", "The building stands wider than the record says.", { uncertainty_radius_m: 800 }, 4);
+  assert.equal(row2013().derivation_version, "occupancy_derivation_v5");
+  const live = db.tables.derived_year_locations.filter((l) => l.target_year === 2013 && l.review_state !== "superseded");
+  assert.equal(live.length, locations.length);
+  assert.ok(live.every((l) => l.override_latitude === -43.6 && l.override_longitude === 172.7 && l.override_uncertainty_radius_m === 800 && l.derivation_version === "occupancy_derivation_v5" && l.inputs_hash === row2013().inputs_hash));
+});
+
+test("v4 to v5: an override that supplies a point for a pending result with no location is refused before any write", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2018: "reviewer_confirmed" });
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored });
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 5);
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  assert.equal(row2018().pending_rederivation.derived_status, "absent");
+  await assert.rejects(applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "override", "Worship continued in the hall.", { status: "present", latitude: -43.6, longitude: 172.7 }, 6), /no location to correct/);
+  assert.deepEqual([row2018().derivation_version, row2018().derived_status, row2018().pending_rederivation.derived_status], ["occupancy_derivation_v4", "uncertain", "absent"]);
+});
+
+test("v4 to v5: a year whose stored location results the current derivation does not repeat is decided as shown, not relabelled", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed" });
+  const locations = v4LocationRows(segments, 2013).map((l) => ({ ...l, rule_id: "imputed_from_nearest", location_status: "imputed" }));
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored, derived_year_locations: locations });
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2013(), "confirm", undefined, undefined, 4);
+  assert.equal(row2013().derivation_version, "occupancy_derivation_v4");
+  assert.ok(db.tables.derived_year_locations.every((l) => l.derivation_version === "occupancy_derivation_v4" && l.rule_id === "imputed_from_nearest"));
+});
+
+test("v4 to v5: overriding a pending result keeps an earlier location correction the override leaves blank", async () => {
+  // 2013 has a location; make v5 differ there by marking a pending result by hand
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2013: "reviewer_overridden" }).map((r) => (r.target_year === 2013
+    ? { ...r, override_status: "present", pending_rederivation: { derivation_version: "occupancy_derivation_v5", derived_status: r.derived_status, rule_id: r.rule_id, computed_at: 2 } }
+    : r));
+  const locations = v4LocationRows(segments, 2013, { review_state: "reviewer_overridden", override_latitude: -43.6, override_longitude: 172.7, override_uncertainty_radius_m: 500 });
+  assert.ok(locations.length > 0);
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored, derived_year_locations: locations });
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2013(), "override", "Regular services are established in the parish history.", { status: "present" }, 4);
+  const live = db.tables.derived_year_locations.filter((l) => l.target_year === 2013 && l.review_state !== "superseded");
+  assert.equal(live.length, locations.length);
+  assert.ok(live.every((l) => l.derivation_version === "occupancy_derivation_v5" && l.review_state === "reviewer_overridden"
+    && l.override_latitude === -43.6 && l.override_longitude === 172.7 && l.override_uncertainty_radius_m === 500));
+  // a radius it does supply applies on top of the kept point
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2013(), "override", "The radius is wider than the record says.", { uncertainty_radius_m: 900 }, 5);
+  const again = db.tables.derived_year_locations.filter((l) => l.target_year === 2013 && l.review_state !== "superseded");
+  assert.ok(again.every((l) => l.override_latitude === -43.6 && l.override_uncertainty_radius_m === 900));
+});
+
+test("v4 to v5: overriding a pending not in use back to in use keeps the corrected location, which the newer derivation no longer gives", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2018: "reviewer_overridden" }).map((r) => (r.target_year === 2018 ? { ...r, override_status: "present" } : r));
+  const locations = v4LocationRows(segments, 2018, { review_state: "reviewer_overridden", override_latitude: -43.6, override_longitude: 172.7, override_uncertainty_radius_m: 500 });
+  assert.ok(locations.length > 0);
+  const world = async () => seededWorld([v4a, v4b], { derived_target_year_states: stored.map((r) => ({ ...r })), derived_year_locations: locations.map((l) => ({ ...l })) });
+  const { db, ctx, draft, taskDoc } = await world();
+  await rederive(ctx, taskDoc, draft, ra._id, "ra", 3);
+  const row2018 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  assert.equal(row2018().pending_rederivation.derived_status, "absent");
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "override", "Worship continued; the council register is wrong.", { status: "present" }, 4);
+  assert.deepEqual([row2018().override_status, row2018().derivation_version], ["present", "occupancy_derivation_v5"]);
+  const live = db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded");
+  assert.equal(live.length, locations.length);
+  assert.ok(live.every((l) => l.review_state === "reviewer_overridden" && l.override_latitude === -43.6 && l.override_uncertainty_radius_m === 500));
+  // a later confirmation of the derived not in use, on the same record, takes
+  // the kept location away; so does a later override to not in use
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2018(), "confirm", undefined, undefined, 5);
+  assert.deepEqual([row2018().review_state, row2018().derived_status], ["reviewer_confirmed", "absent"]);
+  assert.equal(db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, 0);
+  const third = await world();
+  await rederive(third.ctx, third.taskDoc, third.draft, ra._id, "ra", 3);
+  const row3 = () => third.db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  await applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "Worship continued; the council register is wrong.", { status: "present" }, 4);
+  assert.equal(third.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, locations.length);
+  // a point or radius with not in use would lose its only row: refused, and the kept row stays
+  await assert.rejects(applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "A later source shows other use only.", { uncertainty_radius_m: 900 }, 5), /no location to correct/);
+  await assert.rejects(applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "A later source shows other use only.", { status: "absent", latitude: -43.7, longitude: 172.8 }, 5), /no location to correct/);
+  assert.equal(third.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded" && l.override_uncertainty_radius_m === 500).length, locations.length);
+  await applyYearDecision(third.ctx, reviewer, third.taskDoc, third.draft, row3(), "override", "A later source shows other use only.", { status: "absent" }, 6);
+  assert.equal(third.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, 0);
+  // overriding to not in use straight away takes the location away, as the newer derivation does
+  const second = await world();
+  await rederive(second.ctx, second.taskDoc, second.draft, ra._id, "ra", 3);
+  const again = second.db.tables.derived_target_year_states.find((r) => r.target_year === 2018);
+  await applyYearDecision(second.ctx, reviewer, second.taskDoc, second.draft, again, "override", "The council register shows other use only.", { status: "absent" }, 4);
+  assert.equal(second.db.tables.derived_year_locations.filter((l) => l.target_year === 2018 && l.review_state !== "superseded").length, 0);
+});
+
+test("v4 to v5: an override of a year stored under v4 also settles it under v5", async () => {
+  const segments = [occupancies.segmentOf(v4a), occupancies.segmentOf(v4b)];
+  const stored = v4StoredRows(segments, { 2013: "reviewer_confirmed" });
+  const { db, ctx, draft, taskDoc } = await seededWorld([v4a, v4b], { derived_target_year_states: stored, derived_year_locations: v4LocationRows(segments, 2013) });
+  const row2013 = () => db.tables.derived_target_year_states.find((r) => r.target_year === 2013);
+  await applyYearDecision(ctx, reviewer, taskDoc, draft, row2013(), "override", "The parish history establishes regular services.", { status: "present" }, 4);
+  assert.deepEqual([row2013().review_state, row2013().override_status, row2013().derivation_version, row2013().inputs_hash], ["reviewer_overridden", "present", "occupancy_derivation_v5", lib.occupancyInputsHash(segments)]);
 });
 
 test("a gap whose derived unknown a reviewer confirmed can still be bridged: the confirmation is not an observation", async () => {
