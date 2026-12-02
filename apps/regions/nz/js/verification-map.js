@@ -7498,7 +7498,12 @@ class NzVerificationMap {
     maybeOpenIssueDeepLink() {
         const link = deepLinkContextFromParams(SEARCH_PARAMS);
         if (!link) return;
-        if (link.hasCoords) {
+        // a nominate link centres the map only while it is still held (a
+        // sign-out during startup retires it) and no entry or quick photo
+        // owns the view
+        const centre = link.mode !== "nominate"
+            || (this.pendingDeepLink?.mode === "nominate" && !this.pinMode && !this.quickPhoto);
+        if (link.hasCoords && centre) {
             this.map.setView([link.latitude, link.longitude], Math.max(this.map.getZoom(), 16));
         }
         // revise and nominate links wait for onBackendSignedIn, which
@@ -7537,6 +7542,8 @@ class NzVerificationMap {
         if (!link) return;
         // revising and nominating need an account in every mode (r-h4)
         if (!this.backendUser) return;
+        // a nominate link checks the client's own sign-in too
+        if (link.mode === "nominate" && this.endStaleSignIn()) return;
         this.pendingDeepLink = null;
         if (link.mode === "nominate") {
             this.applyNominateLink(link);
@@ -7595,8 +7602,9 @@ class NzVerificationMap {
         // another entry already open (a pin placed while a kept sign-in
         // loaded, or an entry opened while the link waited): enterPinMode and
         // placePin would keep that entry and its pin, so the link waits and
-        // the notice's button discards that entry first
-        if (this.pinMode) {
+        // the notice's button discards that entry first. an open quick photo
+        // holds the same card and waits likewise
+        if (this.pinMode || this.quickPhoto) {
             this.renderMapPinNotice("waiting");
             return;
         }
@@ -7680,6 +7688,21 @@ class NzVerificationMap {
         notice.hidden = false;
     }
 
+    // the client signs itself out when a call finds the token expired, and a
+    // few such calls leave the portal's cached user in place. before a held
+    // or waiting nomination acts, the two are reconciled: a client that is
+    // no longer signed in ends the portal's sign-in too, and the repaint
+    // shows the sign-in card with the request held behind it. true when it
+    // ended a stale sign-in
+    endStaleSignIn() {
+        if (!this.backendUser || this.backend?.signedIn !== false) return false;
+        this.backendUser = null;
+        this.backendLastError = "Your session expired. Sign in again.";
+        this.renderBackendPanel();
+        this.holdMapPinRequestForSignIn();
+        return true;
+    }
+
     // signed out with a request still waiting (an expired session; a
     // deliberate sign-out has already released it): the request goes back
     // behind sign-in as a held link, so the sign-in card names its point
@@ -7721,20 +7744,25 @@ class NzVerificationMap {
         if (!request) return;
         // nominating needs an account, as the held link does (r-h4); the
         // client's own state counts, since it signs out on an expired token
-        if (!this.backendUser || this.backend?.signedIn === false) {
+        if (this.endStaleSignIn()) return;
+        if (!this.backendUser) {
             this.holdMapPinRequestForSignIn();
             return;
         }
         // an entry being submitted finishes first: its success clears the
         // device record and leaves pin mode, which would close the linked
-        // entry opened meanwhile. the link keeps waiting
-        if (this.entrySubmitsInFlight > 0) return;
+        // entry opened meanwhile. an open quick photo (also while it is being
+        // sent) holds the same card. the link keeps waiting
+        if (this.entrySubmitsInFlight > 0 || this.quickPhoto) return;
         const precedence = mapPinPrecedence({
             rapidLane: RAPID_NOMINATION_ENTRY,
             savedPin: this.readRapidDraft("rapid-pin")?.pin,
         });
         const otherEntryOpen = Boolean(this.pinMode && !request.startedEntry);
-        if ((precedence === "saved_entry" || otherEntryOpen) && !this.discardEntryAttempt()) return;
+        // evidence kept on the device (back to map keeps the typed values
+        // without a pin) is lost by the discard too, so it also asks first
+        const keptDraft = Boolean(RAPID_NOMINATION_ENTRY && this.readRapidDraft("rapid-pin"));
+        if ((precedence === "saved_entry" || otherEntryOpen) && !this.discardEntryAttempt({ keptDraft })) return;
         this.applyNominateLink(request);
     }
 
@@ -13605,8 +13633,8 @@ class NzVerificationMap {
     // state (jb 2026-09-02): the device draft is discarded, pin mode torn
     // down, and nothing is left behind to resume. asks first only when
     // there is something to lose
-    discardEntryAttempt({ confirmFirst = true } = {}) {
-        const somethingToLose = Boolean(this.formDirty || this.pinConfirmed || this.quickPhotoCarry);
+    discardEntryAttempt({ confirmFirst = true, keptDraft = false } = {}) {
+        const somethingToLose = Boolean(this.formDirty || this.pinConfirmed || this.quickPhotoCarry || keptDraft);
         if (confirmFirst && somethingToLose && !window.confirm("Discard this entry? Nothing has been saved.")) return false;
         // the quick-entry draft belongs to the quick-entry lane alone
         if (RAPID_NOMINATION_ENTRY) {

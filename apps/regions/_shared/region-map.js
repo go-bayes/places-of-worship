@@ -1162,6 +1162,16 @@ function onPinClick(event, now = Date.now()) {
   else openPinCard();
 }
 
+// Enter or Space on the focused pin toggles its card, as a click does; a
+// keyboard press has no press-and-hold or drag to guard against
+function onPinKeydown(event) {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (pinCard) closePinCard();
+  else openPinCard();
+}
+
 function setPin(lngLat) {
   const coords = [lngLat.lng, lngLat.lat];
   if (!pinMarker) {
@@ -1180,7 +1190,13 @@ function setPin(lngLat) {
       setTimeout(() => { pinDragging = false; }, 80);
     });
     // tap the pin itself for its card: click on, click off
-    pinMarker.getElement().addEventListener("click", (event) => onPinClick(event));
+    const pinElement = pinMarker.getElement();
+    pinElement.addEventListener("click", (event) => onPinClick(event));
+    // keyboard: the pin is a button, and Enter or Space toggles its card
+    pinElement.setAttribute("tabindex", "0");
+    pinElement.setAttribute("role", "button");
+    pinElement.setAttribute("aria-label", "Planning pin: show options");
+    pinElement.addEventListener("keydown", (event) => onPinKeydown(event));
     showClickHint("Measuring from pin — tap it for options", { durationMs: 2400 });
   } else {
     // an open card holds the old point; close it, as a drag does

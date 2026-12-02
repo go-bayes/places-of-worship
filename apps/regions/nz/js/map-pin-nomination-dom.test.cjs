@@ -884,7 +884,7 @@ const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsS
 }
 
 
-// --- review repairs (pr #201, 2026-12-02) -------------------------------------
+// --- expired sessions, sign-out, unsaved changes and the saved entry's view ---
 
 // signing out before confirming the pin of a link-started entry retires the
 // link: sign-out releases the request before exitPinMode, which would
@@ -992,7 +992,7 @@ for (const [label, resumedBefore] of [["resumed now", false], ["resumed before",
   assert.strictEqual(noticeKind(loaded), "waiting");
 }
 
-// --- second review round (pr #201, 2026-12-02) --------------------------------
+// --- open entries, refresh expiry, submissions in flight, held-link sign-out --
 
 // another entry already open when the link is applied (a pin placed while a
 // kept sign-in loaded): the link waits, and that entry and its pin stay
@@ -1073,6 +1073,99 @@ for (const [label, resumedBefore] of [["resumed now", false], ["resumed before",
   assert.strictEqual(app.pendingDeepLink, null, "sign-out kept the held link");
   assert.strictEqual(urls.length, 1, "sign-out did not retire the held link");
   assert.ok(!new URL(urls[0], "https://example.org").searchParams.has("lat"), "sign-out left lat in the address");
+}
+
+// --- kept evidence, quick photo, a stale client sign-in and the start-up view --
+
+// evidence kept on the device without a pin (back to map) is asked about
+// before the notice's button discards another open entry
+{
+  const keptOnly = JSON.stringify({ values: { pinNameInput: "Place A" } });
+  const loaded = branchPortal({ storage: { [draftKey]: keptOnly } });
+  const { app, window: win } = loaded;
+  app.portalMode = "add";
+  app.pinMode = true;
+  app.pinMarker = { latlng: { lat: -42, lng: 173 } };
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(noticeKind(loaded), "waiting");
+  const asked = [];
+  win.confirm = message => { asked.push(message); return false; };
+  const button = () => findNodes(loaded.notice, node => node.tagName === "button")[0];
+  button().click();
+  assert.strictEqual(asked.length, 1, "kept evidence was discarded without a prompt");
+  assert.strictEqual(loaded.storage.getItem(draftKey), keptOnly, "refusing the prompt lost the kept evidence");
+  assert.strictEqual(app.pinMode, true, "refusing the prompt closed the open entry");
+  win.confirm = message => { asked.push(message); return true; };
+  button().click();
+  assert.strictEqual(asked.length, 2);
+  assert.strictEqual(loaded.storage.getItem(draftKey), null, "accepting the prompt kept the evidence");
+  assert.deepStrictEqual(callNames(loaded).slice(-3), ["setView", "enterPinMode", "placePin"], "the linked entry did not open");
+  assert.strictEqual(app.mapPinRequest.startedEntry, true);
+}
+
+// an open quick photo (or one being sent) holds the card: the link waits and
+// the notice's button does nothing until the photo is closed
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.portalMode = "add";
+  app.quickPhoto = { country: "NZ" };
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.deepStrictEqual(callNames(loaded), [], "the link acted over a quick photo");
+  assert.strictEqual(noticeKind(loaded), "waiting");
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.deepStrictEqual(callNames(loaded), [], "the button acted over a quick photo");
+  app.quickPhoto = null;
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "the link did not open once the photo closed");
+}
+
+// the client signed itself out while the portal's cached user stands: a held
+// link is not applied, and the sign-in card returns with the link behind it
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  delete app.renderBackendPanel;
+  const panel = mountSignInCard(loaded);
+  app.backendUser = { _id: "user_1" };
+  app.backend.signedIn = false;
+  app.applyPendingDeepLink();
+  assert.deepStrictEqual(callNames(loaded), [], "a held link was applied with the client signed out");
+  assert.strictEqual(app.backendUser, null, "the stale sign-in stood");
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate", "the held link was dropped");
+  assert.ok(panel.innerHTML.includes('id="googleSignInButton"'), "the sign-in card did not return");
+  assert.ok(loaded.elements.get("pendingLinkNote")?.textContent.startsWith("Sign in to nominate the place at the pin"), "the sign-in card did not name the held point");
+}
+{
+  const loaded = branchPortal({ storage: savedStorage() });
+  const { app } = loaded;
+  app.portalMode = "add";
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(noticeKind(loaded), "waiting");
+  delete app.renderBackendPanel;
+  const panel = mountSignInCard(loaded);
+  app.backendUser = { _id: "user_1" };
+  app.backend.signedIn = false;
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.strictEqual(app.backendUser, null, "the stale sign-in stood");
+  assert.strictEqual(noticeKind(loaded), null);
+  assert.ok(panel.innerHTML.includes('id="googleSignInButton"'), "the sign-in card did not return");
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
+  assert.strictEqual(loaded.storage.getItem(draftKey), draftSeed);
+}
+
+// start-up centres the map on a nominate link only while the link is held and
+// no entry or quick photo owns the view
+for (const [label, setup, expected] of [
+  ["held, nothing open", () => {}, 1],
+  ["retired by sign-out", ({ app }) => { app.pendingDeepLink = null; }, 0],
+  ["an entry open", ({ app }) => { app.pinMode = true; }, 0],
+  ["a quick photo open", ({ app }) => { app.quickPhoto = {}; }, 0],
+]) {
+  const loaded = branchPortal();
+  setup(loaded);
+  loaded.app.maybeOpenIssueDeepLink();
+  assert.strictEqual(callNames(loaded).filter(name => name === "setView").length, expected, `${label}: unexpected centring`);
 }
 
 console.log("map-pin-nomination-dom tests passed");

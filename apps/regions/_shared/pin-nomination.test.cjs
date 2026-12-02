@@ -223,8 +223,19 @@ function loadCard(opts, cleared) {
       return this;
     }
   }
+  const pinElements = [];
   class Marker {
-    constructor() { this.element = { addEventListener() {} }; }
+    constructor() {
+      const listeners = {};
+      const attributes = {};
+      this.element = {
+        listeners,
+        attributes,
+        addEventListener(type, fn) { listeners[type] = fn; },
+        setAttribute(name, value) { attributes[name] = String(value); }
+      };
+      pinElements.push(this.element);
+    }
     setLngLat(value) { this.lngLat = { lng: value[0], lat: value[1] }; return this; }
     getLngLat() { return this.lngLat; }
     addTo() { return this; }
@@ -240,7 +251,7 @@ function loadCard(opts, cleared) {
     showClickHint() {},
     referenceChanged() {}
   });
-  const names = ["pinCardElement", "setPin", "openPinCard", "refreshPinCard", "closePinCard", "clearPin"];
+  const names = ["pinCardElement", "setPin", "openPinCard", "refreshPinCard", "closePinCard", "clearPin", "onPinKeydown"];
   vm.runInContext(
     `let pinMarker = null, pinDragging = false, pinCard = null, pinLocation = null, activePlacePopup = null;\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
@@ -252,6 +263,20 @@ function loadCard(opts, cleared) {
 
   ctx.setPin({ lng: 174.7762, lat: -41.2865 });
   assert.equal(ctx.isCardOpen(), false, "the card stays closed when the pin drops");
+  // the pin is a keyboard button: focusable, named, and Enter or Space toggles
+  // the card while other keys do nothing
+  const pinEl = pinElements[0];
+  assert.equal(pinEl.attributes.tabindex, "0");
+  assert.equal(pinEl.attributes.role, "button");
+  assert.ok(pinEl.attributes["aria-label"], "the pin has no accessible name");
+  const press = (key) => pinEl.listeners.keydown({ key, preventDefault() {}, stopPropagation() {} });
+  press("a");
+  assert.equal(ctx.isCardOpen(), false, "another key opened the card");
+  press("Enter");
+  assert.equal(ctx.isCardOpen(), true, "Enter did not open the card");
+  press(" ");
+  assert.equal(ctx.isCardOpen(), false, "Space did not close the card");
+  popups.length = 0;
   ctx.openPinCard();
   assert.equal(ctx.isCardOpen(), true);
   assert.ok(linkOf(popups[0]).endsWith("&lat=-41.286500&lng=174.776200"));
@@ -388,7 +413,8 @@ function loadCard(opts, cleared) {
   assert.equal(runtime.split("tap it for options").length - 1, 2, "both hints read tap it for options");
   assert.ok(runtime.includes("Measuring from pin — tap it for options"));
   assert.ok(runtime.includes("Measuring pin dropped at the address — tap it for options"));
-  assert.ok(runtime.includes('getElement().addEventListener("click", (event) => onPinClick(event))'), "the pin's click runs onPinClick");
+  assert.ok(runtime.includes('pinElement.addEventListener("click", (event) => onPinClick(event))'), "the pin's click runs onPinClick");
+  assert.ok(runtime.includes('pinElement.addEventListener("keydown", (event) => onPinKeydown(event))'), "the pin's keydown runs onPinKeydown");
   assert.ok(/pinDragging\) return;[\s\S]{0,120}openPinCard\(\)/.test(lift("function onPinClick(")), "the click keeps the drag guard, then opens the card");
 }
 
