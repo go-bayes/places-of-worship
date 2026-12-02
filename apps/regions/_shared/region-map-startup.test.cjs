@@ -261,6 +261,42 @@ const pending = [];
     assert.equal(t.layers.l.visibility, "none", "an existing tier still hides");
     checks += 8;
   })());
+  // a v2 place's annual records carry their counted year as start_year: the
+  // later-foundations count reads the place once, from its founding record's
+  // founding_year, and the ring tier draws only that record
+  pending.push((async () => {
+    const t = make();
+    t.sandbox.syncDatedPlaces(true, true);
+    const annual = (year, extra = {}) => ({ geometry: { type: "Point" }, properties: { source: "reviewed_occupancy", pow_site_id: "pow:a", target_year: year, start_year: year, end_year: year, founding_year: 1985, ...extra } });
+    t.respond([
+      { geometry: { type: "Point" }, properties: { start_year: 1990 } },
+      annual(1989, { founding_record: true }), annual(1999), annual(2009),
+      { geometry: null, properties: { source: "reviewed_occupancy", pow_site_id: "pow:b", target_year: 1999, start_year: 1999, end_year: 1999, founding_year: 1960 } },
+      { geometry: { type: "Point" }, properties: { kind: "period", period_start_year: 1985 } }
+    ]);
+    await settle();
+    assert.deepEqual([...t.sandbox.state().datedStartYears], [1990, 1985], "each place's founding is read once, never from a counted year");
+    // evaluate the ring filter on each feature
+    const evaluate = (expr, f) => {
+      const [op, ...args] = expr;
+      const pr = f.properties;
+      if (op === "all") return args.every((a) => evaluate(a, f));
+      if (op === "any") return args.some((a) => evaluate(a, f));
+      if (op === "!") return !evaluate(args[0], f);
+      if (op === "has") return Object.prototype.hasOwnProperty.call(pr, args[0]);
+      const value = (a) => (Array.isArray(a) ? (a[0] === "get" ? pr[a[1]] : a[0] === "geometry-type" ? f.geometry && f.geometry.type : undefined) : a);
+      if (op === "==") return value(args[0]) === value(args[1]);
+      if (op === ">") return value(args[0]) > value(args[1]);
+      throw new Error(`unexpected operator ${op}`);
+    };
+    const ringed = (year) => [
+      { geometry: { type: "Point" }, properties: { start_year: 1990 } },
+      annual(1989, { founding_record: true }), annual(1999), annual(2009)
+    ].filter((f) => evaluate(t.sandbox.datedFutureFilter(year), f)).map((f) => f.properties.target_year || f.properties.start_year);
+    assert.deepEqual(ringed(1980), [1990, 1989], "before its founding the place has one ring, at its founding record");
+    assert.deepEqual(ringed(1995), [], "a place founded before the year has no ring, whatever years it is counted in later");
+    checks += 3;
+  })());
 }
 
 // 4. switcher rows are prerendered on moderate intent; a prerendered page

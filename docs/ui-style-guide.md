@@ -77,6 +77,55 @@ and is dated in place.
   validation, diff, replay, and rebuild have happened.
 - Use `not assessed` when no one checked a target year.
 - Use `uncertain` when a source was checked but does not settle the question.
+- Definition 0.1.7 relabel (2026-12-02): the yearly
+  statuses read `In use`, `Not in use`, `Uncertain`, `Unknown` and
+  `Not assessed`, in the pills, the status filter, the legend and the hand
+  grid. The existence-status select keeps existence words (`Exists`, `No
+  longer exists`, `Uncertain`), since it records whether the place
+  physically exists, not its worship use. The stored values do not change:
+  `present` reads in use and `absent` not in use, as published in
+  `schemas/README.md`. `Unknown` is new: no source covers the year. Each
+  label comes from `apps/regions/nz/js/status-vocabulary.js`, never from
+  a string typed in a screen. The legend shows the glosses at all times:
+  uncertain, "the evidence leaves open whether worship took place";
+  unknown, "no source covers this year"; not assessed, "not yet
+  reviewed". Each status also carries a glyph as its non-colour cue
+  (`●` in use, `✕` not in use, `◐` uncertain, `?` unknown, `○` not
+  assessed, as the map's hollow marker is), drawn `aria-hidden` beside
+  the label. Both portals read the glyphs from one table in
+  `status-vocabulary.js`. In the review portal an uncertain pill is
+  indigo, the uncertain tag's colour; amber stays for awaiting review.
+- The period card (2026-12-02) opens with `What is this card?` (`A period
+  of worship`, `One dated record of worship`, `The site was used only for
+  other purposes`, `The source says nothing either way about worship`) and
+  hides the fields that do not apply. A card that records other use or a
+  silent source asks no worship question: its dates read `From` and `To`,
+  it asks for no start or end basis or end reason, and its legend names
+  its kind (`Other use 2`, `Record 3`). Trying another kind and coming
+  back restores what the contributor typed. A worship card asks `What does the
+  source show?` as four checkboxes and, for a multi-year period, the
+  coverage question with no default. Frequency reads `How often?`, from
+  `Weekly or more often` to `Not stated`; `Uncertain` is no longer offered
+  and shows only on a card that already carries it. The end reasons read
+  `Worship stopped` and `Moved to a different property`; "(a new place)"
+  and "parcel" are retired, since a destination may already be a place of
+  worship and a building may move within a precinct, compound or customary
+  holding.
+- `Add another community here` (2026-12-02) asks first: "Does one body
+  schedule the worship and appoint or authorise the leaders for this
+  community and those already here, in the same precinct?" `Yes` adds the
+  community to this place and requires the organising body; `Not sure`
+  adds it flagged for review, and the record cannot be accepted until a
+  reviewer settles whether it is one place or two; `No` offers `Add a new place here instead`, which drops a pin at
+  the same point and tells the reviewer the two places may share a
+  precinct.
+- Confidence offers `High`, `Moderate` and `Low` with their criteria
+  beside the select; `High` asks for the second source. The periods'
+  confidence is chosen for them and is never taken from the evidence
+  record's numeric assessment. The change class reads `A change in the
+  world: worship began, worship stopped, or another use began`, `A
+  correction to the map record` or `Not sure`; the copy never says the
+  portal records a place as closed.
 
 ## Layout
 
@@ -100,7 +149,9 @@ the row under it (2026-11-03). The Google button takes a fixed width in
 pixels, so on a phone the portal measures its cell (200 px at least) when
 the card renders. After sign-in the sidebar returns with the work. The
 marker legend is a grid (JB ruling, 2026-11-03, UI item 8): fill rows
-(`present`, `absent`, `uncertain`, `not assessed`, the target-year status)
+(`In use`, `Not in use`, `Uncertain`, `Unknown`, `Not assessed`, the
+target-year status, relabelled for definition 0.1.7 on 2026-12-02 with
+the glosses under the grid)
 against ring columns (`open case`, `validated`, `validated absent`,
 `disputed`), each cell a marker drawn with the map's own
 `.verification-marker` classes, then `in review`, `your nomination` and
@@ -142,12 +193,13 @@ tap to revise`. The dots paint on canvas tiles, never as DOM paths (the
 overview tiles of a phone's viewport at country scale carried 317,000
 places across Europe, 7,500 of them in Sweden, and iOS Safari killed the
 page on the first pinch, 2026-09-22); below zoom 8 only the portal's own
-country's `ra-dots-<cc>-20260722` archive loads (a country with no archive
-gets the grid-thinned `places-overview-v2-20260722-grid` overview, whose
-dots name nothing and zoom the map in when tapped; the United States,
-Germany and Italy, whose archives exceed 10 MB, use that overview below zoom
-6 and the thinned places tier at zooms 6 and 7), and from zoom 8 every
-place draws, a neighbour's dot with its own portal named in the popup.
+country's `ra-dots-<cc>-20260901` archive loads (a country with no archive
+gets the grid-thinned `places-overview-v2-20260901-grid` overview, whose
+dots name nothing and zoom the map in when tapped; the United States, whose
+archive exceeds 10 MB, uses that overview below zoom 6 and the thinned
+places tier at zooms 6 and 7), and from zoom 8 every place draws, a
+neighbour's dot with its own portal named in the popup. The portals never
+draw the public map's possible or former places.
 
 Under the zoom buttons at the top left of the map are two icon buttons of
 one shape (`.map-icon-control` in `apps/regions/_shared/theme.css`: 44 px,
@@ -225,12 +277,13 @@ Do not reuse these colours for unrelated meanings.
 | Meaning | Current class | Current colours (the dark set; light values in the Theme table) |
 | --- | --- | --- |
 | Primary action, focus, links, and the validated ring | `button.primary`, `.workflow-step.active`, links, focus outlines | the one blue `--action` `#7fb3e6`, hover `#93c1ec`, soft `#1b3550` (PR-H3: headings are ink, not blue) |
-| Present target-year state | `.status-present`, `.workflow-step.done` | green, `--present` `#6fcf97` on `--present-soft` `#163a26` |
-| Absent target-year state | `.status-absent` | neutral grey, `--absent` `#b8c2d0` on `--absent-soft` `#2c3a48` |
+| Present target-year state (reads `In use` since 2026-12-02) | `.status-present`, `.workflow-step.done` | green, `--present` `#6fcf97` on `--present-soft` `#163a26` |
+| Absent target-year state (reads `Not in use` since 2026-12-02) | `.status-absent` | neutral grey, `--absent` `#b8c2d0` on `--absent-soft` `#2c3a48` |
 | Caution or act now, in text | `.pill.amber`, `.skip-form button.skip-confirm`, `.state-pill.tone-act` | the one amber pair `--caution` `#f2c14e` on `--caution-soft` `#3f3110`, `--caution-strong` `#e0a800` for borders (PR-H3, 2026-09-04). Since 2026-11-03 the amber no longer marks the map: see the next two rows |
 | Uncertain target-year status on the map — the marker fill only, never a pill | `statusColor()` in `js/verification-map.js`, `.legend-mark.legend-fill-uncertain` | indigo `--marker-uncertain` `#6366f1` (JB ruling, 2026-11-03, UI item 8 (a): "go with (a) plus (b)"). The `.status-uncertain` tag follows in indigo text, `--uncertain` `#a5b4fc` on `--uncertain-soft` `#262a52` (6.9:1; JB, 2026-11-03: "indigo for uncertain, keep act tags amber"), so the tag and the fill agree; the act tags (`Changes requested`, `Reopened`) keep the caution amber, which means the viewer must act |
 | Disputed validation state on the map — the ring only | `.verification-marker.vm-disputed`, `.legend-dot.vm-disputed-swatch` on both portals (the review portal's `changes requested or reopened`) | red-violet `--marker-disputed` `#c8218e` (JB ruling, 2026-11-03, UI item 8 (b)), replacing `--caution-strong`, so the disputed ring no longer reads as the open-case amber |
 | Not assessed | `.status-not-assessed`; the map marker is hollow white with a `--muted` border (PR-H3) | `--not-assessed` `#8fb8e0` on `--not-assessed-soft` `#1b3550` |
+| Unknown target-year status (definition 0.1.7: no source covers the year) | `.status-unknown`; the map marker and legend cell are hatched (`.vm-status-unknown`, `.legend-fill-unknown`), never the not-in-use grey or the hollow not-assessed mark | earth brown, `--unknown` `#b3804d` on `--unknown-soft` `#2a2016` (proposed 2026-12-02, pending approval) |
 | Warning or demo-only message | `.demo-warning` | amber warning |
 | Disabled or unavailable state | `.disabled-panel`, `.backend-card.disabled` | light grey |
 | Unreviewed place on the map (an open case an RA can revise) — marks only, never a status pill | `.legend-dot.context-dot-swatch`, `--marker-unvalidated`, the `vm-unvalidated` ring on task markers, `COLOUR` and `HALO` in `js/unvalidated-places.js` (shared by the RA and review portals) | amber disc `#f59e0b` with a white halo, on every basemap (JB ruling R-D1′, 2026-09-04 afternoon: "any PoW that has not been reviewed should be in amber; all cases are open", overriding the morning's slate R-D1). Every place no reviewer has confirmed is an open case and wears this amber, the only amber on the map since 2026-11-03: the uncertain fill and the disputed ring have their own marker tokens. |
@@ -244,7 +297,16 @@ If these colours change, update both the CSS and this table. Since PR-H3 (2026-0
 
 Both portals share one token sheet, `apps/regions/_shared/theme.css`, and dark is the one theme (JB, 2026-09-21: "the dark theme is beautiful. can we simply make that default with no options?"). This supersedes the three-state control of R-U2 (2026-09-19): there is no Auto, Light or Dark button, no stored choice, and no light set in the sheet; the light values stay in the table below as the record of what the pages carried. The meanings are ruled and the dark values are approved (JB, 2026-09-21); every later value change goes through this table as a dated ruling. `apps/regions/_shared/theme.js` runs in `<head>` before the stylesheets and marks `<html>` with `data-theme="dark"` and `data-theme-effective="dark"` before paint; `PowTheme.get()`, `effective()` and `set()` all answer `dark`, so callers keep their shape. The Streets basemap is MapTiler's `streets-v2-dark` raster where a key ships and the OpenStreetMap tiles under a CSS filter otherwise (`.streets-tiles-filtered`); Hybrid and Satellite are never darkened (R-U3: darkened imagery misreads buildings). Marker halos use `--marker-halo` (white on every surface), never `--panel`. Shadows and veils are tokens too (`--shade-*`, `--veil`, `--action-glow`, `--present-glow`); no `rgba()` literal remains in either page.
 
-| Token | Light (retired 2026-09-21, record only) | Dark (approved 2026-09-21) |
+**Proposal, 2026-11-20, pending Joseph's ruling: the three-state control returns, with Dark the default.** The 2026-09-21 ruling above stands until Joseph rules on this proposal. The reason is practical: research assistants record places outdoors on phones, and a dark interface is hard to read in sunlight. The proposal changes nobody's screen unless they choose.
+
+- The control offers `Dark`, `Light` and `Auto`; Auto follows the device's own setting. It is small and quiet, in the basemap switch's segmented idiom (the choice in force filled in `--action`), and no other colour, type or component is added.
+- Placement: on the contributor portal it sits at the end of the header's `Exit` / `Guide` row, where R-U2 put it; on the review portal it sits in the header beside `Guide`. At 700 px and under neither header has room, so a second copy sits in the `Map data` panel on the map (first in the panel on the contributor portal, beside the bar on the review portal), and the header copy hides. One copy shows at any width, and both follow the same choice.
+- `apps/regions/_shared/theme.js` reads the choice before the stylesheets load and marks `<html>` with `data-theme` (the choice) and `data-theme-effective` (`dark` or `light`) before paint, so nothing flashes. The device keeps the choice under a new key, `pow-theme-choice`, so a choice made on the day R-U2's control was live does not return. Blocked storage holds the choice in memory for the page's life. `theme.css` keeps the dark set on `:root` and carries the light set under `:root[data-theme-effective="light"]`. Making Auto the default is one line in `theme.js`: `DEFAULT_CHOICE = "auto"`.
+- Basemap: in Light, Streets is the ordinary OpenStreetMap street map; in Dark it stays as now. Hybrid and Satellite never change in either theme (R-U3).
+- Map marks keep their colours in both themes, since they sit on the basemap and the default basemap, Hybrid, never changes. Under the light set a mark (`.verification-marker`, `.legend-dot`) keeps the dark values of the tokens it draws in, and its edge and hollow centre take the new `--marker-edge` (`#17202a`, the dark panel colour, in both sets). One change is forced: on the light Streets map the pale rings fall under 3:1 against the land colour (OpenStreetMap's `#f2efe9`): the validated blue 1.9:1, the validated-absent ink ring 1.0:1, the nomination teal 1.6:1 and the open-case amber 1.9:1. So on the light Streets map and in the light legend each mark takes a solid 1 px outer edge in `--marker-edge` just outside its outermost ring, as on imagery it takes a white halo: a CSS `outline` set off by the ring's reach on the DOM markers, the dropped pin and the legend swatches, a ring outside the selection outline on the review portal's selected case, and on the canvas dots of unreviewed places a dark stroke drawn under the white halo, reaching 1.5 px beyond it (`js/unvalidated-places.js`). The other overlays (the position's accuracy circle, approximate-location areas, relocation lines) are left alone. The colours do not change; the dropped pin and the selected case's outline keep their dark red (`#f28b82`) in both themes.
+- The light values for the tokens added since 2026-09-21 are in the table below. The retired light value of `--action` (`#1f618d`) was not used for the validated ring: under protanopia it stands only 3.3 in ΔE00 from the red-violet disputed ring, against 32.2 for the dark value the ring keeps.
+
+| Token | Light (retired 2026-09-21; proposed for restoration 2026-11-20) | Dark (approved 2026-09-21) |
 | --- | --- | --- |
 | `--bg` | `#f4f6f8` | `#0f1620` |
 | `--panel` | `#ffffff` | `#17202a` |
@@ -261,10 +323,10 @@ Both portals share one token sheet, `apps/regions/_shared/theme.css`, and dark i
 | `--caution` | `#6b4e00` | `#f2c14e` |
 | `--caution-soft` | `#fff4dc` | `#3f3110` |
 | `--caution-strong` | `#9a6700` | `#e0a800` |
-| `--marker-uncertain` | none (added 2026-11-03) | `#6366f1` |
-| `--marker-disputed` | none (added 2026-11-03) | `#c8218e` |
-| `--uncertain` | none (added 2026-11-03) | `#a5b4fc` |
-| `--uncertain-soft` | none (added 2026-11-03) | `#262a52` |
+| `--marker-uncertain` | `#6366f1` (proposed 2026-11-20, as dark) | `#6366f1` |
+| `--marker-disputed` | `#c8218e` (proposed 2026-11-20, as dark) | `#c8218e` |
+| `--uncertain` | `#4338ca` (proposed 2026-11-20) | `#a5b4fc` |
+| `--uncertain-soft` | `#eef0ff` (proposed 2026-11-20) | `#262a52` |
 | `--present` | `#145a32` | `#6fcf97` |
 | `--present-soft` | `#dff3e6` | `#163a26` |
 | `--absent` | `#374151` | `#b8c2d0` |
@@ -274,8 +336,11 @@ Both portals share one token sheet, `apps/regions/_shared/theme.css`, and dark i
 | `--entry` | `#0f766e` | `#5fd3c4` |
 | `--entry-soft` | `#e6f4f1` | `#123a36` |
 | `--stale` | `#7d3c98` | `#c69ae0` |
+| `--unknown` | `#7a4f24` (proposed 2026-12-02) | `#b3804d` (proposed 2026-12-02, awaiting approval) |
+| `--unknown-soft` | `#f6ede3` (proposed 2026-12-02) | `#2a2016` (proposed 2026-12-02, awaiting approval) |
 | `--marker-unvalidated` | `#f59e0b` | `#f59e0b` |
 | `--marker-halo` | `#ffffff` | `#ffffff` |
+| `--marker-edge` | `#17202a` (added 2026-11-20, as dark) | `#17202a` (added 2026-11-20; the dark `--panel`) |
 | `--shade-soft` | `rgba(15, 23, 42, 0.12)` | `rgba(0, 0, 0, 0.35)` |
 | `--shade` | `rgba(15, 23, 42, 0.25)` | `rgba(0, 0, 0, 0.5)` |
 | `--shade-deep` | `rgba(15, 23, 42, 0.35)` | `rgba(0, 0, 0, 0.6)` |
@@ -297,23 +362,74 @@ Contrast (WCAG relative luminance) on the pairs the pages actually draw; the Dar
 | `--danger` on `--panel` | 6.6:1 | 6.9:1 |
 | `--caution` on `--panel` | 7.7:1 | 9.8:1 |
 | `--panel` on `--caution-strong` | 4.9:1 | 7.7:1 |
-| `--marker-uncertain` on `--panel` (the fill inside the marker's border) | none | 3.7:1 |
-| `--uncertain` on `--uncertain-soft` (the uncertain tag) | none | 6.9:1 |
-| `--marker-disputed` on `--panel` (the ring on the dark Streets map) | none | 3.2:1 |
-| `--marker-disputed` on `--marker-halo` (the ring between its halos) | none | 5.2:1 |
+| `--marker-uncertain` on `--marker-edge` (the fill inside the marker's border, which is `--marker-edge`, `#17202a`, in both themes) | 3.7:1 | 3.7:1 |
+| `--uncertain` on `--uncertain-soft` (the uncertain tag) | 7.0:1 | 6.9:1 |
+| `--marker-disputed` on `--panel` (the ring on the dark Streets map) | 5.2:1 on the light legend | 3.2:1 |
+| `--marker-disputed` on `--marker-halo` (the ring between its halos) | 5.2:1 | 5.2:1 |
 | `--present` on `--panel` | 8.3:1 | 8.7:1 |
 | `--entry` on `--panel` | 5.5:1 | 9.1:1 |
 | `--not-assessed` on `--panel` | 8.7:1 | 7.9:1 |
 | `--absent` on `--panel` | 10.3:1 | 9.1:1 |
+| `--unknown` on `--unknown-soft` (the unknown tag, proposed 2026-12-02) | 6.1:1 | 4.6:1 |
+| `--unknown` on `--panel` and on `--marker-edge` (the unknown fill inside the marker's border) | 7.1:1 | 4.8:1 |
 | `--ink` on `--bg` | 15.2:1 | 15.4:1 |
+| `--marker-edge` on the light Streets land (`#f2efe9`), the marks' outer edge as specified (proposed 2026-11-20) | 14.3:1 | not drawn |
+| The edge as rendered on the DOM markers (validated, validated absent, open case, disputed, in review, nomination) | 6.6:1 to 13.01:1 at 1x, 12.51:1 to 14.3:1 at 2x | not drawn |
+| The dropped pin's edge as rendered, at 1x; at 2x | 6.8:1 to 12.2:1; 14.3:1 | not drawn |
+| The places-tier dots' edge as rendered (from zoom 8 in New Zealand and from zoom 6 in Germany, Italy and the United States), median and tenth percentile, at 1x; at 2x | 14.0:1 to 14.3:1 and 7.6:1 to 9.6:1; 8.8:1 to 8.9:1 and 6.0:1 to 6.1:1 | not drawn |
+| The overview dots' edge as rendered (below zoom 8 in New Zealand and below zoom 6 in Germany, Italy and the United States), median and tenth percentile, at 1x; at 2x | 14.3:1 and 11.3:1; 9.6:1 and 7.4:1 | not drawn |
+| `--marker-edge` on the light legend (`--veil` over the map, near `#ffffff`) | 16.5:1 | not drawn |
+| Rings and fills against `--marker-edge`, the weakest pairs: `--marker-disputed`, `--marker-uncertain`, the validated blue `#7fb3e6`, the open-case amber | 3.2:1, 3.7:1, 7.4:1, 7.7:1 | as Light |
+
+The rendered figures were measured in Chromium against `#f2efe9`, with the basemap tiles hidden so that land is the only neighbour: DOM markers 13 and 14 px wide, at both whole-pixel positions and the fractional positions Leaflet gives markers on a desktop map, reading the strongest pixel of the outer edge along rays from each mark's centre (the four axes for a DOM mark, from the centre of every isolated disc for the dots); each range spans two independent measurements, except the overview dots, whose small discs one sampler could not isolate at 1x, so their 1x figures are the other measurement's and their 2x figures this one's. Every figure clears 3:1.
+
+Marker separation, proposed 2026-11-20. The marker colours are the same in both themes, so the 2026-11-03 test applies unchanged; the table records it for the light set. CIEDE2000 colour difference (ΔE00) under normal vision and under simulated deuteranopia and protanopia (Machado, Oliveira and Fernandes 2009, full severity), for the pairs a reader must tell apart:
+
+| Pair | Normal | Deuteranopia | Protanopia |
+| --- | --- | --- | --- |
+| `--marker-uncertain` fill / open-case amber | 62.6 | 69.1 | 64.3 |
+| `--marker-disputed` ring / open-case amber | 58.9 | 44.7 | 58.6 |
+| `--marker-disputed` ring / validated ring (`#7fb3e6`) | 48.1 | 20.3 | 32.2 |
+| `--marker-uncertain` fill / `--marker-disputed` ring | 27.6 | 18.8 | 16.8 |
+| validated ring / open-case amber | 47.1 | 52.3 | 49.5 |
+| validated ring / validated-absent ring (`#e8edf3`) | 21.6 | 22.8 | 20.1 |
+| nomination ring (`#5fd3c4`) / validated ring | 25.3 | 15.2 | 21.5 |
+| `--marker-uncertain` fill / present fill (`#6fcf97`) | 52.5 | 48.8 | 52.5 |
+| `--marker-uncertain` fill / absent fill (`#b8c2d0`) | 28.3 | 31.3 | 29.4 |
+| Rejected: the retired light `--action` (`#1f618d`) as the validated ring / `--marker-disputed` ring | 43.5 | 15.7 | 3.3 |
+| `--unknown` fill (`#b3804d`, proposed 2026-12-02) / open-case amber | 16.7 | 16.6 | 15.6 |
+| `--unknown` fill / present fill | 39.3 | 15.5 | 19.3 |
+| `--unknown` fill / absent fill | 32.1 | 32.5 | 33.4 |
+| `--unknown` fill / `--marker-uncertain` fill | 49.1 | 55.7 | 52.4 |
+| `--unknown` fill / `--marker-disputed` ring | 43.6 | 32.6 | 44.9 |
+| `--unknown` fill / nomination ring | 41.2 | 29.7 | 26.7 |
+
+The unknown pair (proposed 2026-12-02, awaiting approval) was chosen by the same test, searching hue, saturation and lightness for the fill with the largest smallest ΔE00 to every marker colour, the validated and validated-absent rings, the halo and the panel, among fills at 4.5:1 or more on the dark panel. The palette is crowded: the best fill found stands 15.5 from the present fill under deuteranopia, against 17 to 28 for the 2026-11-03 picks. Unknown therefore also wears a diagonal hatch of `--unknown` and `--unknown-soft` as its non-colour cue on the map and in the legend, and the glyph `?` on its pill.
+
+### Possible or former places on the public map
+
+One checkbox row in the public map's key, "Possible or former places", on the global map and every country page (JB ruling, 2026-11-23: "Strict + flagged extras"), draws buildings OpenStreetMap maps as a church, mosque, temple, synagogue or chapel without the place-of-worship tag as hollow rings from zoom 8 (`apps/regions/_shared/region-map.js`, `POSSIBLE_*`). The row sits under the religion list and above the total: a native checkbox, the ring swatch, the label, and a muted qualifier under it, "not counted", which reads "appear when you zoom in" while the switch is on below zoom 8. It is unchecked on every page load and carried in no link or stored state. The rings draw only beside the 1 September 2026 snapshot dots, in the "Points: all" mode: not with the points off, and not in "Points: period", which shows only places dated evidence puts in the census year. The legend and the switch are one row, so the key needs no separate legend entry. The ring is two strokes and no fill: a white inner ring (`#ffffff`, 1.25 px) inside a slate outer ring (`#334155`, 1.5 px, the dated layer's later-foundation slate). It carries no religion colour, because most of these buildings have no religion tag and colour would make them read as counted places; the shape carries the meaning, so nothing depends on colour. Its outer edge stays inside a place dot's at every zoom, and it draws beneath the dots. A counted dot within 12 px of a click or tap takes priority over a ring. Dated places and Pulotu culture symbols take priority when hit directly. A ring's hover label stands 10 px clear of the ring and hides while the ring's popup is open. The popup offers Street View and Open OSM. A counted-place click clears the ring’s hover label. Hiding rings closes their popups and clears their hover labels and cursor. The same cleanup applies below zoom 8 and to rings excluded by a religion filter. The portals never draw these rings.
+
+The two strokes divide the work: the slate ring holds 3:1 against any background of relative luminance 0.254 or more, and the white ring against any of 0.30 or less, so one of them holds 3:1 against every basemap colour. Measured on 2026-11-23 against the basemap pixels 2.5 to 5 px outside 13 rings at desktop width (Rome at zoom 14.5, Wellington at 13.5 and the outskirts of Munich at 12.5, census layer off), with the design colours:
+
+| Basemap | Background luminance | Slate ring | White ring | Better of the two, lowest | Place-dot edge `#0b0c10`, lowest |
+| --- | --- | --- | --- | --- | --- |
+| Backdrop (the default) | 0.16 to 0.98 | 2.1 to 10.2:1 | 1.0 to 5.0:1 | 3.6:1 (median 8.3:1) | 4.0:1 |
+| Streets | 0.66 to 0.90 | 7.0 to 9.3:1 | 1.1 to 1.5:1 | 7.0:1 | 13.2:1 |
+| Satellite | 0.05 to 0.20 | 1.0 to 2.5:1 | 4.2 to 10.7:1 | 4.2:1 (median 6.2:1) | 1.8:1 (median 3.2:1) |
+| OpenStreetMap | 0.53 to 0.95 | 5.8 to 9.9:1 | 1.0 to 1.8:1 | 5.8:1 | 10.9:1 |
+| Dataviz | 0.77 to 0.96 | 8.1 to 9.9:1 | 1.0 to 1.3:1 | 8.1:1 | 15.2:1 |
+
+The public map has no Hybrid basemap; Satellite is its imagery case. Read from the rendered pixels instead, where the strokes are antialiased, the better stroke reached a median of 5.2:1 on Satellite at a device pixel ratio of 1 but fell to 1.4:1 at one ring, where the antialiased white stroke blended into the imagery; at a ratio of 2 (phones, two rings a basemap) the lowest rendered figure was 4.6:1.
 
 ## Status Components
 
 Use pill or badge components for short machine states:
 
 - `.state-pill` with a `tone-*` class: the task's state for the current viewer, from `PowTaskPresentation.present()` (one per row, first in the row).
-- `.status-pill`: target-year status such as `present`, `absent`, `uncertain`,
-  or `not assessed`.
+- `.status-pill`: target-year status, `In use`, `Not in use`, `Uncertain`,
+  `Unknown` or `Not assessed` (definition 0.1.7, 2026-12-02), led by its
+  glyph and carrying the status's gloss as its title.
 - `.ra-initials`: RA initials or session count.
 - `.confidence-panel .pill` (2026-10-01): the provisional tier of a recorded scorer judgment, `screened`, `review` or `escalate`, first in the pill row of the review portal's `Recorded confidence` panel, beside `AI-generated` and `Deterministic, uncalibrated`. Amber (`.pill.amber`) for `escalate` alone, the open-case colour; uncoloured (`.pill.grey`) otherwise; never green, because no tier accepts ([confidence standard](confidence-standard.md)). Each deterministic judgment also carries a `provisional` pill beside its categorical assessment. One muted line under the panel's pills says what the tier means; a further sentence explains scorer confidence once per panel. The numbers sit in a `.field-grid` beside their cut points, and no bar or percentage is drawn.
 

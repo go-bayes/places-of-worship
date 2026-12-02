@@ -196,3 +196,60 @@ are structural generation differences, not data defects:
   class as the US/Romania generation differences; awaiting the
   schema-versioning ruling.
 - NZ SA2 (1): a single extra `service_url` property.
+
+## Definition 0.1.7 vocabulary (2026-12-02)
+
+The portal records yearly statuses, community-use links and place links under version 0.1.7 of the [operational definition](../docs/operational-definition.md). The stored values below are what exports carry. `apps/regions/nz/js/status-vocabulary.js` holds the labels the portal shows, and `convex/lib/statusVocabulary.node-test.mjs` holds those labels to the validators in `convex/model.ts`.
+
+### Yearly status of a place
+
+The stored values `present` and `absent` are kept, so earlier exports and readers stay valid. They read as follows.
+
+| Stored | Label | Meaning |
+|---|---|---|
+| `present` | In use | at least one community's worship there is established in that year |
+| `absent` | Not in use | a source shows that no qualifying worship took place there in that year |
+| `uncertain` | Uncertain | the evidence leaves open whether qualifying worship took place |
+| `unknown` | Unknown | no source covers the year |
+| `not_assessed` | Not assessed | not yet reviewed |
+
+`unknown` is new in 0.1.7. Earlier exports wrote years that no source covered as `uncertain`. A reader that counts places in use counts `present` only, and treats `unknown` and `not_assessed` as not counted.
+
+### Yearly status of a community-use link
+
+Each community's worship at a place is a community-use link with its own yearly status: `in_use`, `not_in_use`, `uncertain` or `unknown`. The place is in use in a year when at least one of its links is in use. A link that is not in use does not make the place not in use: when one community leaves, another may still worship there. A link's status carries the same meanings as the place's, restricted to that community.
+
+### Bridged years
+
+A gap between two records of one community, with no source covering the years between, derives `unknown`. A reviewer may judge that worship continued across the gap. Those years then carry status `present`, basis `bridged`, and `gap_years`, the number of years between the two records. A study can leave bridged years out, or weight them by `gap_years`. A bridge applies only while its years match the gap the derivation reports; after an edit that moves a record, the bridge is stale and is not applied.
+
+### Place links and their direction
+
+Every place link reads from this place (`from`) to the other place (`to`).
+
+| Type | Meaning |
+|---|---|
+| `moved_from` | this place's community came from the other place |
+| `by_location` | the two places share a location, with no continuation between them |
+| `possible_continuation` | this place may continue the other; the evidence does not settle it |
+| `reuses_building` | this place reuses the other's building |
+| `shares_precinct` | the two places share a precinct; the relation is symmetric |
+| `component_of` | this place is a part of the other |
+| `predecessor` | the other place came before this one |
+| `merged_into` | this place was merged into the other |
+| `split_from` | this place was split from the other |
+
+### The counting unit
+
+Counts are recovered from place identifiers. The place registry's `site_id` is the place-of-worship identifier, and every count of places is a count of distinct `site_id` values. An OpenStreetMap object, a task, a community and a community-use link are not places: two places can share one OpenStreetMap point, one place can have several tasks, and one place can hold several communities. [frozen-exports.md](../docs/development/frozen-exports.md) states the rule for each export file.
+
+### Confidence levels
+
+The categorical confidence of a recorded status (`high`, `moderate`, `low`) is a reviewer's judgement against the [confidence standard](../docs/confidence-standard.md). It is not a probability. Do not pool these levels with calibrated registration scores, such as an OpenStreetMap record's registration score, on one scale (definition 0.1.7, ruling of 2026-12-01). The wide export's `target_year_<y>_probability` column is deprecated for this reason and stays for one release.
+
+### Schema changes
+
+- `change-event.schema.json`: `unknown` joins the target-year statuses; `target_year_affects[].basis` takes the portal's bases, including `bridged`, with `gap_years`; the place link types join `relation_type`; `site_closed` and `site_relocated` are deprecated and stay valid.
+- `site.schema.json`: the status values `closed` and `relocated` are deprecated and stay valid; `site_id` is described as the place-of-worship identifier.
+- `data-manifest.schema.json`: optional `definition_stamp` and `derivation_version`.
+- `organisation.schema.json`: one organisation may link to many places.

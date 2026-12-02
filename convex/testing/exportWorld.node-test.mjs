@@ -56,6 +56,7 @@ export function world() {
     review_decisions: [], agent_reviews: [], sources: [], task_batches: [],
     task_acceptances: [], export_batches: [], review_snapshots: [],
     export_runs: [], export_run_members: [], evidence_attachments: [], agent_judgments: [], agent_first_pass_receipts: [],
+    places: [], place_refs: [], place_links: [], occupancy_links: [], occupancy_bridges: [], communities: [],
   };
   // functions scheduled through ctx.scheduler, run by helper.drainScheduled()
   const scheduled = [];
