@@ -7,7 +7,7 @@ Martin running in Docker on a Google VM.
 ## Quick Architecture
 - Frontend: GitHub Pages, entry point `apps/global/index.html`.
 - Basemap: MapTiler Cloud styles (CARTO Light fallback).
-- Data tiles: Martin on GCP VM, serving from `/srv/tiles`.
+- Data tiles: Martin on GCP VM, serving from `<tiles-dir>`.
 - Street View: Google Maps JS API in popups.
 - DNS:
   - `www.placesmap.org` + `placesmap.org` -> GitHub Pages.
@@ -48,7 +48,7 @@ Keep DNS records in a private ops note (git-ignored). At most, note the record
 ## Tile Pipeline (Local -> GCS -> VM)
 1. Generate `.mbtiles` or `.pmtiles` locally (Tippecanoe).
 2. Upload to Google Cloud Storage bucket.
-3. Sync tiles down to the VM at `/srv/tiles`.
+3. Sync tiles down to the VM at `<tiles-dir>`.
 4. Restart or reload the Martin container if needed.
 
 ### Step-by-Step (annotated)
@@ -63,8 +63,8 @@ Use this for a full tile refresh when you are tired or returning after a break.
 - Confirm the upload date and object sizes match the local files.
 
 3) Sync tiles onto the VM
-- Copy from GCS to the VM directory `/srv/tiles`.
-- Confirm the tiles exist on the VM with `ls -lh /srv/tiles`.
+- Copy from GCS to the VM directory `<tiles-dir>`.
+- Confirm the tiles exist on the VM with `ls -lh <tiles-dir>`.
 
 4) Restart Martin
 - Restart the container and check logs for errors.
@@ -89,7 +89,7 @@ These are the minimum facts to capture for future diagnosis:
 ### Storage
 - GCS bucket name + region (redact if needed in public docs).
 - The most recent tile upload timestamp.
-- VM directory contents under `/srv/tiles`.
+- VM directory contents under `<tiles-dir>`.
 
 ### Martin Runtime
 - Container name, image tag, and port mapping.
@@ -108,37 +108,31 @@ These are the minimum facts to capture for future diagnosis:
 - Zone/Project: <GCP_PROJECT>/<ZONE>
 - SSH command: <ssh-command>
 
-### VM Profile (current)
-- Name: instance-template-<redacted>
-- Zone: australia-southeast2-a
-- OS image: debian-12-bookworm-v20251209 (x86_64)
-- Machine type: e2-small (2 vCPU, 2 GB RAM)
-- Disk: 10 GB balanced persistent disk
-- Service account: tiles-reader@places-of-worship<redacted>.iam.gserviceaccount.com
-- Storage scope: read-only
+### VM Profile
+- The VM's name, zone, image, size and service account are kept in the project's private records.
 
 ### Container Details (fill in)
 - Docker image: `ghcr.io/maplibre/martin:latest`
-- Container name: `magical_satoshi`
+- Container name: `<container>`
 - Config path: none (Martin launched with CLI args)
 - Ports: `3000:3000` (TCP)
 
 ### Check Ports (example)
 ```bash
-docker port magical_satoshi
+docker port <container>
 ```
 
 ### Current Martin Command
 Martin is started with the tile directory mounted at `/tiles`.
 ```bash
-docker inspect magical_satoshi --format '{{json .Config.Cmd}}'
+docker inspect <container> --format '{{json .Config.Cmd}}'
 # ["-l","0.0.0.0:3000","/tiles"]
 ```
 
 ### Current Volume Mount
 ```bash
-docker inspect magical_satoshi --format '{{json .Mounts}}'
-# [{"Type":"bind","Source":"/srv/tiles","Destination":"/tiles",...}]
+docker inspect <container> --format '{{json .Mounts}}'
+# [{"Type":"bind","Source":"<tiles-dir>","Destination":"/tiles",...}]
 ```
 
 ### Tile Source Config (example)
@@ -180,19 +174,19 @@ Store this config on the VM (or in a mounted volume) and point Martin at it.
 ### Restart Martin (example)
 ```bash
 # replace placeholders with actual values
-ssh <vm> "docker restart magical_satoshi"
+ssh <vm> "docker restart <container>"
 ```
 
 ### Inspect Logs (example)
 ```bash
-ssh <vm> "docker logs --tail=200 magical_satoshi"
+ssh <vm> "docker logs --tail=200 <container>"
 ```
 
 ## Troubleshooting
 
 ### Tiles not loading
 - Check `https://tiles.placemap.org` DNS and VM reachability.
-- Ensure `/srv/tiles` contains the expected `.mbtiles`/`.pmtiles`.
+- Ensure `<tiles-dir>` contains the expected `.mbtiles`/`.pmtiles`.
 - Confirm Martin container is running and serving the expected port.
 
 ### Basemap fails

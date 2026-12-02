@@ -543,7 +543,7 @@ def cmd_build(a):
     def tip(name, extra, src):
         o = parts / name
         c = ["tippecanoe", *extra, "--force", "--temporary-directory", str(tmp), "-o", str(o), src]
-        ov_cmds.append(" ".join(c))
+        ov_cmds.append(" ".join(_public_args(c, [(work, "<work>")])))
         print("build overview part:", " ".join(c), flush=True)
         rc, secs = _run(c, logs / f"overview-{name}.log")
         print(f"overview part {name} rc={rc} {secs}s", flush=True)
@@ -576,7 +576,7 @@ def cmd_build(a):
     z1, uniform_trace = uniform_part(1, 0.0075)
     uniform_trace = {"z0": z0_trace, "z1": uniform_trace}
     cmd = ["tile-join", "-pk", "-f", "-o", str(ov), str(z0), str(z1), str(z25)]
-    ov_cmds.append(" ".join(cmd))
+    ov_cmds.append(" ".join(_public_args(cmd, [(work, "<work>")])))
     print("join overview:", " ".join(cmd), flush=True)
     rc, secs = _run(cmd, logs / "overview-join.log")
     print(f"overview join rc={rc} {secs}s", flush=True)
@@ -594,7 +594,7 @@ def cmd_build(a):
         c = ["tippecanoe", *RA_FLAGS, "--force", "--temporary-directory", str(td), "-o", str(o), str(p)]
         rc, secs = _run(c, logs / f"ra-dots-{cc}.log")
         shutil.rmtree(td, ignore_errors=True)
-        return o.name, " ".join(c), rc, secs
+        return o.name, " ".join(_public_args(c, [(work, "<work>")])), rc, secs
 
     failed = []
     with cf.ThreadPoolExecutor(a.jobs) as ex:
@@ -1148,25 +1148,194 @@ def _cmd_text(c):
     return "; ".join(c) if isinstance(c, list) else c
 
 
+def _cache_uri(path):
+    """A build output's location for the public record: its file name in the build cache.
+    Never the host name or the absolute path of the machine that built it."""
+    return f"build-cache:{Path(str(path)).name}"
+
+
+def _uri_name(uri):
+    """The file name a durable_files uri points at, for build-cache:, r2:// and older forms alike,
+    so the manifest identity does not depend on how a location is written."""
+    return uri.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+
+
+# an absolute local path not inside a URL: the home, temporary and volume roots, ~/ and drive letters
+_LOCAL_PATH = re.compile(r"(?:(?<![\w.\-/>])/(?:Users|home|private|var|tmp|Volumes|mnt|root|opt|srv)/|(?<![\w.])~/|(?<![\w])[A-Za-z]:\\)"
+                         r"[^\s\"'<>;,()]*")
+
+
+def _root_forms(roots):
+    """Each root's absolute forms (as given and with symlinks resolved), longest first, so the most
+    specific root wins. Relative forms are never matched in text: "tools/tiles-r2" or "work" would
+    also match public references and ordinary words; relative command arguments are handled by
+    _public_args, which compares them in absolute form."""
+    forms = set()
+    for root, placeholder in roots:
+        if not root:
+            continue
+        absolute = os.path.abspath(str(Path(str(root)).expanduser()))
+        for form in (absolute, str(Path(absolute).resolve())):
+            form = form.rstrip("/")
+            if form:
+                forms.add((form, placeholder))
+    return sorted(forms, key=lambda f: -len(f[0]))
+
+
+def _public_args(args, roots=()):
+    """A command's arguments with local paths redacted one argument at a time, before they are joined
+    into text, so a path containing spaces is replaced whole. Relative arguments are compared in their
+    absolute form, so a relative --work is redacted too."""
+    absolute_roots = [(f, p) for f, p in _root_forms(roots) if f.startswith("/")]
+    out = []
+    for arg in map(str, args):
+        candidate = os.path.abspath(os.path.expanduser(arg)) if ("/" in arg or arg.startswith("~")) else None
+        for form, placeholder in absolute_roots:
+            if candidate and (candidate == form or candidate.startswith(form + "/")):
+                arg = placeholder + candidate[len(form):]
+                break
+        else:
+            if _LOCAL_PATH.match(arg):
+                arg = "<local>/" + re.split(r"[/\\]", arg.rstrip("/\\"))[-1]
+        out.append(arg)
+    return out
+
+
+def _public_paths(value, roots=()):
+    """Return value (a string, or lists and dicts of them) with each local root replaced by its placeholder
+    and any other absolute local path reduced to <local>/<file name>, so public records never carry a
+    machine's directory layout. Roots match as whole path components only; a path with spaces in recorded
+    text cannot be delimited reliably, so commands are redacted with _public_args before they are joined."""
+    patterns = [(re.compile(r"(?<![\w.-])" + re.escape(form) + r"(?=/|$|[\s\"'<>;,()\]])"), placeholder)
+                for form, placeholder in _root_forms(roots)]
+
+    def clean(s):
+        for pattern, placeholder in patterns:
+            s = pattern.sub(lambda m: placeholder, s)
+        return _LOCAL_PATH.sub(lambda m: "<local>/" + re.split(r"[/\\]", m.group(0).rstrip("/\\"))[-1], s)
+
+    def walk(v):
+        if isinstance(v, str):
+            return clean(v)
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        if isinstance(v, dict):
+            return {(clean(k) if isinstance(k, str) else k): walk(x) for k, x in v.items()}
+        return v
+
+    return walk(value)
+
+
+# mbtiles metadata that may enter a public record: structural fields only. name, description,
+# attribution and generator_options are free text (generator_options is the command line, which can
+# carry local paths), so they are dropped with every field not listed here
+_PUBLIC_META_FIELDS = ("format", "type", "version", "scheme", "minzoom", "maxzoom", "bounds",
+                       "antimeridian_adjusted_bounds", "center")
+_PUBLIC_VECTOR_LAYER_FIELDS = ("id", "minzoom", "maxzoom", "fields")
+_PUBLIC_TILESTATS_LAYER_FIELDS = ("layer", "count", "geometry", "attributeCount")
+_PUBLIC_ATTRIBUTE_FIELDS = ("attribute", "count", "type", "min", "max")
+_GENERATOR = re.compile(r"^[A-Za-z][\w.-]* v?\d[\w.-]*$")
+# layer, field and attribute names that may reach the public record: a short identifier, never a path
+_PUBLIC_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_:.-]{0,63}$")
+_PUBLIC_FIELD_TYPES = {"String", "Number", "Boolean", "Mixed"}
+_PUBLIC_ATTRIBUTE_TYPES = {"string", "number", "boolean", "mixed"}
+_PUBLIC_GEOMETRIES = {"Point", "LineString", "Polygon"}
+
+
+def _public_name(v):
+    return isinstance(v, str) and bool(_PUBLIC_NAME.match(v))
+
+
+def _public_vector_layer(layer):
+    kept = _pick(layer, _PUBLIC_VECTOR_LAYER_FIELDS)
+    if "id" in kept and not _public_name(kept["id"]):
+        del kept["id"]
+    if "fields" in kept:
+        fields = kept["fields"] if isinstance(kept["fields"], dict) else {}
+        kept["fields"] = {k: v for k, v in fields.items() if _public_name(k) and v in _PUBLIC_FIELD_TYPES}
+    return kept
+
+
+def _public_attribute(attr):
+    kept = {k: v for k, v in _pick(attr, _PUBLIC_ATTRIBUTE_FIELDS).items()
+            if k not in ("min", "max") or (isinstance(v, (int, float)) and not isinstance(v, bool))}
+    if not _public_name(kept.get("attribute")):
+        return None
+    if "type" in kept and kept["type"] not in _PUBLIC_ATTRIBUTE_TYPES:
+        del kept["type"]
+    return kept
+
+
+def _pick(d, keys):
+    return {k: d[k] for k in keys if isinstance(d, dict) and k in d}
+
+
 def _public_metadata(meta):
-    """The source's mbtiles metadata without attribute-value samples.
+    """The source's mbtiles metadata reduced to an allowlist of structural fields.
 
     tippecanoe writes up to 100 sample values per attribute into the tilestats (phone numbers,
-    raw tags, addresses, websites). The public record keeps the layer definition (field types) and
-    the aggregate tilestats (counts, attribute names and types) and drops every value."""
-    out = dict(meta)
-    raw = out.get("json")
-    if isinstance(raw, str):
-        try:
-            doc = json.loads(raw)
-        except ValueError:
-            doc = None
-        if doc is not None:
-            for layer in (doc.get("tilestats") or {}).get("layers", []):
-                for attr in layer.get("attributes", []):
-                    attr.pop("values", None)
-            out["json"] = json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
+    raw tags, addresses, websites), and other fields hold free text. The public record keeps the
+    layer definitions (field types), the aggregate tilestats (counts, attribute names and types,
+    numeric ranges), the bounds and zooms, the generator's name and version, and tippecanoe's
+    numeric decisions; it drops every attribute value and every field not listed."""
+    out = {k: meta[k] for k in _PUBLIC_META_FIELDS if k in meta}
+    if isinstance(meta.get("generator"), str) and _GENERATOR.match(meta["generator"]):
+        out["generator"] = meta["generator"]
+    try:
+        decisions = json.loads(meta.get("tippecanoe_decisions") or "null")
+    except ValueError:
+        decisions = None
+    if isinstance(decisions, dict):
+        numeric = {k: v for k, v in decisions.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+        out["tippecanoe_decisions"] = json.dumps(numeric, separators=(",", ":"))
+    raw = meta.get("json")
+    try:
+        doc = json.loads(raw) if isinstance(raw, str) else None
+    except ValueError:
+        doc = None
+    if isinstance(doc, dict):
+        public = {}
+        if isinstance(doc.get("vector_layers"), list):
+            public["vector_layers"] = [_public_vector_layer(layer) for layer in doc["vector_layers"]]
+        ts = doc.get("tilestats")
+        if isinstance(ts, dict):
+            layers = []
+            for layer in ts.get("layers") or []:
+                kept = _pick(layer, _PUBLIC_TILESTATS_LAYER_FIELDS)
+                if "layer" in kept and not _public_name(kept["layer"]):
+                    del kept["layer"]
+                if "geometry" in kept and kept["geometry"] not in _PUBLIC_GEOMETRIES:
+                    del kept["geometry"]
+                if isinstance(layer, dict) and isinstance(layer.get("attributes"), list):
+                    kept["attributes"] = [a for a in map(_public_attribute, layer["attributes"]) if a is not None]
+                layers.append(kept)
+            public["tilestats"] = {**_pick(ts, ("layerCount",)), "layers": layers}
+        out["json"] = json.dumps(public, ensure_ascii=False, separators=(",", ":"))
     return out
+
+
+def _output_commands(name):
+    """The commands that built one output, regenerated from the build's flags with placeholder paths.
+
+    The manifest does not copy commands from build-info.json: an older build-info.json holds them
+    flattened to text, in which a relative path cannot be told apart and redacted. The regenerated
+    text is the form current builds record."""
+    tmp, parts, out = "<work>/tmp", "<work>/overview-parts", "<work>/out"
+    if name.startswith("places-overview"):
+        cmds = [["tippecanoe", "-Z2", "-z5", *OVERVIEW_PART_FLAGS, "--force", "--temporary-directory", tmp,
+                 "-o", f"{parts}/z2-5.pmtiles", "<work>/slim.ndjson"]]
+        for zoom in (0, 1):
+            cmds.append(["tippecanoe", *overview_uniform_flags(zoom), "--force", "--temporary-directory", tmp,
+                         "-o", f"{parts}/z{zoom}.pmtiles", f"{parts}/z{zoom}-sample.ndjson"])
+        cmds.append(["tile-join", "-pk", "-f", "-o", f"{out}/{name}",
+                     f"{parts}/z0.pmtiles", f"{parts}/z1.pmtiles", f"{parts}/z2-5.pmtiles"])
+        return "; ".join(" ".join(c) for c in cmds)
+    m = re.fullmatch(rf"ra-dots-([A-Za-z]{{2}})-{SNAPSHOT}\.pmtiles", name)
+    if not m:
+        raise ValueError(f"no command recorded for {name}")
+    cc = m.group(1)
+    return " ".join(["tippecanoe", *RA_FLAGS, "--force", "--temporary-directory", f"{tmp}/{cc}",
+                     "-o", f"{out}/{name}", f"<work>/country-ndjson/{cc}.ndjson"])
 
 
 def _public_extract(ex):
@@ -1228,15 +1397,18 @@ def cmd_manifest(a):
     ra_counts = {r["file"]: r["expected"] for r in rep["ra_dots"]}
     files = []
     for p in sorted(out.glob("*.pmtiles")):
+        if p.name not in info["commands"]:
+            print(f"manifest: build-info.json records no build of {p.name}", file=sys.stderr)
+            sys.exit(6)
         is_ov = p.name.startswith("places-overview")
         feats = None if is_ov else ra_counts.get(p.name)
         note = (f"public overview tier, z0-5, layer {OVERVIEW_LAYER}, fraction-preserving sample "
                 f"(z2-5 tippecanoe {' '.join(OVERVIEW_PART_FLAGS)}; z0 and z1 religion-stratified uniform samples); "
-                f"commands: {_cmd_text(info['commands'][p.name])}"
+                f"commands: {_output_commands(p.name)}"
                 if is_ov else
-                f"RA dots for one country, z3-7, every point kept; command: {_cmd_text(info['commands'][p.name])}")
+                f"RA dots for one country, z3-7, every point kept; command: {_output_commands(p.name)}")
         files.append({
-            "uri": f"green:{p.resolve()}", "storage_provider": "other",
+            "uri": _cache_uri(p), "storage_provider": "other",
             "format": "pmtiles", "bytes": p.stat().st_size, "sha256": _sha256(p),
             "feature_count": feats if feats is not None else stats["total"] if is_ov else None,
             "privacy": "public", "licence_status": "needs_review",
@@ -1256,7 +1428,7 @@ def cmd_manifest(a):
     # identity: the output digests and the build parameters, so a different overview, a different routing
     # mode or different flags cannot share a version
     ident = hashlib.sha256(json.dumps(
-        {"files": sorted((f["uri"].rsplit("/", 1)[-1], f["sha256"]) for f in files),
+        {"files": sorted((_uri_name(f["uri"]), f["sha256"]) for f in files),
          "params": {k: v for k, v in params.items() if k != "overview_uniform_calibration"}},
         sort_keys=True).encode()).hexdigest()
     version_id = f"tiles-v2-{SNAPSHOT}:{ident[:16]}"
@@ -1284,7 +1456,7 @@ def cmd_manifest(a):
         "source": {
             "provider": "places.mbtiles, the live places tileset built 2026-07-22 (all_places.ndjson, no longer retained)",
             "licence": None,
-            "local_cache_hint": f"green:{ex['source']['path']}",
+            "local_cache_hint": _cache_uri(ex["source"]["path"]),
             "citation": (f"sha256 {ex['source']['sha256']}, {ex['source']['bytes']} bytes; "
                          f"mbtiles metadata (attribute-value samples omitted): "
                          f"{json.dumps(_public_metadata(ex['source']['metadata']), ensure_ascii=False)}; "
@@ -1314,6 +1486,12 @@ def cmd_manifest(a):
         },
         "downstream_status": "staged",
     }
+    roots = [(work, "<work>"), (Path(str(ex["source"]["path"])).parent, "<source-dir>")]
+    # redact only the fields that can carry local paths (file notes with their commands, the validation
+    # block and report); identifiers, the pipeline block and the source citation are left as written
+    manifest["durable_files"] = _public_paths(manifest["durable_files"], roots)
+    manifest["validation"] = _public_paths(manifest["validation"], roots)
+    rep = _public_paths(rep, roots)
     schema_path = Path(a.schema) if a.schema else Path(__file__).resolve().parents[2] / "schemas/data-manifest.schema.json"
     schema = json.loads(schema_path.read_text())
     jsonschema.validate(manifest, schema)
@@ -1323,7 +1501,7 @@ def cmd_manifest(a):
     (dest / f"tiles-v2-{tag}.manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     (dest / f"validation-report-tiles-v2-{tag}.json").write_text(json.dumps(rep, indent=2, ensure_ascii=False) + "\n")
     (dest / f"input-stats-tiles-v2-{tag}.json").write_text(
-        json.dumps({**stats, "extract": _public_extract(ex)}, indent=2, ensure_ascii=False) + "\n")
+        json.dumps(_public_paths({**stats, "extract": _public_extract(ex)}, roots), indent=2, ensure_ascii=False) + "\n")
     print(f"manifest: wrote {dest} (version {version_id})", flush=True)
 
 
@@ -1334,7 +1512,7 @@ def cmd_record_uploads(a):
     path = Path(a.manifest)
     manifest = json.loads(path.read_text())
     uploads = json.loads(Path(a.uploads).read_text())
-    by_name = {f["uri"].rsplit("/", 1)[-1]: f for f in manifest["durable_files"] if f["uri"].startswith("green:")}
+    by_name = {_uri_name(f["uri"]): f for f in manifest["durable_files"] if not f["uri"].startswith("r2://")}
     added = []
     for u in uploads:
         src = by_name[u["key"]]

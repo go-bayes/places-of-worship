@@ -116,7 +116,7 @@ would see where future PoWs were to be built — useful for studying
 antecedents of religious expansion. Copy must say what it is ("founded
 after {year}"). Implementation: extend syncDatedPlaces with a mode
 state + second filter branch; config-free (all countries get it);
-version-bump on ship; Opus verifies including the mode persistence
+version-bump on ship; verification covers the mode persistence
 across year changes and level switches.
 
 ## Destination: year-aware place states, three evidence tiers
@@ -158,4 +158,4 @@ not in 2026 — the visible payoff of the deep-history programme.
 4. Retire the interim fade country-by-country as state exports land.
 
 The census timeline and the place timeline then share one year control:
-the slider Joseph already drags.
+the existing census year slider.
