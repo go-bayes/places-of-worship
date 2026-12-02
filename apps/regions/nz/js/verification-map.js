@@ -5390,7 +5390,13 @@ class NzVerificationMap {
         const osmTypeRaw = window.PowOsmHistory ? window.PowOsmHistory.normaliseType(props.osm_type) : String(props.osm_type || "");
         // one request is held: a revise replaces a nominate link, and its
         // parameters leave the address so a reload cannot bring it back
-        if (this.pendingDeepLink?.mode === "nominate") this.retireMapPinParams();
+        // an earlier nomination still held in this tab (its entry left open
+        // through an expiry) goes the same way; the open entry stays
+        if (this.pendingDeepLink?.mode === "nominate" || this.mapPinRequest) {
+            this.retireMapPinParams();
+            this.mapPinRequest = null;
+            this.renderMapPinNotice(null);
+        }
         this.pendingDeepLink = {
             mode: "revise",
             name: String(props.name || "").trim(),
@@ -11961,6 +11967,8 @@ class NzVerificationMap {
     }
 
     renderOccupancyRecorded(context, result, count) {
+        // the receipt closes the periods entry
+        this.setEntryOpen(false);
         const panel = document.getElementById("detailPanel");
         if (!panel) return;
         const years = Array.isArray(result?.derived_years) ? result.derived_years : [];
@@ -13153,6 +13161,8 @@ class NzVerificationMap {
         list.querySelectorAll(".attachment-row").forEach(rowEl => {
             const attachmentId = rowEl.dataset.attachmentId;
             rowEl.querySelector(".attachment-view")?.addEventListener("click", async () => {
+                // counted, so a map-pin link waits for its outcome
+                this.attachmentUploadsQueued = (this.attachmentUploadsQueued || 0) + 1;
                 try {
                     const grant = await this.backend.requestAttachmentView({ attachmentId });
                     // open only an http or https url from the server
@@ -13161,6 +13171,8 @@ class NzVerificationMap {
                 } catch (error) {
                     const status = block.querySelector(".attachment-status");
                     if (status) status.textContent = error.message || "Could not open the file.";
+                } finally {
+                    this.attachmentUploadsQueued = Math.max((this.attachmentUploadsQueued || 1) - 1, 0);
                 }
             });
             rowEl.querySelector(".attachment-remove")?.addEventListener("click", async () => {

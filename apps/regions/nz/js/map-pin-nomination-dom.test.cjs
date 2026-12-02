@@ -1362,4 +1362,39 @@ for (const [label, setup] of [
   assert.ok(/attachmentUploadsQueued = \(this\.attachmentUploadsQueued \|\| 0\) \+ 1;[\s\S]{0,400}finally \{\s*this\.attachmentUploadsQueued = Math\.max/.test(list), "the attachment list is not counted");
 }
 
+// recording periods closes the entry and leaves a receipt the link opens from
+{
+  const loaded = branchPortal();
+  const { app, document } = loaded;
+  let entryOpen = true;
+  document.body.classList.toggle = (name, on) => { if (name === "entry-open") entryOpen = Boolean(on); };
+  document.body.classList.contains = name => name === "entry-open" && entryOpen;
+  app.paneSnap = () => {};
+  app.focusDetailPanel = () => {};
+  app.occupancyDoneLabel = () => "Done — nominate another PoW";
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  app.quickPhoto = null;
+  const panel = loaded.elements.get("detailPanel");
+  app.renderOccupancyRecorded({ nomination: true }, { derived_years: [] }, 1);
+  assert.strictEqual(entryOpen, false, "the receipt left the entry open");
+  assert.ok(panel.innerHTML.includes("<h2 data-detail-rest>Periods recorded</h2>"));
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "the link did not open from the receipt");
+}
+// a revise request over a nomination still held in the tab retires its address
+{
+  const loaded = branchPortal();
+  const { app, window: win } = loaded;
+  const urls = [];
+  win.history = { state: null, replaceState: (state, title, url) => urls.push(url) };
+  app.pendingDeepLink = null;
+  app.mapPinRequest = { latitude: -41.2865, longitude: 174.7762, hasCoords: true, startedEntry: true };
+  app.renderBackendPanel = () => {};
+  app.requestSignInToRevise({ properties: { name: "St Mary" }, geometry: { coordinates: [174.7, -41.2] } });
+  assert.strictEqual(urls.length, 1, "the earlier nomination stayed in the address");
+  assert.strictEqual(app.mapPinRequest, null);
+  assert.strictEqual(app.pendingDeepLink?.mode, "revise");
+}
+
 console.log("map-pin-nomination-dom tests passed");
