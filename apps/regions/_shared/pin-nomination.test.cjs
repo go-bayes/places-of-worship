@@ -152,6 +152,9 @@ function stubDocument() {
     className: "",
     textContent: "",
     append(...nodes) { this.children.push(...nodes); },
+    get childNodes() { return this.children; },
+    replaceChildren(...nodes) { this.children = nodes; },
+    contains() { return false; },
     setAttribute(name, value) { this.attributes[name] = String(value); },
     addEventListener(type, fn) { this.handlers[type] = fn; }
   });
@@ -258,7 +261,7 @@ function loadCard(opts, cleared) {
   });
   const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "onPinKeydown"];
   vm.runInContext(
-    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinLocation = null, activePlacePopup = null;\n` +
+    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinCardContent = null, pinLocation = null, activePlacePopup = null;\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
       `${names.map((name) => `this.${name} = ${name};`).join("")}\n` +
       `this.isCardOpen = () => pinCard !== null;`,
@@ -305,8 +308,10 @@ function loadCard(opts, cleared) {
   // country outlines landing while the card is open rebuild its content in
   // place, at the pin's current point; with no card open nothing is built
   const before = popups[1].content;
+  const beforeChildren = before.children;
   ctx.refreshPinCard();
-  assert.notEqual(popups[1].content, before, "the open card was not rebuilt");
+  assert.equal(popups[1].content, before, "the card was replaced instead of updated in place");
+  assert.notEqual(popups[1].content.children, beforeChildren, "the open card was not rebuilt");
   assert.ok(linkOf(popups[1]).endsWith("&lat=-45.800000&lng=170.500000"), "the rebuilt card lost the pin's point");
   assert.equal(popups.length, 2, "refreshing opened another card");
 
@@ -360,7 +365,7 @@ function loadCard(opts, cleared) {
   const touchStart = runtime.indexOf("// long-press for touch");
   const touch = runtime.slice(touchStart, runtime.indexOf('map.on("move", cancelLongPress);', touchStart));
   vm.runInContext(
-    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, activePlacePopup = null;\n` +
+    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinCardContent = null, activePlacePopup = null;\n` +
       `${state}\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
       `function setPin() { pinMarker = { getLngLat: () => ({ lng: 174.7762, lat: -41.2865 }) }; }\n` +
@@ -427,7 +432,8 @@ function loadCard(opts, cleared) {
   assert.ok(runtime.includes("Measuring pin dropped at the address — tap it for options"));
   assert.ok(runtime.includes('pinElement.addEventListener("click", (event) => onPinClick(event))'), "the pin's click runs onPinClick");
   assert.ok(runtime.includes('pinElement.addEventListener("keydown", (event) => onPinKeydown(event))'), "the pin's keydown runs onPinKeydown");
-  assert.ok(/function refreshPinCard\(\) \{[\s\S]{0,600}again\.focus\(\)/.test(runtime), "refreshing the card keeps the focused control");
+  assert.ok(/function refreshPinCard\(\) \{[\s\S]{0,700}replaceChildren[\s\S]{0,300}again\.focus\(\)/.test(runtime), "refreshing the card updates it in place and keeps the focused control");
+  assert.ok(!lift("function refreshPinCard(").includes(".setDOMContent("), "refreshing the card calls setDOMContent, which moves focus");
   assert.ok(/event\.key !== "Escape" \|\| !pinCard\) return;[\s\S]{0,260}closePinCard\(\);\s*if \(focusInCard && pinMarker\) pinMarker\.getElement\(\)\.focus\(\);/.test(runtime), "Escape inside the card returns focus to the pin");
   assert.ok(/pinDragging\) return;[\s\S]{0,120}openPinCard\(\)/.test(lift("function onPinClick(")), "the click keeps the drag guard, then opens the card");
 }

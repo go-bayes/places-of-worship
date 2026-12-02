@@ -201,7 +201,9 @@ for (const [label, search, mode] of [
   ["nominate", nominateSearch, "nominate"],
   ["revise", "?batch=nz-test&revise=1&name=St%20Mary&lat=-41.2&lng=174.7", "revise"],
 ]) {
-  const { app } = constructPortal({ search });
+  const loaded = constructPortal({ search });
+  const { app } = loaded;
+  loaded.element("detailPanel", { innerHTML: '<h2 data-detail-rest>Add / Revise</h2>' });
   const calls = [];
   const views = [];
   app.map = { setView: (...args) => views.push(args), getZoom: () => 10 };
@@ -381,6 +383,12 @@ for (const [label, setup, reason, options = {}] of [
   ["an answer to a reviewer typed in the sidebar", ({ document }) => {
     document.querySelectorAll = selector => (selector.includes("comment-reply-input") ? [{ value: "Checked the parish record" }] : []);
   }, "unsaved"],
+  ["a reason typed into a map popup's form", ({ document }) => {
+    document.querySelectorAll = selector => (selector.includes(".leaflet-popup textarea") ? [{ value: "It reopened in 2024" }] : []);
+  }, "unsaved"],
+  ["a caption typed in the attachments block", ({ app, document }) => {
+    document.querySelectorAll = selector => (selector.includes(".attachment-caption-input") ? [{ value: "Front of the hall" }] : []);
+  }, "attachments"],
   ["a pane whose marked heading is not its own", ({ element }) => {
     element("detailPanel", { innerHTML: "<h2>Report an issue</h2><p>data-detail-rest</p>", querySelector: () => null });
   }, "task"],
@@ -438,6 +446,35 @@ for (const [label, setup, reason, options = {}] of [
   const blank = app.occupancyBlankSegment({ referenceDate: "", referenceDateFromParent: true });
   loaded.storage.setItem(periodsKey, JSON.stringify({ segments: [{ ...blank, id: "segment_9", linkId: "link_9" }] }));
   assert.strictEqual(app.keptRapidPeriods(), false, "a generated link id counted as kept work");
+}
+
+// cards another tab saved count even when this tab holds a blank card
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  const blank = app.occupancyBlankSegment({ referenceDate: "", referenceDateFromParent: true });
+  app.guidedPeriodsByTaskId.set("rapid-pin-periods", { segments: [{ ...blank, id: "segment_1" }] });
+  loaded.storage.setItem(periodsKey, JSON.stringify({ segments: [{ id: "segment_1", startDate: "1901" }, { id: "segment_2", startDate: "1950" }] }));
+  assert.strictEqual(app.keptRapidPeriods(), true, "another tab's cards did not count");
+  app.applyNominateLink(app.pendingDeepLink);
+  assert.strictEqual(waitingReason(loaded), "saved");
+}
+
+// start-up does not centre the map while the link must wait
+for (const [label, setup] of [
+  ["saved work", ({ storage }) => { storage.setItem(draftKey, draftSeed); }],
+  ["a quick photo still sending", ({ app }) => { app.quickPhotoSendsInFlight = 1; }],
+]) {
+  const loaded = branchPortal();
+  setup(loaded);
+  loaded.app.maybeOpenIssueDeepLink();
+  assert.strictEqual(callNames(loaded).filter(name => name === "setView").length, 0, `${label}: start-up moved the map`);
+}
+
+// Done on a submission's confirmation leaves chosen files and captions be
+{
+  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+  assert.ok(/confirmDoneButton"\)\?\.addEventListener\("click", guarded\(\(\) => \{[\s\S]{0,300}if \(this\.attachmentFilesChosen\(\)\) \{/.test(source), "Done does not check chosen files and captions");
 }
 
 // a record holding only its timestamp is not kept work

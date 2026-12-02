@@ -1082,6 +1082,8 @@ function distanceSummary(metres) {
 let pinMarker = null;
 let pinDragging = false;
 let pinCard = null;
+// the card's content node, kept so a refresh can update it in place
+let pinCardContent = null;
 // the card's offset from the pin for each side maplibre may place it on:
 // above clears the 41 px marker, beside clears its half width
 const PIN_CARD_OFFSETS = {
@@ -1147,7 +1149,7 @@ function openPinCard() {
   // above it would leave the viewport; the offsets clear the marker's head
   const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, offset: PIN_CARD_OFFSETS, maxWidth: "280px" })
     .setLngLat(pinMarker.getLngLat())
-    .setDOMContent(pinCardElement(pinMarker.getLngLat()))
+    .setDOMContent((pinCardContent = pinCardElement(pinMarker.getLngLat())))
     .addTo(map);
   pinCard = popup;
   setPinExpanded(true);
@@ -1166,14 +1168,14 @@ function setPinExpanded(open) {
 // country outlines that land while the card is open can give it the link it
 // lacked (the global map reads them after load), so the open card is rebuilt
 function refreshPinCard() {
-  if (!pinCard || !pinMarker) return;
-  // a keyboard user keeps the control they were on
-  const cardElement = pinCard.getElement ? pinCard.getElement() : null;
-  const focused = cardElement && cardElement.contains(document.activeElement) ? document.activeElement.textContent : "";
-  const content = pinCardElement(pinMarker.getLngLat());
-  pinCard.setDOMContent(content);
-  if (focused) {
-    const again = Array.from(content.querySelectorAll("a, button")).find((node) => node.textContent === focused);
+  if (!pinCard || !pinMarker || !pinCardContent) return;
+  // updated in place: setDOMContent would move focus into the card. a
+  // keyboard user inside the card keeps the control they were on
+  const focused = pinCardContent.contains(document.activeElement) ? document.activeElement.textContent : "";
+  const fresh = pinCardElement(pinMarker.getLngLat());
+  pinCardContent.replaceChildren(...Array.from(fresh.childNodes));
+  if (focused && pinCardContent.querySelectorAll) {
+    const again = Array.from(pinCardContent.querySelectorAll("a, button")).find((node) => node.textContent === focused);
     if (again) again.focus();
   }
 }

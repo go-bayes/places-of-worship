@@ -7262,6 +7262,13 @@ class NzVerificationMap {
         document.getElementById("nominateAnotherButton")?.addEventListener("click", guarded(() => this.enterPinMode()));
         // back to the resting pane, so a waiting map-pin nomination can open
         document.getElementById("confirmDoneButton")?.addEventListener("click", guarded(() => {
+            // files or a caption chosen here and not yet added stay until the
+            // contributor adds or clears them
+            if (this.attachmentFilesChosen()) {
+                const statusEl = document.getElementById("confirmPaneStatus");
+                if (statusEl) statusEl.textContent = "Add the chosen files with Add file(s), or clear them, before leaving.";
+                return;
+            }
             this.selectedTask = null;
             this.issueFormOpenTaskId = null;
             this.renderInitialDetail();
@@ -7536,10 +7543,8 @@ class NzVerificationMap {
         if (!link) return;
         // a nominate link centres the map only while it is still held (a
         // sign-out during startup retires it) and nothing else owns the view
-        const viewTaken = this.pinMode || this.quickPhoto || this.quickPhotoPicking || this.reviseContext
-            || this.selectedTask || this.locationRequestsInFlight > 0;
         const centre = link.mode !== "nominate"
-            || (this.pendingDeepLink?.mode === "nominate" && !viewTaken);
+            || (this.pendingDeepLink?.mode === "nominate" && !this.mapPinBusyReason());
         if (link.hasCoords && centre) {
             this.map.setView([link.latitude, link.longitude], Math.max(this.map.getZoom(), 16));
         }
@@ -7647,8 +7652,9 @@ class NzVerificationMap {
     }
 
     // an answer to a reviewer typed in the sidebar and not yet sent
+    // also text typed into a map popup's form (a reason to reopen an issue)
     reviewerReplyTyped() {
-        const inputs = document.querySelectorAll?.("#sessionPanel .comment-reply-input") || [];
+        const inputs = document.querySelectorAll?.("#sessionPanel .comment-reply-input, .leaflet-popup textarea, .leaflet-popup input[type='text']") || [];
         return Array.from(inputs).some(input => String(input?.value || "").trim() !== "");
     }
 
@@ -7667,7 +7673,14 @@ class NzVerificationMap {
     // shared source or the chain. an unreadable comparison counts as kept
     keptRapidPeriods() {
         const key = RAPID_PIN_PERIODS_KEY;
-        const held = this.guidedPeriodsByTaskId?.get(key) || this.readGuidedPeriodsStorage(key);
+        // the tab's own cards and the device copy, which another tab may
+        // have written since
+        return this.periodsHeldAsWork(this.guidedPeriodsByTaskId?.get(key))
+            || this.periodsHeldAsWork(this.readGuidedPeriodsStorage(key));
+    }
+
+    periodsHeldAsWork(held) {
+        const key = RAPID_PIN_PERIODS_KEY;
         if (!held?.segments?.length) return false;
         if (held.segments.length > 1 || held.gapAnswer || held.gapNote) return true;
         if (held.chain && window.PowFunctionChain?.chainTouched?.(held.chain)) return true;
@@ -7689,10 +7702,13 @@ class NzVerificationMap {
         }
     }
 
-    // a file chosen in the work pane but not yet added
+    // a file chosen in the work pane but not yet added, or a caption typed
+    // in an attachments block
     attachmentFilesChosen() {
-        const inputs = document.querySelectorAll?.('#detailPanel input[type="file"]') || [];
-        return Array.from(inputs).some(input => input?.files?.length > 0);
+        const files = document.querySelectorAll?.('#detailPanel input[type="file"]') || [];
+        if (Array.from(files).some(input => input?.files?.length > 0)) return true;
+        const captions = document.querySelectorAll?.("#detailPanel .attachment-caption-input") || [];
+        return Array.from(captions).some(input => String(input?.value || "").trim() !== "");
     }
 
     // opens the waiting request when nothing is in the way; otherwise the
