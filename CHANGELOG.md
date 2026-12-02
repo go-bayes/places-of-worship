@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-03 (edit a place in OpenStreetMap from its card)
+
+- On desktop, a place's card gains `Edit in OSM` beside `Open OSM`. The link opens the OpenStreetMap editor with that node, way or relation selected (`https://www.openstreetmap.org/edit?editor=id&node=…`). Until now the only route to the editor was the Contribute panel's link, which opens the editor at the centre of the view and leaves the visitor to find the place again. The link appears on the cards of counted places, dated places and possible or former places wherever the tile names the OpenStreetMap object, under the same check as the object link (a node, way or relation with a numeric identifier). Phones get no editor link, because the editor does not work on them. Whoever follows the link edits under their own OpenStreetMap account; this site sends nothing to OpenStreetMap.
+- Stamp: `region-map.js?v=20261203a` on the 103 pages that load it; `apps/regions/_shared/tiles-v2-client.test.cjs` records it. The RA guide is unaffected, because the contributor portal is unchanged.
+- Files: `apps/regions/_shared/region-map.js`, `apps/regions/_shared/{escape-map-text,possible-places,tiles-v2-client}.test.cjs`, and the stamp on `apps/global/index.html` and each `apps/regions/*/index.html`.
+
 ### 2026-12-02 (wording edits to definition 0.1.7 from the prose linter)
 
 - Proposed copy edits to `docs/operational-definition.md` and its dated 0.1.7 snapshot, drawn from a prose-linter pass: 29 edits restore omitted relative pronouns, name the referents of "the two" and bring subjects closer to their verbs. Four further plain-language edits state that each community has an identifier separate from that of the place where it worships, with examples of what counts as a community and the dated changes recorded for it; name the two kinds of uncertainty in the Göbekli Tepe example; say *communal places of worship* in place of *shared sites* in the passage on Fustel; and say the shift would be obscured rather than invisible. No rule changes. Copy-edited ruling sentences keep their register ids; the definition stamp, the generated register copies, `apps/guides/definition.html` and the export fixtures are regenerated.

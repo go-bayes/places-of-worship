@@ -829,6 +829,24 @@ function osmObjectUrl(type, id) {
     ? `https://www.openstreetmap.org/${t}/${n}`
     : "";
 }
+// the openstreetmap editor opened on one object, under the same check as
+// the object link. whoever follows it edits under their own account
+function osmEditUrl(type, id) {
+  const t = String(type === undefined || type === null ? "" : type).toLowerCase();
+  const n = String(id === undefined || id === null ? "" : id);
+  return (t === "node" || t === "way" || t === "relation") && /^[0-9]+$/.test(n)
+    ? `https://www.openstreetmap.org/edit?editor=id&${t}=${n}`
+    : "";
+}
+// the popup's edit link, only where the tile names the object. phones get
+// none: the editor does not work on them (r-d2, 2026-09-04)
+function osmEditLinkHtml(props, isMobile) {
+  const p = props || {};
+  const href = isMobile ? "" : osmEditUrl(p.osm_type, p.osm_id);
+  return href
+    ? `<a href="${escText(href)}" target="_blank" rel="noopener" title="Edit this record in OpenStreetMap. You need an OpenStreetMap account. Edits reach this map at the next annual audit.">Edit in OSM</a>`
+    : "";
+}
 // the title of a place record: its english name where osm has one, else
 // its name, else the unnamed wording. the 2026-09-01 tiles give an unnamed
 // place an empty name, so no popup, label or link may show the raw value
@@ -906,6 +924,7 @@ function datedPlacePopupHtml(pr, coords) {
     `<div class="popup-actions">` +
     `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">Street View</a>` +
     (osmUrl ? `<a href="${osmUrl}" target="_blank" rel="noopener">Open OSM</a>` : "") +
+    osmEditLinkHtml(pr, IS_MOBILE) +
     `</div>`;
 }
 
@@ -1720,6 +1739,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
       `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>` +
       `<a href="${directionsUrl(latFixed, lngFixed)}" target="_blank" rel="noopener">Directions</a>` +
       `<a href="${escText(osmLinkHref(props, latFixed, lngFixed))}" target="_blank" rel="noopener">Open OSM</a>` +
+      osmEditLinkHtml(props, IS_MOBILE) +
       `<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>` +
       `</div>`
     )
@@ -2077,6 +2097,7 @@ function possiblePlacePopupHtml(props, coords) {
     `<div class="popup-actions">` +
     `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>` +
     `<a href="${escText(osmLinkHref(p, latFixed, lngFixed))}" target="_blank" rel="noopener">Open OSM</a>` +
+    osmEditLinkHtml(p, IS_MOBILE) +
     `</div>`;
 }
 function openPossiblePopup(feature, fallbackLngLat) {
