@@ -35,6 +35,7 @@ import { DECIDED_REOPEN_REASON_MIN, isDecidedTaskStatus, sideRouteRefusal } from
 import { isRateLimitError } from "@convex-dev/rate-limiter";
 import { intakeRateLimiter } from "./lib/rateLimits";
 import { appendTaskEvent } from "./lib/taskEvents";
+import { assertImportKeepsCountry } from "./lib/taskCountry";
 import { evidenceDraftDoc, reviewDecisionDoc, taskDoc, taskEventDoc, userDoc } from "./lib/validators";
 
 type IssueTaskType =
@@ -637,6 +638,7 @@ async function upsertTaskBatch(
         .query("tasks")
         .withIndex("by_task_id", (q) => q.eq("task_id", taskRecord.task_id))
         .unique();
+      if (existing !== null) assertImportKeepsCountry(existing, taskRecord.country_code);
       if (existing === null) {
         await ctx.db.insert("tasks", {
           ...taskRecord,

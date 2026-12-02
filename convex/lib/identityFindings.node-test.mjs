@@ -167,6 +167,11 @@ test("each relation carries what it needs", () => {
   assert.doesNotThrow(() => check([passage], [uncertain], { identityDecision: "uncertain", placeLinks: [{ link_type: "possible_continuation", other_place_ref: "n1" }] }));
   assert.throws(() => check([passage], [finding(passage, { move_distance_m: -1 })]), /distance moved/);
   assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "19x0" } })]), /YYYY/);
+  // a finding keeps the date check from before deep-time stage 1 until a
+  // later step gives a reviewer's dates a floor and confirmations
+  assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "0920" } })]), /YYYY/);
+  assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "0000" } })]), /YYYY/);
+  assert.throws(() => check([passage], [finding(passage, { passage_date: { mode: "known", date: "920" } })]), /YYYY/);
 });
 
 test("competing accounts are several findings on one passage, each competing and from its own source", () => {
