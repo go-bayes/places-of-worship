@@ -1,109 +1,89 @@
-# WorkOS sessions for the portals
+# WorkOS sign-in for the portals
 
-Status: built 2026-11-03, switched off until the project lead sets the client ID. This page is for maintainers: what the code does, the one-time WorkOS and Convex setup, and the switch.
+Status: step 1 of 4 is built and switched off. Nothing changes for contributors or reviewers until step 3. This page is for maintainers: the plan, what the code does, the one-time setup and the switch.
 
 ## Why
 
-The contributor portal (`apps/regions/nz/verification.html`) and the review portal (`apps/regions/nz/review.html`) sign in with a Google ID token. The token lasts one hour, and only Google One Tap can renew it, which iOS Safari declines, so contributors in the field are signed out mid-entry. WorkOS AuthKit issues a short access token together with a refresh token, and renews the access token silently. People still sign in with Google, now through WorkOS's Google connection, and the project's own roster and roles (`users`, `ra`, `pi` and the rest) are unchanged.
+The contributor portal (`apps/regions/nz/verification.html`) and the review portal (`apps/regions/nz/review.html`) sign in with a Google ID token. The token lasts one hour, and only Google One Tap can renew it, which iOS Safari declines, so contributors in the field are signed out mid-entry. WorkOS AuthKit issues a short access token together with a refresh token, and renews the access token silently.
+
+## Decisions (2 December 2026)
+
+1. WorkOS AuthKit becomes the project's sole sign-in, with Google as a WorkOS connection and a one-time email code as the other method. The project's `users` table stays the authority for roles and access.
+2. The backend, not the page, decides which sign-in is live. The deployment setting `POW_AUTH_WORKOS` is off unless set to `1`, and while it is off the backend refuses every WorkOS identity, whatever the page's `workosClientId` says.
+3. A WorkOS identity is matched to a `users` row by its WorkOS user ID only. No email address is read or bound at sign-in. Existing people are linked ahead of time by an admin-run script; new people join through WorkOS invitations and are then linked. Rows with the admin, reviewer, curator or PI role are linked by hand only.
+4. WorkOS requires two-factor sign-in for reviewers and admins.
+5. A custom authentication domain is set up at the switchover.
+
+## The four steps
+
+1. **Build, switched off.** The code, the `workos_subject` field, the linking mutations and the backend switch are deployed with `POW_AUTH_WORKOS` unset and `workosClientId` empty. Google sign-in works exactly as before.
+2. **Link existing people.** An admin-run script, written at this step, calls `users:adminLinkWorkosSubject` for each contributor row with that person's WorkOS user ID from the production WorkOS environment. It never passes `handLinked`, so it cannot link a row with the admin, reviewer, curator or PI role; the project lead links those by hand. Nothing is switched on.
+3. **Switch on.** Set up the custom authentication domain, require two-factor sign-in for reviewers and admins in WorkOS, set `POW_AUTH_WORKOS=1` on the deployment, then commit the client ID in `workosClientId` (see "Order of the switch"). Google stays an accepted provider for about two weeks, with the rollback flag below for anyone who needs it.
+4. **Remove Google.** Remove the Google provider from `convex/auth.config.ts`, the Google path in `convex/lib/auth.ts` and `users:claimInvite`, and the rollback flag.
 
 ## How it works
 
-- **One switch.** `workosClientId` in `apps/regions/nz/js/convex-config.js` is read by both portals and by the callback page. Empty, the portals keep the Google ID token exactly as before. Set to the WorkOS client ID (`client_01…`, not a secret), both portals sign in through WorkOS.
-- **The library.** `apps/vendor/authkit-js@0.20.5/dist/authkit.iife.min.js`, a browser build of `@workos-inc/authkit-js` 0.20.5; its README records the provenance and build. `apps/regions/nz/js/convex-task-client.js` creates the AuthKit client with `devMode: true`. The refresh token is therefore kept in the page's local storage. The library's production mode renews through a cookie on `api.workos.com`, which iOS Safari blocks as a third-party cookie, so it would sign people out in the very case this change is for. The strict content security policy on every page is the mitigation for keeping a refresh token in local storage. A custom authentication domain (WorkOS, $99 a month) would let the cookie be first-party, and is the planned upgrade when open sign-up arrives.
-- **Sign-in.** The sign-in card shows a **Sign in with Google** button. It records the page and the contributor's initials in the tab's session storage and calls `authkit.signIn()`, which goes to the WorkOS hosted page; Google sits behind it. WorkOS returns to `apps/regions/nz/auth-callback.html`, one page for both portals, which exchanges the code and goes back to the page that started the sign-in, query string included. The return address is checked to be on the same site.
-- **Each request.** Before each Convex request the client asks `authkit.getAccessToken()`, which renews the access token when it is close to expiry. A session AuthKit cannot renew signs the client out, and the request reports "Your sign-in expired. Sign in again, then retry.", the message the portals already handle. A network failure keeps the session for a retry.
-- **Reloads.** A kept refresh token restores the session on the next page load, as a kept Google token did, so the device-restore paths (saved drafts, pin resume) are unchanged. The first load after a sign-in claims the row before any other request (see "Backend").
+- **Two switches.** The backend switch, `POW_AUTH_WORKOS=1` on the Convex deployment, decides whether WorkOS identities are accepted at all. The page switch, `workosClientId` in `apps/regions/nz/js/convex-config.js`, decides which sign-in the portals offer. It is read by both portals and by the callback page. Empty, the portals keep the Google ID token exactly as before. Set to the WorkOS client ID (`client_01…`, not a secret), both portals sign in through WorkOS. The backend switch goes on first.
+- **The library.** `apps/vendor/authkit-js@0.20.5/dist/authkit.iife.min.js`, a browser build of `@workos-inc/authkit-js` 0.20.5; its README records the provenance and build. `apps/regions/nz/js/convex-task-client.js` creates the AuthKit client with `devMode: true`, so the refresh token is kept in the page's local storage. The library's production mode renews through a cookie on `api.workos.com`, which iOS Safari blocks as a third-party cookie. The strict content security policy on every page is the mitigation for keeping a refresh token in local storage. The custom authentication domain at step 3 makes that cookie first-party.
+- **Sign-in.** The sign-in card shows a **Sign in with Google** button. It records the page and the contributor's initials in the tab's session storage and calls `authkit.signIn()`, which goes to the WorkOS hosted page. WorkOS returns to `apps/regions/nz/auth-callback.html`, one page for both portals, which exchanges the code and goes back to the page that started the sign-in, query string included. The return address is checked to be on the same site.
+- **Each request.** Before each Convex request the client asks `authkit.getAccessToken()`, which renews the access token when it is close to expiry. A session AuthKit cannot renew signs the client out, and the request reports "Your sign-in expired. Sign in again, then retry.", the message the portals already handle. A failure to reach WorkOS or the backend, a rate limit, a 5xx answer other than Convex's 560 function error, or an answer that is not JSON keeps the session for a retry. These rules apply in WorkOS mode only; in Google mode the client answers every response as it did before.
+- **Reloads.** A kept refresh token restores the session on the next page load, as a kept Google token did, so saved drafts and pin resume are unchanged. The first load after a sign-in calls `users:claimInvite` before any other request.
 - **Sign-out.** The sign-out button calls `authkit.signOut({ navigate: false, returnTo })`, with `returnTo` the contributor portal on the page's own origin: the session ends at WorkOS, the refresh token leaves the device, and the portal clears its own state as before.
 
 ## Backend
 
-`convex/auth.config.ts` accepts three providers: Google, as before, and the two WorkOS issuers that Convex's AuthKit guide lists (`https://api.workos.com/` with the client ID as audience, and `https://api.workos.com/user_management/<client ID>`), both checked against the WorkOS keys for the client ID. In WorkOS mode the client discards a kept Google token, so everyone signs in again through WorkOS on their first load after the switch. The Google provider therefore matters only for pages still open on the old configuration, which keep sending Google tokens until reloaded, and for a rollback. Removing it is a later step. A WorkOS token is accepted only if its issuer is exactly one of the two forms for this deployment's `WORKOS_CLIENT_ID`; an issuer on WorkOS's host that names another client is refused.
+`convex/auth.config.ts` accepts three providers: Google, as before, and the two WorkOS issuers that Convex's AuthKit guide lists (`https://api.workos.com/` with the client ID as audience, and `https://api.workos.com/user_management/<client ID>`), both checked against the WorkOS keys for the client ID. `convex/lib/auth.ts` then applies the project's rules:
 
-A WorkOS token names the person by a WorkOS user ID (the token's `sub`), which no row holds before that person's first WorkOS sign-in: a row claimed through Google keeps Google's identifier in `auth_subject`, and an invitation holds only an email. `findUserForIdentity` in `convex/lib/auth.ts` therefore works in two stages:
+- **The switch.** While `POW_AUTH_WORKOS` is not `1`, any identity whose issuer is on WorkOS's host is refused in `requireUser`, `users:me`, `users:claimInvite` and `users:bootstrapFirstAdmin`, with "WorkOS sign-in is not switched on for this project yet". Every other function reaches the user through `requireUser`. With the switch on, a WorkOS token is accepted only if its issuer is exactly one of the two forms for the deployment's `WORKOS_CLIENT_ID`.
+- **Matching.** A WorkOS identity reaches only the row whose `workos_subject` equals its WorkOS user ID (the token's `sub`). The key leaves out the issuer, because both accepted issuer forms name the same user. No other claim is read, so no JWT template is needed. An identity no row is linked to reaches nothing: `users:me` returns `null`, `requireUser` refuses it, and `users:claimInvite` says the account is not linked yet. A recycled or reassigned mailbox therefore reaches nothing, because the email address plays no part.
+- **Claiming.** `users:claimInvite` through WorkOS writes no link. On a linked pending row it activates the row and records the contributor's initials; on a linked active row it changes nothing; a disabled row is refused.
+- **Disabled rows.** A WorkOS session's `users:me` returns `null` for a disabled row.
+- **Service rows.** No row carrying the `service` role, mixed roles included, opens to a WorkOS session, and the linking mutation refuses one.
+- **The first admin.** `users:bootstrapFirstAdmin` is made through Google; a WorkOS account is linked to it afterwards.
 
-- **Bound rows.** A WorkOS identity first looks for the row whose `workos_subject` (a new optional field, with the index `by_workos_subject`) holds its WorkOS user ID. The key leaves out the issuer, because both accepted issuer forms name the same user. This lookup reads no email claim, so a bound row does not depend on the JWT template.
-- **Rows not yet bound.** Otherwise, in `users:me` and `users:claimInvite` only, it looks for the row its verified email names. `users:claimInvite` is the one place a WorkOS user is bound: it records the user ID in `workos_subject`. From then on only that WorkOS account reaches the row, so a verified email ceases to be a standing credential: a recycled mailbox, or a second WorkOS account with the same address, is refused.
-- **Everything else** goes through `requireUser`, which takes bound rows only. An unclaimed WorkOS session can therefore name its row (`users:me`) and claim it, and nothing more. The portal claims before any other request, after every sign-in and on the first load of a device that has not claimed for that WorkOS user (`powWorkosClaimed:v1` in local storage, cleared at sign-out). A claim the backend refuses is not asked again for the rest of the page's life.
+A Google identity is matched by `auth_subject`, as before. Google's `claimInvite` binds `auth_subject` on a pending invitation, as before, with two additions: Google must report the email as verified, and a row linked to a WorkOS account is refused unless the rollback flag below is set. A row bound to another Google account is never taken over. The `pow-cli-seed-service` impersonation path is unchanged.
 
-A Google identity is matched by `auth_subject`, as before, so a person who signed in with Google before the switch reaches the same row, roles and work through WorkOS once claimed. The WorkOS email path:
+`convex/workos-identity.node-test.mjs` covers the switch, the issuers, the absence of email binding, linking and its refusals, unlinking, disabled and service rows, re-invited rows, the rollback flag and the Google path.
 
-- refuses a token without an `email` claim, with a message that names the missing claim;
-- refuses an email that WorkOS does not report as verified (`email_verified`);
-- refuses an email that names a row already bound to another WorkOS account;
-- refuses any row carrying the `service` role, mixed roles included, since service accounts never sign in;
-- refuses an active row that no one has signed in to (no `auth_subject` and no `workos_subject`), such as an actor made by `adminUpsertUser`. To let a person sign in to such a row, make it an invitation before their first sign-in: run `users:adminUpsertUser` with `status: "pending"`, or `users:inviteUser`;
-- leaves `auth_subject` untouched.
+### Linking and unlinking a WorkOS account
 
-Google's `claimInvite` now claims only with an email Google reports as verified, and binds `auth_subject` on a pending invitation, as before. A row bound to another Google account is never taken over.
+Both mutations are internal: they run only with the deployment's admin key, for example `npx convex run users:adminLinkWorkosSubject '{"email":"ra@example.org","workosSubject":"user_01…","note":"step 2 linking"}'`. Each change writes a row to `user_auth_events` with the user, the action, the WorkOS user ID and the note. Both are deployment data changes and need the project lead's instruction.
 
-The residual exposure is the same in both directions: a row the other provider has not bound yet can be reached once by its verified email. A pending invitation can be claimed by either provider; a row claimed through Google can be claimed by WorkOS until its `workos_subject` is set; and, during a rollback only (below), a row claimed through WorkOS can be claimed by Google until its `auth_subject` is set.
+- `users:adminLinkWorkosSubject` takes the row's email, the WorkOS user ID (`user_` followed by letters and digits) and a note saying why. It refuses an unknown email, a service row, a disabled row, a row already linked to another WorkOS account, and a WorkOS account already linked to another row. A row with the admin, reviewer, curator or PI role needs `handLinked: true`. Linking the same account again changes nothing.
+- `users:adminUnlinkWorkosSubject` takes the row's email and a note, and removes the link, for a person who replaced their WorkOS account. The row keeps its status and roles. The old account then reaches nothing, and the replacement is linked with `adminLinkWorkosSubject`. Nothing can reclaim an unlinked row by email.
 
-`adminUpsertUser`, the email-keyed roster and the `pow-cli-seed-service` impersonation path are otherwise unchanged. `convex/workos-identity.node-test.mjs` covers the mapping, the binding, the recycled mailbox, duplicate emails, the unbinding and the rollback flag.
-
-### Unbinding a WorkOS account
-
-A person who replaces their WorkOS account (a new Google account, say) is refused, because their row is bound to the old one. To release the row, run `users:adminUpsertUser` with the row's email, its current roles and `clearWorkosSubject: true`, for example `npx convex run users:adminUpsertUser '{"email":"ra@example.org","roles":["ra"],"clearWorkosSubject":true}'` against the deployment. Roles are kept.
-- A row that also holds a Google identity (`auth_subject`) keeps its status.
-- An active row claimed only through WorkOS would be left with no subject at all, which no sign-in may claim by email. `clearWorkosSubject` therefore returns it to `pending`, unless `status` is given, and the person's next WorkOS sign-in claims it again and binds the new account by its verified email.
-- A disabled row stays disabled.
-
-Deleting the `workos_subject` field in the Convex dashboard's data view also unbinds the row, but it leaves a WorkOS-only row active and unclaimable. Set its status to `pending` as well, or use `adminUpsertUser`. Either way, these are deployment data changes and need the project lead's instruction.
+A new person joins through a WorkOS invitation: an admin invites the person in the project (`users:inviteUser`, a pending row) and in WorkOS, and links the WorkOS user ID to the pending row. The person's first sign-in activates it. Until the link exists, the sign-in card says the account is not linked yet.
 
 ### Rolling back to Google
 
-Setting `workosClientId` back to empty returns the portals to Google sign-in. A person whose invitation was first claimed through WorkOS has no Google identity on their row, and Google's `claimInvite` refuses them by default, because a claim by email on such a row is a takeover path for every WorkOS-claimed row while Google is accepted. During an actual rollback only, the project lead sets `POW_AUTH_GOOGLE_ROLLBACK=1` on the deployment. Google's `claimInvite` then binds an active row that is bound only to WorkOS (`workos_subject` set, no `auth_subject`) to the Google account with its verified email. The lead removes the variable once those people have signed in. The code only reads the variable, and nothing in the repository sets it.
-
-### Later steps
-
-- **Remove the Google provider** from `convex/auth.config.ts`, with the Google path in `convex/lib/auth.ts` and `users:claimInvite`, once every active contributor has signed in through WorkOS and the switch has held for a month. Earliest review: 2026-12-15.
-- A custom authentication domain for AuthKit, at step 2 (open sign-up).
+Setting `workosClientId` back to empty returns the portals to Google sign-in, and removing `POW_AUTH_WORKOS` from the deployment refuses WorkOS identities at once. A person linked at step 2 keeps their Google identity (`auth_subject`) and signs in with Google as before. A person who joined through WorkOS only has no Google identity on their row, and Google's `claimInvite` refuses them by default, because a claim by email on such a row is a takeover path while Google is accepted. During an actual rollback only, the project lead sets `POW_AUTH_GOOGLE_ROLLBACK=1` on the deployment. Google's `claimInvite` then binds a row linked to a WorkOS account, pending or active, with no Google identity, to the Google account with its verified email. The lead removes the variable once those people have signed in. The code only reads both variables, and nothing in the repository sets them.
 
 ## One-time setup
 
 ### WorkOS dashboard
 
-WorkOS keeps a staging and a production environment, each with its own client ID. The client ID in `convex-config.js` and `WORKOS_CLIENT_ID` on the Convex deployment must name the same environment. Staging accepts `http` addresses on the local machine; production expects `https`.
+WorkOS keeps a staging and a production environment, each with its own client ID. The client ID in `convex-config.js` and `WORKOS_CLIENT_ID` on the Convex deployment must name the same environment, and the WorkOS user IDs linked at step 2 must come from it. Staging accepts `http` addresses on the local machine; production expects `https`.
 
 1. **Redirects.** Add the callback addresses as redirect URIs, and make the live one the default:
    - `https://religionmap.org/apps/regions/nz/auth-callback.html` (live)
    - `http://localhost:8765/apps/regions/nz/auth-callback.html` and `http://127.0.0.1:8765/apps/regions/nz/auth-callback.html` (local checks, in the environment that allows them)
-2. **Sign-out redirects.** Add `https://religionmap.org/apps/regions/nz/verification.html` and `http://localhost:8765/apps/regions/nz/verification.html`. The client asks WorkOS to return to `verification.html` on the page's own origin (`workosSignOutUri` in `convex-task-client.js`). The portal stays on its page; the redirect only answers the sign-out request.
+2. **Sign-out redirects.** Add `https://religionmap.org/apps/regions/nz/verification.html` and `http://localhost:8765/apps/regions/nz/verification.html`. The client asks WorkOS to return to `verification.html` on the page's own origin (`workosSignOutUri` in `convex-task-client.js`).
 3. **CORS.** Add the allowed web origins `https://religionmap.org`, `http://localhost:8765` and `http://127.0.0.1:8765`. AuthKit's code exchange and renewal are browser fetches to `api.workos.com`, which answers only listed origins.
-4. **Google.** Enable Google as an authentication method (Authentication, OAuth providers, Google). The staging environment works with WorkOS's default Google credentials; production needs the project's own Google OAuth client ID and secret, with WorkOS's callback address added to that Google client. Turn off the other methods for now, so Google is the only way in.
-5. **JWT template.** WorkOS access tokens carry no email by default. Under Authentication, the sessions JWT template, paste:
-
-   ```json
-   {
-     "email": {{ user.email }},
-     "email_verified": {{ user.email_verified }},
-     "name": "{{ user.first_name }} {{ user.last_name }}"
-   }
-   ```
-
-   If the dashboard refuses the bare boolean, use `"email_verified": "{{ user.email_verified }}"`; the backend accepts `true` or `"true"`. Keep the key names: the backend reads `email` and `email_verified` (`WORKOS_EMAIL_CLAIM` and `WORKOS_EMAIL_VERIFIED_CLAIM` in `convex/lib/auth.ts`).
+4. **Methods.** Enable Google (Authentication, OAuth providers, Google) and the email code. Production needs the project's own Google OAuth client ID and secret, with WorkOS's callback address added to that Google client. If the environment offers it, turn off open sign-up, so that only invited people create WorkOS accounts; an account no row is linked to reaches nothing either way.
+5. **Two-factor sign-in.** Require it for reviewers and admins (step 3).
 
 ### Convex
 
-Set `WORKOS_CLIENT_ID` on the deployment before deploying this backend. Convex refuses an auth configuration that reads an unset variable, so the deploy fails without it. The live portals use `dev:pastel-goshawk-398`.
+Set `WORKOS_CLIENT_ID` on the deployment before deploying this backend: Convex refuses an auth configuration that reads an unset variable. Leave `POW_AUTH_WORKOS` unset until step 3.
 
-## Order of the switch
+## Order of the switch (step 3)
 
-1. Set `WORKOS_CLIENT_ID` on the deployment. As of 2026-11-03 the **staging** client (`client_01M6FM678TDW5ZX9FF4H0AVAR9`) is set on `pastel-goshawk-398`, for the localhost check.
-2. Deploy the backend (both providers). Google sign-in keeps working.
-3. Complete the WorkOS dashboard steps above, in the staging environment.
-4. Check a real sign-in on `http://localhost:8765` with the staging client ID set as `workosClientId` in a local, uncommitted copy of `convex-config.js`:
-   - an invited Google account signs in, lands signed in, and its row gains `workos_subject` (the WorkOS user ID, `user_…`);
+1. Check a real sign-in against a separate development deployment, never the live one, with `POW_AUTH_WORKOS=1` set there and the staging client ID as `workosClientId` in a local, uncommitted copy of `convex-config.js` on `http://localhost:8765`:
+   - a linked account signs in, lands signed in, and a pending linked row becomes active;
    - a reload keeps the session, and sign-out returns the card;
-   - **the negative check:** a Google account with no invitation signs in at WorkOS and is refused on the sign-in card with "No project invitation found for <address>.", and no `users` row is created or changed.
+   - **the negative check:** an account no row is linked to signs in at WorkOS and is refused on the sign-in card with "This WorkOS account is not linked to a project account yet", and no `users` row changes.
+2. On the live deployment, confirm that `WORKOS_CLIENT_ID` names the production client and that every linked `workos_subject` is a production WorkOS user ID. Unlink any row linked to a staging user.
+3. Set `POW_AUTH_WORKOS=1` on the live deployment. Google sign-in keeps working.
+4. Commit the client ID in `convex-config.js`: one line, naming the same environment as `WORKOS_CLIENT_ID`, with a `convex-config.js` stamp bump on the three pages that load it and in `tiles-v2-client.test.cjs`. Pages publishes it. In WorkOS mode the client discards a kept Google token, so every contributor signs in again, through WorkOS, on their first load of the new page.
 
-   Every row bound during this check, the lead's included, now holds a **staging** WorkOS user ID.
-5. **Before the deployment moves to a production WorkOS client, unbind every bound row.** A production account is a different WorkOS user, so the next sign-in to a row still bound to a staging user is refused with "… is already linked to another WorkOS account".
-   - Find the bound rows in the Convex dashboard's `users` table: those with `workos_subject` set.
-   - Run `users:adminUpsertUser` with `clearWorkosSubject: true` for each (see "Unbinding a WorkOS account").
-   - Then complete the dashboard steps in the production environment, set `WORKOS_CLIENT_ID` to the production client ID, and push the backend again, so the auth configuration reads the new ID.
-
-   Skip this step only if the live switch stays on the staging client.
-6. Commit the client ID in `convex-config.js`: one line, naming the same environment as `WORKOS_CLIENT_ID`, with a `convex-config.js` stamp bump on the three pages that load it and in `tiles-v2-client.test.cjs`. Pages publishes it.
-   - In WorkOS mode the client discards a kept Google token, so every contributor signs in again, through WorkOS, on their first load of the new page.
-
-Rolling back is the same line set back to empty, with `POW_AUTH_GOOGLE_ROLLBACK=1` set for the duration, as described under "Rolling back to Google".
+Rolling back is described under "Rolling back to Google".

@@ -12,15 +12,16 @@ const workosClientId = process.env.WORKOS_CLIENT_ID;
 export default {
   providers: [
     // google id tokens: the portals' sign-in until the switch to workos
-    // sessions (2026-11-03). kept during the switch so a signed-in ra is
-    // not locked out mid-change; removing it is a later step
+    // (step 3 of docs/development/workos-sessions.md). kept for about two
+    // weeks after the switch, behind the rollback flag; removed at step 4
     {
       domain: "https://accounts.google.com",
       applicationID: "365609603908-modldahk3205acfdf1pshhckufho13v0.apps.googleusercontent.com",
     },
     // workos authkit access tokens, as convex documents the setup
-    // (https://docs.convex.dev/auth/authkit/). the user row is found by the
-    // email claim the dashboard's jwt template adds (convex/lib/auth.ts)
+    // (https://docs.convex.dev/auth/authkit/). convex/lib/auth.ts refuses
+    // them unless the deployment sets POW_AUTH_WORKOS=1, and then reaches
+    // only the row an admin linked to the token's workos user id
     {
       type: "customJwt",
       issuer: "https://api.workos.com/",

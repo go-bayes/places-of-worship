@@ -131,9 +131,10 @@
     }
 
     // an authkit failure that leaves the session in place (network, 5xx,
-    // rate limit, lock timeout) as opposed to one that ends it
+    // rate limit, lock timeout) as opposed to one that ends it. a fetch that
+    // never reached workos rejects with a TypeError, which authkit passes on
     function isTransientAuthkitError(error) {
-        return error?.isTransient === true;
+        return error?.isTransient === true || error?.name === "TypeError";
     }
 
     function expiredSignInError() {
@@ -416,10 +417,11 @@
                 }
                 return false;
             }
-            // the claim comes before any other request: until claimInvite
-            // binds this workos user to its row, every function but users:me
-            // refuses it. after a sign-in, and on the first load of a device
-            // that has not claimed for this workos user, claim first
+            // the claim comes before any other request: a row an admin linked
+            // ahead of time stays pending, and every function but users:me
+            // refuses it, until claimInvite activates it. after a sign-in, and
+            // on the first load of a device that has not claimed for this
+            // workos user, claim first
             const completed = takeCompletedWorkosReturn();
             const workosUserId = String(authkit.getUser()?.id || "");
             if (completed || !workosClaimRecorded(workosUserId)) {
@@ -435,9 +437,9 @@
         }
 
         // a restore that failed. google: the kept token is dropped, as
-        // before. workos: a refusal from the backend (no invitation, no
-        // email claim) ends the session and is kept for the sign-in card; a
-        // network failure keeps the session for the next reload
+        // before. workos: a refusal from the backend (an account not linked
+        // yet, a disabled row) ends the session and is kept for the sign-in
+        // card; a network failure keeps the session for the next reload
         endRestoreWithError(error) {
             if (!this.usesWorkos) {
                 this.clearAuth();
@@ -602,8 +604,8 @@
             try {
                 let user = (await this.me()) || null;
                 // a workos sign-in whose hand-off was lost (another tab
-                // finished it) still claims its invitation, and binds its
-                // workos identity to the row, here
+                // finished it), or whose linked row is pending again, still
+                // claims it here
                 if (this.needsWorkosClaim(user)) {
                     await this.claimInvite("");
                     user = (await this.me()) || null;
@@ -611,7 +613,7 @@
                 this.user = user;
                 if (!this.user) {
                     if (this.usesWorkos) {
-                        this.endRestoreWithError(new Error("This sign-in has no project account. Ask the project lead for an invitation."));
+                        this.endRestoreWithError(new Error("This WorkOS account is not linked to a project account yet. Ask the project lead to link it."));
                     } else {
                         this.clearAuth();
                     }
@@ -774,25 +776,37 @@
                 error.network = true;
                 throw error;
             }
-            const text = await response.text();
+            let text;
+            try {
+                text = await response.text();
+            } catch (error) {
+                // the connection dropped while the answer was read
+                error.network = true;
+                throw error;
+            }
             let payload = null;
             try {
                 payload = text ? JSON.parse(text) : {};
             } catch (error) {
+                // google mode: a body that is not json is reported as it
+                // came, and the session is kept, as before workos
+                if (!this.usesWorkos) throw new Error(text || `Convex ${kind} failed.`);
                 payload = null;
             }
-            // the backend or something in front of it did not answer: a rate
-            // limit, a 5xx, or a body that is not convex's json. convex
-            // answers a function that throws with 560 and a json error, which
-            // stays a refusal. transient failures keep a workos session and
-            // its claim for a retry, as an offline request does
-            const unauthorised = response.status === 401 || response.status === 403;
-            const transientStatus = response.status === 429
-                || (response.status >= 500 && response.status !== 560);
-            if (!unauthorised && (payload === null || transientStatus)) {
-                const transient = new Error(`The project backend did not answer (HTTP ${response.status}). Check the connection, then retry.`);
-                transient.transient = true;
-                throw transient;
+            // workos mode only: the backend or something in front of it did
+            // not answer: a rate limit, a 5xx, or a body that is not convex's
+            // json. convex answers a function that throws with 560 and a json
+            // error, which stays a refusal. transient failures keep a workos
+            // session and its claim for a retry, as an offline request does
+            if (this.usesWorkos) {
+                const unauthorised = response.status === 401 || response.status === 403;
+                const transientStatus = response.status === 429
+                    || (response.status >= 500 && response.status !== 560);
+                if (!unauthorised && (payload === null || transientStatus)) {
+                    const transient = new Error(`The project backend did not answer (HTTP ${response.status}). Check the connection, then retry.`);
+                    transient.transient = true;
+                    throw transient;
+                }
             }
             payload = payload || {};
             const message = payload.errorMessage || text || `Convex ${kind} failed.`;
@@ -819,8 +833,8 @@
         }
 
         async claimInvite(initials) {
-            // workos: a claim the backend refused (no invitation, another
-            // account's row, no email claim) stays refused for the rest of
+            // workos: a claim the backend refused (an account not linked yet,
+            // a disabled row) stays refused for the rest of
             // the page's life, and is reported without asking again; a
             // network failure or an expired sign-in may be retried
             if (this.usesWorkos && this.workosClaimRefusal) throw this.workosClaimRefusal;
@@ -839,12 +853,12 @@
             return claimed;
         }
 
-        // a workos session whose row is still an invitation, or has no workos
-        // identity bound yet, claims it once per page: the claim activates
-        // the invitation and binds the identity (convex/users.ts)
+        // a workos session whose linked row is still pending claims it once
+        // per page: the claim activates it (convex/users.ts). a workos
+        // session only ever sees its own linked row
         needsWorkosClaim(user) {
             if (!this.usesWorkos || !user || this.workosClaimed) return false;
-            return user.status === "pending" || !user.workos_subject;
+            return user.status === "pending";
         }
 
         async listTasks(args) {

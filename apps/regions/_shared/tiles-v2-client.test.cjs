@@ -97,10 +97,10 @@ const stamps = {
     "occupancy-contract.js": "20261202e", // derivation v4 and the occupancy_v2 checks, bridges refused across a break or one source cited twice, every eligible gap and the bridged link's gap
     "occupancy-review.js": "20261202c", // definition 0.1.7 statuses, link lanes, bridging and the v4 rule wording
     "task-presentation.js": "20261015c", // decided-status and reopen-flag helpers
-    "convex-task-client.js": "20261202w", // workos sessions, transient 5xx, 429 and non-json answers keep the session; reads a v2 set's community links
+    "convex-task-client.js": "20261202x", // workos sessions (off until the switch); in workos mode transient 5xx, 429, non-json answers and dropped connections keep the session, google mode answers as before; reads a v2 set's community links
     "review-portal.js": "20261202w", // a kept workos session restores like a kept google token; review_v2 decisions: findings, typed links, criteria, rulings, the grouping check, a bridge per gap and the rejected-candidate download
     "review-map.js": "20261124f", // osm type and id from a clicked dot; theme control and dot edges on light streets
-    "convex-config.js": "20261103a", // workosClientId, empty until the switch
+    "convex-config.js": "20261202x", // workosClientId, empty until the backend's switch is on
     "authkit.iife.min.js": "20261103a", // vendored authkit-js 0.20.5 browser build
 };
 // stylesheets that changed with a script, checked the same way

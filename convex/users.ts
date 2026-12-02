@@ -1,22 +1,28 @@
 import { v } from "convex/values";
-import { internalMutation, mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { projectRole, userStatus } from "./model";
-import { findUserForIdentity, holdsServiceRole, isWorkosIdentity, normaliseEmail, requireUser, workosSubject, workosVerifiedEmail } from "./lib/auth";
+import { findUserForIdentity, holdsServiceRole, isWorkosIdentity, normaliseEmail, requireUser } from "./lib/auth";
 
 declare const process: {
   env: Record<string, string | undefined>;
 };
 
-// the google rollback from workos sessions: google's claimInvite may bind
-// an active row claimed only through workos to the google account with its
-// verified email. it is a takeover path for every such row while google is
-// an accepted provider, so it is off unless the deployment sets
-// POW_AUTH_GOOGLE_ROLLBACK=1, which the project lead does only during an
-// actual rollback (docs/development/workos-sessions.md). read, never set,
-// by this code
+// the google rollback from workos sign-in: google's claimInvite may bind a
+// row linked to a workos account, which has no google identity, to the
+// google account with its verified email. that is a takeover path for every
+// such row while google is an accepted provider, so it is off unless the
+// deployment sets POW_AUTH_GOOGLE_ROLLBACK=1, which the project lead does
+// only during an actual rollback (docs/development/workos-sessions.md).
+// read, never set, by this code
 function googleRollbackEnabled(): boolean {
   return process.env.POW_AUTH_GOOGLE_ROLLBACK === "1";
 }
+
+// a workos user id as workos issues it (user_ and a ulid)
+const WORKOS_USER_ID = /^user_[0-9A-Za-z]+$/;
+// rows that review, curate or administer: linked to a workos account only by
+// hand, never by the bulk linking script (docs/development/workos-sessions.md)
+const HAND_LINKED_ROLES = ["admin", "reviewer", "curator", "pi"] as const;
 
 function requireSetupToken(token: string) {
   const expected = process.env.POW_CONVEX_SETUP_TOKEN;
@@ -35,11 +41,13 @@ export const me = query({
     if (identity === null) {
       return null;
     }
-    // google: by auth_subject. workos: by workos_subject, or before the
-    // claim by the verified email claim, so the portal can see an
-    // unclaimed row; a workos session without that claim is refused with
-    // the reason
-    return await findUserForIdentity(ctx, identity, { emailFallback: true });
+    // google: by auth_subject, as before. workos: the linked row only, and
+    // nothing of a disabled one
+    const user = await findUserForIdentity(ctx, identity);
+    if (user !== null && user.status === "disabled" && isWorkosIdentity(identity)) {
+      return null;
+    }
+    return user;
   },
 });
 
@@ -59,6 +67,11 @@ export const bootstrapFirstAdmin = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (identity === null) {
       throw new Error("Authentication required.");
+    }
+    // the first admin is made through google; a workos account is linked to
+    // it afterwards by hand (users:adminLinkWorkosSubject)
+    if (isWorkosIdentity(identity)) {
+      throw new Error("Create the first admin through Google sign-in, then link the WorkOS account to it.");
     }
 
     const now = Date.now();
@@ -198,12 +211,6 @@ export const adminUpsertUser = internalMutation({
     // optional status override, e.g. to create an active service account
     // that never signs in; omitted = preserve existing, pending on insert
     status: v.optional(userStatus),
-    // true unbinds the row's workos account (workos_subject), so the next
-    // workos claimInvite binds whichever account its verified email reaches
-    // it with: for a person who replaced their workos account. an active
-    // row with no google identity becomes pending again, unless status is
-    // given
-    clearWorkosSubject: v.optional(v.boolean()),
   },
   returns: v.object({ user_id: v.id("users"), created: v.boolean(), status: v.string() }),
   handler: async (ctx, args) => {
@@ -222,22 +229,14 @@ export const adminUpsertUser = internalMutation({
       .unique();
 
     if (existing !== null) {
-      // unbinding a row claimed only through workos leaves it with no
-      // subject at all, which no sign-in may claim by email while active;
-      // it returns to an invitation, so the replacement account can claim it
-      const reinvite = args.clearWorkosSubject === true
-        && existing.auth_subject === undefined
-        && existing.status === "active";
-      const status = args.status ?? (reinvite ? "pending" : existing.status);
       await ctx.db.patch(existing._id, {
         roles: args.roles,
         display_name: args.displayName ?? existing.display_name,
         initials: args.initials?.trim().slice(0, 12) || existing.initials,
-        status,
-        ...(args.clearWorkosSubject === true ? { workos_subject: undefined } : {}),
+        status: args.status ?? existing.status,
         updated_at: now,
       });
-      return { user_id: existing._id, created: false, status };
+      return { user_id: existing._id, created: false, status: args.status ?? existing.status };
     }
 
     const userId = await ctx.db.insert("users", {
@@ -263,35 +262,27 @@ export const claimInvite = mutation({
       throw new Error("Authentication required.");
     }
 
-    // a workos session claims the row its workos user is bound to, or,
-    // before its first claim, the row its verified email names, and binds
-    // workos_subject then: the one place a workos user is bound.
-    // auth_subject is left as it is: it holds the google identity of a row
-    // claimed before the switch
+    // a workos session claims only the row an admin linked to its workos
+    // user id: a pending row becomes active, an active one is left as it is.
+    // no email is read, so nothing is bound here
     if (isWorkosIdentity(identity)) {
-      const row = await findUserForIdentity(ctx, identity, { emailFallback: true });
-      if (row === null) {
-        throw new Error(`No project invitation found for ${workosVerifiedEmail(identity)}.`);
+      const linked = await findUserForIdentity(ctx, identity);
+      if (linked === null) {
+        throw new Error("This WorkOS account is not linked to a project account yet. Ask the project lead to link it.");
       }
-      if (row.status !== "active" && row.status !== "pending") {
+      if (linked.status === "active") {
+        return linked._id;
+      }
+      if (linked.status !== "pending") {
         throw new Error("Authenticated user is not active in this project.");
       }
-      // a bound, active row: nothing to write
-      if (row.workos_subject !== undefined && row.status === "active") {
-        return row._id;
-      }
-      await ctx.db.patch(row._id, {
-        workos_subject: row.workos_subject ?? workosSubject(identity),
-        ...(row.status === "pending"
-          ? {
-              display_name: row.display_name ?? (identity.name?.trim() || undefined),
-              initials: args.initials?.trim().slice(0, 12) || row.initials,
-              status: "active" as const,
-            }
-          : {}),
+      await ctx.db.patch(linked._id, {
+        display_name: linked.display_name ?? (identity.name?.trim() || undefined),
+        initials: args.initials?.trim().slice(0, 12) || linked.initials,
+        status: "active",
         updated_at: Date.now(),
       });
-      return row._id;
+      return linked._id;
     }
 
     const active = await ctx.db
@@ -324,13 +315,17 @@ export const claimInvite = mutation({
     if (invite.auth_subject !== undefined) {
       throw new Error("This email's project account is linked to another Google account. Ask the project lead.");
     }
-    // a pending invitation, or, during a rollback from workos only
-    // (POW_AUTH_GOOGLE_ROLLBACK=1), an active row claimed only through
-    // workos, which has no google identity yet
-    const rollback = googleRollbackEnabled()
-      && invite.status === "active"
-      && invite.workos_subject !== undefined;
-    if (invite.status !== "pending" && !rollback) {
+    if (invite.workos_subject !== undefined) {
+      // a row linked to a workos account has no google identity; google
+      // takes it, pending or active, only during a rollback
+      // (POW_AUTH_GOOGLE_ROLLBACK=1), never a disabled one
+      if (!googleRollbackEnabled()) {
+        throw new Error("This email's project account is linked to a WorkOS account. Ask the project lead.");
+      }
+      if (invite.status === "disabled") {
+        throw new Error("No pending project invitation found for this email.");
+      }
+    } else if (invite.status !== "pending") {
       throw new Error("No pending project invitation found for this email.");
     }
 
@@ -342,6 +337,118 @@ export const claimInvite = mutation({
       updated_at: Date.now(),
     });
     return invite._id;
+  },
+});
+
+// the user row an admin names by email, for the two linking mutations below
+async function userByEmail(ctx: MutationCtx, rawEmail: string) {
+  const email = normaliseEmail(rawEmail);
+  if (email === undefined) {
+    throw new Error("Email is required.");
+  }
+  const user = await ctx.db
+    .query("users")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .unique();
+  if (user === null) {
+    throw new Error(`No project user has the email ${email}.`);
+  }
+  return { email, user };
+}
+
+function requireNote(note: string): string {
+  const value = note.trim();
+  if (!value) {
+    throw new Error("A note saying why is required.");
+  }
+  return value;
+}
+
+// admin-key-only: links a person's workos account (its workos user id) to
+// their row, ahead of their first workos sign-in. the step-2 linking script
+// calls it for contributor rows; rows that review, curate or administer are
+// linked by hand only, with handLinked: true. each link is recorded in
+// user_auth_events. it refuses a service row, a disabled row, a row already
+// linked to another workos account, and a workos account already linked to
+// another row. linking the same account again changes nothing
+export const adminLinkWorkosSubject = internalMutation({
+  args: {
+    email: v.string(),
+    workosSubject: v.string(),
+    note: v.string(),
+    handLinked: v.optional(v.boolean()),
+  },
+  returns: v.object({ user_id: v.id("users"), changed: v.boolean() }),
+  handler: async (ctx, args) => {
+    const { email, user } = await userByEmail(ctx, args.email);
+    const subject = args.workosSubject.trim();
+    if (!WORKOS_USER_ID.test(subject)) {
+      throw new Error("workosSubject must be a WorkOS user ID (user_ followed by letters and digits).");
+    }
+    const note = requireNote(args.note);
+    if (holdsServiceRole(user)) {
+      throw new Error("Service accounts cannot be linked to a WorkOS account.");
+    }
+    if (user.status === "disabled") {
+      throw new Error(`${email} is disabled, so it is not linked to a WorkOS account.`);
+    }
+    const handOnly = HAND_LINKED_ROLES.filter((role) => user.roles.includes(role));
+    if (handOnly.length > 0 && args.handLinked !== true) {
+      throw new Error(`${email} holds the ${handOnly.join(", ")} role; link it by hand with handLinked: true.`);
+    }
+    if (user.workos_subject === subject) {
+      return { user_id: user._id, changed: false };
+    }
+    if (user.workos_subject !== undefined) {
+      throw new Error(`${email} is already linked to another WorkOS account. Unlink it first.`);
+    }
+    const holder = await ctx.db
+      .query("users")
+      .withIndex("by_workos_subject", (q) => q.eq("workos_subject", subject))
+      .unique();
+    if (holder !== null) {
+      throw new Error("That WorkOS account is already linked to another project user.");
+    }
+    const now = Date.now();
+    await ctx.db.patch(user._id, { workos_subject: subject, updated_at: now });
+    await ctx.db.insert("user_auth_events", {
+      user_id: user._id,
+      action: "link_workos",
+      workos_subject: subject,
+      note,
+      created_at: now,
+    });
+    return { user_id: user._id, changed: true };
+  },
+});
+
+// admin-key-only: removes a row's workos link, for a person who replaced
+// their workos account. the row keeps its status and roles; the old account
+// then reaches nothing, and the replacement is linked with
+// adminLinkWorkosSubject. recorded in user_auth_events
+export const adminUnlinkWorkosSubject = internalMutation({
+  args: {
+    email: v.string(),
+    note: v.string(),
+  },
+  returns: v.object({ user_id: v.id("users"), changed: v.boolean() }),
+  handler: async (ctx, args) => {
+    const { user } = await userByEmail(ctx, args.email);
+    const note = requireNote(args.note);
+    const previous = user.workos_subject;
+    if (previous === undefined) {
+      return { user_id: user._id, changed: false };
+    }
+    const now = Date.now();
+    await ctx.db.patch(user._id, { workos_subject: undefined, updated_at: now });
+    await ctx.db.insert("user_auth_events", {
+      user_id: user._id,
+      action: "unlink_workos",
+      workos_subject: previous,
+      note,
+      created_at: now,
+    });
+    return { user_id: user._id, changed: true };
   },
 });
 

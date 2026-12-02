@@ -145,7 +145,9 @@ function makePage({ config, files, search = "?batch=nz-temporal-ra-workpack-001"
         ? { status: "error", errorMessage: value.__error }
         : { status: "success", value: value === undefined ? null : value };
       const raw = value?.__raw ?? JSON.stringify(reply);
-      return { status, ok: status < 400, text: async () => raw };
+      // __bodyError: the connection drops while the answer is read
+      const text = value?.__bodyError ? async () => { throw new TypeError("network error"); } : async () => raw;
+      return { status, ok: status < 400, text };
     },
   });
   for (const file of files) {
@@ -317,10 +319,10 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(page.sessionStorage.getItem("powWorkosReturn:v1"), null);
   }
 
-  // 8. a refusal from the backend (here: no email claim) ends the workos
-  // session and reaches the sign-in card once, never silently
+  // 8. a refusal from the backend (here: an account not linked yet) ends
+  // the workos session and reaches the sign-in card once, never silently
   {
-    const refusal = "This WorkOS sign-in carries no email address, so the project cannot match it to an invitation. The project lead must add the email claim to the WorkOS session template.";
+    const refusal = "This WorkOS account is not linked to a project account yet. Ask the project lead to link it.";
     const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers: { "users:claimInvite": { __error: refusal }, "tasks:raLanding": { __error: refusal }, "users:me": { __error: refusal } } });
     page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
     page.sessionStorage.setItem("powWorkosReturn:v1", JSON.stringify({ returnTo: PORTAL_PATH, initials: "", signedInAt: Date.now() }));
@@ -395,20 +397,19 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(page.log.signOuts.length, 0);
   }
 
-  // 10c. the device recorded a claim, but the row has since been unbound
-  // (adminUpsertUser clearWorkosSubject): the landing is refused, users:me
-  // finds the row by email with no workos user bound, and the client claims
-  // it once before naming the user
+  // 10c. the device recorded a claim, but the linked row is pending again
+  // (an admin re-invited it): the landing is refused, users:me names the
+  // pending row, and the client claims it once before naming the user
   {
-    let bound = false;
-    const row = () => ({ _id: "user_1", email: "ra@example.org", status: "active", ...(bound ? { workos_subject: "user_01" } : {}) });
+    let active = false;
+    const row = () => ({ _id: "user_1", email: "ra@example.org", status: active ? "active" : "pending", workos_subject: "user_01" });
     const page = makePage({
       config: workosConfig,
       files: ["convex-task-client.js"],
       answers: {
-        "tasks:raLanding": () => (bound ? { ...landing, user: row() } : { __error: "Authenticated user is not active in this project." }),
+        "tasks:raLanding": () => (active ? { ...landing, user: row() } : { __error: "Authenticated user is not active in this project." }),
         "users:me": () => row(),
-        "users:claimInvite": () => { bound = true; return "user_1"; },
+        "users:claimInvite": () => { active = true; return "user_1"; },
         "tasks:listMyTasks": [],
       },
     });
@@ -419,7 +420,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     const client = new page.window.PowConvexTaskClient(workosConfig);
     const restored = await client.restoreSessionWithLanding(landingArgs);
     assert.equal(restored.user._id, "user_1");
-    assert.equal(restored.user.workos_subject, "user_01");
+    assert.equal(restored.user.status, "active");
     assert.deepEqual(page.log.fetches.map((entry) => entry.path), ["tasks:raLanding", "users:me", "users:claimInvite", "users:me"]);
     await client.listMyTasks({});
     assert.equal(page.log.fetches.filter((entry) => entry.path === "users:claimInvite").length, 1, "claimed once per page");
@@ -464,14 +465,15 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   // 10e. the landing names the user only after a needed claim succeeds
   {
-    const unbound = { ...landing, user: { _id: "user_1", email: "ra@example.org", status: "active" } };
+    const pending = { ...landing, user: { _id: "user_1", email: "ra@example.org", status: "pending", workos_subject: "user_01" } };
+    const refusal = "Authenticated user is not active in this project.";
     const page = makePage({
       config: workosConfig,
       files: ["convex-task-client.js"],
       answers: {
-        "tasks:raLanding": unbound,
-        "users:claimInvite": { __error: "ra@example.org is already linked to another WorkOS account, so this sign-in cannot use it. Ask the project lead." },
-        "users:me": { __error: "ra@example.org is already linked to another WorkOS account, so this sign-in cannot use it. Ask the project lead." },
+        "tasks:raLanding": pending,
+        "users:claimInvite": { __error: refusal },
+        "users:me": { __error: refusal },
       },
     });
     page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
@@ -483,7 +485,71 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(restored.user, null);
     assert.equal(client.user, null, "never named while the claim was refused");
     assert.equal(client.signedIn, false);
-    assert.match(client.signInError.message, /already linked to another WorkOS account/);
+    assert.match(client.signInError.message, /not active in this project/);
+  }
+
+  // 10f. a renewal or a read that loses the connection keeps the workos
+  // session: authkit passes on fetch's TypeError, and a body cut off
+  // mid-read is a network failure, not a refusal
+  {
+    const answers = { "tasks:raLanding": landing, "tasks:listMyTasks": [] };
+    const page = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers });
+    page.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    page.localStorage.setItem("powWorkosClaimed:v1", "user_01");
+    page.authkitState.user = { id: "user_01" };
+    page.authkitState.tokens = [jwtWithExpIn(300)];
+    const client = new page.window.PowConvexTaskClient(workosConfig);
+    await client.restoreSessionWithLanding(landingArgs);
+    page.authkitState.tokenError = new TypeError("Failed to fetch");
+    await assert.rejects(client.listMyTasks({}), (error) => error.transient === true && !error.authExpired);
+    assert.equal(page.log.signOuts.length, 0);
+    assert.equal(page.localStorage.getItem(`workos:refresh-token:${CLIENT_ID}`), "rt_1", "the original refresh token is kept");
+    page.authkitState.tokenError = null;
+    assert.equal(JSON.stringify(await client.listMyTasks({})), "[]", "the retry goes through");
+    answers["tasks:listMyTasks"] = { __bodyError: true };
+    await assert.rejects(client.listMyTasks({}), (error) => error.network === true && !error.authExpired);
+    assert.equal(client.signedIn, true);
+    assert.equal(page.log.signOuts.length, 0);
+    // a claim cut off mid-read is not recorded as a refusal
+    const claimPage = makePage({ config: workosConfig, files: ["convex-task-client.js"], answers: { "users:claimInvite": { __bodyError: true }, "tasks:raLanding": landing } });
+    claimPage.localStorage.setItem(`workos:refresh-token:${CLIENT_ID}`, "rt_1");
+    claimPage.authkitState.user = { id: "user_01" };
+    claimPage.authkitState.tokens = [jwtWithExpIn(300)];
+    const claimer = new claimPage.window.PowConvexTaskClient(workosConfig);
+    assert.equal((await claimer.restoreSessionWithLanding(landingArgs)).user, null);
+    assert.equal(claimer.workosClaimRefusal, null);
+    assert.equal(claimPage.log.signOuts.length, 0);
+    assert.match(claimer.signInError.message, /Could not reach the project backend/);
+  }
+
+  // 10g. google mode answers as it did before workos: a 401 whose body is
+  // not json reports the body and keeps the kept google token; other
+  // answers that are not json, and 429 or 5xx json errors, are reported in
+  // their own words with no transient mark
+  {
+    for (const [failure, message] of [
+      [{ __status: 401, __raw: "Unauthorized by proxy" }, "Unauthorized by proxy"],
+      [{ __status: 502, __raw: "<html>Bad gateway</html>" }, "<html>Bad gateway</html>"],
+      [{ __status: 200, __raw: "not json" }, "not json"],
+      [{ __status: 429, __raw: JSON.stringify({ status: "error", errorMessage: "Too many requests" }) }, "Too many requests"],
+      [{ __status: 503, __raw: JSON.stringify({ status: "error", errorMessage: "Service unavailable" }) }, "Service unavailable"],
+    ]) {
+      const page = makePage({ config: googleConfig, files: ["convex-task-client.js"], answers: { "tasks:listMyTasks": failure } });
+      const token = jwtWithExpIn(3600);
+      page.localStorage.setItem("powConvexAuth:v1", JSON.stringify({ token }));
+      const client = new page.window.PowConvexTaskClient(googleConfig);
+      client.user = { _id: "user_1" };
+      await assert.rejects(client.listMyTasks({}), (error) => error.message === message && !error.authExpired && !error.transient, `${failure.__status}: ${message}`);
+      assert.equal(client.authToken, token, `${failure.__status}: the google token is kept`);
+      assert.equal(JSON.parse(page.localStorage.getItem("powConvexAuth:v1")).token, token);
+      client.clearAuthRefreshTimer();
+    }
+    // a json 401 is still an expired sign-in in google mode, as before
+    const expired = makePage({ config: googleConfig, files: ["convex-task-client.js"], answers: { "tasks:listMyTasks": { __status: 401, __raw: JSON.stringify({ status: "error", errorMessage: "Unauthenticated" }) } } });
+    expired.localStorage.setItem("powConvexAuth:v1", JSON.stringify({ token: jwtWithExpIn(3600) }));
+    const signedOut = new expired.window.PowConvexTaskClient(googleConfig);
+    await assert.rejects(signedOut.listMyTasks({}), (error) => error.authExpired === true);
+    assert.equal(signedOut.authToken, "");
   }
 
   // 11. the sign-in button: "Sign in with Google", which records where to
