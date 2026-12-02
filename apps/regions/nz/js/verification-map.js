@@ -7278,11 +7278,14 @@ class NzVerificationMap {
             const note = window.prompt("Why should a second reviewer look at this entry? (at least 8 characters)") || "";
             if (!note.trim()) return;
             const statusEl = document.getElementById("confirmPaneStatus");
+            this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
             try {
                 const result = await this.backend.requestAdditionalOpinion({ taskId: props.task_id, note: note.trim() });
                 if (statusEl) statusEl.textContent = `Second opinion requested: acceptance now needs ${result.extra_opinions_required} extra independent reviewer decision${result.extra_opinions_required === 1 ? "" : "s"}.`;
             } catch (error) {
                 if (statusEl) statusEl.textContent = error.message || "Could not request a second opinion.";
+            } finally {
+                this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
             }
         });
         // photos and documents attach to the task record just created, so a
@@ -7396,8 +7399,12 @@ class NzVerificationMap {
             return;
         }
         const button = document.getElementById("undoSkipButton");
+        // Done waits too, and a map-pin link counts the undo as in flight
+        const done = document.getElementById("confirmDoneButton");
         if (button) button.disabled = true;
+        if (done) done.disabled = true;
         if (status) status.textContent = "Undoing the skip...";
+        this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
         try {
             const result = await this.backend.unskipTask({ taskId });
             this.taskHistoryByTaskId.delete(taskId);
@@ -7414,7 +7421,10 @@ class NzVerificationMap {
                 this.renderBackendPanel();
             }
             if (button) button.disabled = false;
+            if (done) done.disabled = false;
             if (status) status.textContent = `${error.message || "Could not undo the skip."} The task stays skipped.`;
+        } finally {
+            this.detailLoadsInFlight = Math.max((this.detailLoadsInFlight || 1) - 1, 0);
         }
     }
 
@@ -7699,11 +7709,10 @@ class NzVerificationMap {
             return value;
         };
         try {
-            // a lone still-active card takes its as-of date from the
-            // observation date; the stored copy keeps that date but not the
-            // reference it came from, so the card's own date stands in
-            const inherited = held.segments.length === 1 && held.segments[0]?.endMode === "still_active" ? held.segments[0].stillActiveAsof : "";
-            const referenceDate = held.referenceDate || this.guidedReferenceDate(key) || inherited;
+            // a blank card's as-of date is the observation date it inherited,
+            // stored with the record; a record without it (written before)
+            // and a typed date compare as work
+            const referenceDate = held.referenceDate || this.guidedReferenceDate(key);
             const blank = {
                 segments: [this.occupancyBlankSegment({ referenceDate, referenceDateFromParent: true })],
                 gapAnswer: "",
@@ -7741,8 +7750,7 @@ class NzVerificationMap {
                 .map(name => [name, rest[name]]));
         };
         try {
-            const inherited = held.segments[0]?.endMode === "still_active" ? held.segments[0].stillActiveAsof : "";
-            const referenceDate = held.referenceDate || this.guidedReferenceDate(key) || inherited;
+            const referenceDate = held.referenceDate || this.guidedReferenceDate(key);
             const blank = this.occupancyBlankSegment({ referenceDate, referenceDateFromParent: true });
             if (filled(held.segments[0]) !== filled(blank)) return true;
             if (held.provenance && filled(held.provenance) !== filled(this.occupancyBlankProvenance())) return true;
@@ -8030,15 +8038,12 @@ class NzVerificationMap {
         return Boolean(window.PowOccupancy) && this.taskCanAddHistory(taskId);
     }
 
-    // the second route into the periods pane: from a recorded place's site
-    // card (popup or detail) rather than the post-submission pane. the ra's
-    // periods already recorded for this parent load into the cards, because
-    // a new submission replaces the earlier set rather than adding to it
     // Done on a submission's confirmation: back to the resting pane. files or
     // a caption chosen and not yet added are asked about first, before the
     // promised-files question, which forgets its reminder once answered
     finishConfirmation() {
-        // a withdrawal still running shows its outcome on this pane first
+        // a withdrawal, undo or request still running shows its outcome on
+        // this pane first
         if (this.detailLoadsInFlight > 0) return false;
         if (this.attachmentFilesChosen()
             && !window.confirm("Leave without adding the chosen files? They have not been uploaded.")) return false;
@@ -8049,6 +8054,10 @@ class NzVerificationMap {
         return true;
     }
 
+    // the second route into the periods pane: from a recorded place's site
+    // card (popup or detail) rather than the post-submission pane. the ra's
+    // periods already recorded for this parent load into the cards, because
+    // a new submission replaces the earlier set rather than adding to it.
     // counted while it loads, so a map-pin link waits for the form it opens
     async openOccupancyFromRecord(props) {
         this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;
@@ -10574,6 +10583,10 @@ class NzVerificationMap {
                 provenance: state.provenance,
                 chain: state.chain,
                 ...(state.placeKey ? { placeKey: state.placeKey } : {}),
+                // the observation date a blank quick-entry card inherits, so
+                // a later reader can tell an inherited as-of date from one
+                // the contributor typed
+                ...(taskId === RAPID_PIN_PERIODS_KEY ? { referenceDate: state.referenceDate || "" } : {}),
             }));
         } catch (error) {
             // private windows or blocked storage lose autosave only

@@ -553,14 +553,34 @@ for (const [label, previous, expectRepaint] of [["same contributor", "user_1", 0
   assert.ok(/!document\.body\?\.classList\?\.contains\("entry-open"\) && this\.detailPanelAtRest\(\)\) \{\s*this\.renderInitialDetail\(\);/.test(source), "the refresh repaints an occupied pane");
 }
 
-// a lone still-active card whose as-of date came from the observation date
-// is blank, even though the device copy keeps only the date
+// the as-of date a blank card inherits from the observation date travels
+// with the device record, so after a reload an untouched card reads blank and
+// an edited date reads as work; a record without the date reads as work
+for (const [label, asOf, stored, expected] of [
+  ["an inherited date", "2026-11-30", "2026-11-30", false],
+  ["an edited date", "2021-06-14", "2026-11-30", true],
+  ["a record written without the date", "2026-11-30", undefined, true],
+]) {
+  const loaded = branchPortal();
+  const { app } = loaded;
+  const card = { ...app.occupancyBlankSegment({ referenceDate: "2026-11-30", referenceDateFromParent: true }), stillActiveAsof: asOf, id: "segment_1" };
+  loaded.storage.setItem(periodsKey, JSON.stringify({ segments: [card], sameSource: false, ...(stored ? { referenceDate: stored } : {}) }));
+  assert.strictEqual(app.keptRapidPeriods(), expected, `${label}: wrong reading`);
+}
+// persisting quick-entry cards writes the inherited date with them
 {
   const loaded = branchPortal();
   const { app } = loaded;
-  const inherited = app.occupancyBlankSegment({ referenceDate: "2026-11-30", referenceDateFromParent: true });
-  loaded.storage.setItem(periodsKey, JSON.stringify({ segments: [{ ...inherited, id: "segment_1" }], sameSource: false }));
-  assert.strictEqual(app.keptRapidPeriods(), false, "an inherited as-of date counted as kept work");
+  app.guidedPeriodsByTaskId.set("rapid-pin-periods", { segments: [{ id: "segment_1" }], referenceDate: "2026-11-30", sameSource: false });
+  app.persistGuidedPeriods("rapid-pin-periods");
+  assert.strictEqual(JSON.parse(loaded.storage.getItem(periodsKey)).referenceDate, "2026-11-30", "the inherited date was not stored");
+}
+// an undo of a skip, like a withdrawal, is counted and holds Done
+{
+  const source = fs.readFileSync(path.join(__dirname, "verification-map.js"), "utf8");
+  const start = source.indexOf("async undoSkip(");
+  const undo = source.slice(start, start + 2600);
+  assert.ok(undo.includes('getElementById("confirmDoneButton")') && undo.includes("this.detailLoadsInFlight = (this.detailLoadsInFlight || 0) + 1;") && /finally \{\s*this\.detailLoadsInFlight = Math\.max/.test(undo), "the undo is not counted or does not hold Done");
 }
 
 // a withdrawal still running keeps the link waiting and Done on its pane
