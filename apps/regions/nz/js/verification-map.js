@@ -705,12 +705,13 @@ function strictCoordinate(raw) {
 const MAP_PIN_WAIT_REASONS = {
     entry: "Another entry is open; finish it or cancel it first.",
     revision: "A revision is open; finish it or cancel it first.",
-    photo: "A quick photo is open or being sent; finish or cancel it first.",
-    submission: "An entry is being submitted; wait for it to finish.",
+    photo: "A quick photo is being taken, is open or is being sent; finish or cancel it first.",
+    submission: "The portal is saving or loading; wait for it to finish.",
     attachments: "Files for your last entry are still to be added or are uploading; add them or leave that entry first.",
     location: "The portal is still finding your position; wait for it to finish.",
     unsaved: "You have unsaved changes; save or cancel them first.",
-    saved: "An entry is saved on this device; reopen it from Add / Revise to submit or discard it first.",
+    saved: "An entry is saved on this device; it reopens from Add / Revise.",
+    task: "A task, form or finished entry is open in the work pane; close it first.",
     unavailable: "The nomination could not open here yet.",
 };
 
@@ -4944,15 +4945,24 @@ class NzVerificationMap {
         const input = document.getElementById("quickPhotoInput");
         if (!input || !this.quickPhotoOffered() || this.pinMode || this.quickPhoto) return;
         // the position request starts with the press so the fix is usually
-        // in hand when the shutter closes; it settles, never rejects
-        this.quickPhotoFix = this.geolocationAvailable()
-            ? this.requestPosition().then(fix => ({ fix }), error => ({ error: error.message }))
-            : Promise.resolve({ error: "This browser offers no location here." });
+        // in hand when the shutter closes; it settles, never rejects. it
+        // counts as a location request, and the open camera as a quick photo,
+        // so a map-pin link waits for both
+        if (this.geolocationAvailable()) {
+            this.locationRequestsInFlight = (this.locationRequestsInFlight || 0) + 1;
+            this.quickPhotoFix = this.requestPosition()
+                .then(fix => ({ fix }), error => ({ error: error.message }))
+                .finally(() => { this.locationRequestsInFlight = Math.max((this.locationRequestsInFlight || 1) - 1, 0); });
+        } else {
+            this.quickPhotoFix = Promise.resolve({ error: "This browser offers no location here." });
+        }
+        this.quickPhotoPicking = true;
         input.value = "";
         input.click();
     }
 
     quickPhotoChosen(file) {
+        this.quickPhotoPicking = false;
         const hint = document.getElementById("quickPhotoHint");
         if (!file || this.quickPhoto) return;
         if (!QUICK_PHOTO_TYPES.has(file.type)) {
@@ -5926,6 +5936,8 @@ class NzVerificationMap {
                 document.getElementById("assignedTasksButton")?.addEventListener("click", () => this.setPortalMode("assigned"));
                 document.getElementById("quickPhotoButton")?.addEventListener("click", () => this.startQuickPhoto());
                 document.getElementById("quickPhotoInput")?.addEventListener("change", event => this.quickPhotoChosen(event.target?.files?.[0]));
+                // a closed camera without a photo ends the capture
+                document.getElementById("quickPhotoInput")?.addEventListener("cancel", () => { this.quickPhotoPicking = false; });
             }
         }
 
@@ -7510,10 +7522,9 @@ class NzVerificationMap {
         const link = deepLinkContextFromParams(SEARCH_PARAMS);
         if (!link) return;
         // a nominate link centres the map only while it is still held (a
-        // sign-out during startup retires it) and no entry or quick photo
-        // owns the view
+        // sign-out during startup retires it) and nothing else owns the view
         const centre = link.mode !== "nominate"
-            || (this.pendingDeepLink?.mode === "nominate" && !this.pinMode && !this.quickPhoto && !this.reviseContext);
+            || (this.pendingDeepLink?.mode === "nominate" && !this.mapPinBusyReason());
         if (link.hasCoords && centre) {
             this.map.setView([link.latitude, link.longitude], Math.max(this.map.getZoom(), 16));
         }
@@ -7597,17 +7608,29 @@ class NzVerificationMap {
     mapPinBusyReason() {
         if (this.reviseContext) return "revision";
         if (this.pinMode) return "entry";
-        if (this.quickPhoto || this.quickPhotoSendsInFlight > 0) return "photo";
-        if (this.entrySubmitsInFlight > 0) return "submission";
-        if (this.attachmentUploadInFlight || this.pendingEvidenceAttachTaskId) return "attachments";
+        if (this.quickPhoto || this.quickPhotoPicking || this.quickPhotoSendsInFlight > 0) return "photo";
+        if (this.entrySubmitsInFlight > 0 || this.transportBusy) return "submission";
+        if (this.attachmentUploadInFlight || this.pendingEvidenceAttachTaskId || this.attachmentFilesChosen()) return "attachments";
         if (this.locationRequestsInFlight > 0) return "location";
         if (this.formDirty) return "unsaved";
+        // an open task, issue form, known-history or period form, or the
+        // confirmation of a finished entry holds the work pane
+        if (this.selectedTask || this.issueFormOpenTaskId || document.body?.classList?.contains?.("entry-open")) return "task";
         if (RAPID_NOMINATION_ENTRY) {
-            const keptPeriods = this.guidedPeriodsByTaskId?.get(RAPID_PIN_PERIODS_KEY)?.segments?.length
-                || this.readGuidedPeriodsStorage(RAPID_PIN_PERIODS_KEY);
+            // the blank card entering placement writes is not kept work
+            const held = this.guidedPeriodsByTaskId?.get(RAPID_PIN_PERIODS_KEY) || this.readGuidedPeriodsStorage(RAPID_PIN_PERIODS_KEY);
+            const keptPeriods = Boolean(held?.segments?.length)
+                && (window.PowOccupancy?.cardsTouched ? window.PowOccupancy.cardsTouched(held.segments) : true)
+                || Boolean(held?.chain && window.PowFunctionChain?.chainTouched?.(held.chain));
             if (this.readRapidDraft("rapid-pin") || keptPeriods) return "saved";
         }
         return null;
+    }
+
+    // a file chosen in the work pane but not yet added
+    attachmentFilesChosen() {
+        const inputs = document.querySelectorAll?.('#detailPanel input[type="file"]') || [];
+        return Array.from(inputs).some(input => input?.files?.length > 0);
     }
 
     // opens the waiting request when nothing is in the way; otherwise the
@@ -7704,7 +7727,12 @@ class NzVerificationMap {
     // shows the sign-in card with the request held behind it. true when it
     // ended a stale sign-in
     endStaleSignIn() {
-        if (!this.backendUser || this.backend?.signedIn !== false) return false;
+        if (!this.backendUser) return false;
+        // a token past its expiry is stale too: a failed silent renewal leaves
+        // it in place until the next backend call
+        const expiresAt = Number(this.backend?.authExpiresAt) || 0;
+        const expired = expiresAt > 0 && Date.now() >= expiresAt;
+        if (this.backend?.signedIn !== false && !expired) return false;
         this.backendUser = null;
         this.backendLastError = "Your session expired. Sign in again.";
         this.renderBackendPanel();

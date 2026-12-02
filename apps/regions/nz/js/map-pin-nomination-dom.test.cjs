@@ -374,9 +374,18 @@ for (const [label, setup, reason, options = {}] of [
   ["a location request", ({ app }) => { app.locationRequestsInFlight = 1; }, "location"],
   ["unsaved changes in add", ({ app }) => { app.portalMode = "add"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
   ["unsaved changes in another activity", ({ app }) => { app.portalMode = "assigned"; app.formDirty = true; app.formDirtyTaskId = "task_7"; }, "unsaved"],
+  ["an issue form open", ({ app }) => { app.portalMode = "assigned"; app.issueFormOpenTaskId = "task_3"; }, "task"],
+  ["an assigned task open", ({ app }) => { app.portalMode = "assigned"; app.selectedTask = { properties: { task_id: "task_3" } }; }, "task"],
+  ["a known-history or period form open", ({ document }) => { document.body.classList.contains = name => name === "entry-open"; }, "task"],
+  ["a file chosen but not added", ({ app, document }) => {
+    app.portalMode = "assigned";
+    document.querySelectorAll = selector => (selector.includes("#detailPanel") ? [{ files: [{ name: "photo.jpg" }] }] : []);
+  }, "attachments"],
+  ["a save or load in progress", ({ app }) => { app.transportBusy = "saving"; }, "submission"],
+  ["the quick-photo camera open", ({ app }) => { app.quickPhotoPicking = true; }, "photo"],
   ["a saved entry with a pin", () => {}, "saved", { storage: savedStorage() }],
   ["typed values kept without a pin", () => {}, "saved", { storage: { [draftKey]: JSON.stringify({ values: { pinNameInput: "Place A" } }) } }],
-  ["period cards kept alone", () => {}, "saved", { storage: { [periodsKey]: periodsSeed } }],
+  ["period cards kept alone", () => {}, "saved", { storage: { [periodsKey]: JSON.stringify({ segments: [{ id: "segment_1", startDate: "1901" }] }) } }],
 ]) {
   const loaded = branchPortal(options);
   const { app } = loaded;
@@ -403,6 +412,44 @@ for (const [label, setup, reason, options = {}] of [
   assert.deepStrictEqual(snapshot(), before, `${label}: something another activity holds changed`);
 }
 
+// a blank period card, as entering placement writes it, is not kept work
+{
+  const blank = JSON.stringify({ segments: [{ id: "segment_1" }] });
+  const loaded = branchPortal({ storage: { [periodsKey]: blank } });
+  loaded.app.applyNominateLink(loaded.app.pendingDeepLink);
+  assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"], "a blank card held the link back");
+}
+
+// choosing the quick photo ends the capture flag, so only the open card
+// keeps the link waiting from then on
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.quickPhotoPicking = true;
+  app.quickPhotoChosen(null);
+  assert.strictEqual(app.quickPhotoPicking, false, "the capture flag outlived the camera");
+}
+
+// a token past its expiry is a stale sign-in: the button puts the request
+// behind sign-in and opens nothing
+{
+  const loaded = branchPortal();
+  const { app } = loaded;
+  app.applyNominateLink = app.applyNominateLink.bind(app);
+  app.quickPhoto = {};
+  app.applyNominateLink(app.pendingDeepLink);
+  app.quickPhoto = null;
+  delete app.renderBackendPanel;
+  const panel = mountSignInCard(loaded);
+  app.backendUser = { _id: "user_1" };
+  app.backend.authExpiresAt = Date.now() - 1000;
+  findNodes(loaded.notice, node => node.tagName === "button")[0].click();
+  assert.deepStrictEqual(callNames(loaded), [], "the link opened under an expired token");
+  assert.strictEqual(app.backendUser, null);
+  assert.ok(panel.innerHTML.includes('id="googleSignInButton"'), "the sign-in card did not return");
+  assert.strictEqual(app.pendingDeepLink?.mode, "nominate");
+}
+
 // once the activity has ended, the button opens a fresh nomination at the pin
 {
   const loaded = branchPortal();
@@ -410,7 +457,7 @@ for (const [label, setup, reason, options = {}] of [
   app.quickPhoto = {};
   app.applyNominateLink(app.pendingDeepLink);
   assert.strictEqual(waitingReason(loaded), "photo");
-  assert.ok(noticeText(loaded).includes("A quick photo is open or being sent"), "the notice did not say what is in the way");
+  assert.ok(noticeText(loaded).includes("A quick photo is being taken, is open or is being sent"), "the notice did not say what is in the way");
   app.quickPhoto = null;
   findNodes(loaded.notice, node => node.tagName === "button")[0].click();
   assert.deepStrictEqual(callNames(loaded), ["setPortalMode", "setView", "enterPinMode", "placePin"]);
@@ -699,7 +746,7 @@ for (const [label, options, setup] of [
 // quick-entry record and period cards whose placeKey differs from the entry's
 const keyedPeriodsSeed = JSON.stringify({
   placeKey: "revise:-41.20000,174.70000",
-  segments: [{ id: "segment_1", status: "currently_used_for_worship" }],
+  segments: [{ id: "segment_1", status: "currently_used_for_worship", startDate: "1901" }],
 });
 const keyedStorage = () => ({ [draftKey]: draftSeed, [periodsKey]: keyedPeriodsSeed });
 {

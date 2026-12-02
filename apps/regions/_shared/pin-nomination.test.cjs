@@ -13,6 +13,11 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const runtime = fs.readFileSync(path.join(__dirname, "region-map.js"), "utf8");
+function liftConst(name) {
+  const start = runtime.indexOf(`const ${name} = {`);
+  assert.ok(start > 0, `${name} exists`);
+  return runtime.slice(start, runtime.indexOf("\n};\n", start) + 4);
+}
 function lift(startMarker) {
   const start = runtime.indexOf(startMarker);
   assert.ok(start > 0, `${startMarker} exists`);
@@ -211,7 +216,7 @@ function loadCard(opts, cleared) {
 {
   const popups = [];
   class Popup {
-    constructor() { this.handlers = {}; this.open = false; popups.push(this); }
+    constructor(options) { this.options = options; this.handlers = {}; this.open = false; popups.push(this); }
     setLngLat(value) { this.lngLat = value; return this; }
     setDOMContent(node) { this.content = node; return this; }
     addTo() { this.open = true; return this; }
@@ -251,9 +256,9 @@ function loadCard(opts, cleared) {
     showClickHint() {},
     referenceChanged() {}
   });
-  const names = ["pinCardElement", "setPin", "openPinCard", "refreshPinCard", "closePinCard", "clearPin", "onPinKeydown"];
+  const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "onPinKeydown"];
   vm.runInContext(
-    `let pinMarker = null, pinDragging = false, pinCard = null, pinLocation = null, activePlacePopup = null;\n` +
+    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinLocation = null, activePlacePopup = null;\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
       `${names.map((name) => `this.${name} = ${name};`).join("")}\n` +
       `this.isCardOpen = () => pinCard !== null;`,
@@ -272,10 +277,17 @@ function loadCard(opts, cleared) {
   const press = (key) => pinEl.listeners.keydown({ key, preventDefault() {}, stopPropagation() {} });
   press("a");
   assert.equal(ctx.isCardOpen(), false, "another key opened the card");
+  assert.equal(pinEl.attributes["aria-expanded"], "false", "the closed pin does not say so");
   press("Enter");
   assert.equal(ctx.isCardOpen(), true, "Enter did not open the card");
+  assert.equal(pinEl.attributes["aria-expanded"], "true", "the open pin does not say so");
+  // no fixed anchor, so maplibre can turn the card away from a viewport edge
+  assert.equal(popups[0].options.anchor, undefined, "the card has a fixed anchor");
+  assert.deepEqual([...popups[0].options.offset.bottom], [0, -42], "the card above the pin does not clear the marker");
+  assert.deepEqual([...popups[0].options.offset.top], [0, 0]);
   press(" ");
   assert.equal(ctx.isCardOpen(), false, "Space did not close the card");
+  assert.equal(pinEl.attributes["aria-expanded"], "false");
   popups.length = 0;
   ctx.openPinCard();
   assert.equal(ctx.isCardOpen(), true);
@@ -340,7 +352,7 @@ function loadCard(opts, cleared) {
     setTimeout: (fn, ms) => { const timer = { fn, at: clock.t + ms, done: false }; timers.push(timer); return timer; },
     clearTimeout: (timer) => { if (timer) timer.done = true; },
   });
-  const names = ["pinCardElement", "onPinClick", "openPinCard", "closePinCard"];
+  const names = ["pinCardElement", "onPinClick", "openPinCard", "setPinExpanded", "closePinCard"];
   const constant = runtime.match(/const PIN_HOLD_CLICK_GUARD_MS = \d+;/);
   assert.ok(constant, "the guard window is a named constant");
   const stateStart = runtime.indexOf(constant[0]);
@@ -348,7 +360,7 @@ function loadCard(opts, cleared) {
   const touchStart = runtime.indexOf("// long-press for touch");
   const touch = runtime.slice(touchStart, runtime.indexOf('map.on("move", cancelLongPress);', touchStart));
   vm.runInContext(
-    `let pinMarker = null, pinDragging = false, pinCard = null, activePlacePopup = null;\n` +
+    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, activePlacePopup = null;\n` +
       `${state}\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
       `function setPin() { pinMarker = { getLngLat: () => ({ lng: 174.7762, lat: -41.2865 }) }; }\n` +
@@ -415,6 +427,7 @@ function loadCard(opts, cleared) {
   assert.ok(runtime.includes("Measuring pin dropped at the address — tap it for options"));
   assert.ok(runtime.includes('pinElement.addEventListener("click", (event) => onPinClick(event))'), "the pin's click runs onPinClick");
   assert.ok(runtime.includes('pinElement.addEventListener("keydown", (event) => onPinKeydown(event))'), "the pin's keydown runs onPinKeydown");
+  assert.ok(/event\.key !== "Escape" \|\| !pinCard\) return;[\s\S]{0,260}closePinCard\(\);\s*if \(focusInCard && pinMarker\) pinMarker\.getElement\(\)\.focus\(\);/.test(runtime), "Escape inside the card returns focus to the pin");
   assert.ok(/pinDragging\) return;[\s\S]{0,120}openPinCard\(\)/.test(lift("function onPinClick(")), "the click keeps the drag guard, then opens the card");
 }
 

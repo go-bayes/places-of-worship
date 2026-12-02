@@ -1082,6 +1082,19 @@ function distanceSummary(metres) {
 let pinMarker = null;
 let pinDragging = false;
 let pinCard = null;
+// the card's offset from the pin for each side maplibre may place it on:
+// above clears the 41 px marker, beside clears its half width
+const PIN_CARD_OFFSETS = {
+  top: [0, 0],
+  "top-left": [0, 0],
+  "top-right": [0, 0],
+  bottom: [0, -42],
+  "bottom-left": [0, -42],
+  "bottom-right": [0, -42],
+  left: [14, -21],
+  right: [-14, -21],
+  center: [0, -21]
+};
 // a finger lifting after a press-and-hold can click the pin that has just
 // appeared under it, which would open the card the drop meant to keep closed.
 // the guard holds from the drop until the finger lifts, however long the
@@ -1126,14 +1139,25 @@ function openPinCard() {
   if (!pinMarker) return;
   closePinCard();
   if (activePlacePopup) activePlacePopup.remove();
-  const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, anchor: "bottom", offset: [0, -42], maxWidth: "280px" })
+  // no fixed anchor: maplibre turns the card below or beside the pin when
+  // above it would leave the viewport; the offsets clear the marker's head
+  const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, offset: PIN_CARD_OFFSETS, maxWidth: "280px" })
     .setLngLat(pinMarker.getLngLat())
     .setDOMContent(pinCardElement(pinMarker.getLngLat()))
     .addTo(map);
   pinCard = popup;
+  setPinExpanded(true);
   popup.on("close", () => {
-    if (pinCard === popup) pinCard = null;
+    if (pinCard === popup) {
+      pinCard = null;
+      setPinExpanded(false);
+    }
   });
+}
+// the pin button tells assistive technology whether its card is open
+function setPinExpanded(open) {
+  const element = pinMarker && pinMarker.getElement ? pinMarker.getElement() : null;
+  if (element && element.setAttribute) element.setAttribute("aria-expanded", open ? "true" : "false");
 }
 // country outlines that land while the card is open can give it the link it
 // lacked (the global map reads them after load), so the open card is rebuilt
@@ -1146,9 +1170,16 @@ function closePinCard() {
   const popup = pinCard;
   pinCard = null;
   popup.remove();
+  setPinExpanded(false);
 }
+// Escape closes the card; focus inside it returns to the pin, so a keyboard
+// user is not left on a removed element
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closePinCard();
+  if (event.key !== "Escape" || !pinCard) return;
+  const cardElement = pinCard.getElement ? pinCard.getElement() : null;
+  const focusInCard = Boolean(cardElement && cardElement.contains(document.activeElement));
+  closePinCard();
+  if (focusInCard && pinMarker) pinMarker.getElement().focus();
 });
 
 // the click on the pin: toggles its card, except while a drag settles or
@@ -1196,6 +1227,7 @@ function setPin(lngLat) {
     pinElement.setAttribute("tabindex", "0");
     pinElement.setAttribute("role", "button");
     pinElement.setAttribute("aria-label", "Planning pin: show options");
+    pinElement.setAttribute("aria-expanded", "false");
     pinElement.addEventListener("keydown", (event) => onPinKeydown(event));
     showClickHint("Measuring from pin — tap it for options", { durationMs: 2400 });
   } else {
