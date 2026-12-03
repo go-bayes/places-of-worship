@@ -6,7 +6,8 @@
 // own inline scripts, which keeps 'unsafe-inline' out of script-src. pages
 // on one origin share storage, so they share one source list as well.
 //
-// the script also pins the unpkg maplibre tags with subresource integrity.
+// maplibre is served from the site's own origin (apps/vendor/), so no
+// outside host serves a script or stylesheet the maps load.
 //
 //   node scripts/stamp_csp.mjs           rewrite pages in place
 //   node scripts/stamp_csp.mjs --check   exit 1 if any page is stale
@@ -23,14 +24,6 @@ import { runInNewContext } from "node:vm";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-// maplibre-gl 3.6.1 from unpkg; hashes checked against the npm tarball
-const MAPLIBRE_JS = "https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js";
-const MAPLIBRE_CSS = "https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css";
-const SRI = {
-  [MAPLIBRE_JS]: "sha384-uofOi1moPDuBpTo0FkNAG4WsnGegNBw9g6c0yU85W9DOyVkz3Ht2vKC744Y92hu0",
-  [MAPLIBRE_CSS]: "sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH"
-};
-
 // map data and basemaps, geocoders, osm history, the portal backend and
 // attachment uploads, google sign-in and the street view embed. no google
 // maps script host is listed: its loader echoes a callback parameter into
@@ -43,8 +36,8 @@ const TILES = [
 
 const SOURCES = {
   "default-src": ["'self'"],
-  "script-src": ["'self'", MAPLIBRE_JS, "https://accounts.google.com/gsi/client"],
-  "style-src": ["'self'", "'unsafe-inline'", MAPLIBRE_CSS, "https://accounts.google.com/gsi/style"],
+  "script-src": ["'self'", "https://accounts.google.com/gsi/client"],
+  "style-src": ["'self'", "'unsafe-inline'", "https://accounts.google.com/gsi/style"],
   "img-src": [
     "'self'",
     "data:",
@@ -236,24 +229,8 @@ export function policyFor(html) {
   return directives.join("; ");
 }
 
-// set integrity and crossorigin on the maplibre tags, whatever the attribute
-// order, keeping every other attribute as written
-function pinMaplibre(html) {
-  let out = html;
-  const targets = tokens(html).filter((t) => t.type === "start" && (
-    (t.name === "script" && attr(t, "src") === MAPLIBRE_JS) ||
-    (t.name === "link" && attr(t, "href") === MAPLIBRE_CSS)));
-  for (const t of targets.reverse()) {
-    const url = t.name === "script" ? MAPLIBRE_JS : MAPLIBRE_CSS;
-    const kept = t.attrs.filter((a) => a.name !== "integrity" && a.name !== "crossorigin").map((a) => a.raw);
-    const tag = `<${t.name} ${[...kept, `integrity="${SRI[url]}"`, 'crossorigin="anonymous"'].join(" ")}>`;
-    out = out.slice(0, t.start) + tag + out.slice(t.end);
-  }
-  return out;
-}
-
 export function stamp(html, page) {
-  const bare = withoutPolicy(pinMaplibre(html));
+  const bare = withoutPolicy(html);
   // template contents are inert, so a charset or policy inside one counts
   // for nothing; drop those tokens before looking for the anchor
   let depth = 0;
