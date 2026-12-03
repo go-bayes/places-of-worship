@@ -218,9 +218,10 @@ function load(extra = {}) {
   assert.equal(api.cameraHashValue({ zoom: 10, center: [1, 2], bearing: 0, pitch: 30 }), "10/2/1/0/30");
   assert.match(runtime, /hash: false,/, "maplibre's own hash writer is off");
   assert.doesNotMatch(runtime, /map\._hash|_updateHashUnthrottled|getHashString|_watchState === "BACKGROUND" \? 2/, "no private hash fields");
-  assert.match(runtime, /if \(viewFromLocation\) return;\n  lastHandView = currentView\(\);\n  writeCameraHash\(lastHandView\);/, "a located view never reaches the fragment");
+  assert.match(runtime, /if \(viewFromLocation\) return;\n  const view = currentView\(\);/, "a located view never reaches the fragment");
+  assert.match(runtime, /if \(!lastHandView && !HASH_CAMERA && openingView && sameView\(view, openingView\)\) return;\n  lastHandView = view;\n  writeCameraHash\(lastHandView\);/, "nor does the page's own opening view");
   assert.match(runtime, /movingByHand = Boolean\(event && event\.originalEvent\);/, "a move by hand is one maplibre reports a gesture for");
-  checks += 11;
+  checks += 12;
 }
 
 // 10. the filter words count a tradition once, and one tradition shown alone

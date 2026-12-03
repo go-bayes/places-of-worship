@@ -2071,7 +2071,7 @@ function chromeSafeRect(padding = 12) {
     const r = bar.getBoundingClientRect();
     if (r.height && r.top > window.innerHeight / 2) rect.bottom = Math.min(rect.bottom, r.top - 8);
   }
-  ["counts-bar", "wordmark", "data-pill", "global-back"].forEach((id) => {
+  ["counts-bar", "wordmark", "data-pill", "global-back", "census-fold"].forEach((id) => {
     const el = document.getElementById(id);
     if (!shown(el)) return;
     const r = el.getBoundingClientRect();
@@ -2094,8 +2094,11 @@ function clampPopupToViewport(popup, padding = 12) {
     scroller.scrollTop = 0;
     popupEl.dataset.opened = "1";
   }
-  const popupRect = popupEl.getBoundingClientRect();
   const safe = chromeSafeRect(padding);
+  // a card is no taller than the room between the top and bottom chrome
+  const content = popupEl.querySelector(".maplibregl-popup-content");
+  if (content && safe.bottom - safe.top > 0) content.style.maxHeight = `${Math.max(160, Math.floor(safe.bottom - safe.top - 12))}px`;
+  const popupRect = popupEl.getBoundingClientRect();
   if (!Number.isFinite(popupRect.width) || !Number.isFinite(popupRect.height)) return;
   let dx = 0;
   let dy = 0;
@@ -4694,6 +4697,8 @@ if (countsToggle) {
   countsToggle.addEventListener("click", () => {
     if (countsToggle.disabled) return;
     countsUserEnabled = !countsUserEnabled;
+    // on a phone the summary replaces an open card
+    if (countsUserEnabled && IS_MOBILE && activePlacePopup) activePlacePopup.remove();
     syncSummaryOpen();
     syncCountsToggleLabel();
     updateCounts();
@@ -8409,9 +8414,18 @@ map.on("moveend", (event) => {
     viewFromLocation = true;
   }
   if (viewFromLocation) return;
-  lastHandView = currentView();
+  const view = currentView();
+  // the page's own opening view (and its own nudges of it) stays out of the
+  // fragment until the visitor moves the map or opens a link with a camera
+  if (!lastHandView && !HASH_CAMERA && openingView && sameView(view, openingView)) return;
+  lastHandView = view;
   writeCameraHash(lastHandView);
 });
+const openingView = currentView();
+function sameView(a, b) {
+  return Math.abs(a.zoom - b.zoom) < 0.01 && Math.abs(a.center[0] - b.center[0]) < 1e-6 && Math.abs(a.center[1] - b.center[1]) < 1e-6 &&
+    Math.abs(a.bearing - b.bearing) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01;
+}
 function writeCameraHash(view) {
   writeHashParam("map", cameraHashValue(view));
 }
