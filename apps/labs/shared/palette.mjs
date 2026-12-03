@@ -3,14 +3,14 @@
 // colours mix in oklab, so the twilight tones stay clean instead of greying.
 
 export const TRADITIONS = [
-  { key: "christian", label: "Christian", color: "#e11d48" },
-  { key: "muslim", label: "Muslim", color: "#16a34a" },
-  { key: "hindu", label: "Hindu", color: "#f97316" },
-  { key: "buddhist", label: "Buddhist", color: "#facc15" },
-  { key: "jewish", label: "Jewish", color: "#2563eb" },
-  { key: "sikh", label: "Sikh", color: "#7c3aed" },
-  { key: "shinto", label: "Shinto", color: "#ec4899" },
-  { key: "taoist", label: "Taoist", color: "#06b6d4" },
+  { key: "christian", label: "Christian", color: "#fd4c63" },
+  { key: "muslim", label: "Muslim", color: "#3f9f72" },
+  { key: "hindu", label: "Hindu", color: "#e48509" },
+  { key: "buddhist", label: "Buddhist", color: "#dcce36" },
+  { key: "jewish", label: "Jewish", color: "#5992fd" },
+  { key: "sikh", label: "Sikh", color: "#c4b1ff" },
+  { key: "shinto", label: "Shinto", color: "#de5ac3" },
+  { key: "taoist", label: "Taoist", color: "#64e0df" },
   // every other value, and none, draws in the live map's fallback grey
   { key: "other", label: "Other or unknown", color: "#9ca3af" }
 ];
