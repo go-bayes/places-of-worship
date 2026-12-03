@@ -666,11 +666,15 @@ function preparedBasemapStyle(style, tilejsons) {
   return out;
 }
 function basemapStyleOptions() {
-  return {
+  const opts = {
     diff: false,
     localIdeographFontFamily: "sans-serif",
-    transformStyle: (previous, next) => preparedBasemapStyle(next, window.PowBoot && window.PowBoot.tilejson)
   };
+  // maplibre runs a transform only after the style before it has loaded, so
+  // a style that never loads (a refused basemap key) would hold the next
+  // one back for good: the fallback after a failure loads as it is
+  if (!map.style || map.style._loaded) opts.transformStyle = (previous, next) => preparedBasemapStyle(next, window.PowBoot && window.PowBoot.tilejson);
+  return opts;
 }
 
 function nudgeMap() {

@@ -117,6 +117,9 @@ for (const [part, key] of [["layout", "icon-image"], ["paint", "fill-pattern"], 
 assert.match(runtime, /map\.setStyle\(initialStyle, basemapStyleOptions\(\)\);/);
 assert.match(runtime, /localIdeographFontFamily: "sans-serif",/);
 assert.doesNotMatch(runtime, /new maplibregl\.Map\(\{\n\s*container: "map",\n\s*style:/, "the constructor sets no style of its own");
-checks += 3;
+// a style that never loaded (a refused key) cannot hold back the fallback:
+// the transform is asked for only when the style before it has loaded
+assert.match(runtime, /if \(!map\.style \|\| map\.style\._loaded\) opts\.transformStyle = /);
+checks += 4;
 
 console.log(`map-boot: ${checks} checks passed`);
