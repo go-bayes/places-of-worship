@@ -887,6 +887,11 @@
 @media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
   body.compare-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(460px, calc(100vw - 24px)) + var(--safe-right)); }
 }
+/* beside the docked census panel the sheet sits further in, and the map's
+   controls keep to its left, clear of it */
+@media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
+  body.compare-open:has(#census-panel:not([hidden])) .map-chrome .maplibregl-ctrl-bottom-right { right: calc(var(--safe-right) + 312px + min(460px, calc(100vw - 24px))); }
+}
 /* choosing an area on the map: one line and a way out, above the bar */
 .area-pick-bar {
   position: fixed;

@@ -678,6 +678,15 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font-size: 0.875rem;
 }
 #report-banner { border-color: var(--action); }
+/* a notice rather than a fault: the plainer background map is showing */
+#map-banner.is-notice { border-color: var(--chrome-line); }
+.shell-banner .shell-banner-quiet { background: transparent; color: var(--ink); border-color: var(--chrome-line); }
+/* on a phone the notice reads across the banner, its two buttons under it */
+@media (max-width: 640px) {
+  #map-banner.is-notice { flex-wrap: wrap; row-gap: 6px; }
+  #map-banner.is-notice p { flex: 1 1 100%; }
+}
+.shell-banner .shell-banner-quiet:focus-visible, .shell-banner button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 .shell-banner p { flex: 1; margin: 0; line-height: 1.35; }
 .shell-banner button {
   flex: none;
@@ -991,10 +1000,17 @@ body.summary-open .shell-banner {
 .boot-bar .shell-pill { cursor: progress; }
 
 /* on a phone one sheet shows at a time: the open summary hides the census
-   controls behind it, and an open place card the round refresh button */
+   controls behind it, and while any sheet is open (the summary, the list,
+   search, a card, the comparison, Contribute or the first-visit card) the
+   round Reset map and credits buttons step aside, so nothing that can be
+   pressed lies under a sheet */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   body.summary-open #top-center-controls { visibility: hidden; }
   body:has(.maplibregl-popup.place-card-popup, .maplibregl-popup.census-card-popup) #corner-refresh { visibility: hidden; }
+  body:is(.summary-open, .places-open, .dock-open, .card-open, .compare-open) #corner-refresh,
+  body:is(.summary-open, .places-open, .dock-open, .card-open, .compare-open) .map-chrome .maplibregl-ctrl-bottom-right,
+  body:has(#onboard.visible, #contribute-panel:not([hidden])) #corner-refresh,
+  body:has(#onboard.visible, #contribute-panel:not([hidden])) .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
   .maplibregl-popup.place-card-popup, .maplibregl-popup.census-card-popup { z-index: 4; }
 }
 

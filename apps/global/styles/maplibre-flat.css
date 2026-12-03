@@ -1242,18 +1242,24 @@
   #datamaps-caret .dm-caret-word,
   #datamaps-caret .dm-caret-glyph { display: none; }
   #bottom-actions > .bar-cell { font-size: 0.75rem; }
-  /* the Data cell is a bar cell like the others: slate, with an emerald
-     line along its top and an emerald icon to say it opens the data */
+  /* the Data cell rests as its neighbours do (the bar is the face); the
+     accent, an emerald line along its top and an emerald icon, shows only
+     while its list is open, as an open cell's lighter face does */
   #bottom-actions > #datamaps-pill,
   #bottom-actions > #datamaps-pill.offering {
-    background: var(--chrome-face);
+    background: transparent;
     color: var(--ink);
-    box-shadow: inset 0 3px 0 #34d399;
+    box-shadow: none;
   }
-  #bottom-actions > #datamaps-pill:hover { background: rgba(30, 41, 59, 0.92); }
+  #bottom-actions > #datamaps-pill:hover { background: rgba(255, 255, 255, 0.06); }
   #datamaps-pill #datamaps-caret,
   #datamaps-pill.offering #datamaps-caret { color: var(--ink); }
-  #datamaps-pill #datamaps-caret .bar-icon { color: #6ee7b7; }
+  #datamaps-pill #datamaps-caret .bar-icon { color: inherit; }
+  #bottom-actions > #datamaps-pill:has(#datamaps-caret[aria-expanded="true"]) {
+    background: var(--chrome-line);
+    box-shadow: inset 0 3px 0 #34d399;
+  }
+  #datamaps-pill #datamaps-caret[aria-expanded="true"] .bar-icon { color: #6ee7b7; }
 }
 @media (max-width: 359px) {
   /* each cell takes its label's width and shares what is left, so the
@@ -1544,11 +1550,13 @@ body #census-panel { background: var(--surface-read); }
 #counts .count-fact-punct { display: inline-block; text-decoration: none; }
 #counts .count-fact-name:hover { color: #fff; }
 #counts .count-fact-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
-/* under a finger the name stays inline, so the year after it never starts a
-   line of its own; padding gives it a 44 px target */
+/* under a finger the name gets a 44 px target from its padding, and an
+   equal negative margin keeps its line as tall as the others (a button
+   sits in the line as a box, so its padding would otherwise push the lines
+   apart); the focus ring keeps to the words */
 @media (pointer: coarse) {
-  #counts .count-fact-name { padding: 12px 0; line-height: 1.45; }
-  #counts .count-fact { line-height: 2.2; }
+  #counts .count-fact-name { padding: 13px 0; margin: -13px 0; }
+  #counts .count-fact-name:focus-visible { outline-offset: -10px; }
 }
 #counts .counts-starts { margin: 6px 0 0 -10px; }
 #counts .counts-starts[hidden] { display: none; }
@@ -1646,14 +1654,14 @@ body #census-panel { background: var(--surface-read); }
 /* the open search sheet takes the lower left, and a phone's card the whole
    screen: "Recorded starts" waits */
 body.dock-open .time-control { display: none; }
-.maplibregl-popup-content .popup-actions .invited-tag a + a { margin-left: 10px; }
+/* "Ask to join" and the evidence guide share one line under "Correct this
+   record" */
+.maplibregl-popup-content .popup-actions .revise-links { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 /* a phone's clear-filters chip sits above the bar at the left: "Recorded
    starts" steps up a row while it shows */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   body:has(#filters-clear:not([hidden])) .time-control { bottom: calc(var(--bar-clear, 64px) + 60px); }
 }
-/* the guide link takes a line of its own, so a wrap never indents it */
-.maplibregl-popup-content .popup-actions .invited-tag a.revise-guide { display: flex; width: fit-content; margin: 2px 0 0; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   body.card-open .time-control { display: none; }
 }
@@ -1701,3 +1709,7 @@ body.dock-open .time-control { display: none; }
 #counts .counts-pin-table .pin-share { color: var(--muted); }
 #counts .counts-pin-table .pin-total th, #counts .counts-pin-table .pin-total td { font-weight: 600; }
 #counts .counts-pin-actions { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 4px 0 0 -10px; }
+#counts .counts-pin-actions .counts-pin-note { flex-basis: 100%; margin: -6px 0 4px 10px; }
+/* the pin's own messages, inside the summary */
+#counts .counts-pin-status { margin: 4px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
+#counts .counts-pin-status:empty { display: none; }
