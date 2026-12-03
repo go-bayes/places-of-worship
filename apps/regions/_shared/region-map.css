@@ -23,15 +23,16 @@
   box-shadow: var(--shadow-2);
 }
 #census-panel[hidden] { display: none; }
-/* phone-only dismiss chip: hangs off the panel's top-right corner so it
-   overlaps no content; a 44px hit box (style-guide touch floor) around a
-   28px visual disc in the dock-close idiom. desktop keeps the settled
-   chrome — the census button's caret is enough beside a pointer */
+/* phone-only dismiss chip: sits in the panel's top-right corner, inside
+   the panel so a scrolling panel never cuts it or its focus ring; a 44px
+   hit box (style-guide touch floor) around a 28px visual disc in the
+   dock-close idiom, the ring drawn round the disc. desktop keeps the
+   settled chrome — the census button's caret is enough beside a pointer */
 #census-close {
   display: none;
   position: absolute;
-  top: -10px;
-  right: -10px;
+  top: 0;
+  right: 0;
   width: 44px;
   height: 44px;
   align-items: center;
@@ -41,6 +42,8 @@
   padding: 0;
   cursor: pointer;
 }
+#census-close:focus { outline: none; }
+#census-close:focus-visible > span { outline: 3px solid var(--action); outline-offset: 2px; }
 #census-close > span {
   display: flex;
   align-items: center;
@@ -56,9 +59,9 @@
 }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #census-close { display: flex; }
-  /* the close disc hangs over the panel's top-right corner; the passport
+  /* the close disc sits in the panel's top-right corner; the passport
      keeps its text clear of it at any text size */
-  #census-passport { padding-right: 1.75rem; }
+  #census-passport { padding-right: 2.5rem; }
   /* phones drop the panel's reference prose — the colour sentence and
      the construct note — to give the map back its screen; the wash and
      caveat disclosures stay, they change what the paint means. both
@@ -717,4 +720,15 @@
   #census-fold .census-fold-change-long { display: none; }
   #census-fold .census-fold-change-short { display: inline; }
   #census-select-area { flex: 0 0 auto; max-width: 6.5rem; white-space: normal; line-height: 1.2; text-align: center; }
+}
+/* a phone at 200 per cent (under 300 px): the folded bar takes the whole
+   row, so its words wrap at word breaks rather than a letter to a line;
+   "Select an area" steps aside, and the panel the bar opens keeps its own
+   area finder */
+@media (max-width: 299px) {
+  #census-select-area { display: none; }
+  #census-fold { flex: 1 1 auto; flex-wrap: wrap; row-gap: 4px; padding: 6px 8px 6px 12px; }
+  .census-fold-text { flex: 1 1 calc(100% - 18px); }
+  .census-fold-change { margin-left: 18px; }
+  .census-fold-metric { overflow-wrap: normal; }
 }

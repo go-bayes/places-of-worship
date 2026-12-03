@@ -390,8 +390,11 @@ const pending = [];
     vm.runInContext([
       "HOME_SHADE", "HOME_SHADE_OPACITY", "HOME_SHADE_FADE_ZOOMS", "HOME_SHADE_TONE", "HOME_OUTLINE_COLOUR"
     ].map(constant).join("") + "let homeShadeData = null;\n" + [
-      "homeShadeFeatures", "homeShadeTone", "homeShadeLayers", "addHomeShadeLayers", "applyHomeShade"
+      "homeShadeFeatures", "homeShadeTone", "homeShadeLayers", "addHomeShadeLayers", "applyHomeShade",
+      "boxRings", "registryShadeRegion"
     ].map(grab).join("") +
+      "this.registryShade = (entry) => JSON.stringify(homeShadeFeatures(registryShadeRegion(entry)));\n" +
+      "this.registryRegion = (entry) => JSON.stringify(registryShadeRegion(entry));\n" +
       // the sandbox's objects belong to another realm; hand them out as json
       "this.features = (code) => JSON.stringify(homeShadeFeatures(this.regions.find((r) => r.code === code)));\n" +
       "this.layers = (tone) => JSON.stringify(homeShadeLayers(tone));\n" +
@@ -423,6 +426,25 @@ const pending = [];
     assert.ok(polygons.flat(2).every(([lng]) => lng >= -180 && lng <= 180), `${code}: the shade stays in one world`);
     assert.ok(outline.geometry.coordinates.length >= rings.length, `${code}: every ring is outlined`);
     checks += 5;
+  }
+  // the shade drawn at load from the registry's box: a box across the
+  // antimeridian is cut as two rectangles, one each side of 180°, so the
+  // shade never runs a wedge across the world; the rectangle keeps a code of
+  // its own, so the exact outline drawn later is not read from its cache
+  {
+    const registry = JSON.parse(read("shared", "data", "country-registry.json"));
+    for (const code of ["nz", "fj", "ru", "us", "ki", "vu"]) {
+      const entry = registry.countries.find((c) => c.code === code);
+      const crosses = entry.bbox[0] > entry.bbox[2];
+      const region = JSON.parse(sandbox.registryRegion(entry));
+      assert.notEqual(region.code, code, `${code}: the box's region has a code of its own`);
+      assert.equal(region.rings.length, crosses ? 2 : 1, `${code}: ${crosses ? "two rectangles" : "one rectangle"}`);
+      const [shade] = JSON.parse(sandbox.registryShade(entry)).features;
+      const points = shade.geometry.coordinates.flat(2);
+      assert.ok(points.every(([lng, lat]) => lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90), `${code}: the box shade stays in one world`);
+      assert.equal(shade.geometry.coordinates[0].length - 1, region.rings.length, `${code}: each rectangle is a hole in the world`);
+      checks += 4;
+    }
   }
   // new zealand: the chatham islands, east of the antimeridian, are a hole too
   const nz = shadeOf("nz").features[0].geometry.coordinates[0].slice(1);

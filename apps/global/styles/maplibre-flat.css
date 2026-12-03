@@ -1104,7 +1104,13 @@
 #counts-toggle .key-marks { display: inline-flex; align-items: center; gap: 2px; }
 #counts-toggle .key-marks .trad-mark { width: 0.8125rem; height: 0.8125rem; margin-right: 0; }
 #counts-toggle .key-text { font-weight: 600; font-variant-numeric: tabular-nums; white-space: normal; text-align: left; }
-#counts { width: min(300px, calc(100vw - 24px)); box-sizing: border-box; }
+/* under 300 px (a phone at 200 per cent) the pill wraps to several lines:
+   its corners round less, so no line runs under a curve */
+@media (max-width: 299px) {
+  #counts-toggle { border-radius: var(--r-lg); }
+}
+/* at 200 per cent a phone is under 240 px wide: the summary keeps inside it */
+#counts { width: min(300px, calc(100vw - 24px)); min-width: 0; box-sizing: border-box; }
 #counts h3 { margin-bottom: 10px; }
 .counts-share {
   display: flex;
@@ -1323,7 +1329,19 @@
 /* city starts on a phone: one scrolling row in the search dock */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .dock-cities-row.dock-cities-phone { display: flex; }
+  .dock-cities-row.dock-cities-phone #cityChips { display: flex; }
   .dock-cities-phone .dock-chip { min-height: 44px; padding: 0 14px; font-size: var(--fs-chrome); white-space: nowrap; flex: none; }
+}
+/* desktop: with the list of places open at the right, the search dock keeps
+   to the room left of it, so its button, its close and its note stay in
+   reach */
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  body.places-open #dock {
+    left: calc(var(--safe-left) + 12px);
+    transform: none;
+    width: min(1120px, calc(100dvw - min(360px, 42vw) - var(--safe-left) - var(--safe-right) - 24px));
+    max-width: none;
+  }
 }
 /* the list's city starts, when the view is too wide to list places */
 .places-cities { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; scrollbar-width: thin; }
@@ -1426,5 +1444,26 @@ body #census-panel { background: rgb(15, 23, 42); }
 /* the summary's changing line */
 #counts .count-fact { margin: 8px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
 #counts .count-fact .fact-source { color: var(--muted); }
+/* the place the line names opens its card: a link-like button, 44 px tall
+   to a finger */
+#counts .count-fact-name {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+#counts .count-fact-name:hover { color: #fff; }
+#counts .count-fact-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
+@media (pointer: coarse) {
+  #counts .count-fact-name { display: inline-block; min-height: 44px; vertical-align: middle; }
+}
 /* the list's city starts sit in a row of their own */
 .places-cities-item { list-style: none; }

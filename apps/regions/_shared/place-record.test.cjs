@@ -329,7 +329,7 @@ function load(extra = {}) {
   assert.deepEqual([...api.geocodeCandidates([harare, wellington], null, overNz).map((x) => x.detail)], ["City · New Zealand", "Street · Harare, Zimbabwe"], "the place in view first");
   assert.deepEqual([...api.geocodeCandidates([harare, wellington], null).map((x) => x.detail)], ["Street · Harare, Zimbabwe", "City · New Zealand"], "without a view, the service's order");
   checks += 3;
-  assert.match(runtime, /Suggestions send what you type, as typed, with the map's rough centre, to the Photon address service \(and a search it cannot answer to Nominatim\)\. Tradition and denomination words stay on this device\./);
+  assert.match(runtime, /Suggestions send what you type, as typed, with the map's rough centre, to the Photon address service \(and a search it cannot answer to Nominatim\)\. Words for traditions, denominations and places of worship stay on this device\./);
   // a tradition or denomination word, or the start of one, never reaches an address service
   assert.match(runtime, /  if \(filter\) \{\n[^]*?return \{ candidates: mergeSearchCandidates\(filter, places, \[\]\), unreachable: false \};\n  \}\n  const cacheKey/, "a tradition word returns before any lookup");
   assert.doesNotMatch(runtime, /maptiler\.com\/geocoding/, "search calls only the two services it names");

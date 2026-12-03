@@ -1,6 +1,6 @@
 // census change measures: the year pair a change compares, the area card's
-// lines, and the slider's stops (only years with an earlier census, the first
-// kept only while it is the year shown)
+// lines, the slider's stops (only years with an earlier census) and the year
+// a change measure moves to when chosen at the first census
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -15,8 +15,8 @@ function lift(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["isChangeMetric", "changeYearWords", "changeBaseMetric", "censusChangeLines", "changeSliderYears"].map(lift).join("\n"), sandbox);
-const { isChangeMetric, changeYearWords, censusChangeLines, changeSliderYears } = sandbox;
+vm.runInContext(["isChangeMetric", "changeYearWords", "changeBaseMetric", "censusChangeLines", "changeSliderYears", "changeYearFor"].map(lift).join("\n"), sandbox);
+const { isChangeMetric, changeYearWords, censusChangeLines, changeSliderYears, changeYearFor } = sandbox;
 let checks = 0;
 
 assert.equal(isChangeMetric("religious_change"), true);
@@ -30,7 +30,13 @@ checks += 2;
 
 const years = [2013, 2018, 2023];
 assert.deepEqual([...changeSliderYears(years, "religious_change", 2023)], [2018, 2023], "a change measure drops the first census");
-assert.deepEqual([...changeSliderYears(years, "religious_change", 2013)], years, "unless it is the year shown");
+assert.deepEqual([...changeSliderYears(years, "religious_change", 2013)], [2018, 2023], "even while the first census is the year shown");
+assert.equal(changeYearFor(years, "religious_change", 2013), 2018, "a change measure at the first census moves to the next");
+assert.equal(changeYearFor([2023, 2013, 2018], "religious_change", 2013), 2018, "in census order, whatever the order given");
+assert.equal(changeYearFor(years, "religious_change", 2023), 2023, "a later year stays");
+assert.equal(changeYearFor(years, "no_religion_pct", 2013), 2013, "a level measure keeps the first census");
+assert.equal(changeYearFor([2023], "religious_change", 2023), 2023, "a single census stays");
+checks += 5;
 assert.deepEqual([...changeSliderYears(years, "no_religion_pct", 2023)], years, "a level measure keeps every year");
 assert.deepEqual([...changeSliderYears([2023], "religious_change", 2023)], [2023], "a single census is left alone");
 checks += 4;

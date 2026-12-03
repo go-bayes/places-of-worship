@@ -381,7 +381,7 @@ ${censusChrome}
       </div>
       <ul id="search-suggest" class="suggest-list" role="listbox" aria-label="Search suggestions" hidden></ul>
       <p id="search-suggest-status" class="sr-only" role="status" aria-live="polite"></p>
-      <p id="search-privacy" class="search-note">Suggestions send what you type, as typed, with the map's rough centre, to the Photon address service (and a search it cannot answer to Nominatim). Tradition and denomination words stay on this device.</p>
+      <p id="search-privacy" class="search-note">Suggestions send what you type, as typed, with the map's rough centre, to the Photon address service (and a search it cannot answer to Nominatim). Words for traditions, denominations and places of worship stay on this device.</p>
       <div class="dock-row search-status-row" id="search-status-row" hidden>
         <p id="search-status" role="status"></p>
         <button type="button" id="search-status-close" aria-label="Dismiss this message"><span aria-hidden="true">×</span></button>
@@ -3004,14 +3004,22 @@ function applyHomeShade(doc) {
 // the region a registry entry's rectangle makes (bbox [west, south, east,
 // north], west > east across the antimeridian), so the shade draws at load
 // from the small registry; its outline is left out, since a rectangle is
-// not the border
+// not the border. a box across the antimeridian is two rectangles, one each
+// side of 180°, as the exact outlines are cut: a single ring past 180° would
+// cut a wedge across the world's shade. the code is its own, so the cached
+// feature of the exact outline is never this rectangle
+function boxRings(bbox) {
+  const [west, south, east, north] = bbox;
+  const rect = (w, e) => [[w, south], [e, south], [e, north], [w, north], [w, south]];
+  return west <= east ? [rect(west, east)] : [rect(west, 180), rect(-180, east)];
+}
 function registryShadeRegion(entry) {
   const b = entry && entry.bbox;
   if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isFinite)) return null;
-  const [west, south, rawEast, north] = b;
-  const east = rawEast < west ? rawEast + 360 : rawEast;
-  const ring = [[west, south], [east, south], [east, north], [west, north], [west, south]];
-  return { code: entry.code, name: entry.name, boxes: [b], rings: [ring] };
+  if (!(b[1] < b[3]) || b[0] === b[2]) return null;
+  const rings = boxRings(b);
+  const boxes = rings.map((ring) => [ring[0][0], b[1], ring[1][0], b[3]]);
+  return { code: `registry-box:${entry.code}`, name: entry.name, boxes, rings };
 }
 async function applyRegistryHomeShade() {
   if (!HANDOFF_HOME || homeShadeExact || homeShadeData) return;
@@ -3990,33 +3998,167 @@ async function nominatimLookup(query) {
   }
 }
 
-// typing a category into the search box ("mosque", "anglican") expresses
-// a filter, not an address; the geocoder would serve it poorly. exact
-// single-term matches apply the filter instead; anything longer geocodes.
-function searchFilterTarget(query) {
-  const q = query.toLowerCase().trim();
-  const venueTerms = {
-    mosque: "muslim", mosques: "muslim", masjid: "muslim",
-    church: "christian", churches: "christian",
-    cathedral: "christian", chapel: "christian",
-    synagogue: "jewish", synagogues: "jewish",
-    gurdwara: "sikh", gurdwaras: "sikh"
-  };
-  const religionTerms = { ...venueTerms };
-  countLabels.forEach((c) => {
-    religionTerms[c.key] = c.key;
-    religionTerms[c.label.toLowerCase()] = c.key;
+// typing a tradition, a denomination or a kind of place of worship into the
+// search box ("Hindu temple", "Catholic church", "Baha'i", "Quaker",
+// "temple") expresses a filter, not an address: it is read on this device
+// and never sent to an address service. a query with any other word in it
+// ("Church Street") is an address
+//
+// a query folded to plain words: accents and apostrophes dropped, anything
+// else that is not a letter or digit a space ("Bahá'í" and "Baha'i" are
+// "bahai")
+function searchWordsFold(text) {
+  return String(text === undefined || text === null ? "" : text).normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/['\u2018\u2019\u02bc`]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+}
+// the words of a query that carry meaning: "of" and "the" are dropped, so
+// "Church of the Nazarene" is "church nazarene" on both sides
+function searchWordTokens(text) {
+  const stop = ["the", "of", "a", "an", "and"];
+  const folded = searchWordsFold(text);
+  return folded ? folded.split(" ").filter((t) => !stop.includes(t)) : [];
+}
+// the vocabulary: folded phrase → { kind, target }. kind is "denomination",
+// "tradition" or "venue"; a target names what the map shows ({ kind:
+// "religion" | "bucket" | "other-christian" | "other" | "all", ... }) and
+// the tradition it belongs to (religion), so words that disagree can be told
+// apart. groups: [{ kind, target, words: [...] }], later groups never
+// replace a phrase an earlier one gave
+function searchVocabulary(groups) {
+  const vocab = new Map();
+  (groups || []).forEach((group) => {
+    (group.words || []).forEach((word) => {
+      const phrase = searchWordTokens(word).join(" ");
+      if (phrase && !vocab.has(phrase)) vocab.set(phrase, { kind: group.kind, target: group.target });
+    });
   });
-  if (religionTerms[q]) {
-    const entry = countLabels.find((c) => c.key === religionTerms[q]);
-    return { kind: "religion", key: entry.key, label: entry.label };
+  return vocab;
+}
+// a plural read as its singular: "churches", "mosques", "Quakers"
+function searchSingular(word) {
+  if (/(ch|sh|ss|x)es$/.test(word)) return word.slice(0, -2);
+  if (/[^s]s$/.test(word) && word.length > 3) return word.slice(0, -1);
+  return word;
+}
+// a query to its filter target, or null for an address. every word must be
+// one the vocabulary knows; a denomination outranks a tradition, which
+// outranks a kind of place, except where a place's own tradition disagrees
+// ("Orthodox synagogue" is Jewish). while typing (prefix), the last word may
+// be the start of a known one, and a short last word after known words
+// waits for more letters rather than going out
+function searchWordsTarget(query, vocab, opts = {}) {
+  const tokens = searchWordTokens(query);
+  if (!tokens.length || !vocab || !vocab.size) return null;
+  const minChars = opts.minChars || 3;
+  let longest = 1;
+  vocab.forEach((value, phrase) => { longest = Math.max(longest, phrase.split(" ").length); });
+  const found = [];
+  let i = 0;
+  while (i < tokens.length) {
+    let hit = null;
+    for (let n = Math.min(longest, tokens.length - i); n >= 1 && !hit; n -= 1) {
+      const words = tokens.slice(i, i + n);
+      const exact = vocab.get(words.join(" "));
+      const single = exact ? null
+        : vocab.get(words.slice(0, -1).concat(searchSingular(words[n - 1])).join(" ")) || vocab.get(words.map(searchSingular).join(" "));
+      if (exact || single) hit = { entry: exact || single, n };
+    }
+    if (!hit && opts.prefix) {
+      const rest = tokens.slice(i).join(" ");
+      let best = null;
+      if (rest.length >= (i ? 1 : minChars)) {
+        vocab.forEach((value, phrase) => {
+          if (phrase.startsWith(rest) && (!best || phrase.length < best.phrase.length)) best = { phrase, value };
+        });
+      }
+      if (best) hit = { entry: best.value, n: tokens.length - i };
+      else if (i && i === tokens.length - 1 && rest.length < minChars) break;
+    }
+    if (!hit) return null;
+    found.push(hit.entry);
+    i += hit.n;
   }
-  if (christianBuckets) {
-    const bucket = christianBuckets.find((b) =>
-      b.label.toLowerCase() === q || b.code.split(".")[1] === q || b.aliases.includes(q));
-    if (bucket) return { kind: "bucket", code: bucket.code, label: bucket.label };
+  if (!found.length) return null;
+  const venues = found.filter((f) => f.kind === "venue" && f.target.religion).map((f) => f.target.religion);
+  const agrees = (f) => !f.target.religion || venues.every((r) => r === f.target.religion);
+  for (const kind of ["denomination", "tradition", "venue"]) {
+    const pick = found.find((f) => f.kind === kind && agrees(f));
+    if (pick) return pick.target;
   }
-  return null;
+  return found.find((f) => f.kind === "venue").target;
+}
+// the place-of-worship words: each kind of place and the tradition it
+// implies (temple, shrine and the like stand for any tradition)
+const SEARCH_VENUE_WORDS = {
+  christian: ["church", "chapel", "cathedral", "basilica", "meeting house", "meetinghouse", "kingdom hall"],
+  muslim: ["mosque", "masjid", "musalla", "musallah"],
+  jewish: ["synagogue", "shul"],
+  sikh: ["gurdwara", "gurudwara"],
+  hindu: ["mandir"],
+  buddhist: ["pagoda", "stupa", "vihara", "monastery"],
+  "": ["temple", "shrine", "place of worship", "house of worship", "worship"]
+};
+// more ways of naming the palette's traditions than its tag aliases hold
+const SEARCH_RELIGION_WORDS = {
+  christian: ["christianity", "protestant"], muslim: ["islam", "islamic", "moslem"],
+  hindu: ["hinduism"], buddhist: ["buddhism"], jewish: ["judaism", "jew"], sikh: ["sikhism"],
+  shinto: ["shintoism"], taoist: ["taoism", "daoist", "daoism"]
+};
+let searchVocab = null;
+let searchTaxonomy = null;
+// the vocabulary for this page, built once the denomination taxonomy has
+// arrived (and again then, if it was built before)
+function pageSearchVocabulary() {
+  if (searchVocab) return searchVocab;
+  const religionLabel = (key) => (countLabels.find((c) => c.key === key) || {}).label || key;
+  const religionTarget = (key) => ({ kind: "religion", key, label: religionLabel(key), religion: key });
+  const otherTarget = (key) => ({ kind: "other", key, label: OTHER_TRADITION_NAMES[key] || key, religion: key });
+  const groups = [];
+  const english = (entry) => {
+    const en = ((entry && entry.labels) || []).find((l) => l.lang === "en");
+    return en && en.label ? en.label : "";
+  };
+  // denominations: a bucket of the key, or Other Christian for the rest; a
+  // denomination of another tradition shows that tradition
+  ((searchTaxonomy && searchTaxonomy.denominations) || []).forEach((d) => {
+    const [religion, tail] = String(d.code || "").split(".");
+    if (!religion || !tail) return;
+    const label = english(d).replace(/\s*\(.*\)$/, "");
+    const words = [label, english(d), tail, ...(d.osm_aliases || [])].filter(Boolean);
+    let target = null;
+    const bucket = religion === "christian" && christianBuckets ? christianBuckets.find((b) => b.code === d.code) : null;
+    if (bucket) target = { kind: "bucket", code: bucket.code, label: bucket.label, religion };
+    else if (religion === "christian" && christianBuckets) target = { kind: "other-christian", label: "Other Christian", named: label || tail, religion };
+    else if (KNOWN_RELIGIONS.includes(religion)) target = religionTarget(religion);
+    else if (OTHER_TRADITION_NAMES[religion]) target = otherTarget(religion);
+    if (target) groups.push({ kind: "denomination", target, words });
+  });
+  (christianBuckets || []).forEach((b) => {
+    groups.push({ kind: "denomination", target: { kind: "bucket", code: b.code, label: b.label, religion: "christian" }, words: [b.label, b.code.split(".")[1], ...b.aliases] });
+  });
+  // traditions: the palette's, then the others the summary names
+  KNOWN_RELIGIONS.forEach((key) => {
+    const aliases = [];
+    if (religionTags) religionTags.forEach((code, alias) => { if (code === key) aliases.push(alias); });
+    Object.entries(RELIGION_TAG_TABLE).forEach(([alias, code]) => { if (code === key) aliases.push(alias); });
+    groups.push({ kind: "tradition", target: religionTarget(key), words: [key, religionLabel(key), ...aliases, ...(SEARCH_RELIGION_WORDS[key] || [])] });
+  });
+  Object.keys(OTHER_TRADITION_NAMES).forEach((key) => {
+    const spellings = Object.entries(OTHER_TRADITION_SPELLINGS).filter(([, to]) => to === key).map(([from]) => from);
+    const taxonomy = ((searchTaxonomy && searchTaxonomy.religions) || []).find((r) => r.code === key);
+    groups.push({ kind: "tradition", target: otherTarget(key), words: [key, OTHER_TRADITION_NAMES[key], ...spellings, ...((taxonomy && taxonomy.osm_aliases) || [])] });
+  });
+  // kinds of place
+  Object.entries(SEARCH_VENUE_WORDS).forEach(([religion, words]) => {
+    const target = religion ? religionTarget(religion) : { kind: "all", label: "every", religion: null };
+    groups.push({ kind: "venue", target, words });
+  });
+  searchVocab = searchVocabulary(groups);
+  return searchVocab;
+}
+function searchFilterTarget(query, opts = {}) {
+  return searchWordsTarget(query, pageSearchVocabulary(), { prefix: Boolean(opts.prefix), minChars: SEARCH_MIN_CHARS });
 }
 
 function applySearchFilter(target) {
@@ -4031,6 +4173,9 @@ function applySearchFilter(target) {
       christianBuckets.forEach((b) => { denomFilterState[b.code] = true; });
       denomFilterState.__other = true;
     }
+  } else if (target.kind === "other-christian") {
+    denomFilterState.__other = true;
+    religionFilterState.christian = true;
   } else {
     denomFilterState[target.code] = true;
     religionFilterState.christian = true;
@@ -4063,20 +4208,16 @@ function clearSearchStatus() {
 }
 const OFFLINE_SEARCH_MESSAGE = "You appear to be offline. Search needs a connection; the map keeps the places it has already loaded.";
 
-// a word that names a tradition or a denomination, as a filter candidate:
-// an exact word, or, while typing, the start of one
+// words that name a tradition, a denomination or a kind of place of worship,
+// as a filter candidate: whole words, or, while typing, the start of one
+function searchFilterLabel(target) {
+  if (target.kind === "all") return { label: "Show every place of worship", detail: "Temples and shrines are drawn under their own tradition" };
+  if (target.kind === "other-christian") return { label: "Show Other Christian places only", detail: `${target.named} is counted under Other Christian` };
+  return { label: `Show ${target.label} places only`, detail: "Filter the map" };
+}
 function searchFilterCandidate(query, opts = {}) {
-  const target = searchFilterTarget(query);
-  if (target) return { kind: "filter", label: `Show ${target.label} places only`, detail: "Filter the map", target };
-  if (!opts.prefix) return null;
-  const q = query.toLowerCase().trim();
-  if (q.length < SEARCH_MIN_CHARS) return null;
-  const words = ["mosque", "church", "cathedral", "chapel", "synagogue", "gurdwara", "masjid",
-    ...countLabels.filter((c) => c.key !== "unknown").map((c) => c.label.toLowerCase()),
-    ...(christianBuckets ? christianBuckets.map((b) => b.label.toLowerCase()) : [])];
-  const word = words.find((w) => w.startsWith(q));
-  const prefixTarget = word ? searchFilterTarget(word) : null;
-  return prefixTarget ? { kind: "filter", label: `Show ${prefixTarget.label} places only`, detail: "Filter the map", target: prefixTarget } : null;
+  const target = searchFilterTarget(query, { prefix: Boolean(opts.prefix) });
+  return target ? { kind: "filter", ...searchFilterLabel(target), target } : null;
 }
 // the places loaded in the place tiles, as list items, for name matches
 function loadedPlaceItems() {
@@ -4280,11 +4421,18 @@ function chooseSearchCandidate(option) {
   if (option.kind === "filter") {
     searchInput.value = "";
     setDockOpen(false);
-    if (option.target.kind === "religion") {
-      setTraditionFocus(option.target.key);
+    const target = option.target;
+    if (target.kind === "religion") {
+      setTraditionFocus(target.key);
+    } else if (target.kind === "other") {
+      setTraditionFocus(`other:${target.key}`);
+    } else if (target.kind === "all") {
+      SHOW_ALL_PLACES.run();
+      showClickHint("Showing every place of worship. Temples and shrines are drawn under their own tradition.", { durationMs: 3600 });
     } else {
-      applySearchFilter(option.target);
-      showClickHint(`Showing ${option.target.label} places only — tap ✕ to clear`, { durationMs: 3200 });
+      applySearchFilter(target);
+      const named = target.kind === "other-christian" ? ` (${target.named} is counted there)` : "";
+      showClickHint(`Showing ${target.label} places only${named} — tap ✕ to clear`, { durationMs: 3600 });
     }
     return;
   }
@@ -4299,11 +4447,12 @@ function chooseSearchCandidate(option) {
   }
   const [lon, lat] = option.coords;
   const bounds = searchFitBounds(option);
+  // an area (a suburb, a town) names the summary and its pill until the map
+  // is moved by hand; an address or a street clears an earlier name
+  setSummaryArea(searchAreaName(option));
   if (bounds) {
-    // an area with an extent (a suburb, a town) is fitted whole, and the
-    // summary is headed with its name until the map is moved by hand
+    // an area with an extent is fitted whole
     map.fitBounds(bounds, { padding: chromePadding(), maxZoom: Math.max(option.zoom || 14, 12), duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
-    setSummaryArea(option.label);
   } else if (IS_MOBILE || prefersReducedMotion()) {
     map.jumpTo({ center: [lon, lat], zoom: option.zoom });
   } else {
@@ -4395,6 +4544,8 @@ const countLabels = [
 // dots could not load (tiles, offline or basemap), or null
 let traditionFocus = null;
 let placesLoadProblem = null;
+// the name of an area chosen in search, while the view is still that area's
+let summaryArea = null;
 const EMPTY_COUNTS = {
   christian: 0,
   muslim: 0,
@@ -4453,6 +4604,8 @@ async function loadDenominationBuckets() {
     denominationLabelByAlias = denominationLabelMap(tax);
     // the summary folds the taxonomy's religion aliases into their tradition
     religionTags = religionTagMap(tax, KNOWN_RELIGIONS);
+    // the search box reads denominations from the same taxonomy
+    searchTaxonomy = tax;
     try { refreshTraditionSpellings(); } catch (err) { /* the map draws them on its next style load */ }
     christianBuckets = CHRISTIAN_BUCKET_CODES.map((code) => {
       const entry = (tax.denominations || []).find((d) => d.code === code);
@@ -4465,6 +4618,7 @@ async function loadDenominationBuckets() {
       };
     }).filter(Boolean);
     christianBuckets.forEach((b) => { denomFilterState[b.code] = true; });
+    searchVocab = null;
   } catch (error) {
     // religion filters still work without the taxonomy
     christianBuckets = null;
@@ -4986,7 +5140,10 @@ function religionColourExpression(knownKeys, aliases, labels) {
 // the raw spellings seen in the tiles for each tradition outside the palette,
 // so one shown alone can be picked out on the map by its own tags
 const otherTagSpellings = new Map();
-function traditionTally(features, knownKeys, aliases = new Map()) {
+// opts.single: each dot counts as one place, whatever it stands for (a
+// stand-in from a wider zoom where a tile failed stands for places that did
+// not load)
+function traditionTally(features, knownKeys, aliases = new Map(), opts = {}) {
   const counts = { unknown: 0 };
   knownKeys.forEach((key) => { counts[key] = 0; });
   const otherCounts = {};
@@ -4996,15 +5153,20 @@ function traditionTally(features, knownKeys, aliases = new Map()) {
   let total = 0;
   (features || []).forEach((feature) => {
     const p = (feature && feature.properties) || {};
+    // a place drawn twice (two tiles, or a tile and its stand-in from a
+    // wider zoom) counts once: by its id, else by where it stands, as the
+    // list keys its rows
+    const point = feature && feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates : null;
     const identity = p.osm_type && p.osm_id !== undefined && p.osm_id !== null && p.osm_id !== ""
       ? `${p.osm_type}/${p.osm_id}`
-      : (p.id !== undefined && p.id !== null && p.id !== "" ? `id/${p.id}` : null);
+      : (p.id !== undefined && p.id !== null && p.id !== "" ? `id/${p.id}`
+        : (point ? `at/${Number(point[0]).toFixed(6)},${Number(point[1]).toFixed(6)}` : null));
     if (identity) {
       if (seen.has(identity)) return;
       seen.add(identity);
     }
     const n = Number(p.n);
-    const places = Number.isFinite(n) && n > 1 ? n : 1;
+    const places = !opts.single && Number.isFinite(n) && n > 1 ? n : 1;
     const raw = String(p.religion === undefined || p.religion === null ? "" : p.religion).trim().toLowerCase();
     const folded = aliases.size ? aliases.get(raw.replace(/\s+/g, "_")) : undefined;
     const religion = folded === undefined ? raw : folded;
@@ -5065,8 +5227,10 @@ function renderCountsToggle() {
   };
   // a phone's pill names the leading traditions when its width allows: the
   // longer line stays only if it makes the pill no taller
-  const plain = summaryCollapsedText(s);
-  const lead = IS_MOBILE ? summaryCollapsedText(s, { lead: true }) : plain;
+  const area = s.state === "ready" ? summaryArea : null;
+  const plain = pillAreaText(area, summaryCollapsedText(s));
+  // under 300 px (a phone at 200 per cent) the pill keeps to the short line
+  const lead = IS_MOBILE && window.innerWidth >= 300 ? pillAreaText(area, summaryCollapsedText(s, { lead: true })) : plain;
   draw(plain);
   if (lead !== plain) {
     const plainHeight = countsToggle.getBoundingClientRect().height;
@@ -5224,8 +5388,13 @@ function renderCounts(summary) {
   if (factEl) {
     const fact = ready && !s.sampled && !s.partial && !s.coverage ? s.fact : null;
     factEl.hidden = !fact;
+    // the place's name is a button that opens its card
+    countsFactPlace = fact && fact.place && fact.place.feature ? fact.place.feature : null;
+    const name = countsFactPlace
+      ? `<button type="button" class="count-fact-name" dir="auto">${escText(fact.name)}</button>`
+      : (fact ? `<span dir="auto">${escText(fact.name)}</span>` : "");
     factEl.innerHTML = fact
-      ? `${escText(fact.lead)} <span dir="auto">${escText(fact.name)}</span>${escText(fact.tail)} <span class="fact-source">as recorded in OpenStreetMap</span>`
+      ? `${escText(fact.lead)} ${name}${escText(fact.tail)} <span class="fact-source">as recorded in OpenStreetMap</span>`
       : "";
   }
   if (none) {
@@ -5272,24 +5441,39 @@ function summaryFact(places, keyFor, wordFor, thisYear = new Date().getFullYear(
     const match = /^\s*(\d{3,4})(?:\b|-)/.exec(String(place.start === undefined || place.start === null ? "" : place.start));
     const year = match ? Number(match[1]) : NaN;
     if (name && Number.isFinite(year) && year <= thisYear && (!earliest || year < earliest.year || (year === earliest.year && name < earliest.name))) {
-      earliest = { name, year };
+      earliest = { name, year, place };
     }
     const key = keyFor(place.religion);
     if (!key || key === "unknown" || key === "other") return;
     const seen = byKey.get(key) || [];
-    seen.push(name);
+    seen.push(place);
     byKey.set(key, seen);
   });
-  if (earliest) return { lead: "Earliest recorded start here:", name: earliest.name, tail: `, ${earliest.year}` };
+  // the place itself goes with the line, so its name can open its card
+  if (earliest) return { lead: "Earliest recorded start here:", name: earliest.name, tail: `, ${earliest.year}`, place: earliest.place };
   if (byKey.size < 2) return null;
-  const alone = [...byKey.entries()].filter(([, names]) => names.length === 1 && names[0]);
+  const alone = [...byKey.entries()].filter(([, places]) => places.length === 1 && String(places[0].name || "").trim());
   if (!alone.length) return null;
-  const [key, [name]] = alone.sort((a, b) => String(wordFor(a[0])).localeCompare(String(wordFor(b[0]))))[0];
-  return { lead: `The only ${wordFor(key)} place in view:`, name, tail: "" };
+  const [key, [place]] = alone.sort((a, b) => String(wordFor(a[0])).localeCompare(String(wordFor(b[0]))))[0];
+  return { lead: `The only ${wordFor(key)} place in view:`, name: String(place.name).trim(), tail: "", place };
 }
 
-// a chosen area's name heads the summary until the map is moved by hand
-let summaryArea = null;
+// the place the summary's changing line names; a click on its name opens
+// its card, as a row of the list does
+let countsFactPlace = null;
+document.addEventListener("click", (event) => {
+  const button = event.target && event.target.closest ? event.target.closest(".count-fact-name") : null;
+  if (!button || !countsFactPlace) return;
+  const feature = countsFactPlace;
+  const coords = feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
+  if (!coords) return;
+  const props = feature.properties || {};
+  // the summary closes first, so it covers no part of the card
+  closeSummary();
+  choosePlaceRow({ key: placeListKey(props, coords), coords, feature, dated: Boolean(feature.layer && feature.layer.id !== LAYERS.places) });
+});
+// a chosen area's name heads the summary and its pill until the map is
+// moved by hand (summaryArea is declared with the summary's other state)
 function summaryHeading(area) {
   return area ? `${area}: mapped places in view` : "Mapped places in this view";
 }
@@ -5297,6 +5481,17 @@ function setSummaryArea(name) {
   summaryArea = name || null;
   const heading = document.getElementById("counts-heading");
   if (heading) heading.textContent = summaryHeading(summaryArea);
+  if (countsToggle) renderCountsToggle();
+}
+// the pill's line with the chosen area's name before it
+function pillAreaText(area, text) {
+  return area ? `${area}: ${text}` : text;
+}
+// the name a chosen search result gives the summary: an area's (a suburb, a
+// town), never an address's or a street's
+function searchAreaName(option) {
+  if (!option || !["Suburb", "Locality", "Village", "Town", "City", "District", "Region"].includes(option.areaKind)) return null;
+  return String(option.label || "").trim() || null;
 }
 map.on("moveend", (event) => {
   if (summaryArea && event && event.originalEvent) setSummaryArea(null);
@@ -5373,22 +5568,29 @@ function measureSummary() {
     const sourceId = mode === "period" ? DATED.source : zoom < 6 ? SOURCES.overview : SOURCES.places;
     if (!layers.length || !sourceSettled(sourceId)) return { state: "loading" };
   }
-  const tally = traditionTally(features, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)));
+  // some tiles failed while others drew: the counts are a partial coverage
+  const coverage = (placesLoadProblem === "tiles" || placesLoadProblem === "offline") && features.length ? "partial" : null;
+  // where the zoom draws every place, a dot from a failed tile's stand-in
+  // counts as itself alone, as the list shows it
+  const single = Boolean(coverage) && mode !== "period" && zoom >= SAMPLED_BELOW_ZOOM;
+  const tally = traditionTally(features, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)), { single });
   Object.entries(tally.otherRaw || {}).forEach(([key, raws]) => {
     const seen = otherTagSpellings.get(key) || new Set();
     raws.forEach((raw) => seen.add(raw));
     otherTagSpellings.set(key, seen);
   });
-  const sampled = mode === "period" ? false : zoom < 6 ? true : placesCountsSampled(zoom, drawnPlacesTileZooms());
+  // a sample is a zoom's doing: where the zoom draws every place, a failed
+  // tile's stand-in from a wider zoom is a gap the coverage line names, not
+  // a sample
+  const sampled = mode === "period" ? false : zoom < 6 ? true
+    : coverage && zoom >= SAMPLED_BELOW_ZOOM ? false : placesCountsSampled(zoom, drawnPlacesTileZooms());
   // tiles still arriving: the count so far is labelled as partial
   const sourceId = mode === "period" ? DATED.source : zoom < 6 ? SOURCES.overview : SOURCES.places;
   const partial = !placesLoadProblem && layers.length > 0 && !sourceSettled(sourceId);
-  // some tiles failed while others drew: the counts are a partial coverage
-  const coverage = (placesLoadProblem === "tiles" || placesLoadProblem === "offline") && features.length ? "partial" : null;
   // the changing line reads only a whole count: not a sample, not while
   // places load, not with tiles missing
   const fact = sampled || partial || coverage ? null : summaryFact(
-    features.map((f) => ({ name: (f.properties || {}).name, religion: (f.properties || {}).religion, start: (f.properties || {}).start_date })),
+    features.map((f) => ({ name: (f.properties || {}).name, religion: (f.properties || {}).religion, start: (f.properties || {}).start_date, feature: f })),
     (religion) => traditionKey(religion, KNOWN_RELIGIONS),
     (key) => traditionWords(key, countLabels)
   );
@@ -5846,15 +6048,23 @@ let CENSUS_TIMELINE = Array.isArray(activeDomain().timeline)
 function censusSliderYears() {
   const store = censusActive();
   const all = CENSUS_TIMELINE ? CENSUS_TIMELINE.map((t) => t.year) : store ? store.years : [];
-  return changeSliderYears(all, pulotuState.active ? null : censusState.metric, censusState.year);
+  return changeSliderYears(all, pulotuState.active ? null : censusState.metric);
 }
-// a change measure offers only the years with an earlier census; the first
-// census stays on the slider only while it is the year shown (a change
-// measure chosen there), so the slider never disagrees with the map
-function changeSliderYears(years, metric, year) {
+// a change measure offers only the years with an earlier census: the first
+// census is never on its slider, and a change measure chosen there moves to
+// the census after it (changeYearFor), so the slider never disagrees with
+// the map
+function changeSliderYears(years, metric) {
   if (!isChangeMetric(metric) || !Array.isArray(years) || years.length < 2) return years;
   const first = Math.min(...years);
-  return years.filter((y) => y !== first || y === year);
+  return years.filter((y) => y !== first);
+}
+// the year a measure can show: a change measure at the first census moves
+// to the next census; anything else stays
+function changeYearFor(years, metric, year) {
+  if (!isChangeMetric(metric) || !Array.isArray(years) || years.length < 2) return year;
+  const sorted = [...years].sort((a, b) => a - b);
+  return year <= sorted[0] ? sorted[1] : year;
 }
 // the years the slider was built with: its stops do not move under a drag
 let censusSliderBuiltYears = null;
@@ -6130,17 +6340,16 @@ function syncCensusYearSelect() {
   const change = isChangeMetric(censusState.metric) && !pulotuState.active;
   [...store.years].sort((a, b) => b - a).forEach((y) => {
     const pair = change ? changeYearWords(store.years, y) : null;
-    if (change && !pair && String(y) !== previous) return;
+    if (change && !pair) return;
     const option = document.createElement("option");
     option.value = String(y);
     option.textContent = change ? (pair || `${y} (no earlier census)`) : String(y);
     censusYearSelect.appendChild(option);
   });
-  censusYearSelect.value = previous;
-  if (censusYearSelect.value !== previous) {
-    censusYearSelect.selectedIndex = 0;
-    censusState.year = Number(censusYearSelect.value);
-  }
+  const wanted = change ? String(changeYearFor(store.years, censusState.metric, censusState.year)) : previous;
+  censusYearSelect.value = wanted;
+  if (censusYearSelect.value !== wanted) censusYearSelect.selectedIndex = 0;
+  censusState.year = Number(censusYearSelect.value);
 }
 
 async function loadCensusData(level) {
@@ -7768,6 +7977,17 @@ function syncPointsControl(mode) {
 }
 
 function applyCensusPaint() {
+  // a change measure never shows the first census, however it was reached
+  // (a link, a resumed view, a level's default year)
+  const store = censusActive();
+  if (store && !pulotuState.active) {
+    const year = changeYearFor(store.years, censusState.metric, censusState.year);
+    if (year !== censusState.year) {
+      censusState.year = year;
+      if (censusYearSelect) censusYearSelect.value = String(year);
+      syncCensusTimeSlider();
+    }
+  }
   if (map.getLayer(CENSUS.fill)) {
     map.setPaintProperty(CENSUS.fill, "fill-color", censusFillExpression());
   }
@@ -8072,6 +8292,8 @@ function updateCensusLegend() {
 // entry point that keeps the slider thumb and the paint in step
 function setCensusYear(year) {
   if (!Number.isFinite(year)) return;
+  const store = censusActive();
+  if (store && !pulotuState.active) year = changeYearFor(store.years, censusState.metric, year);
   const changed = year !== censusState.year;
   censusState.year = year;
   if (censusYearSelect) censusYearSelect.value = String(year);
@@ -8415,10 +8637,18 @@ if (censusMetricSelect) {
       updateCensusLegend();
       return;
     }
+    const before = censusState.year;
     censusState.metric = censusMetricSelect.value;
+    const store = censusActive();
+    if (store) censusState.year = changeYearFor(store.years, censusState.metric, censusState.year);
     syncCensusYearSelect();
     syncCensusTimeSlider();
     applyCensusPaint();
+    // a change measure chosen at the first census shows the next one, and
+    // says why the year moved
+    if (censusState.year !== before && isChangeMetric(censusState.metric)) {
+      showClickHint(`${censusState.year}: change since the census before. ${before} is the first census here.`, { durationMs: 4000 });
+    }
   });
 }
 // the domain select renders only when the page declares two or more
@@ -9545,7 +9775,14 @@ if (placesPanel) {
 }
 // a row opens its place's card. on a phone the sheet steps aside and the
 // card offers the way back; on a desktop the list stays beside the card
+// where a card opened from: a row of the list (by its key, since the list
+// redraws) or another control, so escape can take focus back there
+let cardReturn = null;
+map.on("click", () => { cardReturn = null; });
 function choosePlaceRow(row) {
+  const from = document.activeElement;
+  cardReturn = from && placesList && placesList.contains(from) && from.matches(".place-row")
+    ? { key: row.key } : (from && from !== document.body && from.matches && from.matches("button, a") ? { el: from } : null);
   if (IS_MOBILE) stepAsideFromList(row.key);
   const open = () => {
     if (row.dated) openDatedPlaceCard(row.feature, { focus: true });
@@ -10086,7 +10323,10 @@ async function addOnboardStarts() {
     }
     if (entry && entry.page && RC.regionsBase) {
       const href = `${RC.regionsBase}${entry.code}/index.html#census=open`;
-      census = { label: `${entry.name}'s census`, href };
+      // the visitor has met the first-visit card here: the country page
+      // opens on its census, not on a card of its own
+      const seenKey = onboardStorageKey({ countryCode: entry.code });
+      census = { label: `${entry.name}'s census`, href, before: () => { try { localStorage.setItem(seenKey, "1"); } catch (err) { /* the country page hides its card itself */ } } };
     }
   }
   if (city) starts.push({ label: city.label, run: () => startAtCity(city) });
@@ -10104,6 +10344,7 @@ async function addOnboardStarts() {
     el.textContent = start.label;
     el.addEventListener("click", () => {
       hideOnboard(true);
+      if (start.before) start.before();
       if (start.run) start.run();
     });
     group.appendChild(el);
@@ -10125,6 +10366,8 @@ if (onboard && onboard.classList.contains("visible")) void addOnboardStarts();
 // a link from the global map's start opens this country's census panel
 if (HAS_CENSUS && readHashParam("census") === "open") {
   writeHashParam("census", null);
+  // arriving by a start, the visitor has met the first-visit card already
+  hideOnboard(true);
   map.once("idle", () => openCensusStart());
 }
 
@@ -10227,10 +10470,10 @@ function resumeView(view) {
 
 // ── keyboard ───────────────────────────────────────────────────────
 // the order a keyboard meets the page: a link to search first, then the bar
-// and the summary pill, then the map with its controls, then the credit
-// links (the map's own last control). the bar and the summary sit above the
-// map at a z-index of their own, so moving them ahead of it in the document
-// changes no drawing
+// and the summary pill, the links and theme at the top right, and Reset
+// map, then the map with its controls, then the credit links (the map's own
+// last control). each sits above the map at a z-index of its own, so moving
+// it ahead of the map in the document changes no drawing
 {
   const mapEl = document.getElementById("map");
   const parent = mapEl && mapEl.parentElement;
@@ -10250,6 +10493,10 @@ function resumeView(view) {
     parent.insertBefore(skip, mapEl);
     if (bar) parent.insertBefore(bar, mapEl);
     if (summary && summary.parentElement === parent) parent.insertBefore(summary, mapEl);
+    ["wordmark", "corner-refresh"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && el.parentElement === parent) parent.insertBefore(el, mapEl);
+    });
   }
 }
 // escape closes an open card: focus goes back to the list row it came from,
@@ -10265,7 +10512,16 @@ document.addEventListener("keydown", (event) => {
     back.click();
     return;
   }
+  const opener = cardReturn;
+  cardReturn = null;
   activePlacePopup.remove();
+  const row = opener && opener.key && placesList && placesIsOpen()
+    ? Array.from(placesList.querySelectorAll(".place-row")).find((b) => b.getAttribute("data-key") === opener.key) : null;
+  const target = row || (opener && opener.el && document.contains(opener.el) && opener.el.offsetParent !== null ? opener.el : null);
+  if (target) {
+    target.focus({ preventScroll: true });
+    return;
+  }
   const canvas = map.getCanvas();
   if (canvas) canvas.focus({ preventScroll: true });
 });
