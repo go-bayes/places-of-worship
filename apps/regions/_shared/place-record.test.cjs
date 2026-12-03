@@ -133,11 +133,14 @@ function load(extra = {}) {
   const onPhone = phone.placeCardHtml(props, [174.7, -41.3], { name: "St Mary" });
   assert.doesNotMatch(onPhone, /Edit in OSM/, "a phone gets no editor link");
   assert.match(onPhone, /href="https:\/\/www\.google\.com\/maps\/@\?api=1&amp;map_action=pano/, "a phone's street view is a link");
+  const sideways = load({ IS_MOBILE: false, matchMedia: (q) => ({ matches: q === "(hover: none)" }) });
+  assert.doesNotMatch(sideways.placeCardHtml(props, [174.7, -41.3], { name: "St Mary" }), /Edit in OSM/, "a phone on its side gets no editor link either");
+  assert.match(runtime, /contributeOsmRouteMarkup\(viewForLinks\(\), TOUCH_ONLY\)/, "the panel's route follows the same rule");
   const approximate = api.placeActionsHtml(props, [1, 2], { approximate: true });
   assert.doesNotMatch(approximate, /Directions|Street View/, "an approximate place gets neither");
   const back = api.placeCardHtml(props, [1, 2], { fromList: true });
   assert.match(back, /class="card-back">Back to the list</);
-  checks += 17;
+  checks += 19;
 }
 
 // 7. the list of places: one row per object, nearest first, at most the limit

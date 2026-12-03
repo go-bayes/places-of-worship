@@ -725,7 +725,7 @@ function renderContributeRoutes() {
   const osmHost = document.getElementById("contribute-osm-route");
   const routesHost = document.getElementById("contribute-routes");
   const minorHost = document.getElementById("contribute-minor");
-  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(viewForLinks(), IS_MOBILE);
+  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(viewForLinks(), TOUCH_ONLY);
   const decision = contributeDecision();
   if (routesHost) routesHost.innerHTML = contributePortalMarkup(decision, "contribute");
   if (minorHost) {
@@ -947,6 +947,9 @@ function placeDisplayName(props) {
   return p.name || p["name:en"] || p.name_en || UNNAMED_PLACE;
 }
 // @place-record-begin
+// a touch screen without hover (a phone, also on its side) gets no
+// OpenStreetMap editor link: the editor needs a mouse and a wide screen
+const TOUCH_ONLY = IS_MOBILE || Boolean(globalThis.matchMedia && globalThis.matchMedia("(hover: none)").matches);
 // ---- the place record in plain words ------------------------------------
 // shared by the place card, the list of places and the summary of
 // traditions in view. an unknown value reads "Not recorded", in words
@@ -1084,7 +1087,7 @@ function placeActionsHtml(props, coords, opts = {}) {
   }
   const osm = opts.osmHref !== undefined ? opts.osmHref : osmLinkHref(props, latFixed, lngFixed);
   if (osm) parts.push(`<a href="${escText(osm)}" target="_blank" rel="noopener">Open in OpenStreetMap${LINK_OUT}</a>`);
-  parts.push(osmEditLinkHtml(props, IS_MOBILE));
+  parts.push(osmEditLinkHtml(props, TOUCH_ONLY));
   if (opts.revise) parts.push(reviseLinkHtml(opts.name, latFixed, lngFixed, props));
   if (opts.copy) parts.push(`<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>`);
   return `<div class="popup-actions">${parts.join("")}</div>`;
@@ -1966,6 +1969,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     zoomToRepresentative(coords);
     return;
   }
+  foldCensusOnPhone();
   // hold or release the guide line on this place (no-op without a
   // measuring point); survives popup close by design
   focusPlace(props, coords);
@@ -3249,6 +3253,12 @@ function dockIsOpen() {
 // tap clears them), so persistence carries no invisible state.
 function setDockOpen(open) {
   if (!dock) return;
+  // one sheet at a time above a phone's bar: the dock replaces the list of
+  // places or the correct-or-add panel
+  if (open && IS_MOBILE) {
+    if (placesIsOpen()) closePlacesPanel(false);
+    if (contributeIsOpen()) setContributeOpen(false);
+  }
   dock.style.display = open ? "flex" : "none";
   const filtersWrap = document.getElementById("dock-filters");
   if (!open) {
@@ -4113,6 +4123,7 @@ if (countsToggle) {
   countsToggle.addEventListener("click", () => {
     if (countsToggle.disabled) return;
     countsUserEnabled = !countsUserEnabled;
+    if (countsUserEnabled) foldCensusOnPhone();
     syncCountsToggleLabel();
     updateCounts();
   });
@@ -4673,6 +4684,13 @@ function foldCensusForOnboard() {
   if (!censusPanel || !censusPanelOpen) return;
   censusPanelOpen = false;
   censusFoldedForOnboard = true;
+  syncCensusPanel();
+}
+// on a phone the open census panel folds when a card, the list of places or
+// the summary opens, since they share the same screen
+function foldCensusOnPhone() {
+  if (!IS_MOBILE || !censusPanel || !censusPanelOpen) return;
+  censusPanelOpen = false;
   syncCensusPanel();
 }
 function restoreCensusAfterOnboard() {
@@ -5835,6 +5853,7 @@ function addDatedPlacesLayer() {
 }
 // a dated place's card, from a press on its dot or a row of the list
 function openDatedPlaceCard(feature, opts = {}) {
+  foldCensusOnPhone();
   const pr = feature.properties || {};
   const coords = feature.geometry.coordinates;
   const popup = new maplibregl.Popup({ maxWidth: "340px", className: "place-card-popup" })
@@ -7881,6 +7900,7 @@ function refreshPlacesPanel(now = false) {
 }
 function openPlacesPanel(context, opts = {}) {
   if (!placesPanel) return;
+  foldCensusOnPhone();
   if (context) {
     placesContext = context;
   } else if (!opts.restore) {
