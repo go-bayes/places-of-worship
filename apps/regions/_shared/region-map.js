@@ -11174,8 +11174,13 @@ async function addOnboardStarts() {
     let entry = null;
     if (code) {
       try {
-        const res = await fetch(`${SHARED_BASE}data/country-registry.json`);
-        const doc = res.ok ? await res.json() : null;
+        // the global page already holds the registry as a script; the json
+        // is read only where it does not
+        let doc = window.POW_COUNTRY_REGISTRY || null;
+        if (!doc) {
+          const res = await fetch(`${SHARED_BASE}data/country-registry.json`);
+          doc = res.ok ? await res.json() : null;
+        }
         entry = ((doc && doc.countries) || []).find((c) => c.code === code) || null;
       } catch (err) {
         entry = null;

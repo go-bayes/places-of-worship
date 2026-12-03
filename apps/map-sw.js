@@ -16,7 +16,7 @@
 // docs/development/map-service-worker.md gives the steps.
 "use strict";
 
-const SW_VERSION = "20261203b";
+const SW_VERSION = "20261203c";
 const CACHE_PREFIX = "pow-map-";
 // the page cache follows the worker's version; the tile and data caches
 // outlive a version, since a tile's address names its own edition
@@ -81,8 +81,10 @@ function routeFor(request) {
     return null;
   }
   if (url.hostname === "tiles.placemap.org") return { cache: "places", read: "first", key: url.href };
+  // a basemap tile, glyph range or sprite names its own content: the cache
+  // first. the style and its tile lists are read fresh
   if (url.hostname === "api.maptiler.com") {
-    return { cache: "basemap", read: url.pathname.startsWith("/tiles/") ? "first" : "fresh", key: url.href };
+    return { cache: "basemap", read: /^\/(tiles|fonts|sprites)\//.test(url.pathname) ? "first" : "fresh", key: url.href };
   }
   if (/(^|\.)basemaps\.cartocdn\.com$/.test(url.hostname)) return { cache: "basemap", read: "first", key: url.href };
   return null;

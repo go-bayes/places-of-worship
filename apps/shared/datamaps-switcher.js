@@ -378,8 +378,28 @@
       }
       prefetchReady = true;
       flushPrefetchQueue();
-      warmHome();
+      afterEngagement(warmHome);
       void warmNeighbours();
+    }
+
+    // the global map's home warm (a country page, its summary and its
+    // boundaries, half a megabyte for new zealand) waits for the visitor's
+    // first press, key or wheel, or a quiet quarter-minute, so a first visit
+    // on a slow connection spends its bandwidth on the map in view
+    function afterEngagement(callback) {
+      if (currentCode) { callback(); return; }
+      const events = ["pointerdown", "keydown", "wheel"];
+      let done = false;
+      let timer = null;
+      const go = () => {
+        if (done) return;
+        done = true;
+        events.forEach((type) => window.removeEventListener(type, go, true));
+        if (timer) window.clearTimeout(timer);
+        runWhenIdle(callback);
+      };
+      events.forEach((type) => window.addEventListener(type, go, { capture: true, passive: true }));
+      timer = window.setTimeout(go, 15000);
     }
 
     document.addEventListener("datamap:first-idle", markPrefetchReady, { once: true });
@@ -388,7 +408,9 @@
     // border handoff uses the same network guard, idle gate, and page
     // budget; an offer on screen is strong intent, so the summary and
     // boundary warm alongside the page shell (budget-capped as ever)
-    window.datamapsPrefetchCountry = (code) => { void prefetchCountry(code, true, true); };
+    // on the global map the first offer appears with the opening view, before
+    // any intent, so its warm waits like the home warm
+    window.datamapsPrefetchCountry = (code) => { afterEngagement(() => { void prefetchCountry(code, true, true); }); };
 
     async function loadHubCountries() {
       const res = await fetch(hubUrl.href, { credentials: "same-origin" });

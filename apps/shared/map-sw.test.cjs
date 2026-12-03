@@ -191,7 +191,13 @@ const entries = async (t, kind) => {
     assert.equal(t.api.routeFor(new Request("https://example.convex.cloud/api/query")), null, "nor the contribution backend");
     const boundaries = t.api.routeFor(new Request(`${ORIGIN}/apps/regions/nz/data/territorial_authorities.geojson`));
     assert.equal(boundaries && boundaries.cache, "data", "census boundaries whose name contains 'auth' are still map data");
-    checks += 8;
+    // glyph ranges and sprites name their content: read from the cache first;
+    // the style is read fresh
+    const read = (u) => (t.api.routeFor(new Request(u)) || {}).read;
+    assert.equal(read("https://api.maptiler.com/fonts/Noto%20Sans%20Bold/0-255.pbf?key=k"), "first");
+    assert.equal(read("https://api.maptiler.com/sprites/general/sprite.png"), "first");
+    assert.equal(read("https://api.maptiler.com/maps/backdrop/style.json?key=k"), "fresh");
+    checks += 11;
     // the map library's own tile worker (a blob: address) counts for tiles,
     // never for the page's scripts
     const w = load({ network: async () => ok("x"), clientUrls: { worker: `blob:${ORIGIN}/4f2a` } });
