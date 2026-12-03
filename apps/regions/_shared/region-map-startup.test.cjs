@@ -191,7 +191,7 @@ const pending = [];
       ensureCustomLayers: () => {}, nudgeMap: () => {}, refreshMapLayers: () => {},
       setCensusEnabled: (on) => { log.push(`census:${on}`); return new Promise((r) => { resolveEnable = r; }); },
       foldCensusForAbroad: () => log.push("fold"),
-      restoreCompareFromAddress: () => {},
+      restoreCompareFromAddress: () => {}, nameReadyCompare: () => {},
       CustomEvent: class { constructor(type) { this.type = type; } },
       window: {},
       document: { dispatchEvent: (event) => log.push(event.type) }

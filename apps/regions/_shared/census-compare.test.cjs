@@ -13,8 +13,8 @@ function lift(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["escText", "shareText", "compareLines", "compareAddressValue", "parseCompareAddress", "compareColumnHtml"].map(lift).join("\n") +
-  "\nthis.api = { shareText, compareLines, compareAddressValue, parseCompareAddress, compareColumnHtml };", sandbox);
+vm.runInContext(["escText", "shareText", "compareLines", "compareAddressValue", "parseCompareAddress", "compareColumnHtml", "compareTableHtml", "compareYearNote", "readyComparePair", "pointInGeometry", "censusAreaAtPoint"].map(lift).join("\n") +
+  "\nthis.api = { shareText, compareLines, compareAddressValue, parseCompareAddress, compareColumnHtml, compareTableHtml, compareYearNote, readyComparePair, pointInGeometry, censusAreaAtPoint };", sandbox);
 const { api } = sandbox;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 let checks = 0;
@@ -44,11 +44,34 @@ checks += 5;
   const fmt = (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)} pt`;
   const lines = plain(api.compareLines([2013, 2018, 2023], [[2013, null], [2018, 2.5], [2023, -1.2]], [[2013, null], [2018, -5], [2023, 0]], { change: true, percent: true, format: fmt }));
   assert.deepEqual(lines.map((l) => l.label), ["2013 to 2018", "2018 to 2023"], "the first census has no pair");
-  assert.equal(lines[0].a.text, "+2.5 pt", "one sign, not two");
+  // a change reads in words, with the size alone
+  assert.equal(lines[0].a.text, "up 2.5 points");
+  assert.equal(lines[0].b.text, "down 5.0 points");
+  assert.equal(lines[1].b.text, "no change");
   assert.equal(lines[0].b.down, true);
   assert.equal(lines[0].b.width, 100);
   assert.equal(lines[1].b.width, 0, "no change draws no bar");
-  checks += 5;
+  checks += 7;
+}
+// a census year's note comes from its rows' own record; the pair for the
+// first-visit card is the two areas with the most mapped places
+{
+  assert.equal(api.compareYearNote([{ population_total_basis: "persons aged 15+ professing adherence" }]), "aged 15+");
+  assert.equal(api.compareYearNote([{ population_total_basis: "total people" }, { quality_flag: "x;area_council_island_values" }]), "island values");
+  assert.equal(api.compareYearNote([{ population_total_basis: "total people" }]), "");
+  const pair = plain(api.readyComparePair([
+    { area_code: "A", area_name: "Alpha", year: 2020, population_total: 10 }, { area_code: "B", area_name: "Beta", year: 2020, population_total: 30 },
+    { area_code: "C", area_name: "Gamma", year: 2020, population_total: 20 }, { area_code: "A", area_name: "Alpha", year: 1999, population_total: 90 }
+  ]));
+  assert.deepEqual(pair.map((p) => p.name), ["Beta", "Gamma"], "the latest census decides");
+  const vu = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "vu", "data", "area_summary_adm1.json"), "utf8"));
+  assert.deepEqual(plain(api.readyComparePair(vu.rows)).map((p) => p.name), ["Shefa", "Sanma"], "Vanuatu opens on Shefa and Sanma");
+  // a point in a polygon, and outside its hole
+  const square = { type: "Polygon", coordinates: [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]] };
+  assert.equal(api.pointInGeometry([2, 2], square), true);
+  assert.equal(api.pointInGeometry([5, 5], square), false);
+  assert.equal(api.pointInGeometry([12, 2], square), false);
+  checks += 8;
 }
 // the address keeps the pair, and reads it back; a code with ~ or & survives
 {

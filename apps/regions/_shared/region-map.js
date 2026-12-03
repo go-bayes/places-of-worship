@@ -316,7 +316,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     <!-- one tradition shown alone, the others dimmed; the chip clears it -->
     <button id="focus-chip" class="shell-pill" type="button" hidden></button>
     <div id="counts" role="region" aria-labelledby="counts-heading">
-      <h3 id="counts-heading">Mapped places in this view</h3>
+      <h3 id="counts-heading" tabindex="-1">Mapped places in this view</h3>
       <div id="countsHint">Zoom in to count places</div>
       <div id="countsShare" class="counts-share" aria-hidden="true"></div>
       <ul id="countsList"></ul>
@@ -1563,7 +1563,10 @@ function datedPlacePopupHtml(pr, coords, opts = {}) {
     `</dl>` +
     (prospective ? `<div class="place-note">Founded after ${censusState.year} — shown because "show later foundations" is on.</div>` : "") +
     (reviewed
-      ? `<div class="place-note">A period of use recorded from evidence and accepted by a reviewer; a dashed ring means ${censusState.year} falls inside a start or end window.</div>`
+      ? (approximate
+        // plain words: who checked it, and why the map shows no point
+        ? `<div class="place-note">A reviewer checked this record against evidence. Its location is published only as an area, so the map gives no point or distance for it.</div>`
+        : `<div class="place-note">A period of use recorded from evidence and accepted by a reviewer; a dashed ring means ${censusState.year} falls inside a start or end window.</div>`)
       : `<p class="place-status">${escText(recordStatusLine(PLACE_SNAPSHOT))}</p>`) +
     placeActionsHtml(pr, [lng, lat], { approximate, radius: pr.radius_m, osmHref: osmObjectUrl(pr.osm_type, pr.osm_id), revise: true, name }) +
     (opts.onwardHtml || "") +
@@ -1766,10 +1769,16 @@ function focusPlace(props, coords) {
 // ---- nearest place of worship -------------------------------------------
 // walking directions; when the planning pin is down it becomes the
 // origin, otherwise google uses the device's current location
-function directionsUrl(latFixed, lngFixed) {
-  const origin = pinLocation
-    ? `&origin=${pinLocation[1].toFixed(6)},${pinLocation[0].toFixed(6)}`
-    : "";
+// directions to a place: its point as the destination, and a dropped pin as
+// the origin only when the pin is 2 km or more from every location fix this
+// session (and from the last one), so the link never carries the visitor's
+// own position, nor a pin dropped beside it
+function directionsOrigin(pin, fixes) {
+  if (!Array.isArray(pin) || (fixes || []).some((fix) => haversineMetres(fix, pin) < 2000)) return "";
+  return `&origin=${pin[1].toFixed(6)},${pin[0].toFixed(6)}`;
+}
+function directionsUrl(latFixed, lngFixed, pin = pinLocation, fixes = [...sessionFixes, ...(userLocation ? [userLocation] : [])]) {
+  const origin = directionsOrigin(pin, fixes);
   return `https://www.google.com/maps/dir/?api=1&destination=${latFixed},${lngFixed}&travelmode=walking${origin}`;
 }
 
@@ -3298,6 +3307,7 @@ map.on("load", () => {
   void (async () => {
     if (HAS_CENSUS) await setCensusEnabled(true);
     if (HAS_CENSUS) restoreCompareFromAddress();
+    if (HAS_CENSUS) nameReadyCompare();
     // a foreign fix judged before this default enable must still fold the
     // census the default has just switched on
     if (lastFixWasAbroad) foldCensusForAbroad();
@@ -3445,14 +3455,15 @@ function findCityPresetMatch(query) {
       }
     }
   }
-  return null;
+  // a misspelt city ("welington") is answered here too, so Enter sends nothing
+  return cityPresets.find((city) => [city.label, city.shortLabel, ...(city.aliases || [])].filter(Boolean).some((term) => nearMiss(query, term) && fuzzyFold(query).length >= fuzzyFold(term).length - 1)) || null;
 }
 
 cityPresets.forEach((city) => {
   const chip = document.createElement("button");
   chip.className = "dock-chip";
   chip.textContent = city.shortLabel || city.label;
-  chip.addEventListener("click", () => flyTo(city.coords, city.zoom));
+  chip.addEventListener("click", () => startAtCity(city));
   cityChips.appendChild(chip);
 });
 
@@ -3992,6 +4003,49 @@ const SEARCH_DEBOUNCE_MS = 350;
 function searchFold(text) {
   return String(text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }
+// the same, with "saint" and "st." read as "st" and punctuation as space, for
+// matching a misspelt name
+function fuzzyFold(text) {
+  return searchFold(text).replace(/[’'.,()-]+/g, " ").replace(/\bsaint\b/g, "st").replace(/\bste\b/g, "st").replace(/\s+/g, " ").trim();
+}
+// the edit distance between two strings, counting a swap of neighbours as
+// one edit; it stops early once past max
+function editDistance(a, b, max = 3) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev2 = null;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + cost);
+      if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 1);
+      row.push(v);
+      if (v < best) best = v;
+    }
+    if (best > max) return max + 1;
+    prev2 = prev;
+    prev = row;
+  }
+  return prev[b.length];
+}
+// whether typed text is a near miss for a name: within one edit for five to
+// eight letters, two from nine, against the whole name or its opening; text
+// under five letters must match exactly
+function nearMiss(query, name) {
+  const q = fuzzyFold(query);
+  const n = fuzzyFold(name);
+  if (q.length < 5 || !n) return false;
+  const allowed = q.length >= 9 ? 2 : 1;
+  if (editDistance(q, n, allowed) <= allowed) return true;
+  // the opening of the name, a letter either way, for text still being typed
+  for (const len of [q.length - 1, q.length, q.length + 1]) {
+    if (len > 0 && len < n.length && editDistance(q, n.slice(0, len), allowed) <= allowed) return true;
+  }
+  // a word of the name ("jospeh" in "st joseph's church")
+  return n.split(" ").some((word) => word.length >= 5 && editDistance(q, word, allowed) <= allowed);
+}
 // the kind of a geocoded result in a word, from photon's type or osm tags
 const GEOCODE_KIND_WORDS = {
   house: "Address", building: "Address", street: "Street", road: "Street",
@@ -4123,11 +4177,15 @@ function placeNameCandidates(query, items, centre, distance, limit) {
   (items || []).forEach((item) => {
     if (!item || !item.coords || seen.has(item.key)) return;
     const props = item.props || {};
-    const names = [props.name, props["name:en"], props.name_en].map(searchFold).filter(Boolean);
+    const raw = [props.name, props["name:en"], props.name_en].filter(Boolean);
+    const names = raw.map(searchFold).filter(Boolean);
     const starts = names.some((n) => n.startsWith(q) || n.includes(` ${q}`));
-    if (!starts && !names.some((n) => n.includes(q))) return;
+    const holds = starts || names.some((n) => n.includes(q));
+    // a misspelt name ("st jospeh") ranks after every exact match
+    const near = !holds && raw.some((n) => nearMiss(query, n));
+    if (!holds && !near) return;
     seen.add(item.key);
-    found.push({ item, rank: starts ? 0 : 1, metres: centre ? distance(centre, item.coords) : 0 });
+    found.push({ item, rank: starts ? 0 : holds ? 1 : 2, metres: centre ? distance(centre, item.coords) : 0 });
   });
   found.sort((a, b) => a.rank - b.rank || a.metres - b.metres);
   return found.slice(0, limit).map(({ item }) => {
@@ -4179,7 +4237,7 @@ async function photonLookup(query, signal) {
     return GEOCODE_FAILED;
   }
 }
-async function nominatimLookup(query) {
+async function nominatimLookup(query, signal) {
   const emailParam = NOMINATIM_EMAIL ? `&email=${encodeURIComponent(NOMINATIM_EMAIL)}` : "";
   const nominatimCountry = RC.geocode && RC.geocode.country ? `&countrycodes=${RC.geocode.country}` : "";
   const bias = searchBias();
@@ -4188,7 +4246,7 @@ async function nominatimLookup(query) {
   const viewbox = bias ? `&viewbox=${bias.lng - 0.5},${bias.lat + 0.5},${bias.lng + 0.5},${bias.lat - 0.5}` : "";
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1${nominatimCountry}${viewbox}&q=${encodeURIComponent(query)}${emailParam}`;
   try {
-    const response = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } });
+    const response = await fetchWithTimeout(url, { headers: { "Accept": "application/json" }, signal });
     if (!response.ok) return GEOCODE_FAILED;
     const results = await response.json();
     return (results || []).map(nominatimParts);
@@ -4406,6 +4464,46 @@ function clearSearchStatus() {
     if (searchInput) searchInput.focus();
   });
 }
+// while an address lookup runs, the search's status line names the service
+// asked (and the fallback, when it is tried) and offers Cancel
+const FALLBACK_SERVICE = "OpenStreetMap Nominatim";
+let lookupController = null;
+function lookupStage(words) {
+  showSearchStatus(words);
+  if (!searchStatusRow) return;
+  let cancel = document.getElementById("search-lookup-cancel");
+  if (!cancel) {
+    cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.id = "search-lookup-cancel";
+    cancel.className = "search-lookup-cancel";
+    cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => {
+      if (lookupController) lookupController.abort();
+      lookupController = null;
+      hideClickHint();
+      showSearchStatus("Lookup cancelled. Nothing more was sent.");
+      cancel.hidden = true;
+      if (searchInput) searchInput.focus();
+    });
+    const close = document.getElementById("search-status-close");
+    if (close && close.parentNode === searchStatusRow) searchStatusRow.insertBefore(cancel, close);
+    else searchStatusRow.appendChild(cancel);
+  }
+  cancel.hidden = false;
+}
+function lookupDone() {
+  const cancel = document.getElementById("search-lookup-cancel");
+  if (cancel && !cancel.hidden) {
+    cancel.hidden = true;
+    clearSearchStatus();
+  }
+}
+function newLookupSignal() {
+  if (lookupController) lookupController.abort();
+  lookupController = typeof AbortController === "function" ? new AbortController() : null;
+  return lookupController ? lookupController.signal : undefined;
+}
 const OFFLINE_SEARCH_MESSAGE = "You appear to be offline. Search needs a connection; the map keeps the places it has already loaded.";
 
 // ---- search that sends nothing until asked --------------------------------
@@ -4454,8 +4552,11 @@ function syncSearchSwitch() {
 function cityCandidates(query, presets, limit = 2) {
   const q = searchFold(query);
   if (q.length < SEARCH_MIN_CHARS) return [];
-  return (presets || [])
-    .filter((city) => [city.label, city.shortLabel, ...(city.aliases || [])].filter(Boolean).some((name) => searchFold(name).startsWith(q)))
+  const names = (city) => [city.label, city.shortLabel, ...(city.aliases || [])].filter(Boolean);
+  const exact = (presets || []).filter((city) => names(city).some((name) => searchFold(name).startsWith(q)));
+  // a misspelt city ("welington") is matched on this device too
+  const found = exact.length ? exact : (presets || []).filter((city) => names(city).some((name) => nearMiss(query, name)));
+  return found
     .slice(0, limit)
     .map((city) => ({ kind: "address", label: city.label, detail: "City", heading: city.label, coords: city.coords, zoom: Math.max(city.zoom || 10, 10) }));
 }
@@ -4467,10 +4568,31 @@ function countryCandidates(query, countries, limit = 2) {
   return (countries || [])
     .filter((c) => c && c.name && Array.isArray(c.bbox) && c.bbox.length === 4)
     .map((c) => ({ c, n: searchFold(c.name) }))
-    .filter(({ n }) => n.startsWith(q) || n.includes(` ${q}`))
+    .filter(({ c, n }) => n.startsWith(q) || n.includes(` ${q}`) || nearMiss(query, c.name))
     .sort((a, b) => (b.n.startsWith(q) - a.n.startsWith(q)) || a.n.localeCompare(b.n))
     .slice(0, limit)
     .map(({ c }) => ({ kind: "country", label: c.name, detail: "Country", bbox: c.bbox, code: c.code }));
+}
+// the census areas of a country page whose name holds the text, or nearly
+// does, at the level shown; read on this device
+function censusSearchCandidates(query, limit = 2) {
+  if (typeof HAS_CENSUS === "undefined" || !HAS_CENSUS || !censusState.enabled) return [];
+  const store = censusActive();
+  const def = censusLevelDef();
+  if (!store || !store.geojson || !def) return [];
+  return censusAreaMatches(store.geojson.features, def.nameProp, query, limit)
+    .map((m) => ({ kind: "census-area", label: m.name, detail: `${def.label} · census area`, feature: m.feature, code: m.feature.properties[def.codeProp] }));
+}
+// the addresses that name different places: a second result 1 km or more
+// from every earlier one, with its own heading
+function distinctAddresses(addresses) {
+  const out = [];
+  (addresses || []).forEach((a) => {
+    if (!a || !Array.isArray(a.coords)) return;
+    if (out.some((b) => b.heading === a.heading || haversineMetres(b.coords, a.coords) < 1000)) return;
+    out.push(a);
+  });
+  return out;
 }
 // the row that sends the text: always last
 function lookupCandidate(query) {
@@ -4478,10 +4600,11 @@ function lookupCandidate(query) {
 }
 // the suggestions made on this device: a tradition filter first, then
 // places, cities and countries, with the lookup row last
-function localSearchCandidates({ filter, places, cities, countries }, query, limit = SEARCH_LIMIT) {
+function localSearchCandidates({ filter, places, cities, countries, areas }, query, limit = SEARCH_LIMIT) {
   const out = filter ? [filter] : [];
-  out.push(...(places || []).slice(0, Math.max(0, limit - out.length - Math.min(2, (cities || []).length + (countries || []).length))));
+  out.push(...(places || []).slice(0, Math.max(0, limit - out.length - Math.min(2, (cities || []).length + (countries || []).length + (areas || []).length))));
   out.push(...(cities || []).slice(0, Math.max(0, limit - out.length)));
+  out.push(...(areas || []).slice(0, Math.max(0, limit - out.length)));
   out.push(...(countries || []).slice(0, Math.max(0, limit - out.length)));
   out.push(lookupCandidate(query));
   return out;
@@ -4552,7 +4675,8 @@ async function searchCandidates(query, opts = {}) {
     filter,
     places,
     cities: opts.lookup ? [] : cityCandidates(query, cityPresets),
-    countries: opts.lookup ? [] : countryCandidates(query, registryCountries())
+    countries: opts.lookup ? [] : countryCandidates(query, registryCountries()),
+    areas: opts.lookup ? [] : censusSearchCandidates(query)
   };
   // Enter on text that is wholly a tradition word applies that filter here
   if (opts.submit && filter) return { candidates: [filter], unreachable: false };
@@ -4568,9 +4692,14 @@ async function searchCandidates(query, opts = {}) {
     if (navigator.onLine === false) {
       parts = GEOCODE_FAILED;
     } else {
-      parts = await photonLookup(query);
-      if ((opts.submit || opts.lookup) && (parts === GEOCODE_FAILED || !parts.length)) {
-        const fallback = await nominatimLookup(query);
+      const asked = opts.submit || opts.lookup;
+      if (asked) lookupStage(`Looking up “${query}” with ${ADDRESS_SERVICE}…`);
+      parts = await photonLookup(query, opts.signal);
+      if (opts.signal && opts.signal.aborted) return { candidates: [], unreachable: false, cancelled: true };
+      if (asked && (parts === GEOCODE_FAILED || !parts.length)) {
+        lookupStage(`${ADDRESS_SERVICE} ${parts === GEOCODE_FAILED ? "could not be reached" : "found nothing"}; trying ${FALLBACK_SERVICE}…`);
+        const fallback = await nominatimLookup(query, opts.signal);
+        if (opts.signal && opts.signal.aborted) return { candidates: [], unreachable: false, cancelled: true };
         if (fallback !== GEOCODE_FAILED) parts = fallback;
       }
     }
@@ -4589,7 +4718,10 @@ async function searchCandidates(query, opts = {}) {
     // the visitor asked for an address: from now on the switch is offered
     storeFlag(SEARCH_LOOKED_UP_KEY, true);
     syncSearchSwitch();
-    return { candidates: addresses.concat(places).slice(0, SEARCH_LIMIT), unreachable };
+    // several distinct places by that name: the visitor chooses before the
+    // map moves, each named with its suburb and city
+    const several = !places.some((p) => searchFold(p.label) === searchFold(query)) && distinctAddresses(addresses).length > 1;
+    return { candidates: addresses.concat(places).slice(0, SEARCH_LIMIT), unreachable, several };
   }
   return { candidates: mergeSearchCandidates(filter, places, addresses).concat([lookupCandidate(query)]), unreachable };
 }
@@ -4692,10 +4824,25 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
       choose(0);
       return;
     }
+    // a list for other text leaves while the lookup runs
+    if (shownFor !== query) close();
     const result = await refresh({ submit: true });
-    if (!result) return;
+    if (!result || result.cancelled) return;
+    // several distinct addresses: the list stays open to choose from, and
+    // the map waits
+    if (result.several && options.length > 1) {
+      announce(`${options.length} places match. Choose one; the map moves when you do.`);
+      input.focus();
+      return;
+    }
     if (options.length) choose(0);
     else if (onSubmitEmpty) onSubmitEmpty(query, result);
+  }
+  // a list made elsewhere (the lookup row's several matches), shown here
+  function show(found, query, words) {
+    input.value = query;
+    render(found, query);
+    if (words) announce(words);
   }
   // editing the text clears any suggestion marked for the earlier text
   input.addEventListener("input", () => {
@@ -4717,6 +4864,9 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
       if (!n) return;
       mark(event.key === "ArrowDown" ? (active + 1) % n : (active <= 0 ? n - 1 : active - 1));
     } else if (event.key === "Enter") {
+      // Enter that ends a composition (Japanese, Chinese, Korean input) only
+      // confirms the characters; it never searches
+      if (event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       void submit();
     } else if (event.key === "Escape" && !list.hidden) {
@@ -4734,7 +4884,7 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
   input.addEventListener("blur", () => setTimeout(() => {
     if (document.activeElement !== input) close();
   }, 150));
-  return { close, refresh, submit };
+  return { close, refresh, submit, show };
 }
 
 // choosing a search candidate: a filter shows that tradition; a place opens
@@ -4775,6 +4925,18 @@ function chooseSearchCandidate(option) {
     choosePlaceRow({ key: option.key, coords: option.coords, feature: option.feature, dated: false });
     return;
   }
+  if (option.kind === "census-area") {
+    const box = geometryBounds(option.feature.geometry);
+    if (box) {
+      const fit = { padding: chromePadding(), maxZoom: 13 };
+      const camera = map.cameraForBounds(box, fit);
+      map.fitBounds(box, { ...fit, duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
+      setSummaryArea(option.label, [box[0][0], box[0][1], box[1][0], box[1][1]], camera && Number.isFinite(camera.zoom) ? camera.zoom : null);
+    }
+    hideClickHint();
+    offerCompareAt(null, { code: option.code, name: option.label });
+    return;
+  }
   if (option.kind === "country") {
     const [west, south, east, north] = option.bbox;
     // a country across the antimeridian is fitted on its own side
@@ -4808,6 +4970,7 @@ function chooseSearchCandidate(option) {
   hideClickHint();
   setPin({ lng: lon, lat }, { quiet: true });
   openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat], area: Boolean(areaName) }, { focusHeading: true });
+  if (areaName && HAS_CENSUS) offerCompareAt([lon, lat]);
 }
 // the box a chosen area is fitted to: its extent, for an area kind only and
 // only when the extent holds its point; null for an address or a street
@@ -4838,9 +5001,10 @@ const searchSuggest = attachSuggestions({
     if (preset) {
       return { candidates: [{ kind: "address", label: preset.label, detail: "City", heading: preset.label, coords: preset.coords, zoom: preset.zoom || 10 }], unreachable: false };
     }
-    if (opts.submit) showClickHint("Searching…", { sticky: true });
-    const result = await searchCandidates(query, opts);
-    if (opts.submit) hideClickHint();
+    const signal = opts.submit ? newLookupSignal() : undefined;
+    const result = await searchCandidates(query, { ...opts, signal });
+    if (opts.submit && !result.cancelled) lookupDone();
+    if (result.cancelled) return { candidates: [], unreachable: false, cancelled: true };
     return result;
   },
   onChoose: chooseSearchCandidate,
@@ -4853,9 +5017,15 @@ const searchSuggest = attachSuggestions({
 // address found is chosen
 async function lookUpAddress(query) {
   if (!query) return;
-  showClickHint("Looking up the address…", { sticky: true });
-  const result = await searchCandidates(query, { lookup: true });
-  hideClickHint();
+  const result = await searchCandidates(query, { lookup: true, signal: newLookupSignal() });
+  if (result.cancelled) return;
+  lookupDone();
+  if (result.several && searchSuggest) {
+    setDockOpen(true);
+    searchSuggest.show(result.candidates, query, `${result.candidates.length} places match. Choose one; the map moves when you do.`);
+    if (searchInput) searchInput.focus();
+    return;
+  }
   const first = (result.candidates || [])[0];
   if (first) chooseSearchCandidate(first);
   else searchFoundNothing(query, result);
@@ -5809,7 +5979,8 @@ function renderCounts(summary) {
     if (facts.facts.length > 1) steps.push(`<button type="button" class="counts-link count-fact-step" data-step="fact">Another fact</button>`);
     const keep = document.activeElement && factEl.contains(document.activeElement) ? document.activeElement.getAttribute("data-step") : null;
     factEl.innerHTML = fact
-      ? `<span class="count-fact-line">${escText(fact.lead)} ${name}${escText(fact.tail)} <span class="fact-source">as recorded in OpenStreetMap</span></span>` +
+      // the comma after a name stays with it, so no line starts with one
+      ? `<span class="count-fact-line">${escText(fact.lead)} <span class="count-fact-keep">${name}${escText((fact.tail.match(/^[,;:.]/) || [""])[0])}</span>${escText(fact.tail.replace(/^[,;:.]/, ""))} <span class="fact-source">as recorded in OpenStreetMap</span></span>` +
         (steps.length ? `<span class="count-fact-steps">${steps.join("")}</span>` : "")
       : "";
     if (keep) {
@@ -5857,6 +6028,7 @@ function renderCounts(summary) {
   if (footer) {
     footer.textContent = `OpenStreetMap${PLACE_SNAPSHOT ? `, snapshot ${PLACE_SNAPSHOT.words}` : ""}. An area without dots may be unmapped, not without worship.`;
   }
+  renderPinSection(s);
   // the possible or former rings are never counted; their row sits below
   // the list and says so, or, switched on further out, where they appear
   syncPossibleQualifier();
@@ -6009,12 +6181,15 @@ document.addEventListener("click", (event) => {
 });
 // a chosen area's name heads the summary and its pill until the map is
 // moved by hand (summaryArea is declared with the summary's other state)
-function summaryHeading(area) {
+function summaryHeading(area, city = false) {
+  if (area && city) return `Traditions in ${area}`;
   return area ? `Mapped places in view near ${area}` : "Mapped places in this view";
 }
-function setSummaryArea(name, extent = null, zoom = null) {
+let summaryAreaIsCity = false;
+function setSummaryArea(name, extent = null, zoom = null, opts = {}) {
   const was = summaryArea;
   summaryArea = name || null;
+  summaryAreaIsCity = Boolean(summaryArea && opts.city);
   summaryAreaView = summaryArea && Array.isArray(extent) ? { extent, zoom: Number.isFinite(zoom) ? zoom : null } : null;
   // the list measured from an area it no longer shows measures from the view
   if (was && !summaryArea && placesContext && placesContext.kind === "search" && placesContext.area) {
@@ -6022,7 +6197,7 @@ function setSummaryArea(name, extent = null, zoom = null) {
     refreshPlacesPanel(true);
   }
   const heading = document.getElementById("counts-heading");
-  if (heading) heading.textContent = summaryHeading(summaryArea);
+  if (heading) heading.textContent = summaryHeading(summaryArea, summaryAreaIsCity);
   if (countsToggle) renderCountsToggle();
 }
 // the pill's line with the chosen area's name after the count it qualifies:
@@ -6120,6 +6295,170 @@ function summaryRows(s, labels) {
   if (s && s.unrecorded > 0) rows.push({ key: "unrecorded", word: "Tradition not recorded", color: grey, count: s.unrecorded });
   return rows;
 }
+
+// ---- "Pin this view" ------------------------------------------------------
+// the summary's counts for one view, pinned on this device so a second view
+// can be read beside it: each tradition's count and share in both, with what
+// each count covers. a link carries both cameras and reopens the pair; no
+// count leaves the device. a view near a location fix is never pinned
+function pinnedViewRecord(s, label, centre, zoom) {
+  const counts = {};
+  summaryRows(s, countLabels).forEach((row) => { counts[row.key] = row.count; });
+  return {
+    label: String(label || "Pinned view"),
+    c: [Number(Number(centre[0]).toFixed(4)), Number(Number(centre[1]).toFixed(4))],
+    z: Number(Number(zoom).toFixed(2)),
+    total: Number(s.total) || 0,
+    counts,
+    sampled: Boolean(s.sampled),
+    partial: Boolean(s.partial || s.coverage === "partial")
+  };
+}
+// the rows of the pair: every tradition counted in either view, largest first
+function pinCompareRows(pinned, current, wordFor) {
+  const keys = new Set([...Object.keys(pinned.counts || {}), ...Object.keys(current.counts || {})]);
+  const share = (n, total) => (total ? Math.round((1000 * n) / total) / 10 : 0);
+  return [...keys]
+    .map((key) => {
+      const a = (pinned.counts || {})[key] || 0;
+      const b = (current.counts || {})[key] || 0;
+      return { key, word: wordFor(key), a, b, aShare: share(a, pinned.total), bShare: share(b, current.total) };
+    })
+    .filter((row) => row.a || row.b)
+    .sort((x, y) => Math.max(y.a, y.b) - Math.max(x.a, x.b) || x.word.localeCompare(y.word));
+}
+// what a pinned or current count covers, in words
+function pinCoverageWords(rec) {
+  if (rec.partial) return "partial: some places could not load";
+  if (rec.sampled) return "a sample drawn at this zoom";
+  return "every mapped place in view";
+}
+function pinAddressValue(rec) {
+  return `${rec.z}/${rec.c[1]}/${rec.c[0]}`;
+}
+const PIN_KEY = `pow-pin-${String(RC.countryCode || "global").toLowerCase()}`;
+let pinnedView = null;
+try {
+  const kept = JSON.parse(localStorage.getItem(PIN_KEY) || "null");
+  if (kept && Array.isArray(kept.c) && kept.counts) pinnedView = kept;
+} catch (err) {
+  pinnedView = null;
+}
+function keepPinnedView(rec) {
+  pinnedView = rec;
+  try {
+    if (rec) localStorage.setItem(PIN_KEY, JSON.stringify(rec));
+    else localStorage.removeItem(PIN_KEY);
+  } catch (err) {
+    // storage refused: the pin lasts this visit only
+  }
+}
+// the name a pinned view takes: the searched area, or the city preset in
+// view, else the plain words
+function pinLabelNow() {
+  if (summaryArea) return summaryArea;
+  const bounds = map.getBounds();
+  const city = (cityPresets || []).find((c) => Array.isArray(c.coords) && bounds.contains(c.coords));
+  return city ? city.label : "Pinned view";
+}
+function pinNearFix(centre) {
+  const fixes = [...sessionFixes, ...(userLocation ? [userLocation] : [])];
+  return fixes.some((fix) => haversineMetres(fix, centre) < 2000);
+}
+function pinSectionHtml(s) {
+  if (!s || s.state !== "ready" || !s.total) return "";
+  if (!pinnedView) {
+    return `<button type="button" class="counts-link" data-pin="pin">Pin this view</button>` +
+      `<span class="counts-pin-note">to read another view beside it; kept on this device</span>`;
+  }
+  const c = map.getCenter();
+  const current = pinnedViewRecord(s, summaryArea || "This view", [c.lng, c.lat], map.getZoom());
+  const rows = pinCompareRows(pinnedView, current, traditionWordFor);
+  const head = `<tr><th scope="col"><span class="sr-only">Tradition</span></th><th scope="col" dir="auto">${escText(pinnedView.label)}</th><th scope="col" dir="auto">${escText(current.label)}</th></tr>`;
+  const cell = (n, pct) => `<td><span class="pin-count">${n.toLocaleString("en-NZ")}</span> <span class="pin-share">${pct}%</span></td>`;
+  return `<h3 class="counts-pin-title">Pinned view beside this view</h3>` +
+    `<table class="counts-pin-table"><thead>${head}</thead><tbody>` +
+    rows.map((r) => `<tr><th scope="row">${escText(r.word)}</th>${cell(r.a, r.aShare)}${cell(r.b, r.bShare)}</tr>`).join("") +
+    `<tr class="pin-total"><th scope="row">All mapped places</th><td>${pinnedView.total.toLocaleString("en-NZ")}</td><td>${current.total.toLocaleString("en-NZ")}</td></tr>` +
+    `</tbody></table>` +
+    `<p class="counts-note">Coverage: ${escText(pinnedView.label)}, ${escText(pinCoverageWords(pinnedView))}; ${escText(current.label)}, ${escText(pinCoverageWords(current))}. Counts from OpenStreetMap${PLACE_SNAPSHOT ? `, snapshot ${escText(PLACE_SNAPSHOT.words)}` : ""}; the pinned counts stay on this device.</p>` +
+    `<span class="counts-pin-actions"><button type="button" class="counts-link" data-pin="link">Copy a link to this pair</button><button type="button" class="counts-link" data-pin="back">Go to the pinned view</button><button type="button" class="counts-link" data-pin="unpin">Unpin</button></span>`;
+}
+function renderPinSection(s) {
+  let el = document.getElementById("countsPin");
+  const footer = document.getElementById("countsFooter");
+  if (!el && footer && footer.parentNode) {
+    el = document.createElement("div");
+    el.id = "countsPin";
+    el.className = "counts-pin";
+    footer.before(el);
+  }
+  if (!el) return;
+  const keep = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute("data-pin") : null;
+  el.innerHTML = pinSectionHtml(s);
+  el.hidden = !el.innerHTML;
+  if (keep) {
+    const again = el.querySelector(`[data-pin="${keep}"]`) || el.querySelector("[data-pin]");
+    if (again) again.focus({ preventScroll: true });
+  }
+}
+function pinPairUrl() {
+  const url = new URL(window.location.href);
+  const keep = url.hash.slice(1).split("&").filter((part) => part && !/^(map|pin)=/.test(part));
+  const c = map.getCenter();
+  const camera = `map=${Number(map.getZoom().toFixed(2))}/${c.lat.toFixed(4)}/${normaliseLng(c.lng).toFixed(4)}`;
+  url.hash = [camera, ...keep, `pin=${pinAddressValue(pinnedView)}`].join("&");
+  return url.href;
+}
+document.addEventListener("click", (event) => {
+  const button = event.target && event.target.closest ? event.target.closest("#countsPin [data-pin]") : null;
+  if (!button) return;
+  const act = button.getAttribute("data-pin");
+  if (act === "pin") {
+    const c = map.getCenter();
+    if (pinNearFix([c.lng, c.lat])) {
+      showClickHint("A view near your location is not pinned", { durationMs: 2600 });
+      return;
+    }
+    keepPinnedView(pinnedViewRecord(summaryState, pinLabelNow(), [c.lng, c.lat], map.getZoom()));
+    showClickHint("Pinned. Move the map to read another view beside it", { durationMs: 2600 });
+  } else if (act === "unpin") {
+    keepPinnedView(null);
+  } else if (act === "back" && pinnedView) {
+    map.jumpTo({ center: pinnedView.c, zoom: pinnedView.z });
+  } else if (act === "link" && pinnedView) {
+    const url = pinPairUrl();
+    const done = () => showClickHint("Link copied", { durationMs: 2000 });
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => showClickHint("Could not copy the link", { durationMs: 2400 }));
+    else showClickHint("Could not copy the link", { durationMs: 2400 });
+  }
+  renderPinSection(summaryState);
+});
+// a link with pin= reopens the pair: the pinned camera is measured first,
+// then the map returns to the link's own view
+function restorePinFromAddress() {
+  const camera = parseCameraHash(readHashParam("pin"));
+  if (!camera) return;
+  const back = { center: map.getCenter(), zoom: map.getZoom() };
+  map.jumpTo({ center: camera.center, zoom: camera.zoom });
+  map.once("idle", () => {
+    const s = measureSummary();
+    if (s && s.state === "ready" && s.total) {
+      const bounds = map.getBounds();
+      const city = (cityPresets || []).find((c) => Array.isArray(c.coords) && bounds.contains(c.coords));
+      keepPinnedView(pinnedViewRecord(s, city ? city.label : "Pinned view", camera.center, camera.zoom));
+    }
+    map.jumpTo(back);
+    map.once("idle", () => {
+      writeHashParam("pin", null);
+      countsUserEnabled = true;
+      syncSummaryOpen();
+      syncCountsToggleLabel();
+      updateCounts();
+    });
+  });
+}
+map.once("idle", restorePinFromAddress);
 
 // the point layers the summary counts: the dated tier in period mode, the
 // overview below zoom 6, the snapshot places from there
@@ -7986,7 +8325,10 @@ function openDatedPlaceCard(feature, opts = {}) {
   const tradition = focusKeyFor(pr.religion, KNOWN_RELIGIONS);
   const selfKey = placeListKey(pr, coords);
   const trail = Array.isArray(opts.trail) ? opts.trail : [];
-  const onward = onwardPlaces(collectPlaceRows(coords, { allTraditions: true, limit: Infinity }).rows, selfKey, tradition, KNOWN_RELIGIONS, trail);
+  // a place shown as an area has no ways on: each would measure from a
+  // point the record does not publish
+  const approximate = isApproximatePlace(pr);
+  const onward = approximate ? null : onwardPlaces(collectPlaceRows(coords, { allTraditions: true, limit: Infinity }).rows, selfKey, tradition, KNOWN_RELIGIONS, trail);
   const popup = new maplibregl.Popup({ maxWidth: "340px", className: "place-card-popup" })
     .setLngLat(coords)
     .setHTML(datedPlacePopupHtml(pr, coords, { fromList, onwardHtml: onwardHtml(onward, traditionWords(pr.religion, countLabels)) }))
@@ -10754,9 +11096,11 @@ function censusAreaMatches(features, nameProp, query, limit = 8) {
   (features || []).forEach((feature) => {
     const name = String(((feature && feature.properties) || {})[nameProp] || "").trim();
     const folded = searchFold(name);
-    if (!name || seen.has(folded) || !folded.includes(q)) return;
+    if (!name || seen.has(folded)) return;
+    const holds = folded.includes(q);
+    if (!holds && !nearMiss(query, name)) return;
     seen.add(folded);
-    found.push({ name, feature, rank: folded.startsWith(q) ? 0 : 1 });
+    found.push({ name, feature, rank: holds ? (folded.startsWith(q) ? 0 : 1) : 2 });
   });
   found.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
   return found.slice(0, limit);
@@ -10830,7 +11174,7 @@ function shareText(value, percent, format) {
 // the rows of a comparison: one per year, or one per pair of years for a
 // change measure (its first year has no earlier census). points are [[year,
 // value or null], ...] for each area; widths share one scale
-function compareLines(years, pointsA, pointsB, { change = false, percent = false, format = (v) => String(v), missing = "Not tabulated" } = {}) {
+function compareLines(years, pointsA, pointsB, { change = false, percent = false, format = (v) => String(v), missing = "Not tabulated", noteFor = null } = {}) {
   const sorted = [...(years || [])].sort((x, y) => x - y);
   const valueAt = (points, year) => {
     const hit = (points || []).find((p) => p[0] === year);
@@ -10840,15 +11184,70 @@ function compareLines(years, pointsA, pointsB, { change = false, percent = false
     .map((year, i) => ({ year, label: change ? (i > 0 ? `${sorted[i - 1]} to ${year}` : null) : String(year) }))
     .filter((row) => row.label)
     .map((row) => ({ ...row, a: valueAt(pointsA, row.year), b: valueAt(pointsB, row.year) }));
-  const signed = (text, plus) => (plus && !/^[+−-]/.test(text) ? `+${text}` : text);
+  // a change reads in words: "up 2.1 points", "down 5.8 points", "no change"
+  const changeWords = (v) => {
+    if (v === 0) return "no change";
+    const size = shareText(Math.abs(v), false, format).replace(/^[+−-]/, "").replace(/\s*pts?$/, "");
+    return `${v > 0 ? "up" : "down"} ${size}${percent ? " points" : ""}`;
+  };
   const largest = Math.max(0, ...rows.flatMap((row) => [row.a, row.b]).filter(Number.isFinite).map(Math.abs)) || 1;
   const side = (v) => ({
     value: v,
-    text: Number.isFinite(v) ? signed(shareText(v, percent && !change, format), change && v > 0) : missing,
+    text: Number.isFinite(v) ? (change ? changeWords(v) : shareText(v, percent, format)) : missing,
     width: Number.isFinite(v) && v !== 0 ? Math.max(2, Math.round(100 * Math.abs(v) / largest)) : 0,
     down: Number.isFinite(v) && v < 0
   });
-  return rows.map((row) => ({ year: row.year, label: row.label, a: side(row.a), b: side(row.b) }));
+  return rows.map((row) => ({ year: row.year, label: row.label, note: noteFor ? noteFor(row.year) || "" : "", a: side(row.a), b: side(row.b) }));
+}
+// whether a point [lng, lat] lies inside a polygon or multipolygon geometry
+// (even-odd rule, so a hole is outside)
+function pointInGeometry(point, geometry) {
+  if (!geometry || !Array.isArray(point)) return false;
+  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.type === "MultiPolygon" ? geometry.coordinates : [];
+  const [x, y] = point;
+  return polygons.some((rings) => {
+    let inside = false;
+    (rings || []).forEach((ring) => {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i];
+        const [xj, yj] = ring[j];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+    });
+    return inside;
+  });
+}
+// the census area a point falls in, or null
+function censusAreaAtPoint(features, point) {
+  return (features || []).find((f) => f && pointInGeometry(point, f.geometry)) || null;
+}
+// a ready comparison for the first-visit card: the two most populous areas
+// at the latest census (the name breaks a tie), so a country opens on its two
+// largest places (Vanuatu: Shefa and Sanma); null with fewer than two
+function readyComparePair(rows, codeProp = "area_code", nameProp = "area_name") {
+  const usable = (rows || []).filter((r) => r && r[codeProp] !== undefined && Number.isFinite(r.population_total) && Number.isFinite(r.year));
+  if (!usable.length) return null;
+  const latest = Math.max(...usable.map((r) => r.year));
+  const best = new Map();
+  usable.filter((r) => r.year === latest).forEach((r) => {
+    if (!best.has(r[codeProp])) best.set(r[codeProp], { code: r[codeProp], name: r[nameProp] || String(r[codeProp]), count: r.population_total });
+  });
+  const ranked = [...best.values()].sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name)));
+  return ranked.length >= 2 ? [ranked[0], ranked[1]] : null;
+}
+// a census year's note beside it, from the area rows' own record of what
+// the census counted: the population it counted when that was narrower than
+// everyone (Vanuatu's 1967 census counted adherents aged 15 and over), and
+// rows that carry island values
+function compareYearNote(rows) {
+  for (const row of rows || []) {
+    if (!row) continue;
+    const basis = String(row.population_total_basis || "");
+    const aged = /aged (\d+)\s*(\+|and over)/i.exec(basis);
+    if (aged) return `aged ${aged[1]}+`;
+    if (/island/i.test(String(row.quality_flag || ""))) return "island values";
+  }
+  return "";
 }
 // the address value for a pair of area codes, as written in the fragment,
 // and back from the fragment's (once decoded) value. each code is escaped,
@@ -10866,13 +11265,24 @@ function parseCompareAddress(value) {
   }).filter(Boolean);
   return parts.length ? { a: parts[0], b: parts[1] || null } : null;
 }
+// a phone's comparison: one row per census year with both areas' values side
+// by side, so a year is read across, not by scrolling between two lists
+function compareTableHtml(nameA, nameB, lines, placesA, placesB) {
+  const cell = (c) => `<td><span class="compare-value${Number.isFinite(c.value) ? "" : " compare-missing"}">${escText(c.text)}</span>` +
+    `<span class="compare-track" aria-hidden="true">${c.width ? `<span class="compare-bar${c.down ? " down" : ""}" style="width:${c.width}%"></span>` : ""}</span></td>`;
+  return `<table class="compare-table"><thead><tr><th scope="col"><span class="sr-only">Census</span></th><th scope="col" dir="auto">${escText(nameA)}</th><th scope="col" dir="auto">${escText(nameB)}</th></tr></thead><tbody>` +
+    lines.map((line) => `<tr><th scope="row">${escText(line.label)}${line.note ? `<span class="compare-year-note">${escText(line.note)}</span>` : ""}</th>${cell(line.a)}${cell(line.b)}</tr>`).join("") +
+    `</tbody></table>` +
+    (placesA || placesB ? `<p class="compare-places"><strong dir="auto">${escText(nameA)}</strong>: ${escText(placesA || "no count")}. <strong dir="auto">${escText(nameB)}</strong>: ${escText(placesB || "no count")}.</p>` : "");
+}
 // one column of the comparison: the area's name, its rows, its mapped places
 function compareColumnHtml(name, lines, side, placeWords) {
   return `<div class="compare-col"><h3 dir="auto">${escText(name)}</h3><ul class="compare-rows">` +
     lines.map((line) => {
       const cell = line[side];
       const bar = cell.width ? `<span class="compare-bar${cell.down ? " down" : ""}" style="width:${cell.width}%"></span>` : "";
-      return `<li><span class="compare-year">${escText(line.label)}</span><span class="compare-value${Number.isFinite(cell.value) ? "" : " compare-missing"}">${escText(cell.text)}</span><span class="compare-track" aria-hidden="true">${bar}</span></li>`;
+      const note = line.note ? ` <span class="compare-year-note">${escText(line.note)}</span>` : "";
+      return `<li><span class="compare-year">${escText(line.label)}${note}</span><span class="compare-value${Number.isFinite(cell.value) ? "" : " compare-missing"}">${escText(cell.text)}</span><span class="compare-track" aria-hidden="true">${bar}</span></li>`;
     }).join("") +
     `</ul>${placeWords ? `<p class="compare-places">${escText(placeWords)}</p>` : ""}</div>`;
 }
@@ -10940,14 +11350,23 @@ function compareSheet() {
     sheet = document.createElement("section");
     sheet.id = "census-compare";
     sheet.className = "shell-sheet census-compare";
+    sheet.setAttribute("role", "region");
     sheet.setAttribute("aria-labelledby", "compare-heading");
+    // escape closes the comparison, and focus goes back to what opened it
+    sheet.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const list = sheet.querySelector("#compare-list");
+      if (list && !list.hidden) return;
+      event.preventDefault();
+      closeCompareAndReturn();
+    });
     sheet.hidden = true;
     (document.getElementById("region-root") || document.body).appendChild(sheet);
     sheet.addEventListener("click", (event) => {
       const button = event.target instanceof Element ? event.target.closest("button[data-compare]") : null;
       if (!button) return;
       const act = button.dataset.compare;
-      if (act === "unpin") endCompare();
+      if (act === "unpin") closeCompareAndReturn();
       else if (act === "change") {
         compareState.b = null;
         writeHashParam("compare", compareAddressValue(compareState.a.code));
@@ -10957,8 +11376,20 @@ function compareSheet() {
   }
   return sheet;
 }
-function startCompare(area) {
+let compareReturn = null;
+function closeCompareAndReturn() {
+  const back = compareReturn && document.contains(compareReturn) && compareReturn.offsetParent !== null ? compareReturn : null;
+  compareReturn = null;
+  endCompare();
+  const toggle = document.getElementById("census-toggle");
+  if (back) back.focus({ preventScroll: true });
+  else if (toggle && toggle.offsetParent !== null) toggle.focus({ preventScroll: true });
+  else if (map && map.getCanvas) map.getCanvas().focus({ preventScroll: true });
+}
+function startCompare(area, opener = null) {
   if (!area || area.code === undefined) return;
+  const active = document.activeElement;
+  compareReturn = opener || (active && active !== document.body && !active.closest(".maplibregl-popup") ? active : null);
   compareState = { a: area, b: null, level: censusState.level };
   writeHashParam("compare", compareAddressValue(area.code));
   foldCensusOnPhone();
@@ -11005,16 +11436,23 @@ function renderCompare(opts = {}) {
       `<div class="compare-actions"><button type="button" data-compare="map">Choose on map</button><button type="button" data-compare="unpin">Unpin</button></div></div>`;
   } else {
     const points = (code) => store.years.map((year) => [year, storeValue(store, code, year, metric)]);
-    const lines = compareLines(store.years, points(compareState.a.code), points(compareState.b.code), { change, percent, format: (v) => (measure && measure.format ? measure.format(v) : String(v)) });
+    const noteFor = (year) => compareYearNote([compareState.a.code, compareState.b.code].map((code) => store.byAreaYear.get(`${code}|${year}`)));
+    const lines = compareLines(store.years, points(compareState.a.code), points(compareState.b.code), { change, percent, noteFor, format: (v) => (measure && measure.format ? measure.format(v) : String(v)) });
+    // the mapped totals come from the place snapshot, not the census: each
+    // says which
+    const snapshot = PLACE_SNAPSHOT ? ` (OpenStreetMap snapshot, ${PLACE_SNAPSHOT.words})` : " (OpenStreetMap)";
     const placesOf = (code) => {
       const row = store.byAreaYear.get(`${code}|${censusState.year}`) ||
         store.years.map((year) => store.byAreaYear.get(`${code}|${year}`)).find((r) => r && Number.isFinite(r.place_count));
-      return row && Number.isFinite(row.place_count) ? `${Number(row.place_count).toLocaleString("en-NZ")} mapped places of worship` : "";
+      return row && Number.isFinite(row.place_count) ? `${Number(row.place_count).toLocaleString("en-NZ")} mapped places of worship${snapshot}` : "";
     };
-    body = `<div class="compare-body"><div class="compare-cols">` +
-      compareColumnHtml(compareState.a.name, lines, "a", placesOf(compareState.a.code)) +
-      compareColumnHtml(compareState.b.name, lines, "b", placesOf(compareState.b.code)) +
-      `</div>` +
+    body = `<div class="compare-body">` +
+      (IS_MOBILE
+        ? compareTableHtml(compareState.a.name, compareState.b.name, lines, placesOf(compareState.a.code), placesOf(compareState.b.code))
+        : `<div class="compare-cols">` +
+          compareColumnHtml(compareState.a.name, lines, "a", placesOf(compareState.a.code)) +
+          compareColumnHtml(compareState.b.name, lines, "b", placesOf(compareState.b.code)) +
+          `</div>`) +
       (RC.censusChangeNote && change ? `<p class="compare-note">${escText(RC.censusChangeNote)}</p>` : "") +
       `<p class="compare-note">Bars share one scale${change ? "; a bar in the other colour is a fall" : ""}. ${def.credit || ""}</p>` +
       `<div class="compare-actions"><button type="button" data-compare="change">Change second area</button><button type="button" data-compare="unpin">Unpin ${escText(compareState.a.name)}</button></div></div>`;
@@ -11067,6 +11505,57 @@ function restoreCompareFromAddress() {
   if (!a) { writeHashParam("compare", null); return; }
   compareState = { a, b: wanted.b ? named(wanted.b) : null, level: censusState.level };
   renderCompare();
+}
+// the first-visit card's ready comparison: the census on, the pair compared
+function readyCompareFromStore() {
+  const store = censusActive();
+  const def = censusLevelDef();
+  if (!store || !store.byAreaYear || !def) return null;
+  return readyComparePair([...store.byAreaYear.values()], def.codeProp, def.nameProp);
+}
+function openReadyCompare() {
+  Promise.resolve(censusState.enabled ? null : setCensusEnabled(true)).catch(() => {}).finally(() => {
+    const pair = readyCompareFromStore();
+    if (!pair) return;
+    compareState = { a: { code: pair[0].code, name: pair[0].name }, b: null, level: censusState.level };
+    compareReturn = null;
+    foldCensusOnPhone();
+    setCompareSecond({ code: pair[1].code, name: pair[1].name });
+  });
+}
+// the start's label names the pair once the census areas have loaded
+function nameReadyCompare() {
+  const button = document.querySelector(".onboard-start-compare");
+  const pair = button ? readyCompareFromStore() : null;
+  if (pair) button.textContent = `Compare ${pair[0].name} and ${pair[1].name}`;
+}
+// after a search for a town or district on a country page, the census area
+// it falls in can be compared at once
+function offerCompareAt(point, known = null) {
+  const old = document.getElementById("compare-offer");
+  if (old) old.remove();
+  if (!HAS_CENSUS || !censusState.enabled || compareState.a) return;
+  const store = censusActive();
+  const def = censusLevelDef();
+  const area = known || !point || !store || !store.geojson || !def ? null : censusAreaAtPoint(store.geojson.features, point);
+  if (!known && !area) return;
+  const target = known || { code: area.properties[def.codeProp], name: area.properties[def.nameProp] };
+  const offer = document.createElement("div");
+  offer.id = "compare-offer";
+  offer.className = "shell-pill compare-offer";
+  offer.setAttribute("role", "region");
+  offer.setAttribute("aria-label", "Compare this area");
+  offer.innerHTML = `<button type="button" class="compare-offer-go">Compare ${escText(target.name)} with…</button>` +
+    `<button type="button" class="compare-offer-close" aria-label="Dismiss"><span aria-hidden="true">×</span></button>`;
+  (document.querySelector(".map-chrome") || document.body).appendChild(offer);
+  offer.querySelector(".compare-offer-go").addEventListener("click", () => {
+    offer.remove();
+    if (placesIsOpen()) closePlacesPanel(false);
+    startCompare(target, document.getElementById("census-toggle"));
+  });
+  offer.querySelector(".compare-offer-close").addEventListener("click", () => offer.remove());
+  // the next move by hand answers it
+  map.once("dragstart", () => offer.remove());
 }
 // the census panel's "Choose on map": on a phone the panel covers the map,
 // so it folds, and the next tap on an area opens that area's card
@@ -11543,14 +12032,25 @@ function cityStartsElement(label) {
 }
 // a city start opens with an answer in view: the camera on the city and the
 // list of places nearest its centre
+// a city start (a shortcut in search, or the first-visit card's) opens the
+// summary as "Traditions in <city>", with its changing line naming a place
+// there; Near me keeps the list of nearest places
 function startAtCity(city) {
   if (!city) return;
-  setSummaryArea(null);
-  // on a phone the list covers the lower half, so the city sits above it
-  if (IS_MOBILE) map.easeTo({ center: city.coords, zoom: Math.max(city.zoom || 11, 11), offset: [0, -Math.round(window.innerHeight * 0.22)], duration: 0 });
-  else if (prefersReducedMotion()) map.jumpTo({ center: city.coords, zoom: Math.max(city.zoom || 11, 11) });
-  else flyTo(city.coords, Math.max(city.zoom || 11, 11));
-  openPlacesPanel({ kind: "near", origin: city.coords, label: city.label }, { focusHeading: true });
+  const zoom = Math.max(city.zoom || 11, 11);
+  if (dockIsOpen()) setDockOpen(false);
+  if (placesIsOpen()) closePlacesPanel(false);
+  if (IS_MOBILE || prefersReducedMotion()) map.jumpTo({ center: city.coords, zoom });
+  else flyTo(city.coords, zoom);
+  setSummaryArea(city.label, areaPointExtent(city.coords, zoom), zoom, { city: true });
+  countsUserEnabled = true;
+  syncSummaryOpen();
+  syncCountsToggleLabel();
+  map.once("idle", () => {
+    updateCounts();
+    const heading = document.getElementById("counts-heading");
+    if (heading) heading.focus({ preventScroll: true });
+  });
 }
 
 // the visitor's country from the device's time zone (no prompt), for the
@@ -11589,9 +12089,12 @@ async function addOnboardStarts() {
   }
   let city = null;
   let census = null;
+  let compareStart = null;
   if (HAS_CENSUS) {
     city = cityPresets[0] || null;
     census = { label: `Open the ${(RC.dataNoun || "census").toLowerCase()}`, run: () => openCensusStart() };
+    // a ready comparison of two areas, named once the census has loaded
+    compareStart = { label: "Compare two areas", className: "onboard-start-compare", run: () => openReadyCompare() };
   } else {
     const code = visitorCountryCode();
     let entry = null;
@@ -11623,6 +12126,7 @@ async function addOnboardStarts() {
   }
   if (city) starts.push({ label: city.label, run: () => startAtCity(city) });
   if (census) starts.push(census);
+  if (compareStart) starts.push(compareStart);
   if (!starts.length) return;
   const group = document.createElement("div");
   group.className = "onboard-starts";
@@ -11632,7 +12136,7 @@ async function addOnboardStarts() {
     const el = document.createElement(start.href ? "a" : "button");
     if (start.href) el.href = start.href;
     else el.type = "button";
-    el.className = "onboard-start";
+    el.className = start.className ? `onboard-start ${start.className}` : "onboard-start";
     el.textContent = start.label;
     el.addEventListener("click", () => {
       hideOnboard(true);
@@ -11655,7 +12159,7 @@ function openCensusStart() {
     focusCensusPanel();
   });
 }
-if (onboard && onboard.classList.contains("visible")) void addOnboardStarts();
+if (onboard && onboard.classList.contains("visible")) void addOnboardStarts().then(() => { if (HAS_CENSUS && censusActive()) nameReadyCompare(); });
 // a link from the global map's start opens this country's census panel
 if (HAS_CENSUS && readHashParam("census") === "open") {
   writeHashParam("census", null);

@@ -1086,6 +1086,22 @@
 }
 /* a search message that stays until it is dismissed */
 .search-status-row { align-items: flex-start; }
+.search-lookup-cancel {
+  flex: none;
+  align-self: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-pill);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-chrome);
+  font-weight: 600;
+  cursor: pointer;
+}
+.search-lookup-cancel[hidden] { display: none; }
+.search-lookup-cancel:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 #search-status { flex: 1; margin: 0; padding: 10px 4px 6px; font-size: 0.875rem; line-height: 1.35; color: var(--ink); }
 #search-status-close {
   flex: none;
@@ -1524,6 +1540,8 @@ body #census-panel { background: var(--surface-read); }
   text-underline-offset: 2px;
   cursor: pointer;
 }
+#counts .count-fact-keep { white-space: nowrap; }
+#counts .count-fact-keep .count-fact-name { white-space: normal; }
 #counts .count-fact-name:hover { color: #fff; }
 #counts .count-fact-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
 /* under a finger the name stays inline, so the year after it never starts a
@@ -1667,3 +1685,19 @@ body.dock-open .time-control { display: none; }
   #onboard { max-height: 72vh; max-height: 72dvh; overflow-y: auto; }
   #onboard .onboard-body p { display: block; -webkit-line-clamp: none; overflow: visible; }
 }
+
+/* "Pin this view": the pinned view's counts beside this view's, in the
+   summary */
+#counts .counts-pin { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+#counts .counts-pin[hidden] { display: none; }
+#counts .counts-pin > .counts-link { margin-left: -10px; }
+#counts .counts-pin-note { display: block; margin: -6px 0 0; font-size: var(--fs-chrome-xs); color: var(--muted); }
+#counts .counts-pin-title { margin: 0 0 6px; font-size: var(--fs-chrome); font-weight: 600; color: #fff; }
+#counts .counts-pin-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-chrome-xs); font-variant-numeric: tabular-nums; }
+#counts .counts-pin-table th, #counts .counts-pin-table td { padding: 4px 4px 4px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+#counts .counts-pin-table thead th { color: #fff; font-weight: 600; }
+#counts .counts-pin-table tbody th { font-weight: 400; color: var(--ink); }
+#counts .counts-pin-table tbody tr + tr { border-top: 1px solid var(--chrome-line); }
+#counts .counts-pin-table .pin-share { color: var(--muted); }
+#counts .counts-pin-table .pin-total th, #counts .counts-pin-table .pin-total td { font-weight: 600; }
+#counts .counts-pin-actions { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 4px 0 0 -10px; }

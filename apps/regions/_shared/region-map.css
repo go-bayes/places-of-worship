@@ -828,6 +828,27 @@
 .compare-note { margin: 10px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
 .compare-note a { color: inherit; }
 .compare-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* the actions stay in reach at the foot of the scrolling sheet, never cut */
+.compare-body .compare-actions {
+  position: sticky;
+  bottom: -12px;
+  margin: 12px -14px -12px;
+  padding: 8px 14px 12px;
+  background: var(--surface-read);
+  border-top: 1px solid var(--chrome-line);
+}
+.compare-actions button { max-width: 100%; white-space: normal; text-align: left; }
+.compare-year-note { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--chrome-line); border-radius: var(--r-pill); font-size: 0.75rem; color: var(--caution); }
+/* a phone's comparison: one row per census year, both areas across */
+.compare-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.compare-table th, .compare-table td { padding: 6px 4px; text-align: left; vertical-align: top; }
+.compare-table thead th { font-size: 0.875rem; color: #fff; overflow-wrap: anywhere; }
+.compare-table thead th:first-child { width: 28%; }
+.compare-table tbody tr + tr { border-top: 1px solid var(--chrome-line); }
+.compare-table tbody th { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+.compare-table tbody th .compare-year-note { display: block; width: fit-content; margin: 2px 0 0; }
+.compare-table .compare-value { display: block; justify-self: auto; }
+.compare-table .compare-track { margin-top: 4px; }
 .compare-actions button, .census-card-actions button, .census-area-pick, .area-pick-cancel {
   min-height: 36px;
   padding: 0 14px;
@@ -895,3 +916,33 @@
 }
 body.area-picking .maplibregl-canvas { cursor: crosshair; }
 .census-change-note { margin: 4px 0 8px; font-size: 0.8125rem; line-height: 1.4; color: var(--caution); }
+
+/* after a search for a town or district: an offer to compare the census area
+   it falls in, under the census bar; the next move by hand answers it */
+.compare-offer {
+  position: fixed;
+  z-index: 14;
+  left: 50%;
+  top: calc(var(--census-bottom, 104px) + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+  padding: 2px 2px 2px 4px;
+}
+.compare-offer button {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.compare-offer .compare-offer-go { padding: 0 12px; text-decoration: underline; text-underline-offset: 2px; text-align: left; }
+.compare-offer .compare-offer-close { width: 44px; border-radius: 50%; font-size: 1.25rem; }
+.compare-offer button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .compare-offer { top: calc(var(--pill-bottom, 120px) + 64px); }
+}

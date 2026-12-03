@@ -25,17 +25,17 @@ function load(extra = {}) {
   const context = vm.createContext({
     URL,
     CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}" } },
-    IS_MOBILE: false, pinLocation: null, userLocation: null,
+    IS_MOBILE: false, pinLocation: null, userLocation: null, sessionFixes: [],
     distanceRowsHtml: () => "",
     portalReviseHref: () => "../nz/verification.html?revise=1",
     ...extra
   });
   vm.runInContext([
-    "isApproximatePlace", "escText", "osmObjectUrl", "osmLinkHref", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "reviseLinkHtml",
+    "isApproximatePlace", "escText", "osmObjectUrl", "osmLinkHref", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "directionsOrigin", "haversineMetres", "reviseLinkHtml",
     "denominationLabelMap", "filterChipLabel", "traditionCondition", "focusOpacityExpression", "focusStrokeExpression",
     "placeListKey", "nearestPlaces", "placesHeading", "placesCountText", "nearMeBounds", "parseCameraHash", "cameraHashValue", "roundNearFixes", "mapProblemMessage",
     "haversineMetres", "placeDisplayName", "searchFold", "geocodeKindWord", "geocodeZoom", "geocodeCandidate", "photonParts", "nominatimParts",
-    "geocodeCandidates", "placeNameCandidates", "mergeSearchCandidates", "registryRegions", "censusAreaMatches", "geometryBounds"
+    "geocodeCandidates", "fuzzyFold", "editDistance", "nearMiss", "placeNameCandidates", "mergeSearchCandidates", "registryRegions", "censusAreaMatches", "geometryBounds"
   ].map((name) => lift(`function ${name}(`)).join("\n") + `\nconst SEARCH_MIN_CHARS = 3;\nconst SEARCH_LIMIT = 5;\n${runtime.slice(runtime.indexOf("const GEOCODE_KIND_WORDS = {"), runtime.indexOf("};\n", runtime.indexOf("const GEOCODE_KIND_WORDS = {")) + 3)}\n${palette}\n${recordBlock}\n` +
     "this.api = { placeTitles, tagWords, denominationWords, traditionKey, traditionWords, traditionMarkSvg, placeSnapshotDate, PLACE_SNAPSHOT, recordStatusLine, roundedDistanceWords, placeFactsHtml, placeActionsHtml, placeCardHtml, onwardPlaces, onwardHtml, focusKeyFor, denominationLabelMap, filterChipLabel, traditionCondition, focusOpacityExpression, focusStrokeExpression, placeListKey, nearestPlaces, placesHeading, placesCountText, nearMeBounds, parseCameraHash, cameraHashValue, roundNearFixes, mapProblemMessage, haversineMetres, geocodeCandidate, photonParts, nominatimParts, geocodeCandidates, placeNameCandidates, mergeSearchCandidates, registryRegions, censusAreaMatches, geometryBounds, KNOWN_RELIGIONS, TRADITION_MARK_SHAPES, setLabels: (m) => { denominationLabelByAlias = m; } };",
   context);
@@ -334,8 +334,8 @@ function load(extra = {}) {
   // a tradition or denomination word, or the start of one, never reaches an address service
   assert.match(runtime, /if \(!opts\.submit && !opts\.lookup && \(filter \|\| !addressSuggestOn\(\)\)\) \{\n\s*return \{ candidates: localSearchCandidates\(local, query\), unreachable: false \};\n  \}\n  const cacheKey/, "a tradition word, and any text while typing, returns before any lookup");
   assert.doesNotMatch(runtime, /maptiler\.com\/geocoding/, "search calls only the two services it names");
-  assert.match(runtime, /nominatimLookup\(query\)/);
-  assert.match(runtime, /if \(\(opts\.submit \|\| opts\.lookup\) && \(parts === GEOCODE_FAILED \|\| !parts\.length\)\) \{\n\s+const fallback = await nominatimLookup\(query\);/, "nominatim only on a lookup");
+  assert.match(runtime, /nominatimLookup\(query, opts\.signal\)/);
+  assert.match(runtime, /const asked = opts\.submit \|\| opts\.lookup;[\s\S]*?if \(asked && \(parts === GEOCODE_FAILED \|\| !parts\.length\)\) \{\n[^\n]*\n\s+const fallback = await nominatimLookup\(query, opts\.signal\);/, "nominatim only on a lookup");
   assert.match(runtime, /return \{ lng: Math\.round\(normaliseLng\(centre\[0\]\) \* 10\) \/ 10, lat: Math\.round\(centre\[1\] \* 10\) \/ 10 \};/, "the bias is the centre to one decimal");
   assert.match(runtime, /const centre = handChosenCentre\(\);/, "never the visitor's own position");
   checks += 21;

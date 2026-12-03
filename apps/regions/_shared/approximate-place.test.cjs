@@ -13,7 +13,7 @@ function lift(name) {
   if (start < 0) throw new Error(`no function ${name}`);
   return source.slice(start, source.indexOf("\n}\n", start) + 3);
 }
-const names = ["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "streetViewPageUrl", "osmLinkHref",
+const names = ["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "directionsOrigin", "haversineMetres", "streetViewPageUrl", "osmLinkHref",
   "placeShareButtonHtml", "publishedArea", "portalAreaReviseHref", "portalReviseHref", "reviseLinkHtml", "placeActionsHtml", "notePlaceInAddress"];
 function load(extra = {}) {
   const written = [];
@@ -21,7 +21,7 @@ function load(extra = {}) {
     URL, URLSearchParams,
     normaliseLng: (lng) => ((((lng + 180) % 360) + 360) % 360) - 180,
     TOUCH_ONLY: false,
-    pinLocation: null,
+    pinLocation: null, userLocation: null, sessionFixes: [],
     userLocation: null,
     UNNAMED_PLACE: "Unnamed place",
     LINK_TO_GOOGLE: "",

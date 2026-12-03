@@ -28,13 +28,13 @@ const paletteBlock = runtime.slice(paletteStart, runtime.indexOf("];\n", palette
   'const KNOWN_RELIGIONS = countLabels.filter((c) => c.key !== "unknown").map((c) => c.key);\nconst UNNAMED_PLACE = "Unnamed place";\n';
 function loadCard(names, extra = {}) {
   // the correction route has its own tests (pin-nomination); here it is a stub
-  const sandbox = { URL, CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}" } }, pinLocation: null, userLocation: null, reviseLinkHtml: () => '<a class="popup-revise">Correct this record</a>', portalAreaReviseHref: () => "https://example.org/portal/verification.html?revise=1", ...extra };
+  const sandbox = { URL, CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}" } }, pinLocation: null, userLocation: null, sessionFixes: [], reviseLinkHtml: () => '<a class="popup-revise">Correct this record</a>', portalAreaReviseHref: () => "https://example.org/portal/verification.html?revise=1", ...extra };
   const context = vm.createContext(sandbox);
   const body = names.map((name) => lift(`function ${name}(`)).join("\n");
   vm.runInContext(`${body}\n${paletteBlock}\n${recordBlock}\n${names.map((name) => `this.${name} = ${name};`).join("")}`, context);
   return context;
 }
-const DATED_CARD = ["isApproximatePlace", "areaRadiusWords", "escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "datedPlacePopupHtml", "datedRowsHtml"];
+const DATED_CARD = ["isApproximatePlace", "areaRadiusWords", "escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "directionsOrigin", "haversineMetres", "datedPlacePopupHtml", "datedRowsHtml"];
 
 const XSS = "<img src=x onerror=alert(1)>";
 const QUOTE = 'node" onmouseover="alert(1)';

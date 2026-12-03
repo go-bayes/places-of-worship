@@ -19,7 +19,7 @@ const sandbox = {
   traditionWords: (r) => (r === "buddhist" ? "Buddhist" : "Not recorded")
 };
 vm.createContext(sandbox);
-vm.runInContext(["searchFold", "placeTitles", "placeDisplayName", "placeNameCandidates", "labelCard"].map(lift).join("\n") +
+vm.runInContext(["searchFold", "fuzzyFold", "editDistance", "nearMiss", "placeTitles", "placeDisplayName", "placeNameCandidates", "labelCard"].map(lift).join("\n") +
   "\nlet cardTitleCount = 0;\nthis.api = { placeNameCandidates, labelCard };", sandbox);
 const { api } = sandbox;
 let checks = 0;

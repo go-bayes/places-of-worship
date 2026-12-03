@@ -22,7 +22,7 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["ADDRESS_SERVICE", "SEARCH_NOTE_LOCAL", "SEARCH_NOTE_SUGGEST", "SEARCH_MIN_CHARS", "SEARCH_LIMIT"].map(constant).join("") +
-  ["searchFold", "cityCandidates", "countryCandidates", "lookupCandidate", "localSearchCandidates", "searchNoteText"].map(lift).join("") +
+  ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "cityCandidates", "countryCandidates", "lookupCandidate", "localSearchCandidates", "searchNoteText"].map(lift).join("") +
   "this.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -72,7 +72,7 @@ checks += 2;
   const body = lift("searchCandidates");
   assert.match(body, /if \(opts\.submit && filter\) return \{ candidates: \[filter\], unreachable: false \};/);
   assert.match(body, /if \(!opts\.submit && !opts\.lookup && \(filter \|\| !addressSuggestOn\(\)\)\) \{\n\s*return \{ candidates: localSearchCandidates\(local, query\), unreachable: false \};/);
-  assert.ok(body.indexOf("localSearchCandidates(local, query)") < body.indexOf("photonLookup(query)"), "the local return comes before any lookup");
+  assert.ok(body.indexOf("localSearchCandidates(local, query)") < body.indexOf("photonLookup(query, opts.signal)"), "the local return comes before any lookup");
   assert.match(body, /storeFlag\(SEARCH_LOOKED_UP_KEY, true\)/);
   const attach = lift("attachSuggestions");
   assert.match(attach, /if \(enterChoosesFirst && options\.length && shownFor === query\)/, "Enter takes an earlier match only where a list asks for it");
