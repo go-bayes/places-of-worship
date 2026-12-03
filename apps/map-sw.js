@@ -16,7 +16,7 @@
 // docs/development/map-service-worker.md gives the steps.
 "use strict";
 
-const SW_VERSION = "20261204a";
+const SW_VERSION = "20261205a";
 const CACHE_PREFIX = "pow-map-";
 // the page cache follows the worker's version; the tile and data caches
 // outlive a version, since a tile's address names its own edition
@@ -41,6 +41,16 @@ function isMapPage(url) {
   if (rest === null) return false;
   return /^global\/(index\.html)?$/.test(rest) || /^regions\/[a-z][a-z0-9-]*\/(index\.html)?$/.test(rest);
 }
+// the two guides a card links to (the definition and the evidence guide),
+// kept so they open without a connection after a visit to the map
+function isGuidePage(url) {
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE_PATH)) return false;
+  return /^guides\/(definition|ra)\.html$/.test(url.pathname.slice(BASE_PATH.length));
+}
+// a page this worker answers for: a map page or one of the two guides
+function isServedPage(url) {
+  return isMapPage(url) || isGuidePage(url);
+}
 // the key a page is kept under: its path, with a bare directory read as its
 // index, and no query
 function pageKey(url) {
@@ -64,7 +74,7 @@ function routeFor(request) {
   // whole words only: "territorial_authorities" is census data, not a sign-in
   if (/(^|[/._-])(sign-?in|o?auth|portal|convex|verification|review)([/._-]|$)/i.test(`${url.hostname}${url.pathname}`)) return null;
   if (request.mode === "navigate") {
-    return isMapPage(url) ? { cache: "shell", read: "fresh", key: pageKey(url), page: true } : null;
+    return isServedPage(url) ? { cache: "shell", read: "fresh", key: pageKey(url), page: true } : null;
   }
   if (url.origin === self.location.origin) {
     if (url.href === SWITCH_URL || url.pathname.endsWith("/map-sw.js")) return null;
@@ -74,7 +84,10 @@ function routeFor(request) {
       if (/^(regions\/_shared|shared|global\/styles)\/[^/]+\.(js|css)$/.test(rest) || rest === "global/config.public.js") {
         return { cache: "shell", read: url.searchParams.has("v") ? "first" : "fresh", key: url.href };
       }
+      if (/^guides\/[^/]+\.(js|css)$/.test(rest)) return { cache: "shell", read: "fresh", key: url.href };
       if (/^(regions\/[a-z][a-z0-9-]*|shared)\/data\/[^/]+\.(json|geojson|js)$/.test(rest)) return { cache: "data", read: "fresh", key: url.href };
+      // a country's own outline, for its home shade
+      if (/^regions\/_shared\/data\/outlines\/[a-z][a-z0-9-]*\.json$/.test(rest)) return { cache: "data", read: "fresh", key: url.href };
       return null;
     }
     if (url.pathname === `${SITE_PATH}schemas/denomination-taxonomy.json`) return { cache: "shell", read: "fresh", key: url.href };
@@ -137,7 +150,7 @@ async function fromMapPage(event, route) {
   if (!client) return true;
   if ((route.cache === "places" || route.cache === "basemap") && client.url.startsWith(`blob:${self.location.origin}/`)) return true;
   try {
-    return isMapPage(new URL(client.url));
+    return isServedPage(new URL(client.url));
   } catch (err) {
     return false;
   }
@@ -211,32 +224,81 @@ self.addEventListener("fetch", (event) => {
 // the page names what it loaded on its first visit, before this worker
 // answered for it, so that a first reload without a connection still finds
 // the page and its scripts and styles
-self.addEventListener("message", (event) => {
-  const data = event.data || {};
-  if (data.type !== "warm" || !Array.isArray(data.urls) || withdrawn) return;
-  event.waitUntil((async () => {
-    for (const href of data.urls.slice(0, 40)) {
-      let url;
+// the scripts and styles a page names, as same-origin addresses
+function pageAssets(html, base) {
+  const out = [];
+  for (const [tag] of String(html || "").matchAll(/<(?:script|link)\b[^>]*>/g)) {
+    const isLink = tag.startsWith("<link");
+    if (isLink && !/\srel="stylesheet"/.test(tag)) continue;
+    const attr = tag.match(isLink ? /\shref="([^"]+)"/ : /\ssrc="([^"]+)"/);
+    if (!attr) continue;
+    try {
+      const url = new URL(attr[1], base);
+      if (url.origin === self.location.origin) out.push(url.href);
+    } catch (err) {
+      // not an address
+    }
+  }
+  return out;
+}
+async function warmUrls(urls) {
+  for (const href of urls.slice(0, 40)) {
+    let url;
+    try {
+      url = new URL(href, self.location.href);
+    } catch (err) {
+      continue;
+    }
+    const request = new Request(url.href);
+    const page = isServedPage(url);
+    const route = page ? { cache: "shell", key: pageKey(url), page: true } : routeFor(request);
+    if (!route || route.cache !== "shell") continue;
+    const cache = await caches.open(CACHES.shell);
+    if (await cache.match(route.key)) continue;
+    try {
+      const response = await fetch(request);
+      await keep("shell", route.key, response);
+    } catch (err) {
+      // offline already: nothing to keep
+    }
+  }
+}
+// other pages a visitor is likely to open next (the other map page, the
+// home country's page, the two guides): each page and the scripts and
+// styles it names, fetched one after another while the map is idle
+async function warmPages(urls) {
+  for (const href of urls.slice(0, 6)) {
+    let url;
+    try {
+      url = new URL(href, self.location.href);
+    } catch (err) {
+      continue;
+    }
+    if (!isServedPage(url)) continue;
+    const cache = await caches.open(CACHES.shell);
+    let response = await cache.match(pageKey(url));
+    if (!response) {
       try {
-        url = new URL(href, self.location.href);
+        response = await fetch(new Request(url.href));
+        await keep("shell", pageKey(url), response.clone());
       } catch (err) {
-        continue;
-      }
-      const request = new Request(url.href);
-      const page = isMapPage(url);
-      const route = page ? { cache: "shell", key: pageKey(url), page: true } : routeFor(request);
-      if (!route || route.cache !== "shell") continue;
-      const cache = await caches.open(CACHES.shell);
-      if (await cache.match(route.key)) continue;
-      try {
-        const response = await fetch(request);
-        await keep("shell", route.key, response);
-      } catch (err) {
-        // offline already: nothing to keep
+        return;
       }
     }
-  })());
+    if (!response || !response.ok) continue;
+    await warmUrls(pageAssets(await response.text(), url.href));
+  }
+}
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (withdrawn) return;
+  if (data.type === "warm-pages" && Array.isArray(data.urls)) {
+    event.waitUntil(warmPages(data.urls).catch(() => {}));
+    return;
+  }
+  if (data.type !== "warm" || !Array.isArray(data.urls)) return;
+  event.waitUntil(warmUrls(data.urls).catch(() => {}));
 });
 
 // for the worker's tests
-self.__powMapSw = { CACHES, CAPS, routeFor, cacheable, isMapPage, pageKey };
+self.__powMapSw = { CACHES, CAPS, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages };

@@ -9658,7 +9658,15 @@ function afterFirstInteraction(run) {
 const afterManifestNeeded = HANDOFF_HOME ? afterFirstInteraction : afterLoadWhenIdle;
 // a country page draws its exact outline and shade once the map is idle,
 // faded in; until then the country is unshaded, never boxed
-if (HANDOFF_HOME) afterLoadWhenIdle(() => readRegionManifest().then(applyHomeShade).catch(() => {}));
+// the shade needs only this country's outline: a small file of its own
+// (scripts/build_country_outlines.mjs), kept by the browser between visits,
+// so the whole manifest waits for the visitor's first press as before
+function readHomeOutline() {
+  return fetch(`${REGIONS_BASE}_shared/data/outlines/${encodeURIComponent(HANDOFF_HOME)}.json`)
+    .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+}
+if (HANDOFF_HOME) afterLoadWhenIdle(() => readHomeOutline().then(applyHomeShade).catch(() => {}));
 
 // near me can land the camera outside this country entirely (the phone
 // is in another country); the choropleth has nothing to paint there, so
@@ -11616,6 +11624,35 @@ async function startMapWorker(workerUrl) {
   const ready = await navigator.serviceWorker.ready;
   const worker = ready.active || registration.active;
   if (worker) worker.postMessage({ type: "warm", urls });
+  // then the pages a visitor may open next, so they too open offline
+  const pages = idleWarmPages({
+    here: location.href,
+    regionsBase: REGIONS_BASE,
+    guidesBase: SHARED_BASE.replace(/shared\/$/, "guides/"),
+    countryCode: RC.countryCode || null,
+    homeCode: HOME_CAMERA ? HOME_CAMERA.code : null,
+    pageCodes: (registryCountries() || []).filter((c) => c && c.page).map((c) => String(c.code || "").toLowerCase())
+  });
+  if (worker && pages.length) worker.postMessage({ type: "warm-pages", urls: pages });
+}
+// the pages worth keeping for a visit without a connection: from the global
+// map, the page of the visitor's own country (named by the time zone) where
+// it has one; from a country page, the global map; and from either, the
+// definition and evidence guides the cards link to
+function idleWarmPages({ here, regionsBase, guidesBase, countryCode, homeCode, pageCodes }) {
+  const out = [];
+  const add = (path) => {
+    try {
+      out.push(new URL(path, here).href);
+    } catch (err) {
+      // not an address
+    }
+  };
+  if (countryCode) add(`${regionsBase}../global/`);
+  else if (homeCode && (pageCodes || []).includes(String(homeCode).toLowerCase())) add(`${regionsBase}${String(homeCode).toLowerCase()}/`);
+  add(`${guidesBase}definition.html`);
+  add(`${guidesBase}ra.html`);
+  return out;
 }
 if (MAP_SW_SCRIPT && MAP_SW_SCRIPT.src && window.isSecureContext && "serviceWorker" in navigator) {
   const workerUrl = new URL("../../map-sw.js", MAP_SW_SCRIPT.src);

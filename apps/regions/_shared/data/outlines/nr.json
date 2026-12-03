@@ -1,0 +1,1 @@
+{"note":"one entry of region-bboxes.json, written by scripts/build_country_outlines.mjs","regions":[{"code":"nr","name":"Nauru","boxes":[[166.85900000000004,-0.605,167.00900000000001,-0.453]],"rings":[[[166.93,-0.5],[166.94,-0.55],[166.96,-0.51],[166.93,-0.5]]]}]}

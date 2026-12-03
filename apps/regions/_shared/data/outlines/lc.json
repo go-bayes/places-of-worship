@@ -1,0 +1,1 @@
+{"note":"one entry of region-bboxes.json, written by scripts/build_country_outlines.mjs","regions":[{"code":"lc","name":"Saint Lucia","boxes":[[-61.13099999999997,13.657,-60.82299999999998,14.16]],"rings":[[[-60.87,13.99],[-60.94,13.71],[-60.96,13.71],[-61.08,13.81],[-61.07,13.91],[-60.95,14.07],[-60.95,14.11],[-60.87,13.99]]]}]}

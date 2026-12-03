@@ -1,0 +1,1 @@
+{"note":"one entry of region-bboxes.json, written by scripts/build_country_outlines.mjs","regions":[{"code":"kn","name":"Saint Kitts and Nevis","boxes":[[-62.91500000000002,17.044,-62.488999999999976,17.469]],"rings":[[[-62.58,17.1],[-62.63,17.13],[-62.61,17.21],[-62.55,17.18],[-62.58,17.1]],[[-62.81,17.42],[-62.63,17.25],[-62.63,17.23],[-62.86,17.37],[-62.81,17.42]]]}]}

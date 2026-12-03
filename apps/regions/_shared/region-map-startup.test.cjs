@@ -56,15 +56,22 @@ ok(/map\.once\("load", armWhenIdle\)/.test(arm), "arming waits for map load");
 ok(/afterManifestNeeded\(armOffers\);/.test(runtime), "the handoff arms when the manifest is needed");
 ok(/const afterManifestNeeded = HANDOFF_HOME \? afterFirstInteraction : afterLoadWhenIdle;/.test(runtime),
   "a country page waits for the first interaction; the global map for load and idle");
-ok(/if \(HANDOFF_HOME\) afterLoadWhenIdle\(\(\) => readRegionManifest\(\)\.then\(applyHomeShade\)\.catch\(\(\) => \{\}\)\);/.test(runtime),
-  "the home shade reads the manifest on country pages only, once the map is idle");
+ok(/if \(HANDOFF_HOME\) afterLoadWhenIdle\(\(\) => readHomeOutline\(\)\.then\(applyHomeShade\)\.catch\(\(\) => \{\}\)\);/.test(runtime),
+  "the home shade reads the country's own outline file on country pages only, once the map is idle");
+ok(/fetch\(`\$\{REGIONS_BASE\}_shared\/data\/outlines\/\$\{encodeURIComponent\(HANDOFF_HOME\)\}\.json`\)/.test(runtime), "the outline file is read with the browser's ordinary caching");
+{
+  // each page country's outline file holds the manifest's own entry
+  const manifest = JSON.parse(read("regions", "_shared", "data", "region-bboxes.json"));
+  const nzOutline = JSON.parse(read("regions", "_shared", "data", "outlines", "nz.json"));
+  ok(JSON.stringify(nzOutline.regions) === JSON.stringify(manifest.regions.filter((r) => r.code === "nz")), "nz.json is the manifest's new zealand entry");
+}
 ok(!/applyRegistryHomeShade|registryShadeRegion/.test(runtime), "no box is drawn round the country before its outline");
 {
   const first = runtime.slice(runtime.indexOf("function afterFirstInteraction(run) {"), runtime.indexOf("const afterManifestNeeded"));
   ok(/\["pointerdown", "keydown", "wheel"\]/.test(first) && /geolocate\.on\("geolocate", start\)/.test(first) && /afterLoadWhenIdle\(run\)/.test(first),
     "a press, a key, the wheel or a location fix starts it, still after load and idle");
 }
-ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 3, "the handoff, the exact names the global map loads on demand and the home shade are the manifest's only readers");
+ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 2, "the handoff and the exact names the global map loads on demand are the manifest's only readers");
 // the global map's first screen fetches neither the manifest nor the outlines:
 // it names countries from the registry it already holds, and loads the exact
 // shapes only when a pin, a report or the contribute panel needs them

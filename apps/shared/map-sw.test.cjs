@@ -243,6 +243,35 @@ const entries = async (t, kind) => {
     assert.equal(await js.response.text(), "// kept script", "and its versioned script");
     checks += 4;
   }
+  // 9. the pages a visitor may open next: the other map page and the two
+  // guides are kept with the scripts and styles they name, so they open
+  // without a connection; other guides and outside pages are not
+  {
+    let online = true;
+    const guide = `${ORIGIN}/apps/guides/definition.html`;
+    const global = `${ORIGIN}/apps/global/`;
+    const bodies = {
+      [guide]: ok('<link rel="stylesheet" href="guide.css"><script src="guide.js" defer></script>', "text/html"),
+      [global]: ok('<link href="../shared/map-shell.css?v=1" rel="stylesheet"><script defer src="../regions/_shared/region-map.min.js?v=1"></script><script src="https://elsewhere.test/x.js"></script>', "text/html")
+    };
+    const t = load({ network: async (url) => { if (!online) throw new TypeError("offline"); return bodies[url] ? bodies[url].clone() : ok("asset"); }, clientUrls: { g: guide } });
+    assert.equal(t.api.isGuidePage(new URL(guide)), true);
+    assert.equal(t.api.isGuidePage(new URL(`${ORIGIN}/apps/guides/pi.html`)), false, "only the two guides");
+    assert.deepEqual(Array.from(t.api.pageAssets('<script src="a.js"></script><link rel="stylesheet" href="b.css"><script src="https://x.test/c.js"></script>', guide)),
+      [`${ORIGIN}/apps/guides/a.js`, `${ORIGIN}/apps/guides/b.css`], "same-origin scripts and styles only");
+    await t.lifecycle("message", { type: "warm-pages", urls: [global, guide, "https://elsewhere.test/page.html"] });
+    const kept = (await entries(t, "shell")).sort();
+    assert.ok(kept.includes(`${ORIGIN}/apps/global/index.html`), "the other map page");
+    assert.ok(kept.includes(`${ORIGIN}/apps/regions/_shared/region-map.min.js?v=1`) && kept.includes(`${ORIGIN}/apps/shared/map-shell.css?v=1`), "and what it loads");
+    assert.ok(kept.includes(guide) && kept.includes(`${ORIGIN}/apps/guides/guide.css`) && kept.includes(`${ORIGIN}/apps/guides/guide.js`), "the guide and its style and script");
+    assert.ok(!kept.some((k) => k.includes("elsewhere.test")), "nothing from another site");
+    online = false;
+    const open = await t.run(guide, { navigate: true });
+    assert.ok(open.response && open.response.ok, "the guide opens offline");
+    const css = await t.run(`${ORIGIN}/apps/guides/guide.css`, { clientId: "g" });
+    assert.ok(css.response && css.response.ok, "with its style");
+    checks += 9;
+  }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);
 })().catch((err) => {
   console.error(err);

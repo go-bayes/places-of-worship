@@ -30,6 +30,8 @@ jobs:
           node scripts/stamp_csp.mjs --check
           node scripts/build_boot_shell.mjs --check
           node scripts/build_runtime.mjs --check
+          node scripts/build_country_outlines.mjs --check
+          node scripts/build_display_boundaries.mjs --check
           node crates/pow-cli/tests/fixtures/legacy_authority_bundle.mjs --check
       - name: check the ruling register against the definition
         # main's register is the base: an id there must survive here
