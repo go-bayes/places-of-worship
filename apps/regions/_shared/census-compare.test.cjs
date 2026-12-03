@@ -113,4 +113,20 @@ checks += 5;
   assert.match(source, /const NOT_TABULATED = '<span class="cell-missing">Not tabulated<\/span>';/);
   checks += 11;
 }
+// the first-visit "Compare two areas" start reads the census store's rows,
+// which carry area_code and area_name whatever the boundary file calls them
+{
+  const rows = [
+    { area_code: "076", area_name: "Auckland", year: 2023, population_total: 1656486 },
+    { area_code: "060", area_name: "Christchurch City", year: 2023, population_total: 391383 },
+    { area_code: "047", area_name: "Wellington City", year: 2023, population_total: 202737 },
+    { area_code: "076", area_name: "Auckland", year: 2018, population_total: 1571718 }
+  ];
+  assert.deepEqual(plain(api.readyComparePair(rows)).map((a) => a.name), ["Auckland", "Christchurch City"], "the two largest areas at the latest census");
+  assert.equal(api.readyComparePair([rows[0]]), null, "one area is no pair");
+  assert.match(lift("readyCompareFromStore"), /readyComparePair\(\[\.\.\.store\.byAreaYear\.values\(\)\]\)/, "read with the rows' own keys");
+  // without a pair the area finder opens with focus in it
+  assert.match(lift("openReadyCompare"), /openCensusStart\(\);[\s\S]*census-area-input[\s\S]*focus/);
+  checks += 4;
+}
 console.log(`census-compare.test.cjs ok (${checks} checks)`);

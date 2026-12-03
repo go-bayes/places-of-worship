@@ -249,7 +249,7 @@ function loadCard(opts, cleared) {
       };
       pinElements.push(this.element);
     }
-    setLngLat(value) { this.lngLat = { lng: value[0], lat: value[1] }; return this; }
+    setLngLat(value) { this.lngLat = Array.isArray(value) ? { lng: value[0], lat: value[1] } : { lng: value.lng, lat: value.lat }; return this; }
     getLngLat() { return this.lngLat; }
     addTo() { return this; }
     on() { return this; }
@@ -259,15 +259,20 @@ function loadCard(opts, cleared) {
   const ctx = load({ rc: { countryCode: "nz" } });
   Object.assign(ctx, {
     maplibregl: { Popup, Marker },
-    map: {},
+    // one degree is 100 px on this stub map, y growing southward
+    map: { project: (ll) => ({ x: ll.lng * 100, y: -ll.lat * 100 }), unproject: ([x, y]) => ({ lng: x / 100, lat: -y / 100 }) },
     document: stubDocument(),
     showClickHint() {},
-    referenceChanged() {},
+    referenceChanged() { ctx.referenceChanges = (ctx.referenceChanges || 0) + 1; },
+    announce(words) { ctx.said = words; },
+    setTimeout: (fn) => { fn(); return 1; },
+    clearTimeout() {},
     loadExactRegions: async () => null
   });
-  const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "onPinKeydown"];
+  const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "pinPlaceWords", "movePinByKey", "onPinKeydown"];
+  const pinKeyConsts = runtime.slice(runtime.indexOf("const PIN_KEY_STEP_PX"), runtime.indexOf("let pinMoveSayTimer = null;"));
   vm.runInContext(
-    `${liftConst("PIN_CARD_OFFSETS")}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinCardContent = null, pinLocation = null, activePlacePopup = null, pinKeyHeld = "";\n` +
+    `${liftConst("PIN_CARD_OFFSETS")}\n${pinKeyConsts}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinCardContent = null, pinLocation = null, activePlacePopup = null, pinKeyHeld = "", pinMoveSayTimer = null;\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
       `${names.map((name) => `this.${name} = ${name};`).join("")}\n` +
       `this.isCardOpen = () => pinCard !== null;`,
@@ -292,6 +297,20 @@ function loadCard(opts, cleared) {
   assert.equal(pinEl.attributes["aria-expanded"], "true", "the open pin does not say so");
   // no fixed anchor, so maplibre can turn the card away from a viewport edge
   assert.equal(popups[0].options.anchor, undefined, "the card has a fixed anchor");
+  // an arrow key moves the pin a step, closes its card, updates what
+  // depends on it and says where it went
+  {
+    const before = { lng: 174.7762, lat: -41.2865 };
+    const changes = ctx.referenceChanges || 0;
+    press("ArrowUp");
+    assert.equal(ctx.isCardOpen(), false, "moving the pin closes its card");
+    assert.equal(ctx.referenceChanges, changes + 1, "moving the pin updates what depends on it");
+    assert.match(ctx.said, /^Pin moved to -41\.18650, 174\.77620\.$/, "the move is announced with the new place");
+    press("ArrowDown");
+    assert.match(ctx.said, new RegExp(`^Pin moved to ${before.lat.toFixed(5).replace(".", "\\.")}, `), "and back");
+    // Enter opens the card again, as the checks below expect
+    press("Enter");
+  }
   assert.deepEqual([...popups[0].options.offset.bottom], [0, -42], "the card above the pin does not clear the marker");
   assert.deepEqual([...popups[0].options.offset.top], [0, 0]);
   press("Enter", true);
@@ -449,6 +468,19 @@ function loadCard(opts, cleared) {
   assert.ok(runtime.includes('window.addEventListener("blur", () => { pinKeyHeld = ""; });'), "leaving the window does not end a held pin key");
   assert.ok(/event\.key !== "Escape" \|\| !pinCard\) return;[\s\S]{0,260}closePinCard\(\);\s*if \(focusInCard && pinMarker\) pinMarker\.getElement\(\)\.focus\(\);/.test(runtime), "Escape inside the card returns focus to the pin");
   assert.ok(/pinDragging\) return;[\s\S]{0,120}openPinCard\(\)/.test(lift("function onPinClick(")), "the click keeps the drag guard, then opens the card");
+}
+
+// the pin moved with the arrow keys says where it went, and so does the map
+// moved by the keys while a press is awaited for a missing place
+{
+  const ctx = vm.createContext({});
+  vm.runInContext(lift("function pinPlaceWords(") + "\nthis.pinPlaceWords = pinPlaceWords;", ctx);
+  assert.equal(ctx.pinPlaceWords("Pin moved to", { lng: 174.7787912, lat: -41.2918634 }), "Pin moved to -41.29186, 174.77879.");
+  const move = lift("function movePinByKey(");
+  assert.ok(/PIN_ARROWS/.test(move) && /referenceChanged\(\)/.test(move) && /announce\(pinPlaceWords\("Pin moved to"/.test(move), "an arrow key moves the pin, updates what depends on it and announces where");
+  assert.ok(/movePinByKey\(event\)/.test(lift("function onPinKeydown(")), "the pin's keydown moves it before anything else");
+  assert.ok(runtime.includes('pinPlaceWords("Enter drops the pin at"'), "report mode names the centre the pin would drop at");
+  assert.ok(runtime.includes('"Planning pin: show options. Arrow keys move it"'), "the pin's name says the arrow keys move it");
 }
 
 console.log("pin-nomination tests passed");

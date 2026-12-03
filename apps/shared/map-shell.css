@@ -738,7 +738,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface-sheet);
+  background: var(--surface-read);
   border: 1px solid var(--chrome-line);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-2);
@@ -890,6 +890,16 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .maplibregl-popup-content .card-first-row .card-onward { flex: 1 1 10rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .maplibregl-popup-content .card-first-row .card-directions { flex: 1 0 auto; }
 .maplibregl-popup-content .card-first-row .card-onward + .card-directions { flex: 0 1 auto; }
+/* from 300 px (a 320 px phone) the two stay side by side: the next place's
+   label, name and distance stack within its button, and Directions keeps to
+   its two short lines */
+@media (min-width: 300px) {
+  .maplibregl-popup-content .card-first-row { flex-wrap: nowrap; }
+  .maplibregl-popup-content .card-first-row .card-onward { flex: 1 1 0; }
+  .maplibregl-popup-content .card-first-row .card-onward + .card-directions { flex: none; padding: 4px 10px; }
+  .maplibregl-popup-content .card-first-row .card-onward button { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "name" "meta"; }
+  .maplibregl-popup-content .card-first-row .onward-meta { align-self: start; }
+}
 .maplibregl-popup-content a.card-directions {
   display: inline-flex;
   flex-direction: column;

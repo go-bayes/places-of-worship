@@ -1186,6 +1186,20 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the provenance line paints above the lines that scroll under it */
+.counts-footer { z-index: 2; }
+/* a city's way on sits close under the disclosure, aligned with it */
+#counts .counts-city { margin: 2px 0 0; }
+#counts .counts-city .counts-link { margin-left: -8px; padding-left: 8px; padding-right: 8px; }
+/* a short phone (320 x 568) keeps "Compare and more" above the footer
+   with four traditions in view: the spacing between parts tightens */
+@media (max-width: 640px) and (max-height: 700px) {
+  #counts h2 { margin-bottom: 6px; }
+  #counts .count-total { margin-bottom: 6px; }
+  #counts .counts-share { margin-bottom: 6px; }
+  #counts .counts-more { margin-top: 4px; }
+  #counts .counts-more > summary { margin-top: 0; }
+}
 /* "Compare and more": the possible or former places, the traditions with
    none mapped, recorded starts and pinning, under one disclosure */
 .counts-more { margin: 8px 0 0; border-top: 1px solid var(--chrome-line); }
@@ -1805,6 +1819,8 @@ body.dock-open .time-control { display: none; }
 .pair-sentence { margin: 0 0 10px; font-weight: 600; line-height: 1.4; }
 .pair-heads, .pair-rows li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; align-items: center; }
 .pair-heads { font-size: 0.8125rem; color: var(--muted); margin-bottom: 4px; }
+/* the column names stay in view while the rows scroll under them */
+.pair-heads { position: sticky; top: -10px; z-index: 1; margin: 0 -14px 4px; padding: 10px 14px 4px; background: var(--surface); }
 .pair-heads span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pair-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .pair-word { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
@@ -1818,16 +1834,15 @@ body.dock-open .time-control { display: none; }
 .pair-total { margin: 0; font-weight: 600; }
 .pair-facts { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
 .pair-actions {
-  position: sticky;
-  bottom: -12px;
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 12px -14px -12px;
   padding: 8px 14px 12px;
   background: var(--surface-read);
   border-top: 1px solid var(--chrome-line);
 }
+.pair-actions .counts-pin-status { flex: 1 0 100%; margin: 0; }
 .pair-actions button {
   min-height: 36px;
   padding: 0 14px;
@@ -1842,7 +1857,7 @@ body.dock-open .time-control { display: none; }
 .pair-actions button:hover { background: rgba(255, 255, 255, 0.14); }
 .pair-actions button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 .pin-pair .counts-pin-status:empty { display: none; }
-.pin-pair .counts-pin-status { margin: 8px 0 0; font-size: 0.8125rem; }
+.pin-pair .counts-pin-status { font-size: 0.8125rem; }
 @media (pointer: coarse) {
   .pair-actions button { min-height: 44px; }
 }
@@ -1890,7 +1905,7 @@ body.dock-open .time-control { display: none; }
 @media (max-height: 340px) {
   body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .countries-open, .card-open) #bottom-actions,
   body:is(.places-open, .compare-open, .pair-open, .time-on, .census-open, .card-open) #counts-bar,
-  body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .card-open) #top-center-controls,
+  body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .card-open) #top-center-controls,
   body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .countries-open, .card-open) #corner-refresh,
   body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .countries-open, .card-open) #global-back,
   body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .countries-open, .card-open) .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
@@ -1913,6 +1928,10 @@ body.dock-open .time-control { display: none; }
     max-height: none;
     z-index: 30;
   }
+  /* the panel's own box neither hides it nor holds it: a transformed box
+     would contain the fixed panel at its own (empty) width */
+  body.census-open #top-center-controls { transform: none !important; left: 0 !important; right: 0 !important; top: 0 !important; z-index: 30; }
+  body.census-open #census-fold-row { display: none; }
   body.census-open #census-panel {
     position: fixed !important;
     top: calc(var(--safe-top) + 4px) !important;
@@ -1939,4 +1958,19 @@ body.dock-open .time-control { display: none; }
   }
   .maplibregl-popup.place-card-popup .maplibregl-popup-content,
   .maplibregl-popup.census-card-popup .maplibregl-popup-content { max-height: 100% !important; height: 100%; box-sizing: border-box; overflow-y: auto; }
+}
+/* at rest on a very short screen, one row at the top and one at the foot:
+   the pill keeps to one line beside the way back, the bar drops its icons,
+   and the folded credit's disc sits between them */
+@media (max-height: 340px) {
+  #counts-toggle .key-text,
+  #counts-toggle .key-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #counts-toggle .key-marks { display: none; }
+  #bottom-actions > .shell-pill { min-height: 44px; }
+  #bottom-actions > .bar-cell { padding-top: 2px; padding-bottom: 2px; }
+  /* reset sits left of the credit's disc in one row above the bar */
+  #corner-refresh { right: calc(var(--safe-right) + 52px); bottom: calc(var(--bar-clear, 48px) + 6px); }
+  .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--bar-clear, 48px) + 6px); }
+  #bottom-actions .bar-icon,
+  #near-me .nm-dot { display: none; }
 }

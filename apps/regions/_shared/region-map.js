@@ -363,7 +363,8 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
   </div>
 ${censusChrome}
   <div id="dock">
-    <div class="dock-panel">
+    <div class="dock-panel" role="region" aria-labelledby="dock-heading">
+      <h2 id="dock-heading" class="sr-only">Search and filters</h2>
       <div class="dock-row dock-search-row">
         <div class="search-field">
           <input id="searchInput" type="text" placeholder="Search a place, address or tradition" aria-label="Search a place, address or tradition" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-suggest" aria-describedby="search-privacy" autocomplete="off" spellcheck="false">
@@ -815,7 +816,17 @@ map.addControl(new maplibregl.AttributionControl({
 // folds it too (ui suggestions item 4); the disc reopens it
 // a short phone screen has no room to spare: the open credit folds to its
 // disc a few seconds after the map draws, once it has been seen
-if (IS_MOBILE && window.innerHeight < 700) {
+// a very short screen (a desktop at 400 per cent) folds it at once: open,
+// it would cover the pill and the bar
+if (window.innerHeight <= 340) {
+  const foldNow = () => {
+    const attrib = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
+    if (attrib) attrib.classList.remove("maplibregl-compact-show");
+  };
+  foldNow();
+  map.once("load", foldNow);
+  map.once("idle", foldNow);
+} else if (IS_MOBILE && window.innerHeight < 700) {
   map.once("load", () => {
     window.setTimeout(() => {
       const attrib = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
@@ -2085,9 +2096,38 @@ function onPinClick(event, now = Date.now()) {
   else openPinCard();
 }
 
+// where the pin is, in words a screen reader can say: five decimal places
+// (about a metre), latitude first, as the pin's card shows it
+function pinPlaceWords(lead, lngLat) {
+  if (!lngLat || !Number.isFinite(lngLat.lng) || !Number.isFinite(lngLat.lat)) return "";
+  return `${lead} ${lngLat.lat.toFixed(5)}, ${lngLat.lng.toFixed(5)}.`;
+}
+// an arrow key moves the focused pin a short step on screen (Shift: a long
+// one) and says where it now is, once the keys rest
+const PIN_KEY_STEP_PX = 10;
+const PIN_KEY_STEP_LONG_PX = 50;
+const PIN_ARROWS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+let pinMoveSayTimer = null;
+function movePinByKey(event) {
+  const dir = PIN_ARROWS[event.key];
+  if (!dir || !pinMarker) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  const step = event.shiftKey ? PIN_KEY_STEP_LONG_PX : PIN_KEY_STEP_PX;
+  const at = map.project(pinMarker.getLngLat());
+  const next = map.unproject([at.x + dir[0] * step, at.y + dir[1] * step]);
+  closePinCard();
+  pinMarker.setLngLat(next);
+  pinLocation = [next.lng, next.lat];
+  referenceChanged();
+  if (pinMoveSayTimer) clearTimeout(pinMoveSayTimer);
+  pinMoveSayTimer = setTimeout(() => announce(pinPlaceWords("Pin moved to", next)), 400);
+  return true;
+}
 // Enter or Space on the focused pin toggles its card, as a click does; a
 // keyboard press has no press-and-hold or drag to guard against
 function onPinKeydown(event) {
+  if (movePinByKey(event)) return;
   if (event.key !== "Enter" && event.key !== " ") return;
   event.preventDefault();
   event.stopPropagation();
@@ -2141,7 +2181,7 @@ function setPin(lngLat, opts = {}) {
     // keyboard: the pin is a button, and Enter or Space toggles its card
     pinElement.setAttribute("tabindex", "0");
     pinElement.setAttribute("role", "button");
-    pinElement.setAttribute("aria-label", "Planning pin: show options");
+    pinElement.setAttribute("aria-label", "Planning pin: show options. Arrow keys move it");
     pinElement.setAttribute("aria-expanded", "false");
     pinElement.addEventListener("keydown", (event) => onPinKeydown(event));
     if (!opts.quiet) showClickHint("Measuring from pin — tap it for options", { durationMs: 2400 });
@@ -6306,7 +6346,11 @@ function renderCounts(summary) {
     factEl = document.createElement("p");
     factEl.id = "countsFact";
     factEl.className = "count-fact";
-    countsList.after(factEl);
+    // a short phone (under 700 px tall) keeps "Compare and more" above the
+    // footer, so the fact line follows the disclosure there
+    const moreEl = document.getElementById("counts-more");
+    if (IS_MOBILE && window.innerHeight < 700 && moreEl) moreEl.after(factEl);
+    else countsList.after(factEl);
   }
   if (factEl) {
     const facts = ready && !s.sampled && !s.partial && !s.coverage && s.facts ? s.facts : { facts: [], dated: [] };
@@ -6918,8 +6962,10 @@ function pairSheetHtml(s) {
     `<div class="pair-heads" aria-hidden="true"><span></span><span dir="auto">${escText(pinnedName)}</span><span dir="auto">${escText(currentName)}</span></div>` +
     `<ul class="pair-rows">${rows.map(rowHtml).join("")}</ul>` +
     `<div class="pair-cols">${column(pinnedName, pinnedView)}${column(currentName, current)}</div>` +
-    `<div class="pair-actions">${linkButton}<button type="button" data-pin="back">Go to ${escText(pinnedName)}</button><button type="button" data-pin="swap">Swap</button><button type="button" data-pin="unpin">Unpin</button></div>` +
-    linkNote +
+    linkNote + `</div>` +
+    // the actions are the sheet's foot, outside the part that scrolls, so no
+    // line of the pair ever sits under them
+    `<div class="pair-actions">${linkButton}<button type="button" data-pin="back">Go to ${escText(pinnedName)}</button><button type="button" data-pin="swap">Swap</button><button type="button" data-pin="unpin">Unpin</button>` +
     `<p id="pair-status" class="counts-pin-status" role="status"></p></div>`;
 }
 function renderPinSection(s) {
@@ -11756,6 +11802,18 @@ function dropReportPin(lngLat, how) {
   if (cancel) cancel.addEventListener("click", endReportMode);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && reportMode) endReportMode();
+    // the arrow keys move the map under the centre where Enter drops the
+    // pin; once the move ends a screen reader hears where that is
+    if (reportMode && /^Arrow/.test(event.key)) {
+      const on = document.activeElement;
+      if (on === map.getCanvas()) {
+        map.once("moveend", () => {
+          if (!reportMode) return;
+          if (pinMoveSayTimer) clearTimeout(pinMoveSayTimer);
+          pinMoveSayTimer = setTimeout(() => announce(pinPlaceWords("Enter drops the pin at", map.getCenter())), 400);
+        });
+      }
+    }
     // Enter with the map (or the banner's words) in focus drops the pin at
     // the centre; the banner's buttons keep their own Enter
     if (event.key === "Enter" && reportMode && !event.defaultPrevented) {
@@ -12243,6 +12301,9 @@ function endCompare() {
 // the codes meaningless, so the comparison ends
 function renderCompare(opts = {}) {
   if (!compareState.a) return;
+  // a comparison on screen answers any offer to start one
+  const staleOffer = document.getElementById("compare-offer");
+  if (staleOffer) staleOffer.remove();
   const store = censusActive();
   const def = censusLevelDef();
   if (!store || !def || !censusState.enabled || compareState.level !== censusState.level) { endCompare(); return; }
@@ -12340,18 +12401,28 @@ function readyCompareLabel(measure, nameA, nameB) {
   return what ? `${what} in ${nameA} and ${nameB}` : `Compare ${nameA} and ${nameB}`;
 }
 // the first-visit card's ready comparison: the census on, the pair compared
+// (the rows carry area_code and area_name whatever the boundary file calls
+// them, and the comparison keys its rows by area_code)
 function readyCompareFromStore() {
   const store = censusActive();
-  const def = censusLevelDef();
-  if (!store || !store.byAreaYear || !def) return null;
-  return readyComparePair([...store.byAreaYear.values()], def.codeProp, def.nameProp);
+  if (!store || !store.byAreaYear) return null;
+  return readyComparePair([...store.byAreaYear.values()]);
 }
 function openReadyCompare() {
   Promise.resolve(censusState.enabled ? null : setCensusEnabled(true)).catch(() => {}).finally(() => {
     const pair = readyCompareFromStore();
-    if (!pair) return;
+    // without a ready pair the census panel opens with focus in its area
+    // finder, where the first area is chosen
+    if (!pair) {
+      openCensusStart();
+      const input = document.getElementById("census-area-input");
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 0);
+      return;
+    }
     compareState = { a: { code: pair[0].code, name: pair[0].name }, b: null, level: censusState.level };
     compareReturn = null;
+    // the comparison takes the list's place, as it does from the offer
+    if (placesIsOpen()) closePlacesPanel(false);
     foldCensusOnPhone();
     setCompareSecond({ code: pair[1].code, name: pair[1].name });
   });
@@ -12389,8 +12460,23 @@ function offerCompareAt(point, known = null) {
     startCompare(target, document.getElementById("census-toggle"));
   });
   offer.querySelector(".compare-offer-close").addEventListener("click", () => offer.remove());
-  // the next move by hand answers it
+  // the next move by hand answers it, and so does a view that has left the
+  // area once the search's own move has ended
   map.once("dragstart", () => offer.remove());
+  map.once("idle", () => {
+    const leftArea = () => {
+      if (!offer.isConnected) { map.off("moveend", leftArea); return; }
+      const now = censusActive();
+      const nowDef = censusLevelDef();
+      const c = map.getCenter();
+      const here = now && now.geojson && nowDef ? censusAreaAtPoint(now.geojson.features, [c.lng, c.lat]) : null;
+      if (!here || String(here.properties[nowDef.codeProp]) !== String(target.code)) {
+        offer.remove();
+        map.off("moveend", leftArea);
+      }
+    };
+    map.on("moveend", leftArea);
+  });
 }
 // the census panel's "Choose on map": on a phone the panel covers the map,
 // so it folds, and the next tap on an area opens that area's card
@@ -13280,6 +13366,8 @@ document.addEventListener("keydown", (event) => {
 // an unreadable switch (offline, say) registers nothing new and leaves a
 // worker already in place as it is
 const MAP_SW_SCRIPT = document.currentScript || document.querySelector('script[src*="_shared/region-map."]');
+// whether the worker answered this page's own load (a repeat visit)
+const MAP_SW_CONTROLLED_AT_LOAD = typeof navigator !== "undefined" && Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
 async function withdrawMapWorker() {
   const registrations = await navigator.serviceWorker.getRegistrations();
   await Promise.all(registrations
@@ -13330,7 +13418,9 @@ async function startMapWorker(workerUrl) {
     homeCode: HOME_CAMERA ? HOME_CAMERA.code : null,
     pageCodes: (registryCountries() || []).filter((c) => c && c.page).map((c) => String(c.code || "").toLowerCase())
   });
-  if (worker && pages.length) worker.postMessage({ type: "warm-pages", urls: pages });
+  // only on a visit the worker already answered (a repeat visit): a first
+  // visit downloads nothing beyond what its own view needs
+  if (worker && pages.length && MAP_SW_CONTROLLED_AT_LOAD) worker.postMessage({ type: "warm-pages", urls: pages });
 }
 // the pages worth keeping for a visit without a connection: from the global
 // map, the page of the visitor's own country (named by the time zone) where
