@@ -4587,12 +4587,17 @@ function censusSearchCandidates(query, limit = 2) {
   return censusAreaMatches(store.geojson.features, def.nameProp, query, limit)
     .map((m) => ({ kind: "census-area", label: m.name, detail: `${def.label} · census area`, feature: m.feature, code: m.feature.properties[def.codeProp] }));
 }
-// the addresses that name different places: a second result 1 km or more
-// from every earlier one, with its own heading
+// the places a lookup's first name could mean: results with that same name,
+// each 1 km or more from every earlier one and with its own heading (Cuba
+// Street in Te Aro and in Petone); a street that only starts with the name
+// does not make the text ambiguous
 function distinctAddresses(addresses) {
+  const list = (addresses || []).filter((a) => a && Array.isArray(a.coords));
+  if (!list.length) return [];
+  const name = searchFold(list[0].label);
   const out = [];
-  (addresses || []).forEach((a) => {
-    if (!a || !Array.isArray(a.coords)) return;
+  list.forEach((a) => {
+    if (searchFold(a.label) !== name) return;
     if (out.some((b) => b.heading === a.heading || haversineMetres(b.coords, a.coords) < 1000)) return;
     out.push(a);
   });

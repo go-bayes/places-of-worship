@@ -59,18 +59,24 @@ assert.deepEqual(call("censusAreaMatches", areas, "n", "wellingon").map((m) => m
 assert.deepEqual(call("censusAreaMatches", areas, "n", "city").map((m) => m.name), ["Lower Hutt City", "Porirua City", "Wellington City"], "exact matches keep their order");
 checks += 6;
 
-// several distinct addresses: one per heading, and a second only 1 km or
-// more from every earlier one
+// several distinct addresses: the first result's name, one per heading,
+// and a second only 1 km or more from every earlier one
 const cuba = [
-  { heading: "Cuba Street, Te Aro, Wellington", coords: [174.776, -41.293] },
-  { heading: "Cuba Street, Te Aro, Wellington", coords: [174.7762, -41.2935] },
-  { heading: "Cuba Street, Petone, Lower Hutt", coords: [174.88, -41.225] },
-  { heading: "Cuba Street, Palmerston North", coords: [175.61, -40.355] },
-  { heading: "Cuba Mall, Te Aro, Wellington", coords: [174.7763, -41.2934] }
+  { label: "Cuba Street", heading: "Cuba Street, Te Aro, Wellington", coords: [174.776, -41.293] },
+  { label: "Cuba Street", heading: "Cuba Street, Te Aro, Wellington", coords: [174.7762, -41.2935] },
+  { label: "Cuba Street", heading: "Cuba Street, Petone, Lower Hutt", coords: [174.88, -41.225] },
+  { label: "Cuba Street", heading: "Cuba Street, Palmerston North", coords: [175.61, -40.355] },
+  { label: "Cuba Mall", heading: "Cuba Mall, Te Aro, Wellington", coords: [174.7763, -41.2934] }
 ];
 assert.deepEqual(call("distinctAddresses", cuba).map((a) => a.heading), ["Cuba Street, Te Aro, Wellington", "Cuba Street, Petone, Lower Hutt", "Cuba Street, Palmerston North"]);
 assert.equal(call("distinctAddresses", cuba.slice(0, 2)).length, 1, "one place found twice is one match");
-checks += 2;
+const kilbirnie = [
+  { label: "Kilbirnie", heading: "Kilbirnie, Wellington", coords: [174.794, -41.318] },
+  { label: "Kilbirnie Crescent", heading: "Kilbirnie Crescent, Kilbirnie, Wellington", coords: [174.80, -41.32] },
+  { label: "Kilbirnie Plaza", heading: "Kilbirnie Plaza, Kilbirnie, Wellington", coords: [174.79, -41.31] }
+];
+assert.equal(call("distinctAddresses", kilbirnie).length, 1, "streets that start with the name do not make it ambiguous");
+checks += 3;
 
 // directions: the place is the destination; a pin is the origin only when
 // it is 2 km or more from every fix, so the visitor's own position never goes
