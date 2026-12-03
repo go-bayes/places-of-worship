@@ -783,6 +783,13 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .place-row-name { grid-area: name; font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
 .place-row-meta { grid-area: meta; display: flex; align-items: baseline; font-size: 0.8125rem; color: var(--muted); }
 .place-row-distance { grid-area: distance; align-self: center; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+/* on a very narrow screen (a phone at 200 per cent) the distance goes under
+   the name, so names wrap at word breaks */
+@media (max-width: 299px) {
+  .place-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "meta" "distance"; }
+  .place-row-name { overflow-wrap: break-word; }
+  .place-row-distance { align-self: start; }
+}
 /* the map's controls step left of an open side panel */
 @media (min-width: 641px) {
   body.places-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(360px, 42vw) + var(--safe-right)); }
