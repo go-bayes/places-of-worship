@@ -16,7 +16,7 @@
 // docs/development/map-service-worker.md gives the steps.
 "use strict";
 
-const SW_VERSION = "20261203a";
+const SW_VERSION = "20261203b";
 const CACHE_PREFIX = "pow-map-";
 // the page cache follows the worker's version; the tile and data caches
 // outlive a version, since a tile's address names its own edition
@@ -167,11 +167,31 @@ async function checkSwitch() {
   if ((await readSwitch()) === false) await withdraw();
 }
 
-self.addEventListener("install", () => {
+// a release: the pages, scripts and styles an older worker kept are copied
+// into this version's page cache before that older cache goes, so the first
+// reload without a connection after an update still finds the page. a copy
+// needs no network; the next visit online refreshes each page behind it
+async function carryShell() {
+  const names = (await caches.keys()).filter((name) => name.startsWith(`${CACHE_PREFIX}shell-`) && name !== CACHES.shell);
+  if (!names.length) return;
+  const shell = await caches.open(CACHES.shell);
+  for (const name of names) {
+    const old = await caches.open(name);
+    for (const request of await old.keys()) {
+      if (await shell.match(request)) continue;
+      const response = await old.match(request);
+      if (response) await shell.put(request, response);
+    }
+  }
+}
+self.addEventListener("install", (event) => {
   self.skipWaiting();
+  if (event && typeof event.waitUntil === "function") event.waitUntil(carryShell().catch(() => {}));
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
+    // anything the old worker kept since this one installed comes across too
+    await carryShell().catch(() => {});
     const current = new Set(Object.values(CACHES));
     const names = await caches.keys();
     await Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX) && !current.has(name)).map((name) => caches.delete(name)));

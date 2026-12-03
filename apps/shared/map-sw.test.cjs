@@ -216,6 +216,27 @@ const entries = async (t, kind) => {
     assert.equal(await fresh.response.text(), "new");
     checks += 3;
   }
+  // 8. a release: the new worker keeps the page, its scripts and styles in
+  // its own cache before the old cache goes, so the first offline reload
+  // after an update still finds the page
+  {
+    let online = true;
+    const script = `${ORIGIN}/apps/regions/_shared/region-map.js?v=20261203f`;
+    const t = load({ network: async () => { if (!online) throw new TypeError("offline"); return ok("new"); }, clientUrls: { c: page } });
+    const oldShell = await t.caches.open("pow-map-shell-19990101a");
+    await oldShell.put(page, ok("<!doctype html><title>kept page</title>", "text/html"));
+    await oldShell.put(script, ok("// kept script", "text/javascript"));
+    await t.lifecycle("install");
+    await t.lifecycle("activate");
+    assert.equal(await t.caches.has("pow-map-shell-19990101a"), false, "the old page cache goes");
+    online = false;
+    const reload = await t.run(page, { navigate: true });
+    assert.ok(reload.response && reload.response.ok, "the first offline reload after a release gets a page");
+    assert.match(await reload.response.text(), /kept page/, "the page kept before the release");
+    const js = await t.run(script, { clientId: "c" });
+    assert.equal(await js.response.text(), "// kept script", "and its versioned script");
+    checks += 4;
+  }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);
 })().catch((err) => {
   console.error(err);
