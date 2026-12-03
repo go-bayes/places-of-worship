@@ -247,12 +247,15 @@
 #top-left-controls #counts,
 #top-center-controls #data-pill,
 #top-center-controls #census-fold,
+#top-center-controls #census-select-area,
 #top-center-controls #census-panel { pointer-events: auto; }
 /* the folded panel (ui suggestions item 1, accepted 2026-11-03): one bar
    under the data pill that names the overlay's metric, year and geography,
    with Change at its end; the whole bar opens the panel. phones drop the
    geography and ellipsise the metric, so the year always shows */
-#census-fold {
+/* the row under the data pill: the folded bar and, beside it, "Select an
+   area", which opens the panel at its area finder */
+#census-fold-row {
   position: absolute;
   top: 100%;
   /* desktop: from the pill's left edge, rightwards, so the bar never runs
@@ -261,9 +264,26 @@
   z-index: 12;
   margin-top: 6px;
   display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - var(--safe-left) - var(--safe-right)));
+}
+#census-select-area {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: var(--fs-chrome);
+  white-space: nowrap;
+  cursor: pointer;
+}
+#census-fold {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
   align-items: center;
   gap: 8px;
-  width: max-content;
   max-width: min(420px, calc(100vw - var(--safe-left) - var(--safe-right)));
   min-height: 44px;
   padding: 0 6px 0 14px;
@@ -315,11 +335,13 @@
 }
 #census-fold:hover .census-fold-change { background: var(--chrome-wash); }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
-  #census-fold {
+  #census-fold-row {
     left: 50%;
     transform: translateX(-50%);
     width: calc(100vw - var(--safe-left) - var(--safe-right));
+    max-width: none;
   }
+  #census-fold { flex: 1 1 auto; max-width: none; }
   .census-fold-level { display: none; }
 }
 /* desktop: on a page with census chrome the onboarding card starts below
@@ -516,7 +538,7 @@
     right: calc(var(--safe-right) + var(--wordmark-w, 440px) + 12px);
     transform: none;
   }
-  #census-fold { left: auto; right: 0; }
+  #census-fold-row { left: auto; right: 0; }
   #census-panel { left: auto; right: 0; transform: none; }
 }
 @media (min-width: 641px) and (max-width: 1150px) and (min-height: 481px), (min-width: 641px) and (max-width: 1150px) and (pointer: fine) {
@@ -531,14 +553,14 @@
    first-visit card, narrower, keeps to the left of them below the top row */
 @media (min-width: 641px) and (max-width: 1150px) and (max-height: 500px) and (pointer: fine), (min-width: 641px) and (max-width: 1150px) and (min-height: 481px) and (max-height: 500px) {
   #top-center-controls { left: 50%; right: auto; transform: translateX(-50%); }
-  #census-fold, #census-panel { left: 50%; right: auto; transform: translateX(-50%); }
+  #census-fold-row, #census-panel { left: 50%; right: auto; transform: translateX(-50%); }
   .map-chrome.has-census #onboard {
     top: calc(var(--safe-top) + 52px);
     max-width: min(260px, calc(50vw - 160px));
     max-height: calc(100vh - var(--safe-top) - var(--bar-clear, 76px) - 60px);
     max-height: calc(100dvh - var(--safe-top) - var(--bar-clear, 76px) - 60px);
   }
-  .map-chrome:has(#onboard.visible) #census-fold { visibility: hidden; }
+  .map-chrome:has(#onboard.visible) #census-fold-row { visibility: hidden; }
 }
 /* the fold bar's action names what it changes, on every screen; on a
    phone the metric wraps beside it rather than being cut short */
@@ -606,7 +628,7 @@
   #data-pill > #census-toggle { flex: none; min-height: 44px; }
   #data-pill > .shell-pill-select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
   body:has(.maplibregl-popup.census-card-popup, .maplibregl-popup.place-card-popup) #top-center-controls { display: none; }
-  #census-fold, #census-panel { left: 0; right: 0; transform: none; width: auto; }
+  #census-fold-row, #census-panel { left: 0; right: 0; transform: none; width: auto; }
 }
 
 /* a phone at 200 per cent: while the census panel is open it takes the top
@@ -617,4 +639,79 @@
   body:has(#census-panel:not([hidden])) #global-back { display: none; }
   body:has(#census-panel:not([hidden])) #top-center-controls { top: calc(var(--safe-top) + 8px); z-index: 20; }
   body:has(#census-panel:not([hidden])) #corner-refresh { visibility: hidden; }
+}
+
+/* desktop: the open census panel docks to the right edge under the top row,
+   so the middle of the country stays in view beside it */
+@media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
+  #census-panel {
+    position: fixed;
+    top: calc(var(--safe-top) + 60px);
+    right: var(--safe-right);
+    left: auto;
+    transform: none;
+    max-height: calc(100dvh - var(--safe-top) - var(--bar-clear, 80px) - 72px);
+  }
+}
+/* a phone's country page keeps two rows at the top: the summary pill and
+   the way back to the global map, then the census row. with the census on,
+   the folded bar is that row and the data pill steps aside; the places menu
+   sits inside the panel */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body.census-on #data-pill { display: none; }
+  #census-points-moved { margin: 0 0 8px; }
+  #census-points-moved select {
+    width: 100%;
+    min-height: 44px;
+    background: var(--chrome-wash);
+    border: 1px solid var(--chrome-line);
+    color: var(--ink);
+    border-radius: var(--r-sm);
+    padding: 6px 8px;
+    font: inherit;
+    font-size: var(--fs-chrome);
+    cursor: pointer;
+  }
+  #census-points-moved select:focus { outline: none; }
+  #census-points-moved select:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+  #census-select-area { padding: 0 10px; }
+}
+/* "About these data" answers a finger at 44 px */
+@media (pointer: coarse) {
+  #census-evidence > summary { display: flex; align-items: center; min-height: 44px; }
+}
+/* the area card's change for the chosen measure, one line per pair of years */
+.census-change { margin: 6px 0 4px; padding: 0; list-style: none; font-size: var(--fs-chrome-xs); }
+.census-change li { display: block; margin: 4px 0; }
+.census-change-bar { display: block; height: 6px; margin-top: 2px; border-radius: 2px; background: var(--chrome-wash); position: relative; }
+.census-change-bar > span { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.census-change-bar > span.up { left: 50%; background: #60a5fa; }
+.census-change-bar > span.down { right: 50%; background: #f59e0b; }
+.census-change-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+.census-change-words { display: block; color: var(--ink); }
+/* the first census has no earlier one: its areas are hatched, and the
+   legend says so */
+.census-legend-none { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: var(--fs-chrome-xs); color: var(--ink); }
+.census-hatch { flex: none; width: 22px; height: 12px; border: 1px solid var(--chrome-line); background: repeating-linear-gradient(45deg, rgba(148, 163, 184, 0.55) 0 2px, transparent 2px 5px); }
+/* the area card's table: each year a block of its own at narrow widths or
+   at 200 per cent */
+@media (max-width: 420px) {
+  .census-card-popup .census-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .census-card-popup .census-table,
+  .census-card-popup .census-table tbody,
+  .census-card-popup .census-table tr,
+  .census-card-popup .census-table td,
+  .census-card-popup .census-table th { display: block; width: auto; text-align: left; }
+  .census-card-popup .census-table tr { padding: 4px 0; border-bottom: 1px solid var(--chrome-line); }
+  .census-card-popup .census-table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .census-table-wrap { overflow-x: visible; }
+}
+.census-table tbody th { color: var(--ink); font-weight: 600; text-align: left; }
+/* a phone's census row: the folded bar takes the room, its action says
+   "Change", and "Select an area" keeps beside it on two short lines */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #census-fold { flex: 1 1 0; min-width: 0; }
+  #census-fold .census-fold-change-long { display: none; }
+  #census-fold .census-fold-change-short { display: inline; }
+  #census-select-area { flex: 0 0 auto; max-width: 6.5rem; white-space: normal; line-height: 1.2; text-align: center; }
 }

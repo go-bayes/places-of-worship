@@ -130,7 +130,7 @@ const noRawMarkup = (html, message) => {
   assert.ok(tagged.includes("Not recorded"), "an unrecorded tradition says so in words");
   // the dated card matches the snapshot card: a heading, a description list,
   // the same status line and the correction route
-  assert.match(tagged, /<h2 class="popup-title">Chapel<\/h2>/);
+  assert.match(tagged, /<h2 class="popup-title" dir="auto">Chapel<\/h2>/);
   assert.match(tagged, /<dl class="place-attrs place-facts">[^]*<dt class="place-attr-key">Recorded start<\/dt><dd class="place-attr-val">1850 <span class="fact-source">OpenStreetMap tag<\/span>/, "the snapshot card's start wording");
   assert.match(tagged, /<dt class="place-attr-key">Recorded end<\/dt><dd class="place-attr-val">1900 <span class="fact-source">OpenStreetMap tag<\/span>/, "an end the record has");
   assert.ok(!tagged.includes(">Dated<"), "no Dated row");

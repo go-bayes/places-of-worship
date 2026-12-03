@@ -229,11 +229,14 @@ function bootShellMarkup(rc) {
     <!-- the folded panel (ui suggestions item 1, 2026-11-03): one bar that
          names what the overlay shows, so the map is legible without
          opening the panel; the whole bar opens it -->
+    <div id="census-fold-row" hidden>
     <button id="census-fold" class="shell-pill" type="button" aria-controls="census-panel" aria-expanded="false" hidden>
       <span class="census-fold-dot" aria-hidden="true"></span>
       <span class="census-fold-text"><span class="census-fold-metric"></span><span class="census-fold-frame"></span><span class="census-fold-level"></span></span>
       <span class="census-fold-change"><span class="census-fold-change-long">Change measure or year</span><span class="census-fold-change-short">Change</span> <span aria-hidden="true">▾</span></span>
     </button>
+    <button id="census-select-area" class="shell-pill" type="button" aria-controls="census-panel">Select an area</button>
+    </div>
     <div id="census-panel" hidden>
       <!-- phone-only dismiss: the panel covers half a phone screen, and
            field-testing (jb 2026-07-16) showed the census button's caret
@@ -281,7 +284,7 @@ function bootShellMarkup(rc) {
   </div>` : "";
   root.innerHTML = `
   <div id="map"></div>
-  <div id="tile-status">Loading tiles…</div>
+  <div id="tile-status" aria-hidden="true">Loading tiles…</div>
   <div id="click-hint" class="shell-toast" role="status" aria-live="polite"></div>
   <!-- standing states: a failure stays on screen with its way out, and the
        pin placement for a missing place says what to do until it is done -->
@@ -336,6 +339,7 @@ function bootShellMarkup(rc) {
   <div id="key-wrap">
     <div id="counts-bar">
       <button id="counts-toggle" class="shell-pill" type="button" aria-controls="counts" aria-expanded="false">${SUMMARY_LOADING_MAP}</button>
+      <button id="counts-retry" class="shell-pill" type="button" hidden aria-label="Retry loading places">Retry</button>
     </div>
     <!-- one tradition shown alone, the others dimmed; the chip clears it -->
     <button id="focus-chip" class="shell-pill" type="button" hidden></button>
@@ -377,7 +381,7 @@ ${censusChrome}
       </div>
       <ul id="search-suggest" class="suggest-list" role="listbox" aria-label="Search suggestions" hidden></ul>
       <p id="search-suggest-status" class="sr-only" role="status" aria-live="polite"></p>
-      <p id="search-privacy" class="search-note">Typed text is sent to the Photon and Nominatim address services.</p>
+      <p id="search-privacy" class="search-note">Suggestions send what you type, as typed, with the map's rough centre, to the Photon address service (and a search it cannot answer to Nominatim). Tradition and denomination words stay on this device.</p>
       <div class="dock-row search-status-row" id="search-status-row" hidden>
         <p id="search-status" role="status"></p>
         <button type="button" id="search-status-close" aria-label="Dismiss this message"><span aria-hidden="true">×</span></button>
@@ -405,7 +409,7 @@ ${censusChrome}
       </div>
       <button type="button" id="places-close" class="panel-close" aria-label="Close the list of places"><span aria-hidden="true">×</span></button>
     </div>
-    <p id="places-privacy" class="sheet-note" hidden>Your location stays on this device.</p>
+    <p id="places-privacy" class="sheet-note" hidden>Your location stays on this device. The map loads tiles for the area in view.</p>
     <div id="places-message" class="sheet-message" hidden></div>
     <ol id="places-list"></ol>
   </section>
@@ -531,20 +535,24 @@ const IS_MOBILE = window.matchMedia && window.matchMedia(PHONE_MEDIA).matches;
 // a finger, not a mouse: bigger hit boxes, no hover labels
 const COARSE_POINTER = window.matchMedia("(pointer: coarse)").matches;
 const NO_HOVER = IS_MOBILE || window.matchMedia("(hover: none)").matches;
+// the first-visit card names the census control a phone shows: the fold
+// bar's "Change measure or year", not the desktop's "Show … Data"
+if (IS_MOBILE) {
+  const noun = RC.dataNoun || "Census";
+  document.querySelectorAll("#onboard li, #onboard p").forEach((el) => {
+    if (el.innerHTML.includes(`Show ${noun} Data`)) {
+      el.innerHTML = el.innerHTML.split(`<strong>Show ${noun} Data</strong> (top centre)`).join("<strong>Change measure or year</strong> (at the top)").split(`Show ${noun} Data`).join("Change measure or year");
+    }
+  });
+}
 
-const religionColors = [
-  "match",
-  ["get", "religion"],
-  "christian", "#e11d48",
-  "muslim", "#16a34a",
-  "hindu", "#f97316",
-  "buddhist", "#facc15",
-  "jewish", "#2563eb",
-  "sikh", "#7c3aed",
-  "shinto", "#ec4899",
-  "taoist", "#06b6d4",
-  "#9ca3af"
-];
+// the dots' colour: the palette tradition the summary counts a place under,
+// so a place counted as Muslim is never a grey dot (dotColourExpression,
+// built from the same spellings as the summary once the taxonomy loads)
+function dotColourExpression() {
+  const aliases = religionTags || religionTagMap(null, KNOWN_RELIGIONS);
+  return religionColourExpression(KNOWN_RELIGIONS, aliases, countLabels);
+}
 
 const basemapSelect = document.getElementById("basemapSelect");
 const hasMaptilerKey = Boolean(MAPTILER_API_KEY && !MAPTILER_API_KEY.includes("REPLACE_WITH_MAPTILER_KEY"));
@@ -1111,15 +1119,54 @@ function placeTitles(props) {
 }
 // the key a place answers to when one tradition is shown alone: a named
 // tradition, "other" (recorded, outside the palette) or "unrecorded"
-function focusKeyFor(religion, knownKeys) {
-  const key = String(religion === undefined || religion === null ? "" : religion).trim().toLowerCase();
-  if (!key || key === "unknown") return "unrecorded";
+function focusKeyFor(religion, knownKeys, aliases = religionTags) {
+  const key = religionReading(religion, aliases);
+  if (!key) return "unrecorded";
   return knownKeys.includes(key) ? key : "other";
 }
 // an openstreetmap tag value as words: underscores as spaces, a capital first
 function tagWords(value) {
   const text = String(value === undefined || value === null ? "" : value).trim().replace(/_/g, " ").replace(/\s+/g, " ");
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+}
+// traditions outside the palette that have a name of their own, keyed by the
+// folded tag (no diacritics or apostrophes, spaces as underscores); other
+// spellings of the same tag point to the key. a value with no name reads as
+// the tag in plain words
+const OTHER_TRADITION_NAMES = {
+  bahai: "Bahá'í", maori: "Māori", jain: "Jain", zoroastrian: "Zoroastrian", spiritualist: "Spiritualist",
+  unitarian_universalist: "Unitarian Universalist", pagan: "Pagan", druze: "Druze", yazidi: "Yazidi",
+  mandaean: "Mandaean", rastafarian: "Rastafari", tenrikyo: "Tenrikyo", caodaism: "Cao Đài",
+  confucian: "Confucian", scientologist: "Scientology", chinese_folk: "Chinese folk religion",
+  multifaith: "Multifaith", animist: "Animist", voodoo: "Vodou", eckankar: "Eckankar",
+  theosophy: "Theosophy", humanist: "Humanist", cheondoism: "Cheondoism", wicca: "Wicca"
+};
+const OTHER_TRADITION_SPELLINGS = {
+  bahai_faith: "bahai", jainism: "jain", zoroastrianism: "zoroastrian", parsi: "zoroastrian", spiritualism: "spiritualist",
+  paganism: "pagan", rastafari: "rastafarian", scientology: "scientologist", confucianism: "confucian",
+  animism: "animist", vodou: "voodoo", vodun: "voodoo", multi_faith: "multifaith", interfaith: "multifaith",
+  theosophical: "theosophy", theosophist: "theosophy", humanism: "humanist", wiccan: "wicca", maori_religion: "maori"
+};
+// the key a tag outside the palette is gathered and named under
+function otherTraditionKey(value, spellings = OTHER_TRADITION_SPELLINGS) {
+  const folded = String(value === undefined || value === null ? "" : value).normalize("NFD").replace(/\p{M}/gu, "")
+    .toLowerCase().trim().replace(/['ʼ’`]/g, "").replace(/[\s-]+/g, "_");
+  return (spellings && spellings[folded]) || folded;
+}
+// the name a tradition outside the palette is shown by, or "" for none
+function otherTraditionName(key, names = OTHER_TRADITION_NAMES) {
+  return (names && Object.prototype.hasOwnProperty.call(names, key) && names[key]) || "";
+}
+// the spellings the palette folds (religionTagMap: tag → palette key, or ""
+// for a value that names no tradition), set when the taxonomy loads
+let religionTags = null;
+// a religion tag as the palette reads it: lower case, another spelling of a
+// palette tradition as that tradition, a value that names none as ""
+function religionReading(religion, aliases = religionTags) {
+  const raw = String(religion === undefined || religion === null ? "" : religion).trim().toLowerCase();
+  if (!raw || raw === "unknown") return "";
+  const folded = aliases && typeof aliases.get === "function" ? aliases.get(raw.replace(/\s+/g, "_")) : undefined;
+  return folded === undefined ? raw : folded;
 }
 // a denomination tag in plain words: the taxonomy's label where the tag is
 // one of its openstreetmap aliases, else the tag as words; several values
@@ -1136,17 +1183,17 @@ function denominationWords(tag, labelByAlias) {
 }
 // the palette key a religion tag draws in: one of the named traditions, or
 // "unknown" (unrecorded, or a tradition outside the palette)
-function traditionKey(religion, knownKeys) {
-  const key = String(religion === undefined || religion === null ? "" : religion).trim().toLowerCase();
+function traditionKey(religion, knownKeys, aliases = religionTags) {
+  const key = religionReading(religion, aliases);
   return knownKeys.includes(key) ? key : "unknown";
 }
-// the tradition in words: the palette's word, the tag as words for a
-// tradition outside the palette, or unrecorded
-function traditionWords(religion, labels) {
-  const key = String(religion === undefined || religion === null ? "" : religion).trim().toLowerCase();
-  if (!key || key === "unknown") return NOT_RECORDED;
+// the tradition in words: the palette's word, the name of a tradition
+// outside the palette where it has one, else the tag as words, or unrecorded
+function traditionWords(religion, labels, aliases = religionTags) {
+  const key = religionReading(religion, aliases);
+  if (!key) return NOT_RECORDED;
   const entry = (labels || []).find((c) => c.key === key);
-  return entry ? entry.label : tagWords(key);
+  return entry ? entry.label : (otherTraditionName(otherTraditionKey(key)) || tagWords(key));
 }
 // a small mark of its own for each tradition, drawn beside its colour in the
 // summary, the list and the card, so no tradition is told by colour alone.
@@ -1162,6 +1209,32 @@ const TRADITION_MARK_SHAPES = {
   taoist: '<circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z"/>',
   unknown: '<circle cx="6" cy="6" r="3.9" fill="none" stroke="currentColor" stroke-width="2.2"/>'
 };
+// the same marks drawn on the dots from street zoom: path data on the 12 unit
+// grid, with the fill rule each needs, in an ink that reads on the dot
+const DOT_MARK_PATHS = {
+  christian: [["M5 0.6h2v3.4h3.4v2H7v5.4H5V6H1.6V4H5z"]],
+  muslim: [["M8.2 1.1a5.1 5.1 0 1 0 0 9.8a4 4 0 1 1 0-9.8z"]],
+  hindu: [["M6 0.8l5.4 9.6H0.6z"]],
+  buddhist: [["M0.8 6a5.2 5.2 0 1 0 10.4 0a5.2 5.2 0 1 0-10.4 0zM4.2 6a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0z", "evenodd"]],
+  jewish: [["M6 0.4L10.9 8.8H1.1zM6 11.6L1.1 3.2h9.8z"]],
+  sikh: [["M6 0.4L11.6 6L6 11.6L0.4 6z"]],
+  shinto: [["M1.4 1.4h9.2v9.2H1.4z"]],
+  taoist: [["M0.6 6a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0-10.8 0zM2.2 6a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0-7.6 0z", "evenodd"], ["M6 1.4a4.6 4.6 0 0 1 0 9.2z"]],
+  unknown: [["M1 6a5 5 0 1 0 10 0a5 5 0 1 0-10 0zM3.2 6a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0-5.6 0z", "evenodd"]]
+};
+// white or near-black, whichever holds the higher contrast on a dot colour
+function markInk(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  if (!m) return "#0b0c10";
+  const channel = (i) => {
+    const c = parseInt(m[1].slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  const lum = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  const onWhite = 1.05 / (lum + 0.05);
+  const onDark = (lum + 0.05) / 0.0546;
+  return onWhite >= onDark ? "#ffffff" : "#0b0c10";
+}
 function traditionMarkSvg(key, colour) {
   const shape = TRADITION_MARK_SHAPES[key] || TRADITION_MARK_SHAPES.unknown;
   return `<svg class="trad-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor" style="color:${colour}">${shape}</svg>`;
@@ -1225,9 +1298,12 @@ function placeFactsHtml(props) {
 // the others of the same tradition nearby. rows are the list's rows
 // ({ key, coords, props, metres }) measured from this place, nearest first,
 // this place left out
-function onwardPlaces(rows, selfKey, tradition, knownKeys) {
+// this place left out. "Next nearest" also passes over the places already
+// visited on this walk (trail), so it never leads back to the card just left
+function onwardPlaces(rows, selfKey, tradition, knownKeys, trail = []) {
   const others = (rows || []).filter((row) => row && row.key !== selfKey);
-  const next = others[0] || null;
+  const visited = new Set(trail || []);
+  const next = others.find((row) => !visited.has(row.key)) || null;
   const same = others.filter((row) => focusKeyFor((row.props || {}).religion, knownKeys) === tradition);
   return { next, same };
 }
@@ -1272,14 +1348,27 @@ function placeActionsHtml(props, coords, opts = {}) {
   parts.push(osmEditLinkHtml(props, TOUCH_ONLY));
   if (opts.revise) parts.push(reviseLinkHtml(opts.name, latFixed, lngFixed, props));
   if (opts.copy) parts.push(`<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>`);
+  // a place shown at an approximate location is never shared as a point
+  if (!opts.approximate) parts.push(placeShareButtonHtml(props));
   return `<div class="popup-actions">${parts.join("")}</div>`;
+}
+// "Share": a link that reopens this card, for a place with an openstreetmap
+// identity only
+function placeShareButtonHtml(props) {
+  const p = props || {};
+  const type = String(p.osm_type || "");
+  const id = String(p.osm_id === undefined || p.osm_id === null ? "" : p.osm_id);
+  if (!/^(node|way|relation)$/.test(type) || !/^\d+$/.test(id)) return "";
+  return `<button type="button" data-share-place="${type}/${id}">Share</button>`;
 }
 // the whole card for a place from the tiles. the title row drags the card;
 // the rest scrolls when a short screen cannot hold it
 function placeCardHtml(props, coords, opts = {}) {
   const { title, subtitle } = placeTitles(props);
-  return `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title">${escText(title)}</h2></div>` +
-    (subtitle ? `<div class="popup-subtitle">${escText(subtitle)}</div>` : "") +
+  // a name may be in any script: its direction follows its own text; the
+  // english name under it is marked as english
+  return `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${escText(title)}</h2></div>` +
+    (subtitle ? `<div class="popup-subtitle" lang="en" dir="ltr">${escText(subtitle)}</div>` : "") +
     `<div class="card-scroll">` +
     placeFactsHtml(props) +
     distanceRowsHtml(coords) +
@@ -1305,7 +1394,7 @@ function placeLabelHtml(name) {
 }
 // the title row of a census area popup
 function censusAreaHeaderHtml(name) {
-  return `<div class="popup-header"><h2 class="popup-title">${escText(name)}</h2></div>`;
+  return `<div class="popup-header"><h2 class="popup-title" dir="auto">${escText(name)}</h2></div>`;
 }
 // the mapped places of worship in a census area, once, with the snapshot
 // they come from (a { words } date, or a label string from the product)
@@ -1357,7 +1446,7 @@ function datedPlacePopupHtml(pr, coords, opts = {}) {
   // the same table, plain words, status line and correction route as the
   // snapshot card; a location shown as an area keeps its radius row and
   // gets no pinpoint links
-  return `<div class="popup-header"><h2 class="popup-title">${escText(name)}</h2></div>` +
+  return `<div class="popup-header"><h2 class="popup-title" dir="auto">${escText(name)}</h2></div>` +
     `<div class="card-scroll">` +
     `<dl class="place-attrs place-facts">` +
     row("Tradition", `${traditionMarkSvg(key, traditionColour(key))}${words(traditionWords(pr.religion, countLabels))}`) +
@@ -1892,6 +1981,8 @@ const SOURCES = {
 const LAYERS = {
   overview: "pow-overview-points",
   places: "pow-places-points",
+  // each tradition's mark on its dot, from street zoom
+  marks: "pow-places-marks",
   // possible or former places: the white inner ring and the slate ring that
   // carries the hit area and the handlers
   possibleHalo: "pow-possible-halo",
@@ -1939,7 +2030,19 @@ function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   activePlaceReviseArgs = reviseArgs;
   activePossiblePopup = possibleProps ? { popup, props: possibleProps } : null;
   makePopupDraggable(popup);
+  // a card opens whole on screen: the camera move that follows its opening
+  // (a search, a list row brought into view) and a window resize keep it
+  // there; a move by hand afterwards carries it with the map as before
+  const reclamp = (event) => {
+    if (event && event.originalEvent) return;
+    if (popup.isOpen()) clampPopupToViewport(popup);
+  };
+  const onResize = () => reclamp();
+  const watchesResize = typeof window !== "undefined" && typeof window.addEventListener === "function";
+  if (typeof map.once === "function") map.once("moveend", reclamp);
+  if (watchesResize) window.addEventListener("resize", onResize);
   popup.on("close", () => {
+    if (watchesResize) window.removeEventListener("resize", onResize);
     if (activePlacePopup === popup) {
       activePlacePopup = null;
       activePlaceReviseArgs = null;
@@ -2118,7 +2221,7 @@ function chromeSafeRect(padding = 12) {
     if (r.height && r.bottom < window.innerHeight / 3) rect.top = Math.max(rect.top, r.bottom + 8);
   });
   // the folded census bar sits under the top row: a card starts below it
-  const fold = document.getElementById("census-fold");
+  const fold = document.getElementById("census-fold-row") || document.getElementById("census-fold");
   if (shown(fold)) {
     const r = fold.getBoundingClientRect();
     if (r.height && r.top < window.innerHeight / 3) rect.top = Math.max(rect.top, r.bottom + 8);
@@ -2226,7 +2329,8 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
   // the ways on from this card, from the places drawn now
   const selfKey = placeListKey(props, coords);
   const tradition = focusKeyFor(props.religion, KNOWN_RELIGIONS);
-  const onward = onwardPlaces(collectPlaceRows(coords, { allTraditions: true, limit: Infinity }).rows, selfKey, tradition, KNOWN_RELIGIONS);
+  const trail = Array.isArray(opts.trail) ? opts.trail : [];
+  const onward = onwardPlaces(collectPlaceRows(coords, { allTraditions: true, limit: Infinity }).rows, selfKey, tradition, KNOWN_RELIGIONS, trail);
   // street view on a desktop is a button that opens the embed in the card;
   // nothing is reserved for it until it is asked for. a phone, or a page
   // without the embed key, links to google's own street view page instead
@@ -2246,7 +2350,8 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     title.setAttribute("tabindex", "-1");
     if (opts.focus) title.focus({ preventScroll: true });
   }
-  wireCardWays(popup, onward, tradition, props, coords, fromList);
+  wireCardWays(popup, onward, tradition, props, coords, fromList, [...trail, selfKey].slice(-30));
+  notePlaceInAddress(popup, props, coords, false);
   const copyButton = popupEl.querySelector("[data-copy]");
   if (copyButton) {
     copyButton.addEventListener("click", async () => {
@@ -2366,7 +2471,7 @@ function addOverviewLayer() {
         6, 3.5,
         9, 4.2
       ],
-      "circle-color": religionColors,
+      "circle-color": dotColourExpression(),
       "circle-stroke-width": 0.6,
       "circle-stroke-color": "rgba(10, 11, 14, 0.6)",
       // a country whose OSM dot density would bury the census choropleth
@@ -2391,6 +2496,64 @@ function addOverviewLayer() {
 }
 
 let placeHover = null;
+// each tradition's mark on its dot from street zoom (DOT_MARK_MIN_ZOOM), the
+// same marks as the list and the card, so the map is not read by colour
+// alone. the marks are small images drawn once per style; a symbol layer
+// that ignores placement keeps panning as cheap as the dots themselves
+const DOT_MARK_MIN_ZOOM = 13;
+function ensureDotMarkImages() {
+  if (typeof Path2D !== "function") return false;
+  const size = 24;
+  try {
+    countLabels.forEach((c) => {
+      const id = `trad-mark-${c.key}`;
+      if (map.hasImage(id)) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(2, 2);
+      ctx.fillStyle = markInk(c.color);
+      (DOT_MARK_PATHS[c.key] || DOT_MARK_PATHS.unknown).forEach(([d, rule]) => ctx.fill(new Path2D(d), rule || "nonzero"));
+      map.addImage(id, ctx.getImageData(0, 0, size, size), { pixelRatio: 2 });
+    });
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+function dotMarkImageExpression() {
+  return ["concat", "trad-mark-", religionKeyExpression(KNOWN_RELIGIONS, religionTags || religionTagMap(null, KNOWN_RELIGIONS))];
+}
+function addDotMarksLayer() {
+  if (map.getLayer(LAYERS.marks) || !map.getSource(SOURCES.places) || !ensureDotMarkImages()) return;
+  map.addLayer({
+    id: LAYERS.marks,
+    type: "symbol",
+    source: SOURCES.places,
+    "source-layer": PLACES_LAYER,
+    minzoom: DOT_MARK_MIN_ZOOM,
+    layout: {
+      "icon-image": dotMarkImageExpression(),
+      "icon-size": ["interpolate", ["linear"], ["zoom"], DOT_MARK_MIN_ZOOM, 0.82, 16, 0.95],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      "icon-padding": 0
+    }
+  });
+}
+// the taxonomy's spellings arrive after the first draw: the dots, their marks
+// and the filters take them up, so every view agrees with the summary
+function refreshTraditionSpellings() {
+  if (!map || !map.getStyle || !map.getStyle()) return;
+  const colour = dotColourExpression();
+  [LAYERS.overview, LAYERS.places, DATED.layer].forEach((id) => {
+    if (map.getLayer(id)) map.setPaintProperty(id, "circle-color", colour);
+  });
+  if (map.getLayer(LAYERS.marks)) map.setLayoutProperty(LAYERS.marks, "icon-image", dotMarkImageExpression());
+  applyFilters();
+  syncPlaceDotEra();
+}
 function addPlacesLayer() {
   map.addSource(SOURCES.places, {
     type: "vector",
@@ -2405,15 +2568,18 @@ function addPlacesLayer() {
     source: SOURCES.places,
     "source-layer": PLACES_LAYER,
     paint: {
+      // from street zoom the dot grows to carry its tradition's mark
       "circle-radius": [
         "interpolate",
         ["linear"],
         ["zoom"],
         6, 2.1,
         10, 3.85,
-        16, 5.95
+        DOT_MARK_MIN_ZOOM - 0.5, 5.2,
+        DOT_MARK_MIN_ZOOM, 7.5,
+        16, 8.5
       ],
-      "circle-color": religionColors,
+      "circle-color": dotColourExpression(),
       "circle-stroke-width": 0.8,
       "circle-stroke-color": "#0b0c10",
       "circle-opacity": [
@@ -2427,6 +2593,8 @@ function addPlacesLayer() {
       ]
     }
   });
+
+  addDotMarksLayer();
 
   // a touch screen has no hover: a label there would only catch the tap
   // meant for the dot, so the card opens instead
@@ -2538,7 +2706,7 @@ function possibleLayerSpecs(visible) {
 function possiblePlacePopupHtml(props, coords) {
   const p = props || {};
   const { title, subtitle } = placeTitles(p);
-  return `<div class="popup-header"><h2 class="popup-title">${escText(title)}</h2></div>` +
+  return `<div class="popup-header"><h2 class="popup-title" dir="auto">${escText(title)}</h2></div>` +
     (subtitle ? `<div class="popup-subtitle">${escText(subtitle)}</div>` : "") +
     `<div class="card-scroll">` +
     `<div class="place-note"><strong>${POSSIBLE_KIND_LABEL}</strong></div>` +
@@ -2820,11 +2988,46 @@ function addHomeShadeLayers(fadeIn = false) {
   }));
 }
 
-// the manifest has arrived: find this page's country and draw its shade
+// the manifest has arrived: find this page's country and draw its shade,
+// replacing the first shade drawn from the registry's rectangle
+let homeShadeExact = false;
 function applyHomeShade(doc) {
   if (!HANDOFF_HOME || !doc || !Array.isArray(doc.regions)) return;
-  homeShadeData = homeShadeFeatures(doc.regions.find((r) => r.code === HANDOFF_HOME));
-  addHomeShadeLayers(true);
+  const exact = homeShadeFeatures(doc.regions.find((r) => r.code === HANDOFF_HOME));
+  if (!exact) return;
+  homeShadeExact = true;
+  homeShadeData = exact;
+  const source = map.getSource(HOME_SHADE.source);
+  if (source && typeof source.setData === "function") source.setData(homeShadeData);
+  else addHomeShadeLayers(true);
+}
+// the region a registry entry's rectangle makes (bbox [west, south, east,
+// north], west > east across the antimeridian), so the shade draws at load
+// from the small registry; its outline is left out, since a rectangle is
+// not the border
+function registryShadeRegion(entry) {
+  const b = entry && entry.bbox;
+  if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isFinite)) return null;
+  const [west, south, rawEast, north] = b;
+  const east = rawEast < west ? rawEast + 360 : rawEast;
+  const ring = [[west, south], [east, south], [east, north], [west, north], [west, south]];
+  return { code: entry.code, name: entry.name, boxes: [b], rings: [ring] };
+}
+async function applyRegistryHomeShade() {
+  if (!HANDOFF_HOME || homeShadeExact || homeShadeData) return;
+  try {
+    const res = await fetch(`${SHARED_BASE}data/country-registry.json`);
+    if (!res.ok) return;
+    const doc = await res.json();
+    const entry = ((doc && doc.countries) || []).find((c) => c.code === HANDOFF_HOME);
+    const features = homeShadeFeatures(registryShadeRegion(entry));
+    if (!features || homeShadeExact || homeShadeData) return;
+    features.features = features.features.filter((f) => f.properties.part === "shade");
+    homeShadeData = features;
+    addHomeShadeLayers(true);
+  } catch (err) {
+    // the map stays unshaded until the boundary manifest is read
+  }
 }
 
 function addCustomLayers() {
@@ -3640,6 +3843,8 @@ function geocodeCandidate(parts) {
     heading: [name, ...place].join(", "),
     coords: [p.lng, p.lat],
     zoom: geocodeZoom(kind),
+    areaKind: kind,
+    extent: Array.isArray(p.extent) && p.extent.length === 4 && p.extent.every(Number.isFinite) ? p.extent : null,
     source: p.source || ""
   };
 }
@@ -3653,6 +3858,8 @@ function photonParts(feature) {
     county: props.county, state: props.state, country: props.country,
     countryCode: String(props.countrycode || "").toLowerCase(),
     type: props.type, osmKey: props.osm_key, osmValue: props.osm_value,
+    // photon's extent is [west, north, east, south]; parts keep [west, south, east, north]
+    extent: Array.isArray(props.extent) && props.extent.length === 4 ? [Number(props.extent[0]), Number(props.extent[3]), Number(props.extent[2]), Number(props.extent[1])] : null,
     lng: coords ? Number(coords[0]) : NaN, lat: coords ? Number(coords[1]) : NaN, source: "photon"
   };
 }
@@ -3666,6 +3873,8 @@ function nominatimParts(result) {
     city: a.city || a.town || a.village, county: a.county, state: a.state, country: a.country,
     countryCode: String(a.country_code || "").toLowerCase(),
     type: r.addresstype || r.type, osmKey: r.category || r.class, osmValue: r.type,
+    // nominatim's boundingbox is [south, north, west, east] as strings
+    extent: Array.isArray(r.boundingbox) && r.boundingbox.length === 4 ? [Number(r.boundingbox[2]), Number(r.boundingbox[0]), Number(r.boundingbox[3]), Number(r.boundingbox[1])] : null,
     lng: Number(r.lon), lat: Number(r.lat), source: "nominatim"
   };
 }
@@ -3891,14 +4100,14 @@ function loadedPlaceItems() {
 // the candidates for a query: on submit, nominatim joins when photon has
 // nothing or cannot be reached
 const searchCache = new Map();
-const SEARCH_FILTER_NEAR_METRES = 100000;
 async function searchCandidates(query, opts = {}) {
   const filter = searchFilterCandidate(query, { prefix: !opts.submit });
   const centre = map.getCenter();
   const places = placeNameCandidates(query, loadedPlaceItems(), [centre.lng, centre.lat], haversineMetres, SEARCH_LIMIT);
-  if (filter && !opts.submit && query.trim().length <= 4 && !places.length) {
-    // a short tradition word needs no address lookup while typing
-    return { candidates: [filter], unreachable: false };
+  if (filter) {
+    // a tradition or denomination word, or the start of one, is read on this
+    // device only: it is never sent to an address service
+    return { candidates: mergeSearchCandidates(filter, places, []), unreachable: false };
   }
   const cacheKey = `${searchFold(query)}|${JSON.stringify(searchBias())}`;
   let parts = searchCache.get(cacheKey);
@@ -3920,13 +4129,10 @@ async function searchCandidates(query, opts = {}) {
     parts = [];
   }
   const bounds = map.getBounds();
-  let addresses = geocodeCandidates(parts, RC.geocode && RC.geocode.country, {
+  const addresses = geocodeCandidates(parts, RC.geocode && RC.geocode.country, {
     centre: [centre.lng, centre.lat],
     bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
   });
-  // a tradition word is mostly a filter: an address of that name far from
-  // the view (another country's "Mosque Street") is left out
-  if (filter) addresses = addresses.filter((a) => haversineMetres([centre.lng, centre.lat], a.coords) <= SEARCH_FILTER_NEAR_METRES);
   return { candidates: mergeSearchCandidates(filter, places, addresses), unreachable };
 }
 
@@ -3967,7 +4173,7 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
     shownFor = query;
     list.innerHTML = found.map((option, i) =>
       `<li id="${idPrefix}-${i}" role="option" aria-selected="false" class="suggest-option suggest-${escText(option.kind || "item")}" data-index="${i}">` +
-      `<span class="suggest-label">${escText(option.label)}</span>` +
+      `<span class="suggest-label" dir="auto">${escText(option.label)}</span>` +
       (option.detail ? `<span class="suggest-detail">${escText(option.detail)}</span>` : "") +
       `</li>`).join("");
     list.hidden = !found.length;
@@ -4083,16 +4289,41 @@ function chooseSearchCandidate(option) {
     return;
   }
   setDockOpen(false);
+  // a new search starts afresh: the card of an earlier place closes and a
+  // tradition shown alone shows all again
+  if (activePlacePopup) activePlacePopup.remove();
+  if (traditionFocus) setTraditionFocus(null);
   if (option.kind === "place") {
     choosePlaceRow({ key: option.key, coords: option.coords, feature: option.feature, dated: false });
     return;
   }
   const [lon, lat] = option.coords;
-  if (IS_MOBILE || prefersReducedMotion()) map.jumpTo({ center: [lon, lat], zoom: option.zoom });
-  else flyTo([lon, lat], option.zoom);
+  const bounds = searchFitBounds(option);
+  if (bounds) {
+    // an area with an extent (a suburb, a town) is fitted whole, and the
+    // summary is headed with its name until the map is moved by hand
+    map.fitBounds(bounds, { padding: chromePadding(), maxZoom: Math.max(option.zoom || 14, 12), duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
+    setSummaryArea(option.label);
+  } else if (IS_MOBILE || prefersReducedMotion()) {
+    map.jumpTo({ center: [lon, lat], zoom: option.zoom });
+  } else {
+    flyTo([lon, lat], option.zoom);
+  }
   hideClickHint();
   setPin({ lng: lon, lat }, { quiet: true });
-  openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat] });
+  openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat] }, { focusHeading: true });
+}
+// the box a chosen area is fitted to: its extent, for an area kind only and
+// only when the extent holds its point; null for an address or a street
+function searchFitBounds(option) {
+  const b = option && option.extent;
+  if (!b || b.length !== 4 || !b.every(Number.isFinite)) return null;
+  if (!["Suburb", "Locality", "Village", "Town", "City", "District", "Region"].includes(option.areaKind)) return null;
+  const [west, south, east, north] = b;
+  if (!(west < east && south < north)) return null;
+  const [lng, lat] = option.coords || [];
+  if (!(lng >= west && lng <= east && lat >= south && lat <= north)) return null;
+  return [[west, south], [east, north]];
 }
 function searchFoundNothing(query, result) {
   hideClickHint();
@@ -4222,6 +4453,7 @@ async function loadDenominationBuckets() {
     denominationLabelByAlias = denominationLabelMap(tax);
     // the summary folds the taxonomy's religion aliases into their tradition
     religionTags = religionTagMap(tax, KNOWN_RELIGIONS);
+    try { refreshTraditionSpellings(); } catch (err) { /* the map draws them on its next style load */ }
     christianBuckets = CHRISTIAN_BUCKET_CODES.map((code) => {
       const entry = (tax.denominations || []).find((d) => d.code === code);
       if (!entry) return null;
@@ -4299,10 +4531,12 @@ function placeFilterSelection() {
 function currentFilterClauses(selection = placeFilterSelection()) {
   if (allFiltersOn()) return null;
   const { fullReligions, otherChecked, christianPartial } = selection;
-  const rel = ["coalesce", ["get", "religion"], "unknown"];
+  // the tradition the summary counts a place under, so the filters, the dots'
+  // colours and the counts agree on every spelling
+  const rel = religionKeyExpression(KNOWN_RELIGIONS, religionTags || religionTagMap(null, KNOWN_RELIGIONS));
   const parts = [
     fullReligions.length ? ["match", rel, fullReligions, true, false] : false,
-    otherChecked ? ["!", ["match", rel, KNOWN_RELIGIONS, true, false]] : false
+    otherChecked ? ["==", rel, "unknown"] : false
   ];
   if (christianPartial) {
     // partially-selected christianity: only the chosen buckets pass
@@ -4314,9 +4548,9 @@ function currentFilterClauses(selection = placeFilterSelection()) {
 }
 
 function placePassesFilters(props, selection) {
-  const religion = props.religion ?? "unknown";
+  const religion = traditionKey(props.religion, KNOWN_RELIGIONS);
   if (selection.fullReligions.includes(religion)) return true;
-  if (!KNOWN_RELIGIONS.includes(religion)) return selection.otherChecked;
+  if (religion === "unknown") return selection.otherChecked;
   if (religion === "christian" && selection.christianPartial) {
     const denom = String(props.denomination ?? "").toLowerCase();
     return denominationMatch(denom, christianBuckets, denomFilterState);
@@ -4328,6 +4562,7 @@ function applyFilters() {
   const selection = placeFilterSelection();
   const clauses = currentFilterClauses(selection);
   if (map.getLayer(LAYERS.places)) map.setFilter(LAYERS.places, clauses);
+  if (map.getLayer(LAYERS.marks)) map.setFilter(LAYERS.marks, clauses);
   if (map.getLayer(LAYERS.overview)) map.setFilter(LAYERS.overview, clauses);
   if (map.getLayer(LAYERS.possible)) map.setFilter(LAYERS.possible, clauses);
   if (map.getLayer(LAYERS.possibleHalo)) map.setFilter(LAYERS.possibleHalo, clauses);
@@ -4634,6 +4869,8 @@ function summaryCollapsedText(summary, opts = {}) {
   if (!total) return s.partial ? "Counting places…" : "No mapped places in view";
   const number = total.toLocaleString("en-NZ");
   const noun = total === 1 ? "place" : "places";
+  // some place tiles failed: the count covers only what loaded
+  if (s.coverage === "partial") return `Partial coverage · ${number} ${noun} loaded`;
   if (s.focus) {
     const shown = (Number(s.focus.count) || 0).toLocaleString("en-NZ");
     return `Showing ${s.focus.word}: ${shown} of ${number}${s.sampled ? " (sample)" : ""}`;
@@ -4645,7 +4882,11 @@ function summaryCollapsedText(summary, opts = {}) {
     if (lead) return `${s.sampled ? places : `${number} ${noun}`} · ${lead}`;
   }
   const traditions = Number(s.traditions) || 0;
-  return traditions ? `${places} · ${traditions} ${traditions === 1 ? "tradition" : "traditions"}` : places;
+  const tags = Number(s.otherTags) || 0;
+  const parts = [places];
+  if (traditions) parts.push(`${traditions} ${traditions === 1 ? "tradition" : "traditions"}`);
+  if (tags) parts.push(`${tags} other ${tags === 1 ? "tag" : "tags"}`);
+  return parts.join(" · ");
 }
 // the leading traditions in words for a phone's pill: "mostly Christian, 6
 // Muslim" when one holds two thirds of the places or more, else the two largest
@@ -4669,6 +4910,15 @@ function summaryLeadText(summary) {
 function noneMappedLine(counts, labels) {
   const none = (labels || []).filter((c) => c.key !== "unknown" && !(counts && counts[c.key] > 0)).map((c) => c.label);
   return none.length ? `None mapped in view: ${none.join(", ")}` : "";
+}
+// what the summary may say of the traditions it did not find: nothing while
+// places load or when some failed to load, "Not shown in this sample" for a
+// sample, else "None mapped in view"
+function absenceLine(summary, labels) {
+  const s = summary || {};
+  if (s.state !== "ready" || !s.total || s.partial || s.coverage === "partial") return "";
+  const line = noneMappedLine(s.counts, labels);
+  return line && s.sampled ? line.replace("None mapped in view", "Not shown in this sample") : line;
 }
 // rendered features to counts: one count per place (a grid-thinned dot adds
 // the places it stands for, its n), each openstreetmap object once however
@@ -4702,11 +4952,45 @@ function religionTagMap(taxonomy, knownKeys) {
   NOT_A_TRADITION.forEach((value) => out.set(value, ""));
   return out;
 }
-let religionTags = null;
+// the palette key a place draws, counts and filters under, as a style
+// expression: its religion tag in lower case, each spelling the summary folds
+// (aliases: tag → palette key, or "" for a value that names none) read as its
+// tradition, anything else "unknown"
+function religionKeyExpression(knownKeys, aliases) {
+  const rel = ["downcase", ["to-string", ["coalesce", ["get", "religion"], ""]]];
+  const groups = new Map(knownKeys.map((key) => [key, [key]]));
+  (aliases || new Map()).forEach((code, tag) => {
+    if (!code || !groups.has(code) || knownKeys.includes(tag)) return;
+    groups.get(code).push(tag, tag.replace(/_/g, " "));
+  });
+  const out = ["match", rel];
+  const used = new Set();
+  groups.forEach((spellings, key) => {
+    const list = spellings.filter((s) => s && !used.has(s) && used.add(s));
+    if (list.length) out.push(list.length === 1 ? list[0] : list, key);
+  });
+  out.push("unknown");
+  return out;
+}
+// the dot colour of each palette key, grey for the rest
+function religionColourExpression(knownKeys, aliases, labels) {
+  const out = ["match", religionKeyExpression(knownKeys, aliases)];
+  knownKeys.forEach((key) => {
+    const entry = (labels || []).find((c) => c.key === key);
+    if (entry) out.push(key, entry.color);
+  });
+  const unknown = (labels || []).find((c) => c.key === "unknown");
+  out.push(unknown ? unknown.color : "#9ca3af");
+  return out;
+}
+// the raw spellings seen in the tiles for each tradition outside the palette,
+// so one shown alone can be picked out on the map by its own tags
+const otherTagSpellings = new Map();
 function traditionTally(features, knownKeys, aliases = new Map()) {
   const counts = { unknown: 0 };
   knownKeys.forEach((key) => { counts[key] = 0; });
   const otherCounts = {};
+  const otherRaw = {};
   let unrecorded = 0;
   const seen = new Set();
   let total = 0;
@@ -4729,13 +5013,22 @@ function traditionTally(features, knownKeys, aliases = new Map()) {
       counts[religion] += places;
     } else {
       counts.unknown += places;
-      if (religion && religion !== "unknown") otherCounts[religion] = (otherCounts[religion] || 0) + places;
-      else unrecorded += places;
+      if (religion && religion !== "unknown") {
+        const key = otherTraditionKey(religion);
+        otherCounts[key] = (otherCounts[key] || 0) + places;
+        if (!otherRaw[key]) otherRaw[key] = [];
+        if (!otherRaw[key].includes(raw)) otherRaw[key].push(raw);
+      } else {
+        unrecorded += places;
+      }
     }
   });
   const others = Object.keys(otherCounts).sort();
-  const traditions = knownKeys.filter((key) => counts[key] > 0).length + others.length;
-  return { counts, total, traditions, others, otherCounts, unrecorded };
+  // a tradition is a palette tradition or another with a name of its own;
+  // the other tags are counted apart ("6 traditions · 11 other tags")
+  const named = others.filter((key) => otherTraditionName(key));
+  const traditions = knownKeys.filter((key) => counts[key] > 0).length + named.length;
+  return { counts, total, traditions, others, otherCounts, otherRaw, otherTags: others.length - named.length, unrecorded };
 }
 // the summary's name for assistive technology, with the verb its press does
 function countsToggleName(text) {
@@ -4751,11 +5044,17 @@ function summaryForPill() {
 function focusCountOf(s, key) {
   if (!s || !s.counts) return 0;
   if (key === "other") return Object.values(s.otherCounts || {}).reduce((a, b) => a + b, 0);
+  if (String(key).startsWith("other:")) return (s.otherCounts || {})[String(key).slice(6)] || 0;
   if (key === "unrecorded") return s.unrecorded || 0;
   return s.counts[key] || 0;
 }
 function renderCountsToggle() {
   const s = summaryForPill();
+  const retry = document.getElementById("counts-retry");
+  // the map's banner carries its own Retry; the pill's waits until it is gone
+  const banner = document.getElementById("map-banner");
+  const bannerShown = Boolean(banner && !banner.hidden);
+  if (retry) retry.hidden = bannerShown || !((s.state === "ready" && s.coverage === "partial") || (s.state === "unavailable" && placesLoadProblem));
   const marks = (countsTopThree || []).map((c) => traditionMarkSvg(c.key, c.color)).join("");
   const draw = (text) => {
     countsToggle.innerHTML =
@@ -4795,6 +5094,10 @@ if (countsToggle) {
     syncCountsToggleLabel();
     updateCounts();
   });
+}
+{
+  const retry = document.getElementById("counts-retry");
+  if (retry) retry.addEventListener("click", () => retryMapLoad());
 }
 // the open summary and the census bar share a phone's top: the summary folds
 // the census panel and its bar while it is open, and the census panel, opened,
@@ -4870,7 +5173,7 @@ function renderCounts(summary) {
   if (share) share.innerHTML = "";
   if (countsHint) {
     const message = ready
-      ? (total ? "" : "No mapped places in this view. An area without dots may be unmapped.")
+      ? (total ? "" : s.partial ? "Counting places…" : "No mapped places in this view. An area without dots may be unmapped.")
       : summaryCollapsedText(s);
     countsHint.textContent = message;
     countsHint.style.display = message ? "block" : "none";
@@ -4895,8 +5198,10 @@ function renderCounts(summary) {
         `<button type="button" class="count-row count-row-other${dimmed}" aria-expanded="${countsOthersOpen ? "true" : "false"}" aria-controls="countsOthers">` +
         `<span class="legend">${traditionMarkSvg("unknown", c.color)}${escText(c.word)}</span>` +
         `<span class="count-value">${value.toLocaleString("en-NZ")}</span></button>` +
-        `<div id="countsOthers" class="count-others"${countsOthersOpen ? "" : " hidden"}><ul>` +
-        c.names.map((o) => `<li><span>${escText(o.word)}</span><span class="count-value">${o.count.toLocaleString("en-NZ")}</span></li>`).join("") +
+        `<div id="countsOthers" class="count-others"${countsOthersOpen ? "" : " hidden"}><p class="count-others-note">As tagged in OpenStreetMap</p><ul>` +
+        c.names.map((o) => o.named
+          ? `<li><button type="button" class="count-other-row" data-key="other:${escText(o.key)}" aria-pressed="${traditionFocus === `other:${o.key}` ? "true" : "false"}"><span dir="auto">${escText(o.word)}</span><span class="count-value">${o.count.toLocaleString("en-NZ")}</span></button></li>`
+          : `<li class="count-other-tag"><span dir="auto">${escText(o.word)}</span><span class="count-value">${o.count.toLocaleString("en-NZ")}</span></li>`).join("") +
         `</ul><button type="button" class="counts-link" data-key="other" aria-pressed="${pressed ? "true" : "false"}">Show these alone</button></div>`;
     } else {
       item.innerHTML =
@@ -4908,8 +5213,23 @@ function renderCounts(summary) {
   });
   countsList.style.display = rows.length ? "grid" : "none";
   if (share) share.hidden = !rows.length;
+  // one changing line under the rows, labelled as recorded in openstreetmap
+  let factEl = document.getElementById("countsFact");
+  if (!factEl && countsList.parentNode) {
+    factEl = document.createElement("p");
+    factEl.id = "countsFact";
+    factEl.className = "count-fact";
+    countsList.after(factEl);
+  }
+  if (factEl) {
+    const fact = ready && !s.sampled && !s.partial && !s.coverage ? s.fact : null;
+    factEl.hidden = !fact;
+    factEl.innerHTML = fact
+      ? `${escText(fact.lead)} <span dir="auto">${escText(fact.name)}</span>${escText(fact.tail)} <span class="fact-source">as recorded in OpenStreetMap</span>`
+      : "";
+  }
   if (none) {
-    const line = ready && total ? noneMappedLine(counts, countLabels) : "";
+    const line = absenceLine(s, countLabels);
     none.textContent = line;
     none.hidden = !line;
   }
@@ -4921,6 +5241,7 @@ function renderCounts(summary) {
   if (sample) {
     const notes = [];
     if (ready && s.partial) notes.push("Places are still loading; the count will grow.");
+    if (ready && s.coverage === "partial") notes.push("Partial coverage: some places in this view could not load, so the counts cover only what loaded.");
     if (ready && s.sampled) notes.push("The map draws a sample of places at this zoom. Zoom in to show them all.");
     if (ready && s.period) notes.push("Counts the dated places drawn for the census year.");
     if (filtersOffCount()) notes.push(`Filters are on: ${filterChipLabel(filtersHiddenNames())}.`);
@@ -4939,6 +5260,47 @@ function renderCounts(summary) {
   syncCountsToggleLabel();
 }
 
+// the summary's one changing line, from the places in view as recorded in
+// openstreetmap: the earliest recorded start, else a tradition with one place
+// only. places is [{ name, religion, start }]; keyFor and wordFor read a
+// religion tag. null when nothing in view supports a line
+function summaryFact(places, keyFor, wordFor, thisYear = new Date().getFullYear()) {
+  let earliest = null;
+  const byKey = new Map();
+  (places || []).forEach((place) => {
+    const name = String(place.name || "").trim();
+    const match = /^\s*(\d{3,4})(?:\b|-)/.exec(String(place.start === undefined || place.start === null ? "" : place.start));
+    const year = match ? Number(match[1]) : NaN;
+    if (name && Number.isFinite(year) && year <= thisYear && (!earliest || year < earliest.year || (year === earliest.year && name < earliest.name))) {
+      earliest = { name, year };
+    }
+    const key = keyFor(place.religion);
+    if (!key || key === "unknown" || key === "other") return;
+    const seen = byKey.get(key) || [];
+    seen.push(name);
+    byKey.set(key, seen);
+  });
+  if (earliest) return { lead: "Earliest recorded start here:", name: earliest.name, tail: `, ${earliest.year}` };
+  if (byKey.size < 2) return null;
+  const alone = [...byKey.entries()].filter(([, names]) => names.length === 1 && names[0]);
+  if (!alone.length) return null;
+  const [key, [name]] = alone.sort((a, b) => String(wordFor(a[0])).localeCompare(String(wordFor(b[0]))))[0];
+  return { lead: `The only ${wordFor(key)} place in view:`, name, tail: "" };
+}
+
+// a chosen area's name heads the summary until the map is moved by hand
+let summaryArea = null;
+function summaryHeading(area) {
+  return area ? `${area}: mapped places in view` : "Mapped places in this view";
+}
+function setSummaryArea(name) {
+  summaryArea = name || null;
+  const heading = document.getElementById("counts-heading");
+  if (heading) heading.textContent = summaryHeading(summaryArea);
+}
+map.on("moveend", (event) => {
+  if (summaryArea && event && event.originalEvent) setSummaryArea(null);
+});
 // a row of the summary shows that tradition alone; pressing it again, or
 // the chip, shows them all. the other-traditions row opens its names
 let countsOthersOpen = false;
@@ -4972,8 +5334,11 @@ function summaryRows(s, labels) {
   const grey = unknown ? unknown.color : "#9ca3af";
   const otherCounts = (s && s.otherCounts) || {};
   const names = Object.keys(otherCounts)
-    .map((key) => ({ key, word: tagWords(key), count: otherCounts[key] }))
-    .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
+    .map((key) => {
+      const name = otherTraditionName(key);
+      return { key, word: name || tagWords(key), named: Boolean(name), count: otherCounts[key] };
+    })
+    .sort((a, b) => b.named - a.named || b.count - a.count || a.word.localeCompare(b.word));
   if (names.length) {
     rows.push({ key: "other", word: `Other traditions (${names.length})`, color: grey, count: names.reduce((sum, o) => sum + o.count, 0), names });
   }
@@ -5009,11 +5374,25 @@ function measureSummary() {
     if (!layers.length || !sourceSettled(sourceId)) return { state: "loading" };
   }
   const tally = traditionTally(features, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)));
+  Object.entries(tally.otherRaw || {}).forEach(([key, raws]) => {
+    const seen = otherTagSpellings.get(key) || new Set();
+    raws.forEach((raw) => seen.add(raw));
+    otherTagSpellings.set(key, seen);
+  });
   const sampled = mode === "period" ? false : zoom < 6 ? true : placesCountsSampled(zoom, drawnPlacesTileZooms());
   // tiles still arriving: the count so far is labelled as partial
   const sourceId = mode === "period" ? DATED.source : zoom < 6 ? SOURCES.overview : SOURCES.places;
   const partial = !placesLoadProblem && layers.length > 0 && !sourceSettled(sourceId);
-  return { state: "ready", ...tally, sampled, partial, period: mode === "period" };
+  // some tiles failed while others drew: the counts are a partial coverage
+  const coverage = (placesLoadProblem === "tiles" || placesLoadProblem === "offline") && features.length ? "partial" : null;
+  // the changing line reads only a whole count: not a sample, not while
+  // places load, not with tiles missing
+  const fact = sampled || partial || coverage ? null : summaryFact(
+    features.map((f) => ({ name: (f.properties || {}).name, religion: (f.properties || {}).religion, start: (f.properties || {}).start_date })),
+    (religion) => traditionKey(religion, KNOWN_RELIGIONS),
+    (key) => traditionWords(key, countLabels)
+  );
+  return { state: "ready", ...tally, sampled, partial, coverage, fact, period: mode === "period" };
 }
 
 function updateCounts() {
@@ -5056,7 +5435,10 @@ function showTileStatus() {
   tileTimer = setTimeout(() => {
     tileTimer = null;
     if (map.loaded()) return;
+    // an open card on a phone keeps its last action clear: the line waits
+    if (IS_MOBILE && activePlacePopup) return;
     tileStatus.classList.add("visible");
+    tileStatus.removeAttribute("aria-hidden");
     if (tileFailsafe) clearTimeout(tileFailsafe);
     tileFailsafe = setTimeout(hideTileStatus, 12000);
   }, 450);
@@ -5067,6 +5449,8 @@ function hideTileStatus() {
   tileTimer = null;
   tileFailsafe = null;
   tileStatus.classList.remove("visible");
+  // idle, the line is not read out
+  tileStatus.setAttribute("aria-hidden", "true");
 }
 
 // ── census overlay: area choropleths ────────────────────────────────
@@ -5079,6 +5463,9 @@ const CENSUS = {
   source: "nz-census",
   fill: "nz-census-fill",
   hatch: "nz-census-hatch",
+  // a change measure at the first census: every area hatched, since there
+  // is no earlier census to compare
+  firstHatch: "nz-census-first-hatch",
   line: "nz-census-line",
   hover: "nz-census-hover"
 };
@@ -5385,6 +5772,11 @@ function syncCensusPanel() {
   if (censusPanel && !censusPanel.hidden) fitCensusPanel();
   // the open summary takes the bar's place, so the bar folds away
   if (censusFold) censusFold.hidden = off || censusPanelOpen || countsUserEnabled;
+  const foldRow = document.getElementById("census-fold-row");
+  if (foldRow && censusFold) foldRow.hidden = censusFold.hidden;
+  // a phone shows the data pill only while the layer is off (its press turns
+  // it on); with the layer on, the folded bar is the census row
+  if (typeof document !== "undefined" && document.body) document.body.classList.toggle("census-on", !off);
   if (!censusToggle) return;
   const noun = RC.dataNoun || "Census";
   const caret = censusToggle.querySelector(".census-caret");
@@ -5452,10 +5844,20 @@ let CENSUS_TIMELINE = Array.isArray(activeDomain().timeline)
   ? activeDomain().timeline.slice().sort((a, b) => a.year - b.year)
   : null;
 function censusSliderYears() {
-  if (CENSUS_TIMELINE) return CENSUS_TIMELINE.map((t) => t.year);
   const store = censusActive();
-  return store ? store.years : [];
+  const all = CENSUS_TIMELINE ? CENSUS_TIMELINE.map((t) => t.year) : store ? store.years : [];
+  return changeSliderYears(all, pulotuState.active ? null : censusState.metric, censusState.year);
 }
+// a change measure offers only the years with an earlier census; the first
+// census stays on the slider only while it is the year shown (a change
+// measure chosen there), so the slider never disagrees with the map
+function changeSliderYears(years, metric, year) {
+  if (!isChangeMetric(metric) || !Array.isArray(years) || years.length < 2) return years;
+  const first = Math.min(...years);
+  return years.filter((y) => y !== first || y === year);
+}
+// the years the slider was built with: its stops do not move under a drag
+let censusSliderBuiltYears = null;
 // dragging across an era boundary triggers an async level load; the
 // token keeps a stale load from clobbering the latest requested year
 let censusYearRequestToken = 0;
@@ -5562,6 +5964,49 @@ function rampColour(stops, t) {
 }
 function rampGradient(stops) {
   return `linear-gradient(to right, ${stops.map((s) => `rgb(${s[0]}, ${s[1]}, ${s[2]})`).join(", ")})`;
+}
+
+// the change measures difference two censuses
+function isChangeMetric(metric) {
+  return metric === "religious_change" || metric === "religious_affiliation_count_change";
+}
+// the two years a change measure compares at this year ("2013 to 2018"), or
+// null at the first census, which has no earlier one
+function changeYearWords(years, year) {
+  const sorted = [...(years || [])].sort((a, b) => a - b);
+  const idx = sorted.indexOf(year);
+  return idx > 0 ? `${sorted[idx - 1]} to ${year}` : null;
+}
+// the measure a change is taken in, for the area card's lines
+function changeBaseMetric(metric) {
+  if (metric === "religious_change") return "religious_affiliation_percent";
+  if (metric === "religious_affiliation_count_change") return "religious_affiliation_count";
+  return metric;
+}
+// one line per pair of censuses for the area card: points is [[year, value
+// or null], ...] in the chosen measure (or, for a change measure, its
+// change at each year); percent says the measure is a share, so its
+// difference reads in points. a pair with a value missing says so
+function censusChangeLines(points, { change = false, percent = false, format = (v) => String(v) } = {}) {
+  const sorted = [...(points || [])].sort((a, b) => a[0] - b[0]);
+  const lines = [];
+  for (let i = 1; i < sorted.length; i += 1) {
+    const [from] = sorted[i - 1];
+    const [to, now] = sorted[i];
+    const before = sorted[i - 1][1];
+    const delta = change ? now : (Number.isFinite(now) && Number.isFinite(before) ? now - before : null);
+    if (!Number.isFinite(delta)) {
+      lines.push({ from, to, delta: null, words: `${from} to ${to}: not compared` });
+      continue;
+    }
+    const size = Math.abs(delta);
+    const amount = percent ? `${size.toFixed(1)} points` : format(size);
+    const words = size < (percent ? 0.05 : 1e-9)
+      ? `${from} to ${to}: no change`
+      : `${from} to ${to}: ${delta > 0 ? "up" : "down"} ${amount}`;
+    lines.push({ from, to, delta, words });
+  }
+  return lines;
 }
 
 // change is computed against the previous census; the first year has none
@@ -5679,10 +6124,16 @@ function syncCensusYearSelect() {
   if (!censusYearSelect || !store) return;
   const previous = String(censusState.year);
   censusYearSelect.innerHTML = "";
+  // a change measure is offered only at years with an earlier census, each
+  // named by the two years it compares; the first census stays listed only
+  // while it is the year shown, so the select never disagrees with the map
+  const change = isChangeMetric(censusState.metric) && !pulotuState.active;
   [...store.years].sort((a, b) => b - a).forEach((y) => {
+    const pair = change ? changeYearWords(store.years, y) : null;
+    if (change && !pair && String(y) !== previous) return;
     const option = document.createElement("option");
     option.value = String(y);
-    option.textContent = String(y);
+    option.textContent = change ? (pair || `${y} (no earlier census)`) : String(y);
     censusYearSelect.appendChild(option);
   });
   censusYearSelect.value = previous;
@@ -5956,6 +6407,12 @@ function ensureHatchImage() {
   map.addImage("partial-hatch", g.getImageData(0, 0, s, s), { pixelRatio: 2 });
 }
 
+// the first-census hatch shows only for a change measure at the first year
+function censusFirstHatchOpacity() {
+  const store = censusActive();
+  if (!store || pulotuState.active || !isChangeMetric(censusState.metric)) return 0;
+  return changeYearWords(store.years, censusState.year) ? 0 : 0.85;
+}
 // per-feature opacity for the hatch layer: hatch exactly the units the fill
 // paints with a value, so no-data washes never read as hatched data.
 function censusHatchOpacityExpression() {
@@ -6020,6 +6477,7 @@ function censusBeforeId() {
     ...Object.values(LAYERS),
     CENSUS.fill,
     CENSUS.hatch,
+    CENSUS.firstHatch,
     CENSUS.line,
     CENSUS.hover
   ]);
@@ -6087,6 +6545,13 @@ function addCensusLayers() {
       paint: { "fill-pattern": "partial-hatch", "fill-opacity": censusHatchOpacityExpression() }
     }, beforeId);
   }
+  ensureHatchImage();
+  map.addLayer({
+    id: CENSUS.firstHatch,
+    type: "fill",
+    source: CENSUS.source,
+    paint: { "fill-pattern": "partial-hatch", "fill-opacity": censusFirstHatchOpacity() }
+  }, beforeId);
   map.addLayer({
     id: CENSUS.line,
     type: "line",
@@ -6107,7 +6572,7 @@ function addCensusLayers() {
 }
 
 function removeCensusLayers() {
-  [CENSUS.hover, CENSUS.line, CENSUS.hatch, CENSUS.fill].forEach((id) => {
+  [CENSUS.hover, CENSUS.line, CENSUS.firstHatch, CENSUS.hatch, CENSUS.fill].forEach((id) => {
     if (map.getLayer(id)) map.removeLayer(id);
   });
   if (map.getSource(CENSUS.source)) map.removeSource(CENSUS.source);
@@ -6298,12 +6763,15 @@ function openCensusPopup(feature, lngLat) {
     const flagged = rowNoted(row, store.universalFlags);
     if (flagged) anyFlagged = true;
     const selected = year === censusState.year ? ' class="census-year-selected"' : "";
+    // each cell carries its column's name, so a narrow card can stack a
+    // year's row as labelled lines
+    const cell = (label, body) => `<td data-label="${escText(label)}">${body}</td>`;
     return `<tr${selected}>
-      <td>${escText(year)}${flagged ? "*" : ""}</td>
-      ${showActive ? `<td>${fmtActive(row[activeMetric])}${activeIsShare ? shareMark(row) : ""}</td>` : ""}
-      ${hasCountMetric ? `<td>${Number.isFinite(row.religious_affiliation_count) ? countDef.format(row.religious_affiliation_count) : "–"}</td>` : ""}
-      ${hasAffiliationPercent ? `<td>${fmtPercent(row.religious_affiliation_percent)}${shareMark(row)}</td>` : ""}
-      ${hasNoReligion ? `<td>${fmtPercent(row.no_religion_percent)}${shareMark(row)}</td>` : ""}
+      <th scope="row">${escText(year)}${flagged ? "*" : ""}</th>
+      ${showActive ? cell(activeDef.label, `${fmtActive(row[activeMetric])}${activeIsShare ? shareMark(row) : ""}`) : ""}
+      ${hasCountMetric ? cell(countLabel, Number.isFinite(row.religious_affiliation_count) ? countDef.format(row.religious_affiliation_count) : "–") : ""}
+      ${hasAffiliationPercent ? cell(affiliationLabel, `${fmtPercent(row.religious_affiliation_percent)}${shareMark(row)}`) : ""}
+      ${hasNoReligion ? cell(noReligionLabel, `${fmtPercent(row.no_religion_percent)}${shareMark(row)}`) : ""}
     </tr>`;
   }).join("");
   // the mapped places are one count from one snapshot, given once below the
@@ -6347,9 +6815,11 @@ function openCensusPopup(feature, lngLat) {
       }).join("") +
       `</div>`
     : "";
+  const changeHtml = censusChangeHtml(store, code);
   const html =
     censusAreaHeaderHtml(name) +
     `<div class="card-scroll">` +
+    changeHtml +
     `<div class="census-table-wrap"><table class="census-table">` +
     `<thead><tr><th>${RC.dataNoun || "Census"}</th>${showActive ? `<th>${activeDef.label}</th>` : ""}${hasCountMetric ? `<th>${countLabel}</th>` : ""}${hasAffiliationPercent ? `<th>${affiliationLabel}</th>` : ""}${hasNoReligion ? `<th>${noReligionLabel}</th>` : ""}</tr></thead>` +
     `<tbody>${rowsHtml}</tbody></table></div>` +
@@ -6370,6 +6840,34 @@ function openCensusPopup(feature, lngLat) {
     .addTo(map);
   trackPlacePopup(popup);
   requestAnimationFrame(() => clampPopupToViewport(popup));
+}
+
+// the area card's lines for the chosen measure, one per pair of censuses,
+// each with a small bar out from the middle (up to the right, down to the
+// left); none for place counts, which repeat one snapshot across the years
+function censusChangeHtml(store, code) {
+  const metric = censusState.metric;
+  if (pulotuState.active || !store || store.years.length < 2 || /^place_/.test(metric)) return "";
+  const def = CENSUS_METRICS[metric];
+  if (!def) return "";
+  const change = isChangeMetric(metric);
+  const base = changeBaseMetric(metric);
+  const baseDef = CENSUS_METRICS[base] || def;
+  const points = store.years.map((year) => [year, storeValue(store, code, year, change ? metric : base)]);
+  const lines = censusChangeLines(points, {
+    change,
+    percent: metric === "religious_change" || /_percent$/.test(base),
+    format: (v) => (baseDef.format ? baseDef.format(v) : String(v)).replace(/%$/, "")
+  });
+  if (!lines.some((line) => Number.isFinite(line.delta))) return "";
+  const largest = Math.max(...lines.map((line) => Math.abs(line.delta || 0))) || 1;
+  const items = lines.map((line) => {
+    const width = Number.isFinite(line.delta) ? Math.max(2, Math.round(50 * Math.abs(line.delta) / largest)) : 0;
+    const bar = width ? `<span class="${line.delta >= 0 ? "up" : "down"}" style="width:${width}%"></span>` : "";
+    return `<li><span class="census-change-words">${escText(line.words)}</span><span class="census-change-bar" aria-hidden="true">${bar}</span></li>`;
+  }).join("");
+  const title = change ? def.label : `${def.label}, change between censuses`;
+  return `<div class="place-note">${escText(title)}</div><ul class="census-change">${items}</ul>`;
 }
 
 // the september osm snapshot represents the recent past: when the census
@@ -6527,7 +7025,7 @@ function addDatedPlacesLayer() {
     layout: { visibility: "none" },
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 3.2, 9, 5.2, 16, 7.0],
-      "circle-color": religionColors,
+      "circle-color": dotColourExpression(),
       "circle-opacity": 0.9,
       "circle-stroke-width": 2,
       "circle-stroke-color": "#d68910"
@@ -6613,14 +7111,14 @@ function addDatedPlacesLayer() {
 }
 // a card's ways on: "Next nearest" opens that place's card (a dated one
 // when the row is dated), "Others of this tradition nearby" lists them
-function wireCardWays(popup, onward, tradition, props, coords, fromList) {
+function wireCardWays(popup, onward, tradition, props, coords, fromList, trail = []) {
   const popupEl = popup.getElement();
   const nextButton = popupEl.querySelector('[data-way="next"]');
   if (nextButton && onward && onward.next) {
     nextButton.addEventListener("click", () => {
       popup.remove();
-      if (onward.next.dated) openDatedPlaceCard(onward.next.feature, { focus: true, fromList });
-      else void handlePlaceFeatureClick(onward.next.feature, { lng: onward.next.coords[0], lat: onward.next.coords[1] }, { focus: true, fromList });
+      if (onward.next.dated) openDatedPlaceCard(onward.next.feature, { focus: true, fromList, trail });
+      else void handlePlaceFeatureClick(onward.next.feature, { lng: onward.next.coords[0], lat: onward.next.coords[1] }, { focus: true, fromList, trail });
     });
   }
   const sameButton = popupEl.querySelector('[data-way="same"]');
@@ -6628,7 +7126,8 @@ function wireCardWays(popup, onward, tradition, props, coords, fromList) {
     sameButton.addEventListener("click", () => {
       popup.remove();
       setTraditionFocus(tradition);
-      openPlacesPanel({ kind: "near", origin: coords, label: placeDisplayName(props) });
+      // the others of this tradition: the place itself is not one of them
+      openPlacesPanel({ kind: "near", origin: coords, label: placeDisplayName(props), exclude: [placeListKey(props, coords)] });
     });
   }
   const back = popupEl.querySelector(".card-back");
@@ -6648,12 +7147,15 @@ function openDatedPlaceCard(feature, opts = {}) {
   const fromList = Boolean(opts.fromList) || (IS_MOBILE && placesIsOpen());
   if (IS_MOBILE && placesIsOpen()) stepAsideFromList(placeListKey(pr, coords));
   const tradition = focusKeyFor(pr.religion, KNOWN_RELIGIONS);
-  const onward = onwardPlaces(collectPlaceRows(coords, { allTraditions: true, limit: Infinity }).rows, placeListKey(pr, coords), tradition, KNOWN_RELIGIONS);
+  const selfKey = placeListKey(pr, coords);
+  const trail = Array.isArray(opts.trail) ? opts.trail : [];
+  const onward = onwardPlaces(collectPlaceRows(coords, { allTraditions: true, limit: Infinity }).rows, selfKey, tradition, KNOWN_RELIGIONS, trail);
   const popup = new maplibregl.Popup({ maxWidth: "340px", className: "place-card-popup" })
     .setLngLat(coords)
     .setHTML(datedPlacePopupHtml(pr, coords, { fromList, onwardHtml: onwardHtml(onward, traditionWords(pr.religion, countLabels)) }))
     .addTo(map);
-  wireCardWays(popup, onward, tradition, pr, coords, fromList);
+  wireCardWays(popup, onward, tradition, pr, coords, fromList, [...trail, selfKey].slice(-30));
+  notePlaceInAddress(popup, pr, coords, Number.isFinite(pr.radius_m));
   trackPlacePopup(popup);
   markSelectedPlace(coords);
   popup.on("close", () => {
@@ -7040,7 +7542,7 @@ function populateMetricOptions() {
 // enforced at source level); the boundary line stays for orientation
 function setCensusFillForSource() {
   const vis = pulotuState.active ? "none" : "visible";
-  for (const id of [CENSUS.fill, CENSUS.hover]) {
+  for (const id of [CENSUS.fill, CENSUS.hover, CENSUS.firstHatch]) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
   }
 }
@@ -7107,8 +7609,14 @@ function syncPulotuCultures() {
 
 // the condition that picks out one tradition's dots ("unknown" stands for
 // every religion outside the palette and for none recorded)
-function traditionCondition(key, knownKeys, aliases = new Map()) {
+function traditionCondition(key, knownKeys, aliases = new Map(), otherSpellings = typeof otherTagSpellings === "undefined" ? null : otherTagSpellings) {
   const rel = ["downcase", ["to-string", ["coalesce", ["get", "religion"], "unknown"]]];
+  // one tradition outside the palette ("other:bahai"): the tags seen for it
+  if (String(key).startsWith("other:")) {
+    const want = String(key).slice(6);
+    const seen = otherSpellings && typeof otherSpellings.get === "function" ? otherSpellings.get(want) : null;
+    return ["match", rel, [...new Set([want, want.replace(/_/g, " "), ...(seen ? [...seen] : [])])], true, false];
+  }
   // the summary's folding (religionTagMap): each tag, with spaces for its
   // underscores, that stands for a palette tradition ("muslim") or for none ("")
   const spellings = (want) => {
@@ -7167,6 +7675,9 @@ function syncPlaceDotEra() {
   if (map.getLayer(LAYERS.places)) {
     map.setLayoutProperty(LAYERS.places, "visibility", hideSnapshot ? "none" : "visible");
   }
+  if (map.getLayer(LAYERS.marks)) {
+    map.setLayoutProperty(LAYERS.marks, "visibility", hideSnapshot ? "none" : "visible");
+  }
   // the stale fade is a step down, not a vanishing: the dots stay
   // readable on a historical year and the legend note carries the caveat
   const overviewBase = RC.overviewDotOpacity ?? 0.75;
@@ -7179,12 +7690,19 @@ function syncPlaceDotEra() {
   }
   if (map.getLayer(LAYERS.places)) {
     const censusFirst = censusState.enabled && !stale;
+    // from street zoom a dot is near opaque, so its mark reads on any basemap
     map.setPaintProperty(LAYERS.places, "circle-opacity", focusOpacityExpression(stale
       ? [6, 0.1, 9, 0.45, 12, 0.4, 18, 0.4]
       : censusFirst
-        ? [6, 0.08, 8, 0.45, 9, 0.85, 12, 0.75, 18, 0.7]
-        : [6, 0.2, 9, 0.85, 12, 0.75, 18, 0.7], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
+        ? [6, 0.08, 8, 0.45, 9, 0.85, 12, 0.75, DOT_MARK_MIN_ZOOM, 0.92, 18, 0.92]
+        : [6, 0.2, 9, 0.85, 12, 0.75, DOT_MARK_MIN_ZOOM, 0.92, 18, 0.92], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
     map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
+  }
+  if (map.getLayer(LAYERS.marks)) {
+    const markOpacity = stale ? 0.45 : 1;
+    map.setPaintProperty(LAYERS.marks, "icon-opacity", traditionFocus
+      ? ["case", traditionCondition(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined), markOpacity, 0.12]
+      : markOpacity);
   }
   // the possible or former rings go with the september snapshot dots
   syncPossiblePlaces(possibleRingsWanted(mode), stale);
@@ -7255,6 +7773,9 @@ function applyCensusPaint() {
   }
   if (map.getLayer(CENSUS.hatch)) {
     map.setPaintProperty(CENSUS.hatch, "fill-opacity", censusHatchOpacityExpression());
+  }
+  if (map.getLayer(CENSUS.firstHatch)) {
+    map.setPaintProperty(CENSUS.firstHatch, "fill-opacity", censusFirstHatchOpacity());
   }
   syncPlaceDotEra();
   updateCensusLegend();
@@ -7457,6 +7978,20 @@ function updateCensusLegend() {
   }
   const def = CENSUS_METRICS[censusState.metric];
   const stops = def.kind === "div" ? DIV_STOPS : SEQ_STOPS;
+  // a change measure names the two censuses it compares; at the first census
+  // there is none to compare, the areas are hatched, and the legend says so
+  if (isChangeMetric(censusState.metric)) {
+    const pair = changeYearWords(store.years, censusState.year);
+    if (!pair) {
+      censusLegend.hidden = false;
+      scale.innerHTML =
+        `<div class="census-legend-title">${censusLevelDef().label}: ${def.label} (${censusState.year})</div>` +
+        `<div class="census-legend-none"><span class="census-hatch" aria-hidden="true"></span><span>No earlier census to compare</span></div>` +
+        `<div class="census-legend-note">${censusState.year} is the first census here. Choose a later year to see the change since the census before it.</div>`;
+      markActiveTick();
+      return;
+    }
+  }
   // the wash legend states why areas are pale from the flags that
   // actually wash (year-universal wash flags do not wash — they get the
   // year-caveat line below instead); naming the wrong reason misleads
@@ -7521,7 +8056,7 @@ function updateCensusLegend() {
     ? `<div class="census-legend-note census-colour-note">orange marks decline, blue marks growth${isClamped ? "; ≤ and ≥ mark the clamped 2nd–98th percentile ends" : ""}</div>`
     : `<div class="census-legend-note census-colour-note">darker blue means a higher value; one colour scale spans every wave${isClamped ? ", clamped at the 2nd–98th percentiles" : ""}</div>`;
   scale.innerHTML =
-    `<div class="census-legend-title">${censusLevelDef().label}: ${def.label} (${censusState.year})</div>` +
+    `<div class="census-legend-title">${censusLevelDef().label}: ${def.label} (${isChangeMetric(censusState.metric) ? changeYearWords(store.years, censusState.year) : censusState.year})</div>` +
     `<div class="census-legend-bar" style="background:${rampGradient(stops)}"></div>` +
     `<div class="census-legend-range"><span>${loLabel}</span><span>${hiLabel}</span></div>` +
     colourNote +
@@ -7599,6 +8134,7 @@ function syncCensusTimeSlider() {
     markActiveTick();
     return;
   }
+  censusSliderBuiltYears = years;
   const idx = Math.max(0, years.indexOf(censusState.year));
   const panel = document.getElementById("census-panel");
   if (panel) panel.classList.toggle("census-long", years.length >= 6);
@@ -7617,7 +8153,7 @@ function syncCensusTimeValue() {
   const store = censusActive();
   const slider = document.getElementById("census-slider");
   if (!store || !slider) return;
-  const idx = censusSliderYears().indexOf(censusState.year);
+  const idx = (censusSliderBuiltYears || censusSliderYears()).indexOf(censusState.year);
   if (idx >= 0 && String(idx) !== slider.value) slider.value = String(idx);
   markActiveTick();
 }
@@ -7629,14 +8165,19 @@ function markActiveTick() {
   });
   // the slider speaks its year, not its position
   const slider = document.getElementById("census-slider");
-  if (slider && !pulotuState.active) slider.setAttribute("aria-valuetext", `${censusState.year}`);
+  // a change measure speaks the two years it compares
+  if (slider && !pulotuState.active) {
+    const store = censusActive();
+    const pair = isChangeMetric(censusState.metric) && store ? changeYearWords(store.years, censusState.year) : null;
+    slider.setAttribute("aria-valuetext", pair || (isChangeMetric(censusState.metric) ? `${censusState.year}, no earlier census` : `${censusState.year}`));
+  }
 }
 
 function attachCensusTimeListeners() {
   const slider = document.getElementById("census-slider");
   if (slider) {
     slider.addEventListener("input", () => {
-      requestCensusYear(censusSliderYears()[Number(slider.value)]);
+      requestCensusYear((censusSliderBuiltYears || censusSliderYears())[Number(slider.value)]);
     });
   }
 }
@@ -7815,7 +8356,32 @@ if (censusFold) {
     if (IS_MOBILE) closeSummary();
     censusPanelOpen = true;
     syncCensusPanel();
-    if (censusToggle) censusToggle.focus();
+    focusCensusPanel();
+  });
+}
+// focus moves to the census button where it shows, else into the panel
+function focusCensusPanel(target) {
+  const into = target ? document.getElementById(target) : null;
+  if (into) {
+    into.focus();
+    return;
+  }
+  if (censusToggle && (typeof censusToggle.getClientRects !== "function" || censusToggle.getClientRects().length)) {
+    censusToggle.focus();
+    return;
+  }
+  const first = censusPanel && censusPanel.querySelector("select:not([hidden]), input, button");
+  if (first) first.focus();
+}
+// "Select an area" beside the folded bar opens the panel at its area finder
+{
+  const selectArea = document.getElementById("census-select-area");
+  if (selectArea) selectArea.addEventListener("click", () => {
+    censusFoldedForOnboard = false;
+    if (IS_MOBILE) closeSummary();
+    censusPanelOpen = true;
+    syncCensusPanel();
+    focusCensusPanel("census-area-input");
   });
 }
 // the phone X closes through the same state, so the census button's
@@ -7850,6 +8416,8 @@ if (censusMetricSelect) {
       return;
     }
     censusState.metric = censusMetricSelect.value;
+    syncCensusYearSelect();
+    syncCensusTimeSlider();
     applyCensusPaint();
   });
 }
@@ -7891,9 +8459,10 @@ if (censusSourceSelect && RC.pulotuCultures) {
   // layer; choosing any mode pins it until the user chooses again
   const censusPointsSelect = document.getElementById("censusPoints");
   if (censusPointsSelect) {
+    // each choice says what the map then shows
     const modes = RC.datedPlaces
-      ? [["period", "Points: period"], ["all", "Points: all"], ["off", "Points: off"]]
-      : [["all", "Points: all"], ["off", "Points: off"]];
+      ? [["all", "Places: all mapped"], ["period", "Places: dated to this census year"], ["off", "Places: hidden"]]
+      : [["all", "Places: all mapped"], ["off", "Places: hidden"]];
     // pulotu is a data source, not a points mode (pi directive
     // 2026-07-12): the points control speaks only for the pow dots,
     // which stay optionally on the map under either source
@@ -7904,6 +8473,22 @@ if (censusSourceSelect && RC.pulotuCultures) {
       censusPointsSelect.appendChild(option);
     }
     censusPointsSelect.value = "all";
+    // a phone keeps two rows of controls at the top: the places menu moves
+    // into the census panel, under its own label
+    if (IS_MOBILE) {
+      const options = document.getElementById("census-options");
+      if (options) {
+        const row = document.createElement("div");
+        row.id = "census-points-moved";
+        const label = document.createElement("label");
+        label.className = "census-area-label";
+        label.setAttribute("for", "censusPoints");
+        label.textContent = "Places on the map";
+        censusPointsSelect.classList.remove("shell-pill-select");
+        row.append(label, censusPointsSelect);
+        options.after(row);
+      }
+    }
     censusPointsSelect.addEventListener("change", () => {
       placesDotState.mode = censusPointsSelect.value;
       applyCensusPaint();
@@ -8026,6 +8611,10 @@ function countryUnderPoint(lng, lat) {
 // the contribute panel's project route for this page and view (r-h1 to
 // r-h3): config links win; a country page names itself; the global map
 // names the country under the centre at offer zoom, and nothing below it
+// the correct-or-add panel names a country only once the view is close
+// enough to be about one: at world zoom the centre's country (on a phone,
+// often a country in the middle of a continent) says nothing of the view
+const CONTRIBUTE_NAME_MIN_ZOOM = 5;
 function contributeDecision() {
   const configPortal = CONTRIBUTE_ROUTES.portal;
   if (configPortal) {
@@ -8039,14 +8628,14 @@ function contributeDecision() {
     const code = String(RC.countryCode).toLowerCase();
     const entry = handoffRegions ? handoffRegions.find((r) => r.code === code) : null;
     country = { code, name: entry ? entry.name : "" };
-  } else if (map.getZoom() >= HANDOFF_MIN_ZOOM) {
+  } else if (map.getZoom() >= CONTRIBUTE_NAME_MIN_ZOOM) {
     const centre = map.getCenter();
     country = countryUnderPoint(centre.lng, centre.lat);
   }
   return window.RegionResolve.contributeRoutesFor({
     country,
     zoom: map.getZoom(),
-    minZoom: HANDOFF_MIN_ZOOM,
+    minZoom: CONTRIBUTE_NAME_MIN_ZOOM,
     portalBase: PORTAL_BASE
   });
 }
@@ -8300,6 +8889,9 @@ function afterFirstInteraction(run) {
 }
 const afterManifestNeeded = HANDOFF_HOME ? afterFirstInteraction : afterLoadWhenIdle;
 if (HANDOFF_HOME) afterManifestNeeded(() => readRegionManifest().then(applyHomeShade).catch(() => {}));
+// the home country's shade draws at load from the small registry, and the
+// exact outline replaces it once the boundary manifest is read
+if (HANDOFF_HOME) afterLoadWhenIdle(() => void applyRegistryHomeShade());
 
 // near me can land the camera outside this country entirely (the phone
 // is in another country); the choropleth has nothing to paint there, so
@@ -8640,6 +9232,10 @@ function markSelectedPlace(coords) {
 // ---- one tradition at a time ----------------------------------------------
 const focusChip = document.getElementById("focus-chip");
 function traditionWordFor(key) {
+  if (String(key).startsWith("other:")) {
+    const tag = String(key).slice(6);
+    return otherTraditionName(tag) || tagWords(tag);
+  }
   if (key === "unknown") return "Other or not recorded";
   if (key === "other") return "Other traditions";
   if (key === "unrecorded") return "Tradition not recorded";
@@ -8654,7 +9250,9 @@ function setTraditionFocus(key) {
     if (traditionFocus) {
       const word = traditionWordFor(traditionFocus);
       focusChip.innerHTML = `${traditionMarkSvg(traditionFocus, traditionColour(traditionFocus))}<span>Showing: ${escText(word)}</span><span class="chip-x" aria-hidden="true">×</span>`;
-      focusChip.setAttribute("aria-label", `Showing ${word} only. Show all traditions`);
+      // a phone's pill already names the tradition shown: the chip beside it
+      // is only the way back to all of them
+      focusChip.setAttribute("aria-label", IS_MOBILE ? "Show all traditions" : `Showing ${word} only. Show all traditions`);
     }
   }
   const focusActions = document.getElementById("countsFocus");
@@ -8663,6 +9261,12 @@ function setTraditionFocus(key) {
   refreshPlacesPanel(true);
 }
 if (focusChip) focusChip.addEventListener("click", () => setTraditionFocus(null));
+// on a phone the chip sits beside the pill as a single ×
+if (focusChip && IS_MOBILE) {
+  const bar = document.getElementById("counts-bar");
+  if (bar) bar.appendChild(focusChip);
+  focusChip.classList.add("focus-chip-compact");
+}
 {
   const listFocus = document.getElementById("counts-list-focus");
   if (listFocus) listFocus.addEventListener("click", () => {
@@ -8676,6 +9280,9 @@ function placeMatchesFocus(props) {
   if (!traditionFocus) return true;
   const religion = (props || {}).religion;
   if (traditionFocus === "unknown") return traditionKey(religion, KNOWN_RELIGIONS) === "unknown";
+  if (traditionFocus.startsWith("other:")) {
+    return focusKeyFor(religion, KNOWN_RELIGIONS) === "other" && otherTraditionKey(religionReading(religion)) === traditionFocus.slice(6);
+  }
   return focusKeyFor(religion, KNOWN_RELIGIONS) === traditionFocus;
 }
 
@@ -8687,17 +9294,35 @@ function placesNarrowing() {
 function placesIsOpen() {
   return Boolean(placesPanel) && !placesPanel.hidden;
 }
-// the origin the list measures from, settled against what is still there
+// the origin the list measures from, settled against what is still there.
+// a pin, a place or the visitor's position that has left the view is not
+// measured from: the list measures from the view's centre and says so
 function resolvePlacesOrigin(context) {
-  if (context.kind === "user" && userLocation) return { kind: "user", origin: userLocation };
-  if (context.kind === "near" && context.origin) return { kind: "near", label: context.label, origin: context.origin };
-  if (context.kind === "search" && pinLocation && context.origin &&
-      Math.abs(pinLocation[0] - context.origin[0]) < 1e-9 && Math.abs(pinLocation[1] - context.origin[1]) < 1e-9) {
-    return { kind: "search", label: context.label, origin: context.origin };
-  }
-  if ((context.kind === "pin" || context.kind === "search") && pinLocation) return { kind: "pin", origin: pinLocation };
+  const bounds = map.getBounds();
+  const box = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
   const centre = map.getCenter();
-  return { kind: "view", origin: [centre.lng, centre.lat] };
+  return settlePlacesOrigin(context, { userLocation, pinLocation, box, centre: [centre.lng, centre.lat] });
+}
+// the same, from plain values: box is the view [west, south, east, north]
+function settlePlacesOrigin(context, { userLocation: user, pinLocation: pin, box, centre }) {
+  const inView = (p) => !box || (p[1] >= box[1] && p[1] <= box[3] && (box[0] <= box[2] ? p[0] >= box[0] && p[0] <= box[2] : p[0] >= box[0] || p[0] <= box[2]));
+  let where = null;
+  if (context.kind === "user" && user) where = { kind: "user", origin: user };
+  else if (context.kind === "near" && context.origin) where = { kind: "near", label: context.label, origin: context.origin };
+  else if (context.kind === "search" && pin && context.origin &&
+      Math.abs(pin[0] - context.origin[0]) < 1e-9 && Math.abs(pin[1] - context.origin[1]) < 1e-9) {
+    where = { kind: "search", label: context.label, origin: context.origin };
+  } else if ((context.kind === "pin" || context.kind === "search") && pin) where = { kind: "pin", origin: pin };
+  if (where && inView(where.origin)) return where;
+  return where ? { kind: "view", origin: centre, away: where } : { kind: "view", origin: centre };
+}
+// the line under the list when its measuring point has left the view, and
+// the way back to it
+function awayFromOriginWords(away) {
+  if (!away) return null;
+  if (away.kind === "user") return { text: "Measured from the centre of the view: your position is outside it.", label: "Measure from your position" };
+  if (away.kind === "near") return { text: `Measured from the centre of the view: ${away.label || "the place"} is outside it.`, label: `Measure from ${away.label || "the place"}` };
+  return { text: "Measured from the centre of the view: the pin is outside it.", label: "Measure from the pin" };
 }
 function placesListLayers() {
   const mode = effectiveDotMode();
@@ -8732,6 +9357,10 @@ const SHOW_ALL_PLACES = {
     refreshPlacesPanel(true);
   }
 };
+const RETRY_PLACES = {
+  label: "Retry",
+  run: () => retryMapLoad()
+};
 const SEARCH_INSTEAD = {
   label: "Search an address",
   run: () => {
@@ -8750,7 +9379,10 @@ function collectPlaceRows(origin, opts = {}) {
     if (isRepresentativeDot(props) || (!opts.allTraditions && !placeMatchesFocus(props))) return;
     const coords = feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
     if (!coords) return;
-    items.push({ key: placeListKey(props, coords), coords, props, feature, dated: feature.layer && feature.layer.id !== LAYERS.places });
+    const key = placeListKey(props, coords);
+    // the place whose others are listed is not one of them
+    if (opts.exclude && opts.exclude.includes(key)) return;
+    items.push({ key, coords, props, feature, dated: feature.layer && feature.layer.id !== LAYERS.places });
   });
   return { ...nearestPlaces(items, origin, opts.limit || PLACES_LIST_LIMIT, haversineMetres), drawn: features.length, layers };
 }
@@ -8763,8 +9395,11 @@ function renderPlacesPanel() {
   const where = resolvePlacesOrigin(placesContext);
   placesHeadingEl.textContent = placesHeading(where.kind, where.label, placesNarrowing());
   if (placesPrivacy) placesPrivacy.hidden = where.kind !== "user";
+  const away = awayFromOriginWords(where.away);
   if (placesContext.message) {
     setPlacesMessage(placesContext.message.text, placesContext.message.action);
+  } else if (away) {
+    setPlacesMessage(away.text, { label: away.label, run: () => map.easeTo({ center: where.away.origin, duration: prefersReducedMotion() ? 0 : 500 }) });
   } else {
     setPlacesMessage("");
   }
@@ -8775,15 +9410,27 @@ function renderPlacesPanel() {
   const mode = effectiveDotMode();
   if (mode === "off") {
     placesList.innerHTML = "";
-    setPlacesCount("Place dots are off. Choose Points: all to list places.");
+    setPlacesCount("Places are hidden on the map. Choose Places: all mapped to list them.");
     return;
   }
   if (map.getZoom() < PLACES_LIST_MIN_ZOOM && mode !== "period") {
     placesList.innerHTML = "";
     setPlacesCount("Zoom in to list places. At this zoom the map shows a sample.");
+    // or start at a city
+    if (cityPresets.length) {
+      const item = document.createElement("li");
+      item.className = "places-cities-item";
+      item.appendChild(cityStartsElement("Or start at a city"));
+      placesList.appendChild(item);
+    }
     return;
   }
-  const found = collectPlaceRows(where.origin);
+  const found = collectPlaceRows(where.origin, { exclude: placesContext.exclude });
+  // some place tiles failed: the list says so, with Retry, and claims no absence
+  const tilesFailed = placesLoadProblem === "tiles" || placesLoadProblem === "offline";
+  if (tilesFailed && !placesContext.message) {
+    setPlacesMessage(found.total ? "Partial coverage: some places in this view could not load." : "Places could not load here.", RETRY_PLACES);
+  }
   if (!found.total) {
     placesList.innerHTML = "";
     if (placesLoadProblem) setPlacesCount("Places could not load here. This is not an absence of places.");
@@ -8804,7 +9451,7 @@ function renderPlacesPanel() {
     const denomination = denominationWords(p.denomination, denominationLabelByAlias);
     const meta = traditionWords(p.religion, countLabels) + (denomination !== NOT_RECORDED ? ` · ${denomination}` : "");
     return `<li><button type="button" class="place-row" data-index="${index}" data-key="${escText(row.key)}">` +
-      `<span class="place-row-name">${escText(placeDisplayName(p))}</span>` +
+      `<span class="place-row-name" dir="auto">${escText(placeDisplayName(p))}</span>` +
       `<span class="place-row-meta">${traditionMarkSvg(key, traditionColour(key))}<span>${escText(meta)}</span></span>` +
       `<span class="place-row-distance">${escText(roundedDistanceWords(row.metres))}</span>` +
       `</button></li>`;
@@ -8857,7 +9504,7 @@ function openPlacesPanel(context, opts = {}) {
       return;
     }
   }
-  if (!wasOpen && !opts.keepFocus && placesHeadingEl) placesHeadingEl.focus({ preventScroll: true });
+  if ((opts.focusHeading || (!wasOpen && !opts.keepFocus)) && placesHeadingEl) placesHeadingEl.focus({ preventScroll: true });
 }
 // a phone's list steps aside for a card and remembers where it was: its
 // scroll and the row of the place whose card opens
@@ -9067,9 +9714,9 @@ const mapBanner = document.getElementById("map-banner");
 const failedPlaceTiles = new Set();
 let basemapErrors = 0;
 function mapProblemMessage(kind) {
-  if (kind === "offline") return "You appear to be offline. Places could not load here. This is not an absence of places.";
+  if (kind === "offline") return "You appear to be offline. The map shows only the places this browser already holds; others may be missing. This is not an absence of places.";
   if (kind === "basemap") return "The background map could not load. The place dots that loaded still show.";
-  return kind ? "Places could not load here. This is not an absence of places." : "";
+  return kind ? "Some or all places could not load here. This is not an absence of places." : "";
 }
 function setMapProblem(kind) {
   if (placesLoadProblem === kind) return;
@@ -9126,6 +9773,9 @@ map.on("idle", () => {
   if (placeTilesFailing() === false) setMapProblem(null);
 });
 window.addEventListener("offline", () => setMapProblem("offline"));
+// a page opened without a connection (from what this browser kept) says so
+// at once, under the same banner
+if (navigator.onLine === false) map.once("load", () => setMapProblem("offline"));
 window.addEventListener("online", () => {
   if (placesLoadProblem === "offline") retryMapLoad();
 });
@@ -9269,4 +9919,402 @@ attachSuggestions({
   measure();
   if (pill && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(pill);
   window.addEventListener("resize", measure);
+}
+
+// ── starts and ways back ───────────────────────────────────────────
+// the place whose card is open is written into the address (place=way/123),
+// so the address bar, a bookmark or a shared link reopens the card. a place
+// at an approximate location is left out
+let addressPlaceKey = null;
+function notePlaceInAddress(popup, props, coords, approximate) {
+  const p = props || {};
+  const key = !approximate && /^(node|way|relation)$/.test(String(p.osm_type || "")) && /^\d+$/.test(String(p.osm_id))
+    ? `${p.osm_type}/${p.osm_id}`
+    : null;
+  addressPlaceKey = key;
+  writeHashParam("place", key);
+  popup.on("close", () => {
+    if (addressPlaceKey === key) {
+      addressPlaceKey = null;
+      writeHashParam("place", null);
+    }
+  });
+}
+// the link a place card shares: the camera on the place at street zoom, and
+// the place itself
+function placeShareUrl(key, coords) {
+  const url = new URL(window.location.href);
+  const keep = url.hash.slice(1).split("&").filter((s) => s && !/^(map|place)=/.test(s));
+  const camera = `map=16/${coords[1].toFixed(5)}/${normaliseLng(coords[0]).toFixed(5)}`;
+  url.hash = [camera, ...keep, `place=${key}`].join("&");
+  return url.href;
+}
+document.addEventListener("click", (event) => {
+  const button = event.target && event.target.closest ? event.target.closest("[data-share-place]") : null;
+  if (!button) return;
+  const key = button.getAttribute("data-share-place");
+  const popupEl = button.closest(".maplibregl-popup");
+  const popup = activePlacePopup && activePlacePopup.getElement() === popupEl ? activePlacePopup : null;
+  const at = popup ? popup.getLngLat() : map.getCenter();
+  const url = placeShareUrl(key, [at.lng, at.lat]);
+  const title = popupEl ? (popupEl.querySelector(".popup-title") || {}).textContent || "" : "";
+  if (navigator.share) {
+    navigator.share({ title: title || "A place of worship", url }).catch(() => {});
+    return;
+  }
+  const done = () => showClickHint("Link copied", { durationMs: 2000 });
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done, () => showClickHint("Could not copy the link", { durationMs: 2400 }));
+  } else {
+    showClickHint("Could not copy the link", { durationMs: 2400 });
+  }
+});
+// a link with a place in it reopens that place's card once its tile draws
+{
+  const wanted = readHashParam("place");
+  const match = wanted && /^(node|way|relation)\/(\d+)$/.exec(wanted);
+  if (match) {
+    let tries = 0;
+    const look = () => {
+      tries += 1;
+      const found = map.getSource(SOURCES.places)
+        ? map.querySourceFeatures(SOURCES.places, { sourceLayer: "places" })
+          .find((f) => f.properties && f.properties.osm_type === match[1] && String(f.properties.osm_id) === match[2])
+        : null;
+      if (found) {
+        map.off("idle", look);
+        const [lng, lat] = found.geometry.coordinates;
+        void handlePlaceFeatureClick(found, { lng, lat }, { focus: true });
+        return;
+      }
+      if (tries > 6) {
+        map.off("idle", look);
+        writeHashParam("place", null);
+        showClickHint("That place is not on the map here", { durationMs: 3000 });
+      }
+    };
+    map.on("idle", look);
+  }
+}
+
+// city starts: a phone's search dock keeps its row of cities, and the list
+// of places, when the view is too wide to list, offers them too
+{
+  const row = cityChips && cityChips.closest(".dock-cities-row");
+  if (row && IS_MOBILE && cityPresets.length) row.classList.add("dock-cities-phone");
+}
+function cityStartsElement(label) {
+  const wrap = document.createElement("div");
+  wrap.className = "places-cities";
+  wrap.setAttribute("role", "group");
+  wrap.setAttribute("aria-label", label || "Start at a city");
+  cityPresets.forEach((city) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "dock-chip";
+    chip.textContent = city.shortLabel || city.label;
+    chip.addEventListener("click", () => startAtCity(city));
+    wrap.appendChild(chip);
+  });
+  return wrap;
+}
+// a city start opens with an answer in view: the camera on the city and the
+// list of places nearest its centre
+function startAtCity(city) {
+  if (!city) return;
+  // on a phone the list covers the lower half, so the city sits above it
+  if (IS_MOBILE) map.easeTo({ center: city.coords, zoom: Math.max(city.zoom || 11, 11), offset: [0, -Math.round(window.innerHeight * 0.22)], duration: 0 });
+  else if (prefersReducedMotion()) map.jumpTo({ center: city.coords, zoom: Math.max(city.zoom || 11, 11) });
+  else flyTo(city.coords, Math.max(city.zoom || 11, 11));
+  openPlacesPanel({ kind: "near", origin: city.coords, label: city.label }, { focusHeading: true });
+}
+
+// the visitor's country from the device's time zone (no prompt), for the
+// first-visit card's starts; null when the zone names none
+function visitorCountryCode() {
+  const table = window.POW_TZ_HOME;
+  if (!table || !table.zones) return null;
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return zone ? table.zones[zone] || null : null;
+  } catch (err) {
+    return null;
+  }
+}
+// the first preset city inside a country's box, else null
+function cityInBox(cities, bbox) {
+  if (!Array.isArray(bbox) || bbox.length !== 4) return null;
+  const [west, south, east, north] = bbox;
+  return (cities || []).find((city) => {
+    const [lng, lat] = city.coords || [];
+    const inLng = west <= east ? lng >= west && lng <= east : lng >= west || lng <= east;
+    return inLng && lat >= south && lat <= north;
+  }) || null;
+}
+// the first-visit card's three starts, beside Got it: Near me, a city (in
+// the visitor's country on the global map, this country's own on a country
+// page) and this country's census where a page has one. each closes the card
+// and opens with an answer in view
+async function addOnboardStarts() {
+  if (!onboard || !onboardDismiss) return;
+  const actions = onboard.querySelector(".onboard-actions");
+  if (!actions || actions.querySelector(".onboard-starts")) return;
+  const starts = [];
+  if (nearMe && nearMe.style.display !== "none") {
+    starts.push({ label: "Near me", run: () => nearMe.click() });
+  }
+  let city = null;
+  let census = null;
+  if (HAS_CENSUS) {
+    city = cityPresets[0] || null;
+    census = { label: `This country's ${(RC.dataNoun || "census").toLowerCase()}`, run: () => openCensusStart() };
+  } else {
+    const code = visitorCountryCode();
+    let entry = null;
+    if (code) {
+      try {
+        const res = await fetch(`${SHARED_BASE}data/country-registry.json`);
+        const doc = res.ok ? await res.json() : null;
+        entry = ((doc && doc.countries) || []).find((c) => c.code === code) || null;
+      } catch (err) {
+        entry = null;
+      }
+    }
+    city = entry ? cityInBox(cityPresets, entry.bbox) : null;
+    if (!city && entry && Array.isArray(entry.centre)) {
+      city = { label: entry.name, coords: [entry.centre[1], entry.centre[0]], zoom: Math.max(entry.zoom || 6, 11) };
+    }
+    if (entry && entry.page && RC.regionsBase) {
+      const href = `${RC.regionsBase}${entry.code}/index.html#census=open`;
+      census = { label: `${entry.name}'s census`, href };
+    }
+  }
+  if (city) starts.push({ label: city.label, run: () => startAtCity(city) });
+  if (census) starts.push(census);
+  if (!starts.length) return;
+  const group = document.createElement("div");
+  group.className = "onboard-starts";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Ways to start");
+  starts.forEach((start) => {
+    const el = document.createElement(start.href ? "a" : "button");
+    if (start.href) el.href = start.href;
+    else el.type = "button";
+    el.className = "onboard-start";
+    el.textContent = start.label;
+    el.addEventListener("click", () => {
+      hideOnboard(true);
+      if (start.run) start.run();
+    });
+    group.appendChild(el);
+  });
+  actions.insertBefore(group, actions.firstChild);
+}
+// this country's census as a start: the layer on and its panel open
+function openCensusStart() {
+  if (!HAS_CENSUS) return;
+  Promise.resolve(censusState.enabled ? null : setCensusEnabled(true)).catch(() => {}).finally(() => {
+    censusFoldedForOnboard = false;
+    censusPanelOpen = true;
+    syncCensusPanel();
+    if (typeof syncCensusChrome === "function") syncCensusChrome();
+    focusCensusPanel();
+  });
+}
+if (onboard && onboard.classList.contains("visible")) void addOnboardStarts();
+// a link from the global map's start opens this country's census panel
+if (HAS_CENSUS && readHashParam("census") === "open") {
+  writeHashParam("census", null);
+  map.once("idle", () => openCensusStart());
+}
+
+// "Resume where you were": the last view chosen by hand, with its tradition
+// shown alone and, on a country page, its census measure and year, kept in
+// this browser only. a view from Near Me, or one within 2 km of a location
+// fix, is never kept
+const RESUME_KEY = `pow-resume-${String(RC.countryCode || "global").toLowerCase()}`;
+const RESUME_NEAR_FIX_METRES = 2000;
+function resumeAllowed(centre, fixes, nearMeView) {
+  if (nearMeView) return false;
+  return !(fixes || []).some((fix) => haversineMetres(fix, centre) < RESUME_NEAR_FIX_METRES);
+}
+function keepResumeView() {
+  const c = map.getCenter();
+  const centre = [c.lng, c.lat];
+  const nearMeView = placesIsOpen() && placesContext && placesContext.kind === "user";
+  if (!resumeAllowed(centre, [...sessionFixes, ...(userLocation ? [userLocation] : [])], nearMeView)) {
+    forgetResumeView(false);
+    return;
+  }
+  const view = {
+    c: [Number(c.lng.toFixed(5)), Number(c.lat.toFixed(5))],
+    z: Number(map.getZoom().toFixed(2)),
+    f: traditionFocus || null,
+    d: HAS_CENSUS && censusState.enabled && !pulotuState.active ? `${censusState.metric}:${censusState.year}` : null
+  };
+  try {
+    localStorage.setItem(RESUME_KEY, JSON.stringify(view));
+  } catch (err) {
+    // storage refused: nothing is kept
+  }
+}
+function storedResumeView() {
+  try {
+    const view = JSON.parse(localStorage.getItem(RESUME_KEY) || "null");
+    if (!view || !Array.isArray(view.c) || !view.c.every(Number.isFinite) || !Number.isFinite(view.z)) return null;
+    return view;
+  } catch (err) {
+    return null;
+  }
+}
+function forgetResumeView(hideOffer = true) {
+  try {
+    localStorage.removeItem(RESUME_KEY);
+  } catch (err) {}
+  if (hideOffer) {
+    const offer = document.getElementById("resume-offer");
+    if (offer) offer.remove();
+  }
+}
+map.on("moveend", (event) => {
+  if (event && event.originalEvent) keepResumeView();
+});
+function resumeView(view) {
+  map.jumpTo({ center: view.c, zoom: view.z });
+  if (view.f) setTraditionFocus(view.f);
+  if (HAS_CENSUS && view.d) {
+    const [metric, year] = String(view.d).split(":");
+    if (CENSUS_METRICS[metric]) {
+      censusState.metric = metric;
+      if (censusMetricSelect) censusMetricSelect.value = metric;
+    }
+    const y = Number(year);
+    syncCensusYearSelect();
+    if (Number.isInteger(y)) setCensusYear(y);
+    applyCensusPaint();
+  }
+}
+{
+  const view = storedResumeView();
+  // a link's own view comes first; the offer waits for a plain visit
+  if (view && !readHashParam("map") && !readHashParam("place")) {
+    const offer = document.createElement("div");
+    offer.id = "resume-offer";
+    offer.className = "shell-pill";
+    offer.setAttribute("role", "region");
+    offer.setAttribute("aria-label", "Resume where you were");
+    offer.innerHTML =
+      `<button type="button" class="resume-go">Resume where you were</button>` +
+      `<span class="resume-note">Kept on this device</span>` +
+      `<button type="button" class="resume-forget">Forget</button>`;
+    const chrome = document.querySelector(".map-chrome") || document.body;
+    chrome.appendChild(offer);
+    offer.querySelector(".resume-go").addEventListener("click", () => {
+      offer.remove();
+      hideOnboard(true);
+      const apply = () => resumeView(view);
+      if (map.loaded()) apply();
+      else map.once("load", apply);
+    });
+    offer.querySelector(".resume-forget").addEventListener("click", () => {
+      forgetResumeView(true);
+      showClickHint("Forgotten on this device", { durationMs: 2000 });
+    });
+    // the first move by hand answers the offer
+    map.once("dragstart", () => offer.remove());
+  }
+}
+
+// ── keyboard ───────────────────────────────────────────────────────
+// the order a keyboard meets the page: a link to search first, then the bar
+// and the summary pill, then the map with its controls, then the credit
+// links (the map's own last control). the bar and the summary sit above the
+// map at a z-index of their own, so moving them ahead of it in the document
+// changes no drawing
+{
+  const mapEl = document.getElementById("map");
+  const parent = mapEl && mapEl.parentElement;
+  if (parent) {
+    const skip = document.createElement("a");
+    skip.id = "skip-to-search";
+    skip.className = "skip-link";
+    skip.href = "#searchInput";
+    skip.textContent = "Skip to search";
+    skip.addEventListener("click", (event) => {
+      event.preventDefault();
+      setDockOpen(true);
+      if (searchInput) searchInput.focus();
+    });
+    const bar = document.getElementById("bottom-actions");
+    const summary = (countsToggle && countsToggle.closest("#top-left-controls, #counts-wrap")) || null;
+    parent.insertBefore(skip, mapEl);
+    if (bar) parent.insertBefore(bar, mapEl);
+    if (summary && summary.parentElement === parent) parent.insertBefore(summary, mapEl);
+  }
+}
+// escape closes an open card: focus goes back to the list row it came from,
+// or to the map
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !activePlacePopup || !activePlacePopup.isOpen()) return;
+  const popupEl = activePlacePopup.getElement();
+  if (!popupEl || !popupEl.matches(".place-card-popup, .census-card-popup")) return;
+  // a list or menu open inside the card answers its own escape
+  if (popupEl.contains(document.activeElement) && document.activeElement.matches("select, input")) return;
+  const back = popupEl.querySelector(".card-back");
+  if (back) {
+    back.click();
+    return;
+  }
+  activePlacePopup.remove();
+  const canvas = map.getCanvas();
+  if (canvas) canvas.focus({ preventScroll: true });
+});
+
+// ── the map's service worker ───────────────────────────────────────
+// apps/map-sw.js keeps the page, its scripts and styles and recent tiles in
+// this browser, so a repeat visit paints at once and a reload without a
+// connection shows the last view. apps/sw-switch.json withdraws it: with
+// "enabled": false the page unregisters the worker and deletes its caches.
+// an unreadable switch (offline, say) registers nothing new and leaves a
+// worker already in place as it is
+const MAP_SW_SCRIPT = document.currentScript || document.querySelector('script[src*="region-map.js"]');
+async function withdrawMapWorker() {
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(registrations
+    .filter((reg) => [reg.active, reg.waiting, reg.installing].some((w) => w && /\/map-sw\.js$/.test(new URL(w.scriptURL).pathname)))
+    .map((reg) => reg.unregister()));
+  if (window.caches) {
+    const names = await caches.keys();
+    await Promise.all(names.filter((name) => name.startsWith("pow-map-")).map((name) => caches.delete(name)));
+  }
+}
+async function startMapWorker(workerUrl) {
+  let enabled = null;
+  try {
+    const res = await fetch(new URL("sw-switch.json", workerUrl).href, { cache: "no-store" });
+    if (res.ok) {
+      const flag = await res.json();
+      if (flag && typeof flag.enabled === "boolean") enabled = flag.enabled;
+    }
+  } catch (err) {
+    enabled = null;
+  }
+  if (enabled === false) {
+    await withdrawMapWorker();
+    return;
+  }
+  if (enabled !== true) return;
+  const registration = await navigator.serviceWorker.register(workerUrl.href, { scope: new URL("./", workerUrl).pathname, updateViaCache: "none" });
+  // the first visit loaded before the worker answered: it is told what the
+  // page loaded, so a first reload without a connection finds them
+  const urls = [location.href.split("#")[0]]
+    .concat(Array.from(document.querySelectorAll('script[src], link[rel="stylesheet"][href]'), (el) => el.src || el.href))
+    .filter((href) => href && href.startsWith(location.origin));
+  const ready = await navigator.serviceWorker.ready;
+  const worker = ready.active || registration.active;
+  if (worker) worker.postMessage({ type: "warm", urls });
+}
+if (MAP_SW_SCRIPT && MAP_SW_SCRIPT.src && window.isSecureContext && "serviceWorker" in navigator) {
+  const workerUrl = new URL("../../map-sw.js", MAP_SW_SCRIPT.src);
+  afterLoadWhenIdle(() => void startMapWorker(workerUrl).catch(() => {}));
 }

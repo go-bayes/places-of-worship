@@ -213,14 +213,16 @@ function interpolate(expr, z) {
     const ringInner = interpolate(ring.paint["circle-radius"], z);
     const haloInner = interpolate(halo.paint["circle-radius"], z);
     assert.ok(Math.abs(haloInner + consts.POSSIBLE_HALO_WIDTH - ringInner) < 1e-9, `the rings meet at zoom ${z}`);
-    // the place dot's paint: radius 6 2.1, 10 3.85, 16 5.95, with a 0.8 stroke
-    const placeOuter = interpolate(["interpolate", ["linear"], ["zoom"], 6, 2.1, 10, 3.85, 16, 5.95], z) + 0.8;
+    // the place dot's paint: radius 6 2.1, 10 3.85, 12.5 5.2, 13 7.5, 16 8.5
+    // (from zoom 13 it carries its tradition's mark), with a 0.8 stroke
+    const placeOuter = interpolate(["interpolate", ["linear"], ["zoom"], 6, 2.1, 10, 3.85, 12.5, 5.2, 13, 7.5, 16, 8.5], z) + 0.8;
     const ringOuter = ringInner + consts.POSSIBLE_RING_WIDTH;
     assert.ok(ringOuter < placeOuter, `a ring is smaller than a place dot at zoom ${z} (${ringOuter} < ${placeOuter})`);
     checks += 2;
   }
   // the place dot paint the comparison assumes is the runtime's own
-  assert.match(runtime, /"circle-radius": \[\s*"interpolate",\s*\["linear"\],\s*\["zoom"\],\s*6, 2\.1,\s*10, 3\.85,\s*16, 5\.95\s*\],\s*"circle-color": religionColors,\s*"circle-stroke-width": 0\.8,/);
+  assert.match(runtime, /"circle-radius": \[\s*"interpolate",\s*\["linear"\],\s*\["zoom"\],\s*6, 2\.1,\s*10, 3\.85,\s*DOT_MARK_MIN_ZOOM - 0\.5, 5\.2,\s*DOT_MARK_MIN_ZOOM, 7\.5,\s*16, 8\.5\s*\],\s*"circle-color": dotColourExpression\(\),\s*"circle-stroke-width": 0\.8,/);
+  assert.match(runtime, /const DOT_MARK_MIN_ZOOM = 13;/);
   checks += 6;
 }
 
@@ -264,7 +266,7 @@ function interpolate(expr, z) {
     { id: "w42", osm_id: 42, osm_type: "way", name: "St <Jude>", religion: "unknown", denomination: "" },
     [174.75, -41.28]
   );
-  assert.match(html, /<h2 class="popup-title">St &lt;Jude&gt;<\/h2>/, "the name, escaped");
+  assert.match(html, /<h2 class="popup-title" dir="auto">St &lt;Jude&gt;<\/h2>/, "the name, escaped");
   assert.match(html, /<div class="place-note"><strong>Possible or former place of worship<\/strong><\/div>/);
   assert.match(html, /OpenStreetMap maps a church, mosque, temple, synagogue or chapel building here without tagging it as a place of worship, so it may be a former, converted or unconfirmed place, and it is not counted in the totals\./);
   assert.equal((consts.POSSIBLE_KIND_NOTE.match(/\. |\.$/g) || []).length, 1, "one sentence");
@@ -279,7 +281,7 @@ function interpolate(expr, z) {
   assert.ok(html.indexOf("popup-title") < html.indexOf(consts.POSSIBLE_KIND_LABEL));
   assert.ok(html.indexOf(consts.POSSIBLE_KIND_LABEL) < html.indexOf("OpenStreetMap maps"));
   const unnamed = api.possiblePlacePopupHtml({ name: "", osm_id: 7, osm_type: "node", religion: "christian", denomination: "anglican" }, [0, 0]);
-  assert.match(unnamed, /<h2 class="popup-title">Unnamed place<\/h2>/, "never an empty title");
+  assert.match(unnamed, /<h2 class="popup-title" dir="auto">Unnamed place<\/h2>/, "never an empty title");
   assert.match(unnamed, /Tradition<\/dt><dd class="place-attr-val">[^]*Christian/);
   assert.match(unnamed, /Denomination<\/dt><dd class="place-attr-val">Anglican/);
   assert.match(unnamed, /openstreetmap\.org\/node\/7/);
@@ -394,7 +396,10 @@ function interpolate(expr, z) {
       religionTags: new Map()
     });
     sandbox.placesDotState.possible = possible;
-    vm.runInContext(`${lift("function traditionTally(")}\n${lift("function summaryLayers(")}\n${lift("function sourceSettled(")}\n${lift("function measureSummary(")}\nthis.measureSummary = measureSummary;`, sandbox);
+    // the tally's helpers for traditions outside the palette, and plain
+    // stand-ins for the summary's changing line
+    const others = runtime.slice(runtime.indexOf("const OTHER_TRADITION_NAMES"), runtime.indexOf("let religionTags = null;"));
+    vm.runInContext(`this.measureSummary = (function () {\n${others}\nconst otherTagSpellings = new Map();\nfunction religionTagMap() { return new Map(); }\nfunction traditionKey(r) { return r; }\nfunction traditionWords(k) { return k; }\nconst countLabels = [];\n${lift("function summaryFact(")}\n${lift("function traditionTally(")}\n${lift("function summaryLayers(")}\n${lift("function sourceSettled(")}\n${lift("function measureSummary(")}\nreturn measureSummary;\n})();`, sandbox);
     const summary = sandbox.measureSummary();
     totals.push(summary.total);
     assert.equal(summary.counts.christian, 1, "one christian place");
@@ -417,8 +422,8 @@ function interpolate(expr, z) {
 // pill, the switch state is the session's only, and a basemap switch brings
 // the rings back only while they are wanted
 {
-  assert.match(runtime, /const modes = RC\.datedPlaces\n\s*\? \[\["period", "Points: period"\], \["all", "Points: all"\], \["off", "Points: off"\]\]\n\s*: \[\["all", "Points: all"\], \["off", "Points: off"\]\];/);
-  assert.doesNotMatch(runtime, /"possible", "Points|points-pill|fitSelectToValue/);
+  assert.match(runtime, /const modes = RC\.datedPlaces\n\s*\? \[\["all", "Places: all mapped"\], \["period", "Places: dated to this census year"\], \["off", "Places: hidden"\]\]\n\s*: \[\["all", "Places: all mapped"\], \["off", "Places: hidden"\]\];/);
+  assert.doesNotMatch(runtime, /"possible", "(Points|Places)|points-pill|fitSelectToValue/);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8"), /points-pill/);
   assert.match(runtime, /const placesDotState = \{ mode: null, future: false, possible: false \};/, "off by default, carried in no link or storage");
   assert.match(lift("function addCustomLayers("), /if \(possibleRingsWanted\(\)\) addPossibleLayers\(true\);\n\s*addPlacesLayer\(\);/);
@@ -489,7 +494,7 @@ function interactiveMap(rendered, isMobile) {
     addPlacesLayer() { map.addLayer({ id: LAYERS.places }); },
     syncDatedPlaces() {}, syncPulotuCultures() {}, syncPointsControl() {}, syncKeyToDots() {},
     datedGeojson: {}, datedHandlersAttached: false, ensureDashedRingImage() {}, DATED_AMBER: "#d68910",
-    religionColors: {},
+    dotColourExpression: () => "#000", notePlaceInAddress() {}, DOT_MARK_MIN_ZOOM: 13,
     datedPlacePopupHtml: (props) => props.name, religionTags: null,
     loadPulotuData: async () => ({ data: {} }), pulotuColourExpression: () => "#fff",
     PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false
@@ -516,6 +521,8 @@ function interactiveMap(rendered, isMobile) {
     mapListener("zoom"),
     lift("function christianTotals("), lift("function allFiltersOn("), lift("function denominationMatch("),
     lift("function placeFilterSelection("), lift("function currentFilterClauses("),
+    runtime.slice(runtime.indexOf("const RELIGION_TAG_TABLE = "), runtime.indexOf("\n}\n", runtime.indexOf("function religionTagMap(")) + 2),
+    lift("function religionKeyExpression("),
     lift("function placePassesFilters("), lift("function applyFilters("), mapListener("style.load"),
     constant("PLACE_SNAPSHOT_HORIZON"), lift("function placeSnapshotStale("),
     lift("function effectivePointsMode("), lift("function effectiveDotMode("),
@@ -605,7 +612,7 @@ function interactiveMap(rendered, isMobile) {
       checks += 1;
     }
     click(25, 25);
-    assert.match(lastPopup().html, /popup-title">Unnamed place</);
+    assert.match(lastPopup().html, /popup-title" dir="auto">Unnamed place</);
     assert.match(lastPopup().html, /class="popup-revise" href="[^"]*osm_type=way&amp;osm_id=269736970"/);
     assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/way\/269736970"[^>]*>Open in OpenStreetMap</);
     if (isMobile) assert.doesNotMatch(lastPopup().html, /Edit in OSM/, "the phone card is built without an editor link");

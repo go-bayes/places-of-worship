@@ -18,6 +18,10 @@ function lift(startMarker) {
   return runtime.slice(start, runtime.indexOf("\n}\n", start) + 2);
 }
 
+// the names and spellings of traditions outside the palette, lifted whole
+const otherTraditionBlock = runtime.slice(runtime.indexOf("const OTHER_TRADITION_NAMES"), runtime.indexOf("let religionTags = null;"));
+assert.ok(otherTraditionBlock.includes("function otherTraditionKey("), "the other-tradition helpers sit together");
+
 // counts label
 {
   const context = vm.createContext({ SAMPLED_BELOW_ZOOM: 8 });
@@ -71,7 +75,7 @@ assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
 {
   const context = vm.createContext({ countsUserEnabled: false });
   vm.runInContext(
-    `${lift("function summaryCollapsedText(")}\n${lift("function summaryLeadText(")}\n${lift("function noneMappedLine(")}\n${lift("function traditionTally(")}\n${lift("function countsToggleName(")}\n${lift("function summaryRows(")}\n${lift("function tagWords(")}\n` +
+    `${otherTraditionBlock}\n${lift("function summaryCollapsedText(")}\n${lift("function summaryLeadText(")}\n${lift("function noneMappedLine(")}\n${lift("function traditionTally(")}\n${lift("function countsToggleName(")}\n${lift("function summaryRows(")}\n${lift("function tagWords(")}\n` +
     "this.text = summaryCollapsedText; this.lead = summaryLeadText; this.none = noneMappedLine; this.tally = traditionTally; this.name = countsToggleName; this.rows = summaryRows;",
     context
   );
@@ -120,9 +124,24 @@ assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
   const rowLabels = [{ key: "christian", label: "Christian", color: "#e11d48" }, { key: "muslim", label: "Muslim", color: "#16a34a" }, { key: "unknown", label: "Other", color: "#9ca3af" }];
   const rows = context.rows(t, rowLabels);
   assert.deepEqual([...rows.map((r) => r.word)], ["Muslim", "Christian", "Other traditions (1)", "Tradition not recorded"]);
-  assert.deepEqual([...rows[2].names.map((o) => `${o.word} ${o.count}`)], ["Bahai 2"]);
+  assert.deepEqual([...rows[2].names.map((o) => `${o.word} ${o.count}`)], ["Bahá'í 2"], "a tradition with a name of its own reads by that name");
   const named = rows.filter((r) => r.key !== "unrecorded").reduce((n, r) => n + (r.names ? r.names.length : 1), 0);
   assert.equal(named, t.traditions, "the pill counts the traditions the panel names");
+  // a tag that names no tradition of its own is counted as an other tag, and
+  // the pill counts named traditions only
+  const tagged = context.tally([
+    { properties: { osm_type: "node", osm_id: 1, religion: "christian" } },
+    { properties: { osm_type: "node", osm_id: 2, religion: "maori" } },
+    { properties: { osm_type: "node", osm_id: 3, religion: "mystery_rite" } },
+    { properties: { osm_type: "node", osm_id: 4, religion: "Baha'i" } }
+  ], known);
+  assert.equal(tagged.traditions, 3, "christian, Māori and Bahá'í are named traditions");
+  assert.equal(tagged.otherTags, 1, "an unnamed tag is an other tag");
+  assert.equal(tagged.otherCounts.bahai, 1, "Baha'i folds into bahai");
+  const taggedRows = context.rows(tagged, rowLabels);
+  assert.deepEqual([...taggedRows.find((r) => r.key === "other").names.map((o) => `${o.word}|${o.named}`)], ["Bahá'í|true", "Māori|true", "Mystery rite|false"]);
+  assert.equal(context.text({ state: "ready", total: 17, traditions: 6, otherTags: 11 }), "17 mapped places · 6 traditions · 11 other tags");
+  assert.equal(context.text({ state: "ready", total: 40, traditions: 2, coverage: "partial" }), "Partial coverage · 40 places loaded", "some tiles failed: the pill says so");
   assert.equal(context.name("212 mapped places · 6 traditions"), "Show the summary of mapped places: 212 mapped places · 6 traditions");
   context.countsUserEnabled = true;
   assert.match(context.name("Loading…"), /^Hide the summary/);
@@ -155,8 +174,9 @@ assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
 // religion aliases and the runtime's own table
 {
   const context = vm.createContext({});
-  const tables = runtime.slice(runtime.indexOf("const RELIGION_TAG_TABLE = "), runtime.indexOf("let religionTags = null;"));
-  vm.runInContext(`${tables}\n${lift("function traditionTally(")}\n${lift("function summaryRows(")}\n${lift("function tagWords(")}\nthis.map = religionTagMap; this.tally = traditionTally; this.rows = summaryRows;`, context);
+  const tableStart = runtime.indexOf("const RELIGION_TAG_TABLE = ");
+  const tables = runtime.slice(tableStart, runtime.indexOf("\n}\n", runtime.indexOf("function religionTagMap(")) + 2);
+  vm.runInContext(`${otherTraditionBlock}\n${tables}\n${lift("function traditionTally(")}\n${lift("function summaryRows(")}\n${lift("function tagWords(")}\nthis.map = religionTagMap; this.tally = traditionTally; this.rows = summaryRows;`, context);
   const taxonomy = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "schemas", "denomination-taxonomy.json"), "utf8"));
   const known = ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist"];
   const tags = context.map(taxonomy, known);

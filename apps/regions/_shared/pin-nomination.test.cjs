@@ -438,7 +438,7 @@ function loadCard(opts, cleared) {
   assert.equal(runtime.split("tap it for options").length - 1, 1, "the drop hint reads tap it for options");
   assert.ok(runtime.includes("Measuring from pin — tap it for options"));
   // an address search drops its pin quietly and opens the nearest places instead
-  assert.ok(runtime.includes('setPin({ lng: lon, lat }, { quiet: true });\n  openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat] });'));
+  assert.ok(runtime.includes('setPin({ lng: lon, lat }, { quiet: true });\n  openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat] }, { focusHeading: true });'));
   assert.ok(runtime.includes('pinElement.addEventListener("click", (event) => onPinClick(event))'), "the pin's click runs onPinClick");
   assert.ok(runtime.includes('pinElement.addEventListener("keydown", (event) => onPinKeydown(event))'), "the pin's keydown runs onPinKeydown");
   assert.ok(/function refreshPinCard\(\) \{[\s\S]{0,700}replaceChildren[\s\S]{0,700}again\.focus\(\)/.test(runtime), "refreshing the card updates it in place and keeps the focused control");

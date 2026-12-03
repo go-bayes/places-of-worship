@@ -66,7 +66,10 @@ function load(extra = {}) {
   assert.equal(api.denominationWords("unknown", labels), "Not recorded");
   assert.ok(![...labels.values()].some((label) => /_|\(/.test(label)), "no label carries an underscore or a bracketed gloss");
   assert.equal(api.traditionWords("muslim", [{ key: "muslim", label: "Muslim" }]), "Muslim");
-  assert.equal(api.traditionWords("bahai", []), "Bahai", "a tradition outside the palette reads as a word");
+  assert.equal(api.traditionWords("bahai", []), "Bahá'í", "a tradition outside the palette with a name of its own reads by that name");
+  assert.equal(api.traditionWords("Baha'i", []), "Bahá'í", "another spelling folds into the same name");
+  assert.equal(api.traditionWords("maori", []), "Māori");
+  assert.equal(api.traditionWords("mystery_rite", []), "Mystery rite", "an unnamed tag reads as its words");
   assert.equal(api.traditionWords("", []), "Not recorded");
   assert.equal(api.traditionKey("Muslim", api.KNOWN_RELIGIONS), "muslim");
   assert.equal(api.traditionKey("bahai", api.KNOWN_RELIGIONS), "unknown");
@@ -117,7 +120,9 @@ function load(extra = {}) {
   const html = api.placeCardHtml(props, [174.7, -41.3], { name: "St Mary", copy: true, streetViewPanel: "pano-1" });
   assert.ok(html.includes("&lt;b&gt;St Mary&lt;/b&gt;") && !html.includes("<b>"), "the title is escaped");
   const order = ["popup-title", "popup-subtitle", "Tradition", "Denomination", "Recorded start", "place-status", "popup-actions"].map((s) => html.indexOf(s));
-  assert.match(html, /<h2 class="popup-title">/, "the card's title is a heading");
+  assert.match(html, /<h2 class="popup-title" dir="auto">/, "the card's title is a heading whose direction follows its own text");
+  assert.match(html, /<div class="popup-subtitle" lang="en" dir="ltr">/, "the english name under it is marked as english");
+  assert.match(html, /<button type="button" data-share-place="way\/5">Share<\/button>/, "a place with an openstreetmap identity can be shared");
   assert.match(html, /<dl class="place-attrs place-facts">(<div class="place-attr"><dt class="place-attr-key">[^<]+<\/dt><dd class="place-attr-val">[^]*?<\/dd><\/div>){3}<\/dl>/, "the facts are a description list of three");
   assert.doesNotMatch(html, /In use since/, "the start reads as recorded, not as use");
   assert.deepEqual(order, [...order].sort((a, b) => a - b), "title, english name, facts, status, actions");
@@ -262,7 +267,7 @@ function load(extra = {}) {
 // 11. the banner never reads a failed load as an absence
 {
   const api = load();
-  assert.equal(api.mapProblemMessage("tiles"), "Places could not load here. This is not an absence of places.");
+  assert.equal(api.mapProblemMessage("tiles"), "Some or all places could not load here. This is not an absence of places.");
   assert.match(api.mapProblemMessage("offline"), /^You appear to be offline\./);
   assert.equal(api.mapProblemMessage(null), "");
   checks += 3;
@@ -324,7 +329,9 @@ function load(extra = {}) {
   assert.deepEqual([...api.geocodeCandidates([harare, wellington], null, overNz).map((x) => x.detail)], ["City · New Zealand", "Street · Harare, Zimbabwe"], "the place in view first");
   assert.deepEqual([...api.geocodeCandidates([harare, wellington], null).map((x) => x.detail)], ["Street · Harare, Zimbabwe", "City · New Zealand"], "without a view, the service's order");
   checks += 3;
-  assert.match(runtime, /Typed text is sent to the Photon and Nominatim address services\./);
+  assert.match(runtime, /Suggestions send what you type, as typed, with the map's rough centre, to the Photon address service \(and a search it cannot answer to Nominatim\)\. Tradition and denomination words stay on this device\./);
+  // a tradition or denomination word, or the start of one, never reaches an address service
+  assert.match(runtime, /  if \(filter\) \{\n[^]*?return \{ candidates: mergeSearchCandidates\(filter, places, \[\]\), unreachable: false \};\n  \}\n  const cacheKey/, "a tradition word returns before any lookup");
   assert.doesNotMatch(runtime, /maptiler\.com\/geocoding/, "search calls only the two services it names");
   assert.match(runtime, /nominatimLookup\(query\)/);
   assert.match(runtime, /if \(opts\.submit && \(parts === GEOCODE_FAILED \|\| !parts\.length\)\) \{\n\s+const fallback = await nominatimLookup\(query\);/, "nominatim only on submit");

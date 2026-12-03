@@ -102,7 +102,7 @@ function make({ mobile = false, loads = true } = {}) {
     keyWrap: null, countsToggle: null,
     // no tradition is shown alone, so the dot opacities are the plain ramps
     traditionFocus: null, KNOWN_RELIGIONS: ["christian", "muslim"], religionTags: null,
-    LAYERS: { overview: "overview", places: "places" },
+    LAYERS: { overview: "overview", places: "places", marks: "marks" }, DOT_MARK_MIN_ZOOM: 13,
     map: {
       getLayer: () => true,
       setLayoutProperty: (id, key, value) => { layers[id] = value; },

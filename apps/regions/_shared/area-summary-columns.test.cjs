@@ -60,7 +60,7 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     rowNoted: () => false, rowSmallCell: () => false, rowSmallDenominator: () => false,
     censusAreaHeaderHtml: (name) => name, map: {}, trackPlacePopup() {},
     IS_MOBILE: false, clampPopupToViewport() {}, requestAnimationFrame: (fn) => fn(),
-    foldCensusOnPhone() {}, PLACE_SNAPSHOT: null,
+    foldCensusOnPhone() {}, PLACE_SNAPSHOT: null, censusChangeHtml: () => "",
     maplibregl: { Popup: function () { return popup; } },
   };
   vm.runInNewContext(["escText", "censusPlaceTotalHtml", "openCensusPopup"].map(lift).join("\n"), context);

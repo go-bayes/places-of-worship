@@ -65,7 +65,8 @@
          16px, throwing the panel off its top pin (jb 2026-07-17); full
          16px type on touch screens stops that zoom at the source */
       @media (pointer: coarse) {
-        #dm-filter { font-size: 16px; }
+        #dm-filter { font-size: 16px; min-height: 44px; box-sizing: border-box; }
+        #dm-foot a { display: flex; align-items: center; min-height: 44px; }
       }
       #dm-list { overflow-y: auto; overscroll-behavior: contain; flex: 1 1 auto; padding: 6px; }
       #dm-list .dm-empty { padding: 12px; color: #94a3b8; font-size: 13px; }

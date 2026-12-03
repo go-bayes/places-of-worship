@@ -1302,3 +1302,129 @@
   }
   #dock .suggest-list { max-height: max(96px, min(50vh, 18rem, calc(100dvh - var(--bar-clear, 80px) - 280px))); }
 }
+
+/* a phone: the chip beside the pill is the way back to all traditions, a
+   single × (the pill names the tradition shown) */
+#focus-chip.focus-chip-compact { padding: 0; width: 44px; justify-content: center; }
+#focus-chip.focus-chip-compact > span:not(.chip-x),
+#focus-chip.focus-chip-compact > svg { display: none; }
+#focus-chip.focus-chip-compact .chip-x { margin: 0; font-size: 1.25rem; }
+/* some places could not load: the pill offers Retry beside itself */
+#counts-retry {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+/* city starts on a phone: one scrolling row in the search dock */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .dock-cities-row.dock-cities-phone { display: flex; }
+  .dock-cities-phone .dock-chip { min-height: 44px; padding: 0 14px; font-size: var(--fs-chrome); white-space: nowrap; flex: none; }
+}
+/* the list's city starts, when the view is too wide to list places */
+.places-cities { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; scrollbar-width: thin; }
+.places-cities .dock-chip { flex: none; min-height: 44px; padding: 0 14px; white-space: nowrap; }
+/* a phone on its side: a card keeps its last action on screen */
+@media (pointer: coarse) and (max-height: 480px) {
+  .place-card-popup .maplibregl-popup-content,
+  .census-card-popup .maplibregl-popup-content {
+    max-height: calc(100vh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
+    max-height: calc(100dvh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
+  }
+}
+/* what is read is not seen through: a place or area card, the summary, the
+   census panel and the correct-or-add panel take the chrome's colour whole
+   on every screen */
+.maplibregl-popup .maplibregl-popup-content,
+body #counts,
+body #contribute-panel,
+body #census-panel { background: rgb(15, 23, 42); }
+/* the first stop for a keyboard: off screen until it has focus */
+.skip-link {
+  position: fixed;
+  z-index: 30;
+  top: var(--safe-top, 12px);
+  left: var(--safe-left, 12px);
+  padding: 10px 16px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  background: rgb(15, 23, 42);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  transform: translateY(calc(-100% - 40px));
+}
+.skip-link:focus { transform: none; outline: 3px solid var(--action); outline-offset: 2px; }
+/* the first-visit card's starts, beside Got it */
+#onboard .onboard-starts { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+#onboard .onboard-starts .onboard-start {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+#onboard .onboard-starts .onboard-start:hover { background: var(--chrome-line); }
+/* the offer to go back to the last view chosen by hand */
+#resume-offer {
+  position: fixed;
+  z-index: 13;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--bar-clear, 64px) + 10px);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 0 6px 0 4px;
+  background: rgb(15, 23, 42);
+}
+#resume-offer button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#resume-offer .resume-go { text-decoration: underline; }
+#resume-offer .resume-forget { font-weight: 400; color: var(--muted); }
+#resume-offer .resume-note { font-size: var(--fs-chrome-xs); color: var(--muted); }
+#resume-offer.shell-pill { border-radius: 14px; }
+@media (max-width: 600px) {
+  /* a phone: the offer spans the screen, Resume and Forget on one line and
+     the note under them */
+  #resume-offer {
+    width: calc(100vw - 24px);
+    justify-content: space-between;
+    padding: 0 4px 8px;
+  }
+  #resume-offer .resume-go { flex: 1 1 auto; text-align: left; }
+  #resume-offer .resume-note { order: 3; flex: 1 1 100%; padding: 0 12px; }
+}
+/* the summary's changing line */
+#counts .count-fact { margin: 8px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
+#counts .count-fact .fact-source { color: var(--muted); }
+/* the list's city starts sit in a row of their own */
+.places-cities-item { list-style: none; }

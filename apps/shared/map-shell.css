@@ -565,6 +565,10 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .shell-panel a span { color: var(--muted); line-height: 1.35; }
 .shell-panel a.shell-panel-minor { padding: 6px 10px; color: var(--ink); text-decoration: underline; }
 .shell-panel .shell-panel-note { display: block; padding: 8px 10px; color: var(--muted); line-height: 1.35; }
+/* the panel's minor links answer a finger at 44 px */
+@media (pointer: coarse) {
+  .shell-panel a.shell-panel-minor { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; }
+}
 /* the wordmark's panel hangs under the pill's right edge */
 #contribute-panel {
   right: var(--safe-right);

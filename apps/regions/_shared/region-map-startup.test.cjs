@@ -239,7 +239,7 @@ const pending = [];
     const sandbox = {
       RC: { datedPlaces: "data/dated_places.geojson" },
       DATED: { source: "s", layer: "l", futureLayer: "f", windowLayer: "w", areaLayer: "a", transitionLayer: "t", ringImage: "r" },
-      DATED_AMBER: "#d68910", religionColors: "#000", censusState: { year: 2000, enabled: true },
+      DATED_AMBER: "#d68910", dotColourExpression: () => "#000", censusState: { year: 2000, enabled: true },
       map: {
         getSource: (id) => sources[id], getLayer: (id) => layers[id],
         addSource: (id, def) => { sources[id] = def; log.push(`source:${typeof def.data}`); },
