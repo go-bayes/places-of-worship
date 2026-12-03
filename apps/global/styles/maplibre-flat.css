@@ -1060,6 +1060,12 @@
   #contribute-go { border-top: 1px solid var(--chrome-line); }
   #datamaps-pill { border-left: 0 !important; }
 }
+/* below 300 px (a phone at 200 per cent) the cells lose their side padding
+   so "Contribute" and "Countries" stay whole */
+@media (max-width: 299px) {
+  #bottom-actions > .bar-cell { padding-left: 1px; padding-right: 1px; letter-spacing: -0.01em; }
+  #bottom-actions .bar-label { overflow: visible; text-overflow: clip; }
+}
 
 /* filter chips: 44 px under a finger */
 @media (pointer: coarse), (max-width: 640px) {
