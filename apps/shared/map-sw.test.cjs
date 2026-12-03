@@ -2,8 +2,10 @@
 // and network: a cached tile is read without being removed, a first offline
 // reload gets the page from the cache, a failed or refused response is never
 // kept, a full cache gives up its oldest entries first, the withdrawal switch
-// unregisters the worker and empties its caches, and a portal page, a
-// sign-in or any request with credentials is left to the network
+// unregisters the worker and empties its caches, a portal page, a sign-in
+// or any request with credentials is left to the network, the basemap's
+// glyph files are kept in their own bounded cache, and the last country
+// pages opened keep their page and files past the caps
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -85,9 +87,9 @@ function load({ network, clientUrls = {} } = {}) {
     await Promise.all(waits);
     return { response, handled: Boolean(responded) };
   };
-  const lifecycle = async (type, data) => {
+  const lifecycle = async (type, data, extra = {}) => {
     const waits = [];
-    listeners[type]({ data, waitUntil(p) { waits.push(Promise.resolve(p)); } });
+    listeners[type]({ ...extra, data, waitUntil(p) { waits.push(Promise.resolve(p)); } });
     await Promise.all(waits);
   };
   return { listeners, calls, caches, registration, run, lifecycle, api: self.__powMapSw };
@@ -192,12 +194,13 @@ const entries = async (t, kind) => {
     const boundaries = t.api.routeFor(new Request(`${ORIGIN}/apps/regions/nz/data/territorial_authorities.geojson`));
     assert.equal(boundaries && boundaries.cache, "data", "census boundaries whose name contains 'auth' are still map data");
     // glyph ranges and sprites name their content: read from the cache first;
-    // the style is read fresh
+    // the style is read fresh. glyph ranges have their own cache
     const read = (u) => (t.api.routeFor(new Request(u)) || {}).read;
     assert.equal(read("https://api.maptiler.com/fonts/Noto%20Sans%20Bold/0-255.pbf?key=k"), "first");
     assert.equal(read("https://api.maptiler.com/sprites/general/sprite.png"), "first");
     assert.equal(read("https://api.maptiler.com/maps/backdrop/style.json?key=k"), "fresh");
-    checks += 11;
+    assert.equal(t.api.routeFor(new Request("https://api.maptiler.com/fonts/Noto%20Sans%20Bold/0-255.pbf?key=k")).cache, "glyphs");
+    checks += 12;
     // the map library's own tile worker (a blob: address) counts for tiles,
     // never for the page's scripts
     const w = load({ network: async () => ok("x"), clientUrls: { worker: `blob:${ORIGIN}/4f2a` } });
@@ -271,6 +274,151 @@ const entries = async (t, kind) => {
     const css = await t.run(`${ORIGIN}/apps/guides/guide.css`, { clientId: "g" });
     assert.ok(css.response && css.response.ok, "with its style");
     checks += 9;
+  }
+  // 10. the basemap's glyph files: kept in their own cache, read from it
+  // without the network, never kept when refused, at most CAPS.glyphs of
+  // them, and untouched by a long run of basemap tiles
+  {
+    let online = true;
+    const glyph = (n) => `https://api.maptiler.com/fonts/Metropolis%20Bold,Noto%20Sans%20Bold/${n * 256}-${n * 256 + 255}.pbf?key=k`;
+    const basemapTile = (n) => `https://api.maptiler.com/tiles/v3/6/${n}/34?key=k`;
+    const t = load({
+      network: async (url) => {
+        if (!online) throw new TypeError("offline");
+        if (url.includes("/fonts/") && url.includes("Bad")) return new Response("no", { status: 404 });
+        return new Response("pbf", { status: 200, headers: { "Content-Type": "application/x-protobuf" } });
+      },
+      clientUrls: { c: page, worker: `blob:${ORIGIN}/9a1c` }
+    });
+    const is = (u) => t.api.isGlyphRequest(new URL(u));
+    assert.equal(is(glyph(0)), true, "a glyph range");
+    assert.equal(is("https://api.maptiler.com/fonts.json?key=k"), false, "the font list is not a glyph range");
+    assert.equal(is("https://api.maptiler.com/sprites/general/sprite.png"), false, "nor a sprite");
+    assert.equal(is(basemapTile(1)), false, "nor a tile");
+    assert.equal(is("https://fonts.example.test/fonts/Noto%20Sans/0-255.pbf"), false, "nor another host's file");
+    await t.run(glyph(0), { clientId: "c" });
+    await t.run(glyph(1), { clientId: "worker" });
+    assert.deepEqual(await entries(t, "glyphs"), [glyph(0), glyph(1)], "kept in the glyph cache, from the page or the map's worker");
+    assert.ok(!(await entries(t, "basemap")).some((u) => u.includes("/fonts/")), "and not among the basemap tiles");
+    t.api.CAPS.basemap = 2;
+    for (const n of [1, 2, 3, 4, 5]) await t.run(basemapTile(n), { clientId: "c" });
+    assert.deepEqual(await entries(t, "glyphs"), [glyph(0), glyph(1)], "a long run of tiles leaves the glyphs in place");
+    online = false;
+    const again = await t.run(glyph(0), { clientId: "c" });
+    assert.equal(await again.response.text(), "pbf", "a warm or offline reload reads the kept glyphs");
+    assert.equal(t.calls.filter((u) => u === glyph(0)).length, 1, "without asking the network again");
+    online = true;
+    const bad = "https://api.maptiler.com/fonts/Bad%20Font/0-255.pbf?key=k";
+    const refused = await t.run(bad, { clientId: "c" });
+    assert.equal(refused.response.status, 404, "the page sees a refused glyph range");
+    assert.ok(!(await entries(t, "glyphs")).includes(bad), "and it is not kept");
+    t.api.CAPS.glyphs = 3;
+    for (const n of [2, 3, 4]) await t.run(glyph(n), { clientId: "c" });
+    assert.deepEqual(await entries(t, "glyphs"), [glyph(2), glyph(3), glyph(4)], "past the cap the oldest go first");
+    // a glyph range an earlier version kept among the basemap tiles still serves offline
+    const old = "https://api.maptiler.com/fonts/Noto%20Sans%20Regular/0-255.pbf?key=k";
+    await (await t.caches.open(t.api.CACHES.basemap)).put(old, ok("old pbf"));
+    online = false;
+    const carried = await t.run(old, { clientId: "c" });
+    assert.equal(await carried.response.text(), "old pbf", "a glyph kept by an earlier version still reads");
+    checks += 15;
+  }
+  // 11. the last country pages opened: each page and the files of this site
+  // it fetched are held past the caps, so the last country opened reopens
+  // without a connection; a third country releases the oldest
+  {
+    const regions = `${ORIGIN}/apps/regions`;
+    const vu = `${regions}/vu/`;
+    const to = `${regions}/to/`;
+    const fj = `${regions}/fj/`;
+    const keyOf = (u) => `${u}index.html`;
+    const files = (cc) => [`${regions}/_shared/region-map.min.js?v=${cc}`, `${regions}/${cc}/data/adm1.geojson`, `${regions}/${cc}/data/area_summary_adm1.json`];
+    // the pure parts first
+    const api = load({ network: async () => ok("x") }).api;
+    assert.equal(api.countryPageKey(new URL(vu)), keyOf(vu), "a country page by its directory");
+    assert.equal(api.countryPageKey(new URL(`${vu}index.html?from=global`)), keyOf(vu), "or its index, without the query");
+    assert.equal(api.countryPageKey(new URL(`${ORIGIN}/apps/global/`)), null, "the global map is not a country page");
+    assert.equal(api.countryPageKey(new URL(`${regions}/vu/verification.html`)), null, "nor the portal");
+    assert.equal(api.countryPageKey(new URL(`${regions}/_shared/region-map.js`)), null, "nor the shared runtime");
+    let pages = api.withRecentPage([], "a", 2);
+    pages = api.withRecentFiles(pages, "a", ["a1", "a2", "a1"], 3);
+    assert.deepEqual(JSON.parse(JSON.stringify(pages)), [{ page: "a", files: ["a1", "a2"] }], "a page holds each file once");
+    assert.equal(api.withRecentFiles(pages, "a", ["a2"], 3), pages, "a file already held changes nothing");
+    assert.equal(api.withRecentFiles(pages, "z", ["z1"], 3), pages, "a page not in the list is left out");
+    pages = api.withRecentFiles(pages, "a", ["a3", "a4"], 3);
+    assert.deepEqual(Array.from(pages[0].files), ["a2", "a3", "a4"], "past its file limit a page's oldest file drops off");
+    pages = api.withRecentPage(api.withRecentPage(pages, "b", 2), "c", 2);
+    assert.deepEqual(Array.from(pages, (p) => p.page), ["c", "b"], "newest first, and past the page limit the oldest page drops off");
+    assert.deepEqual(Array.from(api.withRecentPage(pages, "b", 2), (p) => p.page), ["b", "c"], "opening a page again moves it to the front");
+    assert.deepEqual(Array.from(api.evictable(["p", "x", "q", "y"], 2, new Set(["p", "q"]))), ["x", "y"], "the caps pass over held entries");
+    assert.deepEqual(Array.from(api.evictable(["p", "x"], 2, new Set())), [], "nothing to clear under the cap");
+    checks += 13;
+
+    // then the worker: small caps, a visit to Vanuatu, then the global map
+    // and the guides filling the caches
+    let online = true;
+    const t = load({
+      network: async (url) => { if (!online) throw new TypeError("offline"); return url.endsWith("/") || url.endsWith(".html") ? ok("<!doctype html><title>page</title>", "text/html") : ok("x"); },
+      clientUrls: { vu: vu, to: to, fj: fj, global: `${ORIGIN}/apps/global/` }
+    });
+    t.api.CAPS.shell = 3;
+    t.api.CAPS.data = 2;
+    await t.run(vu, { navigate: true });
+    for (const f of files("vu")) await t.run(f, { clientId: "vu" });
+    for (let n = 0; n < 6; n += 1) {
+      await t.run(`${ORIGIN}/apps/shared/map-shell.css?v=g${n}`, { clientId: "global" });
+      await t.run(`${ORIGIN}/apps/shared/data/registry-${n}.json`, { clientId: "global" });
+    }
+    const shell = await entries(t, "shell");
+    assert.ok(shell.includes(keyOf(vu)) && shell.includes(files("vu")[0]), "the country page and its script stay past the cap");
+    assert.ok(!shell.includes(`${ORIGIN}/apps/shared/map-shell.css?v=g0`), "while other entries go oldest first");
+    assert.ok((await entries(t, "data")).includes(files("vu")[1]) && (await entries(t, "data")).includes(files("vu")[2]), "its census files stay past the data cap");
+    online = false;
+    const reopen = await t.run(vu, { navigate: true });
+    assert.ok(reopen.response && reopen.response.ok, "Vanuatu reopens without a connection");
+    for (const f of files("vu")) {
+      const got = await t.run(f, { clientId: "vu" });
+      assert.ok(got.response && got.response.ok, `with ${f.slice(ORIGIN.length)}`);
+    }
+    checks += 7;
+
+    // two more countries: Vanuatu is released and the caps clear it in turn
+    online = true;
+    for (const [u, id] of [[to, "to"], [fj, "fj"]]) {
+      await t.run(u, { navigate: true });
+      for (const f of files(id)) await t.run(f, { clientId: id });
+    }
+    const recent = await (await (await t.caches.open(t.api.CACHES.recent)).match(`${ORIGIN}/apps/map-sw-recent.json`)).json();
+    assert.deepEqual(recent.pages.map((p) => p.page), [keyOf(fj), keyOf(to)], "the list holds the last two countries, newest first");
+    for (let n = 6; n < 12; n += 1) await t.run(`${ORIGIN}/apps/shared/map-shell.css?v=g${n}`, { clientId: "global" });
+    const after = await entries(t, "shell");
+    assert.ok(!after.includes(keyOf(vu)), "the released page goes with the oldest");
+    assert.ok(after.includes(keyOf(to)) && after.includes(keyOf(fj)), "the two held pages stay");
+    checks += 3;
+
+    // a country page loaded before the worker answered for it names what it
+    // loaded, and becomes the most recent with its scripts and styles and the
+    // census files its config names that the browser already holds; a file
+    // the page never loaded is not fetched
+    const html = '<script src="../_shared/region-map.min.js?v=vu"></script><script>window.REGION_CONFIG = { censusLevels: { adm1: { boundaries: "data/adm1.geojson", summary: "data/area_summary_adm1.json" }, adm2: { boundaries: "data/adm2.geojson" } }, pulotuCultures: { data: "../_shared/data/pulotu_cultures.geojson?v=1" }, elsewhere: "https://elsewhere.test/data/x.json" };</script>';
+    assert.deepEqual(Array.from(api.pageDataFiles(html, keyOf(vu))), [`${regions}/vu/data/adm1.geojson`, `${regions}/vu/data/area_summary_adm1.json`, `${regions}/vu/data/adm2.geojson`],
+      "the page's own data files; the shared cultures file and another site's are not the data cache's");
+    const held = new Set([`${regions}/vu/data/adm1.geojson`, `${regions}/vu/data/area_summary_adm1.json`]);
+    const asked = [];
+    const w = load({ network: async (url, init) => {
+      if (init && init.cache === "only-if-cached") {
+        asked.push(url);
+        if (!held.has(url)) throw new TypeError("not in the browser's cache");
+        return ok("census");
+      }
+      return url === vu ? ok(html, "text/html") : ok("x");
+    } });
+    await w.lifecycle("message", { type: "warm", urls: [vu, files("vu")[0]] }, { source: { url: vu } });
+    const listed = await (await (await w.caches.open(w.api.CACHES.recent)).match(`${ORIGIN}/apps/map-sw-recent.json`)).json();
+    assert.deepEqual(listed.pages, [{ page: keyOf(vu), files: [files("vu")[0], ...held] }], "the warmed country page holds its script and the census files it loaded");
+    assert.deepEqual((await entries(w, "data")).sort(), [...held].sort(), "those census files are kept");
+    assert.ok(!w.calls.some((u, i) => u.endsWith("adm2.geojson") && !asked.includes(u)), "a file the page never loaded is only looked for in the browser's cache");
+    checks += 4;
   }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);
 })().catch((err) => {

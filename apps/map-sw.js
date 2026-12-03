@@ -5,10 +5,13 @@
 // it answers only for the public map pages (apps/global/ and each
 // apps/regions/<country>/ index page) and what they load: the page itself,
 // this site's own scripts and styles, the vendored map library, the country
-// data files, and a bounded store of recent place and basemap tiles. it
-// never answers for the contributor portal, a review page, a sign-in or any
-// request that carries credentials, and it keeps only complete, successful,
-// readable responses.
+// data files, and a bounded store of recent place and basemap tiles and of
+// the basemap's glyph files (the fonts its labels are drawn with). the last
+// two country pages a visitor opened are held back from the oldest-first
+// clearing, with every file of this site each one fetched, so the last
+// country opened reopens without a connection. it never answers for the
+// contributor portal, a review page, a sign-in or any request that carries
+// credentials, and it keeps only complete, successful, readable responses.
 //
 // withdrawal: set "enabled" to false in apps/sw-switch.json. the page then
 // unregisters the worker and deletes its caches on its next load, and the
@@ -16,7 +19,7 @@
 // docs/development/map-service-worker.md gives the steps.
 "use strict";
 
-const SW_VERSION = "20261205a";
+const SW_VERSION = "20261205b";
 const CACHE_PREFIX = "pow-map-";
 // the page cache follows the worker's version; the tile and data caches
 // outlive a version, since a tile's address names its own edition
@@ -24,10 +27,17 @@ const CACHES = {
   shell: `${CACHE_PREFIX}shell-${SW_VERSION}`,
   data: `${CACHE_PREFIX}data-v1`,
   places: `${CACHE_PREFIX}places-v1`,
-  basemap: `${CACHE_PREFIX}basemap-v1`
+  basemap: `${CACHE_PREFIX}basemap-v1`,
+  glyphs: `${CACHE_PREFIX}glyphs-v1`,
+  // the list of recent country pages and the files each one fetched
+  recent: `${CACHE_PREFIX}recent-v1`
 };
-// entries each cache keeps; past the cap the oldest go first
-const CAPS = { shell: 120, data: 40, places: 800, basemap: 1200 };
+// entries each cache keeps; past the cap the oldest go first, except those
+// a recent country page holds
+const CAPS = { shell: 120, data: 40, places: 800, basemap: 1200, glyphs: 80 };
+// how many country pages are held, and how many files each holds at most
+const RECENT = { pages: 2, files: 60 };
+const RECENT_KEY = new URL("map-sw-recent.json", self.location.href).href;
 const SWITCH_URL = new URL("sw-switch.json", self.location.href).href;
 const BASE_PATH = new URL("./", self.location.href).pathname; // ".../apps/"
 const SITE_PATH = new URL("../", self.location.href).pathname; // the site root
@@ -46,6 +56,16 @@ function isMapPage(url) {
 function isGuidePage(url) {
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE_PATH)) return false;
   return /^guides\/(definition|ra)\.html$/.test(url.pathname.slice(BASE_PATH.length));
+}
+// a country page (not the global map): the key it is kept under, or null
+function countryPageKey(url) {
+  if (!isMapPage(url)) return null;
+  return url.pathname.slice(BASE_PATH.length).startsWith("regions/") ? pageKey(url) : null;
+}
+// a glyph range from the basemap's font host, as the style's "glyphs"
+// template names it: /fonts/<font stack>/<first>-<last>.pbf
+function isGlyphRequest(url) {
+  return url.hostname === "api.maptiler.com" && /^\/fonts\/[^/]+\/\d+-\d+\.pbf$/.test(url.pathname);
 }
 // a page this worker answers for: a map page or one of the two guides
 function isServedPage(url) {
@@ -94,8 +114,11 @@ function routeFor(request) {
     return null;
   }
   if (url.hostname === "tiles.placemap.org") return { cache: "places", read: "first", key: url.href };
-  // a basemap tile, glyph range or sprite names its own content: the cache
-  // first. the style and its tile lists are read fresh
+  // a glyph range names its own content and is kept apart from the tiles,
+  // so a long pan does not push the label fonts out
+  if (isGlyphRequest(url)) return { cache: "glyphs", read: "first", key: url.href };
+  // a basemap tile or sprite names its own content: the cache first. the
+  // style and its tile lists are read fresh
   if (url.hostname === "api.maptiler.com") {
     return { cache: "basemap", read: /^\/(tiles|fonts|sprites)\//.test(url.pathname) ? "first" : "fresh", key: url.href };
   }
@@ -110,18 +133,32 @@ function cacheable(response) {
   const control = (response.headers && response.headers.get("Cache-Control")) || "";
   return !/no-store/i.test(control);
 }
+// the entries to clear past a cap: the oldest first, passing over those a
+// recent country page holds
+function evictable(keys, cap, held) {
+  const out = [];
+  const over = keys.length - cap;
+  for (const key of keys) {
+    if (out.length >= over) break;
+    if (!held.has(key)) out.push(key);
+  }
+  return out;
+}
 // keep a response, then let the oldest entries go past the cap
 async function keep(name, key, response) {
   if (withdrawn || !cacheable(response)) return;
   const cache = await caches.open(CACHES[name]);
   await cache.put(key, response);
   const keys = await cache.keys();
-  const over = keys.length - CAPS[name];
-  for (let i = 0; i < over; i += 1) await cache.delete(keys[i]);
+  if (keys.length <= CAPS[name]) return;
+  const held = heldKeys(await readRecent());
+  for (const url of evictable(keys.map((request) => request.url), CAPS[name], held)) await cache.delete(url);
 }
 async function readFirst(route, request) {
   const cache = await caches.open(CACHES[route.cache]);
-  const hit = await cache.match(route.key);
+  let hit = await cache.match(route.key);
+  // a glyph range an earlier version kept among the basemap tiles
+  if (!hit && route.cache === "glyphs") hit = await (await caches.open(CACHES.basemap)).match(route.key);
   if (hit) return hit;
   const response = await fetch(request);
   await keep(route.cache, route.key, response.clone()).catch(() => {});
@@ -148,12 +185,90 @@ async function fromMapPage(event, route) {
   if (route.page || !event.clientId) return true;
   const client = await self.clients.get(event.clientId);
   if (!client) return true;
-  if ((route.cache === "places" || route.cache === "basemap") && client.url.startsWith(`blob:${self.location.origin}/`)) return true;
+  if ((route.cache === "places" || route.cache === "basemap" || route.cache === "glyphs") && client.url.startsWith(`blob:${self.location.origin}/`)) return true;
   try {
     return isServedPage(new URL(client.url));
   } catch (err) {
     return false;
   }
+}
+// the recent country pages, newest first, each with the files of this site
+// it fetched: [{ page, files }]. a page opened moves to the front and past
+// the limit the oldest drops off, its files left to the caps again
+function withRecentPage(pages, key, limit) {
+  if (pages.length && pages[0].page === key) return pages;
+  const prior = pages.find((p) => p.page === key);
+  return [{ page: key, files: prior ? prior.files : [] }, ...pages.filter((p) => p.page !== key)].slice(0, limit);
+}
+// a file a recent page fetched; past the limit its oldest files drop off.
+// a page not in the list is left out
+function withRecentFiles(pages, key, files, limit) {
+  const at = pages.findIndex((p) => p.page === key);
+  if (at < 0) return pages;
+  const fresh = files.filter((f, i) => !pages[at].files.includes(f) && files.indexOf(f) === i);
+  if (!fresh.length) return pages;
+  const next = pages.slice();
+  next[at] = { page: key, files: pages[at].files.concat(fresh).slice(-limit) };
+  return next;
+}
+// every key the recent pages hold: the pages and their files
+function heldKeys(pages) {
+  const out = new Set();
+  for (const p of pages) {
+    out.add(p.page);
+    for (const f of p.files) out.add(f);
+  }
+  return out;
+}
+// the list lives in its own cache, read once while this worker runs, and
+// changes one at a time
+let recentPages = null;
+let recentQueue = Promise.resolve();
+async function readRecent() {
+  if (recentPages) return recentPages;
+  let pages = [];
+  try {
+    const hit = await (await caches.open(CACHES.recent)).match(RECENT_KEY);
+    const doc = hit ? await hit.json() : null;
+    if (doc && Array.isArray(doc.pages)) {
+      pages = doc.pages.filter((p) => p && typeof p.page === "string" && Array.isArray(p.files));
+    }
+  } catch (err) {
+    pages = [];
+  }
+  if (!recentPages) recentPages = pages;
+  return recentPages;
+}
+function changeRecent(change) {
+  recentQueue = recentQueue.then(async () => {
+    if (withdrawn) return;
+    const before = await readRecent();
+    const after = change(before);
+    if (after === before) return;
+    recentPages = after;
+    const cache = await caches.open(CACHES.recent);
+    await cache.put(RECENT_KEY, new Response(JSON.stringify({ pages: after }), { headers: { "Content-Type": "application/json" } }));
+    // withdrawn while writing: nothing stays behind
+    if (withdrawn) await caches.delete(CACHES.recent);
+  }).catch(() => {});
+  return recentQueue;
+}
+// a country page opened, or a file of this site one of them fetched
+async function noteRecent(event, route) {
+  if (route.page) {
+    const key = countryPageKey(new URL(event.request.url));
+    if (key) await changeRecent((pages) => withRecentPage(pages, key, RECENT.pages));
+    return;
+  }
+  if ((route.cache !== "shell" && route.cache !== "data") || !event.clientId) return;
+  const client = await self.clients.get(event.clientId);
+  let owner = null;
+  try {
+    owner = client ? countryPageKey(new URL(client.url)) : null;
+  } catch (err) {
+    owner = null;
+  }
+  if (owner) await changeRecent((pages) => withRecentFiles(pages, owner, [route.key], RECENT.files));
 }
 async function answer(event, route) {
   if (!(await fromMapPage(event, route))) return fetch(event.request);
@@ -174,6 +289,7 @@ async function readSwitch() {
 }
 async function withdraw() {
   withdrawn = true;
+  recentPages = [];
   const names = await caches.keys();
   await Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX)).map((name) => caches.delete(name)));
   await self.registration.unregister();
@@ -219,6 +335,7 @@ self.addEventListener("fetch", (event) => {
   const route = routeFor(event.request);
   if (!route) return;
   if (route.page) event.waitUntil(checkSwitch());
+  event.waitUntil(noteRecent(event, route).catch(() => {}));
   event.respondWith(answer(event, route));
 });
 // the page names what it loaded on its first visit, before this worker
@@ -241,7 +358,9 @@ function pageAssets(html, base) {
   }
   return out;
 }
+// returns the keys of what it kept or found kept
 async function warmUrls(urls) {
+  const kept = [];
   for (const href of urls.slice(0, 40)) {
     let url;
     try {
@@ -254,14 +373,65 @@ async function warmUrls(urls) {
     const route = page ? { cache: "shell", key: pageKey(url), page: true } : routeFor(request);
     if (!route || route.cache !== "shell") continue;
     const cache = await caches.open(CACHES.shell);
-    if (await cache.match(route.key)) continue;
+    if (await cache.match(route.key)) {
+      kept.push(route.key);
+      continue;
+    }
     try {
       const response = await fetch(request);
       await keep("shell", route.key, response);
+      if (cacheable(response)) kept.push(route.key);
     } catch (err) {
       // offline already: nothing to keep
     }
   }
+  return kept;
+}
+// the data files a page's own text names ("data/adm1.geojson" and the like
+// in its config), as same-origin addresses the data cache takes
+function pageDataFiles(html, base) {
+  const out = [];
+  for (const [, path] of String(html || "").matchAll(/["'](\.{0,2}\/?[\w./-]*data\/[\w./-]+\.(?:json|geojson)(?:\?v=\w+)?)["']/g)) {
+    try {
+      const url = new URL(path, base);
+      const route = routeFor(new Request(url.href));
+      if (route && route.cache === "data" && !out.includes(url.href)) out.push(url.href);
+    } catch (err) {
+      // not an address
+    }
+  }
+  return out;
+}
+// a country page loaded before this worker answered for it names what it
+// loaded: the page becomes the most recent, holding its scripts and styles,
+// and the data files its text names that this browser already holds from
+// that load (read from the browser's own cache only, never the network)
+async function warmFrom(source, urls) {
+  let key = null;
+  try {
+    key = source && source.url ? countryPageKey(new URL(source.url)) : null;
+  } catch (err) {
+    key = null;
+  }
+  if (key) await changeRecent((pages) => withRecentPage(pages, key, RECENT.pages));
+  const kept = await warmUrls(urls);
+  if (!key) return;
+  const page = await (await caches.open(CACHES.shell)).match(key);
+  const data = await caches.open(CACHES.data);
+  for (const href of page ? pageDataFiles(await page.text(), key).slice(0, RECENT.files) : []) {
+    if (await data.match(href)) {
+      kept.push(href);
+      continue;
+    }
+    try {
+      const response = await fetch(href, { cache: "only-if-cached", mode: "same-origin" });
+      await keep("data", href, response);
+      if (cacheable(response)) kept.push(href);
+    } catch (err) {
+      // not loaded by the page, or not held: left for the next visit
+    }
+  }
+  await changeRecent((pages) => withRecentFiles(pages, key, kept.filter((k) => k !== key), RECENT.files));
 }
 // other pages a visitor is likely to open next (the other map page, the
 // home country's page, the two guides): each page and the scripts and
@@ -297,8 +467,8 @@ self.addEventListener("message", (event) => {
     return;
   }
   if (data.type !== "warm" || !Array.isArray(data.urls)) return;
-  event.waitUntil(warmUrls(data.urls).catch(() => {}));
+  event.waitUntil(warmFrom(event.source, data.urls).catch(() => {}));
 });
 
 // for the worker's tests
-self.__powMapSw = { CACHES, CAPS, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages };
+self.__powMapSw = { CACHES, CAPS, RECENT, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, isGlyphRequest, countryPageKey, pageDataFiles, withRecentPage, withRecentFiles, heldKeys, evictable };
