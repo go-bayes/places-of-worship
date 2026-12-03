@@ -1921,6 +1921,12 @@ function chromeSafeRect(padding = 12) {
 function clampPopupToViewport(popup, padding = 12) {
   const popupEl = popup && popup.getElement ? popup.getElement() : null;
   if (!popupEl || !map) return;
+  // a card opens at its top: its title, then its facts
+  const scroller = popupEl.querySelector(".card-scroll");
+  if (scroller && !popupEl.dataset.opened) {
+    scroller.scrollTop = 0;
+    popupEl.dataset.opened = "1";
+  }
   const popupRect = popupEl.getBoundingClientRect();
   const safe = chromeSafeRect(padding);
   if (!Number.isFinite(popupRect.width) || !Number.isFinite(popupRect.height)) return;
@@ -1929,6 +1935,9 @@ function clampPopupToViewport(popup, padding = 12) {
   if (popupRect.width <= safe.right - safe.left) {
     if (popupRect.left < safe.left) dx = safe.left - popupRect.left;
     if (popupRect.right > safe.right) dx = safe.right - popupRect.right;
+  } else {
+    // wider than the room: its left edge stays in view
+    dx = safe.left - popupRect.left;
   }
   // a card taller than the room scrolls inside (its css height cap follows
   // the same room), so its top is what stays in view

@@ -280,12 +280,22 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 }
 .maplibregl-popup-content .card-scroll {
   min-height: 0;
+  overflow-anchor: none;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
 }
 .census-card-popup .maplibregl-popup-content { overflow-y: auto; touch-action: pan-y; }
 .place-card-popup .popup-header { padding-right: 32px; }
+/* a card never runs past the edge of a phone's screen */
+@media (max-width: 640px) {
+  .place-card-popup, .census-card-popup { max-width: calc(100vw - 24px) !important; }
+}
+/* below 300 px (a phone at 200 per cent) each fact takes its own lines */
+@media (max-width: 299px) {
+  .maplibregl-popup .maplibregl-popup-content .place-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .maplibregl-popup .maplibregl-popup-content .place-facts .place-attr-key { margin-top: 6px; }
+}
 .maplibregl-popup-content .place-facts { grid-template-columns: max-content 1fr; gap: 4px 14px; }
 .maplibregl-popup-content .place-facts .place-attr-val { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
 .maplibregl-popup-content .fact-missing { color: var(--muted); }
