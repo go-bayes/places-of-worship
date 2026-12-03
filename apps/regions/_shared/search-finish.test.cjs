@@ -137,4 +137,8 @@ assert.equal(call("pinCoverageWords", { sampled: true }), "a sample drawn at thi
 assert.equal(call("pinCoverageWords", {}), "every mapped place in view");
 checks += 8;
 
+// the summary's place name keeps the comma after it inside its button
+assert.match(source, /<span class="count-fact-punct" aria-hidden="true">\$\{escText\(punct\)\}<\/span>/);
+checks += 1;
+
 console.log(`search-finish.test.cjs ok (${checks} checks)`);

@@ -1540,8 +1540,8 @@ body #census-panel { background: var(--surface-read); }
   text-underline-offset: 2px;
   cursor: pointer;
 }
-#counts .count-fact-keep { white-space: nowrap; }
-#counts .count-fact-keep .count-fact-name { white-space: normal; }
+/* the comma after the name, inside the button but not underlined */
+#counts .count-fact-punct { display: inline-block; text-decoration: none; }
 #counts .count-fact-name:hover { color: #fff; }
 #counts .count-fact-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
 /* under a finger the name stays inline, so the year after it never starts a

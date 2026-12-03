@@ -5980,16 +5980,18 @@ function renderCounts(summary) {
     factEl.hidden = !fact;
     // the place's name is a button that opens its card
     countsFactPlace = fact && fact.place && fact.place.feature ? fact.place.feature : null;
+    // the punctuation after a name rides inside its button, so no line starts
+    // with it however the name wraps
+    const punct = fact ? (fact.tail.match(/^[,;:.]/) || [""])[0] : "";
     const name = countsFactPlace
-      ? `<button type="button" class="count-fact-name" dir="auto">${escText(fact.name)}</button>`
-      : (fact ? `<span dir="auto">${escText(fact.name)}</span>` : "");
+      ? `<button type="button" class="count-fact-name"><span dir="auto">${escText(fact.name)}</span>${punct ? `<span class="count-fact-punct" aria-hidden="true">${escText(punct)}</span>` : ""}</button>`
+      : (fact ? `<span dir="auto">${escText(fact.name)}</span>${escText(punct)}` : "");
     const steps = [];
     if (facts.dated.length > 1) steps.push(`<button type="button" class="counts-link count-fact-step" data-step="dated">Next dated place</button>`);
     if (facts.facts.length > 1) steps.push(`<button type="button" class="counts-link count-fact-step" data-step="fact">Another fact</button>`);
     const keep = document.activeElement && factEl.contains(document.activeElement) ? document.activeElement.getAttribute("data-step") : null;
     factEl.innerHTML = fact
-      // the comma after a name stays with it, so no line starts with one
-      ? `<span class="count-fact-line">${escText(fact.lead)} <span class="count-fact-keep">${name}${escText((fact.tail.match(/^[,;:.]/) || [""])[0])}</span>${escText(fact.tail.replace(/^[,;:.]/, ""))} <span class="fact-source">as recorded in OpenStreetMap</span></span>` +
+      ? `<span class="count-fact-line">${escText(fact.lead)} ${name}${escText(fact.tail.slice(punct.length))} <span class="fact-source">as recorded in OpenStreetMap</span></span>` +
         (steps.length ? `<span class="count-fact-steps">${steps.join("")}</span>` : "")
       : "";
     if (keep) {
