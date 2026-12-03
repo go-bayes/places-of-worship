@@ -367,6 +367,10 @@
 /* panels drop below the button row, taken out of flow so opening one never
    widens the row or shoves its neighbour sideways */
 #counts { position: absolute; top: 100%; left: 0; margin-top: 4px; }
+/* an open summary rides above the census controls beside it, not under
+   them */
+#top-left-controls:has(#counts-toggle[aria-expanded="true"]) { z-index: 15; }
+#top-left-controls #focus-chip { pointer-events: auto; }
 /* the census panel centres under its button; translateX keeps the wide
    census-long variant on-screen because the button itself is centred */
 #census-panel {
@@ -414,6 +418,10 @@
   .census-label-long { display: none; }
   .census-label-short { display: inline; }
   #census-panel { width: min(300px, 76vw); }
+  /* the summary pill leaves room for the way back to the global map */
+  .map-chrome:has(#global-back) #counts-toggle { max-width: calc(100vw - 172px); }
+  /* the area card's table fits a phone's width */
+  .census-card-popup .census-table { font-size: 0.8125rem; }
 }
 
 /* long census series: the module thins tick labels to a strip-width

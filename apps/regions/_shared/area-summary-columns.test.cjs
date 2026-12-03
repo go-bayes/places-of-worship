@@ -59,6 +59,7 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     censusLevelDef: () => ({ codeProp: "code", nameProp: "name", credit: "Stats NZ" }),
     rowNoted: () => false, rowSmallCell: () => false, rowSmallDenominator: () => false,
     censusAreaHeaderHtml: (name) => name, map: {}, trackPlacePopup() {},
+    IS_MOBILE: false, clampPopupToViewport() {}, requestAnimationFrame: (fn) => fn(),
     maplibregl: { Popup: function () { return popup; } },
   };
   vm.runInNewContext(["escText", "openCensusPopup"].map(lift).join("\n"), context);

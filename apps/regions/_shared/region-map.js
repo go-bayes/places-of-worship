@@ -81,6 +81,10 @@ function barIcon(paths) {
 const SEARCH_ICON = barIcon('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>');
 const CLOSE_ICON = barIcon('<path d="M6 6l12 12M18 6 6 18"/>');
 const CONTRIBUTE_ICON = barIcon('<path d="M12 5v14M5 12h14"/>');
+const LIST_ICON = barIcon('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>');
+// the first-visit card's "How to fix data" link pointed at a readme heading;
+// a config link to that heading now opens the map's own correct-or-add panel
+const ONBOARD_FIX_DATA_ANCHOR = "#how-can-i-add-or-correct";
 
 // ── page chrome ─────────────────────────────────────────────────────
 // injected rather than authored per country so the structure cannot
@@ -107,10 +111,18 @@ const CONTRIBUTE_ICON = barIcon('<path d="M12 5v14M5 12h14"/>');
     : "";
   // onboarding actions: config links first, then the shared dismiss button
   const onboardLinks = (RC.onboarding.links || [])
-    .map((link) => link.external
-      ? `<a href="${link.href}" target="_blank" rel="noopener">${link.label}</a>`
-      : `<a href="${link.href}">${link.label}</a>`)
+    .map((link) => String(link.href || "").includes(ONBOARD_FIX_DATA_ANCHOR)
+      ? `<button type="button" class="onboard-fix" aria-controls="contribute-panel">${link.label}</button>`
+      : link.external
+        ? `<a href="${link.href}" target="_blank" rel="noopener">${link.label}</a>`
+        : `<a href="${link.href}">${link.label}</a>`)
     .join("\n      ");
+  // a country page keeps a visible way back to the global map on phones,
+  // where the wordmark that carries it hides
+  const globalLink = (RC.wordmarkLinks || []).find((link) => link && link.id === "wordmark-global");
+  const globalBack = globalLink
+    ? `<a id="global-back" class="shell-pill" href="${globalLink.href}"><span aria-hidden="true">←</span> Global map</a>`
+    : "";
   // wordmark: config links lead; the contribute entry and theme select are
   // shared. the portal and review links move into the contribute panel
   const wordmarkLinks = (RC.wordmarkLinks || [])
@@ -193,6 +205,16 @@ const CONTRIBUTE_ICON = barIcon('<path d="M12 5v14M5 12h14"/>');
   <div id="map"></div>
   <div id="tile-status">Loading tiles…</div>
   <div id="click-hint" class="shell-toast" role="status" aria-live="polite"></div>
+  <!-- standing states: a failure stays on screen with its way out, and the
+       pin placement for a missing place says what to do until it is done -->
+  <div id="map-banner" class="shell-banner" role="alert" hidden>
+    <p id="map-banner-text"></p>
+    <button type="button" id="map-banner-retry">Retry</button>
+  </div>
+  <div id="report-banner" class="shell-banner" role="status" hidden>
+    <p id="report-banner-text"></p>
+    <button type="button" id="report-cancel">Cancel</button>
+  </div>
   <div id="onboard" role="dialog" aria-label="${RC.onboarding.ariaLabel || "About this map"}">
     <div class="onboard-body">
       <h3>${RC.onboarding.title}</h3>
@@ -207,16 +229,23 @@ const CONTRIBUTE_ICON = barIcon('<path d="M12 5v14M5 12h14"/>');
   </div>
   <div id="wordmark" class="shell-pill shell-top-right shell-divided">
     ${wordmarkLinks}
-    <button id="contribute-toggle" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Improve OpenStreetMap or submit evidence to this project">Contribute</button>
+    <button id="contribute-toggle" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place">Contribute</button>
     <select id="basemapSelect" class="shell-pill-select" aria-label="Theme"></select>
   </div>
-  <div id="contribute-panel" class="shell-panel" hidden aria-label="Contribute">
-    <a id="contribute-osm" href="https://www.openstreetmap.org/edit" target="_blank" rel="noopener"><strong>Improve OpenStreetMap</strong><span>Anyone can edit OpenStreetMap. Edits reach this map at the next annual audit.</span></a>
+  <!-- one way in to correcting and adding, on every layout: the wordmark's
+       Contribute opens it under the pill on a desktop, the bar's Contribute
+       as a sheet above the bar on a phone. the routes render on open -->
+  <section id="contribute-panel" class="shell-panel" hidden aria-labelledby="contribute-heading">
+    <div class="panel-head">
+      <h2 id="contribute-heading" tabindex="-1">Correct or add a place</h2>
+      <button type="button" id="contribute-close" class="panel-close" aria-label="Close"><span aria-hidden="true">×</span></button>
+    </div>
+    <div id="contribute-osm-route"></div>
     <div id="contribute-routes"></div>
-  </div>
-  <!-- phones (r-d2, jb 2026-09-04): the wordmark hides, so the action row's
-       contribute pill opens this sheet with the portal route alone -->
-  <div id="contribute-sheet" class="shell-panel" role="dialog" hidden aria-label="Submit evidence"></div>
+    <button type="button" id="report-missing" class="panel-action">Nominate missing PoW</button>
+    <p class="panel-note">A reviewer checks each submission against evidence before the record changes.</p>
+    <div id="contribute-minor"></div>
+  </section>
   <button id="corner-reset" class="shell-pill shell-top-right" type="button" aria-label="Set North">
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d="M12 3L17 12L7 12L12 3Z" fill="#ef4444"/>
@@ -234,22 +263,27 @@ const CONTRIBUTE_ICON = barIcon('<path d="M12 5v14M5 12h14"/>');
     <button id="dock-toggle" class="shell-pill bar-cell" type="button">${SEARCH_ICON}<span class="bar-label">Search &amp; Filters</span></button>
     <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
     <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
+    <button id="places-toggle" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="places-panel">${LIST_ICON}<span class="bar-label">Places</span></button>
     <div id="datamaps-pill" class="shell-pill" aria-live="polite">
       <a id="datamaps-go" href="${REGIONS_BASE}" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
       <button id="datamaps-caret" type="button" aria-label="Search all country data maps"><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
     </div>
-    <button id="contribute-go" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="contribute-sheet" title="Submit evidence to this project">${CONTRIBUTE_ICON}<span class="bar-label">Contribute</span></button>
+    <button id="contribute-go" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place">${CONTRIBUTE_ICON}<span class="bar-label">Contribute</span></button>
   </div>
   <!-- top-left: the denomination key for the place dots -->
   ${keyWrapOpen}
   <div id="key-wrap">
     <div id="counts-bar">
-      <button id="counts-toggle" class="shell-pill" type="button" aria-controls="counts" aria-expanded="false">Show Denomination Key</button>
+      <button id="counts-toggle" class="shell-pill" type="button" aria-controls="counts" aria-expanded="false">Loading…</button>
     </div>
-    <div id="counts">
-      <h3>Visible Places</h3>
-      <div id="countsHint">Zoom in for key</div>
+    <!-- one tradition shown alone, the others dimmed; the chip clears it -->
+    <button id="focus-chip" class="shell-pill" type="button" hidden></button>
+    <div id="counts" role="region" aria-labelledby="counts-heading">
+      <h3 id="counts-heading">Mapped places in this view</h3>
+      <div id="countsHint">Zoom in to count places</div>
+      <div id="countsShare" class="counts-share" aria-hidden="true"></div>
       <ul id="countsList"></ul>
+      <p id="countsNone" class="counts-note" hidden></p>
       <!-- the possible or former places: the layer's legend and its switch
            in one row (jb ruling 2026-11-23, "strict + flagged extras"), off
            by default and never counted -->
@@ -260,7 +294,9 @@ const CONTRIBUTE_ICON = barIcon('<path d="M12 5v14M5 12h14"/>');
           <span class="count-possible-note" id="countsPossibleNote">not counted</span>
         </li>
       </ul>
-      <div class="count-total" id="countsTotal">Total: 0</div>
+      <div class="count-total" id="countsTotal">Loading…</div>
+      <p id="countsSample" class="counts-note" hidden></p>
+      <p id="countsFooter" class="counts-note counts-footer"></p>
     </div>
   </div>
   </div>
@@ -268,15 +304,20 @@ ${censusChrome}
   <div id="dock">
     <div class="dock-panel">
       <div class="dock-row">
-        <input id="searchInput" type="text" placeholder="Search an address or place (prototype)">
+        <input id="searchInput" type="text" placeholder="Search an address or place" aria-label="Search an address or place">
         <button id="searchButton">Search</button>
         <button id="dock-close" type="button" aria-label="Close search and filters">×</button>
+      </div>
+      <div class="dock-row search-status-row" id="search-status-row" hidden>
+        <p id="search-status" role="status"></p>
+        <button type="button" id="search-status-close" aria-label="Dismiss this message"><span aria-hidden="true">×</span></button>
       </div>
       <div class="dock-row dock-cities-row">
         <div class="dock-cities" id="cityChips"></div>
       </div>
       <div class="dock-row dock-filters-row">
         <button id="filters-toggle" type="button" aria-expanded="false" aria-controls="dock-filters">Filters ▾</button>
+        <button id="filters-show-all" type="button" hidden>Show all</button>
       </div>
       <div class="dock-filters" id="dock-filters" hidden>
         <div class="filter-group" id="religion-filters" role="group" aria-label="Filter by religion"></div>
@@ -284,6 +325,21 @@ ${censusChrome}
       </div>
     </div>
   </div>
+  <!-- the list of places: a sheet above the bar on a phone, a panel at the
+       side on a desktop; built from the place dots already drawn -->
+  <section id="places-panel" class="shell-sheet" hidden aria-labelledby="places-heading">
+    <div class="sheet-head">
+      <div class="sheet-titles">
+        <h2 id="places-heading" tabindex="-1">Places in this view</h2>
+        <p id="places-count" aria-live="polite"></p>
+      </div>
+      <button type="button" id="places-close" class="panel-close" aria-label="Close the list of places"><span aria-hidden="true">×</span></button>
+    </div>
+    <p id="places-privacy" class="sheet-note" hidden>Your location stays on this device.</p>
+    <div id="places-message" class="sheet-message" hidden></div>
+    <ol id="places-list"></ol>
+  </section>
+  ${globalBack}
 `;
 })();
 
@@ -291,6 +347,21 @@ ${censusChrome}
 // load still leaves the wordmark, onboarding, and navigation on screen
 // instead of a blank page (the map itself cannot boot either way)
 if (!window.maplibregl) {
+  // say so in words, with a way to try again, in place of a blank map
+  const root = document.getElementById("region-root");
+  const notice = document.createElement("div");
+  notice.id = "library-failed";
+  notice.setAttribute("role", "alert");
+  const text = document.createElement("p");
+  text.textContent = "The map could not load. Check your connection, then reload the page.";
+  const reload = document.createElement("button");
+  reload.type = "button";
+  reload.textContent = "Reload";
+  reload.addEventListener("click", () => window.location.reload());
+  notice.append(text, reload);
+  if (root) root.append(notice);
+  const status = document.getElementById("tile-status");
+  if (status) status.remove();
   throw new Error("MapLibre missing");
 }
 
@@ -384,6 +455,9 @@ const MAPTILER_API_KEY = window.MAPTILER_API_KEY || "";
 const NOMINATIM_EMAIL = window.NOMINATIM_EMAIL || "";
 const BACKDROP_BASEMAP_ID = "backdrop";
 const IS_MOBILE = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+// a finger, not a mouse: bigger hit boxes, no hover labels
+const COARSE_POINTER = window.matchMedia("(pointer: coarse)").matches;
+const NO_HOVER = IS_MOBILE || window.matchMedia("(hover: none)").matches;
 
 const religionColors = [
   "match",
@@ -591,6 +665,10 @@ if (nearMe) {
     nearMe.style.display = "none";
   } else {
     nearMe.addEventListener("click", () => {
+      // turning location on opens the list of nearest places once the
+      // first fix lands; turning it off ends that wait
+      nearMeIntent = !locateWatching();
+      if (nearMeIntent) openPlacesPanel({ kind: "user", waiting: true });
       // strict toggle: when watching in any state, a tap turns location
       // fully off. stock trigger() would recentre from the background
       // state instead, which on phones reads as the pill being stuck —
@@ -610,98 +688,107 @@ if (nearMe) {
   }
 }
 
-// the wordmark's contribute entry (jb 2026-09-03): one pill, two routes.
-// the osm editor href is computed when the panel opens so it tracks the
-// view; the portal routes come from CONTRIBUTE_ROUTES. escape and a click
-// outside close it; focus lands on the first route when it opens
+// one way in to correcting and adding, on every layout: the wordmark's
+// Contribute (desktop) and the bar's Contribute (phone) open the same panel.
+// its routes render when it opens, so a moving map never rewrites a panel
+// the visitor is reading, and the openstreetmap route follows the view. a
+// phone gets no link to the openstreetmap editor, which works on a computer:
+// its route opens the same view on openstreetmap.org instead. escape and a
+// press outside close the panel; focus moves to its heading when it opens
 const contributeToggle = document.getElementById("contribute-toggle");
 const contributePanel = document.getElementById("contribute-panel");
+const contributeGo = document.getElementById("contribute-go");
 const contributeEscape = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // the portal route as the panel shows it, or the zoom note when the view
-// names no country; one renderer for the wordmark's panel and the phone
-// sheet so the two can never disagree (ids are prefixed so both may exist)
+// names no country (ids are prefixed so the markup can be reused)
 function contributePortalMarkup(decision, idPrefix) {
   if (decision.kind === "config" || decision.kind === "country") {
     const named = decision.name ? ` · ${contributeEscape(decision.name)}` : "";
-    return `<a id="${idPrefix}-portal" href="${escText(decision.portal)}"><strong>Submit evidence to religionmap.org${named}</strong><span>Project members sign in with Google. If you are not yet a member, the sign-in page says how to get in touch.</span></a>`;
+    return `<a id="${idPrefix}-portal" href="${escText(decision.portal)}"><strong>Send evidence to the project${named}</strong><span>For invited contributors: sign in, or ask to join.</span></a>`;
   }
-  return `<span id="${idPrefix}-note" class="shell-panel-note" role="note">Zoom to a country to submit evidence</span>`;
+  return `<span id="${idPrefix}-note" class="shell-panel-note" role="note">Zoom to a country to send evidence to the project.</span>`;
 }
-if (contributeToggle && contributePanel) {
-  const osmLink = document.getElementById("contribute-osm");
+// the openstreetmap route for a view ({ zoom, lat, lng }, already rounded
+// for links): the editor on a computer, the view's map page on a phone
+function contributeOsmRouteMarkup(view, isMobile) {
+  const at = `${view.zoom}/${view.lat}/${view.lng}`;
+  if (isMobile) {
+    return `<a id="contribute-osm" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><strong>Edit OpenStreetMap yourself</strong><span>Anyone with an OpenStreetMap account can. Editing works on a computer; this opens the view on openstreetmap.org. Edits reach this map at the next annual audit.</span></a>`;
+  }
+  return `<a id="contribute-osm" href="https://www.openstreetmap.org/edit#map=${escText(at)}" target="_blank" rel="noopener"><strong>Edit OpenStreetMap yourself</strong><span>Anyone with an OpenStreetMap account can. Edits reach this map at the next annual audit. Opens the OpenStreetMap editor.</span></a>`;
+}
+let contributeOpener = null;
+function contributeIsOpen() {
+  return Boolean(contributePanel) && !contributePanel.hidden;
+}
+function renderContributeRoutes() {
+  const osmHost = document.getElementById("contribute-osm-route");
   const routesHost = document.getElementById("contribute-routes");
-  // the project route renders when the panel opens (r-h1 to r-h3): a
-  // moving map never rewrites a panel the user is reading, and a country
-  // change while it is open takes effect on the next open
-  const renderContributeRoutes = () => {
-    if (!routesHost) return;
-    const decision = contributeDecision();
-    const about = CONTRIBUTE_ROUTES.repo
-      ? `<a id="contribute-about" class="shell-panel-minor" href="${CONTRIBUTE_ROUTES.repo.href}" target="_blank" rel="noopener">About the project</a>`
+  const minorHost = document.getElementById("contribute-minor");
+  if (osmHost) osmHost.innerHTML = contributeOsmRouteMarkup(viewForLinks(), IS_MOBILE);
+  const decision = contributeDecision();
+  if (routesHost) routesHost.innerHTML = contributePortalMarkup(decision, "contribute");
+  if (minorHost) {
+    const review = (decision.kind === "config" || decision.kind === "country") && decision.review
+      ? `<a id="contribute-review" class="shell-panel-minor" href="${escText(decision.review)}">Review evidence</a>`
       : "";
-    if (decision.kind === "config" || decision.kind === "country") {
-      routesHost.innerHTML =
-        contributePortalMarkup(decision, "contribute") +
-        (decision.review ? `<a id="contribute-review" class="shell-panel-minor" href="${decision.review}">Review evidence</a>` : "");
-      return;
-    }
-    routesHost.innerHTML = contributePortalMarkup(decision, "contribute") + about;
-  };
-  const setContributeOpen = (open) => {
-    contributePanel.hidden = !open;
-    contributeToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open && osmLink) {
-      const centre = map.getCenter();
-      const zoom = Math.round(map.getZoom());
-      osmLink.href = `https://www.openstreetmap.org/edit#map=${zoom}/${centre.lat.toFixed(5)}/${centre.lng.toFixed(5)}`;
-    }
-    if (open) renderContributeRoutes();
-    if (open) contributePanel.querySelector("a")?.focus();
-  };
-  contributeToggle.addEventListener("click", () => setContributeOpen(contributePanel.hidden));
+    const about = CONTRIBUTE_ROUTES.repo
+      ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
+      : "";
+    minorHost.innerHTML = review + about;
+  }
+}
+function setContributeOpen(open, opener = null) {
+  if (!contributePanel) return;
+  contributePanel.hidden = !open;
+  [contributeToggle, contributeGo].forEach((button) => {
+    if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  if (open) {
+    contributeOpener = opener;
+    // one panel at a time: the list and this panel share the same side;
+    // on a phone the sheet would cover an open card, so the card closes
+    closePlacesPanel(false);
+    if (IS_MOBILE && activePlacePopup) activePlacePopup.remove();
+    if (reportMode) endReportMode();
+    renderContributeRoutes();
+    const heading = document.getElementById("contribute-heading");
+    if (heading) heading.focus();
+  }
+}
+function closeContribute(returnFocus) {
+  if (!contributeIsOpen()) return;
+  setContributeOpen(false);
+  const back = contributeOpener || (IS_MOBILE ? contributeGo : contributeToggle);
+  contributeOpener = null;
+  if (returnFocus && back && back.focus) back.focus();
+}
+if (contributePanel) {
+  if (contributeToggle) contributeToggle.addEventListener("click", () => (contributeIsOpen() ? closeContribute(false) : setContributeOpen(true, contributeToggle)));
+  if (contributeGo) contributeGo.addEventListener("click", () => (contributeIsOpen() ? closeContribute(false) : setContributeOpen(true, contributeGo)));
+  const contributeClose = document.getElementById("contribute-close");
+  if (contributeClose) contributeClose.addEventListener("click", () => closeContribute(true));
+  const reportMissing = document.getElementById("report-missing");
+  if (reportMissing) reportMissing.addEventListener("click", () => {
+    closeContribute(false);
+    startReportMode();
+  });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !contributePanel.hidden) {
-      setContributeOpen(false);
-      contributeToggle.focus();
-    }
+    if (event.key === "Escape" && contributeIsOpen()) closeContribute(true);
   });
   document.addEventListener("pointerdown", (event) => {
-    if (contributePanel.hidden) return;
-    if (contributePanel.contains(event.target) || contributeToggle.contains(event.target)) return;
-    setContributeOpen(false);
+    if (!contributeIsOpen()) return;
+    const target = event.target;
+    if (contributePanel.contains(target)) return;
+    if ([contributeToggle, contributeGo].some((button) => button && button.contains(target))) return;
+    if (target instanceof Element && target.closest(".onboard-fix")) return;
+    closeContribute(false);
   });
 }
-
-// contribute on phones (jb ruling r-d2, 2026-09-04): the wordmark hides
-// under 640px, so the action row seats a contribute pill whose sheet
-// carries the portal route alone, never the osm editor (iD does not work
-// on phones). the route comes from the same decision as the wordmark's
-// panel, so the zoom gate and the "zoom to a country" note are shared;
-// the sheet renders on open for the same reason the panel does
-const contributeGo = document.getElementById("contribute-go");
-const contributeSheet = document.getElementById("contribute-sheet");
-if (contributeGo && contributeSheet) {
-  const setSheetOpen = (open) => {
-    contributeSheet.hidden = !open;
-    contributeGo.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) {
-      contributeSheet.innerHTML = contributePortalMarkup(contributeDecision(), "contribute-go");
-      contributeSheet.querySelector("a")?.focus();
-    }
-  };
-  contributeGo.addEventListener("click", () => setSheetOpen(contributeSheet.hidden));
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !contributeSheet.hidden) {
-      setSheetOpen(false);
-      contributeGo.focus();
-    }
-  });
-  document.addEventListener("pointerdown", (event) => {
-    if (contributeSheet.hidden) return;
-    if (contributeSheet.contains(event.target) || contributeGo.contains(event.target)) return;
-    setSheetOpen(false);
-  });
-}
+// the first-visit card's "How to fix data" opens the panel
+document.querySelectorAll("#onboard .onboard-fix").forEach((button) => {
+  button.addEventListener("click", () => setContributeOpen(true, button));
+});
 
 // ---- measuring point ---------------------------------------------------
 // every distance answers from one reference: the planning pin when down
@@ -729,20 +816,21 @@ function haversineMetres(a, b) {
 }
 
 geolocate.on("geolocate", (event) => {
+  const firstFix = !userLocation;
   userLocation = [event.coords.longitude, event.coords.latitude];
   // a held guide line tracks the moving dot
   ensureNearestLine();
-});
-
-geolocate.on("error", (err) => {
-  // code 1 means the browser blocked the request: without a pointer to
-  // settings the pill just looks dead
-  if (err && err.code === 1) {
-    showClickHint("Location is blocked for this site — allow it in your browser settings", { durationMs: 3500 });
-  } else {
-    showClickHint("Location unavailable", { durationMs: 2400 });
+  // the address bar's camera rounds to two decimals from now on
+  if (firstFix) refreshCameraHash();
+  if (nearMeIntent) {
+    nearMeIntent = false;
+    void nearMeFit(userLocation);
   }
 });
+
+// a refused or failed fix leaves a standing message in the places sheet
+// with a way on (search or a pin), not a toast that vanishes
+geolocate.on("error", (err) => onLocationError(err));
 
 geolocate.on("trackuserlocationend", () => {
   // fires when dropping to the background state too; only clear once the
@@ -750,6 +838,8 @@ geolocate.on("trackuserlocationend", () => {
   // api change degrades to keeping the line rather than crashing.
   if (geolocate._watchState && geolocate._watchState !== "OFF") return;
   userLocation = null;
+  nearMeIntent = false;
+  refreshCameraHash();
   // the pin, if down, remains the measuring point; otherwise the line
   // loses its start and clears
   ensureNearestLine();
@@ -847,14 +937,175 @@ function osmEditLinkHtml(props, isMobile) {
     ? `<a href="${escText(href)}" target="_blank" rel="noopener" title="Edit this record in OpenStreetMap. You need an OpenStreetMap account. Edits reach this map at the next annual audit.">Edit in OSM</a>`
     : "";
 }
-// the title of a place record: its english name where osm has one, else
-// its name, else the unnamed wording. the 2026-09-01 tiles give an unnamed
-// place an empty name, so no popup, label or link may show the raw value
+// the name of a place record: its name as its community writes it (the
+// tile's name), else its english name, else the unnamed wording. the
+// 2026-09-01 tiles give an unnamed place an empty name, so no popup, label or
+// link may show the raw value
 const UNNAMED_PLACE = "Unnamed place";
 function placeDisplayName(props) {
   const p = props || {};
-  return p["name:en"] || p.name_en || p.name || UNNAMED_PLACE;
+  return p.name || p["name:en"] || p.name_en || UNNAMED_PLACE;
 }
+// @place-record-begin
+// ---- the place record in plain words ------------------------------------
+// shared by the place card, the list of places and the summary of
+// traditions in view. an unknown value reads "Not recorded", in words
+const NOT_RECORDED = "Not recorded";
+// the card's title is the name its community writes (the tile's name); an
+// english name the tile also carries shows beneath it when it differs
+function placeTitles(props) {
+  const p = props || {};
+  const local = String(p.name || "").trim();
+  const english = String(p["name:en"] || p.name_en || "").trim();
+  if (!local) return { title: english || UNNAMED_PLACE, subtitle: "" };
+  return { title: local, subtitle: english && english !== local ? english : "" };
+}
+// an openstreetmap tag value as words: underscores as spaces, a capital first
+function tagWords(value) {
+  const text = String(value === undefined || value === null ? "" : value).trim().replace(/_/g, " ").replace(/\s+/g, " ");
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : "";
+}
+// a denomination tag in plain words: the taxonomy's label where the tag is
+// one of its openstreetmap aliases, else the tag as words; several values
+// (openstreetmap separates them with ;) each in turn. never a raw tag
+function denominationWords(tag, labelByAlias) {
+  const parts = String(tag === undefined || tag === null ? "" : tag).split(";").map((s) => s.trim()).filter(Boolean)
+    .filter((s) => s.toLowerCase() !== "unknown");
+  if (!parts.length) return NOT_RECORDED;
+  const words = parts.map((part) => {
+    const label = labelByAlias && typeof labelByAlias.get === "function" ? labelByAlias.get(part.toLowerCase()) : null;
+    return label || tagWords(part);
+  });
+  return [...new Set(words)].join(", ");
+}
+// the palette key a religion tag draws in: one of the named traditions, or
+// "unknown" (unrecorded, or a tradition outside the palette)
+function traditionKey(religion, knownKeys) {
+  const key = String(religion === undefined || religion === null ? "" : religion).trim().toLowerCase();
+  return knownKeys.includes(key) ? key : "unknown";
+}
+// the tradition in words: the palette's word, the tag as words for a
+// tradition outside the palette, or unrecorded
+function traditionWords(religion, labels) {
+  const key = String(religion === undefined || religion === null ? "" : religion).trim().toLowerCase();
+  if (!key || key === "unknown") return NOT_RECORDED;
+  const entry = (labels || []).find((c) => c.key === key);
+  return entry ? entry.label : tagWords(key);
+}
+// a small mark of its own for each tradition, drawn beside its colour in the
+// summary, the list and the card, so no tradition is told by colour alone.
+// shapes on a 12 px grid; currentColor takes the tradition's colour
+const TRADITION_MARK_SHAPES = {
+  christian: '<path d="M5 0.6h2v3.4h3.4v2H7v5.4H5V6H1.6V4H5z"/>',
+  muslim: '<path d="M8.2 1.1a5.1 5.1 0 1 0 0 9.8a4 4 0 1 1 0-9.8z"/>',
+  hindu: '<path d="M6 0.8l5.4 9.6H0.6z"/>',
+  buddhist: '<circle cx="6" cy="6" r="5.2"/><circle cx="6" cy="6" r="1.8" fill="#0f172a"/>',
+  jewish: '<path d="M6 0.4L10.9 8.8H1.1zM6 11.6L1.1 3.2h9.8z"/>',
+  sikh: '<path d="M6 0.4L11.6 6L6 11.6L0.4 6z"/>',
+  shinto: '<path d="M1.4 1.4h9.2v9.2H1.4z"/>',
+  taoist: '<circle cx="6" cy="6" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 1.4a4.6 4.6 0 0 1 0 9.2z"/>',
+  unknown: '<circle cx="6" cy="6" r="3.9" fill="none" stroke="currentColor" stroke-width="2.2"/>'
+};
+function traditionMarkSvg(key, colour) {
+  const shape = TRADITION_MARK_SHAPES[key] || TRADITION_MARK_SHAPES.unknown;
+  return `<svg class="trad-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor" style="color:${colour}">${shape}</svg>`;
+}
+// the snapshot the place tiles were built from, read from the tile address
+// the runtime already uses (places-v2-YYYYMMDD-…), so the date is written in
+// one place; null when the address names none
+function placeSnapshotDate(tilesUrl) {
+  const m = /\/places-v2-(\d{4})(\d{2})(\d{2})-[^/]+\//.exec(String(tilesUrl || ""));
+  if (!m) return null;
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return { iso: `${m[1]}-${m[2]}-${m[3]}`, words: `${day} ${months[month - 1]} ${m[1]}` };
+}
+const PLACE_SNAPSHOT = placeSnapshotDate(CONFIG.tiles.places);
+// the status line under a card's facts
+function recordStatusLine(snapshot) {
+  return snapshot
+    ? `From OpenStreetMap, snapshot ${snapshot.words}. Not reviewed by the project.`
+    : "From OpenStreetMap. Not reviewed by the project.";
+}
+// a straight-line distance in rounded words (about 270 m, about 2.5 km,
+// about 14 km); the list and the card give no walking time
+function roundedDistanceWords(metres) {
+  if (!Number.isFinite(metres) || metres < 0) return "";
+  if (metres < 950) return `about ${Math.max(10, Math.round(metres / 10) * 10)} m`;
+  if (metres < 9950) {
+    const km = Math.round(metres / 100) / 10;
+    return `about ${Number.isInteger(km) ? km : km.toFixed(1)} km`;
+  }
+  return `about ${Math.round(metres / 1000)} km`;
+}
+// the english labels of the denomination taxonomy by openstreetmap alias,
+// filled when the taxonomy loads; until then a tag shows as words
+let denominationLabelByAlias = new Map();
+function traditionColour(key) {
+  const entry = countLabels.find((c) => c.key === key);
+  return entry ? entry.color : "#9ca3af";
+}
+// the facts table: always three rows, in this order, unknowns in words
+function placeFactsHtml(props) {
+  const p = props || {};
+  const key = traditionKey(p.religion, KNOWN_RELIGIONS);
+  const tradition = traditionWords(p.religion, countLabels);
+  const denomination = denominationWords(p.denomination, denominationLabelByAlias);
+  const start = String(p.start_date === undefined || p.start_date === null ? "" : p.start_date).trim();
+  const words = (text) => (text === NOT_RECORDED ? `<span class="fact-missing">${NOT_RECORDED}</span>` : escText(text));
+  const row = (label, valueHtml) => `<div class="place-attr"><span class="place-attr-key">${label}</span><span class="place-attr-val">${valueHtml}</span></div>`;
+  return `<div class="place-attrs place-facts">` +
+    row("Tradition", `${traditionMarkSvg(key, traditionColour(key))}${words(tradition)}`) +
+    row("Denomination", words(denomination)) +
+    row("In use since", start ? `${escText(start)} <span class="fact-source">OpenStreetMap tag</span>` : words(NOT_RECORDED)) +
+    `</div>`;
+}
+// outside links name where they go
+const LINK_TO_GOOGLE = '<span class="link-dest">Google Maps ↗</span>';
+const LINK_OUT = '<span class="link-dest" aria-hidden="true">↗</span>';
+function streetViewPageUrl(latFixed, lngFixed) {
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}`;
+}
+// the card's actions, after its facts: directions, street view, the record
+// on openstreetmap, its editor (desktop only) and the portal route. a place
+// whose location is approximate gets neither directions nor street view,
+// since a link to six decimal places would contradict it. coords is [lng, lat]
+function placeActionsHtml(props, coords, opts = {}) {
+  const latFixed = coords[1].toFixed(6);
+  const lngFixed = coords[0].toFixed(6);
+  const parts = [];
+  if (!opts.approximate) {
+    parts.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
+    parts.push(opts.streetViewPanel
+      ? `<button type="button" class="sv-toggle" aria-expanded="false" aria-controls="${opts.streetViewPanel}">Street View</button>`
+      : `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`);
+  }
+  const osm = opts.osmHref !== undefined ? opts.osmHref : osmLinkHref(props, latFixed, lngFixed);
+  if (osm) parts.push(`<a href="${escText(osm)}" target="_blank" rel="noopener">Open in OpenStreetMap${LINK_OUT}</a>`);
+  parts.push(osmEditLinkHtml(props, IS_MOBILE));
+  if (opts.revise) parts.push(reviseLinkHtml(opts.name, latFixed, lngFixed, props));
+  if (opts.copy) parts.push(`<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>`);
+  return `<div class="popup-actions">${parts.join("")}</div>`;
+}
+// the whole card for a place from the tiles. the title row drags the card;
+// the rest scrolls when a short screen cannot hold it
+function placeCardHtml(props, coords, opts = {}) {
+  const { title, subtitle } = placeTitles(props);
+  return `<div class="popup-header" data-drag-handle="true"><span class="popup-title">${escText(title)}</span></div>` +
+    (subtitle ? `<div class="popup-subtitle">${escText(subtitle)}</div>` : "") +
+    `<div class="card-scroll">` +
+    placeFactsHtml(props) +
+    distanceRowsHtml(coords) +
+    `<p class="place-status">${escText(recordStatusLine(PLACE_SNAPSHOT))}</p>` +
+    placeActionsHtml(props, coords, { revise: true, name: opts.name, copy: opts.copy, streetViewPanel: opts.streetViewPanel }) +
+    (opts.streetViewPanel ? `<div class="streetview" id="${opts.streetViewPanel}" hidden></div>` : "") +
+    (opts.fromList ? `<button type="button" class="card-back">Back to the list</button>` : "") +
+    `</div>`;
+}
+// @place-record-end
+
 // the popup's openstreetmap link: the record itself where the tile names
 // it (every 2026-09-01 record does), else the map at the point
 function osmLinkHref(props, latFixed, lngFixed) {
@@ -907,24 +1158,27 @@ function datedPlacePopupHtml(pr, coords) {
   const founded = annual ? pr.founding_year : pr.start_year;
   const prospective = censusState.enabled &&
     Number.isFinite(founded) && founded > censusState.year;
-  const osmUrl = osmObjectUrl(pr.osm_type, pr.osm_id);
+  const approximate = reviewed && Number.isFinite(pr.radius_m);
+  const key = traditionKey(pr.religion, KNOWN_RELIGIONS);
+  const words = (text) => (text === NOT_RECORDED ? `<span class="fact-missing">${NOT_RECORDED}</span>` : escText(text));
+  const row = (label, valueHtml) => `<div class="place-attr"><span class="place-attr-key">${label}</span><span class="place-attr-val">${valueHtml}</span></div>`;
+  // the same table and plain words as the snapshot card; a location shown
+  // as an area keeps its radius row and gets no pinpoint links
   return `<div class="popup-header"><span class="popup-title">${escText(name)}</span></div>` +
-    `<div class="place-attrs">` +
-    (pr.religion ? `<div class="place-attr"><span class="place-attr-key">Religion</span><span class="place-attr-val">${escText(pr.religion)}</span></div>` : "") +
-    (pr.denomination ? `<div class="place-attr"><span class="place-attr-key">Denomination</span><span class="place-attr-val">${escText(pr.denomination)}</span></div>` : "") +
-    `<div class="place-attr"><span class="place-attr-key">Dated</span><span class="place-attr-val">${escText(span)}</span></div>` +
-    (annual ? `<div class="place-attr"><span class="place-attr-key">Counted</span><span class="place-attr-val">in use in ${escText(pr.target_year)}</span></div>` : "") +
-    (reviewed && Number.isFinite(pr.radius_m) ? `<div class="place-attr"><span class="place-attr-key">Location</span><span class="place-attr-val">approximate, within ${pr.radius_m >= 1000 ? `${pr.radius_m / 1000} km` : `${pr.radius_m} m`}</span></div>` : "") +
-    (reviewed && pr.end_reason ? `<div class="place-attr"><span class="place-attr-key">Ended</span><span class="place-attr-val">${escText(String(pr.end_reason).replace(/_/g, " "))}</span></div>` : "") +
+    `<div class="card-scroll">` +
+    `<div class="place-attrs place-facts">` +
+    row("Tradition", `${traditionMarkSvg(key, traditionColour(key))}${words(traditionWords(pr.religion, countLabels))}`) +
+    row("Denomination", words(denominationWords(pr.denomination, denominationLabelByAlias))) +
+    row("Dated", escText(span)) +
+    (annual ? row("Counted", `in use in ${escText(pr.target_year)}`) : "") +
+    (approximate ? row("Location", `approximate, within ${pr.radius_m >= 1000 ? `${pr.radius_m / 1000} km` : `${pr.radius_m} m`}`) : "") +
+    (reviewed && pr.end_reason ? row("Ended", escText(String(pr.end_reason).replace(/_/g, " "))) : "") +
     `</div>` +
     (prospective ? `<div class="place-note">Founded after ${censusState.year} — shown because "show later foundations" is on.</div>` : "") +
     (reviewed
       ? `<div class="place-note">A period of use recorded from evidence and accepted by a reviewer; a dashed ring means ${censusState.year} falls inside a start or end window.</div>`
-      : `<div class="place-note">Dates from OpenStreetMap tags — provisional until reviewed evidence replaces them.</div>`) +
-    `<div class="popup-actions">` +
-    `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}" target="_blank" rel="noopener">Street View</a>` +
-    (osmUrl ? `<a href="${osmUrl}" target="_blank" rel="noopener">Open OSM</a>` : "") +
-    osmEditLinkHtml(pr, IS_MOBILE) +
+      : `<p class="place-status">Dates from OpenStreetMap tags. Not reviewed by the project.</p>`) +
+    placeActionsHtml(pr, [lng, lat], { approximate, osmHref: osmObjectUrl(pr.osm_type, pr.osm_id) }) +
     `</div>`;
 }
 
@@ -1025,7 +1279,7 @@ function pinLinkCoords(lngLat) {
 }
 function reviseLinkHtml(name, latFixed, lngFixed, props) {
   const href = portalReviseHref(name, latFixed, lngFixed, props);
-  return href ? `<a class="popup-revise" href="${escText(href)}" title="Open the contributor portal at this place">Revise this place</a>` : "";
+  return href ? `<a class="popup-revise" href="${escText(href)}" title="Open the contributor portal at this place. Contributors sign in; others can ask to join.">Correct this record</a>` : "";
 }
 function placeKey(props, coords) {
   return props && props.osm_id ? `${props.osm_type || "node"}/${props.osm_id}` : coords.join(",");
@@ -1053,19 +1307,6 @@ function directionsUrl(latFixed, lngFixed) {
   return `https://www.google.com/maps/dir/?api=1&destination=${latFixed},${lngFixed}&travelmode=walking${origin}`;
 }
 
-function formatDistance(metres) {
-  if (metres < 950) return `${Math.max(10, Math.round(metres / 10) * 10)} m`;
-  return `${(metres / 1000).toFixed(1)} km`;
-}
-
-// walk estimate: straight-line distance inflated by a typical
-// street-network detour factor (1.3) at 4.8 km/h; omitted beyond a
-// plausible walking trip. distances themselves stay as the crow flies,
-// and the ui says so — hills and harbours ignore the haversine.
-function walkSuffix(metres) {
-  const minutes = (metres * 1.3) / 80;
-  return minutes <= 90 ? ` · ~${Math.max(1, Math.round(minutes))} min walk` : "";
-}
 
 // distance rows for popups: from the blue dot and the planning pin;
 // both rows show when both exist, which is the planning case that
@@ -1075,10 +1316,10 @@ function distanceRowsHtml(coords) {
   if (!coords) return "";
   const rows = [];
   if (userLocation) {
-    rows.push(["From you", distanceSummary(haversineMetres(userLocation, coords))]);
+    rows.push(["From you", escText(distanceSummary(haversineMetres(userLocation, coords)))]);
   }
   if (pinLocation) {
-    rows.push(["From pin", distanceSummary(haversineMetres(pinLocation, coords))]);
+    rows.push(["From pin", escText(distanceSummary(haversineMetres(pinLocation, coords)))]);
   }
   if (!rows.length) return "";
   const items = rows
@@ -1088,8 +1329,10 @@ function distanceRowsHtml(coords) {
     `<div class="place-note">Directions gives a real route.</div>`;
 }
 
+// a rounded straight-line distance; the card, like the list, gives no
+// walking time (hills and harbours ignore the haversine)
 function distanceSummary(metres) {
-  return `${formatDistance(metres)} as the crow flies${walkSuffix(metres)}`;
+  return `${roundedDistanceWords(metres)}, in a straight line`;
 }
 
 // ---- planning pin --------------------------------------------------------
@@ -1139,6 +1382,11 @@ function pinCardElement(lngLat, doc = document) {
   actions.className = "popup-actions";
   const href = portalReviseHref("", latFixed, lngFixed, null, "nominate");
   if (href) {
+    // the hand-off says first that reporting needs a contributor account
+    const note = doc.createElement("p");
+    note.className = "pin-card-note";
+    note.textContent = "Reporting needs a contributor account: the portal asks you to sign in, or to ask to join.";
+    card.append(note);
     const link = doc.createElement("a");
     link.className = "pin-card-link";
     link.setAttribute("href", href);
@@ -1262,7 +1510,7 @@ document.addEventListener("keyup", (event) => {
 // a release outside the tab never arrives; leaving the window ends the hold
 window.addEventListener("blur", () => { pinKeyHeld = ""; });
 
-function setPin(lngLat) {
+function setPin(lngLat, opts = {}) {
   const coords = [lngLat.lng, lngLat.lat];
   if (!pinMarker) {
     pinMarker = new maplibregl.Marker({ color: "#f59e0b", draggable: true })
@@ -1288,7 +1536,7 @@ function setPin(lngLat) {
     pinElement.setAttribute("aria-label", "Planning pin: show options");
     pinElement.setAttribute("aria-expanded", "false");
     pinElement.addEventListener("keydown", (event) => onPinKeydown(event));
-    showClickHint("Measuring from pin — tap it for options", { durationMs: 2400 });
+    if (!opts.quiet) showClickHint("Measuring from pin — tap it for options", { durationMs: 2400 });
   } else {
     // an open card holds the old point; close it, as a drag does
     closePinCard();
@@ -1463,25 +1711,6 @@ function coordsFromFeature(feature, fallbackLngLat) {
   return null;
 }
 
-function showMobileStreetViewPopup(name, coords, props) {
-  if (!coords) return;
-  const latFixed = coords[1].toFixed(6);
-  const lngFixed = coords[0].toFixed(6);
-  const openStreetViewLink = `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>`;
-  const directionsLink = `<a href="${directionsUrl(latFixed, lngFixed)}" target="_blank" rel="noopener">Directions</a>`;
-  const reviseLink = reviseLinkHtml(name, latFixed, lngFixed, props);
-  const openOsmLink = `<a href="${escText(osmLinkHref(props, latFixed, lngFixed))}" target="_blank" rel="noopener">Open OSM</a>`;
-  const popup = new maplibregl.Popup({ maxWidth: "340px", closeOnClick: true })
-    .setLngLat(coords)
-    .setHTML(
-      `<div class="popup-header"><span class="popup-title">${escText(name || UNNAMED_PLACE)}</span></div>` +
-      distanceRowsHtml(coords) +
-      `<div class="popup-actions">${reviseLink}${openStreetViewLink}${directionsLink}${openOsmLink}</div>`
-    )
-    .addTo(map);
-  trackPlacePopup(popup, { reviseArgs: [name, latFixed, lngFixed, props] });
-}
-
 // only one place popup at a time: repeated opens were stacking
 // translucent copies on the same spot, each needing its own close
 let activePlacePopup = null;
@@ -1600,6 +1829,8 @@ function makePopupDraggable(popup) {
     if (!(t instanceof Element)) return;
     // links, controls and the street view pane keep their own gestures
     if (t.closest("a, button, select, input, textarea, .streetview")) return;
+    // a finger in a card's body scrolls it; the title row still drags
+    if (e.pointerType === "touch" && t.closest(".card-scroll")) return;
     // finger jitter overshoots the mouse threshold, so touch gets more slack
     dragThreshold = e.pointerType === "touch" ? 10 : 4;
     startX = e.clientX; startY = e.clientY;
@@ -1658,29 +1889,48 @@ function makePopupDraggable(popup) {
   }, true);
 }
 
+// the part of the screen a card may use: inside the window, below the top
+// row of pills and above the bottom bar, and beside an open list panel, so a
+// card never sits under the chrome on a phone (upright or on its side) or a
+// desktop
+function chromeSafeRect(padding = 12) {
+  const rect = { top: padding, left: padding, right: window.innerWidth - padding, bottom: window.innerHeight - padding };
+  const shown = (el) => el && !el.hidden && el.getClientRects().length > 0;
+  const bar = document.getElementById("bottom-actions");
+  if (shown(bar)) {
+    const r = bar.getBoundingClientRect();
+    if (r.height && r.top > window.innerHeight / 2) rect.bottom = Math.min(rect.bottom, r.top - 8);
+  }
+  ["counts-bar", "wordmark", "data-pill", "global-back"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!shown(el)) return;
+    const r = el.getBoundingClientRect();
+    if (r.height && r.bottom < window.innerHeight / 3) rect.top = Math.max(rect.top, r.bottom + 8);
+  });
+  const panel = document.getElementById("places-panel");
+  if (!IS_MOBILE && shown(panel)) {
+    const r = panel.getBoundingClientRect();
+    if (r.left > window.innerWidth / 2) rect.right = Math.min(rect.right, r.left - 8);
+  }
+  return rect;
+}
+
 function clampPopupToViewport(popup, padding = 12) {
   const popupEl = popup && popup.getElement ? popup.getElement() : null;
-  const mapEl = map && map.getContainer ? map.getContainer() : null;
-  if (!popupEl || !mapEl) return;
+  if (!popupEl || !map) return;
   const popupRect = popupEl.getBoundingClientRect();
-  const mapRect = mapEl.getBoundingClientRect();
+  const safe = chromeSafeRect(padding);
   if (!Number.isFinite(popupRect.width) || !Number.isFinite(popupRect.height)) return;
-  const availableWidth = mapRect.width - padding * 2;
-  const availableHeight = mapRect.height - padding * 2;
   let dx = 0;
   let dy = 0;
-  if (popupRect.width <= availableWidth) {
-    const minLeft = mapRect.left + padding;
-    const maxRight = mapRect.right - padding;
-    if (popupRect.left < minLeft) dx = minLeft - popupRect.left;
-    if (popupRect.right > maxRight) dx = maxRight - popupRect.right;
+  if (popupRect.width <= safe.right - safe.left) {
+    if (popupRect.left < safe.left) dx = safe.left - popupRect.left;
+    if (popupRect.right > safe.right) dx = safe.right - popupRect.right;
   }
-  if (popupRect.height <= availableHeight) {
-    const minTop = mapRect.top + padding;
-    const maxBottom = mapRect.bottom - padding;
-    if (popupRect.top < minTop) dy = minTop - popupRect.top;
-    if (popupRect.bottom > maxBottom) dy = maxBottom - popupRect.bottom;
-  }
+  // a card taller than the room scrolls inside (its css height cap follows
+  // the same room), so its top is what stays in view
+  if (popupRect.top < safe.top) dy = safe.top - popupRect.top;
+  else if (popupRect.bottom > safe.bottom) dy = Math.max(safe.bottom - popupRect.bottom, safe.top - popupRect.top);
   if (!dx && !dy) return;
   // keep the popup on-screen by adjusting its offset, never its lngLat:
   // it stays anchored to its feature and pans with the map. pin the
@@ -1706,7 +1956,7 @@ function zoomToRepresentative(coords) {
   map.flyTo({ center: coords, zoom: Math.max(9, Math.floor(map.getZoom()) + 2), speed: 1.2, curve: 1.4 });
 }
 
-async function handlePlaceFeatureClick(feature, fallbackLngLat) {
+async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
   if (!feature) return;
   const props = feature?.properties || {};
   const name = placeDisplayName(props);
@@ -1719,107 +1969,66 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
   // hold or release the guide line on this place (no-op without a
   // measuring point); survives popup close by design
   focusPlace(props, coords);
-  if (IS_MOBILE) {
-    showMobileStreetViewPopup(name, coords, props);
-    return;
-  }
-  const panoId = `pano-${Date.now()}`;
+  markSelectedPlace(coords);
   const latFixed = coords[1].toFixed(6);
   const lngFixed = coords[0].toFixed(6);
-  const popup = new maplibregl.Popup({ maxWidth: "720px", closeOnClick: true })
+  // street view on a desktop is a button that opens the embed in the card;
+  // nothing is reserved for it until it is asked for. a phone, or a page
+  // without the embed key, links to google's own street view page instead
+  const panoId = !IS_MOBILE && GOOGLE_MAPS_KEY ? `pano-${Date.now()}` : "";
+  const popup = new maplibregl.Popup({ maxWidth: IS_MOBILE ? "340px" : "420px", closeOnClick: true, className: "place-card-popup" })
     .setLngLat(coords)
-    .setHTML(
-      `<div class="popup-header" data-drag-handle="true">` +
-      `<span class="popup-title">${escText(name)}</span>` +
-      `</div>` +
-      distanceRowsHtml(coords) +
-      `<div class="streetview" id="${panoId}">Loading Street View…</div>` +
-      `<div class="popup-actions">` +
-      reviseLinkHtml(name, latFixed, lngFixed, props) +
-      `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>` +
-      `<a href="${directionsUrl(latFixed, lngFixed)}" target="_blank" rel="noopener">Directions</a>` +
-      `<a href="${escText(osmLinkHref(props, latFixed, lngFixed))}" target="_blank" rel="noopener">Open OSM</a>` +
-      osmEditLinkHtml(props, IS_MOBILE) +
-      `<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>` +
-      `</div>`
-    )
+    .setHTML(placeCardHtml(props, coords, { name, copy: !IS_MOBILE, streetViewPanel: panoId, fromList: Boolean(opts.fromList) }))
     .addTo(map);
   trackPlacePopup(popup, { reviseArgs: [name, latFixed, lngFixed, props] });
+  popup.on("close", () => {
+    if (selectedPlaceCoords === coords) markSelectedPlace(null);
+  });
   requestAnimationFrame(() => clampPopupToViewport(popup));
-
-  const panoContainer = () => document.getElementById(panoId);
-  const popupContent = popup.getElement();
-  const popupBody = popupContent ? popupContent.querySelector(".maplibregl-popup-content") : null;
-  // dragging comes from trackPlacePopup's universal offset drag; the old
-  // per-popup setLngLat drag (which detached the popup from its feature)
-  // is gone
-  // ui wiring that must work whether or not street view ever starts:
-  // the drag hint and copy-coords live outside the lazy path
   const popupEl = popup.getElement();
-  if (popupBody) {
-    const DRAG_HINT_KEY = "pow-drag-hint-dismissed";
-    const hint = document.createElement("div");
-    hint.className = "popup-drag-toast";
-    hint.textContent = "Drag to move";
-    const shouldShowHint = () => {
-      try {
-        return !sessionStorage.getItem(DRAG_HINT_KEY);
-      } catch (error) {
-        return true;
-      }
-    };
-    if (shouldShowHint()) {
-      popupBody.appendChild(hint);
-      setTimeout(() => {
-        hint.classList.add("visible");
-      }, 120);
-      setTimeout(() => {
-        hint.classList.remove("visible");
-        hint.remove();
-        try {
-          sessionStorage.setItem(DRAG_HINT_KEY, "1");
-        } catch (error) {
-          // Ignore storage failures.
-        }
-      }, 2600);
-    }
+  const title = popupEl.querySelector(".popup-title");
+  if (title) {
+    title.setAttribute("tabindex", "-1");
+    if (opts.focus) title.focus({ preventScroll: true });
   }
-  const copyButton = popupEl.querySelector(`[data-copy]`);
+  const back = popupEl.querySelector(".card-back");
+  if (back) {
+    back.addEventListener("click", () => {
+      popup.remove();
+      openPlacesPanel(null, { restore: true });
+    });
+  }
+  const copyButton = popupEl.querySelector("[data-copy]");
   if (copyButton) {
     copyButton.addEventListener("click", async () => {
       const value = copyButton.getAttribute("data-copy");
       try {
         await navigator.clipboard.writeText(value || "");
         copyButton.textContent = "Copied";
-        setTimeout(() => {
-          copyButton.textContent = "Copy coords";
-        }, 1200);
       } catch (error) {
         copyButton.textContent = "Copy failed";
-        setTimeout(() => {
-          copyButton.textContent = "Copy coords";
-        }, 1200);
       }
+      setTimeout(() => {
+        copyButton.textContent = "Copy coords";
+      }, 1200);
     });
   }
-
-  if (!GOOGLE_MAPS_KEY) {
-    const node = panoContainer();
-    if (node) node.textContent = "Street View unavailable.";
-    return;
-  }
-  // lazy street view: most popup opens never look at it, so the iframe
-  // loads only on request
-  const placeholder = panoContainer();
-  if (placeholder) {
-    placeholder.innerHTML = `<button type="button" class="sv-show">Show Street View</button>`;
-    let svStarted = false;
-    placeholder.querySelector(".sv-show").addEventListener("click", () => {
-      if (svStarted) return;
+  if (!panoId) return;
+  const toggle = popupEl.querySelector(".sv-toggle");
+  const pane = popupEl.querySelector(`#${panoId}`);
+  if (!toggle || !pane) return;
+  let svStarted = false;
+  toggle.addEventListener("click", () => {
+    const open = pane.hidden;
+    pane.hidden = !open;
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    toggle.textContent = open ? "Hide Street View" : "Street View";
+    if (open && !svStarted) {
       svStarted = true;
       startStreetView();
-    });
-  }
+    }
+    requestAnimationFrame(() => clampPopupToViewport(popup));
+  });
 
   function attachResizeHandle(target, frame) {
     if (!target || target.querySelector(".sv-resize-handle")) return;
@@ -1838,9 +2047,9 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
       // the iframe would swallow mousemove once the pointer crosses it
       frame.style.pointerEvents = "none";
       // the popup's width cap and the panel's max-width: 100% would clamp
-      // a wider drag, so both lift once the visitor takes the corner
+      // a wider drag, so both lift once the visitor takes the corner;
       // setMaxWidth re-runs the popup layout, which would re-choose an auto
-      // anchor and make an undragged popup jump; pin it first
+      // anchor and make an undragged popup jump, so the anchor is pinned first
       pinPopupAnchor(popup);
       popup.setMaxWidth("none");
       target.style.maxWidth = "none";
@@ -1849,12 +2058,9 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
       const rect = target.getBoundingClientRect();
       const startW = rect.width;
       const startH = rect.height;
-
       function onMove(e) {
-        const deltaX = e.clientX - startX;
-        const deltaY = e.clientY - startY;
-        const nextW = Math.min(window.innerWidth * 0.9, Math.max(MIN_W, startW + deltaX));
-        const nextH = Math.min(window.innerHeight * 0.72, Math.max(MIN_H, startH + deltaY));
+        const nextW = Math.min(window.innerWidth * 0.9, Math.max(MIN_W, startW + e.clientX - startX));
+        const nextH = Math.min(window.innerHeight * 0.72, Math.max(MIN_H, startH + e.clientY - startY));
         target.style.width = `${nextW}px`;
         target.style.height = `${nextH}px`;
       }
@@ -1862,7 +2068,6 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
         frame.style.pointerEvents = "";
-        handle.style.cursor = "nwse-resize";
         requestAnimationFrame(() => clampPopupToViewport(popup));
       }
       window.addEventListener("mousemove", onMove);
@@ -1871,8 +2076,6 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
   }
 
   function startStreetView() {
-    const node = panoContainer();
-    if (!node) return;
     const frame = document.createElement("iframe");
     frame.title = `Street View near ${name}`;
     frame.src = streetViewEmbedUrl(latFixed, lngFixed);
@@ -1881,12 +2084,9 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat) {
     // in a new tab, but may not navigate this page
     frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox");
     frame.style.cssText = "display:block;width:100%;height:100%;border:0;";
-    node.style.minHeight = "200px";
-    node.style.minWidth = "200px";
-    node.textContent = "";
-    node.appendChild(frame);
-    attachResizeHandle(node, frame);
-    requestAnimationFrame(() => clampPopupToViewport(popup));
+    pane.textContent = "";
+    pane.appendChild(frame);
+    attachResizeHandle(pane, frame);
   }
 }
 
@@ -1979,7 +2179,9 @@ function addPlacesLayer() {
     }
   });
 
-  if (placeHover) return;
+  // a touch screen has no hover: a label there would only catch the tap
+  // meant for the dot, so the card opens instead
+  if (placeHover || NO_HOVER) return;
   const hoverPopup = placeHover = new maplibregl.Popup({
     closeButton: false,
     closeOnClick: false,
@@ -2084,20 +2286,15 @@ function possibleLayerSpecs(visible) {
 // every record string is escaped
 function possiblePlacePopupHtml(props, coords) {
   const p = props || {};
-  const [lng, lat] = coords;
-  const latFixed = lat.toFixed(6);
-  const lngFixed = lng.toFixed(6);
-  const religion = p.religion && p.religion !== "unknown" ? String(p.religion) : "";
-  const attrs = (religion ? `<div class="place-attr"><span class="place-attr-key">Religion</span><span class="place-attr-val">${escText(religion)}</span></div>` : "") +
-    (p.denomination ? `<div class="place-attr"><span class="place-attr-key">Denomination</span><span class="place-attr-val">${escText(p.denomination)}</span></div>` : "");
-  return `<div class="popup-header"><span class="popup-title">${escText(placeDisplayName(p))}</span></div>` +
+  const { title, subtitle } = placeTitles(p);
+  return `<div class="popup-header"><span class="popup-title">${escText(title)}</span></div>` +
+    (subtitle ? `<div class="popup-subtitle">${escText(subtitle)}</div>` : "") +
+    `<div class="card-scroll">` +
     `<div class="place-note"><strong>${POSSIBLE_KIND_LABEL}</strong></div>` +
     `<div class="place-note">${POSSIBLE_KIND_NOTE}</div>` +
-    (attrs ? `<div class="place-attrs">${attrs}</div>` : "") +
-    `<div class="popup-actions">` +
-    `<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${latFixed},${lngFixed}" target="_blank" rel="noopener">Street View</a>` +
-    `<a href="${escText(osmLinkHref(p, latFixed, lngFixed))}" target="_blank" rel="noopener">Open OSM</a>` +
-    osmEditLinkHtml(p, IS_MOBILE) +
+    placeFactsHtml(p) +
+    `<p class="place-status">${escText(recordStatusLine(PLACE_SNAPSHOT))}</p>` +
+    placeActionsHtml(p, coords) +
     `</div>`;
 }
 function openPossiblePopup(feature, fallbackLngLat) {
@@ -2493,11 +2690,20 @@ function handleMapPlaceClick(e) {
     "button, a, input, select, textarea, label, #dock, #counts-wrap, #key-wrap, #census-wrap, #wordmark, #corner-refresh, .maplibregl-ctrl"
   )) return;
 
+  // reporting a missing place: the press places the pin and opens its card
+  if (reportMode) {
+    endReportMode();
+    setPin(e.lngLat, { quiet: true });
+    openPinCard();
+    return;
+  }
+
   // dated places and pulotu cultures handle direct hits on their own layers
   if (featuresAt(e.point, historicalPointLayers()).length) return;
 
-  // prefer a direct hit, then search the same 12-pixel box on both layouts
-  const padding = 12;
+  // prefer a direct hit, then search a box around the press: 12 px for a
+  // mouse, 20 px for a finger, so a tap at a dot's edge still opens its card
+  const padding = COARSE_POINTER ? 20 : 12;
   const bbox = [
     [e.point.x - padding, e.point.y - padding],
     [e.point.x + padding, e.point.y + padding]
@@ -2918,15 +3124,19 @@ function showClickHint(message, options = {}) {
   if (clickHintTimer) clearTimeout(clickHintTimer);
   if (options.sticky) return;
   const durationMs = options.durationMs || 1600;
-  clickHintTimer = setTimeout(() => {
-    clickHint.classList.remove("visible");
-  }, durationMs);
+  clickHintTimer = setTimeout(hideClickHint, durationMs);
 }
 
+// a faded message leaves no text behind for a screen reader or a later
+// check to find; the text clears once the fade has run
 function hideClickHint() {
   if (!clickHint) return;
   if (clickHintTimer) clearTimeout(clickHintTimer);
   clickHint.classList.remove("visible");
+  clickHintTimer = setTimeout(() => {
+    clickHintTimer = null;
+    if (!clickHint.classList.contains("visible")) clickHint.textContent = "";
+  }, 350);
 }
 
 function scheduleSearchHintClear(targetCoords) {
@@ -3073,6 +3283,8 @@ window.addEventListener("resize", () => {
   });
 });
 
+const GEOCODE_FAILED = "failed";
+const GEOCODE_SKIPPED = "skipped";
 async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   if (typeof AbortController === "undefined") {
     return fetch(url, options);
@@ -3092,14 +3304,14 @@ async function geocodeNominatim(query) {
   // declares none, so world search stays unbiased
   const nominatimCountry = RC.geocode && RC.geocode.country ? `&countrycodes=${RC.geocode.country}` : "";
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=0${nominatimCountry}&q=${encodeURIComponent(query)}${emailParam}`;
-  let response;
+  let results;
   try {
-    response = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } });
+    const response = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } });
+    if (!response.ok) return GEOCODE_FAILED;
+    results = await response.json();
   } catch (error) {
-    return null;
+    return GEOCODE_FAILED;
   }
-  if (!response.ok) return null;
-  const results = await response.json();
   const result = results && results.length ? results[0] : null;
   if (!result) return null;
   return {
@@ -3109,22 +3321,23 @@ async function geocodeNominatim(query) {
     // address-precise results get a measuring pin; areas only get a fly
     precise: result.class === "building" ||
       ["house", "building"].includes(result.type) ||
-      result.addresstype === "house"
+      result.addresstype === "house",
+    street: result.class === "highway" || result.addresstype === "road"
   };
 }
 
 async function geocodeMaptiler(query) {
-  if (!hasMaptilerKey || !window.USE_MAPTILER_GEOCODE) return null;
+  if (!hasMaptilerKey || !window.USE_MAPTILER_GEOCODE) return GEOCODE_SKIPPED;
   const maptilerCountry = RC.geocode && RC.geocode.country ? `&country=${RC.geocode.country}` : "";
   const url = `https://api.maptiler.com/geocoding/${encodeURIComponent(query)}.json?key=${encodeURIComponent(MAPTILER_API_KEY)}&limit=1${maptilerCountry}`;
-  let response;
+  let payload;
   try {
-    response = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } });
+    const response = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } });
+    if (!response.ok) return GEOCODE_FAILED;
+    payload = await response.json();
   } catch (error) {
-    return null;
+    return GEOCODE_FAILED;
   }
-  if (!response.ok) return null;
-  const payload = await response.json();
   const feature = payload && payload.features && payload.features[0];
   const center = feature && (feature.center || feature.geometry?.coordinates);
   if (!center) return null;
@@ -3132,7 +3345,8 @@ async function geocodeMaptiler(query) {
     lon: center[0],
     lat: center[1],
     name: feature.place_name || feature.text || "",
-    precise: Array.isArray(feature.place_type) && feature.place_type.includes("address")
+    precise: Array.isArray(feature.place_type) && feature.place_type.includes("address"),
+    street: Array.isArray(feature.place_type) && (feature.place_type.includes("street") || feature.place_type.includes("road"))
   };
 }
 
@@ -3141,14 +3355,14 @@ async function geocodePhoton(query) {
   // and a page without a declared bias (the global map) sends none
   const photonBias = RC.geocode && RC.geocode.biasLngLat ? `&lat=${RC.geocode.biasLngLat[1]}&lon=${RC.geocode.biasLngLat[0]}` : "";
   const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=1${photonBias}`;
-  let response;
+  let payload;
   try {
-    response = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } });
+    const response = await fetchWithTimeout(url, { headers: { "Accept": "application/json" } });
+    if (!response.ok) return GEOCODE_FAILED;
+    payload = await response.json();
   } catch (error) {
-    return null;
+    return GEOCODE_FAILED;
   }
-  if (!response.ok) return null;
-  const payload = await response.json();
   const feature = payload && payload.features && payload.features[0];
   const coords = feature && feature.geometry && feature.geometry.coordinates;
   if (!coords) return null;
@@ -3157,16 +3371,28 @@ async function geocodePhoton(query) {
     lon: coords[0],
     lat: coords[1],
     name: props.name || props.label || "",
-    precise: Boolean(props.housenumber) || props.osm_key === "building" || props.type === "house"
+    precise: Boolean(props.housenumber) || props.osm_key === "building" || props.type === "house",
+    street: props.osm_key === "highway" || props.type === "street"
   };
 }
 
+// the geocoders in turn. the outcome tells "nothing found" apart from
+// "no geocoder could be reached", so an offline search says so instead of
+// claiming there were no results
 async function geocode(query) {
-  const photonResult = await geocodePhoton(query);
-  if (photonResult) return photonResult;
-  const nominatimResult = await geocodeNominatim(query);
-  if (nominatimResult) return nominatimResult;
-  return await geocodeMaptiler(query);
+  let tried = 0;
+  let failed = 0;
+  for (const lookup of [geocodePhoton, geocodeNominatim, geocodeMaptiler]) {
+    const out = await lookup(query);
+    if (out === GEOCODE_SKIPPED) continue;
+    tried += 1;
+    if (out === GEOCODE_FAILED) {
+      failed += 1;
+      continue;
+    }
+    if (out) return { result: out, unreachable: false };
+  }
+  return { result: null, unreachable: tried > 0 && failed === tried };
 }
 
 // typing a category into the search box ("mosque", "anglican") expresses
@@ -3218,18 +3444,52 @@ function applySearchFilter(target) {
   applyFilters();
 }
 
+// a search message that stays in the dock until it is dismissed or the
+// next search runs: no results, offline, or no geocoder reachable
+const searchStatusRow = document.getElementById("search-status-row");
+const searchStatus = document.getElementById("search-status");
+function showSearchStatus(message) {
+  if (!searchStatusRow || !searchStatus) return;
+  searchStatus.textContent = message;
+  searchStatusRow.hidden = false;
+  if (!dockIsOpen()) setDockOpen(true);
+}
+function clearSearchStatus() {
+  if (!searchStatusRow || !searchStatus) return;
+  searchStatusRow.hidden = true;
+  searchStatus.textContent = "";
+}
+{
+  const close = document.getElementById("search-status-close");
+  if (close) close.addEventListener("click", () => {
+    clearSearchStatus();
+    if (searchInput) searchInput.focus();
+  });
+}
+const OFFLINE_SEARCH_MESSAGE = "You appear to be offline. Search needs a connection; the map keeps the places it has already loaded.";
+
 async function runSearch() {
   const query = searchInput.value.trim();
   if (!query) return;
+  clearSearchStatus();
   const filterTarget = searchFilterTarget(query);
   if (filterTarget) {
-    applySearchFilter(filterTarget);
     searchInput.value = "";
     setDockOpen(false);
-    showClickHint(`Showing ${filterTarget.label} places only — tap ✕ to clear`, { durationMs: 3200 });
+    if (filterTarget.kind === "religion") {
+      // a tradition word shows that tradition alone, with its chip to clear it
+      setTraditionFocus(filterTarget.key);
+    } else {
+      applySearchFilter(filterTarget);
+      showClickHint(`Showing ${filterTarget.label} places only — tap ✕ to clear`, { durationMs: 3200 });
+    }
     return;
   }
-  showClickHint("SEARCHING", { sticky: true });
+  if (navigator.onLine === false) {
+    showSearchStatus(OFFLINE_SEARCH_MESSAGE);
+    return;
+  }
+  showClickHint("Searching…", { sticky: true });
   const presetMatch = findCityPresetMatch(query);
   if (presetMatch) {
     if (IS_MOBILE) {
@@ -3240,31 +3500,37 @@ async function runSearch() {
     scheduleSearchHintClear(presetMatch.coords);
     return;
   }
+  let outcome;
   try {
-    const result = await geocode(query);
-    if (!result) {
-      showClickHint("No Results");
-      return;
-    }
-    const lon = parseFloat(result.lon);
-    const lat = parseFloat(result.lat);
-    const zoom = result.precise ? 16 : 13;
-    if (IS_MOBILE) {
-      map.jumpTo({ center: [lon, lat], zoom });
-    } else {
-      flyTo([lon, lat], zoom);
-    }
-    if (result.precise) {
-      // an address is a point: measure from it without asking. the hint
-      // also replaces the sticky searching message, which setPin alone
-      // leaves behind when it merely moves an existing pin.
-      setPin({ lng: lon, lat: lat });
-      showClickHint("Measuring pin dropped at the address — tap it for options", { durationMs: 2600 });
-    } else if (!maybeShowPinTip()) {
-      scheduleSearchHintClear([lon, lat]);
-    }
+    outcome = await geocode(query);
   } catch (error) {
-    showClickHint("Search Unavailable, Use Scroll");
+    outcome = { result: null, unreachable: true };
+  }
+  const result = outcome.result;
+  if (!result) {
+    hideClickHint();
+    if (navigator.onLine === false) showSearchStatus(OFFLINE_SEARCH_MESSAGE);
+    else if (outcome.unreachable) showSearchStatus("Search could not reach its address service. Check your connection, then try again.");
+    else showSearchStatus(`No results for “${query}”. Try a street, a suburb or a town.`);
+    return;
+  }
+  const lon = parseFloat(result.lon);
+  const lat = parseFloat(result.lat);
+  const zoom = result.precise ? 16 : result.street ? 15 : 13;
+  if (IS_MOBILE) {
+    map.jumpTo({ center: [lon, lat], zoom });
+  } else {
+    flyTo([lon, lat], zoom);
+  }
+  if (result.precise || result.street) {
+    // an address or a street is a point to measure from: the pin drops
+    // there and the list of nearest places opens once the map settles
+    hideClickHint();
+    setDockOpen(false);
+    setPin({ lng: lon, lat: lat }, { quiet: true });
+    openPlacesPanel({ kind: "search", label: query, origin: [lon, lat] });
+  } else if (!maybeShowPinTip()) {
+    scheduleSearchHintClear([lon, lat]);
   }
 }
 
@@ -3300,7 +3566,6 @@ const keyWrap = document.getElementById("key-wrap");
 // set by syncKeyToDots when "Points: off" leaves the key describing
 // nothing; updateCounts folds it into the toggle's disabled state
 let keyDotsOff = false;
-const countsHintDefault = countsHint ? countsHint.textContent : "";
 const countLabels = [
   { key: "christian", label: "Christian", color: "#e11d48" },
   { key: "muslim", label: "Muslim", color: "#16a34a" },
@@ -3312,6 +3577,10 @@ const countLabels = [
   { key: "taoist", label: "Taoist", color: "#06b6d4" },
   { key: "unknown", label: "Unknown", color: "#9ca3af" }
 ];
+// one tradition shown alone (its key), or null for all; and why the place
+// dots could not load (tiles, offline or basemap), or null
+let traditionFocus = null;
+let placesLoadProblem = null;
 const EMPTY_COUNTS = {
   christian: 0,
   muslim: 0,
@@ -3343,6 +3612,21 @@ countLabels.forEach((c) => { religionFilterState[c.key] = true; });
 const denomFilterState = { __other: true };
 let christianBuckets = null; // [{ code, label, aliases }] from the taxonomy
 
+// the taxonomy's english labels keyed by lower-case openstreetmap alias and
+// by code tail; a label's bracketed gloss is dropped
+function denominationLabelMap(tax) {
+  const byAlias = new Map();
+  ((tax && tax.denominations) || []).forEach((entry) => {
+    const en = (entry.labels || []).find((l) => l.lang === "en");
+    if (!en || !en.label) return;
+    const label = String(en.label).replace(/\s*\(.*\)$/, "");
+    (entry.osm_aliases || []).forEach((alias) => byAlias.set(String(alias).toLowerCase(), label));
+    const tail = String(entry.code || "").split(".").pop();
+    if (tail && !byAlias.has(tail)) byAlias.set(tail, label);
+  });
+  return byAlias;
+}
+
 async function loadDenominationBuckets() {
   try {
     // the schema base absorbs the page-depth difference: country pages
@@ -3350,6 +3634,9 @@ async function loadDenominationBuckets() {
     const res = await fetch(SCHEMA_BASE + "denomination-taxonomy.json");
     if (!res.ok) throw new Error(`taxonomy fetch ${res.status}`);
     const tax = await res.json();
+    // every denomination's english label by its openstreetmap aliases, so a
+    // card names a denomination in words rather than as its tag
+    denominationLabelByAlias = denominationLabelMap(tax);
     christianBuckets = CHRISTIAN_BUCKET_CODES.map((code) => {
       const entry = (tax.denominations || []).find((d) => d.code === code);
       if (!entry) return null;
@@ -3654,36 +3941,69 @@ function syncDenomVisibility() {
 // count whenever anything is filtered, so collapsed filters are never
 // invisible state
 const filtersToggle = document.getElementById("filters-toggle");
+// what the filters hide, as names: a tradition switched off whole, or
+// "some Christian" when only some denominations are off. christianity
+// switched off whole counts once, not once per denomination
+function filtersHiddenNames() {
+  const names = [];
+  const totals = christianTotals();
+  countLabels.forEach((c) => {
+    if (c.key === "christian") {
+      if (totals) {
+        if (totals.on === 0) names.push(c.label);
+        else if (totals.on < totals.total) names.push(`some ${c.label}`);
+      } else if (!religionFilterState.christian) {
+        names.push(c.label);
+      }
+      return;
+    }
+    if (!religionFilterState[c.key]) names.push(c.key === "unknown" ? "other or not recorded" : c.label);
+  });
+  return names;
+}
 function filtersOffCount() {
-  let off = countLabels.filter((c) => c.key !== "christian" && !religionFilterState[c.key]).length;
-  if (christianBuckets) {
-    off += christianBuckets.filter((b) => !denomFilterState[b.code]).length +
-      (denomFilterState.__other ? 0 : 1);
-  } else if (!religionFilterState.christian) {
-    off += 1;
-  }
-  return off;
+  return filtersHiddenNames().length;
+}
+// the words for what is hidden: one or two names, or a count
+function filterChipLabel(names) {
+  if (!names.length) return "";
+  if (names.length === 1) return `${names[0]} hidden`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} hidden`;
+  return `${names.length} filters on`;
 }
 function syncFiltersToggleLabel() {
   if (!filtersToggle) return;
   const wrap = document.getElementById("dock-filters");
   const open = wrap && !wrap.hidden;
-  const off = filtersOffCount();
-  filtersToggle.textContent = `Filters${off ? ` (${off} off)` : ""} ${open ? "▴" : "▾"}`;
+  const names = filtersHiddenNames();
+  const words = filterChipLabel(names);
+  filtersToggle.textContent = `Filters${words ? `: ${words}` : ""} ${open ? "▴" : "▾"}`;
   filtersToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  const showAll = document.getElementById("filters-show-all");
+  if (showAll) showAll.hidden = !names.length;
   // the indicator chip carries closed-panel filter state
   const clearChip = document.getElementById("filters-clear");
   if (clearChip) {
-    const show = off > 0 && !dockIsOpen();
+    const show = names.length > 0 && !dockIsOpen();
     clearChip.hidden = !show;
-    if (show) clearChip.textContent = `${off} off ✕`;
+    if (show) {
+      clearChip.textContent = `${words} ✕`;
+      clearChip.setAttribute("aria-label", `${words}. Show all traditions`);
+    }
   }
+}
+{
+  const showAll = document.getElementById("filters-show-all");
+  if (showAll) showAll.addEventListener("click", () => {
+    clearFiltersIfAny();
+    showClickHint("Showing all traditions");
+  });
 }
 const filtersClearChip = document.getElementById("filters-clear");
 if (filtersClearChip) {
   filtersClearChip.addEventListener("click", () => {
     clearFiltersIfAny();
-    showClickHint("Filters cleared");
+    showClickHint("Showing all traditions");
   });
 }
 if (filtersToggle) {
@@ -3706,65 +4026,86 @@ let countsUserEnabled = false;
 let countsLastUpdate = 0;
 let countsScheduled = false;
 
-// compact pull-down: three colour dots hint at the palette, the panel
-// holds the full key. dots follow the top categories in view.
-// the key names its colours (ui suggestions item 3, accepted 2026-11-03):
-// on every width the accessible name lists the categories the dots show
-// ("Show denomination key: Christian, Muslim, Hindu"). on the global map at
-// 900 px and wider, with live counts in view, the pill becomes a strip:
-// each of the top three categories as dot, name and count, then Key and
-// its caret. a strip that would run into the top-right identity pill drops
-// its counts, then its names. country maps keep the compact pill, because
-// the census pill and its folded bar sit beside the key there
+// the summary of traditions in view. collapsed, on every width, the pill
+// gives the total and the number of traditions ("212 mapped places · 6
+// traditions") after the marks of the three that lead the view; opened, the
+// panel gives a proportional bar, one row per tradition present, the
+// traditions none of whose places are mapped here, and the source. every
+// state is said in words: loading, unavailable, zoom in, or dots off; a
+// count of zero appears only for a view that loaded and holds no places
 let countsTopThree = null; // [{ key, label, color, count }], or null
 let countsSampled = false; // the counts are an approximation (below zoom 8)
-let keyStripLive = false;  // the strip has live counts to show
-const KEY_STRIP_QUERY = window.matchMedia("(min-width: 900px)");
-function keyStripWanted() {
-  return RC.keyPlacement === "top-centre" && KEY_STRIP_QUERY.matches;
+let summaryState = { state: "loading" };
+// the collapsed line for a measured view
+function summaryCollapsedText(summary) {
+  const s = summary || {};
+  if (s.state === "loading") return "Loading…";
+  if (s.state === "unavailable") return "Counts unavailable";
+  if (s.state === "zoom") return "Zoom in to count places";
+  if (s.state === "off") return "Place dots are off";
+  const total = Number(s.total) || 0;
+  if (!total) return "No mapped places in view";
+  const number = total.toLocaleString("en-NZ");
+  const places = s.sampled ? `${number} shown at this zoom` : `${number} mapped ${total === 1 ? "place" : "places"}`;
+  const traditions = Number(s.traditions) || 0;
+  return traditions ? `${places} · ${traditions} ${traditions === 1 ? "tradition" : "traditions"}` : places;
 }
-// form: "counts" (dot, name, count), "names" (dot, name) or "dots"
-function countsToggleName(top, form) {
-  const verb = countsUserEnabled ? "Hide" : "Show";
-  const names = top.map((c) => (form === "counts" ? `${c.label} ${countsSampled ? "about " : ""}${c.count.toLocaleString()}` : c.label));
-  return `${verb} denomination key: ${names.join(", ")}`;
+// "None mapped in view: Sikh, Shinto, Taoist": the named traditions with no
+// place in the view; empty when every tradition has one
+function noneMappedLine(counts, labels) {
+  const none = (labels || []).filter((c) => c.key !== "unknown" && !(counts && counts[c.key] > 0)).map((c) => c.label);
+  return none.length ? `None mapped in view: ${none.join(", ")}` : "";
 }
-function renderCountsToggle(top, form) {
-  const dot = (c) => `<span class="key-dot" style="background:${c.color}" aria-hidden="true"></span>`;
-  const cat = (c) => `<span class="key-cat">${dot(c)}<span class="key-name">${c.label}</span>` +
-    // sampled counts carry a tilde, as the panel's line says "places shown"
-    (form === "counts" ? `<span class="key-count">${countsSampled ? "~" : ""}${c.count.toLocaleString()}</span>` : "") +
-    `</span>`;
-  countsToggle.classList.toggle("key-strip", form !== "dots");
+// rendered features to counts: one count per place (a grid-thinned dot adds
+// the places it stands for, its n), each openstreetmap object once however
+// many tile buffers repeat it, and religions outside the palette gathered as
+// "other or not recorded" while each is still counted as a tradition
+function traditionTally(features, knownKeys) {
+  const counts = { unknown: 0 };
+  knownKeys.forEach((key) => { counts[key] = 0; });
+  const others = new Set();
+  const seen = new Set();
+  let total = 0;
+  (features || []).forEach((feature) => {
+    const p = (feature && feature.properties) || {};
+    const identity = p.osm_type && p.osm_id !== undefined && p.osm_id !== null && p.osm_id !== ""
+      ? `${p.osm_type}/${p.osm_id}`
+      : (p.id !== undefined && p.id !== null && p.id !== "" ? `id/${p.id}` : null);
+    if (identity) {
+      if (seen.has(identity)) return;
+      seen.add(identity);
+    }
+    const n = Number(p.n);
+    const places = Number.isFinite(n) && n > 1 ? n : 1;
+    const religion = String(p.religion === undefined || p.religion === null ? "" : p.religion).trim().toLowerCase();
+    total += places;
+    if (knownKeys.includes(religion)) {
+      counts[religion] += places;
+    } else {
+      counts.unknown += places;
+      if (religion && religion !== "unknown") others.add(religion);
+    }
+  });
+  const traditions = knownKeys.filter((key) => counts[key] > 0).length + others.size;
+  return { counts, total, traditions, others: [...others].sort() };
+}
+// the summary's name for assistive technology, with the verb its press does
+function countsToggleName(text) {
+  return `${countsUserEnabled ? "Hide" : "Show"} the summary of mapped places: ${text}`;
+}
+function renderCountsToggle() {
+  const text = summaryCollapsedText(summaryState);
+  const marks = (countsTopThree || []).map((c) => traditionMarkSvg(c.key, c.color)).join("");
   countsToggle.innerHTML =
-    (form === "dots" ? top.map(dot).join("") : top.map(cat).join("")) +
-    `<span class="key-label">Key</span>` +
+    (marks ? `<span class="key-marks" aria-hidden="true">${marks}</span>` : "") +
+    `<span class="key-text">${escText(text)}</span>` +
     `<span class="key-caret" aria-hidden="true">${countsUserEnabled ? "▴" : "▾"}</span>`;
-  countsToggle.setAttribute("aria-label", countsToggleName(top, form));
-}
-// the strip and the identity pill share the top row; a strip that overlaps
-// the pill's box (with a small gap) does not fit
-function keyStripClearOfWordmark() {
-  const mark = document.getElementById("wordmark");
-  if (!mark) return true;
-  const a = countsToggle.getBoundingClientRect();
-  const b = mark.getBoundingClientRect();
-  if (!b.width || !b.height) return true;
-  const gap = 8;
-  return a.right + gap <= b.left || a.left >= b.right + gap || a.bottom <= b.top || a.top >= b.bottom;
+  countsToggle.setAttribute("aria-label", countsToggleName(text));
 }
 function syncCountsToggleLabel() {
   if (!countsToggle) return;
-  const live = Boolean(countsTopThree && countsTopThree.length);
-  const top = live ? countsTopThree : countLabels.slice(0, 3);
   countsToggle.setAttribute("aria-expanded", countsUserEnabled ? "true" : "false");
-  if (live && keyStripLive && keyStripWanted()) {
-    renderCountsToggle(top, "counts");
-    if (keyStripClearOfWordmark()) return;
-    renderCountsToggle(top, "names");
-    if (keyStripClearOfWordmark()) return;
-  }
-  renderCountsToggle(top, "dots");
+  renderCountsToggle();
 }
 
 if (countsToggle) {
@@ -3821,36 +4162,126 @@ function syncPossibleQualifier() {
   const text = possibleQualifier(placesDotState.possible, map.getZoom());
   if (note.textContent !== text) note.textContent = text;
 }
-function renderCounts(counts, sampled = false) {
+// the rows of the opened summary, from a measured view
+function renderCounts(summary) {
+  const s = summary || { state: "loading" };
+  const ready = s.state === "ready";
+  const counts = ready ? s.counts : null;
+  const total = ready ? s.total : 0;
+  const share = document.getElementById("countsShare");
+  const none = document.getElementById("countsNone");
+  const sample = document.getElementById("countsSample");
+  const footer = document.getElementById("countsFooter");
   countsList.innerHTML = "";
-  let total = 0;
-  countLabels.forEach(({ key, label, color }) => {
-    const value = counts[key] || 0;
-    total += value;
+  if (share) share.innerHTML = "";
+  if (countsHint) {
+    const message = ready
+      ? (total ? "" : "No mapped places in this view. An area without dots may be unmapped.")
+      : summaryCollapsedText(s);
+    countsHint.textContent = message;
+    countsHint.style.display = message ? "block" : "none";
+  }
+  // tradition rows, largest first, "other or not recorded" last
+  const rows = ready
+    ? countLabels
+      .filter((c) => (counts[c.key] || 0) > 0)
+      .sort((a, b) => (a.key === "unknown") - (b.key === "unknown") || (counts[b.key] || 0) - (counts[a.key] || 0))
+    : [];
+  rows.forEach((c) => {
+    const value = counts[c.key] || 0;
+    const word = c.key === "unknown" ? "Other or not recorded" : c.label;
+    if (share) {
+      const part = document.createElement("span");
+      part.style.flexGrow = String(value);
+      part.style.background = c.color;
+      share.appendChild(part);
+    }
     const item = document.createElement("li");
+    const pressed = traditionFocus === c.key;
     item.innerHTML =
-      `<span class="legend"><span class="dot" style="background:${color}"></span>${label}</span>` +
-      `<span>${value.toLocaleString()}</span>`;
+      `<button type="button" class="count-row${traditionFocus && !pressed ? " dimmed" : ""}" data-key="${c.key}" aria-pressed="${pressed ? "true" : "false"}">` +
+      `<span class="legend">${traditionMarkSvg(c.key, c.color)}${escText(word)}</span>` +
+      `<span class="count-value">${value.toLocaleString("en-NZ")}</span></button>`;
     countsList.appendChild(item);
   });
+  countsList.style.display = rows.length ? "grid" : "none";
+  if (share) share.hidden = !rows.length;
+  if (none) {
+    const line = ready && total ? noneMappedLine(counts, countLabels) : "";
+    none.textContent = line;
+    none.hidden = !line;
+  }
+  // one label for the total; a sampled view says so and how to see all
+  countsTotal.textContent = ready
+    ? (s.sampled ? `${total.toLocaleString("en-NZ")} shown at this zoom` : `${total.toLocaleString("en-NZ")} mapped ${total === 1 ? "place" : "places"}`)
+    : "";
+  countsTotal.style.display = ready && total ? "block" : "none";
+  if (sample) {
+    const notes = [];
+    if (ready && s.sampled) notes.push("The map draws a sample of places at this zoom. Zoom in to show them all.");
+    if (ready && s.period) notes.push("Counts the dated places drawn for the census year.");
+    if (filtersOffCount()) notes.push(`Filters are on: ${filterChipLabel(filtersHiddenNames())}.`);
+    sample.textContent = notes.join(" ");
+    sample.hidden = !notes.length;
+  }
+  if (footer) {
+    footer.textContent = `OpenStreetMap${PLACE_SNAPSHOT ? `, snapshot ${PLACE_SNAPSHOT.words}` : ""}. An area without dots may be unmapped, not without worship.`;
+  }
   // the possible or former rings are never counted; their row sits below
   // the list and says so, or, switched on further out, where they appear
   syncPossibleQualifier();
-  countsTotal.textContent = `${sampled ? "Places shown" : "Total"}: ${total.toLocaleString()}`;
-  // feed the toggle's hint dots with the categories that lead this view
-  const ranked = countLabels
-    .filter((c) => (counts[c.key] || 0) > 0)
-    .sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0))
-    .slice(0, 3)
-    .map((c) => ({ ...c, count: counts[c.key] || 0 }));
+  const ranked = rows.filter((c) => c.key !== "unknown").slice(0, 3).map((c) => ({ ...c, count: counts[c.key] || 0 }));
   countsTopThree = ranked.length ? ranked : null;
-  countsSampled = Boolean(sampled);
+  countsSampled = Boolean(ready && s.sampled);
   syncCountsToggleLabel();
+}
+
+// a row of the summary shows that tradition alone; pressing it again, or
+// the chip, shows them all
+if (countsList) {
+  countsList.addEventListener("click", (event) => {
+    const row = event.target instanceof Element ? event.target.closest(".count-row") : null;
+    if (!row) return;
+    const key = row.getAttribute("data-key");
+    setTraditionFocus(traditionFocus === key ? null : key);
+  });
+}
+
+// the point layers the summary counts: the dated tier in period mode, the
+// overview below zoom 6, the snapshot places from there
+function summaryLayers(zoom, mode) {
+  if (mode === "off") return [];
+  if (mode === "period") return [DATED.layer, DATED.windowLayer];
+  const preferredLayer = zoom < 6 ? LAYERS.overview : LAYERS.places;
+  return [preferredLayer];
+}
+function sourceSettled(sourceId) {
+  try {
+    return Boolean(map.getSource(sourceId)) && map.isSourceLoaded(sourceId);
+  } catch (err) {
+    return false;
+  }
+}
+function measureSummary() {
+  const zoom = map.getZoom();
+  const mode = effectiveDotMode();
+  if (mode === "off") return { state: "off" };
+  if (zoom < 4) return { state: "zoom" };
+  const layers = summaryLayers(zoom, mode).filter((id) => map.getLayer(id));
+  const features = layers.length ? map.queryRenderedFeatures({ layers }) : [];
+  if (!features.length) {
+    if (placesLoadProblem) return { state: "unavailable" };
+    const sourceId = mode === "period" ? DATED.source : zoom < 6 ? SOURCES.overview : SOURCES.places;
+    if (!layers.length || !sourceSettled(sourceId)) return { state: "loading" };
+  }
+  const tally = traditionTally(features, KNOWN_RELIGIONS);
+  const sampled = mode === "period" ? false : zoom < 6 ? true : placesCountsSampled(zoom, drawnPlacesTileZooms());
+  return { state: "ready", ...tally, sampled, period: mode === "period" };
 }
 
 function updateCounts() {
   // no isStyleLoaded() gate: it skips UI sync during repaints; the
-  // rendered-feature query below already guards on layer presence
+  // rendered-feature query already guards on layer presence
   if (countsScheduled) return;
   const now = performance.now();
   const elapsed = now - countsLastUpdate;
@@ -3866,109 +4297,39 @@ function updateCounts() {
   requestAnimationFrame(() => {
     countsScheduled = false;
     countsLastUpdate = performance.now();
-    const zoom = map.getZoom();
-    const eligibleZoom = zoom >= 4;
-    // the strip names live counts only where the panel would count them
-    const stripCounts = eligibleZoom && !keyDotsOff && keyStripWanted();
-    if (!stripCounts) keyStripLive = false;
     if (countsToggle) {
       countsToggle.style.display = "inline-flex";
-      const disableToggle = (!eligibleZoom || keyDotsOff) && !IS_MOBILE;
-      countsToggle.disabled = disableToggle;
-      countsToggle.setAttribute("aria-disabled", disableToggle ? "true" : "false");
-      countsToggle.title = keyDotsOff ? "Place dots are off" : "";
-      if (!eligibleZoom && disableToggle) {
-        syncCountsToggleLabel();
-        countsToggle.setAttribute("aria-expanded", "false");
-      } else {
-        syncCountsToggleLabel();
-      }
+      countsToggle.disabled = false;
+      countsToggle.setAttribute("aria-disabled", "false");
+      countsToggle.title = "";
     }
-    if (!eligibleZoom) {
-      if (!countsUserEnabled) {
-        countsPanel.style.display = "none";
-        if (countsHint) countsHint.style.display = "none";
-        return;
-      }
-      countsPanel.style.display = "block";
-      if (countsHint) {
-        countsHint.style.display = "block";
-        if (IS_MOBILE) {
-          countsHint.textContent = "Zoom in for live counts";
-        } else {
-          countsHint.textContent = countsHintDefault;
-        }
-      }
-      if (IS_MOBILE) {
-        countsList.style.display = "grid";
-        countsTotal.style.display = "block";
-        renderCounts(EMPTY_COUNTS, true);
-      } else {
-        countsList.style.display = "none";
-        countsTotal.style.display = "none";
-      }
-      syncPossibleQualifier();
-      return;
-    }
-    if (!countsUserEnabled) {
-      countsPanel.style.display = "none";
-      // a closed panel still counts when the key strip shows the leaders
-      if (!stripCounts) return;
-    } else {
-      countsPanel.style.display = "block";
-      if (countsHint) {
-        countsHint.style.display = "none";
-        countsHint.textContent = countsHintDefault;
-      }
-      countsList.style.display = "grid";
-      countsTotal.style.display = "block";
-    }
-    const preferredLayer = zoom < 6 ? LAYERS.overview : LAYERS.places;
-    if (!map.getLayer(preferredLayer)) return;
-    const features = map.queryRenderedFeatures({ layers: [preferredLayer] });
-    const counts = { ...EMPTY_COUNTS };
-    features.forEach((feature) => {
-      const key = feature.properties?.religion || "unknown";
-      // a grid-thinned dot counts the places it stands for (its `n`), so the
-      // panel counts places, not dots
-      const n = Number(feature.properties?.n);
-      const places = Number.isFinite(n) && n > 1 ? n : 1;
-      if (counts[key] === undefined) {
-        counts.unknown += places;
-      } else {
-        counts[key] += places;
-      }
-    });
-    const sampled = zoom < 6
-      ? true
-      : placesCountsSampled(zoom, drawnPlacesTileZooms());
-    keyStripLive = stripCounts;
-    renderCounts(counts, sampled);
+    summaryState = measureSummary();
+    countsPanel.style.display = countsUserEnabled ? "block" : "none";
+    renderCounts(summaryState);
+    refreshPlacesPanel();
   });
 }
-// crossing the strip's width threshold redraws the key in the other form
-KEY_STRIP_QUERY.addEventListener("change", () => {
-  if (!KEY_STRIP_QUERY.matches) keyStripLive = false;
-  syncCountsToggleLabel();
-  updateCounts();
-});
-// a resize within the strip's range can bring the identity pill closer, so
-// the strip's form is checked again, once a frame at most
-let keyStripResizeQueued = false;
-window.addEventListener("resize", () => {
-  if (!keyStripWanted() || keyStripResizeQueued) return;
-  keyStripResizeQueued = true;
-  requestAnimationFrame(() => {
-    keyStripResizeQueued = false;
-    syncCountsToggleLabel();
-  });
-});
 
+// "Loading tiles…" sits above the bar, not over the map's centre, and only
+// when loading outlasts a short wait; it goes when the map settles
 let tileTimer = null;
+let tileFailsafe = null;
 function showTileStatus() {
-  tileStatus.classList.add("visible");
   if (tileTimer) clearTimeout(tileTimer);
-  tileTimer = setTimeout(() => tileStatus.classList.remove("visible"), 2200);
+  tileTimer = setTimeout(() => {
+    tileTimer = null;
+    if (map.loaded()) return;
+    tileStatus.classList.add("visible");
+    if (tileFailsafe) clearTimeout(tileFailsafe);
+    tileFailsafe = setTimeout(hideTileStatus, 12000);
+  }, 450);
+}
+function hideTileStatus() {
+  if (tileTimer) clearTimeout(tileTimer);
+  if (tileFailsafe) clearTimeout(tileFailsafe);
+  tileTimer = null;
+  tileFailsafe = null;
+  tileStatus.classList.remove("visible");
 }
 
 // ── census overlay: area choropleths ────────────────────────────────
@@ -4740,7 +5101,9 @@ async function fetchCensusSummary(def, fetchImpl = fetch, expect = {}) {
 // @columnar-transport-end
 
 async function loadCensusDataInto(store, def) {
-  showClickHint(`Loading ${(RC.dataNoun || "Census").toLowerCase()} boundaries…`);
+  // the message stays while the boundaries load and goes when they land
+  const loadingMessage = `Loading ${(RC.dataNoun || "Census").toLowerCase()} boundaries…`;
+  showClickHint(loadingMessage, { sticky: true });
   try {
     const [boundariesRes, summary] = await Promise.all([
       fetch(def.boundaries),
@@ -4787,9 +5150,10 @@ async function loadCensusDataInto(store, def) {
     computeCensusDomains(store);
   } catch (err) {
     store.geojson = null;
-    showClickHint(`${RC.dataNoun || "Census"} data failed to load`);
+    showClickHint(`${RC.dataNoun || "Census"} data failed to load`, { durationMs: 3200 });
   } finally {
     store.loading = false;
+    if (clickHint && clickHint.textContent === loadingMessage) hideClickHint();
   }
   return store.geojson;
 }
@@ -5220,11 +5584,14 @@ function openCensusPopup(feature, lngLat) {
     `<div class="place-note">${RC.popupDenominatorNote || "Percentages use the stated religion-response denominator."}` +
     `${hasPlaces ? placeCountNote : ""}</div>` +
     `<div class="place-note">${levelDef.credit}${hasPlaces ? " · places © OpenStreetMap (ODbL)" : ""}</div>`;
-  const popup = new maplibregl.Popup({ maxWidth: "380px" })
+  // a phone's card takes the screen's width less a margin, and a table too
+  // wide for it scrolls inside the card instead of running off screen
+  const popup = new maplibregl.Popup({ maxWidth: IS_MOBILE ? "calc(100vw - 24px)" : "380px", className: "census-card-popup" })
     .setLngLat(lngLat)
     .setHTML(html)
     .addTo(map);
   trackPlacePopup(popup);
+  requestAnimationFrame(() => clampPopupToViewport(popup));
 }
 
 // the september osm snapshot represents the recent past: when the census
@@ -5457,19 +5824,33 @@ function addDatedPlacesLayer() {
     datedHandlersAttached = true;
     const openDatedPopup = (e) => {
       const f = e.features && e.features[0];
-      if (!f) return;
-      const pr = f.properties || {};
-      const popup = new maplibregl.Popup({ maxWidth: "320px" })
-        .setLngLat(f.geometry.coordinates)
-        .setHTML(datedPlacePopupHtml(pr, f.geometry.coordinates))
-        .addTo(map);
-      trackPlacePopup(popup);
+      if (f) openDatedPlaceCard(f);
     };
     for (const layerId of [DATED.layer, DATED.futureLayer, DATED.windowLayer]) {
       map.on("click", layerId, openDatedPopup);
       map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
     }
+  }
+}
+// a dated place's card, from a press on its dot or a row of the list
+function openDatedPlaceCard(feature, opts = {}) {
+  const pr = feature.properties || {};
+  const coords = feature.geometry.coordinates;
+  const popup = new maplibregl.Popup({ maxWidth: "340px", className: "place-card-popup" })
+    .setLngLat(coords)
+    .setHTML(datedPlacePopupHtml(pr, coords))
+    .addTo(map);
+  trackPlacePopup(popup);
+  markSelectedPlace(coords);
+  popup.on("close", () => {
+    if (selectedPlaceCoords === coords) markSelectedPlace(null);
+  });
+  requestAnimationFrame(() => clampPopupToViewport(popup));
+  const title = popup.getElement().querySelector(".popup-title");
+  if (title && opts.focus) {
+    title.setAttribute("tabindex", "-1");
+    title.focus({ preventScroll: true });
   }
 }
 function syncDatedPlaces(showAlive, showFuture) {
@@ -5911,6 +6292,27 @@ function syncPulotuCultures() {
   map.setLayoutProperty(PULOTU.layer, "visibility", show ? "visible" : "none");
 }
 
+// the condition that picks out one tradition's dots ("unknown" stands for
+// every religion outside the palette and for none recorded)
+function traditionCondition(key, knownKeys) {
+  const rel = ["downcase", ["to-string", ["coalesce", ["get", "religion"], "unknown"]]];
+  return key === "unknown" ? ["!", ["match", rel, knownKeys, true, false]] : ["==", rel, key];
+}
+// a zoom ramp of dot opacity ([zoom, opacity, …]); with a tradition shown
+// alone, every other dot keeps 15 per cent of its opacity at each stop
+function focusOpacityExpression(stops, focusKey, knownKeys) {
+  const out = ["interpolate", ["linear"], ["zoom"]];
+  const cond = focusKey ? traditionCondition(focusKey, knownKeys) : null;
+  for (let i = 0; i < stops.length; i += 2) {
+    const value = stops[i + 1];
+    out.push(stops[i], cond ? ["case", cond, value, Math.round(value * 150) / 1000] : value);
+  }
+  return out;
+}
+function focusStrokeExpression(focusKey, knownKeys) {
+  return focusKey ? ["case", traditionCondition(focusKey, knownKeys), 1, 0.15] : 1;
+}
+
 function syncPlaceDotEra() {
   const stale = placeSnapshotStale();
   const mode = effectiveDotMode();
@@ -5937,17 +6339,20 @@ function syncPlaceDotEra() {
   // readable on a historical year and the legend note carries the caveat
   const overviewBase = RC.overviewDotOpacity ?? 0.75;
   const ov = stale ? overviewBase * 0.5 : overviewBase;
+  // a tradition shown alone keeps its opacity; the others drop to a trace
   if (map.getLayer(LAYERS.overview)) {
     map.setPaintProperty(LAYERS.overview, "circle-opacity",
-      ["interpolate", ["linear"], ["zoom"], 0, ov, 5, ov, 6, 0.0]);
+      focusOpacityExpression([0, ov, 5, ov, 6, 0.0], traditionFocus, KNOWN_RELIGIONS));
+    map.setPaintProperty(LAYERS.overview, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS));
   }
   if (map.getLayer(LAYERS.places)) {
     const censusFirst = censusState.enabled && !stale;
-    map.setPaintProperty(LAYERS.places, "circle-opacity", stale
-      ? ["interpolate", ["linear"], ["zoom"], 6, 0.1, 9, 0.45, 12, 0.4, 18, 0.4]
+    map.setPaintProperty(LAYERS.places, "circle-opacity", focusOpacityExpression(stale
+      ? [6, 0.1, 9, 0.45, 12, 0.4, 18, 0.4]
       : censusFirst
-        ? ["interpolate", ["linear"], ["zoom"], 6, 0.08, 8, 0.45, 9, 0.85, 12, 0.75, 18, 0.7]
-        : ["interpolate", ["linear"], ["zoom"], 6, 0.2, 9, 0.85, 12, 0.75, 18, 0.7]);
+        ? [6, 0.08, 8, 0.45, 9, 0.85, 12, 0.75, 18, 0.7]
+        : [6, 0.2, 9, 0.85, 12, 0.75, 18, 0.7], traditionFocus, KNOWN_RELIGIONS));
+    map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS));
   }
   // the possible or former rings go with the september snapshot dots
   syncPossiblePlaces(possibleRingsWanted(mode), stale);
@@ -6698,7 +7103,6 @@ if (censusSourceSelect && RC.pulotuCultures) {
 // that draws the tile come first
 let countsSettleTimer = null;
 function scheduleCountsRefresh() {
-  if (!countsUserEnabled && !keyStripWanted()) return;
   clearTimeout(countsSettleTimer);
   countsSettleTimer = setTimeout(updateCounts, 300);
 }
@@ -6707,6 +7111,7 @@ map.on("sourcedata", (event) => {
 });
 map.on("idle", scheduleCountsRefresh);
 map.on("movestart", showTileStatus);
+map.on("idle", hideTileStatus);
 map.on("moveend", () => {
   updateCounts();
   ensureCustomLayers();
@@ -6716,7 +7121,6 @@ map.on("zoomend", () => {
   updateCounts();
   ensureCustomLayers();
 });
-map.on("styledata", showTileStatus);
 
 // ---- border handoff ------------------------------------------------------
 // moving from one country's data map to a neighbour's should not need the
@@ -6820,7 +7224,9 @@ function handoffCarrySegment() {
 function handoffHref(target) {
   const centre = map.getCenter();
   const zoom = map.getZoom().toFixed(2);
-  return `${REGIONS_BASE}${target.code}/#map=${zoom}/${centre.lat.toFixed(5)}/${normaliseLng(centre.lng).toFixed(5)}` +
+  // a view near the visitor's own location leaves the page rounded
+  const places = userLocation ? 2 : 5;
+  return `${REGIONS_BASE}${target.code}/#map=${zoom}/${centre.lat.toFixed(places)}/${normaliseLng(centre.lng).toFixed(places)}` +
     handoffCarrySegment();
 }
 
@@ -7170,4 +7576,585 @@ if (offerGo && !RC.disableBorderHandoff) {
       window.location.href = handoffHref(offerRegion);
     }
   });
+}
+
+
+// ---- the list of places ---------------------------------------------------
+// a sheet above the bar on a phone and a panel at the side on a desktop,
+// built from the place dots the map has drawn: one row per openstreetmap
+// object, at most fifty, nearest first. the origin is the visitor (Near Me),
+// the pin, a searched address, or the centre of the view. while open the list
+// follows the map, a short while after it stops. choosing a row opens that
+// place's card and rings its dot
+const PLACES_LIST_LIMIT = 50;
+const PLACES_LIST_MIN_ZOOM = 8;
+const placesPanel = document.getElementById("places-panel");
+const placesToggle = document.getElementById("places-toggle");
+const placesList = document.getElementById("places-list");
+const placesHeadingEl = document.getElementById("places-heading");
+const placesCount = document.getElementById("places-count");
+const placesMessage = document.getElementById("places-message");
+const placesPrivacy = document.getElementById("places-privacy");
+let placesContext = { kind: "view" };
+let placesRows = [];
+let placesOpener = null;
+let placesRefreshTimer = null;
+let nearMeIntent = false;
+let nearMeBusy = false;
+let selectedPlaceMarker = null;
+let selectedPlaceCoords = null;
+
+// the identity of a place row: its openstreetmap object, else its id, else
+// where it is
+function placeListKey(props, coords) {
+  const p = props || {};
+  if (p.osm_type && p.osm_id !== undefined && p.osm_id !== null && p.osm_id !== "") return `${p.osm_type}/${p.osm_id}`;
+  if (p.id !== undefined && p.id !== null && p.id !== "") return `id/${p.id}`;
+  return coords ? `at/${coords[0].toFixed(6)},${coords[1].toFixed(6)}` : null;
+}
+// candidates ({ key, coords, ... }) to the nearest rows: each key once,
+// sorted by distance from the origin, at most limit. distance is a function
+// of two [lng, lat] points
+function nearestPlaces(items, origin, limit, distance) {
+  const seen = new Set();
+  const rows = [];
+  (items || []).forEach((item) => {
+    if (!item || !item.coords || seen.has(item.key)) return;
+    seen.add(item.key);
+    rows.push({ ...item, metres: distance(origin, item.coords) });
+  });
+  rows.sort((a, b) => a.metres - b.metres);
+  return { rows: rows.slice(0, limit), total: rows.length };
+}
+// the list's heading for its origin, with what narrows it
+function placesHeading(kind, label, narrowing) {
+  const base = kind === "user" ? "Nearest to you"
+    : kind === "pin" ? "Nearest to the pin"
+      : kind === "search" ? `Nearest to “${label}”`
+        : "Places in this view";
+  return narrowing ? `${base} · ${narrowing}` : base;
+}
+// the line under the heading, read out politely when it changes
+function placesCountText(shown, total, kind) {
+  if (!total) return "No places listed";
+  const noun = total === 1 ? "place" : "places";
+  const order = kind === "view" ? "nearest the centre first" : "nearest first";
+  return shown < total
+    ? `The nearest ${shown} of ${total.toLocaleString("en-NZ")} ${noun} in view, ${order}`
+    : `${total.toLocaleString("en-NZ")} ${noun} in view, ${order}`;
+}
+// the box Near Me fits: the visitor and the places given, or null when
+// there are none
+function nearMeBounds(user, coordsList) {
+  if (!user || !coordsList || !coordsList.length) return null;
+  let west = user[0];
+  let east = user[0];
+  let south = user[1];
+  let north = user[1];
+  coordsList.forEach(([lng, lat]) => {
+    west = Math.min(west, lng);
+    east = Math.max(east, lng);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+  });
+  return [[west, south], [east, north]];
+}
+// the camera in the address bar, its centre rounded to the given decimals
+// ("#map=15/-41.29/174.78&f=…"); anything else in the fragment is kept
+function roundCameraHash(hash, decimals) {
+  return String(hash || "").replace(/(^#|&)map=([^&]*)/, (whole, lead, value) => {
+    const parts = value.split("/");
+    if (parts.length < 3) return whole;
+    const lat = Number(parts[1]);
+    const lng = Number(parts[2]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return whole;
+    parts[1] = lat.toFixed(decimals);
+    parts[2] = lng.toFixed(decimals);
+    return `${lead}map=${parts.join("/")}`;
+  });
+}
+
+// while a location fix is held, the address bar's camera is rounded to two
+// decimals (about a kilometre), so a copied link does not carry it.
+// maplibre's hash writer is wrapped; if its shape changes, the hash is left
+// as maplibre writes it
+if (map._hash && typeof map._hash.getHashString === "function") {
+  const writeHash = map._hash.getHashString.bind(map._hash);
+  map._hash.getHashString = (mapFeedback) => {
+    const hash = writeHash(mapFeedback);
+    return userLocation ? roundCameraHash(hash, 2) : hash;
+  };
+}
+function refreshCameraHash() {
+  try {
+    if (map._hash && typeof map._hash._updateHashUnthrottled === "function") map._hash._updateHashUnthrottled();
+  } catch (err) {
+    // the next move rewrites it
+  }
+}
+// the view as links to other sites carry it: whole zoom, five decimals, or
+// two while a location fix is held
+function viewForLinks() {
+  const centre = map.getCenter();
+  const places = userLocation ? 2 : 5;
+  return {
+    zoom: Math.max(1, Math.round(map.getZoom())),
+    lat: centre.lat.toFixed(places),
+    lng: normaliseLng(centre.lng).toFixed(places)
+  };
+}
+
+// the ring round the place whose card is open
+function markSelectedPlace(coords) {
+  selectedPlaceCoords = coords || null;
+  if (!coords) {
+    if (selectedPlaceMarker) selectedPlaceMarker.remove();
+    selectedPlaceMarker = null;
+    return;
+  }
+  if (!selectedPlaceMarker) {
+    const ring = document.createElement("div");
+    ring.className = "selected-place-ring";
+    ring.setAttribute("aria-hidden", "true");
+    selectedPlaceMarker = new maplibregl.Marker({ element: ring });
+  }
+  selectedPlaceMarker.setLngLat(coords).addTo(map);
+}
+
+// ---- one tradition at a time ----------------------------------------------
+const focusChip = document.getElementById("focus-chip");
+function traditionWordFor(key) {
+  if (key === "unknown") return "Other or not recorded";
+  const entry = countLabels.find((c) => c.key === key);
+  return entry ? entry.label : tagWords(key);
+}
+function setTraditionFocus(key) {
+  traditionFocus = key || null;
+  syncPlaceDotEra();
+  if (focusChip) {
+    focusChip.hidden = !traditionFocus;
+    if (traditionFocus) {
+      const word = traditionWordFor(traditionFocus);
+      focusChip.innerHTML = `${traditionMarkSvg(traditionFocus, traditionColour(traditionFocus))}<span>Showing: ${escText(word)}</span><span class="chip-x" aria-hidden="true">×</span>`;
+      focusChip.setAttribute("aria-label", `Showing ${word} only. Show all traditions`);
+    }
+  }
+  updateCounts();
+  refreshPlacesPanel(true);
+}
+if (focusChip) focusChip.addEventListener("click", () => setTraditionFocus(null));
+function placeMatchesFocus(props) {
+  if (!traditionFocus) return true;
+  return traditionKey((props || {}).religion, KNOWN_RELIGIONS) === traditionFocus;
+}
+
+// what narrows the list, in words for its heading
+function placesNarrowing() {
+  if (traditionFocus) return `${traditionWordFor(traditionFocus)} only`;
+  return filtersOffCount() ? "filters on" : "";
+}
+function placesIsOpen() {
+  return Boolean(placesPanel) && !placesPanel.hidden;
+}
+// the origin the list measures from, settled against what is still there
+function resolvePlacesOrigin(context) {
+  if (context.kind === "user" && userLocation) return { kind: "user", origin: userLocation };
+  if (context.kind === "search" && pinLocation && context.origin &&
+      Math.abs(pinLocation[0] - context.origin[0]) < 1e-9 && Math.abs(pinLocation[1] - context.origin[1]) < 1e-9) {
+    return { kind: "search", label: context.label, origin: context.origin };
+  }
+  if ((context.kind === "pin" || context.kind === "search") && pinLocation) return { kind: "pin", origin: pinLocation };
+  const centre = map.getCenter();
+  return { kind: "view", origin: [centre.lng, centre.lat] };
+}
+function placesListLayers() {
+  const mode = effectiveDotMode();
+  if (mode === "off") return [];
+  if (mode === "period") return [DATED.layer, DATED.windowLayer].filter((id) => map.getLayer(id));
+  return map.getLayer(LAYERS.places) ? [LAYERS.places] : [];
+}
+function setPlacesMessage(text, action) {
+  if (!placesMessage) return;
+  placesMessage.innerHTML = "";
+  placesMessage.hidden = !text;
+  if (!text) return;
+  const line = document.createElement("p");
+  line.textContent = text;
+  placesMessage.appendChild(line);
+  if (action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "panel-action";
+    button.textContent = action.label;
+    button.addEventListener("click", action.run);
+    placesMessage.appendChild(button);
+  }
+}
+const SEARCH_INSTEAD = {
+  label: "Search an address",
+  run: () => {
+    closePlacesPanel(false);
+    setDockOpen(true);
+    if (searchInput) searchInput.focus();
+  }
+};
+// the rows for the list's origin, from the dots drawn now
+function collectPlaceRows(origin) {
+  const layers = placesListLayers();
+  const features = layers.length ? map.queryRenderedFeatures({ layers }) : [];
+  const items = [];
+  features.forEach((feature) => {
+    const props = feature.properties || {};
+    if (isRepresentativeDot(props) || !placeMatchesFocus(props)) return;
+    const coords = feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
+    if (!coords) return;
+    items.push({ key: placeListKey(props, coords), coords, props, feature, dated: feature.layer && feature.layer.id !== LAYERS.places });
+  });
+  return { ...nearestPlaces(items, origin, PLACES_LIST_LIMIT, haversineMetres), drawn: features.length, layers };
+}
+function renderPlacesPanel() {
+  if (!placesIsOpen() || nearMeBusy) return;
+  const where = resolvePlacesOrigin(placesContext);
+  placesHeadingEl.textContent = placesHeading(where.kind, where.label, placesNarrowing());
+  if (placesPrivacy) placesPrivacy.hidden = where.kind !== "user";
+  if (placesContext.message) {
+    setPlacesMessage(placesContext.message.text, placesContext.message.action);
+  } else {
+    setPlacesMessage("");
+  }
+  if (placesContext.waiting) {
+    placesList.innerHTML = "";
+    setPlacesCount("Finding your location…");
+    return;
+  }
+  const mode = effectiveDotMode();
+  if (mode === "off") {
+    placesList.innerHTML = "";
+    setPlacesCount("Place dots are off. Choose Points: all to list places.");
+    return;
+  }
+  if (map.getZoom() < PLACES_LIST_MIN_ZOOM && mode !== "period") {
+    placesList.innerHTML = "";
+    setPlacesCount("Zoom in to list places. At this zoom the map shows a sample.");
+    return;
+  }
+  const found = collectPlaceRows(where.origin);
+  if (!found.total) {
+    placesList.innerHTML = "";
+    if (placesLoadProblem) setPlacesCount("Places could not load here. This is not an absence of places.");
+    else if (!found.layers.length || !sourceSettled(mode === "period" ? DATED.source : SOURCES.places)) setPlacesCount("Loading places…");
+    else if (traditionFocus || filtersOffCount()) setPlacesCount("No places in this view match. Show all traditions to list every place.");
+    else setPlacesCount("No mapped places in this view. An area without dots may be unmapped.");
+    return;
+  }
+  const keep = document.activeElement && placesList.contains(document.activeElement)
+    ? document.activeElement.getAttribute("data-key") : null;
+  placesRows = found.rows;
+  placesList.innerHTML = found.rows.map((row, index) => {
+    const p = row.props;
+    const key = traditionKey(p.religion, KNOWN_RELIGIONS);
+    const denomination = denominationWords(p.denomination, denominationLabelByAlias);
+    const meta = traditionWords(p.religion, countLabels) + (denomination !== NOT_RECORDED ? ` · ${denomination}` : "");
+    return `<li><button type="button" class="place-row" data-index="${index}" data-key="${escText(row.key)}">` +
+      `<span class="place-row-name">${escText(placeDisplayName(p))}</span>` +
+      `<span class="place-row-meta">${traditionMarkSvg(key, traditionColour(key))}<span>${escText(meta)}</span></span>` +
+      `<span class="place-row-distance">${escText(roundedDistanceWords(row.metres))}</span>` +
+      `</button></li>`;
+  }).join("");
+  setPlacesCount(placesCountText(found.rows.length, found.total, where.kind));
+  if (keep) {
+    const again = Array.from(placesList.querySelectorAll(".place-row")).find((b) => b.getAttribute("data-key") === keep);
+    if (again) again.focus({ preventScroll: true });
+  }
+}
+function setPlacesCount(text) {
+  if (placesCount && placesCount.textContent !== text) placesCount.textContent = text;
+}
+// the list follows the map while it is open, a moment after it settles
+function refreshPlacesPanel(now = false) {
+  if (!placesIsOpen()) return;
+  if (placesRefreshTimer) clearTimeout(placesRefreshTimer);
+  placesRefreshTimer = setTimeout(() => {
+    placesRefreshTimer = null;
+    renderPlacesPanel();
+  }, now ? 0 : 400);
+}
+function openPlacesPanel(context, opts = {}) {
+  if (!placesPanel) return;
+  if (context) {
+    placesContext = context;
+  } else if (!opts.restore) {
+    placesContext = pinLocation ? { kind: "pin" } : userLocation ? { kind: "user" } : { kind: "view" };
+  }
+  const wasOpen = placesIsOpen();
+  placesPanel.hidden = false;
+  if (placesToggle) placesToggle.setAttribute("aria-expanded", "true");
+  document.body.classList.add("places-open");
+  // one sheet at a time above a phone's bar, and no card under it
+  if (contributeIsOpen()) setContributeOpen(false);
+  if (IS_MOBILE && dockIsOpen()) setDockOpen(false);
+  if (IS_MOBILE && activePlacePopup) activePlacePopup.remove();
+  if (!wasOpen) placesOpener = opts.opener || placesOpener || placesToggle;
+  renderPlacesPanel();
+  if (!wasOpen && !opts.keepFocus && placesHeadingEl) placesHeadingEl.focus({ preventScroll: true });
+}
+function closePlacesPanel(returnFocus) {
+  if (!placesIsOpen()) return;
+  placesPanel.hidden = true;
+  document.body.classList.remove("places-open");
+  if (placesToggle) placesToggle.setAttribute("aria-expanded", "false");
+  const back = placesOpener;
+  placesOpener = null;
+  if (returnFocus && back && back.focus) back.focus();
+}
+if (placesPanel) {
+  if (placesToggle) placesToggle.addEventListener("click", () => {
+    if (placesIsOpen()) closePlacesPanel(false);
+    else openPlacesPanel(null, { opener: placesToggle });
+  });
+  const close = document.getElementById("places-close");
+  if (close) close.addEventListener("click", () => closePlacesPanel(true));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && placesIsOpen() && !document.querySelector(".place-card-popup")) closePlacesPanel(true);
+  });
+  placesList.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest(".place-row") : null;
+    if (!button) return;
+    const row = placesRows[Number(button.getAttribute("data-index"))];
+    if (row) choosePlaceRow(row);
+  });
+  map.on("moveend", () => refreshPlacesPanel());
+}
+// a row opens its place's card. on a phone the sheet steps aside and the
+// card offers the way back; on a desktop the list stays beside the card
+function choosePlaceRow(row) {
+  if (IS_MOBILE) closePlacesPanel(false);
+  const open = () => {
+    if (row.dated) openDatedPlaceCard(row.feature, { focus: true });
+    else void handlePlaceFeatureClick(row.feature, { lng: row.coords[0], lat: row.coords[1] }, { fromList: IS_MOBILE, focus: true });
+  };
+  // a place under the side panel or the bar moves into view first
+  const point = map.project(row.coords);
+  const safe = chromeSafeRect(24);
+  if (point.x < safe.left || point.x > safe.right || point.y < safe.top || point.y > safe.bottom) {
+    map.once("moveend", open);
+    map.easeTo({ center: row.coords, duration: prefersReducedMotion() ? 0 : 400 });
+  } else {
+    open();
+  }
+}
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+// ---- near me ----------------------------------------------------------------
+// the first fix after Near Me fits the view to the visitor and the five
+// nearest places (no closer than zoom 16, no wider than about 25 km), then
+// opens "Nearest to you"
+function settleMap(timeoutMs = 6000) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    if (map.loaded() && !map.isMoving()) {
+      // a frame lets a jump start its tile requests before the check
+      requestAnimationFrame(() => (map.loaded() && !map.isMoving() ? finish() : map.once("idle", finish)));
+    } else {
+      map.once("idle", finish);
+    }
+  });
+}
+const NEAR_ME_RADIUS_M = 25000;
+async function nearMeFit(user) {
+  nearMeBusy = true;
+  placesContext = { kind: "user", waiting: true };
+  try {
+    await settleMap();
+    let near = [];
+    for (const zoom of [13, 11, 10]) {
+      map.jumpTo({ center: user, zoom });
+      await settleMap();
+      near = collectPlaceRows(user).rows.filter((row) => row.metres <= NEAR_ME_RADIUS_M);
+      if (near.length >= 5) break;
+    }
+    const bounds = nearMeBounds(user, near.slice(0, 5).map((row) => row.coords));
+    if (bounds) {
+      map.fitBounds(bounds, { padding: chromePadding(), maxZoom: 16, duration: prefersReducedMotion() ? 0 : 500 });
+      await settleMap();
+    }
+  } finally {
+    nearMeBusy = false;
+  }
+  openPlacesPanel({ kind: "user" }, { keepFocus: placesIsOpen() });
+}
+// room for the chrome round a fitted view: the top row, the bar and, on a
+// phone, the sheet that opens over the lower half
+function chromePadding() {
+  const safe = chromeSafeRect(16);
+  const sheet = IS_MOBILE ? Math.min(window.innerHeight * 0.42, 380) : 0;
+  const side = !IS_MOBILE && window.innerWidth >= 900 ? 380 : 24;
+  return {
+    top: Math.max(24, safe.top + 24),
+    bottom: Math.max(24, window.innerHeight - safe.bottom + sheet + 24),
+    left: 24,
+    right: side
+  };
+}
+// a refused or failed fix: a standing message in the sheet with a way on
+function onLocationError(err) {
+  nearMeIntent = false;
+  syncNearMe();
+  const refused = err && err.code === 1;
+  openPlacesPanel({
+    kind: "view",
+    message: {
+      text: refused
+        ? "Location is off. Search an address or drop a pin instead."
+        : "Your location could not be found. Search an address or drop a pin instead.",
+      action: SEARCH_INSTEAD
+    }
+  });
+}
+
+// ---- reporting a missing place ---------------------------------------------
+// the panel's "Nominate missing PoW" asks for a press on the map; the pin
+// lands there and its card offers the hand-off to the portal
+let reportMode = false;
+const reportBanner = document.getElementById("report-banner");
+function startReportMode() {
+  reportMode = true;
+  if (reportBanner) {
+    document.getElementById("report-banner-text").textContent = COARSE_POINTER
+      ? "Tap the map where the missing place is."
+      : "Click the map where the missing place is.";
+    reportBanner.hidden = false;
+    const cancel = document.getElementById("report-cancel");
+    if (cancel) cancel.focus();
+  }
+  map.getCanvas().style.cursor = "crosshair";
+}
+function endReportMode() {
+  reportMode = false;
+  if (reportBanner) reportBanner.hidden = true;
+  map.getCanvas().style.cursor = "";
+}
+{
+  const cancel = document.getElementById("report-cancel");
+  if (cancel) cancel.addEventListener("click", endReportMode);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && reportMode) endReportMode();
+  });
+}
+
+// ---- places that could not load -----------------------------------------------
+// a standing banner, with Retry, when the place tiles fail, the browser is
+// offline, or the background map fails with no fallback left. the summary
+// and the list say "Counts unavailable" then, never zero
+const mapBanner = document.getElementById("map-banner");
+const failedPlaceTiles = new Set();
+let basemapErrors = 0;
+function mapProblemMessage(kind) {
+  if (kind === "offline") return "You appear to be offline. Places could not load here. This is not an absence of places.";
+  if (kind === "basemap") return "The background map could not load. The place dots that loaded still show.";
+  return kind ? "Places could not load here. This is not an absence of places." : "";
+}
+function setMapProblem(kind) {
+  if (placesLoadProblem === kind) return;
+  placesLoadProblem = kind;
+  if (mapBanner) {
+    document.getElementById("map-banner-text").textContent = mapProblemMessage(kind);
+    mapBanner.hidden = !kind;
+  }
+  updateCounts();
+  refreshPlacesPanel(true);
+}
+// true when a place tile in view failed with an error (not an empty tile),
+// false when none did, null when the tile cache cannot be read
+function placeTilesFailing() {
+  try {
+    let readable = false;
+    for (const id of [SOURCES.places, SOURCES.overview]) {
+      const cache = map.style && map.style.sourceCaches && map.style.sourceCaches[id];
+      if (!cache || !cache._tiles) continue;
+      readable = true;
+      for (const tile of Object.values(cache._tiles)) {
+        if (tile.state === "errored" && failedPlaceTiles.has(`${id}:${tile.tileID.key}`)) return true;
+      }
+    }
+    return readable ? false : null;
+  } catch (err) {
+    return null;
+  }
+}
+let problemTimer = null;
+map.on("error", (e) => {
+  const id = e && e.sourceId;
+  const err = e && e.error;
+  if (id === SOURCES.places || id === SOURCES.overview) {
+    if (e.tile && e.tile.tileID) failedPlaceTiles.add(`${id}:${e.tile.tileID.key}`);
+    if (problemTimer) clearTimeout(problemTimer);
+    problemTimer = setTimeout(() => setMapProblem(navigator.onLine === false ? "offline" : "tiles"), 300);
+    return;
+  }
+  if (id && Object.values(SOURCES).includes(id)) return;
+  // the background map: only once the free fallback is the style in use
+  if (activeBasemapId !== cartoStyle.id) return;
+  const status = err && err.status;
+  const failed = (Number.isFinite(status) && status >= 400 && status !== 404) || (err && /fetch|network/i.test(String(err.message || "")));
+  if (!failed) return;
+  basemapErrors += 1;
+  if (!id || basemapErrors >= 3) {
+    if (!placesLoadProblem) setMapProblem(navigator.onLine === false ? "offline" : "basemap");
+  }
+});
+map.on("idle", () => {
+  if (placesLoadProblem !== "tiles" && placesLoadProblem !== "offline") return;
+  if (navigator.onLine === false) return;
+  if (placeTilesFailing() === false) setMapProblem(null);
+});
+window.addEventListener("offline", () => setMapProblem("offline"));
+window.addEventListener("online", () => {
+  if (placesLoadProblem === "offline") retryMapLoad();
+});
+function retryMapLoad() {
+  const kind = placesLoadProblem;
+  failedPlaceTiles.clear();
+  basemapErrors = 0;
+  setMapProblem(null);
+  if (kind === "basemap") {
+    const current = basemapOptions.find((style) => style.id === activeBasemapId) || cartoStyle;
+    map.setStyle(current.style || current.url, { diff: false });
+    return;
+  }
+  [SOURCES.places, SOURCES.overview].forEach((id) => {
+    const source = map.getSource(id);
+    const tiles = source && source._options && source._options.tiles;
+    if (source && typeof source.setTiles === "function" && Array.isArray(tiles)) source.setTiles(tiles.slice());
+  });
+}
+{
+  const retry = document.getElementById("map-banner-retry");
+  if (retry) retry.addEventListener("click", retryMapLoad);
+}
+
+// ---- room for the chrome ------------------------------------------------------
+// the height the bottom bar takes from the window, kept in a css variable so
+// sheets, cards and the map's controls sit above it however the bar wraps
+{
+  const bar = document.getElementById("bottom-actions");
+  const root = document.documentElement;
+  const measure = () => {
+    if (!bar) return;
+    const rect = bar.getBoundingClientRect();
+    if (!rect.height) return;
+    root.style.setProperty("--bar-clear", `${Math.max(0, Math.round(window.innerHeight - rect.top))}px`);
+  };
+  measure();
+  if (bar && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(bar);
+  window.addEventListener("resize", measure);
 }

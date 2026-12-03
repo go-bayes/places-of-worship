@@ -202,11 +202,13 @@
        backdrop there (the credit fallback still guards it). select chrome
        comes from .shell-pill-select in the shared sheet. */
     #basemapSelect { max-width: 120px; }
+    /* above the bar, out of the map's centre; it shows only while loading
+       outlasts a short wait and goes when the map settles */
     #tile-status {
       position: fixed;
       left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
+      bottom: calc(var(--bar-clear, 64px) + 10px);
+      transform: translateX(-50%);
       background: var(--chrome-face);
       border: 1px solid var(--chrome-line);
       color: var(--ink);
@@ -218,7 +220,7 @@
       transition: opacity 200ms ease;
       z-index: 11;
     }
-    #tile-status.visible { opacity: 0.5; }
+    #tile-status.visible { opacity: 0.92; }
     /* one card at a time (ui suggestions item 1, accepted 2026-11-03): the
        card sits under the top row, so the key stays in sight, and only its
        body scrolls: the action row is pinned, so Got it is always on
@@ -319,6 +321,7 @@
        primary controls, and the phone contribute pill beside them */
     #dock-toggle,
     #near-me,
+    #places-toggle,
     #contribute-go {
       padding: 12px 22px;
       font-size: var(--fs-chrome-xl);
@@ -483,8 +486,8 @@
       /* the filters chip floats above the bar's first cell instead of
          adding a cell */
       #bottom-actions > #filters-clear {
-        --pill-bg: rgba(59, 130, 246, 0.22);
-        --pill-border: rgba(59, 130, 246, 0.5);
+        --pill-bg: var(--chrome-face);
+        --pill-border: rgba(96, 165, 250, 0.85);
         --pill-shadow: var(--shadow-1);
         position: absolute;
         left: 0;
@@ -765,7 +768,7 @@
         max-width: 86dvw;
         /* sit above the one-row bar (60 px cells and its border) so the
            open panel hides no control, and over the right-hand stack */
-        bottom: calc(var(--safe-bottom) + 70px);
+        bottom: calc(var(--bar-clear, 80px) + 8px);
         z-index: 14;
       }
       /* reset joins the right-hand stack above the bar (ui suggestions
@@ -775,10 +778,10 @@
         right: var(--safe-right);
         width: 44px;
         height: 44px;
-        bottom: calc(var(--safe-bottom) + 70px);
+        bottom: calc(var(--bar-clear, 80px) + 8px);
       }
       #corner-refresh svg { width: 22px; height: 22px; }
-      .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--safe-bottom) + 122px); }
+      .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--bar-clear, 80px) + 60px); }
       .map-chrome .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin-bottom: 0; }
       /* the onboarding card is a bottom sheet on phones (ui suggestions
          item 1): capped at 46% of the screen, its body scrolls and its
@@ -812,10 +815,9 @@
         padding: 12px 16px;
         font-size: var(--fs-chrome-lg);
       }
-      #counts h3 { font-size: var(--fs-chrome-lg); }
-      #counts ul { gap: 6px; }
-      #counts li { font-size: var(--fs-chrome-lg); }
-      #counts .dot { width: 12px; height: 12px; }
+      #counts h3 { font-size: 1rem; }
+      #counts ul { gap: 2px; }
+      #counts li { font-size: 1rem; }
       #counts .count-possible-note { padding-left: 24px; }
       #cityChips { display: none; }
       .dock-row { gap: 4px; }
@@ -824,9 +826,9 @@
       .dock-cities { gap: 6px; }
       .dock-chip { font-size: var(--fs-chrome-xs); padding: 3px 6px; }
       #counts-toggle {
-        gap: 9px;
-        padding: 6px 20px;
-        min-width: max-content;
+        gap: 8px;
+        padding: 6px 16px;
+        max-width: calc(100vw - 24px);
       }
       #corner-reset {
         width: 54px;
@@ -1003,18 +1005,185 @@
 
 /* closed-panel filter indicator: count plus one-tap clear */
 #filters-clear {
-  --pill-bg: rgba(59, 130, 246, 0.22);
-  --pill-border: rgba(59, 130, 246, 0.5);
+  --pill-bg: var(--chrome-face);
+  --pill-border: rgba(96, 165, 250, 0.85);
   padding: 12px 14px;
   font-size: var(--fs-chrome);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
-#filters-clear:hover { background: rgba(59,130,246,0.32); }
+#filters-clear:hover { background: rgba(30, 58, 138, 0.95); }
 
 /* the phone-only contribute pill: the bottom-row group above sets inline-flex, so re-hide it here and let only the phone breakpoint show it (r-d2) */
 #contribute-go { display: none; }
 @media (max-width: 640px) {
   #contribute-go { display: inline-flex; }
+}
+
+/* the bar's Places pill: icon over label on phones, like its neighbours */
+#places-toggle[aria-expanded="true"],
+#contribute-go[aria-expanded="true"],
+#dock-toggle[aria-expanded="true"] { color: #fff; }
+@media (max-width: 640px) {
+  #bottom-actions > [aria-expanded="true"] { background: var(--chrome-line); }
+}
+/* the open summary stops above the bar and scrolls within itself, above
+   the round map buttons */
+#counts-wrap:has(#counts-toggle[aria-expanded="true"]) { z-index: 15; }
+#counts { max-height: calc(100dvh - var(--bar-clear, 80px) - 84px); overflow-y: auto; overscroll-behavior: contain; }
+/* between a phone and a wide screen the centred summary would run under
+   the links at top right, so it sits at the left edge instead */
+@media (min-width: 641px) and (max-width: 1000px) {
+  #counts-wrap { align-items: flex-start; padding-left: var(--safe-left, 12px); }
+  #counts-wrap > #key-wrap { align-items: flex-start; }
+}
+/* the bar's cells take their labels' width, the rest shared out, so
+   "Countries" and "Contribute" stay whole beside the Places cell */
+@media (min-width: 360px) and (max-width: 640px) {
+  #bottom-actions { grid-auto-columns: auto; }
+  #bottom-actions > .bar-cell { padding: 6px 4px; }
+}
+/* below 360 px (a small phone, or a phone at 200 per cent) the bar takes
+   two rows of three, so every label stays whole */
+@media (max-width: 359px) {
+  #bottom-actions {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: hidden;
+  }
+  #bottom-actions > .shell-pill { min-height: 52px; }
+  #bottom-actions > .bar-cell { font-size: 0.6875rem; }
+  #bottom-actions > :first-child,
+  #bottom-actions > :last-child { border-radius: 0; }
+  #datamaps-pill,
+  #contribute-go { border-top: 1px solid var(--chrome-line); }
+  #datamaps-pill { border-left: 0 !important; }
+}
+
+/* filter chips: 44 px under a finger */
+@media (pointer: coarse), (max-width: 640px) {
+  .filter-chip { min-height: 44px; padding: 0 12px; box-sizing: border-box; }
+}
+#filters-show-all {
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* a search message that stays until it is dismissed */
+.search-status-row { align-items: flex-start; }
+#search-status { flex: 1; margin: 0; padding: 10px 4px 6px; font-size: 0.875rem; line-height: 1.35; color: var(--ink); }
+#search-status-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+/* the summary of traditions in view */
+#counts-toggle .key-marks { display: inline-flex; align-items: center; gap: 2px; }
+#counts-toggle .key-marks .trad-mark { width: 0.8125rem; height: 0.8125rem; margin-right: 0; }
+#counts-toggle .key-text { font-weight: 600; font-variant-numeric: tabular-nums; white-space: normal; text-align: left; }
+#counts { width: min(300px, calc(100vw - 24px)); box-sizing: border-box; }
+#counts h3 { margin-bottom: 10px; }
+.counts-share {
+  display: flex;
+  gap: 1px;
+  height: 10px;
+  margin: 0 0 10px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: var(--chrome-wash);
+}
+.counts-share span { min-width: 3px; }
+#counts ul { gap: 2px; }
+#counts li { display: block; }
+#counts .count-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#counts .count-row:hover { background: var(--chrome-wash); }
+#counts .count-row:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+#counts .count-row[aria-pressed="true"] { border-color: rgba(96, 165, 250, 0.85); background: rgba(59, 130, 246, 0.18); }
+#counts .count-row.dimmed { color: var(--muted); }
+#counts .count-row .legend { gap: 0; }
+#counts .count-value { font-variant-numeric: tabular-nums; }
+#counts li.count-possible { display: flex; }
+.counts-note { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.counts-footer { padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+@media (pointer: coarse), (max-width: 640px) {
+  #counts .count-row { min-height: 44px; }
+}
+@media (max-width: 400px) {
+  #counts-toggle .key-marks { display: none; }
+}
+/* one tradition shown alone: the chip says which, and clears it */
+#focus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  --pill-border: rgba(96, 165, 250, 0.85);
+}
+#focus-chip .chip-x { margin-left: 8px; font-size: 1rem; }
+
+/* the first-visit card's "How to fix data" opens the correct-or-add panel;
+   it wears the card's secondary face, not the primary of Got it */
+#onboard .onboard-actions button.onboard-fix {
+  background: var(--chrome-wash);
+  color: var(--ink);
+  border-color: var(--chrome-line);
+  font-weight: 400;
+}
+
+/* a country page on a phone keeps a visible way back to the global map
+   once the first-visit card is gone (the wordmark that carries it hides) */
+#global-back { display: none; }
+@media (max-width: 640px) {
+  #global-back {
+    position: fixed;
+    z-index: 12;
+    top: var(--safe-top);
+    right: var(--safe-right);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
 }

@@ -123,7 +123,7 @@ const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
 {
   const place = { osm_type: "way", osm_id: 12345 };
   const run = (opts) => load(opts).reviseLinkHtml("St Paul's & Co", "-41.286500", "174.776200", place);
-  const rest = "&amp;lat=-41.286500&amp;lng=174.776200&amp;name=St+Paul%27s+%26+Co&amp;osm_type=way&amp;osm_id=12345\" title=\"Open the contributor portal at this place\">Revise this place</a>";
+  const rest = "&amp;lat=-41.286500&amp;lng=174.776200&amp;name=St+Paul%27s+%26+Co&amp;osm_type=way&amp;osm_id=12345\" title=\"Open the contributor portal at this place. Contributors sign in; others can ask to join.\">Correct this record</a>";
   const tail = `&amp;revise=1${rest}`;
   const head = (base) => `<a class="popup-revise" href="${base}`;
   assert.equal(
@@ -181,6 +181,7 @@ function loadCard(opts, cleared) {
   const links = nodes.filter((n) => n.tag === "a");
   assert.equal(links.length, 1, "one link");
   assert.equal(links[0].textContent, "Nominate missing PoW here");
+  assert.ok(nodes.some((n) => n.className === "pin-card-note" && /contributor account/.test(n.textContent)), "the card says reporting needs a contributor account before the hand-off");
   assert.equal(
     links[0].attributes.href,
     ctx.portalReviseHref("", "-41.286500", "174.776200", null, "nominate")
@@ -431,9 +432,10 @@ function loadCard(opts, cleared) {
 {
   assert.ok(!/innerHTML|insertAdjacentHTML/.test(lift("function pinCardElement(")), "the card is built from DOM nodes only");
   assert.ok(!runtime.includes("tap it to remove"), "the old hint is gone");
-  assert.equal(runtime.split("tap it for options").length - 1, 2, "both hints read tap it for options");
+  assert.equal(runtime.split("tap it for options").length - 1, 1, "the drop hint reads tap it for options");
   assert.ok(runtime.includes("Measuring from pin — tap it for options"));
-  assert.ok(runtime.includes("Measuring pin dropped at the address — tap it for options"));
+  // an address search drops its pin quietly and opens the nearest places instead
+  assert.ok(runtime.includes('setPin({ lng: lon, lat: lat }, { quiet: true });\n    openPlacesPanel({ kind: "search", label: query, origin: [lon, lat] });'));
   assert.ok(runtime.includes('pinElement.addEventListener("click", (event) => onPinClick(event))'), "the pin's click runs onPinClick");
   assert.ok(runtime.includes('pinElement.addEventListener("keydown", (event) => onPinKeydown(event))'), "the pin's keydown runs onPinKeydown");
   assert.ok(/function refreshPinCard\(\) \{[\s\S]{0,700}replaceChildren[\s\S]{0,700}again\.focus\(\)/.test(runtime), "refreshing the card updates it in place and keeps the focused control");

@@ -24,6 +24,7 @@ const enableBody = slice("function syncCensusChrome() {", "// switching geograph
 const clickBody = slice("if (censusToggle) {\n  syncCensusPanel();", "if (censusLevelSelect && HAS_CENSUS) {");
 const foldBody = slice("function foldCensusForAbroad() {", "function judgeFix() {");
 const dotsBody = slice("function syncPlaceDotEra() {", "function applyCensusPaint() {");
+const focusBody = slice("function traditionCondition(", "function syncPlaceDotEra() {");
 const settle = () => new Promise((r) => setImmediate(r));
 // the credit is the compact disc on every screen (jb 2026-11-03), and an
 // opened credit keeps the old width on a wide map
@@ -97,6 +98,8 @@ function make({ mobile = false, loads = true } = {}) {
     syncPossiblePlaces: (show) => { layers.possible = show ? "visible" : "none"; },
     // the key sync is in the slice; with no key element it returns at once
     keyWrap: null, countsToggle: null,
+    // no tradition is shown alone, so the dot opacities are the plain ramps
+    traditionFocus: null, KNOWN_RELIGIONS: ["christian", "muslim"],
     LAYERS: { overview: "overview", places: "places" },
     map: {
       getLayer: () => true,
@@ -108,7 +111,7 @@ function make({ mobile = false, loads = true } = {}) {
   vm.createContext(sandbox);
   vm.runInContext(
     `${panelBody}\n${onboardFoldBody}\n${enableBody}\n${clickBody}\n${foldBody}\n` +
-    `this.realSyncPlaceDotEra = (function () {\n${dotsBody}\nreturn syncPlaceDotEra;\n})();\n` +
+    `this.realSyncPlaceDotEra = (function () {\n${focusBody}\n${dotsBody}\nreturn syncPlaceDotEra;\n})();\n` +
     "this.state = () => ({ censusPanelOpen, censusLayerSettled, censusFoldedForOnboard });",
     sandbox
   );

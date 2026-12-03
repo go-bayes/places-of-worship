@@ -21,6 +21,19 @@ function load(names, extra = {}) {
   vm.runInContext(`${body}\n${names.map((name) => `this.${name} = ${name};`).join("")}`, context);
   return context;
 }
+// the card builders share the place record block and the tradition palette
+const recordBlock = runtime.slice(runtime.indexOf("// @place-record-begin"), runtime.indexOf("// @place-record-end"));
+const paletteStart = runtime.indexOf("const countLabels = [");
+const paletteBlock = runtime.slice(paletteStart, runtime.indexOf("];\n", paletteStart) + 3) +
+  'const KNOWN_RELIGIONS = countLabels.filter((c) => c.key !== "unknown").map((c) => c.key);\nconst UNNAMED_PLACE = "Unnamed place";\n';
+function loadCard(names, extra = {}) {
+  const sandbox = { URL, CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}" } }, pinLocation: null, userLocation: null, ...extra };
+  const context = vm.createContext(sandbox);
+  const body = names.map((name) => lift(`function ${name}(`)).join("\n");
+  vm.runInContext(`${body}\n${paletteBlock}\n${recordBlock}\n${names.map((name) => `this.${name} = ${name};`).join("")}`, context);
+  return context;
+}
+const DATED_CARD = ["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "datedPlacePopupHtml"];
 
 const XSS = "<img src=x onerror=alert(1)>";
 const QUOTE = 'node" onmouseover="alert(1)';
@@ -86,7 +99,7 @@ const noRawMarkup = (html, message) => {
 
 // the dated-place popup
 {
-  const ctx = load(["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1900 }, IS_MOBILE: false });
+  const ctx = loadCard(DATED_CARD, { censusState: { enabled: true, year: 1900 }, IS_MOBILE: false });
   const hostile = {
     name: XSS, religion: XSS, denomination: XSS, end_reason: XSS,
     source: "reviewed_occupancy", start_year: 1850, end_year: XSS, still_active_asof: XSS,
@@ -94,31 +107,38 @@ const noRawMarkup = (html, message) => {
   };
   const html = ctx.datedPlacePopupHtml(hostile, [174.7, -36.8]);
   noRawMarkup(html, "dated popup");
-  assert.ok(!html.includes("Open OSM"), "a quote-breaking osm_type yields no OSM link");
+  assert.ok(!html.includes("Open in OpenStreetMap"), "a quote-breaking osm_type yields no OSM link");
   assert.ok(!html.includes("Edit in OSM"), "nor an editor link");
   assert.ok(!/onmouseover="alert/.test(html), "no attribute escapes the quote");
   assert.ok(html.includes("Street View"), "the rest of the popup is kept");
   const badId = ctx.datedPlacePopupHtml({ name: "x", osm_type: "node", osm_id: '1"><script>' }, [1, 2]);
-  assert.ok(!badId.includes("Open OSM") && !badId.includes("Edit in OSM") && !/<script/.test(badId), "a non-digit id yields no link");
+  assert.ok(!badId.includes("Open in OpenStreetMap") && !badId.includes("Edit in OSM") && !/<script/.test(badId), "a non-digit id yields no link");
   const good = ctx.datedPlacePopupHtml({ name: "Chapel", osm_type: "way", osm_id: 77, religion: "christian" }, [1, 2]);
   assert.ok(good.includes('href="https://www.openstreetmap.org/way/77"'), "a valid object links");
   assert.ok(/href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=77"[^>]*>Edit in OSM</.test(good), "and opens in the editor at that object, ampersand escaped");
-  const phone = load(["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1900 }, IS_MOBILE: true });
+  const phone = loadCard(DATED_CARD, { censusState: { enabled: true, year: 1900 }, IS_MOBILE: true });
   const onPhone = phone.datedPlacePopupHtml({ name: "Chapel", osm_type: "way", osm_id: 77 }, [1, 2]);
-  assert.ok(onPhone.includes("Open OSM") && !onPhone.includes("Edit in OSM"), "a phone keeps the object link and gets no editor link");
-  assert.ok(good.includes("Chapel") && good.includes("christian"));
+  assert.ok(onPhone.includes("Open in OpenStreetMap") && !onPhone.includes("Edit in OSM"), "a phone keeps the object link and gets no editor link");
+  assert.ok(good.includes("Chapel") && good.includes("Christian"), "the tradition reads as a word, not a tag");
+  // a reviewed place shown as an area gets no pinpoint links
+  const area = ctx.datedPlacePopupHtml({ name: "Mission", source: "reviewed_occupancy", radius_m: 2000, start_year: 1850, end_year: 1900 }, [1, 2]);
+  assert.ok(area.includes("approximate, within 2 km"), "the radius row stays");
+  assert.ok(!area.includes("Street View") && !area.includes("Directions"), "no street view or directions for an approximate place");
+  const tagged = ctx.datedPlacePopupHtml({ name: "Chapel", start_year: 1850, end_year: 1900 }, [1, 2]);
+  assert.ok(tagged.includes("Directions") && tagged.includes("Street View"), "a pinpoint place keeps both");
+  assert.ok(tagged.includes("Not recorded"), "an unrecorded tradition says so in words");
 }
 
 // a v2 annual record: the popup dates the cited period and names the counted
 // year, and its founding, not its counted year, decides "founded after"
 {
-  const ctx = load(["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1980 }, IS_MOBILE: false });
+  const ctx = loadCard(DATED_CARD, { censusState: { enabled: true, year: 1980 }, IS_MOBILE: false });
   const record = { name: "Chapel", source: "reviewed_occupancy", target_year: 1999, start_year: 1999, end_year: 1999, period_start_year: 1985, period_end_year: 2020, founding_year: 1985 };
   const html = ctx.datedPlacePopupHtml(record, [1, 2]);
   assert.ok(html.includes("1985 to 2020"), "the dated span is the period's");
   assert.ok(html.includes("in use in 1999"), "the counted year is named");
   assert.ok(html.includes("Founded after 1980"), "the founding year decides the later-foundations note");
-  const later = load(["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1990 }, IS_MOBILE: false });
+  const later = loadCard(DATED_CARD, { censusState: { enabled: true, year: 1990 }, IS_MOBILE: false });
   assert.ok(!later.datedPlacePopupHtml(record, [1, 2]).includes("Founded after"), "a counted year after the selected one is not a founding");
   noRawMarkup(ctx.datedPlacePopupHtml({ ...record, target_year: 1999, name: XSS }, [1, 2]), "annual record popup");
 }

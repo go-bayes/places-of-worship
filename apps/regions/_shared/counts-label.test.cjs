@@ -1,11 +1,11 @@
-// behavioural checks of two shared-runtime functions, lifted from the source
-// (PR #181 review round 2). 1. the counts label says "Total" only when every
-// tile the places source is drawing is unsampled (z8 or above): at camera zoom
-// 8 or more, a sampled z6 or z7 parent retained while the z8 tile loads or
-// fails must still read "Places shown". 2. a malformed #f= (%ZZ) is an absent
-// parameter and does not throw. 3. the key's accessible name lists its
-// categories, and 4. the onboarding copy keeps two sentences and up to three
-// bullets on the card (ui suggestions items 1 and 3, 2026-11-03).
+// behavioural checks of shared-runtime functions, lifted from the source
+// (PR #181 review round 2). 1. the counts are a total only when every tile
+// the places source is drawing is unsampled (z8 or above): at camera zoom 8 or
+// more, a sampled z6 or z7 parent retained while the z8 tile loads or fails
+// must still read "shown at this zoom". 2. a malformed #f= (%ZZ) is an absent
+// parameter and does not throw. 3. the summary of traditions in view says
+// every state in words, and 4. the onboarding copy keeps two sentences and up
+// to three bullets on the card (ui suggestions items 1 and 3, 2026-11-03).
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -66,25 +66,47 @@ assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
   assert.equal(run("#f=%ZZ&d=x"), null);
 }
 
-// the key's accessible name lists the categories its dots show (ui
-// suggestions item 3), with their counts when the strip shows counts
+// the summary of traditions in view: the collapsed line, the traditions
+// with none mapped, the tally of rendered places and the pill's name
 {
-  const context = vm.createContext({ countsUserEnabled: false, countsSampled: false });
-  vm.runInContext(`${lift("function countsToggleName(")}\nthis.name = countsToggleName;`, context);
-  const top = [
-    { label: "Christian", count: 3159 },
-    { label: "Muslim", count: 72 },
-    { label: "Hindu", count: 9 }
-  ];
-  assert.equal(context.name(top, "dots"), "Show denomination key: Christian, Muslim, Hindu");
-  assert.equal(context.name(top, "names"), "Show denomination key: Christian, Muslim, Hindu");
-  assert.match(context.name(top, "counts"), /^Show denomination key: Christian 3.?159, Muslim 72, Hindu 9$/);
-  // below zoom 8 the counts are sampled, and the name says so
-  context.countsSampled = true;
-  assert.match(context.name(top, "counts"), /^Show denomination key: Christian about 3.?159, Muslim about 72, Hindu about 9$/);
-  assert.equal(context.name(top, "names"), "Show denomination key: Christian, Muslim, Hindu");
+  const context = vm.createContext({ countsUserEnabled: false });
+  vm.runInContext(
+    `${lift("function summaryCollapsedText(")}\n${lift("function noneMappedLine(")}\n${lift("function traditionTally(")}\n${lift("function countsToggleName(")}\n` +
+    "this.text = summaryCollapsedText; this.none = noneMappedLine; this.tally = traditionTally; this.name = countsToggleName;",
+    context
+  );
+  // every state in words, never a zero that stands for "not loaded"
+  assert.equal(context.text({ state: "loading" }), "Loading…");
+  assert.equal(context.text({ state: "unavailable" }), "Counts unavailable");
+  assert.equal(context.text({ state: "zoom" }), "Zoom in to count places");
+  assert.equal(context.text({ state: "off" }), "Place dots are off");
+  assert.equal(context.text({ state: "ready", total: 0, traditions: 0 }), "No mapped places in view");
+  assert.equal(context.text({ state: "ready", total: 212, traditions: 6 }), "212 mapped places · 6 traditions");
+  assert.equal(context.text({ state: "ready", total: 1, traditions: 1 }), "1 mapped place · 1 tradition");
+  assert.equal(context.text({ state: "ready", total: 3159, traditions: 2, sampled: true }), "3,159 shown at this zoom · 2 traditions");
+  assert.equal(context.text({ state: "ready", total: 4, traditions: 0 }), "4 mapped places", "places of no recorded tradition count no tradition");
+  const labels = ["christian", "muslim", "sikh", "unknown"].map((key) => ({ key, label: key[0].toUpperCase() + key.slice(1) }));
+  assert.equal(context.none({ christian: 3, muslim: 0, sikh: 0, unknown: 2 }, labels), "None mapped in view: Muslim, Sikh");
+  assert.equal(context.none({ christian: 3, muslim: 1, sikh: 1, unknown: 0 }, labels), "", "every tradition present: no line");
+  // one count per openstreetmap object, n for a thinned dot, others gathered
+  const known = ["christian", "muslim"];
+  const t = context.tally([
+    { properties: { osm_type: "way", osm_id: 1, religion: "christian" } },
+    { properties: { osm_type: "way", osm_id: 1, religion: "christian" } },
+    { properties: { religion: "muslim", n: 3 } },
+    { properties: { osm_type: "node", osm_id: 2, religion: "bahai" } },
+    { properties: { osm_type: "node", osm_id: 3, religion: "Bahai" } },
+    { properties: { osm_type: "node", osm_id: 4 } }
+  ], known);
+  assert.equal(t.total, 7, "a repeated object counts once; a dot of three counts three");
+  assert.equal(t.counts.christian, 1);
+  assert.equal(t.counts.muslim, 3);
+  assert.equal(t.counts.unknown, 3, "other religions and none recorded share a row");
+  assert.equal(t.traditions, 3, "christian, muslim and bahai; no recorded religion is no tradition");
+  assert.deepEqual([...t.others], ["bahai"]);
+  assert.equal(context.name("212 mapped places · 6 traditions"), "Show the summary of mapped places: 212 mapped places · 6 traditions");
   context.countsUserEnabled = true;
-  assert.match(context.name(top, "dots"), /^Hide denomination key: /);
+  assert.match(context.name("Loading…"), /^Hide the summary/);
 }
 
 // the onboarding card leads with two sentences of its intro and up to

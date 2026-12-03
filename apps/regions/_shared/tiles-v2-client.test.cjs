@@ -43,7 +43,8 @@ const possibleSource = runtime.slice(runtime.indexOf("map.addSource(SOURCES.poss
 assert.match(possibleSource, /tiles: \[CONFIG\.tiles\.possible\],\s+minzoom: POSSIBLE_MIN_ZOOM,\s+maxzoom: 18,/);
 assert.match(runtime, /const POSSIBLE_MIN_ZOOM = 8;/);
 // the counts query one layer, the overview or the places, never the rings
-assert.match(runtime, /const preferredLayer = zoom < 6 \? LAYERS\.overview : LAYERS\.places;\n\s*if \(!map\.getLayer\(preferredLayer\)\) return;\n\s*const features = map\.queryRenderedFeatures\(\{ layers: \[preferredLayer\] \}\);/);
+assert.match(runtime, /const preferredLayer = zoom < 6 \? LAYERS\.overview : LAYERS\.places;\n\s*return \[preferredLayer\];/);
+assert.match(runtime, /const layers = summaryLayers\(zoom, mode\)\.filter\(\(id\) => map\.getLayer\(id\)\);\n\s*const features = layers\.length \? map\.queryRenderedFeatures\(\{ layers \}\) : \[\];/);
 assert.doesNotMatch(verification, /places_possible|-possible\//, "the ra portal never requests the rings");
 assert.doesNotMatch(review, /places_possible|-possible\//, "the review portal never requests the rings");
 // a grid-thinned dot counts the places it stands for, and a tap on one zooms in
@@ -57,13 +58,14 @@ assert.match(layer, /maxzoom: 6,/);
 // the module keeps no country-conditional logic for the tier
 assert.doesNotMatch(runtime, /ra-dots/);
 
-// the counts line: "places shown" below zoom 8 (the overview below 6, the
-// places tier's sample at z6-7), "total" from 8; the layer still switches at 6
-assert.match(runtime, /function renderCounts\(counts, sampled = false\)/);
-assert.match(runtime, /\$\{sampled \? "Places shown" : "Total"\}: \$\{total\.toLocaleString\(\)\}/);
+// the counts line: "shown at this zoom" below zoom 8 (the overview below 6,
+// the places tier's sample at z6-7), "mapped places" from 8; the layer still
+// switches at 6
+assert.match(runtime, /function renderCounts\(summary\)/);
+assert.match(runtime, /s\.sampled \? `\$\{total\.toLocaleString\("en-NZ"\)\} shown at this zoom` : `\$\{total\.toLocaleString\("en-NZ"\)\} mapped/);
 assert.match(runtime, /const SAMPLED_BELOW_ZOOM = 8;/);
 assert.match(runtime, /placesCountsSampled\(zoom, drawnPlacesTileZooms\(\)\)/);
-assert.match(runtime, /renderCounts\(counts, sampled\);/);
+assert.match(runtime, /renderCounts\(summaryState\);/);
 assert.doesNotMatch(runtime, /renderCounts\(counts, zoom < SAMPLED_BELOW_ZOOM\)/);
 assert.doesNotMatch(runtime, /renderCounts\(counts, zoom < 6\)/);
 assert.match(runtime, /const preferredLayer = zoom < 6 \? LAYERS\.overview : LAYERS\.places;/);
@@ -88,7 +90,7 @@ assert.doesNotMatch(runtime, /census-legend-note[^\n]*today's/);
 // every html page that loads a changed script carries the bumped query
 // scripts with later changes carry their own stamps
 const stamps = {
-    "region-map.js": "20261203a", // edit in osm at the place; before that, nominate from the map pin: pin card, portal link, card refreshed when outlines land; before that, remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
+    "region-map.js": "20261203b", // the place card as a record, the list of places, the summary of traditions in view and the honest states; before that, edit in osm at the place; before that, nominate from the map pin: pin card, portal link, card refreshed when outlines land; before that, remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
     "datamaps-switcher.js": "20261013a", // switcher rows prerender; warming waits for activation
     "unvalidated-places.js": "20261124f", // september archives; theme edge redraw at the rounded zoom
     "verification-map.js": "20261202n", // nominate link branch and pin notice; before that, definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links; the observation-date check moves to partial-date.js
@@ -105,7 +107,9 @@ const stamps = {
     "review-map.js": "20261124f", // osm type and id from a clicked dot; theme control and dot edges on light streets
 };
 // stylesheets that changed with a script, checked the same way
-stamps["maplibre-flat.css"] = "20261123c"; // the key's possible-or-former row
+stamps["maplibre-flat.css"] = "20261203a"; // the summary of traditions in view, the bar's Places pill and the two-row bar
+stamps["map-shell.css"] = "20261203a"; // the place card as a record, the list of places, the correct-or-add panel and the banners
+stamps["region-map.css"] = "20261203a"; // the open summary above the census controls
 const scripts = Object.keys(stamps);
 const pages = [];
 (function walk(dir) {

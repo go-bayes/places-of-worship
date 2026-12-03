@@ -194,6 +194,8 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   overflow: hidden;
 }
 .maplibregl-popup-tip { display: none; }
+/* an open card sits above the map's zoom and compass buttons */
+.maplibregl-popup { z-index: 3; }
 .maplibregl-popup-close-button {
   width: 28px;
   height: 28px;
@@ -260,6 +262,92 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   margin: 4px 0 2px;
   font-size: var(--fs-chrome-xs);
   color: var(--ink);
+}
+/* the place card as a record: the local name, its english name beneath,
+   three facts in words, the status line, then the actions. the body scrolls
+   when a short screen cannot hold it; the title row stays put */
+.maplibregl-popup-content .popup-subtitle {
+  margin: -2px 0 6px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.place-card-popup .maplibregl-popup-content,
+.census-card-popup .maplibregl-popup-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--bar-clear, 80px) - 76px);
+  max-height: calc(100dvh - var(--bar-clear, 80px) - 76px);
+}
+.maplibregl-popup-content .card-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.census-card-popup .maplibregl-popup-content { overflow-y: auto; touch-action: pan-y; }
+.place-card-popup .popup-header { padding-right: 32px; }
+.maplibregl-popup-content .place-facts { grid-template-columns: max-content 1fr; gap: 4px 14px; }
+.maplibregl-popup-content .place-facts .place-attr-val { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+.maplibregl-popup-content .fact-missing { color: var(--muted); }
+.maplibregl-popup-content .fact-source { color: var(--muted); font-size: 0.75rem; }
+.maplibregl-popup-content .place-status {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.maplibregl-popup-content .popup-actions .link-dest {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.maplibregl-popup-content .card-back,
+.maplibregl-popup-content .pin-card-note {
+  margin: 8px 0 0;
+}
+.maplibregl-popup-content .card-back {
+  width: 100%;
+  min-height: 44px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.maplibregl-popup-content .pin-card-note {
+  max-width: 30ch;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+/* each tradition's mark beside its colour: a shape of its own, so no
+   tradition is told by colour alone */
+.trad-mark {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 6px;
+  vertical-align: -1px;
+  overflow: visible;
+}
+/* the ring round the place whose card is open */
+.selected-place-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid #f8fafc;
+  box-shadow: 0 0 0 2px #0f172a, 0 0 0 5px rgba(59, 130, 246, 0.9);
+  pointer-events: none;
+}
+/* a finger gets 44 px actions on the card */
+@media (pointer: coarse), (max-width: 640px) {
+  .maplibregl-popup-content .popup-actions a,
+  .maplibregl-popup-content .popup-actions button { min-height: 44px; }
+  .maplibregl-popup-close-button { width: 44px; height: 44px; line-height: 42px; }
+  .place-card-popup .popup-header { padding-right: 40px; }
 }
 
 /* stock controls: attribution at the true corner, credits always
@@ -478,25 +566,224 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   border-color: rgba(248, 250, 252, 0.92);
   color: #0f172a;
 }
-@media (max-width: 640px) {
-  #contribute-panel { display: none; }
+/* correct or add a place: one panel on every layout. it hangs under the
+   wordmark on a desktop; on a phone, where the wordmark hides (jb ruling
+   r-d2, 2026-09-04), the bar's contribute pill opens it as a sheet above
+   the bar, and its openstreetmap route opens the map page, not the editor */
+#contribute-panel {
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100vh - var(--bar-clear, 80px) - 76px);
+  max-height: calc(100dvh - var(--bar-clear, 80px) - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 6px;
+  padding: 6px 8px 10px;
 }
-
-/* contribute on phones (jb ruling r-d2, 2026-09-04): the wordmark hides
-   under 640px, so the action row seats its own contribute pill there;
-   the sheet it opens rises above the row and carries the portal route
-   alone, never the OSM editor (iD does not work on phones). both are
-   absent on desktop, where the wordmark's panel serves. the sheet's
-   display rule is guarded by :not([hidden]) so the hidden attribute
-   keeps its authority */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 10px;
+}
+.panel-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
+.panel-head h2:focus { outline: none; }
+.panel-head h2:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.panel-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.panel-close:hover { background: var(--chrome-wash); }
+.panel-action {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.panel-action:hover { background: var(--chrome-line); }
+.panel-note { margin: 2px 10px 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+#contribute-minor { display: flex; flex-wrap: wrap; gap: 2px; }
 #contribute-go { display: none; }
-#contribute-sheet {
-  display: none;
-  left: 50%;
-  bottom: calc(var(--safe-bottom) + 100px);
-  transform: translateX(-50%);
-}
 @media (max-width: 640px) {
   #contribute-go { display: inline-flex; }
-  #contribute-sheet:not([hidden]) { display: grid; }
+  #contribute-panel {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    top: auto;
+    bottom: calc(var(--bar-clear, 80px) + 8px);
+    width: auto;
+    max-height: min(70vh, calc(100vh - var(--bar-clear, 80px) - 24px));
+    max-height: min(70dvh, calc(100dvh - var(--bar-clear, 80px) - 24px));
+  }
+}
+
+/* a standing message across the top: places that could not load, with
+   Retry, and the pin placement for a missing place, with Cancel */
+.shell-banner {
+  position: fixed;
+  z-index: 16;
+  left: 50%;
+  top: calc(var(--safe-top) + 56px);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--r-md);
+  background: rgba(15, 23, 42, 0.97);
+  border: 1px solid var(--caution);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+  font-size: 0.875rem;
+}
+#report-banner { border-color: var(--action); }
+.shell-banner p { flex: 1; margin: 0; line-height: 1.35; }
+.shell-banner button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(248, 250, 252, 0.92);
+  background: rgba(248, 250, 252, 0.92);
+  color: #0f172a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* the map library could not load: the page says so, with Reload */
+#library-failed {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  background: #0f172a;
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: center;
+}
+#library-failed p { margin: 0; max-width: 34ch; line-height: 1.4; }
+#library-failed button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* the list of places: a sheet above the bar on a phone, a panel at the
+   right on a desktop, under the top row and above the bar */
+.shell-sheet {
+  position: fixed;
+  z-index: 14;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+#places-panel {
+  right: var(--safe-right);
+  top: calc(var(--safe-top) + 60px);
+  bottom: calc(var(--bar-clear, 64px) + 8px);
+  width: min(360px, 42vw);
+}
+@media (max-width: 640px) {
+  #places-panel {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    top: auto;
+    width: auto;
+    max-height: min(42vh, 380px);
+    max-height: min(42dvh, 380px);
+  }
+}
+.sheet-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px 8px 14px;
+  border-bottom: 1px solid var(--chrome-line);
+}
+.sheet-titles { min-width: 0; padding-top: 4px; }
+#places-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
+#places-heading:focus { outline: none; }
+#places-heading:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+#places-count { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.sheet-note { flex: none; margin: 0; padding: 6px 14px; font-size: 0.8125rem; color: var(--muted); border-bottom: 1px solid var(--chrome-line); }
+.sheet-message {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--chrome-line);
+}
+.sheet-message p { margin: 0; font-weight: 600; line-height: 1.35; }
+#places-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.place-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name distance" "meta distance";
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--chrome-line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#places-list li:last-child .place-row { border-bottom: 0; }
+.place-row:hover { background: var(--chrome-wash); }
+.place-row:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+.place-row-name { grid-area: name; font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.place-row-meta { grid-area: meta; display: flex; align-items: baseline; font-size: 0.8125rem; color: var(--muted); }
+.place-row-distance { grid-area: distance; align-self: center; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+/* the map's controls step left of an open side panel */
+@media (min-width: 641px) {
+  body.places-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(360px, 42vw) + var(--safe-right)); }
 }
