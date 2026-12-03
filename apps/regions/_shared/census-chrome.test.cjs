@@ -76,6 +76,7 @@ function make({ mobile = false, loads = true } = {}) {
     countsUserEnabled: false,
     closeSummary() {},
     foldCredits() {},
+    timeOpacityFactorNow: () => null,
     RC: { dataNoun: "Census", datedPlaces: "x" },
     censusState: { enabled: false, level: "sa2", year: 2018, metric: "x" },
     censusToggle: toggle,

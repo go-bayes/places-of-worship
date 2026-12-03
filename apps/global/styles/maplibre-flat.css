@@ -1533,3 +1533,48 @@ body #census-panel { background: rgb(15, 23, 42); }
 .search-switch input:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 .suggest-list .suggest-lookup { border-top: 1px solid var(--chrome-line); }
 .suggest-list .suggest-lookup .suggest-label { font-weight: 600; }
+
+/* "Recorded starts": a pill from city zoom, and its panel, at the lower left
+   above the bar */
+.time-control { position: fixed; z-index: 13; left: var(--safe-left); bottom: calc(var(--bar-clear, 64px) + 64px); }
+.time-open { min-height: 44px; padding: 0 16px; font-size: var(--fs-chrome); font-weight: 600; cursor: pointer; }
+.time-open[hidden], .time-panel[hidden] { display: none; }
+.time-open:focus-visible, .time-play:focus-visible, .time-panel input[type="range"]:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.time-panel {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 2 * var(--safe-left)));
+  padding: 8px 12px 10px 14px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+.time-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.time-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
+.time-value { margin: 2px 0 6px; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.time-row { display: flex; align-items: center; gap: 10px; }
+.time-play {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.time-play:disabled { opacity: 0.45; cursor: default; }
+.time-panel input[type="range"] { flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; accent-color: var(--action); }
+.time-ends { display: flex; justify-content: space-between; margin: 0 0 4px 54px; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.time-count { margin: 4px 0 0; font-weight: 600; line-height: 1.35; }
+.time-note { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .time-control { right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); pointer-events: none; }
+  .time-control > * { pointer-events: auto; }
+  .time-panel { width: 100%; }
+  /* the list of places and the time panel share the screen's foot */
+  body.time-on.places-open .time-note { display: none; }
+}

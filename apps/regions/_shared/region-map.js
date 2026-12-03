@@ -4682,6 +4682,9 @@ let summaryArea = null;
 // map"), or null
 let compareState = { a: null, b: null, level: null };
 let areaPick = null;
+// "Recorded starts": off by default; on, a decade from the start dates of
+// the places drawn, whether it is playing, and the decades on offer
+const timeState = { on: false, decade: null, playing: false, timer: null, decades: [] };
 // the chosen area's extent and the zoom the map arrives at: { extent:
 // [west, south, east, north], zoom }
 let summaryAreaView = null;
@@ -5169,10 +5172,12 @@ function summaryCollapsedText(summary, opts = {}) {
     return `Showing ${s.focus.word}: ${shown} of ${number}${s.sampled ? " (sample)" : ""}`;
   }
   if (s.partial) return `${number} ${noun} so far, still loading`;
-  const places = s.sampled ? `${number} ${noun} (sample)` : `${number} mapped ${noun}`;
+  // under "Recorded starts" the count is of places started by the decade
+  const places = s.timeEnd ? `${number} recorded ${total === 1 ? "start" : "starts"} by ${s.timeEnd}`
+    : s.sampled ? `${number} ${noun} (sample)` : `${number} mapped ${noun}`;
   if (opts.lead) {
     const lead = summaryLeadText(s);
-    if (lead) return `${s.sampled ? places : `${number} ${noun}`} · ${lead}`;
+    if (lead) return `${s.sampled || s.timeEnd ? places : `${number} ${noun}`} · ${lead}`;
   }
   const traditions = Number(s.traditions) || 0;
   const tags = Number(s.otherTags) || 0;
@@ -5571,7 +5576,7 @@ function renderCounts(summary) {
   }
   // one label for the total; a sampled view says so and how to see all
   countsTotal.textContent = ready
-    ? (s.sampled ? `${total.toLocaleString("en-NZ")} shown at this zoom` : `${total.toLocaleString("en-NZ")} mapped ${total === 1 ? "place" : "places"}`)
+    ? (s.timeEnd ? `${total.toLocaleString("en-NZ")} with a recorded start by ${s.timeEnd}` : s.sampled ? `${total.toLocaleString("en-NZ")} shown at this zoom` : `${total.toLocaleString("en-NZ")} mapped ${total === 1 ? "place" : "places"}`)
     : "";
   countsTotal.style.display = ready && total ? "block" : "none";
   if (sample) {
@@ -5580,6 +5585,7 @@ function renderCounts(summary) {
     if (ready && s.coverage === "partial") notes.push("Partial coverage: some places in this view could not load, so the counts cover only what loaded.");
     if (ready && s.sampled) notes.push("The map draws a sample of places at this zoom. Zoom in to show them all.");
     if (ready && s.period) notes.push("Counts the dated places drawn for the census year.");
+    if (ready && s.timeEnd) notes.push(`Counts places whose OpenStreetMap record gives a start by ${s.timeEnd}; ${timeCountLine(s.timeUndated, s.timeDrawn)}.`);
     if (filtersOffCount()) notes.push(`Filters are on: ${filterChipLabel(filtersHiddenNames())}.`);
     sample.textContent = notes.join(" ");
     sample.hidden = !notes.length;
@@ -5842,7 +5848,11 @@ function measureSummary() {
   // where the zoom draws every place, a dot from a failed tile's stand-in
   // counts as itself alone, as the list shows it
   const single = Boolean(coverage) && mode !== "period" && zoom >= SAMPLED_BELOW_ZOOM;
-  const tally = traditionTally(features, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)), { single });
+  // under "Recorded starts" the summary counts the places started by the
+  // decade, and says how many in view have no recorded start
+  const time = timeSummaryPart(features, mode, zoom);
+  const counted = time ? time.features : features;
+  const tally = traditionTally(counted, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)), { single });
   Object.entries(tally.otherRaw || {}).forEach(([key, raws]) => {
     const seen = otherTagSpellings.get(key) || new Set();
     raws.forEach((raw) => seen.add(raw));
@@ -5859,11 +5869,11 @@ function measureSummary() {
   // the changing line reads only a whole count: not a sample, not while
   // places load, not with tiles missing
   const facts = sampled || partial || coverage ? null : summaryFacts(
-    features.map((f) => ({ name: (f.properties || {}).name, religion: (f.properties || {}).religion, start: (f.properties || {}).start_date, feature: f })),
+    counted.map((f) => ({ name: (f.properties || {}).name, religion: (f.properties || {}).religion, start: (f.properties || {}).start_date, feature: f })),
     (religion) => traditionKey(religion, KNOWN_RELIGIONS),
     (key) => traditionWords(key, countLabels)
   );
-  return { state: "ready", ...tally, sampled, partial, coverage, facts, period: mode === "period" };
+  return { state: "ready", ...tally, sampled, partial, coverage, facts, period: mode === "period", ...(time ? { timeEnd: time.end, timeUndated: time.undated, timeDrawn: time.drawn } : {}) };
 }
 
 function updateCounts() {
@@ -5894,6 +5904,7 @@ function updateCounts() {
     countsPanel.style.display = countsUserEnabled ? "block" : "none";
     renderCounts(summaryState);
     refreshPlacesPanel();
+    if (timeState.on) renderTimeControl();
   });
 }
 
@@ -8139,17 +8150,20 @@ function traditionCondition(key, knownKeys, aliases = new Map(), otherSpellings 
 }
 // a zoom ramp of dot opacity ([zoom, opacity, …]); with a tradition shown
 // alone, every other dot keeps 15 per cent of its opacity at each stop
-function focusOpacityExpression(stops, focusKey, knownKeys, aliases) {
+function focusOpacityExpression(stops, focusKey, knownKeys, aliases, factor = null) {
   const out = ["interpolate", ["linear"], ["zoom"]];
   const cond = focusKey ? traditionCondition(focusKey, knownKeys, aliases) : null;
   for (let i = 0; i < stops.length; i += 2) {
     const value = stops[i + 1];
-    out.push(stops[i], cond ? ["case", cond, value, Math.round(value * 150) / 1000] : value);
+    const stop = cond ? ["case", cond, value, Math.round(value * 150) / 1000] : value;
+    // "Recorded starts" scales each stop by the place's start against the decade
+    out.push(stops[i], factor ? ["*", stop, factor] : stop);
   }
   return out;
 }
-function focusStrokeExpression(focusKey, knownKeys, aliases) {
-  return focusKey ? ["case", traditionCondition(focusKey, knownKeys, aliases), 1, 0.15] : 1;
+function focusStrokeExpression(focusKey, knownKeys, aliases, factor = null) {
+  const stroke = focusKey ? ["case", traditionCondition(focusKey, knownKeys, aliases), 1, 0.15] : 1;
+  return factor ? ["*", stroke, factor] : stroke;
 }
 
 function syncPlaceDotEra() {
@@ -8190,18 +8204,21 @@ function syncPlaceDotEra() {
   if (map.getLayer(LAYERS.places)) {
     const censusFirst = censusState.enabled && !stale;
     // from street zoom a dot is near opaque, so its mark reads on any basemap
+    const factor = timeOpacityFactorNow();
     map.setPaintProperty(LAYERS.places, "circle-opacity", focusOpacityExpression(stale
       ? [6, 0.1, 9, 0.45, 12, 0.4, 18, 0.4]
       : censusFirst
         ? [6, 0.08, 8, 0.45, 9, 0.85, 12, 0.75, DOT_MARK_MIN_ZOOM, 0.92, 18, 0.92]
-        : [6, 0.2, 9, 0.85, 12, 0.75, DOT_MARK_MIN_ZOOM, 0.92, 18, 0.92], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
-    map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
+        : [6, 0.2, 9, 0.85, 12, 0.75, DOT_MARK_MIN_ZOOM, 0.92, 18, 0.92], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined, factor));
+    map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined, factor));
   }
   if (map.getLayer(LAYERS.marks)) {
     const markOpacity = stale ? 0.45 : 1;
-    map.setPaintProperty(LAYERS.marks, "icon-opacity", traditionFocus
+    const marks = traditionFocus
       ? ["case", traditionCondition(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined), markOpacity, 0.12]
-      : markOpacity);
+      : markOpacity;
+    const factor = timeOpacityFactorNow();
+    map.setPaintProperty(LAYERS.marks, "icon-opacity", factor ? ["*", marks, factor] : marks);
   }
   // the possible or former rings go with the september snapshot dots
   syncPossiblePlaces(possibleRingsWanted(mode), stale);
@@ -9843,8 +9860,11 @@ function placeMatchesFocus(props) {
 
 // what narrows the list, in words for its heading
 function placesNarrowing() {
-  if (traditionFocus) return `${traditionWordFor(traditionFocus)} only`;
-  return filtersOffCount() ? "filters on" : "";
+  const parts = [];
+  if (traditionFocus) parts.push(`${traditionWordFor(traditionFocus)} only`);
+  else if (filtersOffCount()) parts.push("filters on");
+  if (timeState.on && timeEndYear() !== null) parts.push(`recorded start by ${timeEndYear()}`);
+  return parts.join(" · ");
 }
 function placesIsOpen() {
   return Boolean(placesPanel) && !placesPanel.hidden;
@@ -9932,6 +9952,8 @@ function collectPlaceRows(origin, opts = {}) {
   features.forEach((feature) => {
     const props = feature.properties || {};
     if (isRepresentativeDot(props) || (!opts.allTraditions && !placeMatchesFocus(props))) return;
+    // under "Recorded starts" the list holds the places started by the decade
+    if (timeState.on && feature.layer && feature.layer.id === LAYERS.places && !startedBy(props, timeEndYear())) return;
     const coords = feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
     if (!coords) return;
     const key = placeListKey(props, coords);
@@ -10700,6 +10722,221 @@ function restoreCompareFromAddress() {
     startAreaPick("open", "Tap an area to open its card");
   });
 }
+
+// ---- recorded starts -------------------------------------------------------
+// from city zoom, a decade slider over the start dates the drawn places carry
+// in openstreetmap: places with a recorded start by the decade's end show as
+// usual, later ones fade and undated ones are muted and counted. it is off
+// by default, labelled as recorded start dates rather than a history, and
+// one control leaves it. the summary and the list follow the decade
+const TIME_MIN_ZOOM = 11;
+const TIME_UNDATED_OPACITY = 0.35;
+const TIME_LATER_OPACITY = 0.1;
+const TIME_STEP_MS = 1400;
+// a tile's start_date as a year: its first four characters as a number, the
+// rule the map's own expression applies; null where they are not one
+function tileStartYear(value) {
+  const head = String(value === undefined || value === null ? "" : value).slice(0, 4);
+  const year = Number(head);
+  return head.trim() !== "" && Number.isFinite(year) && year > 0 ? year : null;
+}
+// the same year inside the map's paint (0 for none)
+const TILE_START_YEAR = ["to-number", ["slice", ["to-string", ["coalesce", ["get", "start_date"], ""]], 0, 4], 0];
+// each dot's opacity against the decade's last year: undated muted, later faint
+function timeOpacityFactor(endYear) {
+  return ["case",
+    ["<=", TILE_START_YEAR, 0], TIME_UNDATED_OPACITY,
+    ["<=", TILE_START_YEAR, endYear], 1,
+    TIME_LATER_OPACITY];
+}
+// the decades from the earliest recorded start to this year's
+function decadeRange(years, thisYear) {
+  const dated = (years || []).filter((y) => Number.isFinite(y) && y > 0 && y <= thisYear);
+  if (!dated.length) return [];
+  const first = Math.floor(Math.min(...dated) / 10) * 10;
+  const last = Math.floor(thisYear / 10) * 10;
+  const out = [];
+  for (let d = first; d <= last; d += 10) out.push(d);
+  return out;
+}
+// the last year a decade covers, never past this year
+function decadeEndYear(decade, thisYear) {
+  return Math.min(decade + 9, thisYear);
+}
+function timeCountLine(undated, total) {
+  const n = Number(undated) || 0;
+  const t = Number(total) || 0;
+  return `${n.toLocaleString("en-NZ")} of ${t.toLocaleString("en-NZ")} ${t === 1 ? "place" : "places"} in view ${n === 1 ? "has" : "have"} no recorded start`;
+}
+function startedBy(props, endYear) {
+  const year = tileStartYear((props || {}).start_date);
+  return year !== null && endYear !== null && year <= endYear;
+}
+function timeEndYear() {
+  return timeState.on && Number.isFinite(timeState.decade) ? decadeEndYear(timeState.decade, new Date().getFullYear()) : null;
+}
+function timeOpacityFactorNow() {
+  const end = timeEndYear();
+  return end === null ? null : timeOpacityFactor(end);
+}
+// the summary's part: the drawn places started by the decade, the undated
+// count and the number drawn, or null when the control is off
+function timeSummaryPart(features, mode, zoom) {
+  const end = timeEndYear();
+  if (end === null || mode !== "all" || zoom < 6) return null;
+  const seen = new Set();
+  let drawn = 0;
+  let undated = 0;
+  const kept = [];
+  features.forEach((f) => {
+    if (f.layer && f.layer.id !== LAYERS.places) { kept.push(f); return; }
+    const props = f.properties || {};
+    const coords = f.geometry && f.geometry.type === "Point" ? f.geometry.coordinates : [0, 0];
+    const key = placeListKey(props, coords);
+    if (!seen.has(key)) {
+      seen.add(key);
+      drawn += 1;
+      if (tileStartYear(props.start_date) === null) undated += 1;
+    }
+    if (startedBy(props, end)) kept.push(f);
+  });
+  return { features: kept, end, undated, drawn };
+}
+function timeDrawnYears() {
+  if (!map.getLayer(LAYERS.places)) return [];
+  return map.queryRenderedFeatures({ layers: [LAYERS.places] })
+    .map((f) => tileStartYear((f.properties || {}).start_date))
+    .filter((y) => y !== null);
+}
+function timeRoot() {
+  let root = document.getElementById("time-control");
+  if (!root) {
+    root = document.createElement("div");
+    root.id = "time-control";
+    root.className = "time-control";
+    root.innerHTML =
+      '<button type="button" id="time-open" class="shell-pill time-open" aria-expanded="false" aria-controls="time-panel" hidden>Recorded starts</button>' +
+      '<section id="time-panel" class="time-panel" role="region" aria-labelledby="time-title" hidden>' +
+      '<div class="time-head"><h2 id="time-title">Recorded starts</h2>' +
+      '<button type="button" id="time-close" class="panel-close" aria-label="Leave recorded starts"><span aria-hidden="true">×</span></button></div>' +
+      '<p id="time-value" class="time-value" aria-live="polite"></p>' +
+      '<div class="time-row"><button type="button" id="time-play" class="time-play" aria-label="Play through the decades"><span aria-hidden="true">▶</span></button>' +
+      '<input id="time-slider" type="range" min="0" max="0" step="1" value="0" aria-labelledby="time-title"></div>' +
+      '<div class="time-ends" aria-hidden="true"><span id="time-first"></span><span id="time-last"></span></div>' +
+      '<p id="time-count" class="time-count"></p>' +
+      '<p class="time-note">Start dates as recorded in OpenStreetMap, not a history of the places: a place with no recorded start is muted, and one recorded later is faint.</p>' +
+      '</section>';
+    (document.getElementById("region-root") || document.body).appendChild(root);
+    root.querySelector("#time-open").addEventListener("click", () => setTimeOn(true));
+    root.querySelector("#time-close").addEventListener("click", () => setTimeOn(false));
+    root.querySelector("#time-play").addEventListener("click", () => setTimePlaying(!timeState.playing));
+    root.querySelector("#time-slider").addEventListener("input", (event) => {
+      const decade = timeState.decades[Number(event.target.value)];
+      if (timeState.playing) setTimePlaying(false);
+      if (Number.isFinite(decade)) setTimeDecade(decade);
+    });
+  }
+  return root;
+}
+// the decade chosen, with the map, the summary and the list following it
+function setTimeDecade(decade) {
+  timeState.decade = decade;
+  applyTime();
+}
+function applyTime() {
+  syncPlaceDotEra();
+  updateCounts();
+  renderPlacesPanel();
+  renderTimeControl();
+}
+function setTimeOn(on) {
+  if (timeState.on === on) return;
+  timeState.on = on;
+  setTimePlaying(false);
+  if (on) {
+    timeState.decades = decadeRange(timeDrawnYears(), new Date().getFullYear());
+    // it opens on the latest decade: every recorded start shows, and the
+    // slider goes back from there
+    timeState.decade = timeState.decades.length ? timeState.decades[timeState.decades.length - 1] : null;
+  } else {
+    timeState.decade = null;
+  }
+  applyTime();
+  const target = document.getElementById(on ? "time-slider" : "time-open");
+  if (target && !target.hidden) target.focus({ preventScroll: true });
+}
+// play steps a decade at a time from the first (or on from the one shown)
+// and stops at the last; it never starts by itself
+function setTimePlaying(playing) {
+  if (timeState.timer) clearInterval(timeState.timer);
+  timeState.timer = null;
+  timeState.playing = Boolean(playing) && timeState.on && timeState.decades.length > 1;
+  if (timeState.playing) {
+    const list = timeState.decades;
+    if (timeState.decade === list[list.length - 1]) setTimeDecade(list[0]);
+    timeState.timer = setInterval(() => {
+      const i = list.indexOf(timeState.decade);
+      if (i < 0 || i >= list.length - 1) { setTimePlaying(false); return; }
+      setTimeDecade(list[i + 1]);
+    }, TIME_STEP_MS);
+  }
+  renderTimeControl();
+}
+// the button shows from city zoom while the snapshot dots are drawn; zooming
+// out past it leaves the control
+function syncTimeAvailable() {
+  const root = timeRoot();
+  const able = map.getZoom() >= TIME_MIN_ZOOM && effectiveDotMode() === "all" && Boolean(map.getLayer(LAYERS.places));
+  if (!able && timeState.on && map.getZoom() < TIME_MIN_ZOOM - 0.5) setTimeOn(false);
+  if (timeState.on) {
+    // the decades follow the places drawn; the chosen one stays where it can
+    const decades = decadeRange(timeDrawnYears(), new Date().getFullYear());
+    if (decades.length && decades.join() !== timeState.decades.join()) {
+      timeState.decades = decades;
+      if (!decades.includes(timeState.decade)) timeState.decade = decades[decades.length - 1];
+      applyTime();
+      return;
+    }
+  }
+  root.querySelector("#time-open").hidden = !able || timeState.on;
+  renderTimeControl();
+}
+function renderTimeControl() {
+  const root = timeRoot();
+  const panel = root.querySelector("#time-panel");
+  const open = root.querySelector("#time-open");
+  panel.hidden = !timeState.on;
+  open.setAttribute("aria-expanded", timeState.on ? "true" : "false");
+  if (timeState.on) open.hidden = true;
+  document.body.classList.toggle("time-on", timeState.on);
+  if (!timeState.on) return;
+  const slider = root.querySelector("#time-slider");
+  const list = timeState.decades;
+  const end = timeEndYear();
+  const value = root.querySelector("#time-value");
+  const play = root.querySelector("#time-play");
+  if (!list.length || end === null) {
+    value.textContent = "No place in view has a recorded start";
+    slider.disabled = true;
+    play.disabled = true;
+  } else {
+    slider.disabled = false;
+    play.disabled = list.length < 2;
+    slider.max = String(list.length - 1);
+    slider.value = String(Math.max(0, list.indexOf(timeState.decade)));
+    const words = `${timeState.decade}s: places with a recorded start by ${end}`;
+    slider.setAttribute("aria-valuetext", words);
+    value.textContent = `By ${end}`;
+    root.querySelector("#time-first").textContent = `${list[0]}s`;
+    root.querySelector("#time-last").textContent = `${list[list.length - 1]}s`;
+  }
+  play.setAttribute("aria-label", timeState.playing ? "Pause" : "Play through the decades");
+  play.querySelector("span").textContent = timeState.playing ? "❚❚" : "▶";
+  const s = summaryState && summaryState.state === "ready" && summaryState.timeEnd ? summaryState : null;
+  root.querySelector("#time-count").textContent = s ? `${timeCountLine(s.timeUndated, s.timeDrawn)}.` : "";
+}
+map.on("moveend", syncTimeAvailable);
+map.once("idle", syncTimeAvailable);
 
 // ---- room for the chrome ------------------------------------------------------
 // the height the bottom bar takes from the window, kept in a css variable so

@@ -399,7 +399,7 @@ function interpolate(expr, z) {
     // the tally's helpers for traditions outside the palette, and plain
     // stand-ins for the summary's changing line
     const others = runtime.slice(runtime.indexOf("const OTHER_TRADITION_NAMES"), runtime.indexOf("let religionTags = null;"));
-    vm.runInContext(`this.measureSummary = (function () {\n${others}\nconst otherTagSpellings = new Map();\nfunction religionTagMap() { return new Map(); }\nfunction traditionKey(r) { return r; }\nfunction traditionWords(k) { return k; }\nconst countLabels = [];\n${lift("function summaryFact(")}\n${lift("function traditionTally(")}\n${lift("function summaryLayers(")}\n${lift("function sourceSettled(")}\n${lift("function measureSummary(")}\nreturn measureSummary;\n})();`, sandbox);
+    vm.runInContext(`this.measureSummary = (function () {\n${others}\nconst otherTagSpellings = new Map();\nfunction religionTagMap() { return new Map(); }\nfunction traditionKey(r) { return r; }\nfunction traditionWords(k) { return k; }\nconst countLabels = [];\nfunction timeSummaryPart() { return null; }\n${lift("function summaryFact(")}\n${lift("function traditionTally(")}\n${lift("function summaryLayers(")}\n${lift("function sourceSettled(")}\n${lift("function measureSummary(")}\nreturn measureSummary;\n})();`, sandbox);
     const summary = sandbox.measureSummary();
     totals.push(summary.total);
     assert.equal(summary.counts.christian, 1, "one christian place");
@@ -469,7 +469,7 @@ function interactiveMap(rendered, isMobile) {
     PORTAL_BASE: "../nz/", CONTRIBUTE_ROUTES: {}, SHARED_BASE: "../../shared/",
     CONFIG: { streetViewMinZoom: 13, tiles: { possible: "possible/tiles" } },
     GOOGLE_MAPS_KEY: "", pinLocation: null, userLocation: null, focusPlace() {}, distanceRowsHtml: () => "",
-    reportMode: false, areaPick: null, COARSE_POINTER: false, traditionFocus: null, markSelectedPlace() {}, selectedPlaceCoords: null, openPlacesPanel() {}, foldCensusOnPhone() {},
+    reportMode: false, areaPick: null, timeOpacityFactorNow: () => null, COARSE_POINTER: false, traditionFocus: null, markSelectedPlace() {}, selectedPlaceCoords: null, openPlacesPanel() {}, foldCensusOnPhone() {},
     makePopupDraggable() {}, clampPopupToViewport() {}, showClickHint() {}, closePinCard() {},
     openCensusPopup(feature) { controls.census = feature; },
     requestAnimationFrame: (fn) => fn(),
