@@ -572,3 +572,14 @@ footer p {
     color: #000000;
   }
 }
+
+/* contents links answer a finger at 44 px */
+@media (pointer: coarse) {
+  .toc a,
+  .guide-main > .toc a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .guide-main > .toc a { display: flex; }
+}

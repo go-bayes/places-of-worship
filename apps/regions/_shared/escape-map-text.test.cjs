@@ -28,7 +28,7 @@ const paletteBlock = runtime.slice(paletteStart, runtime.indexOf("];\n", palette
   'const KNOWN_RELIGIONS = countLabels.filter((c) => c.key !== "unknown").map((c) => c.key);\nconst UNNAMED_PLACE = "Unnamed place";\n';
 function loadCard(names, extra = {}) {
   // the correction route has its own tests (pin-nomination); here it is a stub
-  const sandbox = { URL, CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}" } }, pinLocation: null, userLocation: null, reviseLinkHtml: () => '<a class="popup-revise">Correct this record</a>', ...extra };
+  const sandbox = { URL, CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}" } }, pinLocation: null, userLocation: null, reviseLinkHtml: () => '<a class="popup-revise">Correct this record</a>', portalAreaReviseHref: () => "https://example.org/portal/verification.html?revise=1", ...extra };
   const context = vm.createContext(sandbox);
   const body = names.map((name) => lift(`function ${name}(`)).join("\n");
   vm.runInContext(`${body}\n${paletteBlock}\n${recordBlock}\n${names.map((name) => `this.${name} = ${name};`).join("")}`, context);
@@ -125,6 +125,7 @@ const noRawMarkup = (html, message) => {
   const area = ctx.datedPlacePopupHtml({ name: "Mission", source: "reviewed_occupancy", radius_m: 2000, start_year: 1850, end_year: 1900 }, [1, 2]);
   assert.ok(area.includes("approximate, within 2 km"), "the radius row stays");
   assert.ok(!area.includes("Street View") && !area.includes("Directions"), "no street view or directions for an approximate place");
+  assert.ok(!area.includes("OpenStreetMap") && !area.includes("data-share-place") && area.includes("Correct this record"), "nor a source link or share; the correction route stays");
   const tagged = ctx.datedPlacePopupHtml({ name: "Chapel", start_year: 1850, end_year: 1900 }, [1, 2]);
   assert.ok(tagged.includes("Directions") && tagged.includes("Street View"), "a pinpoint place keeps both");
   assert.ok(tagged.includes("Not recorded"), "an unrecorded tradition says so in words");

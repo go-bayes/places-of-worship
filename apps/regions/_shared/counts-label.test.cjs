@@ -52,7 +52,7 @@ assert.ok(otherTraditionBlock.includes("function otherTraditionKey("), "the othe
 }
 // updateCounts uses the drawn tiles, and a settling map refreshes the counts
 assert.match(runtime, /placesCountsSampled\(zoom, drawnPlacesTileZooms\(\)\)/);
-assert.match(runtime, /event\.sourceId === SOURCES\.places && event\.tile\) scheduleCountsRefresh\(\)/);
+assert.match(runtime, /event\.sourceId === SOURCES\.places \|\| event\.sourceId === SOURCES\.overview \|\| event\.sourceId === DATED\.source\) scheduleCountsRefresh\(\)/);
 assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
 
 // malformed fragment
@@ -147,27 +147,19 @@ assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
   assert.match(context.name("Loading…"), /^Hide the summary/);
 }
 
-// the onboarding card leads with two sentences of its intro and up to
-// three bullets; the rest folds into Source notes (ui suggestions item 1)
+// the first-visit card keeps one sentence of the intro and links its
+// "About this map"; everything else stays on that page
 {
   const context = vm.createContext({});
-  vm.runInContext(
-    `const ONBOARD_LEAD_SENTENCES = 2;\nconst ONBOARD_OPEN_BULLETS = 3;\n${lift("function onboardCopy(")}\nthis.copy = onboardCopy;`,
-    context
-  );
-  const short = context.copy({ intro: "One. Two.", bullets: ["a", "b", "c"] });
-  assert.equal(short.lead, "One. Two.");
-  assert.equal(short.notesIntro, "");
-  assert.deepEqual([...short.openBullets], ["a", "b", "c"]);
-  assert.equal(short.notesBullets.length, 0, "three bullets stay on the card");
-  const long = context.copy({ intro: "Church of Sweden data, 1972–2025. It is a register. See <strong>notes</strong>.", bullets: ["1", "2", "3", "4"] });
-  assert.equal(long.lead, "Church of Sweden data, 1972–2025. It is a register.");
-  assert.equal(long.notesIntro, "See <strong>notes</strong>.");
-  assert.equal(long.openBullets.length, 0, "a fourth bullet moves the list into the notes");
-  assert.deepEqual([...long.notesBullets], ["1", "2", "3", "4"]);
+  vm.runInContext(`${lift("function onboardCopy(")}\nthis.copy = (o) => JSON.stringify(onboardCopy(o));`, context);
+  const copy = (o) => JSON.parse(context.copy(o));
+  const nz = copy({ intro: "Places of worship across Aotearoa New Zealand, with census overlays. Second.", bullets: ["a", "b"], links: [{ label: "About this map", href: "overview.html" }, { label: "Global map", href: "../../global/" }] });
+  assert.equal(nz.lead, "Places of worship across Aotearoa New Zealand, with census overlays.", "one sentence");
+  assert.deepEqual(nz.about, { label: "About this map", href: "overview.html" });
+  assert.equal(copy({ intro: "Global places." }).about, null, "no about page, no link");
   // abbreviations followed by a lower-case word do not end a sentence
-  assert.equal(context.copy({ intro: "Data from e.g. the census. Second. Third." }).lead, "Data from e.g. the census. Second.");
-  assert.equal(context.copy(null).lead, "");
+  assert.equal(copy({ intro: "Data from e.g. the census. Second. Third." }).lead, "Data from e.g. the census.");
+  assert.equal(copy(null).lead, "");
 }
 // tag values that name no tradition go under "Tradition not recorded", and
 // another spelling of a listed tradition folds into it, from the taxonomy's

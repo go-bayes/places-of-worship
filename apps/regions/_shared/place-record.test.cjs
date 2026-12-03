@@ -329,12 +329,12 @@ function load(extra = {}) {
   assert.deepEqual([...api.geocodeCandidates([harare, wellington], null, overNz).map((x) => x.detail)], ["City · New Zealand", "Street · Harare, Zimbabwe"], "the place in view first");
   assert.deepEqual([...api.geocodeCandidates([harare, wellington], null).map((x) => x.detail)], ["Street · Harare, Zimbabwe", "City · New Zealand"], "without a view, the service's order");
   checks += 3;
-  assert.match(runtime, /Suggestions send what you type, as typed, with the map's rough centre, to the Photon address service \(and a search it cannot answer to Nominatim\)\. Words for traditions, denominations and places of worship stay on this device\./);
+  assert.match(runtime, /Suggestions come from this device; your text goes to the Photon address service \(or, failing that, Nominatim\) only when you choose “Look up as an address” or press Enter\./);
   // a tradition or denomination word, or the start of one, never reaches an address service
-  assert.match(runtime, /  if \(filter\) \{\n[^]*?return \{ candidates: mergeSearchCandidates\(filter, places, \[\]\), unreachable: false \};\n  \}\n  const cacheKey/, "a tradition word returns before any lookup");
+  assert.match(runtime, /if \(!opts\.submit && !opts\.lookup && \(filter \|\| !addressSuggestOn\(\)\)\) \{\n\s*return \{ candidates: localSearchCandidates\(local, query\), unreachable: false \};\n  \}\n  const cacheKey/, "a tradition word, and any text while typing, returns before any lookup");
   assert.doesNotMatch(runtime, /maptiler\.com\/geocoding/, "search calls only the two services it names");
   assert.match(runtime, /nominatimLookup\(query\)/);
-  assert.match(runtime, /if \(opts\.submit && \(parts === GEOCODE_FAILED \|\| !parts\.length\)\) \{\n\s+const fallback = await nominatimLookup\(query\);/, "nominatim only on submit");
+  assert.match(runtime, /if \(\(opts\.submit \|\| opts\.lookup\) && \(parts === GEOCODE_FAILED \|\| !parts\.length\)\) \{\n\s+const fallback = await nominatimLookup\(query\);/, "nominatim only on a lookup");
   assert.match(runtime, /return \{ lng: Math\.round\(normaliseLng\(centre\[0\]\) \* 10\) \/ 10, lat: Math\.round\(centre\[1\] \* 10\) \/ 10 \};/, "the bias is the centre to one decimal");
   assert.match(runtime, /const centre = handChosenCentre\(\);/, "never the visitor's own position");
   checks += 21;

@@ -18,24 +18,10 @@
   <div id="top-left-controls"><div id="key-wrap"><div id="counts-bar"><span id="counts-toggle" class="shell-pill boot-pill" role="status"><span class="key-text">Loading map…</span></span></div></div></div>
   <div id="onboard" class="visible boot-onboard" inert>
     <div class="onboard-body">
-      <h3>Chile research map</h3>
-      <p>Census religious affiliation across Chile's 346 communes over two waves, 2002 and 2024, from the Instituto Nacional de Estadísticas (INE), disseminated by the Biblioteca del Congreso Nacional (BCN Estadísticas Territoriales). Both waves count the population aged 15 and over on the current 346-commune frame.</p>
-      
-      <details class="onboard-notes">
-        <summary>Source notes</summary>
-        <p>The construct is census affiliation; it does not measure belief, practice, attendance, or membership.</p>
-        <ul>
-        <li>Communes are shaded by the share reporting a named religion, or by the share in the census <code>Ninguna religión, ateo o agnóstico</code> line, shown as No religion %. Affiliation is the religion base minus the Ninguna line minus the 2024 No declara (non-response) line; the two shares need not sum to 100.</li>
-        <li>Two census waves, 2002 and 2024, at commune level, both counting the population aged 15 and over. Religion was asked in 2002 and 2024 only: the 2012 census was annulled, the 2017 abbreviated census dropped the question, and 1992 (aged 5+) is a held universe break.</li>
-        <li>Both waves ride the current 346-commune frame. 2024 joins one-to-one by CUT; 2002 is re-coded by CUT then by unique name. Five communes are null in 2002 (four created in 2004, whose parents carry the combined count; and Puchuncaví, a BCN 2002-series gap); null cells render as no-data, never as zero, and no count is backcast.</li>
-        <li>No religion rises sharply between the waves: the national share climbs from 8.3% in 2002 to 25.7% in 2024 on the full religion base, and the Roman Catholic share falls from 70.0% to 54.0%. The evangelical and secular south (Biobío, La Araucanía, Los Ríos, Ñuble) contrasts with strongly Catholic Coquimbo and the secular Metropolitana.</li>
-        <li>Open <strong>Show Census Data</strong> (top centre) for the metric and year controls.</li>
-      </ul>
-      </details>
+      <div class="onboard-head"><h3>Chile research map</h3><a class="onboard-about" href="overview.html">About this map</a></div>
+      <p>Census religious affiliation across Chile's 346 communes over two waves, 2002 and 2024, from the Instituto Nacional de Estadísticas (INE), disseminated by the Biblioteca del Congreso Nacional (BCN Estadísticas Territoriales).</p>
     </div>
     <div class="onboard-actions">
-      <a href="overview.html">About this map</a>
-      <a href="../../global/">Global map</a>
       <button type="button" id="onboard-dismiss">Got it</button>
     </div>
   </div>

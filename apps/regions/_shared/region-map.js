@@ -65,32 +65,17 @@ const CLOSE_ICON = barIcon('<path d="M6 6l12 12M18 6 6 18"/>');
 const CONTRIBUTE_ICON = barIcon('<path d="M12 5v14M5 12h14"/>');
 const LIST_ICON = barIcon('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>');
 const DATA_ICON = barIcon('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>');
-// the first-visit card's "How to fix data" link pointed at a readme heading;
-// a config link to that heading now opens the map's own correct-or-add panel
-const ONBOARD_FIX_DATA_ANCHOR = "#how-can-i-add-or-correct";
-// one card at a time (ui suggestions item 1, accepted 2026-11-03): the
-// onboarding card leads with at most two sentences of its intro and at
-// most three bullets. a longer intro and a longer list fold into a
-// Source notes disclosure (not "About these data", which the census panel
-// already uses), so the card's buttons stay on a phone screen. the copy
-// itself stays in each page's config; only its arrangement is decided here
-const ONBOARD_LEAD_SENTENCES = 2;
-const ONBOARD_OPEN_BULLETS = 3;
+// the first-visit card is short: a title, one sentence of the page's intro,
+// the starts and Got it. the rest of the intro and its bullets belong to the
+// page's "About this map", which the card links from its title row; the copy
+// itself stays in each page's config, only its arrangement is decided here
 function onboardCopy(onboarding) {
   const intro = String((onboarding && onboarding.intro) || "").trim();
-  const bullets = (onboarding && onboarding.bullets) || [];
   // a sentence ends at . ! or ? followed by space and a capital, a digit,
   // an opening quote or bracket, or markup
   const sentences = intro ? intro.split(/(?<=[.!?])\s+(?=[A-Z0-9<“"‘(])/) : [];
-  const lead = sentences.slice(0, ONBOARD_LEAD_SENTENCES).join(" ");
-  const notesIntro = sentences.slice(ONBOARD_LEAD_SENTENCES).join(" ");
-  const bulletsInNotes = bullets.length > ONBOARD_OPEN_BULLETS;
-  return {
-    lead,
-    notesIntro,
-    openBullets: bulletsInNotes ? [] : bullets.slice(),
-    notesBullets: bulletsInNotes ? bullets.slice() : []
-  };
+  const about = ((onboarding && onboarding.links) || []).find((link) => link && /^about this map$/i.test(String(link.label || "").trim()));
+  return { lead: sentences[0] || "", about: about ? { label: about.label, href: about.href } : null };
 }
 // the key under which a page remembers its dismissed first-visit card: per
 // country, so one country's "got it" does not silence the card everywhere;
@@ -104,36 +89,16 @@ function onboardStorageKey(rc) {
 function onboardCardMarkup(rc, opts = {}) {
   const onboarding = rc.onboarding || {};
   const parts = onboardCopy(onboarding);
-  const list = (items) => items.length
-    ? `<ul>\n        ${items.map((item) => `<li>${item}</li>`).join("\n        ")}\n      </ul>`
-    : "";
-  const notes = parts.notesIntro || parts.notesBullets.length
-    ? `<details class="onboard-notes">
-        <summary>Source notes</summary>
-        ${parts.notesIntro ? `<p>${parts.notesIntro}</p>` : ""}
-        ${list(parts.notesBullets)}
-      </details>`
-    : "";
-  // onboarding actions: config links first, then the shared dismiss button
-  const links = (onboarding.links || [])
-    .map((link) => String(link.href || "").includes(ONBOARD_FIX_DATA_ANCHOR)
-      ? `<button type="button" class="onboard-fix" aria-controls="contribute-panel">${link.label}</button>`
-      : link.external
-        ? `<a href="${link.href}" target="_blank" rel="noopener">${link.label}</a>`
-        : `<a href="${link.href}">${link.label}</a>`)
-    .join("\n      ");
+  const about = parts.about ? `<a class="onboard-about" href="${parts.about.href}">${parts.about.label}</a>` : "";
   const shell = opts.boot
     ? `<div id="onboard" class="visible boot-onboard" inert>`
-    : `<div id="onboard" role="dialog" aria-label="${onboarding.ariaLabel || "About this map"}">`;
+    : `<div id="onboard" role="dialog" aria-label="${onboarding.ariaLabel || onboarding.title || "About this map"}">`;
   return `${shell}
     <div class="onboard-body">
-      <h3>${onboarding.title}</h3>
+      <div class="onboard-head"><h3>${onboarding.title}</h3>${about}</div>
       ${parts.lead ? `<p>${parts.lead}</p>` : ""}
-      ${list(parts.openBullets)}
-      ${notes}
     </div>
     <div class="onboard-actions">
-      ${links}
       <button type="button" id="onboard-dismiss">Got it</button>
     </div>
   </div>`;
@@ -179,6 +144,12 @@ function bootShellMarkup(rc) {
   ${bottomBarMarkup(rc, { boot: true })}`;
 }
 // @chrome-markup-end
+
+// the address service a lookup goes to, and the line under the search field
+// for each state of the address-suggestion switch
+const ADDRESS_SERVICE = "Photon";
+const SEARCH_NOTE_LOCAL = "Suggestions come from this device; your text goes to the Photon address service (or, failing that, Nominatim) only when you choose “Look up as an address” or press Enter.";
+const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to the Photon address service as you type, with the map's rough centre. Tradition words stay on this device.";
 
 // ── page chrome ─────────────────────────────────────────────────────
 // injected rather than authored per country so the structure cannot
@@ -381,7 +352,8 @@ ${censusChrome}
       </div>
       <ul id="search-suggest" class="suggest-list" role="listbox" aria-label="Search suggestions" hidden></ul>
       <p id="search-suggest-status" class="sr-only" role="status" aria-live="polite"></p>
-      <p id="search-privacy" class="search-note">Suggestions send what you type, as typed, with the map's rough centre, to the Photon address service (and a search it cannot answer to Nominatim). Words for traditions, denominations and places of worship stay on this device.</p>
+      <p id="search-privacy" class="search-note">${SEARCH_NOTE_LOCAL}</p>
+      <label id="search-addresses-row" class="search-switch" hidden><input id="search-addresses" type="checkbox"><span>Suggest addresses as I type (sends what you type to ${ADDRESS_SERVICE})</span></label>
       <div class="dock-row search-status-row" id="search-status-row" hidden>
         <p id="search-status" role="status"></p>
         <button type="button" id="search-status-close" aria-label="Dismiss this message"><span aria-hidden="true">×</span></button>
@@ -744,6 +716,12 @@ document.addEventListener("click", (event) => {
   if (!attrib || attrib.contains(event.target)) return;
   attrib.classList.remove("maplibregl-compact-show");
 }, true);
+// a sheet that opens without a press (the census panel from a start) folds
+// the open credit too, so it never shows from under the sheet's foot
+function foldCredits() {
+  const attrib = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
+  if (attrib) attrib.classList.remove("maplibregl-compact-show");
+}
 
 // fall back to the free carto basemap when the keyed maptiler style or
 // tiles stop loading: 401/403 key blocked or credit exhausted, 429
@@ -803,6 +781,7 @@ if (nearMe) {
       // turning location on opens the list of nearest places once the
       // first fix lands; turning it off ends that wait
       nearMeIntent = !locateWatching();
+      setSummaryArea(null);
       if (nearMeIntent) openPlacesPanel({ kind: "user", waiting: true });
       // strict toggle: when watching in any state, a tap turns location
       // fully off. stock trigger() would recentre from the background
@@ -1331,25 +1310,30 @@ function streetViewPageUrl(latFixed, lngFixed) {
 }
 // the card's actions, after its facts: directions, street view, the record
 // on openstreetmap, its editor (desktop only) and the portal route. a place
-// whose location is approximate gets neither directions nor street view,
-// since a link to six decimal places would contradict it. coords is [lng, lat]
+// whose location is approximate gets only the correction route, carrying its
+// published area: a link to six decimal places or to the source record would
+// contradict it. coords is [lng, lat]
 function placeActionsHtml(props, coords, opts = {}) {
   const latFixed = coords[1].toFixed(6);
   const lngFixed = coords[0].toFixed(6);
   const parts = [];
-  if (!opts.approximate) {
-    parts.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
-    parts.push(opts.streetViewPanel
-      ? `<button type="button" class="sv-toggle" aria-expanded="false" aria-controls="${opts.streetViewPanel}">Load Google Street View</button>`
-      : `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`);
+  if (opts.approximate) {
+    // shown as an area: no link carries the point or the source record, and
+    // nothing shares it; only the correction route, with the published area
+    const href = opts.revise ? portalAreaReviseHref(opts.name, coords, opts.radius, props) : "";
+    if (href) parts.push(`<span class="revise-group"><a class="popup-revise" href="${escText(href)}">Correct this record</a><span class="invited-tag">For invited contributors</span></span>`);
+    return parts.length ? `<div class="popup-actions">${parts.join("")}</div>` : "";
   }
+  parts.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
+  parts.push(opts.streetViewPanel
+    ? `<button type="button" class="sv-toggle" aria-expanded="false" aria-controls="${opts.streetViewPanel}">Load Google Street View</button>`
+    : `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`);
   const osm = opts.osmHref !== undefined ? opts.osmHref : osmLinkHref(props, latFixed, lngFixed);
   if (osm) parts.push(`<a href="${escText(osm)}" target="_blank" rel="noopener">Open in OpenStreetMap${LINK_OUT}</a>`);
   parts.push(osmEditLinkHtml(props, TOUCH_ONLY));
   if (opts.revise) parts.push(reviseLinkHtml(opts.name, latFixed, lngFixed, props));
   if (opts.copy) parts.push(`<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>`);
-  // a place shown at an approximate location is never shared as a point
-  if (!opts.approximate) parts.push(placeShareButtonHtml(props));
+  parts.push(placeShareButtonHtml(props));
   return `<div class="popup-actions">${parts.join("")}</div>`;
 }
 // "Share": a link that reopens this card, for a place with an openstreetmap
@@ -1460,7 +1444,7 @@ function datedPlacePopupHtml(pr, coords, opts = {}) {
     (reviewed
       ? `<div class="place-note">A period of use recorded from evidence and accepted by a reviewer; a dashed ring means ${censusState.year} falls inside a start or end window.</div>`
       : `<p class="place-status">${escText(recordStatusLine(PLACE_SNAPSHOT))}</p>`) +
-    placeActionsHtml(pr, [lng, lat], { approximate, osmHref: osmObjectUrl(pr.osm_type, pr.osm_id), revise: true, name }) +
+    placeActionsHtml(pr, [lng, lat], { approximate, radius: pr.radius_m, osmHref: osmObjectUrl(pr.osm_type, pr.osm_id), revise: true, name }) +
     (opts.onwardHtml || "") +
     (opts.fromList ? `<button type="button" class="card-back">Back to the list</button>` : "") +
     `</div>`;
@@ -1578,6 +1562,31 @@ function pinLinkCoords(lngLat) {
 function reviseLinkHtml(name, latFixed, lngFixed, props) {
   const href = portalReviseHref(name, latFixed, lngFixed, props);
   return href ? `<span class="revise-group"><a class="popup-revise" href="${escText(href)}">Correct this record</a><span class="invited-tag">For invited contributors</span></span>` : "";
+}
+// a place shown at an approximate location is published as an area: its
+// centre to the precision its radius allows (0.1° for 10 km or more, 0.01°
+// for 1 km or more, 0.001° below) and the radius. coords is [lng, lat]
+function publishedArea(coords, radiusM) {
+  const radius = Math.max(0, Math.round(Number(radiusM)));
+  const decimals = radius >= 10000 ? 1 : radius >= 1000 ? 2 : 3;
+  const round = (v) => Number(Number(v).toFixed(decimals));
+  return { lat: round(coords[1]), lng: round(normaliseLng(coords[0])), radius, decimals };
+}
+// the correction route of an approximate place: the portal of its country,
+// the name and the published area only; no point and no source identity
+function portalAreaReviseHref(name, coords, radiusM, props) {
+  const area = publishedArea(coords, radiusM);
+  const configPortal = CONTRIBUTE_ROUTES.portal;
+  let base = configPortal ? configPortal.href : "";
+  if (!base) {
+    const country = countryForPlace({ country_code: props && props.country_code }, area.lat, area.lng);
+    if (!country || country.code === "zz") return "";
+    base = `${PORTAL_BASE}verification.html?country=${encodeURIComponent(String(country.code).toLowerCase())}`;
+  }
+  const params = new URLSearchParams({ revise: "1" });
+  if (name && name !== UNNAMED_PLACE) params.set("name", name);
+  params.set("area", `${area.lat.toFixed(area.decimals)},${area.lng.toFixed(area.decimals)},${area.radius}`);
+  return `${base}${base.includes("?") ? "&" : "?"}${params.toString()}`;
 }
 function placeKey(props, coords) {
   return props && props.osm_id ? `${props.osm_type || "node"}/${props.osm_id}` : coords.join(",");
@@ -3001,43 +3010,6 @@ function applyHomeShade(doc) {
   if (source && typeof source.setData === "function") source.setData(homeShadeData);
   else addHomeShadeLayers(true);
 }
-// the region a registry entry's rectangle makes (bbox [west, south, east,
-// north], west > east across the antimeridian), so the shade draws at load
-// from the small registry; its outline is left out, since a rectangle is
-// not the border. a box across the antimeridian is two rectangles, one each
-// side of 180°, as the exact outlines are cut: a single ring past 180° would
-// cut a wedge across the world's shade. the code is its own, so the cached
-// feature of the exact outline is never this rectangle
-function boxRings(bbox) {
-  const [west, south, east, north] = bbox;
-  const rect = (w, e) => [[w, south], [e, south], [e, north], [w, north], [w, south]];
-  return west <= east ? [rect(west, east)] : [rect(west, 180), rect(-180, east)];
-}
-function registryShadeRegion(entry) {
-  const b = entry && entry.bbox;
-  if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isFinite)) return null;
-  if (!(b[1] < b[3]) || b[0] === b[2]) return null;
-  const rings = boxRings(b);
-  const boxes = rings.map((ring) => [ring[0][0], b[1], ring[1][0], b[3]]);
-  return { code: `registry-box:${entry.code}`, name: entry.name, boxes, rings };
-}
-async function applyRegistryHomeShade() {
-  if (!HANDOFF_HOME || homeShadeExact || homeShadeData) return;
-  try {
-    const res = await fetch(`${SHARED_BASE}data/country-registry.json`);
-    if (!res.ok) return;
-    const doc = await res.json();
-    const entry = ((doc && doc.countries) || []).find((c) => c.code === HANDOFF_HOME);
-    const features = homeShadeFeatures(registryShadeRegion(entry));
-    if (!features || homeShadeExact || homeShadeData) return;
-    features.features = features.features.filter((f) => f.properties.part === "shade");
-    homeShadeData = features;
-    addHomeShadeLayers(true);
-  } catch (err) {
-    // the map stays unshaded until the boundary manifest is read
-  }
-}
-
 function addCustomLayers() {
   Object.values(LAYERS).forEach((id) => {
     if (map.getLayer(id)) {
@@ -3345,6 +3317,7 @@ syncCompassVisibility();
 // would. the blue dot survives; location is the user's own toggle.
 const cornerRefresh = document.getElementById("corner-refresh");
 function resetSite() {
+  setSummaryArea(null);
   clearPin();
   if (activePlacePopup) activePlacePopup.remove();
   if (searchInput) searchInput.value = "";
@@ -4089,15 +4062,16 @@ function searchWordsTarget(query, vocab, opts = {}) {
   return found.find((f) => f.kind === "venue").target;
 }
 // the place-of-worship words: each kind of place and the tradition it
-// implies (temple, shrine and the like stand for any tradition)
+// implies. a word several traditions use (temple, shrine, monastery, chapel,
+// meeting house) stands for any tradition, never one
 const SEARCH_VENUE_WORDS = {
-  christian: ["church", "chapel", "cathedral", "basilica", "meeting house", "meetinghouse", "kingdom hall"],
+  christian: ["church", "cathedral", "basilica", "kingdom hall"],
   muslim: ["mosque", "masjid", "musalla", "musallah"],
   jewish: ["synagogue", "shul"],
   sikh: ["gurdwara", "gurudwara"],
   hindu: ["mandir"],
-  buddhist: ["pagoda", "stupa", "vihara", "monastery"],
-  "": ["temple", "shrine", "place of worship", "house of worship", "worship"]
+  buddhist: ["pagoda", "stupa", "vihara"],
+  "": ["temple", "shrine", "monastery", "chapel", "meeting house", "meetinghouse", "place of worship", "house of worship", "worship"]
 };
 // more ways of naming the palette's traditions than its tag aliases hold
 const SEARCH_RELIGION_WORDS = {
@@ -4208,6 +4182,98 @@ function clearSearchStatus() {
 }
 const OFFLINE_SEARCH_MESSAGE = "You appear to be offline. Search needs a connection; the map keeps the places it has already loaded.";
 
+// ---- search that sends nothing until asked --------------------------------
+// while typing, suggestions come from this device only: loaded place names,
+// traditions and denominations, the page's cities and the countries. the last
+// row looks the text up as an address, and Enter does the same for text that
+// is not wholly a tradition word: only then does the text leave the device,
+// once. after a first lookup a switch, off by default and kept on this
+// device, brings address suggestions back while typing
+const SEARCH_ADDRESSES_KEY = "pow-search-suggest-addresses";
+const SEARCH_LOOKED_UP_KEY = "pow-search-address-looked-up";
+function storedFlag(key) {
+  try { return localStorage.getItem(key) === "1"; } catch (err) { return false; }
+}
+function storeFlag(key, on) {
+  try {
+    if (on) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
+  } catch (err) { /* the choice lasts this visit only */ }
+}
+function addressSuggestOn() {
+  return storedFlag(SEARCH_ADDRESSES_KEY);
+}
+// the line under the field, for the switch's state
+function searchNoteText(suggestOn) {
+  return suggestOn ? SEARCH_NOTE_SUGGEST : SEARCH_NOTE_LOCAL;
+}
+function syncSearchSwitch() {
+  const row = document.getElementById("search-addresses-row");
+  const box = document.getElementById("search-addresses");
+  const note = document.getElementById("search-privacy");
+  const on = addressSuggestOn();
+  if (row) row.hidden = !(on || storedFlag(SEARCH_LOOKED_UP_KEY));
+  if (box) box.checked = on;
+  if (note) note.textContent = searchNoteText(on);
+}
+{
+  const box = document.getElementById("search-addresses");
+  if (box) box.addEventListener("change", () => {
+    storeFlag(SEARCH_ADDRESSES_KEY, box.checked);
+    syncSearchSwitch();
+  });
+  syncSearchSwitch();
+}
+// the cities of this page whose name or other name starts with the text
+function cityCandidates(query, presets, limit = 2) {
+  const q = searchFold(query);
+  if (q.length < SEARCH_MIN_CHARS) return [];
+  return (presets || [])
+    .filter((city) => [city.label, city.shortLabel, ...(city.aliases || [])].filter(Boolean).some((name) => searchFold(name).startsWith(q)))
+    .slice(0, limit)
+    .map((city) => ({ kind: "address", label: city.label, detail: "City", heading: city.label, coords: city.coords, zoom: Math.max(city.zoom || 10, 10) }));
+}
+// the countries whose name starts with the text (or holds it as a word);
+// countries is the registry's list
+function countryCandidates(query, countries, limit = 2) {
+  const q = searchFold(query);
+  if (q.length < SEARCH_MIN_CHARS) return [];
+  return (countries || [])
+    .filter((c) => c && c.name && Array.isArray(c.bbox) && c.bbox.length === 4)
+    .map((c) => ({ c, n: searchFold(c.name) }))
+    .filter(({ n }) => n.startsWith(q) || n.includes(` ${q}`))
+    .sort((a, b) => (b.n.startsWith(q) - a.n.startsWith(q)) || a.n.localeCompare(b.n))
+    .slice(0, limit)
+    .map(({ c }) => ({ kind: "country", label: c.name, detail: "Country", bbox: c.bbox, code: c.code }));
+}
+// the row that sends the text: always last
+function lookupCandidate(query) {
+  return { kind: "lookup", label: `Look up “${query}” as an address`, detail: `Sends this text to ${ADDRESS_SERVICE}`, query };
+}
+// the suggestions made on this device: a tradition filter first, then
+// places, cities and countries, with the lookup row last
+function localSearchCandidates({ filter, places, cities, countries }, query, limit = SEARCH_LIMIT) {
+  const out = filter ? [filter] : [];
+  out.push(...(places || []).slice(0, Math.max(0, limit - out.length - Math.min(2, (cities || []).length + (countries || []).length))));
+  out.push(...(cities || []).slice(0, Math.max(0, limit - out.length)));
+  out.push(...(countries || []).slice(0, Math.max(0, limit - out.length)));
+  out.push(lookupCandidate(query));
+  return out;
+}
+let searchCountries = null;
+function registryCountries() {
+  if (window.POW_COUNTRY_REGISTRY && window.POW_COUNTRY_REGISTRY.countries) return window.POW_COUNTRY_REGISTRY.countries;
+  if (!searchCountries) {
+    searchCountries = [];
+    // the site's own list of countries, read once; nothing typed goes with it
+    fetch(`${SHARED_BASE}data/country-registry.json`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((doc) => { if (doc && Array.isArray(doc.countries)) searchCountries = doc.countries; })
+      .catch(() => {});
+  }
+  return searchCountries;
+}
+
 // words that name a tradition, a denomination or a kind of place of worship,
 // as a filter candidate: whole words, or, while typing, the start of one
 function searchFilterLabel(target) {
@@ -4242,13 +4308,21 @@ function loadedPlaceItems() {
 // nothing or cannot be reached
 const searchCache = new Map();
 async function searchCandidates(query, opts = {}) {
-  const filter = searchFilterCandidate(query, { prefix: !opts.submit });
+  const filter = opts.lookup ? null : searchFilterCandidate(query, { prefix: !opts.submit });
   const centre = map.getCenter();
   const places = placeNameCandidates(query, loadedPlaceItems(), [centre.lng, centre.lat], haversineMetres, SEARCH_LIMIT);
-  if (filter) {
-    // a tradition or denomination word, or the start of one, is read on this
-    // device only: it is never sent to an address service
-    return { candidates: mergeSearchCandidates(filter, places, []), unreachable: false };
+  const local = {
+    filter,
+    places,
+    cities: opts.lookup ? [] : cityCandidates(query, cityPresets),
+    countries: opts.lookup ? [] : countryCandidates(query, registryCountries())
+  };
+  // Enter on text that is wholly a tradition word applies that filter here
+  if (opts.submit && filter) return { candidates: [filter], unreachable: false };
+  // while typing, nothing leaves this device unless the visitor has switched
+  // address suggestions on; a tradition word never does
+  if (!opts.submit && !opts.lookup && (filter || !addressSuggestOn())) {
+    return { candidates: localSearchCandidates(local, query), unreachable: false };
   }
   const cacheKey = `${searchFold(query)}|${JSON.stringify(searchBias())}`;
   let parts = searchCache.get(cacheKey);
@@ -4258,7 +4332,7 @@ async function searchCandidates(query, opts = {}) {
       parts = GEOCODE_FAILED;
     } else {
       parts = await photonLookup(query);
-      if (opts.submit && (parts === GEOCODE_FAILED || !parts.length)) {
+      if ((opts.submit || opts.lookup) && (parts === GEOCODE_FAILED || !parts.length)) {
         const fallback = await nominatimLookup(query);
         if (fallback !== GEOCODE_FAILED) parts = fallback;
       }
@@ -4274,7 +4348,13 @@ async function searchCandidates(query, opts = {}) {
     centre: [centre.lng, centre.lat],
     bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
   });
-  return { candidates: mergeSearchCandidates(filter, places, addresses), unreachable };
+  if (opts.submit || opts.lookup) {
+    // the visitor asked for an address: from now on the switch is offered
+    storeFlag(SEARCH_LOOKED_UP_KEY, true);
+    syncSearchSwitch();
+    return { candidates: addresses.concat(places).slice(0, SEARCH_LIMIT), unreachable };
+  }
+  return { candidates: mergeSearchCandidates(filter, places, addresses).concat([lookupCandidate(query)]), unreachable };
 }
 
 // ---- a list of suggestions under a field --------------------------------------
@@ -4282,7 +4362,7 @@ async function searchCandidates(query, opts = {}) {
 // aria combobox: the list opens as the visitor types, arrow keys move
 // through it, enter chooses (the first when none is marked), escape closes
 // it, and the number of suggestions is announced
-function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, debounceMs = SEARCH_DEBOUNCE_MS, lookup, onChoose, onSubmitEmpty }) {
+function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, debounceMs = SEARCH_DEBOUNCE_MS, lookup, onChoose, onSubmitEmpty, enterChoosesFirst = true }) {
   if (!input || !list) return null;
   let options = [];
   let active = -1;
@@ -4368,7 +4448,7 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
       choose(active);
       return;
     }
-    if (options.length && shownFor === query) {
+    if (enterChoosesFirst && options.length && shownFor === query) {
       choose(0);
       return;
     }
@@ -4377,7 +4457,11 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
     if (options.length) choose(0);
     else if (onSubmitEmpty) onSubmitEmpty(query, result);
   }
-  input.addEventListener("input", schedule);
+  // editing the text clears any suggestion marked for the earlier text
+  input.addEventListener("input", () => {
+    if (active >= 0) mark(-1);
+    schedule();
+  });
   input.addEventListener("keydown", (event) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (list.hidden) {
@@ -4418,6 +4502,12 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
 // the match above the list and opens the list
 function chooseSearchCandidate(option) {
   clearSearchStatus();
+  if (option.kind === "lookup") {
+    void lookUpAddress(option.query);
+    return;
+  }
+  // a new search drops an earlier area's name
+  setSummaryArea(null);
   if (option.kind === "filter") {
     searchInput.value = "";
     setDockOpen(false);
@@ -4445,22 +4535,39 @@ function chooseSearchCandidate(option) {
     choosePlaceRow({ key: option.key, coords: option.coords, feature: option.feature, dated: false });
     return;
   }
+  if (option.kind === "country") {
+    const [west, south, east, north] = option.bbox;
+    // a country across the antimeridian is fitted on its own side
+    map.fitBounds([[west, south], [west <= east ? east : east + 360, north]], { padding: chromePadding(), duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
+    hideClickHint();
+    return;
+  }
   const [lon, lat] = option.coords;
   const bounds = searchFitBounds(option);
   // an area (a suburb, a town) names the summary and its pill until the map
   // is moved by hand; an address or a street clears an earlier name
-  setSummaryArea(searchAreaName(option));
+  const areaName = searchAreaName(option);
+  let arrivalZoom = option.zoom;
   if (bounds) {
     // an area with an extent is fitted whole
-    map.fitBounds(bounds, { padding: chromePadding(), maxZoom: Math.max(option.zoom || 14, 12), duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
+    const fit = { padding: chromePadding(), maxZoom: Math.max(option.zoom || 14, 12) };
+    const camera = map.cameraForBounds(bounds, fit);
+    if (camera && Number.isFinite(camera.zoom)) arrivalZoom = camera.zoom;
+    map.fitBounds(bounds, { ...fit, duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
   } else if (IS_MOBILE || prefersReducedMotion()) {
     map.jumpTo({ center: [lon, lat], zoom: option.zoom });
   } else {
     flyTo([lon, lat], option.zoom);
   }
+  // named after the camera starts, so the end of an earlier move cannot drop
+  // it; it holds while the view stays on the area
+  if (areaName) {
+    const extent = bounds ? [bounds[0][0], bounds[0][1], bounds[1][0], bounds[1][1]] : areaPointExtent([lon, lat], arrivalZoom);
+    setSummaryArea(areaName, extent, arrivalZoom);
+  }
   hideClickHint();
   setPin({ lng: lon, lat }, { quiet: true });
-  openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat] }, { focusHeading: true });
+  openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat], area: Boolean(areaName) }, { focusHeading: true });
 }
 // the box a chosen area is fitted to: its extent, for an area kind only and
 // only when the extent holds its point; null for an address or a street
@@ -4476,6 +4583,7 @@ function searchFitBounds(option) {
 }
 function searchFoundNothing(query, result) {
   hideClickHint();
+  setSummaryArea(null);
   if (navigator.onLine === false) showSearchStatus(OFFLINE_SEARCH_MESSAGE);
   else if (result && result.unreachable) showSearchStatus("Search could not reach its address service. Check your connection, then try again.");
   else showSearchStatus(`No results for “${query}”. Try a street, a suburb or a town.`);
@@ -4496,8 +4604,22 @@ const searchSuggest = attachSuggestions({
     return result;
   },
   onChoose: chooseSearchCandidate,
-  onSubmitEmpty: searchFoundNothing
+  onSubmitEmpty: searchFoundNothing,
+  // Enter with no suggestion chosen looks the text up (a tradition word
+  // filters, on this device); it never takes an earlier match
+  enterChoosesFirst: false
 });
+// the lookup row: the text goes to the address service once, and the first
+// address found is chosen
+async function lookUpAddress(query) {
+  if (!query) return;
+  showClickHint("Looking up the address…", { sticky: true });
+  const result = await searchCandidates(query, { lookup: true });
+  hideClickHint();
+  const first = (result.candidates || [])[0];
+  if (first) chooseSearchCandidate(first);
+  else searchFoundNothing(query, result);
+}
 async function runSearch() {
   if (searchSuggest) await searchSuggest.submit();
 }
@@ -4546,6 +4668,9 @@ let traditionFocus = null;
 let placesLoadProblem = null;
 // the name of an area chosen in search, while the view is still that area's
 let summaryArea = null;
+// the chosen area's extent and the zoom the map arrives at: { extent:
+// [west, south, east, north], zoom }
+let summaryAreaView = null;
 const EMPTY_COUNTS = {
   christian: 0,
   muslim: 0,
@@ -5228,7 +5353,17 @@ function renderCountsToggle() {
   // a phone's pill names the leading traditions when its width allows: the
   // longer line stays only if it makes the pill no taller
   const area = s.state === "ready" ? summaryArea : null;
-  const plain = pillAreaText(area, summaryCollapsedText(s));
+  let plain = pillAreaText(area, summaryCollapsedText(s));
+  // under 300 px (a phone at 200 per cent) the pill keeps to two lines: the
+  // count alone, the traditions in its spoken name and the opened summary
+  if (window.innerWidth < 300) {
+    const short = pillAreaText(area, String(summaryCollapsedText(s)).split(" · ")[0]);
+    if (short !== plain) {
+      draw(short);
+      countsToggle.setAttribute("aria-label", countsToggleName(plain));
+      return;
+    }
+  }
   // under 300 px (a phone at 200 per cent) the pill keeps to the short line
   const lead = IS_MOBILE && window.innerWidth >= 300 ? pillAreaText(area, summaryCollapsedText(s, { lead: true })) : plain;
   draw(plain);
@@ -5251,6 +5386,12 @@ if (countsToggle) {
   countsToggle.addEventListener("click", () => {
     if (countsToggle.disabled) return;
     countsUserEnabled = !countsUserEnabled;
+    // each later opening shows the next of the view's facts
+    if (countsUserEnabled) {
+      if (countsOpenedBefore) countsFactCursor += 1;
+      countsOpenedBefore = true;
+      countsDatedCursor = null;
+    }
     // on a phone the summary replaces an open card or the list of places
     if (countsUserEnabled && IS_MOBILE && activePlacePopup) activePlacePopup.remove();
     if (countsUserEnabled && IS_MOBILE && placesIsOpen()) closePlacesPanel(false);
@@ -5364,12 +5505,12 @@ function renderCounts(summary) {
         `<span class="count-value">${value.toLocaleString("en-NZ")}</span></button>` +
         `<div id="countsOthers" class="count-others"${countsOthersOpen ? "" : " hidden"}><p class="count-others-note">As tagged in OpenStreetMap</p><ul>` +
         c.names.map((o) => o.named
-          ? `<li><button type="button" class="count-other-row" data-key="other:${escText(o.key)}" aria-pressed="${traditionFocus === `other:${o.key}` ? "true" : "false"}"><span dir="auto">${escText(o.word)}</span><span class="count-value">${o.count.toLocaleString("en-NZ")}</span></button></li>`
-          : `<li class="count-other-tag"><span dir="auto">${escText(o.word)}</span><span class="count-value">${o.count.toLocaleString("en-NZ")}</span></li>`).join("") +
+          ? `<li><button type="button" class="count-row count-other-row" data-key="other:${escText(o.key)}" aria-pressed="${traditionFocus === `other:${o.key}` ? "true" : "false"}" aria-label="${escText(countRowName(o.word, o.count))}"><span dir="auto">${escText(o.word)}</span><span class="count-value" aria-hidden="true">${o.count.toLocaleString("en-NZ")}</span></button></li>`
+          : `<li class="count-other-tag"><span dir="auto">${escText(o.word)}</span><span class="sr-only">: </span><span class="count-value">${o.count.toLocaleString("en-NZ")}</span><span class="sr-only"> ${o.count === 1 ? "place" : "places"}</span></li>`).join("") +
         `</ul><button type="button" class="counts-link" data-key="other" aria-pressed="${pressed ? "true" : "false"}">Show these alone</button></div>`;
     } else {
       item.innerHTML =
-        `<button type="button" class="count-row${dimmed}" data-key="${c.key}" aria-pressed="${pressed ? "true" : "false"}">` +
+        `<button type="button" class="count-row${dimmed}" data-key="${c.key}" aria-pressed="${pressed ? "true" : "false"}" aria-label="${escText(countRowName(c.word, value))}">` +
         `<span class="legend">${traditionMarkSvg(c.key === "unrecorded" ? "unknown" : c.key, c.color)}${escText(c.word)}</span>` +
         `<span class="count-value">${value.toLocaleString("en-NZ")}</span></button>`;
     }
@@ -5386,16 +5527,28 @@ function renderCounts(summary) {
     countsList.after(factEl);
   }
   if (factEl) {
-    const fact = ready && !s.sampled && !s.partial && !s.coverage ? s.fact : null;
+    const facts = ready && !s.sampled && !s.partial && !s.coverage && s.facts ? s.facts : { facts: [], dated: [] };
+    const fact = countsDatedCursor !== null && facts.dated.length
+      ? datedFactLine(facts.dated, countsDatedCursor)
+      : (facts.facts.length ? facts.facts[countsFactCursor % facts.facts.length] : null);
     factEl.hidden = !fact;
     // the place's name is a button that opens its card
     countsFactPlace = fact && fact.place && fact.place.feature ? fact.place.feature : null;
     const name = countsFactPlace
       ? `<button type="button" class="count-fact-name" dir="auto">${escText(fact.name)}</button>`
       : (fact ? `<span dir="auto">${escText(fact.name)}</span>` : "");
+    const steps = [];
+    if (facts.dated.length > 1) steps.push(`<button type="button" class="counts-link count-fact-step" data-step="dated">Next dated place</button>`);
+    if (facts.facts.length > 1) steps.push(`<button type="button" class="counts-link count-fact-step" data-step="fact">Another fact</button>`);
+    const keep = document.activeElement && factEl.contains(document.activeElement) ? document.activeElement.getAttribute("data-step") : null;
     factEl.innerHTML = fact
-      ? `${escText(fact.lead)} ${name}${escText(fact.tail)} <span class="fact-source">as recorded in OpenStreetMap</span>`
+      ? `<span class="count-fact-line">${escText(fact.lead)} ${name}${escText(fact.tail)} <span class="fact-source">as recorded in OpenStreetMap</span></span>` +
+        (steps.length ? `<span class="count-fact-steps">${steps.join("")}</span>` : "")
       : "";
+    if (keep) {
+      const again = factEl.querySelector(`[data-step="${keep}"]`);
+      if (again) again.focus();
+    }
   }
   if (none) {
     const line = absenceLine(s, countLabels);
@@ -5429,38 +5582,95 @@ function renderCounts(summary) {
   syncCountsToggleLabel();
 }
 
-// the summary's one changing line, from the places in view as recorded in
-// openstreetmap: the earliest recorded start, else a tradition with one place
-// only. places is [{ name, religion, start }]; keyFor and wordFor read a
-// religion tag. null when nothing in view supports a line
-function summaryFact(places, keyFor, wordFor, thisYear = new Date().getFullYear()) {
-  let earliest = null;
+// the summary's changing line, from the places in view as recorded in
+// openstreetmap: the earliest recorded start, the most recent and the only
+// place of a tradition, in turn, and the dated places in order of their
+// recorded start. places is [{ name, religion, start }]; keyFor and wordFor
+// read a religion tag. facts is empty when nothing in view supports a line
+function summaryFacts(places, keyFor, wordFor, thisYear = new Date().getFullYear()) {
+  const dated = [];
+  const seen = new Set();
   const byKey = new Map();
   (places || []).forEach((place) => {
     const name = String(place.name || "").trim();
     const match = /^\s*(\d{3,4})(?:\b|-)/.exec(String(place.start === undefined || place.start === null ? "" : place.start));
     const year = match ? Number(match[1]) : NaN;
-    if (name && Number.isFinite(year) && year <= thisYear && (!earliest || year < earliest.year || (year === earliest.year && name < earliest.name))) {
-      earliest = { name, year, place };
+    // a place drawn by two tiles counts once
+    const id = `${name}|${year}|${place.religion || ""}`;
+    if (name && Number.isFinite(year) && year <= thisYear && !seen.has(id)) {
+      seen.add(id);
+      dated.push({ name, year, place });
     }
     const key = keyFor(place.religion);
-    if (!key || key === "unknown" || key === "other") return;
-    const seen = byKey.get(key) || [];
-    seen.push(place);
-    byKey.set(key, seen);
+    if (!key || key === "unknown" || key === "other" || !name) return;
+    const list = byKey.get(key) || new Map();
+    list.set(name, place);
+    byKey.set(key, list);
   });
-  // the place itself goes with the line, so its name can open its card
-  if (earliest) return { lead: "Earliest recorded start here:", name: earliest.name, tail: `, ${earliest.year}`, place: earliest.place };
-  if (byKey.size < 2) return null;
-  const alone = [...byKey.entries()].filter(([, places]) => places.length === 1 && String(places[0].name || "").trim());
-  if (!alone.length) return null;
-  const [key, [place]] = alone.sort((a, b) => String(wordFor(a[0])).localeCompare(String(wordFor(b[0]))))[0];
-  return { lead: `The only ${wordFor(key)} place in view:`, name: String(place.name).trim(), tail: "", place };
+  dated.sort((a, b) => a.year - b.year || a.name.localeCompare(b.name));
+  const facts = [];
+  // the place itself goes with each line, so its name can open its card
+  if (dated.length) {
+    const first = dated[0];
+    facts.push({ kind: "earliest", lead: "Earliest recorded start here:", name: first.name, tail: `, ${first.year}`, place: first.place });
+  }
+  if (dated.length > 1) {
+    const last = dated[dated.length - 1];
+    facts.push({ kind: "latest", lead: "Most recent recorded start here:", name: last.name, tail: `, ${last.year}`, place: last.place });
+  }
+  if (byKey.size >= 2) {
+    [...byKey.entries()]
+      .filter(([, list]) => list.size === 1)
+      .sort((a, b) => String(wordFor(a[0])).localeCompare(String(wordFor(b[0]))))
+      .forEach(([key, list]) => {
+        const [[name, place]] = [...list.entries()];
+        facts.push({ kind: "only", lead: `The only ${wordFor(key)} place in view:`, name, tail: "", place });
+      });
+  }
+  return { facts, dated };
 }
-
+// the line for the dated place at index, stepping through them in order of
+// their recorded start
+function datedFactLine(dated, index) {
+  if (!dated || !dated.length) return null;
+  const i = ((index % dated.length) + dated.length) % dated.length;
+  const d = dated[i];
+  return { kind: "dated", lead: `Recorded start ${i + 1} of ${dated.length} here:`, name: d.name, tail: `, ${d.year}`, place: d.place, index: i };
+}
+// the earlier single-line reading, kept for the first line shown
+function summaryFact(places, keyFor, wordFor, thisYear = new Date().getFullYear()) {
+  const { facts } = summaryFacts(places, keyFor, wordFor, thisYear);
+  return facts[0] || null;
+}
+// which line shows: the visitor steps the facts with "Another fact" (and each
+// opening of the summary shows the next), or the dated places with "Next
+// dated place"; a move of the map starts the stepping afresh
+let countsFactCursor = 0;
+let countsDatedCursor = null;
+let countsOpenedBefore = false;
 // the place the summary's changing line names; a click on its name opens
 // its card, as a row of the list does
 let countsFactPlace = null;
+document.addEventListener("click", (event) => {
+  const step = event.target && event.target.closest ? event.target.closest(".count-fact-step") : null;
+  if (!step) return;
+  const facts = summaryState && summaryState.facts;
+  if (!facts) return;
+  if (step.getAttribute("data-step") === "dated") {
+    if (countsDatedCursor === null) {
+      // from the line showing, the next place in order of recorded start
+      const at = facts.dated.findIndex((d) => d.place && d.place.feature === countsFactPlace);
+      countsDatedCursor = at >= 0 ? at + 1 : 0;
+    } else {
+      countsDatedCursor += 1;
+    }
+  } else {
+    countsDatedCursor = null;
+    countsFactCursor += 1;
+  }
+  renderCounts(summaryState);
+});
+map.on("moveend", () => { countsDatedCursor = null; });
 document.addEventListener("click", (event) => {
   const button = event.target && event.target.closest ? event.target.closest(".count-fact-name") : null;
   if (!button || !countsFactPlace) return;
@@ -5475,17 +5685,52 @@ document.addEventListener("click", (event) => {
 // a chosen area's name heads the summary and its pill until the map is
 // moved by hand (summaryArea is declared with the summary's other state)
 function summaryHeading(area) {
-  return area ? `${area}: mapped places in view` : "Mapped places in this view";
+  return area ? `Mapped places in view near ${area}` : "Mapped places in this view";
 }
-function setSummaryArea(name) {
+function setSummaryArea(name, extent = null, zoom = null) {
+  const was = summaryArea;
   summaryArea = name || null;
+  summaryAreaView = summaryArea && Array.isArray(extent) ? { extent, zoom: Number.isFinite(zoom) ? zoom : null } : null;
+  // the list measured from an area it no longer shows measures from the view
+  if (was && !summaryArea && placesContext && placesContext.kind === "search" && placesContext.area) {
+    placesContext = { kind: pinLocation ? "pin" : "view" };
+    refreshPlacesPanel(true);
+  }
   const heading = document.getElementById("counts-heading");
   if (heading) heading.textContent = summaryHeading(summaryArea);
   if (countsToggle) renderCountsToggle();
 }
-// the pill's line with the chosen area's name before it
+// the pill's line with the chosen area's name after the count it qualifies:
+// "30 mapped places in view near Kilbirnie · 3 traditions", never a form that
+// reads as the area's own total
 function pillAreaText(area, text) {
-  return area ? `${area}: ${text}` : text;
+  if (!area) return text;
+  const near = ` in view near ${area}`;
+  const parts = String(text).split(" · ");
+  const head = parts[0];
+  // the count's phrase takes the qualifier; a focused count ("Showing X: 3
+  // of 30") and a sample ("3,366 places (sample)") take it at their end
+  parts[0] = /^\d[\d,]* (?:mapped )?places?$/.test(head) || /^\d[\d,]* (?:mapped )?places? \(sample\)$/.test(head) || /^Showing /.test(head)
+    ? head + near : head;
+  return parts[0] === head ? text : parts.join(" · ");
+}
+// the box an area without an extent of its own stands for: about a screen's
+// width round its point at the zoom it opens at
+function areaPointExtent(coords, zoom) {
+  const d = 360 / Math.pow(2, Math.max(0, Number(zoom) || 0));
+  const [lng, lat] = coords;
+  return [lng - d, lat - d * 0.7, lng + d, lat + d * 0.7];
+}
+// whether the view is still the chosen area's: its centre inside the area's
+// extent and the zoom no more than a step out from where the map arrived.
+// area is { extent: [west, south, east, north], zoom }; view is { centre:
+// [lng, lat], zoom }
+function areaViewHolds(area, view) {
+  if (!area || !view || !Array.isArray(view.centre) || !Array.isArray(area.extent)) return false;
+  if (Number.isFinite(area.zoom) && view.zoom < area.zoom - 0.75) return false;
+  const [lng, lat] = view.centre;
+  const [west, south, east, north] = area.extent;
+  return lng >= west && lng <= east && lat >= south && lat <= north;
 }
 // the name a chosen search result gives the summary: an area's (a suburb, a
 // town), never an address's or a street's
@@ -5493,8 +5738,12 @@ function searchAreaName(option) {
   if (!option || !["Suburb", "Locality", "Village", "Town", "City", "District", "Region"].includes(option.areaKind)) return null;
   return String(option.label || "").trim() || null;
 }
-map.on("moveend", (event) => {
-  if (summaryArea && event && event.originalEvent) setSummaryArea(null);
+// the name goes the moment the view stops being the area's: any pan or zoom
+// beyond the area drops it
+map.on("moveend", () => {
+  if (!summaryArea) return;
+  const centre = map.getCenter();
+  if (!areaViewHolds(summaryAreaView, { centre: [centre.lng, centre.lat], zoom: map.getZoom() })) setSummaryArea(null);
 });
 // a row of the summary shows that tradition alone; pressing it again, or
 // the chip, shows them all. the other-traditions row opens its names
@@ -5515,6 +5764,12 @@ if (countsList) {
     const key = row.getAttribute("data-key");
     setTraditionFocus(traditionFocus === key ? null : key);
   });
+}
+// a summary row's name for a screen reader, the count apart from the word:
+// "Theosophy: 1 place"
+function countRowName(word, count) {
+  const n = Number(count) || 0;
+  return `${word}: ${n.toLocaleString("en-NZ")} ${n === 1 ? "place" : "places"}`;
 }
 // the opened summary's rows, from a measured view: the named traditions
 // present, largest first, then the other traditions (with their names) and
@@ -5589,12 +5844,12 @@ function measureSummary() {
   const partial = !placesLoadProblem && layers.length > 0 && !sourceSettled(sourceId);
   // the changing line reads only a whole count: not a sample, not while
   // places load, not with tiles missing
-  const fact = sampled || partial || coverage ? null : summaryFact(
+  const facts = sampled || partial || coverage ? null : summaryFacts(
     features.map((f) => ({ name: (f.properties || {}).name, religion: (f.properties || {}).religion, start: (f.properties || {}).start_date, feature: f })),
     (religion) => traditionKey(religion, KNOWN_RELIGIONS),
     (key) => traditionWords(key, countLabels)
   );
-  return { state: "ready", ...tally, sampled, partial, coverage, fact, period: mode === "period" };
+  return { state: "ready", ...tally, sampled, partial, coverage, facts, period: mode === "period" };
 }
 
 function updateCounts() {
@@ -5972,6 +6227,7 @@ function syncCensusPanel() {
   const off = censusLayerOff();
   if (censusPanel) censusPanel.hidden = off || !censusPanelOpen;
   if (censusPanel && !censusPanel.hidden) fitCensusPanel();
+  if (censusPanel && !censusPanel.hidden && IS_MOBILE) foldCredits();
   // the open summary takes the bar's place, so the bar folds away
   if (censusFold) censusFold.hidden = off || censusPanelOpen || countsUserEnabled;
   const foldRow = document.getElementById("census-fold-row");
@@ -8053,7 +8309,31 @@ function passportProviders(meta) {
 // geography ("Religious affiliation, 2023 · Territorial authority"). the
 // full sentence is also its tooltip, since a short bar ellipsises the
 // geography first and then the metric
+// a census menu's chosen option as wrapping text over the menu itself, for
+// screens too narrow for the menu to show its label whole (a phone at 200
+// per cent): the menu stays the control, transparent above its caption
+function syncSelectCaptions() {
+  document.querySelectorAll("#census-options select").forEach((select) => {
+    let wrap = select.parentElement && select.parentElement.classList.contains("select-wrap") ? select.parentElement : null;
+    if (!wrap) {
+      wrap = document.createElement("span");
+      wrap.className = "select-wrap";
+      select.before(wrap);
+      wrap.appendChild(select);
+      const shown = document.createElement("span");
+      shown.className = "select-shown";
+      shown.setAttribute("aria-hidden", "true");
+      wrap.appendChild(shown);
+      select.addEventListener("change", syncSelectCaptions);
+    }
+    const option = select.options[select.selectedIndex];
+    const shown = wrap.querySelector(".select-shown");
+    if (shown) shown.textContent = option ? option.textContent : "";
+    wrap.hidden = select.hidden;
+  });
+}
 function renderCensusFold() {
+  syncSelectCaptions();
   if (!censusFold) return;
   const metricEl = censusFold.querySelector(".census-fold-metric");
   const frameEl = censusFold.querySelector(".census-fold-frame");
@@ -8067,7 +8347,10 @@ function renderCensusFold() {
   } else {
     const def = CENSUS_METRICS[censusState.metric];
     if (def && def.label) metric = String(def.label).replace(/\s*\(?%\)?\s*$/, "");
-    year = censusState.year ? `, ${censusState.year}` : "";
+    // a change measure names its pair of years, as the legend does
+    const store = censusActive();
+    const pair = isChangeMetric(censusState.metric) && store ? changeYearWords(store.years, censusState.year) : null;
+    year = censusState.year ? `, ${pair || censusState.year}` : "";
     const levelDef = censusLevelDef();
     level = levelDef && levelDef.label ? levelDef.label : "";
   }
@@ -8754,12 +9037,18 @@ if (censusSourceSelect && RC.pulotuCultures) {
 // places tile lands and when the map settles; the debounce lets the render
 // that draws the tile come first
 let countsSettleTimer = null;
+// (at most one refresh is waiting, so a steady stream of tiles on a slow
+// connection still turns "Loading…" into a count soon after the first dots)
 function scheduleCountsRefresh() {
-  clearTimeout(countsSettleTimer);
-  countsSettleTimer = setTimeout(updateCounts, 300);
+  if (countsSettleTimer) return;
+  countsSettleTimer = setTimeout(() => {
+    countsSettleTimer = null;
+    updateCounts();
+  }, 300);
 }
 map.on("sourcedata", (event) => {
-  if (event && event.sourceId === SOURCES.places && event.tile) scheduleCountsRefresh();
+  if (!event || !event.tile) return;
+  if (event.sourceId === SOURCES.places || event.sourceId === SOURCES.overview || event.sourceId === DATED.source) scheduleCountsRefresh();
 });
 map.on("idle", scheduleCountsRefresh);
 map.on("movestart", showTileStatus);
@@ -9118,10 +9407,9 @@ function afterFirstInteraction(run) {
   geolocate.on("geolocate", start);
 }
 const afterManifestNeeded = HANDOFF_HOME ? afterFirstInteraction : afterLoadWhenIdle;
-if (HANDOFF_HOME) afterManifestNeeded(() => readRegionManifest().then(applyHomeShade).catch(() => {}));
-// the home country's shade draws at load from the small registry, and the
-// exact outline replaces it once the boundary manifest is read
-if (HANDOFF_HOME) afterLoadWhenIdle(() => void applyRegistryHomeShade());
+// a country page draws its exact outline and shade once the map is idle,
+// faded in; until then the country is unshaded, never boxed
+if (HANDOFF_HOME) afterLoadWhenIdle(() => readRegionManifest().then(applyHomeShade).catch(() => {}));
 
 // near me can land the camera outside this country entirely (the phone
 // is in another country); the choropleth has nothing to paint there, so
@@ -10259,6 +10547,7 @@ function cityStartsElement(label) {
 // list of places nearest its centre
 function startAtCity(city) {
   if (!city) return;
+  setSummaryArea(null);
   // on a phone the list covers the lower half, so the city sits above it
   if (IS_MOBILE) map.easeTo({ center: city.coords, zoom: Math.max(city.zoom || 11, 11), offset: [0, -Math.round(window.innerHeight * 0.22)], duration: 0 });
   else if (prefersReducedMotion()) map.jumpTo({ center: city.coords, zoom: Math.max(city.zoom || 11, 11) });
@@ -10304,7 +10593,7 @@ async function addOnboardStarts() {
   let census = null;
   if (HAS_CENSUS) {
     city = cityPresets[0] || null;
-    census = { label: `This country's ${(RC.dataNoun || "census").toLowerCase()}`, run: () => openCensusStart() };
+    census = { label: `Open the ${(RC.dataNoun || "census").toLowerCase()}`, run: () => openCensusStart() };
   } else {
     const code = visitorCountryCode();
     let entry = null;
@@ -10350,6 +10639,7 @@ async function addOnboardStarts() {
     group.appendChild(el);
   });
   actions.insertBefore(group, actions.firstChild);
+  actions.classList.toggle("onboard-actions-odd", (starts.length + 1) % 2 === 1);
 }
 // this country's census as a start: the layer on and its panel open
 function openCensusStart() {

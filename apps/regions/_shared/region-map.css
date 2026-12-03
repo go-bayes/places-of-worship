@@ -326,9 +326,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* wide screens have room for the whole sentence beside the pill */
+/* wide screens have room for the whole sentence beside the pill: the bar
+   shows it whole rather than cutting its own label short */
 @media (min-width: 901px) and (min-height: 481px), (min-width: 901px) and (pointer: fine) {
-  #census-fold { max-width: 560px; }
+  #census-fold-row { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px); }
+  #census-fold { max-width: none; }
+  .census-fold-metric { flex: none; min-width: 0; overflow: visible; }
+  .census-fold-level { flex: none; overflow: visible; }
 }
 .census-fold-change {
   flex: none;
@@ -721,6 +725,13 @@
   #census-fold .census-fold-change-short { display: inline; }
   #census-select-area { flex: 0 0 auto; max-width: 6.5rem; white-space: normal; line-height: 1.2; text-align: center; }
 }
+/* a narrow phone (360 px or less): the bar's action keeps its arrow and
+   its word goes to screen readers only, so the measure is not broken mid-word */
+@media (max-width: 360px) {
+  #census-fold .census-fold-change { padding: 6px 4px; border: 0; }
+  #census-fold .census-fold-change-short { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .census-fold-metric { overflow-wrap: normal; }
+}
 /* a phone at 200 per cent (under 300 px): the folded bar takes the whole
    row, so its words wrap at word breaks rather than a letter to a line;
    "Select an area" steps aside, and the panel the bar opens keeps its own
@@ -731,4 +742,34 @@
   .census-fold-text { flex: 1 1 calc(100% - 18px); }
   .census-fold-change { margin-left: 18px; }
   .census-fold-metric { overflow-wrap: normal; }
+}
+
+/* a census menu's caption: shown only where the menu is too narrow to show
+   its chosen label whole, so the label wraps; the menu above it is still the
+   control a tap or a key opens */
+.select-wrap { position: relative; display: block; }
+.select-wrap[hidden] { display: none; }
+.select-shown { display: none; }
+@media (max-width: 299px) {
+  #census-options .select-shown {
+    display: block;
+    min-height: 44px;
+    padding: 10px 30px 10px 10px;
+    border: 1px solid var(--chrome-line);
+    border-radius: var(--r-sm);
+    background: var(--chrome-wash);
+    color: var(--ink);
+    font-size: var(--fs-chrome);
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  #census-options .select-wrap { margin-bottom: 8px; }
+  #census-options .select-wrap::after { content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--ink); pointer-events: none; }
+  #census-options .select-wrap select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+  #census-options .select-wrap:focus-within .select-shown { outline: 3px solid var(--action); outline-offset: 2px; }
+  /* the credits take the lower left, clear of the census row and the round
+     reset button */
+  .map-chrome .maplibregl-ctrl-bottom-right { right: auto; left: 0; bottom: calc(var(--bar-clear, 80px) + 8px); }
+  .map-chrome .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 0 0 calc(var(--safe-left) + 8px); }
 }

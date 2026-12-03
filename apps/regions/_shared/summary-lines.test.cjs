@@ -20,8 +20,9 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["OTHER_TRADITION_NAMES", "OTHER_TRADITION_SPELLINGS"].map(constant).join("") +
-  ["summaryFact", "pillAreaText", "searchAreaName", "traditionTally", "otherTraditionKey"].map(lift).join(""), sandbox);
-const { summaryFact, pillAreaText, searchAreaName } = sandbox;
+  ["summaryFacts", "datedFactLine", "summaryFact", "pillAreaText", "areaViewHolds", "areaPointExtent", "countRowName", "searchAreaName", "traditionTally", "otherTraditionKey"].map(lift).join(""), sandbox);
+const { summaryFact, pillAreaText, searchAreaName, areaViewHolds, areaPointExtent, countRowName } = sandbox;
+const factsOf = (places) => JSON.parse(JSON.stringify(sandbox.summaryFacts(places, (r) => r, (k) => k, 2026), (k, v) => (k === "place" ? (v && v.name) : v)));
 const tally = (features, opts) => JSON.parse(JSON.stringify(sandbox.traditionTally(features, ["christian", "muslim"], new Map(), opts)));
 let checks = 0;
 
@@ -36,9 +37,48 @@ assert.equal(alone.name, "Kilbirnie Mosque");
 assert.equal(alone.place, mosque, "the only place of a tradition carries its place");
 checks += 4;
 
-// a chosen area names the pill; an address or a street does not
-assert.equal(pillAreaText("Kilbirnie", "30 mapped places · 3 traditions"), "Kilbirnie: 30 mapped places · 3 traditions");
+// the line turns among the earliest start, the most recent and the only
+// place of a tradition, and the dated places step in order of their start
+{
+  const hall = { name: "Kilbirnie Hall", religion: "christian", start: "1990", feature: { id: 3 } };
+  const temple = { name: "Wat Lao", religion: "buddhist", start: "2005-03", feature: { id: 4 } };
+  const all = factsOf([church, mosque, hall, temple, { ...church }]);
+  assert.deepEqual(all.facts.map((f) => f.kind), ["earliest", "latest", "only", "only"]);
+  assert.equal(all.facts[0].name, "Old St Paul's");
+  assert.equal(all.facts[1].name, "Wat Lao");
+  assert.equal(all.facts[1].tail, ", 2005");
+  assert.deepEqual(all.facts.slice(2).map((f) => f.lead), ["The only buddhist place in view:", "The only muslim place in view:"]);
+  assert.deepEqual(all.dated.map((d) => d.year), [1866, 1990, 2005], "a place drawn twice is dated once");
+  const step = JSON.parse(JSON.stringify(sandbox.datedFactLine(sandbox.summaryFacts([church, hall, temple], (r) => r, (k) => k, 2026).dated, 4), (k, v) => (k === "place" ? undefined : v)));
+  assert.equal(step.lead, "Recorded start 2 of 3 here:", "stepping wraps round");
+  assert.equal(step.name, "Kilbirnie Hall");
+  assert.equal(factsOf([]).facts.length, 0);
+  checks += 9;
+}
+
+// a chosen area qualifies the count, never reads as the area's total
+assert.equal(pillAreaText("Kilbirnie", "30 mapped places · 3 traditions"), "30 mapped places in view near Kilbirnie · 3 traditions");
+assert.equal(pillAreaText("Kilbirnie", "3,366 places (sample) · mostly Christian"), "3,366 places (sample) in view near Kilbirnie · mostly Christian");
+assert.equal(pillAreaText("Kilbirnie", "Showing Muslim: 3 of 30"), "Showing Muslim: 3 of 30 in view near Kilbirnie");
+assert.equal(pillAreaText("Kilbirnie", "Loading…"), "Loading…", "a state without a count takes no name");
 assert.equal(pillAreaText(null, "30 mapped places"), "30 mapped places");
+// the name holds while the view stays on the area, and goes beyond it
+{
+  const area = { extent: [174.79, -41.33, 174.81, -41.31], zoom: 14 };
+  assert.equal(areaViewHolds(area, { centre: [174.80, -41.32], zoom: 14.2 }), true);
+  assert.equal(areaViewHolds(area, { centre: [174.80, -41.32], zoom: 13.5 }), true, "a small zoom out keeps it");
+  assert.equal(areaViewHolds(area, { centre: [174.80, -41.32], zoom: 12 }), false, "zoomed out beyond the area");
+  assert.equal(areaViewHolds(area, { centre: [174.70, -41.32], zoom: 14 }), false, "panned beyond the area");
+  assert.equal(areaViewHolds(area, { centre: [-118.24, 34.05], zoom: 14 }), false, "another city");
+  assert.equal(areaViewHolds(null, { centre: [174.80, -41.32], zoom: 14 }), false);
+  const point = areaPointExtent([174.8, -41.3], 14);
+  assert.ok(point[0] < 174.8 && point[2] > 174.8 && point[1] < -41.3 && point[3] > -41.3, "an area without an extent stands for a box round its point");
+  checks += 12;
+}
+// a row's spoken name keeps the count apart from the word
+assert.equal(countRowName("Theosophy", 1), "Theosophy: 1 place");
+assert.equal(countRowName("Christian", 1200), "Christian: 1,200 places");
+checks += 2;
 assert.equal(searchAreaName({ areaKind: "Suburb", label: "Kilbirnie" }), "Kilbirnie");
 assert.equal(searchAreaName({ areaKind: "Town", label: "Masterton" }), "Masterton");
 assert.equal(searchAreaName({ areaKind: "Street", label: "Cuba Street" }), null);

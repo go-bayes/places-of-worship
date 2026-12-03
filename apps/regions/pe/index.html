@@ -18,24 +18,10 @@
   <div id="top-left-controls"><div id="key-wrap"><div id="counts-bar"><span id="counts-toggle" class="shell-pill boot-pill" role="status"><span class="key-text">Loading map…</span></span></div></div></div>
   <div id="onboard" class="visible boot-onboard" inert>
     <div class="onboard-body">
-      <h3>Peru research map</h3>
-      <p>Census religious affiliation across Peru's 25 departments over two waves, 2007 and 2017, from the Instituto Nacional de Estadística e Informática (INEI). Both waves count the population aged 12 and over with the same four INEI categories (Católica, Evangélica, Otra, Ninguna); the department series is therefore comparable with no universe or frame break.</p>
-      
-      <details class="onboard-notes">
-        <summary>Source notes</summary>
-        <p>The construct is census affiliation; it does not measure belief, practice, attendance, or membership.</p>
-        <ul>
-        <li>Departments are shaded by the share reporting a religious affiliation (Católica, Evangélica, or Otra), or by the share in the INEI <code>Ninguna</code> category, shown as No religion %. The four categories partition the population aged 12 and over; the two shares are exact complements and sum to 100 by construction.</li>
-        <li>Two census waves, 2007 and 2017, at department level. The 2017 wave carries exact published counts. For 2007 the department Total and the Ninguna percentage are exact-published; the Católica, Evangélica and Otra counts are derived from the published one-decimal percentages under a recorded per-category rounding bound of ceiling(Total × 0.0005).</li>
-        <li>A change metric reports the percentage-point change in the affiliation share between 2007 and 2017 on the stable 25-department frame. A wave-to-wave difference is not an annual rate, and national population growth (20.85M to 23.20M) is never treated as a religion change.</li>
-        <li>No religion (Ninguna) varies sharply: San Martín is the national maximum (2007 8.5%, 2017 11.3%), against Piura and Apurímac near 1-2%. Evangélica concentrates in the Amazon and central highlands (2017 Ucayali 27.6%, Huánuco 26.4%, Huancavelica 25.2%); that per-category split is source context on each area-summary row, not a shipped map metric.</li>
-        <li>Open <strong>Show Census Data</strong> (top centre) for the metric and year controls.</li>
-      </ul>
-      </details>
+      <div class="onboard-head"><h3>Peru research map</h3><a class="onboard-about" href="overview.html">About this map</a></div>
+      <p>Census religious affiliation across Peru's 25 departments over two waves, 2007 and 2017, from the Instituto Nacional de Estadística e Informática (INEI).</p>
     </div>
     <div class="onboard-actions">
-      <a href="overview.html">About this map</a>
-      <a href="../../global/">Global map</a>
       <button type="button" id="onboard-dismiss">Got it</button>
     </div>
   </div>

@@ -77,7 +77,14 @@ const local = {
   "Buddhist temple": { kind: "religion", key: "buddhist" },
   "places of worship": { kind: "all" },
   "Ratana": { kind: "other", key: "maori" },
-  "chapel": { kind: "religion", key: "christian" }
+  "chapel": { kind: "all" },
+  // a word several traditions use matches across them, never one
+  "monastery": { kind: "all" },
+  "meeting house": { kind: "all" },
+  "shrine": { kind: "all" },
+  "Buddhist monastery": { kind: "religion", key: "buddhist" },
+  "Catholic monastery": { kind: "bucket", code: "christian.catholic" },
+  "Methodist chapel": { kind: "bucket", code: "christian.methodist" }
 };
 for (const [query, want] of Object.entries(local)) {
   const got = target(query);
