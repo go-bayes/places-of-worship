@@ -88,7 +88,7 @@ assert.doesNotMatch(runtime, /census-legend-note[^\n]*today's/);
 // every html page that loads a changed script carries the bumped query
 // scripts with later changes carry their own stamps
 const stamps = {
-    "region-map.js": "20261202w", // nominate from the map pin: pin card, portal link, card refreshed when outlines land; before that, remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
+    "region-map.js": "20261203a", // edit in osm at the place; before that, nominate from the map pin: pin card, portal link, card refreshed when outlines land; before that, remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
     "datamaps-switcher.js": "20261013a", // switcher rows prerender; warming waits for activation
     "unvalidated-places.js": "20261124f", // september archives; theme edge redraw at the rounded zoom
     "verification-map.js": "20261202n", // nominate link branch and pin notice; before that, definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links; the observation-date check moves to partial-date.js

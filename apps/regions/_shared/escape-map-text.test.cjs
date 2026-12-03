@@ -53,6 +53,22 @@ const noRawMarkup = (html, message) => {
   assert.equal(osmObjectUrl("node", "12a"), "");
   assert.equal(osmObjectUrl("", "1"), "");
   assert.equal(osmObjectUrl("node", undefined), "");
+  // the editor link passes the same check and names the object to select
+  const { osmEditUrl } = load(["osmEditUrl"]);
+  assert.equal(osmEditUrl("node", 123), "https://www.openstreetmap.org/edit?editor=id&node=123");
+  assert.equal(osmEditUrl("Way", "45"), "https://www.openstreetmap.org/edit?editor=id&way=45");
+  assert.equal(osmEditUrl("relation", "6"), "https://www.openstreetmap.org/edit?editor=id&relation=6");
+  assert.equal(osmEditUrl(QUOTE, "1"), "");
+  assert.equal(osmEditUrl("node", '1"><script>'), "");
+  assert.equal(osmEditUrl("node", "1&way=2"), "");
+  assert.equal(osmEditUrl("area", "1"), "");
+  assert.equal(osmEditUrl("node", undefined), "");
+  // the link builder itself: present on desktop, absent on a phone and without an object
+  const { osmEditLinkHtml } = load(["escText", "osmEditUrl", "osmEditLinkHtml"]);
+  assert.match(osmEditLinkHtml({ osm_type: "way", osm_id: 9 }, false), /href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=9"[^>]*>Edit in OSM</);
+  assert.equal(osmEditLinkHtml({ osm_type: "way", osm_id: 9 }, true), "");
+  assert.equal(osmEditLinkHtml({}, false), "");
+  assert.equal(osmEditLinkHtml(null, false), "");
 }
 
 // hover and pinned label, and the census area builders
@@ -70,7 +86,7 @@ const noRawMarkup = (html, message) => {
 
 // the dated-place popup
 {
-  const ctx = load(["escText", "osmObjectUrl", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1900 } });
+  const ctx = load(["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1900 }, IS_MOBILE: false });
   const hostile = {
     name: XSS, religion: XSS, denomination: XSS, end_reason: XSS,
     source: "reviewed_occupancy", start_year: 1850, end_year: XSS, still_active_asof: XSS,
@@ -79,25 +95,30 @@ const noRawMarkup = (html, message) => {
   const html = ctx.datedPlacePopupHtml(hostile, [174.7, -36.8]);
   noRawMarkup(html, "dated popup");
   assert.ok(!html.includes("Open OSM"), "a quote-breaking osm_type yields no OSM link");
+  assert.ok(!html.includes("Edit in OSM"), "nor an editor link");
   assert.ok(!/onmouseover="alert/.test(html), "no attribute escapes the quote");
   assert.ok(html.includes("Street View"), "the rest of the popup is kept");
   const badId = ctx.datedPlacePopupHtml({ name: "x", osm_type: "node", osm_id: '1"><script>' }, [1, 2]);
-  assert.ok(!badId.includes("Open OSM") && !/<script/.test(badId), "a non-digit id yields no link");
+  assert.ok(!badId.includes("Open OSM") && !badId.includes("Edit in OSM") && !/<script/.test(badId), "a non-digit id yields no link");
   const good = ctx.datedPlacePopupHtml({ name: "Chapel", osm_type: "way", osm_id: 77, religion: "christian" }, [1, 2]);
   assert.ok(good.includes('href="https://www.openstreetmap.org/way/77"'), "a valid object links");
+  assert.ok(/href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=77"[^>]*>Edit in OSM</.test(good), "and opens in the editor at that object, ampersand escaped");
+  const phone = load(["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1900 }, IS_MOBILE: true });
+  const onPhone = phone.datedPlacePopupHtml({ name: "Chapel", osm_type: "way", osm_id: 77 }, [1, 2]);
+  assert.ok(onPhone.includes("Open OSM") && !onPhone.includes("Edit in OSM"), "a phone keeps the object link and gets no editor link");
   assert.ok(good.includes("Chapel") && good.includes("christian"));
 }
 
 // a v2 annual record: the popup dates the cited period and names the counted
 // year, and its founding, not its counted year, decides "founded after"
 {
-  const ctx = load(["escText", "osmObjectUrl", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1980 } });
+  const ctx = load(["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1980 }, IS_MOBILE: false });
   const record = { name: "Chapel", source: "reviewed_occupancy", target_year: 1999, start_year: 1999, end_year: 1999, period_start_year: 1985, period_end_year: 2020, founding_year: 1985 };
   const html = ctx.datedPlacePopupHtml(record, [1, 2]);
   assert.ok(html.includes("1985 to 2020"), "the dated span is the period's");
   assert.ok(html.includes("in use in 1999"), "the counted year is named");
   assert.ok(html.includes("Founded after 1980"), "the founding year decides the later-foundations note");
-  const later = load(["escText", "osmObjectUrl", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1990 } });
+  const later = load(["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "datedPlacePopupHtml"], { censusState: { enabled: true, year: 1990 }, IS_MOBILE: false });
   assert.ok(!later.datedPlacePopupHtml(record, [1, 2]).includes("Founded after"), "a counted year after the selected one is not a founding");
   noRawMarkup(ctx.datedPlacePopupHtml({ ...record, target_year: 1999, name: XSS }, [1, 2]), "annual record popup");
 }

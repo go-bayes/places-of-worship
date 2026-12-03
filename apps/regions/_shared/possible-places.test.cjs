@@ -143,6 +143,8 @@ function context(map, extra = {}) {
     lift("function escText("),
     lift("function osmObjectUrl("),
     lift("function osmLinkHref("),
+    lift("function osmEditUrl("),
+    lift("function osmEditLinkHtml("),
     lift("function placeDisplayName("),
     lift("function placeLabelHtml("),
     lift("function possibleRadiusExpression("),
@@ -256,6 +258,7 @@ function interpolate(expr, z) {
   assert.match(html, /OpenStreetMap maps a church, mosque, temple, synagogue or chapel building here without tagging it as a place of worship, so it may be a former, converted or unconfirmed place, and it is not counted in the totals\./);
   assert.equal((consts.POSSIBLE_KIND_NOTE.match(/\. |\.$/g) || []).length, 1, "one sentence");
   assert.match(html, /href="https:\/\/www\.openstreetmap\.org\/way\/42"[^>]*>Open OSM</, "the osm record itself");
+  assert.match(html, /href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=42"[^>]*>Edit in OSM</, "and the editor at that record");
   assert.doesNotMatch(html, /Revise this place|popup-revise/);
   assert.match(html, />Street View</);
   assert.doesNotMatch(html, /Directions|From you|From pin/, "nothing that assumes a place in use");
@@ -596,6 +599,8 @@ function interactiveMap(rendered, isMobile) {
     assert.match(lastPopup().html, /popup-title">Unnamed place</);
     assert.match(lastPopup().html, /class="popup-revise" href="[^"]*osm_type=way&amp;osm_id=269736970"/);
     assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/way\/269736970"[^>]*>Open OSM</);
+    if (isMobile) assert.doesNotMatch(lastPopup().html, /Edit in OSM/, "the phone card is built without an editor link");
+    else assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=269736970"[^>]*>Edit in OSM</, "the desktop popup opens the editor at the record");
     click(90, 100);
     assert.match(lastPopup().html, /openstreetmap\.org\/way\/814470552/);
     assert.doesNotMatch(lastPopup().html, /popup-revise/);
