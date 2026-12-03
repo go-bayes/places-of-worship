@@ -90,8 +90,8 @@ assert.doesNotMatch(runtime, /census-legend-note[^\n]*today's/);
 // every html page that loads a changed script carries the bumped query
 // scripts with later changes carry their own stamps
 const stamps = {
-    "region-map.js": "20261203b", // the place card as a record, the list of places, the summary of traditions in view and the honest states; before that, edit in osm at the place; before that, nominate from the map pin: pin card, portal link, card refreshed when outlines land; before that, remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
-    "datamaps-switcher.js": "20261013a", // switcher rows prerender; warming waits for activation
+    "region-map.js": "20261203c", // search suggestions, the split summary, the area chooser, the page's own camera fragment and the first screen before the library; before that, the place card as a record, the list of places, the summary of traditions in view and the honest states; before that, edit in osm at the place; before that, nominate from the map pin: pin card, portal link, card refreshed when outlines land; before that, remove unrendered map controls; before that, a v2 place shown in exactly its counted years, its later foundation counted once
+    "datamaps-switcher.js": "20261203a", // the phone panel leads to the country's data; before that, switcher rows prerender and warming waits for activation
     "unvalidated-places.js": "20261124f", // september archives; theme edge redraw at the rounded zoom
     "verification-map.js": "20261202n", // nominate link branch and pin notice; before that, definition 0.1.7 labels, period cards with their own sources, provenance and clearance on every route, the coded claim kinds, the one-body gate and v2 periods with their links; the observation-date check moves to partial-date.js
     "partial-date.js": "20261125a", // the portal's observation-date check, reached by the shared date test
@@ -107,9 +107,9 @@ const stamps = {
     "review-map.js": "20261124f", // osm type and id from a clicked dot; theme control and dot edges on light streets
 };
 // stylesheets that changed with a script, checked the same way
-stamps["maplibre-flat.css"] = "20261203a"; // the summary of traditions in view, the bar's Places pill and the two-row bar
-stamps["map-shell.css"] = "20261203a"; // the place card as a record, the list of places, the correct-or-add panel and the banners
-stamps["region-map.css"] = "20261203a"; // the open summary above the census controls
+stamps["maplibre-flat.css"] = "20261203b"; // the five-cell phone bar and the split summary; before that, the summary of traditions in view, the bar's Places pill and the two-row bar
+stamps["map-shell.css"] = "20261203b"; // rem sizes, search suggestions and the first screen before the library; before that, the place card as a record, the list of places, the correct-or-add panel and the banners
+stamps["region-map.css"] = "20261203b"; // the census controls at the right, the area chooser and 44 px census controls; before that, the open summary above the census controls
 const scripts = Object.keys(stamps);
 const pages = [];
 (function walk(dir) {

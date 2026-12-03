@@ -27,7 +27,8 @@ const paletteStart = runtime.indexOf("const countLabels = [");
 const paletteBlock = runtime.slice(paletteStart, runtime.indexOf("];\n", paletteStart) + 3) +
   'const KNOWN_RELIGIONS = countLabels.filter((c) => c.key !== "unknown").map((c) => c.key);\nconst UNNAMED_PLACE = "Unnamed place";\n';
 function loadCard(names, extra = {}) {
-  const sandbox = { URL, CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}" } }, pinLocation: null, userLocation: null, ...extra };
+  // the correction route has its own tests (pin-nomination); here it is a stub
+  const sandbox = { URL, CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}" } }, pinLocation: null, userLocation: null, reviseLinkHtml: () => '<a class="popup-revise">Correct this record</a>', ...extra };
   const context = vm.createContext(sandbox);
   const body = names.map((name) => lift(`function ${name}(`)).join("\n");
   vm.runInContext(`${body}\n${paletteBlock}\n${recordBlock}\n${names.map((name) => `this.${name} = ${name};`).join("")}`, context);
@@ -127,6 +128,12 @@ const noRawMarkup = (html, message) => {
   const tagged = ctx.datedPlacePopupHtml({ name: "Chapel", start_year: 1850, end_year: 1900 }, [1, 2]);
   assert.ok(tagged.includes("Directions") && tagged.includes("Street View"), "a pinpoint place keeps both");
   assert.ok(tagged.includes("Not recorded"), "an unrecorded tradition says so in words");
+  // the dated card matches the snapshot card: a heading, a description list,
+  // the same status line and the correction route
+  assert.match(tagged, /<h2 class="popup-title">Chapel<\/h2>/);
+  assert.match(tagged, /<dl class="place-attrs place-facts">[^]*<dt class="place-attr-key">Dated<\/dt>/);
+  assert.ok(tagged.includes("From OpenStreetMap. Not reviewed by the project."), "the snapshot card's status wording");
+  assert.ok(tagged.includes("Correct this record"), "the correction route");
 }
 
 // a v2 annual record: the popup dates the cited period and names the counted

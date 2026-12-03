@@ -804,3 +804,150 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 @media (min-width: 641px) {
   body.places-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(360px, 42vw) + var(--safe-right)); }
 }
+
+/* type in rem inside the card, the list, the summary and the panels, so a
+   visitor's larger text setting scales them; the pills keep their px */
+.maplibregl-popup-content, #counts, .shell-sheet, .shell-panel, #census-panel,
+#census-fold, #dock, #onboard, .suggest-list {
+  --fs-chrome-xs: 0.8125rem;
+  --fs-chrome: 0.875rem;
+  --fs-chrome-lg: 1rem;
+  --fs-chrome-xl: 1.125rem;
+  --fs-chrome-2xl: 1.375rem;
+}
+
+/* the card's title is a heading and its facts a description list */
+.maplibregl-popup-content h2.popup-title { margin: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.maplibregl-popup-content dl.place-attrs dt,
+.maplibregl-popup-content dl.place-attrs dd { margin: 0; }
+
+/* the card's ways on: the next nearest place, and the others of its
+   tradition nearby */
+.maplibregl-popup-content .card-onward {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--chrome-line);
+}
+.maplibregl-popup-content .card-onward button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label label" "name meta";
+  gap: 1px 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-chrome);
+  text-align: left;
+  cursor: pointer;
+}
+.maplibregl-popup-content .card-onward button:hover { background: var(--chrome-line); }
+.maplibregl-popup-content .card-onward button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.maplibregl-popup-content .onward-label { grid-area: label; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.maplibregl-popup-content .onward-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
+.maplibregl-popup-content .onward-meta { grid-area: meta; align-self: end; color: var(--muted); font-size: var(--fs-chrome-xs); white-space: nowrap; }
+
+/* "Correct this record" carries who it is for beside it */
+.maplibregl-popup-content .revise-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.maplibregl-popup-content .invited-tag,
+.invited-note { font-size: var(--fs-chrome-xs); color: var(--muted); line-height: 1.35; }
+
+/* a hover label is read, never pressed: a click passes to the dot under it */
+.maplibregl-popup.hover-label,
+.maplibregl-popup.pinned-label { pointer-events: none; }
+.maplibregl-popup.hover-label *,
+.maplibregl-popup.pinned-label * { pointer-events: none; }
+
+/* the correct-or-add panel's two routes read as rows to press */
+.shell-panel a.panel-route {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+}
+.shell-panel a.panel-route .route-text { display: grid; gap: 2px; }
+.shell-panel a.panel-route .route-text > span { color: var(--muted); }
+.shell-panel a.panel-route .route-go { color: var(--ink); font-size: 1.25rem; line-height: 1; }
+.shell-panel a.panel-route:hover { background: var(--chrome-line); }
+#contribute-report { display: grid; gap: 4px; }
+#contribute-report .invited-note { margin: 0 10px; }
+#contribute-report .invited-note a { display: inline; padding: 0; color: #93c5fd; text-decoration: underline; }
+.shell-banner .shell-banner-link {
+  flex: none;
+  color: #93c5fd;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 10px 4px;
+}
+
+/* a standing message never sits over the opened summary: it moves above
+   the bar while the summary is open */
+body.summary-open .shell-banner {
+  top: auto;
+  bottom: calc(var(--bar-clear, 80px) + 8px);
+}
+
+/* suggestions under a field: the search field and the census area chooser */
+.suggest-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 4px;
+  max-height: min(50vh, 18rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: rgba(15, 23, 42, 0.97);
+  color: var(--ink);
+  font-size: var(--fs-chrome);
+}
+.suggest-option {
+  display: grid;
+  gap: 1px;
+  min-height: 44px;
+  align-content: center;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.suggest-option:hover,
+.suggest-option[aria-selected="true"] { background: rgba(59, 130, 246, 0.22); }
+.suggest-option[aria-selected="true"] { outline: 2px solid var(--action); outline-offset: -2px; }
+.suggest-label { font-weight: 600; overflow-wrap: anywhere; }
+.suggest-detail { font-size: var(--fs-chrome-xs); color: var(--muted); overflow-wrap: anywhere; }
+.search-note { margin: 4px 2px 0; font-size: var(--fs-chrome-xs); color: var(--muted); line-height: 1.35; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the first screen the page itself paints before the map library arrives:
+   the summary pill reading "Loading map…", the first-visit card (hidden by
+   the head script once dismissed) and the bar, all inert until the map's own
+   controls replace them */
+.boot-map { position: fixed; inset: 0; background: var(--bg, #0b1020); }
+.boot-pill { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; }
+.onboard-seen .boot-onboard { display: none !important; }
+.boot-bar .shell-pill { cursor: progress; }
+
+/* on a phone one sheet shows at a time: the open summary hides the census
+   controls behind it, and an open place card the round refresh button */
+@media (max-width: 640px) {
+  body.summary-open #top-center-controls { visibility: hidden; }
+  body:has(.maplibregl-popup.place-card-popup) #corner-refresh { visibility: hidden; }
+  .maplibregl-popup.place-card-popup { z-index: 4; }
+}

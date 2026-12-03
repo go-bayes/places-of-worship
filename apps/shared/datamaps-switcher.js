@@ -89,6 +89,29 @@
       @media (max-width: 640px) {
         a.dm-item { padding: 12px 10px; }
       }
+      /* a phone's bar folds the pill into one cell; the panel's first row
+         then carries the pill's own action */
+      #dm-lead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: calc(100% - 20px);
+        margin: 10px 10px 0;
+        min-height: 44px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(110, 231, 183, 0.45);
+        background: rgba(16, 185, 129, 0.14);
+        color: #d1fae5;
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+      #dm-lead[hidden] { display: none; }
+      #dm-lead:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
       .dm-sr {
         position: absolute;
         width: 1px;
@@ -108,6 +131,7 @@
     let listEl = null;
     let filterEl = null;
     let statusEl = null;
+    let leadEl = null;
     let activeIndex = -1;
     let loading = false;
     let wasKeyboard = false;
@@ -416,6 +440,7 @@
       panel.setAttribute("aria-label", "Country data maps");
       panel.hidden = true;
       panel.innerHTML = `
+        <button type="button" id="dm-lead" hidden></button>
         <div class="dm-search-row">
           <input id="dm-filter" type="search" placeholder="Filter countries…" aria-label="Filter countries" autocomplete="off"
             role="combobox" aria-expanded="true" aria-controls="dm-list" aria-autocomplete="list">
@@ -430,7 +455,34 @@
       statusEl = panel.querySelector("#dm-status");
       filterEl.addEventListener("input", () => renderList(filterEl.value));
       filterEl.addEventListener("keydown", onFilterKeys);
+      leadEl = panel.querySelector("#dm-lead");
+      leadEl.addEventListener("click", () => {
+        closePanel();
+        goTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+      });
       addRowPrerenderRule();
+    }
+
+    // when the pill's main zone is hidden (a phone's bar folds the pill
+    // into one cell), its working state (the census switch, the offer of
+    // another country or the zoom hint) leads the panel as a row of its own
+    function renderLead() {
+      if (!leadEl) return;
+      const hidden = goTrigger.getClientRects().length === 0;
+      const working = shell.classList.contains("offering") || shell.classList.contains("hinting") ||
+        goTrigger.getAttribute("role") === "button";
+      if (!hidden || !working) {
+        leadEl.hidden = true;
+        return;
+      }
+      const long = goTrigger.querySelector(".dm-label-long");
+      const text = goTrigger.getAttribute("aria-label") || (long ? long.textContent : goTrigger.textContent);
+      leadEl.textContent = String(text || "").replace(/\s+/g, " ").trim();
+      const arrow = document.createElement("span");
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.textContent = shell.classList.contains("offering") ? "→" : "";
+      leadEl.appendChild(arrow);
+      leadEl.hidden = !leadEl.textContent.trim();
     }
 
     // a country row the pointer rests on (about 200 ms) or presses is
@@ -640,6 +692,7 @@
       if (caretTrigger) caretTrigger.setAttribute("aria-expanded", "true");
       placePanel();
       filterEl.value = "";
+      renderLead();
       renderList("");
       // focusing the filter on touch devices pops the keyboard over the
       // list, so autofocus needs a keyboard activation or a fine pointer

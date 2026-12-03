@@ -60,9 +60,10 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     rowNoted: () => false, rowSmallCell: () => false, rowSmallDenominator: () => false,
     censusAreaHeaderHtml: (name) => name, map: {}, trackPlacePopup() {},
     IS_MOBILE: false, clampPopupToViewport() {}, requestAnimationFrame: (fn) => fn(),
+    foldCensusOnPhone() {}, PLACE_SNAPSHOT: null,
     maplibregl: { Popup: function () { return popup; } },
   };
-  vm.runInNewContext(["escText", "openCensusPopup"].map(lift).join("\n"), context);
+  vm.runInNewContext(["escText", "censusPlaceTotalHtml", "openCensusPopup"].map(lift).join("\n"), context);
   const render = (rows) => {
     context.censusActive = () => ({
       years: rows.map((row) => row.year),
@@ -74,7 +75,10 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
   const auckland = ta.rows.filter((row) => row.area_code === "076");
   const aucklandPopup = render(auckland);
   const snapshotNote = "OpenStreetMap objects tagged amenity=place_of_worship as at 1 September 2026";
-  eq((aucklandPopup.match(/<td>1018<\/td>/g) || []).length, 3, "the Auckland counts come from the September area summary");
+  eq((aucklandPopup.match(/<td>1018<\/td>/g) || []).length, 0, "the place count is not repeated in each census year's row");
+  eq((aucklandPopup.match(/1,018 mapped places of worship/g) || []).length, 1, "the Auckland count, from the September area summary, is given once below the census years");
+  ok(aucklandPopup.indexOf("1,018 mapped places of worship") > aucklandPopup.indexOf("</table>"), "the count sits below the table");
+  ok(!/<th>Places<\/th>|<th>Per 10k<\/th>/.test(aucklandPopup), "no place columns in the table");
   ok(aucklandPopup.includes(snapshotNote), "Auckland's footnote names its own snapshot");
   ok(!aucklandPopup.includes("2026-09-01"), "the popup shows the snapshot date once in display format");
   const firstSa2 = sa2.rows.filter((row) => row.area_code === sa2.rows[0].area_code);

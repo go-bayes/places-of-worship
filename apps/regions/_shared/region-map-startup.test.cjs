@@ -50,7 +50,17 @@ ok(/map\.once\("load", armWhenIdle\)/.test(arm), "arming waits for map load");
 ok(/afterLoadWhenIdle\(armOffers\);/.test(runtime), "the handoff arms after load and idle");
 ok(/if \(HANDOFF_HOME\) afterLoadWhenIdle\(\(\) => readRegionManifest\(\)\.then\(applyHomeShade\)\.catch\(\(\) => \{\}\)\);/.test(runtime),
   "the home shade reads the manifest after load and idle, on country pages only");
-ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 2, "the handoff and the home shade are the manifest's only readers");
+ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 3, "the handoff, the exact names the global map loads on demand and the home shade are the manifest's only readers");
+// the global map's first screen fetches neither the manifest nor the outlines:
+// it names countries from the registry it already holds, and loads the exact
+// shapes only when a pin, a report or the contribute panel needs them
+{
+  const exact = runtime.slice(runtime.indexOf("function loadExactRegions() {"), runtime.indexOf("let handoffArmed = false;"));
+  ok(/if \(HANDOFF_HOME \|\| RC\.disableBorderHandoff\) return Promise\.resolve\(\);/.test(exact), "only the global map loads the exact shapes");
+  ok(/exactRegionsRead = readRegionManifest\(\)/.test(exact) && /world-outlines\.json/.test(exact), "the manifest, then the outlines, once");
+  ok((runtime.match(/void loadExactRegions\(\);/g) || []).length >= 3, "a pin, a report and the contribute panel each ask for them");
+  ok(/minzoom: POLYGONS_MIN_ZOOM/.test(runtime), "the census polygons wait for a zoom that can show them");
+}
 ok(!/^\s*armOffers\(\);/m.test(runtime) && !/addEventListener\("load", armOffers/.test(runtime), "no direct or window-load arming remains");
 // late arrival: each consumer of the manifest copes with null
 ok(/if \(!handoffRegions\) return null;/.test(runtime), "neighbour lookup tolerates a missing manifest");
@@ -61,7 +71,7 @@ ok(/if \(handoffRegions\) setOffer\(/.test(runtime), "reset tolerates a missing 
 ok(/\n\s+updateBorderHandoff\(\);\n\s+\}\)\n\s+\.catch/.test(runtime), "arrival re-derives the pill");
 
 // late arrival keeps the latest fix and judges it when the manifest lands
-ok(/handoffRegions = doc\.regions;\n[^\n]*\n\s*judgeFix\(\);/.test(runtime), "arrival judges a fix received earlier");
+ok(/if \(!handoffRegions\) handoffRegions = doc\.regions;\n\s*handoffArmed = true;\n[^\n]*\n\s*judgeFix\(\);/.test(runtime), "arrival judges a fix received earlier");
 ok(/if \(lastFixWasAbroad\) foldCensusForAbroad\(\);/.test(runtime), "the default census enable respects a foreign fix");
 {
   // behavioural: run the real fix handler and judge function against stubs

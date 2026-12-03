@@ -33,10 +33,11 @@ function load(extra = {}) {
   vm.runInContext([
     "escText", "osmObjectUrl", "osmLinkHref", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "reviseLinkHtml",
     "denominationLabelMap", "filterChipLabel", "traditionCondition", "focusOpacityExpression", "focusStrokeExpression",
-    "placeListKey", "nearestPlaces", "placesHeading", "placesCountText", "nearMeBounds", "roundCameraHash", "mapProblemMessage",
-    "haversineMetres"
-  ].map((name) => lift(`function ${name}(`)).join("\n") + `\n${palette}\n${recordBlock}\n` +
-    "this.api = { placeTitles, tagWords, denominationWords, traditionKey, traditionWords, traditionMarkSvg, placeSnapshotDate, PLACE_SNAPSHOT, recordStatusLine, roundedDistanceWords, placeFactsHtml, placeActionsHtml, placeCardHtml, denominationLabelMap, filterChipLabel, focusOpacityExpression, focusStrokeExpression, placeListKey, nearestPlaces, placesHeading, placesCountText, nearMeBounds, roundCameraHash, mapProblemMessage, haversineMetres, KNOWN_RELIGIONS, TRADITION_MARK_SHAPES, setLabels: (m) => { denominationLabelByAlias = m; } };",
+    "placeListKey", "nearestPlaces", "placesHeading", "placesCountText", "nearMeBounds", "parseCameraHash", "cameraHashValue", "mapProblemMessage",
+    "haversineMetres", "placeDisplayName", "searchFold", "geocodeKindWord", "geocodeZoom", "geocodeCandidate", "photonParts", "nominatimParts",
+    "geocodeCandidates", "placeNameCandidates", "mergeSearchCandidates", "registryRegions", "censusAreaMatches", "geometryBounds"
+  ].map((name) => lift(`function ${name}(`)).join("\n") + `\nconst SEARCH_MIN_CHARS = 3;\nconst SEARCH_LIMIT = 5;\n${runtime.slice(runtime.indexOf("const GEOCODE_KIND_WORDS = {"), runtime.indexOf("};\n", runtime.indexOf("const GEOCODE_KIND_WORDS = {")) + 3)}\n${palette}\n${recordBlock}\n` +
+    "this.api = { placeTitles, tagWords, denominationWords, traditionKey, traditionWords, traditionMarkSvg, placeSnapshotDate, PLACE_SNAPSHOT, recordStatusLine, roundedDistanceWords, placeFactsHtml, placeActionsHtml, placeCardHtml, onwardPlaces, onwardHtml, focusKeyFor, denominationLabelMap, filterChipLabel, traditionCondition, focusOpacityExpression, focusStrokeExpression, placeListKey, nearestPlaces, placesHeading, placesCountText, nearMeBounds, parseCameraHash, cameraHashValue, mapProblemMessage, haversineMetres, geocodeCandidate, photonParts, nominatimParts, geocodeCandidates, placeNameCandidates, mergeSearchCandidates, registryRegions, censusAreaMatches, geometryBounds, KNOWN_RELIGIONS, TRADITION_MARK_SHAPES, setLabels: (m) => { denominationLabelByAlias = m; } };",
   context);
   return context.api;
 }
@@ -115,16 +116,19 @@ function load(extra = {}) {
   const props = { name: "<b>St Mary</b>", name_en: "St Mary's", religion: "christian", denomination: "roman_catholic", start_date: "1888", osm_type: "way", osm_id: 5 };
   const html = api.placeCardHtml(props, [174.7, -41.3], { name: "St Mary", copy: true, streetViewPanel: "pano-1" });
   assert.ok(html.includes("&lt;b&gt;St Mary&lt;/b&gt;") && !html.includes("<b>"), "the title is escaped");
-  const order = ["popup-title", "popup-subtitle", "Tradition", "Denomination", "In use since", "place-status", "popup-actions"].map((s) => html.indexOf(s));
+  const order = ["popup-title", "popup-subtitle", "Tradition", "Denomination", "Recorded start", "place-status", "popup-actions"].map((s) => html.indexOf(s));
+  assert.match(html, /<h2 class="popup-title">/, "the card's title is a heading");
+  assert.match(html, /<dl class="place-attrs place-facts">(<div class="place-attr"><dt class="place-attr-key">[^<]+<\/dt><dd class="place-attr-val">[^]*?<\/dd><\/div>){3}<\/dl>/, "the facts are a description list of three");
+  assert.doesNotMatch(html, /In use since/, "the start reads as recorded, not as use");
   assert.deepEqual(order, [...order].sort((a, b) => a - b), "title, english name, facts, status, actions");
   assert.ok(html.includes("Catholic") && !html.includes("roman_catholic<"), "the denomination in words");
   assert.match(html, /1888 <span class="fact-source">OpenStreetMap tag<\/span>/);
-  assert.match(html, /class="sv-toggle" aria-expanded="false" aria-controls="pano-1">Street View</, "street view is a button on a desktop with the embed");
+  assert.match(html, /class="sv-toggle" aria-expanded="false" aria-controls="pano-1">Load Google Street View</, "the desktop button says it loads google street view");
   assert.match(html, /<div class="streetview" id="pano-1" hidden><\/div>/, "no box is reserved until it is asked for");
   assert.match(html, />Directions<span class="link-dest">Google Maps ↗<\/span>/);
   assert.match(html, />Open in OpenStreetMap</);
   assert.match(html, />Edit in OSM</);
-  assert.match(html, />Correct this record</);
+  assert.match(html, />Correct this record<\/a><span class="invited-tag">For invited contributors<\/span>/, "the correction route says who it is for");
   assert.doesNotMatch(html, /Drag to move|popup-drag-toast/);
   const bare = api.placeCardHtml({ name: "" }, [0, 0], {});
   assert.equal((bare.match(/Not recorded/g) || []).length, 3, "three unknown facts, each in words");
@@ -140,7 +144,31 @@ function load(extra = {}) {
   assert.doesNotMatch(approximate, /Directions|Street View/, "an approximate place gets neither");
   const back = api.placeCardHtml(props, [1, 2], { fromList: true });
   assert.match(back, /class="card-back">Back to the list</);
-  checks += 19;
+  checks += 23;
+}
+
+// 6b. the card's ways on, from the places drawn: the next nearest and the
+// others of the same tradition
+{
+  const api = load();
+  const row = (key, religion, metres, name) => ({ key, metres, coords: [0, 0], props: { name, religion } });
+  const rows = [row("way/1", "christian", 0, "Self"), row("node/2", "muslim", 120, "Masjid"), row("node/3", "christian", 300, "St John's"), row("node/4", "", 500, "Hall")];
+  const onward = api.onwardPlaces(rows, "way/1", "christian", api.KNOWN_RELIGIONS);
+  assert.equal(onward.next.key, "node/2", "the next nearest leaves this place out");
+  assert.deepEqual([...onward.same.map((r) => r.key)], ["node/3"], "others of the same tradition");
+  assert.deepEqual([...api.onwardPlaces(rows, "way/1", "unrecorded", api.KNOWN_RELIGIONS).same.map((r) => r.key)], ["node/4"]);
+  assert.equal(api.focusKeyFor("bahai", api.KNOWN_RELIGIONS), "other");
+  assert.equal(api.focusKeyFor("", api.KNOWN_RELIGIONS), "unrecorded");
+  assert.equal(api.focusKeyFor("Muslim", api.KNOWN_RELIGIONS), "muslim");
+  const html = api.onwardHtml(onward, "Christian");
+  assert.match(html, /<nav class="card-onward" aria-label="Nearby places">/);
+  assert.match(html, /data-way="next"><span class="onward-label">Next nearest<\/span><span class="onward-name">Masjid<\/span><span class="onward-meta">about 120 m<\/span>/);
+  assert.match(html, /data-way="same"><span class="onward-label">Others of this tradition nearby<\/span><span class="onward-name">1 Christian place in view<\/span>/);
+  assert.equal(api.onwardHtml({ next: null, same: [] }, "Christian"), "", "nothing drawn nearby: no block");
+  assert.doesNotMatch(api.onwardHtml({ next: { ...rows[1], props: { name: "<i>x</i>" } }, same: [] }, "Muslim"), /<i>/, "names are escaped");
+  // the dots' condition for the split rows
+  assert.deepEqual(JSON.parse(JSON.stringify(api.traditionCondition("unrecorded", ["christian"]))), ["match", ["downcase", ["to-string", ["coalesce", ["get", "religion"], "unknown"]]], ["unknown", ""], true, false]);
+  checks += 12;
 }
 
 // 7. the list of places: one row per object, nearest first, at most the limit
@@ -158,7 +186,8 @@ function load(extra = {}) {
   assert.equal(api.placeListKey({}, [1, 2]), "at/1.000000,2.000000");
   assert.equal(api.placesHeading("user"), "Nearest to you");
   assert.equal(api.placesHeading("pin"), "Nearest to the pin");
-  assert.equal(api.placesHeading("search", "12 Cuba Street"), "Nearest to “12 Cuba Street”");
+  assert.equal(api.placesHeading("search", "Cuba Street, Te Aro, Wellington"), "Nearest to Cuba Street, Te Aro, Wellington");
+  assert.equal(api.placesHeading("near", "St Mary"), "Near St Mary");
   assert.equal(api.placesHeading("view", "", "filters on"), "Places in this view · filters on");
   assert.equal(api.placesHeading("view", "", "Muslim only"), "Places in this view · Muslim only");
   assert.equal(api.placesCountText(50, 212, "user"), "The nearest 50 of 212 places in view, nearest first");
@@ -175,15 +204,23 @@ function load(extra = {}) {
   checks += 2;
 }
 
-// 9. the address bar's camera is rounded while a location fix is held
+// 9. the address bar's camera: this page reads and writes it, and a view
+// that came from the visitor's location never reaches it
 {
   const api = load();
-  assert.equal(api.roundCameraHash("#map=15.2/-41.28654/174.77621", 2), "#map=15.2/-41.29/174.78");
-  assert.equal(api.roundCameraHash("#map=15.2/-41.28654/174.77621/30/40&f=muslim", 2), "#map=15.2/-41.29/174.78/30/40&f=muslim");
-  assert.equal(api.roundCameraHash("#f=muslim&map=12/1.23456/2.34567", 2), "#f=muslim&map=12/1.23/2.35");
-  assert.equal(api.roundCameraHash("#f=muslim", 2), "#f=muslim");
-  assert.match(runtime, /return userLocation \? roundCameraHash\(hash, 2\) : hash;/, "the wrapped hash writer rounds only while a fix is held");
-  checks += 5;
+  const cam = api.parseCameraHash("15.2/-41.28654/174.77621/30/40");
+  assert.deepEqual(JSON.parse(JSON.stringify(cam)), { zoom: 15.2, center: [174.77621, -41.28654], bearing: 30, pitch: 40 });
+  assert.equal(api.parseCameraHash("6/95/1"), null, "a latitude off the globe is refused");
+  assert.equal(api.parseCameraHash("x/1/2"), null);
+  assert.equal(api.parseCameraHash(null), null);
+  assert.equal(api.cameraHashValue({ zoom: 15.234, center: [174.776214, -41.286543], bearing: 0, pitch: 0 }), "15.23/-41.286543/174.776214", "maplibre's precision for the zoom");
+  assert.equal(api.cameraHashValue({ zoom: 4, center: [174.7762, -41.2865], bearing: 12.34, pitch: 0 }), "4/-41.29/174.78/12.3");
+  assert.equal(api.cameraHashValue({ zoom: 10, center: [1, 2], bearing: 0, pitch: 30 }), "10/2/1/0/30");
+  assert.match(runtime, /hash: false,/, "maplibre's own hash writer is off");
+  assert.doesNotMatch(runtime, /map\._hash|_updateHashUnthrottled|getHashString|_watchState === "BACKGROUND" \? 2/, "no private hash fields");
+  assert.match(runtime, /if \(viewFromLocation\) return;\n  lastHandView = currentView\(\);\n  writeCameraHash\(lastHandView\);/, "a located view never reaches the fragment");
+  assert.match(runtime, /movingByHand = Boolean\(event && event\.originalEvent\);/, "a move by hand is one maplibre reports a gesture for");
+  checks += 11;
 }
 
 // 10. the filter words count a tradition once, and one tradition shown alone
@@ -224,6 +261,68 @@ function load(extra = {}) {
   assert.doesNotMatch(runtime, /contribute-sheet/, "one panel on every layout");
   assert.doesNotMatch(runtime, /\bon[a-z]+="/, "no inline handlers in the injected markup");
   checks += 9;
+}
+
+// 13. search candidates: labelled, place names first among the loaded tiles,
+// then addresses, with the kind, locality and country in the label
+{
+  const api = load();
+  const photon = api.photonParts({ geometry: { coordinates: [174.7745, -41.2925] }, properties: { name: "Cuba Street", type: "street", osm_key: "highway", district: "Te Aro", city: "Wellington", country: "New Zealand", countrycode: "NZ" } });
+  const c = api.geocodeCandidate(photon);
+  assert.equal(c.label, "Cuba Street");
+  assert.equal(c.detail, "Street · Te Aro, Wellington, New Zealand");
+  assert.equal(c.heading, "Cuba Street, Te Aro, Wellington", "the list's heading names the match and its locality");
+  assert.equal(c.zoom, 16);
+  const house = api.geocodeCandidate(api.photonParts({ geometry: { coordinates: [1, 2] }, properties: { housenumber: "12", street: "Cuba Street", type: "house", city: "Wellington", country: "New Zealand" } }));
+  assert.equal(house.label, "12 Cuba Street");
+  assert.equal(house.detail, "Address · Wellington, New Zealand");
+  const town = api.geocodeCandidate(api.nominatimParts({ lat: "-41.1", lon: "175.0", name: "Upper Hutt", addresstype: "town", category: "place", type: "town", address: { town: "Upper Hutt", country: "New Zealand", country_code: "nz" } }));
+  assert.equal(town.detail, "Town · New Zealand", "a town is not its own locality");
+  assert.equal(api.geocodeCandidate({ name: "", lng: 1, lat: 2 }), null);
+  const abroad = api.photonParts({ geometry: { coordinates: [-0.1, 51.5] }, properties: { name: "Cuba Street", type: "street", city: "London", country: "United Kingdom", countrycode: "GB" } });
+  const both = api.geocodeCandidates([abroad, photon], "nz");
+  assert.deepEqual([...both.map((x) => x.detail)], ["Street · Te Aro, Wellington, New Zealand", "Street · London, United Kingdom"], "the page's own country first");
+  const item = (key, name, lng) => ({ key, coords: [lng, 0], props: { name, religion: "christian" }, feature: {} });
+  const places = api.placeNameCandidates("st m", [item("n/1", "Church of St Mary", 3), item("n/2", "St Michael", 5), item("n/3", "Other", 1), item("n/2", "St Michael", 5)], [0, 0], api.haversineMetres, 5);
+  assert.deepEqual([...places.map((p) => p.label)], ["Church of St Mary", "St Michael"], "a word that starts with the text, nearer first, each once");
+  assert.equal(places[0].detail, "Mapped place · Christian");
+  assert.equal(api.placeNameCandidates("st", [item("n/1", "St Mary", 1)], [0, 0], api.haversineMetres, 5).length, 0, "three characters at least");
+  assert.equal(api.placeNameCandidates("marie", [item("n/1", "Sainte-Marié", 1)], [0, 0], api.haversineMetres, 5).length, 1, "accents fold");
+  const filter = { kind: "filter", label: "Show Muslim places only" };
+  const p = (n) => ({ kind: "place", label: `p${n}` });
+  const a = (n) => ({ kind: "address", label: `a${n}` });
+  assert.deepEqual([...api.mergeSearchCandidates(filter, [p(1), p(2), p(3), p(4)], [a(1), a(2), a(3)]).map((x) => x.label)], ["Show Muslim places only", "p1", "p2", "a1", "a2"], "five at most, addresses keep two places");
+  assert.deepEqual([...api.mergeSearchCandidates(null, [p(1)], [a(1), a(2), a(3), a(4), a(5)]).map((x) => x.label)], ["p1", "a1", "a2", "a3", "a4"]);
+  assert.match(runtime, /Typed text is sent to the Photon and Nominatim address services\./);
+  assert.doesNotMatch(runtime, /maptiler\.com\/geocoding/, "search calls only the two services it names");
+  assert.match(runtime, /nominatimLookup\(query\)/);
+  assert.match(runtime, /if \(opts\.submit && \(parts === GEOCODE_FAILED \|\| !parts\.length\)\) \{\n\s+const fallback = await nominatimLookup\(query\);/, "nominatim only on submit");
+  assert.match(runtime, /return \{ lng: Math\.round\(normaliseLng\(centre\[0\]\) \* 10\) \/ 10, lat: Math\.round\(centre\[1\] \* 10\) \/ 10 \};/, "the bias is the centre to one decimal");
+  assert.match(runtime, /const centre = handChosenCentre\(\);/, "never the visitor's own position");
+  checks += 21;
+}
+
+// 14. the global map's first offers come from the registry it already holds;
+// an area by name; a polygon's box
+{
+  const api = load();
+  const regions = api.registryRegions({ countries: [
+    { code: "nz", name: "New Zealand", bbox: [166.4, -47.3, -176.2, -34.4], page: true },
+    { code: "au", name: "Australia", bbox: [112.9, -43.7, 153.6, -10.6], page: true },
+    { code: "zz", name: "No page", bbox: [1, 2, 3, 4], page: false }
+  ] });
+  assert.deepEqual(JSON.parse(JSON.stringify(regions)), [
+    { code: "nz", name: "New Zealand", boxes: [[166.4, -47.3, 180, -34.4], [-180, -47.3, -176.2, -34.4]] },
+    { code: "au", name: "Australia", boxes: [[112.9, -43.7, 153.6, -10.6]] }
+  ], "page countries only; a box across the antimeridian splits in two");
+  const features = ["Wellington City", "Lower Hutt City", "Wellington", "Ōtorohanga District"].map((name) => ({ properties: { name } }));
+  assert.deepEqual([...api.censusAreaMatches(features, "name", "well").map((m) => m.name)], ["Wellington", "Wellington City"], "starts-with first, then by name");
+  assert.deepEqual([...api.censusAreaMatches(features, "name", "otoro").map((m) => m.name)], ["Ōtorohanga District"], "macrons fold");
+  assert.deepEqual([...api.censusAreaMatches(features, "name", "city").map((m) => m.name)], ["Lower Hutt City", "Wellington City"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(api.geometryBounds({ type: "MultiPolygon", coordinates: [[[[1, 2], [3, 4], [1, 4], [1, 2]]], [[[5, -1], [6, 0], [5, 0], [5, -1]]]] }))), [[1, -1], [6, 4]]);
+  assert.equal(api.geometryBounds(null), null);
+  assert.doesNotMatch(runtime.slice(runtime.indexOf("const armOffers = () => {"), runtime.indexOf("afterLoadWhenIdle(armOffers);")), /world-outlines/, "the outlines wait until a country must be named exactly");
+  checks += 7;
 }
 
 console.log(`place-record: ${checks} checks passed`);

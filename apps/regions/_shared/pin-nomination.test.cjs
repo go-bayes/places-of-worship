@@ -43,6 +43,7 @@ function load({ portal = null, rc = {}, region = null } = {}) {
     countryUnderPoint: () => region,
     UNNAMED_PLACE: "Unnamed place",
     placeCountryOverrides: new Map(),
+    loadExactRegions: async () => null,
     window: { POW_COUNTRY_REGISTRY: { countries: [{ code: "nz" }, { code: "uk" }, { code: "fj" }] } },
     normaliseLng,
     escText: (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
@@ -123,9 +124,9 @@ const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
 {
   const place = { osm_type: "way", osm_id: 12345 };
   const run = (opts) => load(opts).reviseLinkHtml("St Paul's & Co", "-41.286500", "174.776200", place);
-  const rest = "&amp;lat=-41.286500&amp;lng=174.776200&amp;name=St+Paul%27s+%26+Co&amp;osm_type=way&amp;osm_id=12345\" title=\"Open the contributor portal at this place. Contributors sign in; others can ask to join.\">Correct this record</a>";
+  const rest = "&amp;lat=-41.286500&amp;lng=174.776200&amp;name=St+Paul%27s+%26+Co&amp;osm_type=way&amp;osm_id=12345\">Correct this record</a><span class=\"invited-tag\">For invited contributors</span></span>";
   const tail = `&amp;revise=1${rest}`;
-  const head = (base) => `<a class="popup-revise" href="${base}`;
+  const head = (base) => `<span class="revise-group"><a class="popup-revise" href="${base}`;
   assert.equal(
     run({ portal: { href: "../nz/verification.html" } }),
     `${head("../nz/verification.html?revise=1")}${rest}`,
@@ -167,6 +168,7 @@ function loadCard(opts, cleared) {
   const ctx = load(opts);
   const body = lift("function pinCardElement(");
   ctx.clearPin = () => { cleared.count += 1; };
+  ctx.loadExactRegions = async () => null;
   vm.runInContext(`${body}\nthis.pinCardElement = pinCardElement;`, ctx);
   return ctx;
 }
@@ -180,8 +182,8 @@ function loadCard(opts, cleared) {
   assert.ok(nodes.some((n) => n.textContent === "-41.28650, 174.77620"), "the card shows the pin to five decimals");
   const links = nodes.filter((n) => n.tag === "a");
   assert.equal(links.length, 1, "one link");
-  assert.equal(links[0].textContent, "Nominate missing PoW here");
-  assert.ok(nodes.some((n) => n.className === "pin-card-note" && /contributor account/.test(n.textContent)), "the card says reporting needs a contributor account before the hand-off");
+  assert.equal(links[0].textContent, "Report a missing place here");
+  assert.ok(nodes.some((n) => n.className === "pin-card-note" && /^For invited contributors/.test(n.textContent)), "the card says who reporting is for before the hand-off");
   assert.equal(
     links[0].attributes.href,
     ctx.portalReviseHref("", "-41.286500", "174.776200", null, "nominate")
@@ -258,7 +260,8 @@ function loadCard(opts, cleared) {
     map: {},
     document: stubDocument(),
     showClickHint() {},
-    referenceChanged() {}
+    referenceChanged() {},
+    loadExactRegions: async () => null
   });
   const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "onPinKeydown"];
   vm.runInContext(
@@ -435,7 +438,7 @@ function loadCard(opts, cleared) {
   assert.equal(runtime.split("tap it for options").length - 1, 1, "the drop hint reads tap it for options");
   assert.ok(runtime.includes("Measuring from pin — tap it for options"));
   // an address search drops its pin quietly and opens the nearest places instead
-  assert.ok(runtime.includes('setPin({ lng: lon, lat: lat }, { quiet: true });\n    openPlacesPanel({ kind: "search", label: query, origin: [lon, lat] });'));
+  assert.ok(runtime.includes('setPin({ lng: lon, lat }, { quiet: true });\n  openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat] });'));
   assert.ok(runtime.includes('pinElement.addEventListener("click", (event) => onPinClick(event))'), "the pin's click runs onPinClick");
   assert.ok(runtime.includes('pinElement.addEventListener("keydown", (event) => onPinKeydown(event))'), "the pin's keydown runs onPinKeydown");
   assert.ok(/function refreshPinCard\(\) \{[\s\S]{0,700}replaceChildren[\s\S]{0,700}again\.focus\(\)/.test(runtime), "refreshing the card updates it in place and keeps the focused control");

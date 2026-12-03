@@ -73,6 +73,8 @@ function make({ mobile = false, loads = true } = {}) {
   const sandbox = {
     IS_MOBILE: mobile,
     HAS_CENSUS: true,
+    countsUserEnabled: false,
+    closeSummary() {},
     RC: { dataNoun: "Census", datedPlaces: "x" },
     censusState: { enabled: false, level: "sa2", year: 2018, metric: "x" },
     censusToggle: toggle,

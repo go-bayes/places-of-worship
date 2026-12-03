@@ -264,7 +264,7 @@ function interpolate(expr, z) {
     { id: "w42", osm_id: 42, osm_type: "way", name: "St <Jude>", religion: "unknown", denomination: "" },
     [174.75, -41.28]
   );
-  assert.match(html, /<span class="popup-title">St &lt;Jude&gt;<\/span>/, "the name, escaped");
+  assert.match(html, /<h2 class="popup-title">St &lt;Jude&gt;<\/h2>/, "the name, escaped");
   assert.match(html, /<div class="place-note"><strong>Possible or former place of worship<\/strong><\/div>/);
   assert.match(html, /OpenStreetMap maps a church, mosque, temple, synagogue or chapel building here without tagging it as a place of worship, so it may be a former, converted or unconfirmed place, and it is not counted in the totals\./);
   assert.equal((consts.POSSIBLE_KIND_NOTE.match(/\. |\.$/g) || []).length, 1, "one sentence");
@@ -273,15 +273,15 @@ function interpolate(expr, z) {
   assert.doesNotMatch(html, /Revise this place|popup-revise/);
   assert.match(html, />Street View</);
   assert.doesNotMatch(html, /From you|From pin/, "no distance that assumes a place in use");
-  assert.match(html, /Tradition<\/span><span class="place-attr-val">[^]*Not recorded/, "an unknown religion reads as not recorded");
+  assert.match(html, /Tradition<\/dt><dd class="place-attr-val">[^]*Not recorded/, "an unknown religion reads as not recorded");
   assert.match(html, /From OpenStreetMap, snapshot 1 September 2026\. Not reviewed by the project\./, "the status line");
   // the title precedes the kind, which precedes the sentence
   assert.ok(html.indexOf("popup-title") < html.indexOf(consts.POSSIBLE_KIND_LABEL));
   assert.ok(html.indexOf(consts.POSSIBLE_KIND_LABEL) < html.indexOf("OpenStreetMap maps"));
   const unnamed = api.possiblePlacePopupHtml({ name: "", osm_id: 7, osm_type: "node", religion: "christian", denomination: "anglican" }, [0, 0]);
-  assert.match(unnamed, /<span class="popup-title">Unnamed place<\/span>/, "never an empty title");
-  assert.match(unnamed, /Tradition<\/span><span class="place-attr-val">[^]*Christian/);
-  assert.match(unnamed, /Denomination<\/span><span class="place-attr-val">Anglican/);
+  assert.match(unnamed, /<h2 class="popup-title">Unnamed place<\/h2>/, "never an empty title");
+  assert.match(unnamed, /Tradition<\/dt><dd class="place-attr-val">[^]*Christian/);
+  assert.match(unnamed, /Denomination<\/dt><dd class="place-attr-val">Anglican/);
   assert.match(unnamed, /openstreetmap\.org\/node\/7/);
   const keyless = api.possiblePlacePopupHtml({}, [174.5, -41.5]);
   assert.match(keyless, /openstreetmap\.org\/\?mlat=-41\.500000&amp;mlon=174\.500000/, "no key: the map at the point");
@@ -471,7 +471,10 @@ function interactiveMap(rendered, isMobile) {
     basemapSelect: select, basemapOptions: [{ id: "light" }, { id: "satellite", style: {} }],
     defaultBasemapId: "light", activeBasemapId: "light", setTerrainStateFromBasemap() {},
     updateTerrainToggleAvailability() {}, filtersBootstrapped: false,
-    censusState: { enabled: true, year: 2000 }, activeDomainId: "religion",
+    censusState: { enabled: true, year: 2000 }, activeDomainId: "religion", censusPanelOpen: false, censusLayerOff: () => false,
+    placesIsOpen: () => false, stepAsideFromList() {}, collectPlaceRows: () => ({ rows: [] }), setTraditionFocus() {},
+    placeListKey: (props) => `${props.osm_type}/${props.osm_id}`, focusKeyFor: (r) => r || "unrecorded",
+    onwardPlaces: () => ({ next: null, same: [] }), onwardHtml: () => "",
     countLabels: ["christian", "muslim", "unknown"].map((key) => ({ key })),
     KNOWN_RELIGIONS: ["christian", "muslim"],
     religionFilterState: { christian: true, muslim: false, unknown: true },
