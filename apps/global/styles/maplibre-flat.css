@@ -201,7 +201,7 @@
        the select hides on phones (map-shell.css), which fixes the theme to
        backdrop there (the credit fallback still guards it). select chrome
        comes from .shell-pill-select in the shared sheet. */
-    #basemapSelect { max-width: 120px; }
+    #basemapSelect { max-width: 11rem; }
     /* above the bar, out of the map's centre; it shows only while loading
        outlasts a short wait and goes when the map settles */
     #tile-status {
@@ -1363,12 +1363,14 @@
   }
 }
 /* what is read is not seen through: a place or area card, the summary, the
-   census panel and the correct-or-add panel take the chrome's colour whole
-   on every screen */
+   census panel and the correct-or-add panel take the chrome's colour on
+   every screen. the reading surface keeps a trace of transparency: with a
+   fully opaque scrolling panel, chromium left a pale band where the map
+   should show below the panel's foot */
 .maplibregl-popup .maplibregl-popup-content,
 body #counts,
 body #contribute-panel,
-body #census-panel { background: rgb(15, 23, 42); }
+body #census-panel { background: var(--surface-read); }
 /* the first stop for a keyboard: off screen until it has focus */
 .skip-link {
   position: fixed;
@@ -1575,8 +1577,9 @@ body #census-panel { background: rgb(15, 23, 42); }
   .time-control { right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); pointer-events: none; }
   .time-control > * { pointer-events: auto; }
   .time-panel { width: 100%; }
-  /* the list of places and the time panel share the screen's foot */
-  body.time-on.places-open .time-note { display: none; }
+  /* the list of places takes the screen's foot: "Recorded starts" waits
+     behind it, and the list's heading names the decade */
+  body.places-open .time-control { display: none; }
 }
 
 /* the english name under a name in another script, in the list and the
@@ -1613,4 +1616,15 @@ body.dock-open .time-control { display: none; }
 .maplibregl-popup-content .popup-actions .invited-tag a.revise-guide { display: flex; width: fit-content; margin: 2px 0 0; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   body.card-open .time-control { display: none; }
+}
+
+/* a page laid out in very few css pixels (a phone at 200% zoom): the
+   summary's pill keeps its count and noun on one line, the census bar steps
+   aside while the credits are open, and the first-visit card gives
+   its whole sentence, scrolling if it must */
+@media (max-width: 260px) {
+  #counts-toggle { padding-left: 10px; padding-right: 8px; gap: 4px; }
+  body:has(.maplibregl-ctrl-attrib.maplibregl-compact-show) #census-fold-row { visibility: hidden; }
+  #onboard { max-height: 72vh; max-height: 72dvh; overflow-y: auto; }
+  #onboard .onboard-body p { display: block; -webkit-line-clamp: none; overflow: visible; }
 }

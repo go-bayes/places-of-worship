@@ -1,14 +1,14 @@
 // live regional map countLabels order and colours, with an added Other category
 export const religionCategories = Object.freeze([
-  { key: "christian", label: "Christian", color: "#fd4c63" },
-  { key: "muslim", label: "Muslim", color: "#3f9f72" },
-  { key: "hindu", label: "Hindu", color: "#e48509" },
-  { key: "buddhist", label: "Buddhist", color: "#dcce36" },
-  { key: "jewish", label: "Jewish", color: "#5992fd" },
-  { key: "sikh", label: "Sikh", color: "#c4b1ff" },
-  { key: "shinto", label: "Shinto", color: "#de5ac3" },
-  { key: "taoist", label: "Taoist", color: "#64e0df" },
-  { key: "unknown", label: "Unknown", color: "#9ca3af" },
+  { key: "christian", label: "Christian", color: "#b4193f" },
+  { key: "muslim", label: "Muslim", color: "#0b6641" },
+  { key: "hindu", label: "Hindu", color: "#a25f14" },
+  { key: "buddhist", label: "Buddhist", color: "#aa8703" },
+  { key: "jewish", label: "Jewish", color: "#1f58ab" },
+  { key: "sikh", label: "Sikh", color: "#6b40fe" },
+  { key: "shinto", label: "Shinto", color: "#874d7b" },
+  { key: "taoist", label: "Taoist", color: "#1685a4" },
+  { key: "unknown", label: "Unknown", color: "#636363" },
   { key: "other", label: "Other", color: "#64748b" }
 ].map(Object.freeze));
 

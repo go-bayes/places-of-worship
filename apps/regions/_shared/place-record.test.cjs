@@ -31,7 +31,7 @@ function load(extra = {}) {
     ...extra
   });
   vm.runInContext([
-    "escText", "osmObjectUrl", "osmLinkHref", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "reviseLinkHtml",
+    "isApproximatePlace", "escText", "osmObjectUrl", "osmLinkHref", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "reviseLinkHtml",
     "denominationLabelMap", "filterChipLabel", "traditionCondition", "focusOpacityExpression", "focusStrokeExpression",
     "placeListKey", "nearestPlaces", "placesHeading", "placesCountText", "nearMeBounds", "parseCameraHash", "cameraHashValue", "roundNearFixes", "mapProblemMessage",
     "haversineMetres", "placeDisplayName", "searchFold", "geocodeKindWord", "geocodeZoom", "geocodeCandidate", "photonParts", "nominatimParts",
@@ -329,7 +329,7 @@ function load(extra = {}) {
   assert.deepEqual([...api.geocodeCandidates([harare, wellington], null, overNz).map((x) => x.detail)], ["City · New Zealand", "Street · Harare, Zimbabwe"], "the place in view first");
   assert.deepEqual([...api.geocodeCandidates([harare, wellington], null).map((x) => x.detail)], ["Street · Harare, Zimbabwe", "City · New Zealand"], "without a view, the service's order");
   checks += 3;
-  assert.match(runtime, /Suggestions come from this device; your text goes to the Photon address service \(or, failing that, Nominatim\) only when you choose “Look up as an address” or press Enter\./);
+  assert.match(runtime, /Suggestions come from this device; your text and the map's rough centre go to the Photon address service \(or, failing that, Nominatim\) only when you choose “Look up as an address” or press Enter\./);
   // a tradition or denomination word, or the start of one, never reaches an address service
   assert.match(runtime, /if \(!opts\.submit && !opts\.lookup && \(filter \|\| !addressSuggestOn\(\)\)\) \{\n\s*return \{ candidates: localSearchCandidates\(local, query\), unreachable: false \};\n  \}\n  const cacheKey/, "a tradition word, and any text while typing, returns before any lookup");
   assert.doesNotMatch(runtime, /maptiler\.com\/geocoding/, "search calls only the two services it names");

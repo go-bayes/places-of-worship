@@ -494,7 +494,8 @@ function interactiveMap(rendered, isMobile) {
     addPlacesLayer() { map.addLayer({ id: LAYERS.places }); },
     syncDatedPlaces() {}, syncPulotuCultures() {}, syncPointsControl() {}, syncKeyToDots() {},
     datedGeojson: {}, datedHandlersAttached: false, ensureDashedRingImage() {}, DATED_AMBER: "#d68910",
-    dotColourExpression: () => "#000", notePlaceInAddress() {}, DOT_MARK_MIN_ZOOM: 13,
+    dotColourExpression: () => "#000", notePlaceInAddress() {}, DOT_MARK_MIN_ZOOM: 13, areaRadiusExpression: () => 1,
+    isApproximatePlace: (p) => Boolean(p && p.radius_m),
     datedPlacePopupHtml: (props) => props.name, religionTags: null,
     loadPulotuData: async () => ({ data: {} }), pulotuColourExpression: () => "#fff",
     PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false

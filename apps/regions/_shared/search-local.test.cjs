@@ -62,7 +62,7 @@ assert.ok(many.some((c) => c.label === "C"), "a city keeps its place among many 
 checks += 7;
 
 // the line under the field says what happens, in one sentence for each state
-assert.match(call("searchNoteText", false), /^Suggestions come from this device; your text goes to the Photon address service .* only when you choose “Look up as an address” or press Enter\.$/);
+assert.match(call("searchNoteText", false), /^Suggestions come from this device; your text and the map's rough centre go to the Photon address service .* only when you choose “Look up as an address” or press Enter\.$/);
 assert.match(call("searchNoteText", true), /^Address suggestions are on: what you type goes to the Photon address service as you type/);
 checks += 2;
 
@@ -83,4 +83,15 @@ checks += 2;
   checks += 9;
 }
 
+// the note under "Show every place of worship" fits the word typed
+{
+  const note = vm.runInNewContext(`(${lift("venueWordNote")})`);
+  assert.equal(note("monastery"), "Monasteries are drawn under their own tradition");
+  assert.equal(note("chapel"), "Chapels are drawn under their own tradition");
+  assert.equal(note("meeting house"), "Meeting houses are drawn under their own tradition");
+  assert.equal(note("Temple"), "Temples are drawn under their own tradition");
+  assert.equal(note("place of worship"), "Each place is drawn under its own tradition");
+  assert.doesNotMatch(note("chapel"), /Temples/);
+  checks += 6;
+}
 console.log(`search-local.test.cjs ok (${checks} checks)`);

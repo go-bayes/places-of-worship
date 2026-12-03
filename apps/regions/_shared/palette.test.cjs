@@ -1,11 +1,20 @@
-// the tradition palette and the chrome's surface and text colours. every
-// tradition colour holds 3:1 against the dark and satellite basemaps, its
-// mark (white or near-black) holds 3:1 on it, and every pair of colours stays
-// apart, CIEDE2000 10 or more, in ordinary vision and under simulated
-// protanopia, deuteranopia and tritanopia (machado, oliveira and fernandes
-// 2009, full severity). the chrome's ink, muted ink and caution hold 4.5:1 on
-// its surface; its action and focus blue holds 3:1 on the surface and on the
-// light basemap
+// the tradition palette and the chrome's surface and text colours, checked
+// against colours sampled from the basemaps the page offers (screenshots of
+// each theme at Wellington zoom 11 and 13 and Singapore zoom 15, dots hidden,
+// quantised and ranked by area). every theme is light bar Satellite.
+// - laid over the light themes' land, water and built-up colours at the
+//   dot's opacity, each colour holds 3:1, except the hues that cannot at that
+//   lightness and stay themselves (orange, yellow, cyan), which hold the
+//   floors recorded below; the dark ring holds 3:1 on every light and mid
+//   ground, and the white ring Satellite gets holds 3:1 on its imagery
+// - every pair stays apart, CIEDE2000 10 or more, in ordinary vision and
+//   under simulated protanopia, deuteranopia and tritanopia (machado,
+//   oliveira and fernandes 2009, full severity): below zoom 13 a dot has no
+//   mark, so colour is the only channel there
+// - a dot's mark holds 3:1 on its fill, and the chrome's lifted tint of each
+//   colour holds 3:1 on the chrome's surface
+// - the chrome's ink, muted ink and caution hold 4.5:1 on its surface, and
+//   its action and focus blue 3:1 on the surface and on the default basemap
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -89,22 +98,80 @@ function minPair(cols) {
 }
 
 
-// reference grounds: the dark basemap's land, a dark satellite tile (forest
-// and shadowed ground), and the light default basemap
-const DARK = hex2rgb("#111827");
-const SATELLITE = hex2rgb("#3a4636");
-const LIGHT = hex2rgb("#eef0f2");
+// sampled grounds, by theme
+const LIGHT_GROUNDS = {
+  "Backdrop (default) land": ["#f6f6f6", "#eaeaea", "#dedede", "#d2d2d2"],
+  "Streets land": ["#eaeade", "#f6f6ea", "#deded2"],
+  "Dataviz land and water": ["#f6f6f6", "#eaf6de", "#d2eaea"],
+  "Aquarelle land and water": ["#eadec6", "#f6ead2", "#c6deff"],
+  "OpenStreetMap water and Toner land": ["#aed2de", "#ffffff"]
+};
+// mid and dark grounds: the ring carries the contrast there
+const MID_GROUNDS = {
+  "Backdrop hill shade (zoom 11)": ["#c6c6c6", "#bababa", "#aeaeae"],
+  "Topo land and water": ["#babaae", "#66a2c6"],
+  "Streets and Winter water": ["#8ad2f6", "#96d2de"]
+};
+const DARK_GROUNDS = {
+  "Satellite (Wellington and Singapore)": ["#061e2a", "#1e361e", "#063636", "#424e36", "#66665a"]
+};
+const DOT_OPACITY = 0.95;
+const DARK_RING = hex2rgb("#0b0c10");
+const WHITE_RING = hex2rgb("#ffffff");
+// the hues that cannot hold 3:1 on light ground and stay themselves, with the
+// floor each holds; the others hold 3:1
+const FLOORS = { hindu: 2.7, buddhist: 2.0, taoist: 2.4 };
+const over = (fill, ground, alpha) => fill.map((c, i) => {
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const enc = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+  return enc(alpha * lin(c) + (1 - alpha) * lin(ground[i]));
+});
 let checks = 0;
 
 assert.deepEqual(JSON.parse(JSON.stringify(palette.map((c) => c.key))), ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist", "unknown"]);
 checks += 1;
+const chromeStart = source.indexOf("function chromeInk(");
+const chromeInk = vm.runInNewContext(`(${source.slice(chromeStart, source.indexOf("\n}\n", chromeStart) + 2)})`);
+const SURFACE = hex2rgb("#0f172a");
 for (const { key, color } of palette) {
   const rgb = hex2rgb(color);
-  assert.ok(contrast(rgb, DARK) >= 3, `${key} on the dark basemap: ${contrast(rgb, DARK).toFixed(2)}`);
-  assert.ok(contrast(rgb, SATELLITE) >= 3, `${key} on satellite: ${contrast(rgb, SATELLITE).toFixed(2)}`);
+  const floor = FLOORS[key] || 3;
+  for (const [theme, grounds] of Object.entries(LIGHT_GROUNDS)) {
+    for (const g of grounds.map(hex2rgb)) {
+      const c = contrast(over(rgb, g, DOT_OPACITY), g);
+      assert.ok(c >= floor, `${key} on ${theme}: ${c.toFixed(2)} (needs ${floor})`);
+      assert.ok(contrast(DARK_RING, g) >= 3, `the dark ring on ${theme}`);
+      checks += 2;
+    }
+  }
+  for (const [theme, grounds] of Object.entries(MID_GROUNDS)) {
+    for (const g of grounds.map(hex2rgb)) {
+      assert.ok(contrast(DARK_RING, g) >= 3, `the dark ring on ${theme}`);
+      checks += 1;
+    }
+  }
+  for (const [theme, grounds] of Object.entries(DARK_GROUNDS)) {
+    for (const g of grounds.map(hex2rgb)) {
+      assert.ok(contrast(WHITE_RING, g) >= 3, `the white ring on ${theme}`);
+      checks += 1;
+    }
+  }
   assert.ok(contrast(hex2rgb(markInk(color)), rgb) >= 3, `${key}'s mark on its dot`);
-  checks += 3;
+  assert.ok(contrast(hex2rgb(chromeInk(color)), SURFACE) >= 3, `${key}'s chrome tint on the surface`);
+  checks += 2;
 }
+// the hue-limited set is exactly the one recorded, so a change that lifts a
+// colour to 3:1 tightens the test rather than passing under a stale floor
+for (const key of Object.keys(FLOORS)) {
+  const rgb = hex2rgb(palette.find((c) => c.key === key).color);
+  const worst = Math.min(...Object.values(LIGHT_GROUNDS).flat().map(hex2rgb).map((g) => contrast(over(rgb, g, DOT_OPACITY), g)));
+  assert.ok(worst < 3, `${key} now holds 3:1: drop its floor`);
+  checks += 1;
+}
+// the ring the page draws: white on Satellite, near-black elsewhere
+assert.match(source, /function dotRingColour\(\) \{\n  return activeBasemapId === "satellite" \? "#ffffff" : "#0b0c10";/);
+assert.match(source, /"circle-stroke-color": dotRingColour\(\)/);
+checks += 2;
 const cols = palette.map((c) => hex2rgb(c.color));
 for (const view of VIEWS) {
   const seen = cols.map((c) => sim(c, view));
@@ -134,7 +201,7 @@ for (const name of ["ink", "muted", "caution"]) {
   checks += 1;
 }
 assert.ok(contrast(token("action"), surface) >= 3, "the action and focus blue on the surface");
-assert.ok(contrast(token("action"), LIGHT) >= 3, "and on the light basemap");
+assert.ok(contrast(token("action"), hex2rgb("#dedede")) >= 3, "and on the default basemap's land");
 assert.match(shell, /--surface-sheet: rgba\(15, 23, 42, 0\.96\);/);
 checks += 3;
 console.log(`palette.test.cjs ok (${checks} checks)`);

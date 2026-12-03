@@ -2,14 +2,14 @@
 <html lang="en" data-onboard-key="pow-nz-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-2GrOKOZnvMJkcdAbb3Ay85raM/Ik6HvD5tLM51Zp2s8='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-5CswV4N7AHsBO13KxHCeHVsKmC8u+TvIb1siZPiYpFU='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · New Zealand</title>
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
-  <link href="../../shared/map-shell.css?v=20261203e" rel="stylesheet">
-  <link href="../../global/styles/maplibre-flat.css?v=20261203f" rel="stylesheet">
-  <link href="../_shared/region-map.css?v=20261203g" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261204a" rel="stylesheet">
+  <link href="../../global/styles/maplibre-flat.css?v=20261204a" rel="stylesheet">
+  <link href="../_shared/region-map.css?v=20261204a" rel="stylesheet">
 </head>
 <body>
   <div id="region-root" class="map-chrome has-census">
@@ -52,6 +52,8 @@
       // the NZ statistical-area outlines drawn faintly under the dots; pages
       // that name no polygon tileset never request one
       polygonsTileset: "nz-polygons",
+      // the building footprints drawn faintly from zoom 10
+      buildingsTileset: "buildings",
       popupPlaceSnapshotNote: true,
       // each level is a governed area-summary product plus its boundary
       // file; paths resolve from this page's directory
@@ -119,7 +121,7 @@
     };
   </script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.js?v=20261203h"></script>
+  <script defer src="../_shared/region-map.js?v=20261204a"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261203d"></script>
 </body>
 </html>

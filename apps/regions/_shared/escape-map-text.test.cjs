@@ -34,7 +34,7 @@ function loadCard(names, extra = {}) {
   vm.runInContext(`${body}\n${paletteBlock}\n${recordBlock}\n${names.map((name) => `this.${name} = ${name};`).join("")}`, context);
   return context;
 }
-const DATED_CARD = ["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "datedPlacePopupHtml", "datedRowsHtml"];
+const DATED_CARD = ["isApproximatePlace", "areaRadiusWords", "escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "datedPlacePopupHtml", "datedRowsHtml"];
 
 const XSS = "<img src=x onerror=alert(1)>";
 const QUOTE = 'node" onmouseover="alert(1)';

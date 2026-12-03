@@ -776,17 +776,19 @@
 
 /* two areas side by side: a sheet at the right on a desktop, above the bar on
    a phone, with the two columns stacked */
+/* on a wider screen it starts below the census row, so "Select an area" and
+   the measure stay in sight */
 .census-compare {
   right: var(--safe-right);
-  top: calc(var(--safe-top) + 60px);
-  max-height: calc(100vh - var(--safe-top) - 60px - var(--bar-clear, 64px) - 8px);
+  top: calc(var(--safe-top) + 112px);
+  max-height: calc(100vh - var(--safe-top) - 112px - var(--bar-clear, 64px) - 8px);
   width: min(460px, calc(100vw - 2 * var(--safe-right)));
 }
 .census-compare[hidden] { display: none; }
 /* the comparison is opaque, and never sits over the census panel: on a wide
    screen it docks left of the panel, and narrower screens fold the panel
    away while the two areas are compared */
-.census-compare { background: var(--surface); }
+.census-compare { background: var(--surface-read); }
 @media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
   body.compare-open:has(#census-panel:not([hidden])) .census-compare { right: calc(var(--safe-right) + 312px); }
 }
@@ -887,5 +889,9 @@
   font-weight: 600;
 }
 .area-pick-bar[hidden] { display: none; }
+/* a phone keeps the bar left of the round info and reset buttons */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .area-pick-bar { right: calc(var(--safe-right) + 64px); margin: 0; }
+}
 body.area-picking .maplibregl-canvas { cursor: crosshair; }
 .census-change-note { margin: 4px 0 8px; font-size: 0.8125rem; line-height: 1.4; color: var(--caution); }

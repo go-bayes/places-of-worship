@@ -32,7 +32,13 @@ for (const entry of fs.readdirSync(path.join(appsDir, "regions"), { withFileType
 assert.deepEqual(pagesWithTileset, ["nz"], "only the NZ country page names the polygon tileset");
 checks += 1;
 ok(/polygonsTileset: "nz-polygons"/.test(read("regions", "nz", "index.html")), "NZ page names its tileset");
-ok(/polygonsTileset: "nz-polygons"/.test(read("global", "index.html")), "the world map keeps the NZ outlines it always drew");
+// the world map draws neither: the outlines' tiles are empty at the zooms
+// their layers draw, and the footprints cover one country
+ok(!/polygonsTileset|buildingsTileset/.test(read("global", "index.html")), "the world map requests no polygon or building tiles");
+ok(/buildings: RC\.buildingsTileset\s*\n?\s*\? `https:\/\/tiles\.placemap\.org\/\$\{RC\.buildingsTileset\}\/\{z\}\/\{x\}\/\{y\}`\s*\n?\s*: null/.test(runtime),
+  "the building tile url derives from the config key");
+ok(/function addBuildingsLayer\(\) \{\n\s*if \(!CONFIG\.tiles\.buildings\) return;/.test(runtime), "addBuildingsLayer adds nothing without the key");
+ok(/buildingsTileset: "buildings"/.test(read("regions", "nz", "index.html")), "the NZ page names the footprints");
 
 // every layer lookup that could meet an absent polygon layer is presence-guarded
 ok(/CENSUS_POINT_ANCHORS\.includes\(layers\[i\]\.id\)/.test(runtime), "the census anchor scan matches ids present in the style");
@@ -241,7 +247,7 @@ const pending = [];
     const sandbox = {
       RC: { datedPlaces: "data/dated_places.geojson" },
       DATED: { source: "s", layer: "l", futureLayer: "f", windowLayer: "w", areaLayer: "a", transitionLayer: "t", ringImage: "r" },
-      DATED_AMBER: "#d68910", dotColourExpression: () => "#000", censusState: { year: 2000, enabled: true },
+      DATED_AMBER: "#d68910", dotColourExpression: () => "#000", censusState: { year: 2000, enabled: true }, datedAreaFeature: (f) => f,
       map: {
         getSource: (id) => sources[id], getLayer: (id) => layers[id],
         addSource: (id, def) => { sources[id] = def; log.push(`source:${typeof def.data}`); },

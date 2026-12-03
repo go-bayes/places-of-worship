@@ -148,7 +148,7 @@ function bootShellMarkup(rc) {
 // the address service a lookup goes to, and the line under the search field
 // for each state of the address-suggestion switch
 const ADDRESS_SERVICE = "Photon";
-const SEARCH_NOTE_LOCAL = "Suggestions come from this device; your text goes to the Photon address service (or, failing that, Nominatim) only when you choose “Look up as an address” or press Enter.";
+const SEARCH_NOTE_LOCAL = "Suggestions come from this device; your text and the map's rough centre go to the Photon address service (or, failing that, Nominatim) only when you choose “Look up as an address” or press Enter.";
 const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to the Photon address service as you type, with the map's rough centre. Tradition words stay on this device.";
 
 // ── page chrome ─────────────────────────────────────────────────────
@@ -479,7 +479,11 @@ const CONFIG = {
     polygons: RC.polygonsTileset
       ? `https://tiles.placemap.org/${RC.polygonsTileset}/{z}/{x}/{y}`
       : null,
-    buildings: "https://tiles.placemap.org/buildings/{z}/{x}/{y}"
+    // likewise the building footprints: only a page that names the tileset
+    // (REGION_CONFIG.buildingsTileset) adds the source
+    buildings: RC.buildingsTileset
+      ? `https://tiles.placemap.org/${RC.buildingsTileset}/{z}/{x}/{y}`
+      : null
   },
   layerDefaults: {
     overview: "places_overview",
@@ -1215,9 +1219,30 @@ function markInk(hex) {
   const onDark = (lum + 0.05) / 0.0546;
   return onWhite >= onDark ? "#ffffff" : "#0b0c10";
 }
+// a tradition's colour as the dark chrome shows it (marks, swatches, the
+// summary's bar): the map's colours are tuned for light basemaps, so each is
+// lifted toward white, keeping its hue, until it holds 3:1 on the chrome's
+// surface (#0f172a)
+function chromeInk(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  if (!m) return hex;
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const enc = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const rgb = [0, 2, 4].map((i) => lin(parseInt(m[1].slice(i, i + 2), 16) / 255));
+  const surface = 0.00857; // relative luminance of #0f172a
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const mixed = rgb.map((c) => c + (1 - c) * t);
+    const lum = 0.2126 * mixed[0] + 0.7152 * mixed[1] + 0.0722 * mixed[2];
+    if ((lum + 0.05) / (surface + 0.05) >= 3) {
+      return "#" + mixed.map((c) => Math.round(enc(c) * 255).toString(16).padStart(2, "0")).join("");
+    }
+  }
+  return "#ffffff";
+}
 function traditionMarkSvg(key, colour) {
   const shape = TRADITION_MARK_SHAPES[key] || TRADITION_MARK_SHAPES.unknown;
-  return `<svg class="trad-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor" style="color:${colour}">${shape}</svg>`;
+  const ink = typeof chromeInk === "function" ? chromeInk(colour) : colour;
+  return `<svg class="trad-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor" style="color:${ink}">${shape}</svg>`;
 }
 // the snapshot the place tiles were built from, read from the tile address
 // the runtime already uses (places-v2-YYYYMMDD-…), so the date is written in
@@ -1283,7 +1308,9 @@ function placeFactsHtml(props) {
 function onwardPlaces(rows, selfKey, tradition, knownKeys, trail = []) {
   const others = (rows || []).filter((row) => row && row.key !== selfKey);
   const visited = new Set(trail || []);
-  const next = others.find((row) => !visited.has(row.key)) || null;
+  // an approximate place is never "Next nearest": its distance would be finer
+  // than its area
+  const next = others.find((row) => !visited.has(row.key) && !isApproximatePlace(row.props)) || null;
   const same = others.filter((row) => focusKeyFor((row.props || {}).religion, knownKeys) === tradition);
   return { next, same };
 }
@@ -1424,7 +1451,7 @@ function datedPlacePopupHtml(pr, coords, opts = {}) {
   const founded = annual ? pr.founding_year : pr.start_year;
   const prospective = censusState.enabled &&
     Number.isFinite(founded) && founded > censusState.year;
-  const approximate = reviewed && Number.isFinite(pr.radius_m);
+  const approximate = reviewed && isApproximatePlace(pr);
   const key = traditionKey(pr.religion, KNOWN_RELIGIONS);
   const words = (text) => (text === NOT_RECORDED ? `<span class="fact-missing">${NOT_RECORDED}</span>` : escText(text));
   const row = factRowHtml;
@@ -1438,7 +1465,7 @@ function datedPlacePopupHtml(pr, coords, opts = {}) {
     row("Denomination", words(denominationWords(pr.denomination, denominationLabelByAlias))) +
     datedRowsHtml(pr, reviewed, startWords, endWords) +
     (annual ? row("Counted", `in use in ${escText(pr.target_year)}`) : "") +
-    (approximate ? row("Location", `approximate, within ${pr.radius_m >= 1000 ? `${pr.radius_m / 1000} km` : `${pr.radius_m} m`}`) : "") +
+    (approximate ? row("Location", `approximate, within ${areaRadiusWords(pr.radius_m)}`) : "") +
     (reviewed && pr.end_reason ? row("Ended", escText(String(pr.end_reason).replace(/_/g, " "))) : "") +
     `</dl>` +
     (prospective ? `<div class="place-note">Founded after ${censusState.year} — shown because "show later foundations" is on.</div>` : "") +
@@ -1582,6 +1609,34 @@ function publishedArea(coords, radiusM) {
   const decimals = radius >= 10000 ? 1 : radius >= 1000 ? 2 : 3;
   const round = (v) => Number(Number(v).toFixed(decimals));
   return { lat: round(coords[1]), lng: round(normaliseLng(coords[0])), radius, decimals };
+}
+// a place shown at an approximate location: a positive radius on its record
+function isApproximatePlace(props) {
+  const r = props ? props.radius_m : null;
+  return r !== null && r !== undefined && r !== "" && Number.isFinite(Number(r)) && Number(r) > 0;
+}
+// the radius in words (300 m, 2 km)
+function areaRadiusWords(radiusM) {
+  const r = Math.round(Number(radiusM));
+  return r >= 1000 ? `${Math.round(r / 100) / 10} km` : `${r} m`;
+}
+// the distance to an approximate place, never finer than its area: "within
+// about 2 km" from inside the area, and from outside it the distance to the
+// area's centre rounded to whole radii
+function approxDistanceWords(metres, radiusM) {
+  const r = Math.round(Number(radiusM));
+  if (!Number.isFinite(metres) || metres < 0 || !(r > 0)) return "";
+  if (metres <= r) return `within about ${areaRadiusWords(r)}`;
+  return roundedDistanceWords(Math.max(r, Math.round(metres / r) * r));
+}
+// a dated feature as the map draws it: an approximate place stands at its
+// published area's centre, so no layer, list or card measures from its point
+function datedAreaFeature(feature) {
+  const props = feature && feature.properties;
+  const geom = feature && feature.geometry;
+  if (!geom || geom.type !== "Point" || !isApproximatePlace(props)) return feature;
+  const area = publishedArea(geom.coordinates, props.radius_m);
+  return { ...feature, geometry: { type: "Point", coordinates: [area.lng, area.lat] } };
 }
 // the correction route of an approximate place: the portal of its country,
 // the name and the published area only; no point and no source identity
@@ -2512,7 +2567,7 @@ function addOverviewLayer() {
       ],
       "circle-color": dotColourExpression(),
       "circle-stroke-width": 0.6,
-      "circle-stroke-color": "rgba(10, 11, 14, 0.6)",
+      "circle-stroke-color": activeBasemapId === "satellite" ? "rgba(255, 255, 255, 0.7)" : "rgba(10, 11, 14, 0.6)",
       // a country whose OSM dot density would bury the census choropleth
       // at national zoom can fade the overview tier via config; the
       // detailed places tier still ramps in on zoom as everywhere else
@@ -2593,6 +2648,11 @@ function refreshTraditionSpellings() {
   applyFilters();
   syncPlaceDotEra();
 }
+// the dot's ring: near-black on the light themes, white on Satellite, whose
+// dark imagery would swallow a dark ring
+function dotRingColour() {
+  return activeBasemapId === "satellite" ? "#ffffff" : "#0b0c10";
+}
 function addPlacesLayer() {
   map.addSource(SOURCES.places, {
     type: "vector",
@@ -2620,15 +2680,14 @@ function addPlacesLayer() {
       ],
       "circle-color": dotColourExpression(),
       "circle-stroke-width": 0.8,
-      "circle-stroke-color": "#0b0c10",
+      "circle-stroke-color": dotRingColour(),
       "circle-opacity": [
         "interpolate",
         ["linear"],
         ["zoom"],
         6, 0.2,
-        9, 0.85,
-        12, 0.75,
-        18, 0.7
+        9, 0.95,
+        18, 0.95
       ]
     }
   });
@@ -2869,6 +2928,7 @@ function addPolygonsLayer() {
 }
 
 function addBuildingsLayer() {
+  if (!CONFIG.tiles.buildings) return;
   map.addSource(SOURCES.buildings, { type: "vector", tiles: [CONFIG.tiles.buildings], minzoom: 10, maxzoom: 18 });
   map.addLayer({
     id: LAYERS.buildingsFill,
@@ -3223,6 +3283,16 @@ map.on("click", handleMapPlaceClick);
 
 const cityChips = document.getElementById("cityChips");
 const searchInput = document.getElementById("searchInput");
+// a narrow phone shows the field's placeholder in fewer words; its label
+// keeps the whole phrase
+const SEARCH_PLACEHOLDER_NARROW = "Place, address or tradition";
+if (searchInput && typeof window.matchMedia === "function") {
+  const narrow = window.matchMedia("(max-width: 360px)");
+  const full = searchInput.getAttribute("placeholder");
+  const syncPlaceholder = () => searchInput.setAttribute("placeholder", narrow.matches ? SEARCH_PLACEHOLDER_NARROW : full);
+  syncPlaceholder();
+  if (typeof narrow.addEventListener === "function") narrow.addEventListener("change", syncPlaceholder);
+}
 const searchButton = document.getElementById("searchButton");
 const resetButton = document.getElementById("corner-reset");
 const dock = document.getElementById("dock");
@@ -3371,9 +3441,10 @@ function resetSite() {
   handoffTapTarget = null;
   if (handoffRegions) setOffer(HANDOFF_HOME && HAS_CENSUS ? "toggle" : "resting", null);
   if (!censusState.enabled) void setCensusEnabled(true);
-  // resurface the onboarding card (jb 2026-07-09): reset is how a visitor
-  // recovers the how-to and the about-this-map link after dismissing it
-  showOnboard();
+  // the onboarding card returns on reset only while the visitor has not
+  // dismissed it with "Got it"; once dismissed it stays away, and the
+  // credits' "About these data" keeps the how-to in reach
+  if (shouldShowOnboard()) showOnboard();
   resetPageZoom();
   showClickHint("Map reset");
 }
@@ -4317,14 +4388,25 @@ function registryCountries() {
 
 // words that name a tradition, a denomination or a kind of place of worship,
 // as a filter candidate: whole words, or, while typing, the start of one
-function searchFilterLabel(target) {
-  if (target.kind === "all") return { label: "Show every place of worship", detail: "Temples and shrines are drawn under their own tradition" };
+// the note under "Show every place of worship", fitted to the word typed:
+// each of these words is used by several traditions
+function venueWordNote(query) {
+  const q = String(query || "").toLowerCase();
+  const notes = [
+    [/monaster/, "Monasteries"], [/chapel/, "Chapels"], [/meeting ?house/, "Meeting houses"],
+    [/shrine/, "Shrines"], [/temple/, "Temples"]
+  ];
+  const hit = notes.find(([re]) => re.test(q));
+  return hit ? `${hit[1]} are drawn under their own tradition` : "Each place is drawn under its own tradition";
+}
+function searchFilterLabel(target, query = "") {
+  if (target.kind === "all") return { label: "Show every place of worship", detail: venueWordNote(query) };
   if (target.kind === "other-christian") return { label: "Show Other Christian places only", detail: `${target.named} is counted under Other Christian` };
   return { label: `Show ${target.label} places only`, detail: "Filter the map" };
 }
 function searchFilterCandidate(query, opts = {}) {
   const target = searchFilterTarget(query, { prefix: Boolean(opts.prefix) });
-  return target ? { kind: "filter", ...searchFilterLabel(target), target } : null;
+  return target ? { kind: "filter", ...searchFilterLabel(target, query), target } : null;
 }
 // the places loaded in the place tiles, as list items, for name matches
 function loadedPlaceItems() {
@@ -4562,7 +4644,7 @@ function chooseSearchCandidate(option) {
       setTraditionFocus(`other:${target.key}`);
     } else if (target.kind === "all") {
       SHOW_ALL_PLACES.run();
-      showClickHint("Showing every place of worship. Temples and shrines are drawn under their own tradition.", { durationMs: 3600 });
+      showClickHint(`Showing every place of worship. ${option.detail || venueWordNote("")}.`, { durationMs: 3600 });
     } else {
       applySearchFilter(target);
       const named = target.kind === "other-christian" ? ` (${target.named} is counted there)` : "";
@@ -4695,21 +4777,25 @@ const keyWrap = document.getElementById("key-wrap");
 // set by syncKeyToDots when "Points: off" leaves the key describing
 // nothing; updateCounts folds it into the toggle's disabled state
 let keyDotsOff = false;
-// the tradition palette, recorded here once: each tradition keeps its hue
-// family, every colour holds 3:1 against the dark and satellite basemaps
-// (the dot's dark ring carries it on the light ones), and every pair stays
-// apart (CIEDE2000 10 or more) in ordinary vision and under simulated
-// protanopia, deuteranopia and tritanopia. palette.test.cjs checks all three
+// the tradition palette, recorded here once. the basemaps a visitor sees are
+// light, bar Satellite: each colour keeps its hue family and, laid over the
+// light themes' land, water and built-up colours at the dot's opacity, holds
+// 3:1 where its hue allows (yellow, cyan and orange cannot at that lightness
+// and stay themselves: their dark ring carries the contrast). on Satellite
+// the ring turns white (dotRingColour). every pair stays apart (CIEDE2000 10
+// or more) in ordinary vision and under simulated protanopia, deuteranopia
+// and tritanopia, which matters most below zoom 13, where a dot has no mark.
+// palette.test.cjs checks all of it against colours sampled from the themes
 const countLabels = [
-  { key: "christian", label: "Christian", color: "#fd4c63" },
-  { key: "muslim", label: "Muslim", color: "#3f9f72" },
-  { key: "hindu", label: "Hindu", color: "#e48509" },
-  { key: "buddhist", label: "Buddhist", color: "#dcce36" },
-  { key: "jewish", label: "Jewish", color: "#5992fd" },
-  { key: "sikh", label: "Sikh", color: "#c4b1ff" },
-  { key: "shinto", label: "Shinto", color: "#de5ac3" },
-  { key: "taoist", label: "Taoist", color: "#64e0df" },
-  { key: "unknown", label: "Unknown", color: "#9ca3af" }
+  { key: "christian", label: "Christian", color: "#b4193f" },
+  { key: "muslim", label: "Muslim", color: "#0b6641" },
+  { key: "hindu", label: "Hindu", color: "#a25f14" },
+  { key: "buddhist", label: "Buddhist", color: "#aa8703" },
+  { key: "jewish", label: "Jewish", color: "#1f58ab" },
+  { key: "sikh", label: "Sikh", color: "#6b40fe" },
+  { key: "shinto", label: "Shinto", color: "#874d7b" },
+  { key: "taoist", label: "Taoist", color: "#1685a4" },
+  { key: "unknown", label: "Unknown", color: "#636363" }
 ];
 // one tradition shown alone (its key), or null for all; and why the place
 // dots could not load (tiles, offline or basemap), or null
@@ -5046,7 +5132,7 @@ function christianMasterChip(group) {
   chip.appendChild(box);
   const dot = document.createElement("span");
   dot.className = "dot";
-  dot.style.background = c.color;
+  dot.style.background = chromeInk(c.color);
   chip.appendChild(dot);
   chip.appendChild(document.createTextNode(c.label));
   group.appendChild(chip);
@@ -5214,11 +5300,13 @@ function summaryCollapsedText(summary, opts = {}) {
   }
   if (s.partial) return `${number} ${noun} so far, still loading`;
   // under "Recorded starts" the count is of places started by the decade
-  const places = s.timeEnd ? `${number} recorded ${total === 1 ? "start" : "starts"} by ${s.timeEnd}`
+  const places = s.timeEnd ? timeTwoFigures(s.timeStarted ?? total, s.timeDrawn, s.timeEnd)
     : s.sampled ? `${number} ${noun} (sample)` : `${number} mapped ${noun}`;
+  // under "Recorded starts" the two figures are the whole line
+  if (s.timeEnd) return places;
   if (opts.lead) {
     const lead = summaryLeadText(s);
-    if (lead) return `${s.sampled || s.timeEnd ? places : `${number} ${noun}`} · ${lead}`;
+    if (lead) return `${s.sampled ? places : `${number} ${noun}`} · ${lead}`;
   }
   const traditions = Number(s.traditions) || 0;
   const tags = Number(s.otherTags) || 0;
@@ -5256,7 +5344,9 @@ function noneMappedLine(counts, labels) {
 function absenceLine(summary, labels) {
   const s = summary || {};
   if (s.state !== "ready" || !s.total || s.partial || s.coverage === "partial") return "";
-  const line = noneMappedLine(s.counts, labels);
+  // under "Recorded starts" a tradition whose places are only faded is drawn,
+  // so absence is judged on every place drawn, not on those started
+  const line = noneMappedLine(s.timeEnd && s.drawnCounts ? s.drawnCounts : s.counts, labels);
   return line && s.sampled ? line.replace("None mapped in view", "Not shown in this sample") : line;
 }
 // rendered features to counts: one count per place (a grid-thinned dot adds
@@ -5551,7 +5641,7 @@ function renderCounts(summary) {
     if (share) {
       const part = document.createElement("span");
       part.style.flexGrow = String(value);
-      part.style.background = c.color;
+      part.style.background = chromeInk(c.color);
       share.appendChild(part);
     }
     const item = document.createElement("li");
@@ -5617,7 +5707,7 @@ function renderCounts(summary) {
   }
   // one label for the total; a sampled view says so and how to see all
   countsTotal.textContent = ready
-    ? (s.timeEnd ? `${total.toLocaleString("en-NZ")} with a recorded start by ${s.timeEnd}` : s.sampled ? `${total.toLocaleString("en-NZ")} shown at this zoom` : `${total.toLocaleString("en-NZ")} mapped ${total === 1 ? "place" : "places"}`)
+    ? (s.timeEnd ? timeTwoFigures(s.timeStarted ?? total, s.timeDrawn, s.timeEnd) : s.sampled ? `${total.toLocaleString("en-NZ")} shown at this zoom` : `${total.toLocaleString("en-NZ")} mapped ${total === 1 ? "place" : "places"}`)
     : "";
   countsTotal.style.display = ready && total ? "block" : "none";
   if (sample) {
@@ -5653,6 +5743,8 @@ function summaryFacts(places, keyFor, wordFor, thisYear = new Date().getFullYear
   const seen = new Set();
   const byKey = new Map();
   (places || []).forEach((place) => {
+    // a place shown as an area is counted but named in no line
+    if (place.approximate) return;
     const name = String(place.name || "").trim();
     const match = /^\s*(\d{3,4})(?:\b|-)/.exec(String(place.start === undefined || place.start === null ? "" : place.start));
     const year = match ? Number(match[1]) : NaN;
@@ -5861,7 +5953,7 @@ function summaryRows(s, labels) {
 // overview below zoom 6, the snapshot places from there
 function summaryLayers(zoom, mode) {
   if (mode === "off") return [];
-  if (mode === "period") return [DATED.layer, DATED.windowLayer];
+  if (mode === "period") return [DATED.layer, DATED.windowLayer, DATED.areaLayer];
   const preferredLayer = zoom < 6 ? LAYERS.overview : LAYERS.places;
   return [preferredLayer];
 }
@@ -5910,11 +6002,12 @@ function measureSummary() {
   // the changing line reads only a whole count: not a sample, not while
   // places load, not with tiles missing
   const facts = sampled || partial || coverage ? null : summaryFacts(
-    counted.map((f) => ({ name: (f.properties || {}).name, religion: (f.properties || {}).religion, start: (f.properties || {}).start_date, feature: f })),
+    counted.map((f) => ({ name: (f.properties || {}).name, religion: (f.properties || {}).religion, start: (f.properties || {}).start_date, approximate: isApproximatePlace(f.properties), feature: f })),
     (religion) => traditionKey(religion, KNOWN_RELIGIONS),
     (key) => traditionWords(key, countLabels)
   );
-  return { state: "ready", ...tally, sampled, partial, coverage, facts, period: mode === "period", ...(time ? { timeEnd: time.end, timeUndated: time.undated, timeDrawn: time.drawn } : {}) };
+  const drawnCounts = time ? traditionTally(features, KNOWN_RELIGIONS, religionTags, { single }).counts : null;
+  return { state: "ready", ...tally, sampled, partial, coverage, facts, period: mode === "period", ...(time ? { timeEnd: time.end, timeUndated: time.undated, timeDrawn: time.drawn, timeStarted: time.started, drawnCounts } : {}) };
 }
 
 function updateCounts() {
@@ -7553,7 +7646,10 @@ function loadDatedPlaces() {
       .then((geo) => {
         // the future count feeds the legend: an honest "2 places founded
         // after 2018" stops an almost-empty layer reading as a broken control
-        const features = geo.features || [];
+        // an approximate place moves to its published area's centre before
+        // anything reads it
+        geo.features = (geo.features || []).map(datedAreaFeature);
+        const features = geo.features;
         datedStartYears = datedFoundingYears(features);
         datedHasReviewed = features.some((f) => f.properties && f.properties.source === "reviewed_occupancy");
         datedGeojson = geo;
@@ -7566,6 +7662,16 @@ function loadDatedPlaces() {
   }
   return datedLoading;
 }
+// a circle's radius in pixels for a radius in metres: the world is 512
+// pixels round at zoom 0, doubling with each zoom, and narrower by cos(lat)
+const AREA_PX_PER_M_Z0 = 512 / 40075016.686;
+function areaRadiusExpression() {
+  const at = (zoom) => ["/", ["*", ["get", "radius_m"], AREA_PX_PER_M_Z0 * Math.pow(2, zoom)], ["coalesce", ["get", "cos_lat"], 1]];
+  return ["interpolate", ["exponential", 2], ["zoom"], 0, at(0), 22, at(22)];
+}
+// the dated tiers draw a dot only for a place with an exact location
+const DATED_APPROX = ["all", ["has", "radius_m"], [">", ["to-number", ["get", "radius_m"], 0], 0]];
+const DATED_EXACT = ["!", DATED_APPROX];
 function addDatedPlacesLayer() {
   if (!RC.datedPlaces || !datedGeojson || map.getSource(DATED.source)) return;
   map.addSource(DATED.source, { type: "geojson", data: datedGeojson });
@@ -7598,24 +7704,23 @@ function addDatedPlacesLayer() {
       "circle-stroke-color": "#334155"
     }
   });
-  // approximate places (a radius on the feature): a soft ring at low zoom,
-  // the true circle from zoom 13 (metres → pixels through cos_lat). sits
-  // under the dots so the point stays legible inside its area
+  // approximate places (a radius on the feature) are drawn as their published
+  // area and nothing else: a soft disc in the tradition's colour, the stated
+  // radius round the rounded centre at every zoom (metres to pixels through
+  // cos_lat), under the dots. no dot marks a point inside it
   map.addLayer({
     id: DATED.areaLayer,
     type: "circle",
     source: DATED.source,
     layout: { visibility: "none" },
     paint: {
-      "circle-radius": ["interpolate", ["exponential", 2], ["zoom"],
-        12, 9,
-        13, ["/", ["*", ["get", "radius_m"], 0.05233], ["coalesce", ["get", "cos_lat"], 1]],
-        20, ["/", ["*", ["get", "radius_m"], 6.6983], ["coalesce", ["get", "cos_lat"], 1]]],
-      "circle-color": DATED_AMBER,
-      "circle-opacity": 0.12,
-      "circle-stroke-width": 1,
-      "circle-stroke-color": DATED_AMBER,
-      "circle-stroke-opacity": 0.6
+      "circle-radius": areaRadiusExpression(),
+      "circle-color": dotColourExpression(),
+      "circle-opacity": 0.16,
+      "circle-blur": 0.15,
+      "circle-stroke-width": 1.5,
+      "circle-stroke-color": dotColourExpression(),
+      "circle-stroke-opacity": 0.8
     }
   }, DATED.layer);
   // window tier: amber hollow dashed ring where Y falls inside a start or
@@ -7658,6 +7763,14 @@ function addDatedPlacesLayer() {
       map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
     }
+    // a press inside an area opens its card unless it lands on a dot; of
+    // overlapping areas, the smallest
+    map.on("click", DATED.areaLayer, (e) => {
+      const dots = [DATED.layer, DATED.futureLayer, DATED.windowLayer, LAYERS.places].filter((id) => map.getLayer(id));
+      if (dots.length && map.queryRenderedFeatures(e.point, { layers: dots }).length) return;
+      const areas = (e.features || []).slice().sort((a, b) => Number(a.properties.radius_m) - Number(b.properties.radius_m));
+      if (areas[0]) openDatedPlaceCard(areas[0]);
+    });
   }
 }
 // a card's ways on: "Next nearest" opens that place's card (a dated one
@@ -7706,9 +7819,10 @@ function openDatedPlaceCard(feature, opts = {}) {
     .setHTML(datedPlacePopupHtml(pr, coords, { fromList, onwardHtml: onwardHtml(onward, traditionWords(pr.religion, countLabels)) }))
     .addTo(map);
   wireCardWays(popup, onward, tradition, pr, coords, fromList, [...trail, selfKey].slice(-30));
-  notePlaceInAddress(popup, pr, coords, Number.isFinite(pr.radius_m));
+  notePlaceInAddress(popup, pr, coords, isApproximatePlace(pr));
   trackPlacePopup(popup);
-  markSelectedPlace(coords);
+  // an area has no point to mark
+  markSelectedPlace(isApproximatePlace(pr) ? null : coords);
   popup.on("close", () => {
     if (selectedPlaceCoords === coords) markSelectedPlace(null);
   });
@@ -7759,9 +7873,9 @@ function syncDatedPlaces(showAlive, showFuture) {
     // tests the value for null as well, or every still-open place would
     // be filtered out. a year inside a reviewed window moves the place
     // from the solid dot to the dashed ring
-    map.setFilter(DATED.layer, ["all", alive, ["!", window_]]);
-    if (map.getLayer(DATED.windowLayer)) map.setFilter(DATED.windowLayer, ["all", alive, window_]);
-    if (map.getLayer(DATED.areaLayer)) map.setFilter(DATED.areaLayer, ["all", alive, ["has", "radius_m"]]);
+    map.setFilter(DATED.layer, ["all", alive, ["!", window_], DATED_EXACT]);
+    if (map.getLayer(DATED.windowLayer)) map.setFilter(DATED.windowLayer, ["all", alive, window_, DATED_EXACT]);
+    if (map.getLayer(DATED.areaLayer)) map.setFilter(DATED.areaLayer, ["all", alive, DATED_APPROX]);
     if (map.getLayer(DATED.transitionLayer)) {
       map.setFilter(DATED.transitionLayer, ["all",
         ["==", ["geometry-type"], "LineString"],
@@ -7777,7 +7891,7 @@ function syncDatedPlaces(showAlive, showFuture) {
   setVisible(DATED.transitionLayer, showAlive);
   if (!map.getLayer(DATED.futureLayer)) return;
   if (showFuture) {
-    map.setFilter(DATED.futureLayer, datedFutureFilter(censusState.year));
+    map.setFilter(DATED.futureLayer, ["all", datedFutureFilter(censusState.year), DATED_EXACT]);
     map.setLayoutProperty(DATED.futureLayer, "visibility", "visible");
   } else {
     map.setLayoutProperty(DATED.futureLayer, "visibility", "none");
@@ -8249,8 +8363,8 @@ function syncPlaceDotEra() {
     map.setPaintProperty(LAYERS.places, "circle-opacity", focusOpacityExpression(stale
       ? [6, 0.1, 9, 0.45, 12, 0.4, 18, 0.4]
       : censusFirst
-        ? [6, 0.08, 8, 0.45, 9, 0.85, 12, 0.75, DOT_MARK_MIN_ZOOM, 0.92, 18, 0.92]
-        : [6, 0.2, 9, 0.85, 12, 0.75, DOT_MARK_MIN_ZOOM, 0.92, 18, 0.92], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined, factor));
+        ? [6, 0.08, 8, 0.45, 9, 0.95, 18, 0.95]
+        : [6, 0.2, 9, 0.95, 18, 0.95], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined, factor));
     map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined, factor));
   }
   if (map.getLayer(LAYERS.marks)) {
@@ -9943,7 +10057,7 @@ function awayFromOriginWords(away) {
 function placesListLayers() {
   const mode = effectiveDotMode();
   if (mode === "off") return [];
-  if (mode === "period") return [DATED.layer, DATED.windowLayer].filter((id) => map.getLayer(id));
+  if (mode === "period") return [DATED.layer, DATED.windowLayer, DATED.areaLayer].filter((id) => map.getLayer(id));
   return map.getLayer(LAYERS.places) ? [LAYERS.places] : [];
 }
 function setPlacesMessage(text, action) {
@@ -10072,7 +10186,7 @@ function renderPlacesPanel() {
       `<span class="place-row-name" dir="auto">${escText(placeDisplayName(p))}` +
       (placeTitles(p).subtitle ? `<span class="place-row-en" lang="en" dir="ltr">${escText(placeTitles(p).subtitle)}</span>` : "") + `</span>` +
       `<span class="place-row-meta">${traditionMarkSvg(key, traditionColour(key))}<span>${escText(meta)}</span></span>` +
-      `<span class="place-row-distance">${escText(roundedDistanceWords(row.metres))}</span>` +
+      `<span class="place-row-distance">${escText(isApproximatePlace(p) ? approxDistanceWords(row.metres, p.radius_m) : roundedDistanceWords(row.metres))}</span>` +
       `</button></li>`;
   }).join("");
   setPlacesCount(placesCountText(found.rows.length, found.total, where.kind));
@@ -10805,6 +10919,13 @@ function decadeRange(years, thisYear) {
 function decadeEndYear(decade, thisYear) {
   return Math.min(decade + 9, thisYear);
 }
+// the count under "Recorded starts", in two figures: the places drawn with a
+// recorded start by the decade's end, and the rest drawn (later or undated)
+function timeTwoFigures(started, drawn, end) {
+  const a = Math.max(0, Number(started) || 0);
+  const rest = Math.max(0, (Number(drawn) || 0) - a);
+  return `${a.toLocaleString("en-NZ")} started by ${end} · ${rest.toLocaleString("en-NZ")} later or undated`;
+}
 function timeCountLine(undated, total) {
   const n = Number(undated) || 0;
   const t = Number(total) || 0;
@@ -10829,6 +10950,7 @@ function timeSummaryPart(features, mode, zoom) {
   const seen = new Set();
   let drawn = 0;
   let undated = 0;
+  let started = 0;
   const kept = [];
   features.forEach((f) => {
     if (f.layer && f.layer.id !== LAYERS.places) { kept.push(f); return; }
@@ -10839,10 +10961,11 @@ function timeSummaryPart(features, mode, zoom) {
       seen.add(key);
       drawn += 1;
       if (tileStartYear(props.start_date) === null) undated += 1;
+      if (startedBy(props, end)) started += 1;
     }
     if (startedBy(props, end)) kept.push(f);
   });
-  return { features: kept, end, undated, drawn };
+  return { features: kept, end, undated, drawn, started };
 }
 function timeDrawnYears() {
   if (!map.getLayer(LAYERS.places)) return [];
@@ -10904,6 +11027,8 @@ function setTimeOn(on) {
     timeState.decade = null;
   }
   applyTime();
+  // leaving it brings its button straight back, and focus goes there
+  if (!on) document.getElementById("time-open").hidden = !timeAvailable();
   const target = document.getElementById(on ? "time-slider" : "time-open");
   if (target && !target.hidden) target.focus({ preventScroll: true });
 }
@@ -10942,6 +11067,10 @@ function syncTimeAvailable() {
   }
   root.querySelector("#time-open").hidden = !able || timeState.on;
   renderTimeControl();
+}
+// whether the control can be offered at this zoom and with these dots
+function timeAvailable() {
+  return map.getZoom() >= TIME_MIN_ZOOM && effectiveDotMode() === "all" && Boolean(map.getLayer(LAYERS.places));
 }
 function renderTimeControl() {
   const root = timeRoot();

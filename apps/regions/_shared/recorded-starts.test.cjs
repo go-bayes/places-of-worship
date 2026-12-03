@@ -21,8 +21,8 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["TIME_UNDATED_OPACITY", "TIME_LATER_OPACITY", "TILE_START_YEAR"].map(constant).join("") +
-  ["tileStartYear", "timeOpacityFactor", "decadeRange", "decadeEndYear", "timeCountLine", "startedBy"].map(lift).join("\n") +
-  "\nthis.api = { tileStartYear, timeOpacityFactor, decadeRange, decadeEndYear, timeCountLine, startedBy, TILE_START_YEAR };", sandbox);
+  ["tileStartYear", "timeOpacityFactor", "decadeRange", "decadeEndYear", "timeTwoFigures", "timeCountLine", "startedBy", "noneMappedLine", "absenceLine"].map(lift).join("\n") +
+  "\nthis.api = { tileStartYear, timeOpacityFactor, decadeRange, decadeEndYear, timeTwoFigures, timeCountLine, startedBy, noneMappedLine, absenceLine, TILE_START_YEAR };", sandbox);
 const { api } = sandbox;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 let checks = 0;
@@ -73,7 +73,21 @@ assert.match(lift("setTimePlaying"), /timeState\.playing = Boolean\(playing\) &&
 assert.match(lift("measureSummary"), /const time = timeSummaryPart\(features, mode, zoom\);/);
 assert.match(lift("collectPlaceRows"), /if \(timeState\.on && feature\.layer && feature\.layer\.id === LAYERS\.places && !startedBy\(props, timeEndYear\(\)\)\) return;/);
 assert.match(lift("placesNarrowing"), /recorded start by \$\{timeEndYear\(\)\}/);
-assert.match(lift("summaryCollapsedText"), /recorded \$\{total === 1 \? "start" : "starts"\} by \$\{s\.timeEnd\}/);
+assert.match(lift("summaryCollapsedText"), /const places = s\.timeEnd \? timeTwoFigures\(s\.timeStarted \?\? total, s\.timeDrawn, s\.timeEnd\)/);
+assert.match(lift("summaryCollapsedText"), /if \(s\.timeEnd\) return places;/, "the pill gives the two figures alone");
+// leaving it keeps its button, which takes focus
+assert.match(lift("setTimeOn"), /if \(!on\) document\.getElementById\("time-open"\)\.hidden = !timeAvailable\(\);\n\s*const target = document\.getElementById\(on \? "time-slider" : "time-open"\);/);
+checks += 2;
 assert.match(lift("syncTimeAvailable"), /map\.getZoom\(\) < TIME_MIN_ZOOM - 0\.5\) setTimeOn\(false\)/, "zooming out leaves it");
 checks += 11;
+// the count in two figures, and no absence claimed for a tradition that is
+// only faded
+assert.equal(api.timeTwoFigures(3, 44, 1909), "3 started by 1909 · 41 later or undated");
+assert.equal(api.timeTwoFigures(0, 0, 1909), "0 started by 1909 · 0 later or undated");
+assert.equal(api.timeTwoFigures(1200, 1450, 2026), "1,200 started by 2026 · 250 later or undated");
+const labels = [{ key: "christian", label: "Christian" }, { key: "muslim", label: "Muslim" }, { key: "hindu", label: "Hindu" }];
+const faded = { state: "ready", total: 3, counts: { christian: 3 }, timeEnd: 1909, drawnCounts: { christian: 30, muslim: 2 } };
+assert.equal(api.absenceLine(faded, labels), "None mapped in view: Hindu", "Muslim places are drawn, only faded");
+assert.equal(api.absenceLine({ state: "ready", total: 3, counts: { christian: 3 } }, labels), "None mapped in view: Muslim, Hindu", "off the control, the counts decide");
+checks += 5;
 console.log(`recorded-starts.test.cjs ok (${checks} checks)`);

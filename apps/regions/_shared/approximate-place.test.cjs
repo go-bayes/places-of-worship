@@ -100,7 +100,7 @@ checks += 3;
 }
 // the dated card hands the radius to the actions and marks the address bar
 assert.match(source, /placeActionsHtml\(pr, \[lng, lat\], \{ approximate, radius: pr\.radius_m,/);
-assert.match(source, /notePlaceInAddress\(popup, pr, coords, Number\.isFinite\(pr\.radius_m\)\);/);
+assert.match(source, /notePlaceInAddress\(popup, pr, coords, isApproximatePlace\(pr\)\);/);
 checks += 2;
 // a pinpoint place keeps its links
 {
