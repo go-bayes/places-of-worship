@@ -422,7 +422,7 @@ function interpolate(expr, z) {
 // pill, the switch state is the session's only, and a basemap switch brings
 // the rings back only while they are wanted
 {
-  assert.match(runtime, /const modes = RC\.datedPlaces\n\s*\? \[\["all", "Places: all mapped"\], \["period", "Places: dated to this census year"\], \["off", "Places: hidden"\]\]\n\s*: \[\["all", "Places: all mapped"\], \["off", "Places: hidden"\]\];/);
+  assert.match(runtime, /const modes = RC\.datedPlaces\n\s*\? \[\["all", "Places: all mapped"\], \["period", "Places: recorded starts by this year"\], \["off", "Places: hidden"\]\]\n\s*: \[\["all", "Places: all mapped"\], \["off", "Places: hidden"\]\];/);
   assert.doesNotMatch(runtime, /"possible", "(Points|Places)|points-pill|fitSelectToValue/);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8"), /points-pill/);
   assert.match(runtime, /const placesDotState = \{ mode: null, future: false, possible: false \};/, "off by default, carried in no link or storage");
@@ -469,7 +469,7 @@ function interactiveMap(rendered, isMobile) {
     PORTAL_BASE: "../nz/", CONTRIBUTE_ROUTES: {}, SHARED_BASE: "../../shared/",
     CONFIG: { streetViewMinZoom: 13, tiles: { possible: "possible/tiles" } },
     GOOGLE_MAPS_KEY: "", pinLocation: null, userLocation: null, focusPlace() {}, distanceRowsHtml: () => "",
-    reportMode: false, COARSE_POINTER: false, traditionFocus: null, markSelectedPlace() {}, selectedPlaceCoords: null, openPlacesPanel() {}, foldCensusOnPhone() {},
+    reportMode: false, areaPick: null, COARSE_POINTER: false, traditionFocus: null, markSelectedPlace() {}, selectedPlaceCoords: null, openPlacesPanel() {}, foldCensusOnPhone() {},
     makePopupDraggable() {}, clampPopupToViewport() {}, showClickHint() {}, closePinCard() {},
     openCensusPopup(feature) { controls.census = feature; },
     requestAnimationFrame: (fn) => fn(),

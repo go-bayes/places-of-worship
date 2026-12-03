@@ -51,6 +51,7 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     setLngLat() { return this; },
     setHTML(value) { html = value; return this; },
     addTo() { return this; },
+    getElement() { return { querySelector: () => null }; },
   };
   const context = {
     RC: { popupPlaceSnapshotNote: true },
@@ -63,7 +64,8 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     foldCensusOnPhone() {}, PLACE_SNAPSHOT: null, censusChangeHtml: () => "",
     maplibregl: { Popup: function () { return popup; } },
   };
-  vm.runInNewContext(["escText", "censusPlaceTotalHtml", "openCensusPopup"].map(lift).join("\n"), context);
+  context.compareState = { a: null, b: null, level: null };
+  vm.runInNewContext(["escText", "shareText", "compareButtonHtml", "censusPlaceTotalHtml", "openCensusPopup"].map(lift).join("\n"), context);
   const render = (rows) => {
     context.censusActive = () => ({
       years: rows.map((row) => row.year),

@@ -233,6 +233,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
         <input id="census-area-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="census-area-list" autocomplete="off" spellcheck="false" placeholder="Type an area name">
         <ul id="census-area-list" class="suggest-list" role="listbox" aria-label="Areas" hidden></ul>
         <p class="census-area-hint">Or tap an area on the map while this panel is open.</p>
+        <button type="button" id="census-area-pick" class="census-area-pick">Choose on map</button>
         <p id="census-area-status" class="sr-only" role="status" aria-live="polite"></p>
       </div>
       <div id="census-points-row">
@@ -3092,6 +3093,7 @@ map.on("load", () => {
   // the choropleth inserts beneath them rather than over the dots
   void (async () => {
     if (HAS_CENSUS) await setCensusEnabled(true);
+    if (HAS_CENSUS) restoreCompareFromAddress();
     // a foreign fix judged before this default enable must still fold the
     // census the default has just switched on
     if (lastFixWasAbroad) foldCensusForAbroad();
@@ -3127,6 +3129,12 @@ function handleMapPlaceClick(e) {
   if (target instanceof Element && target.closest(
     "button, a, input, select, textarea, label, #dock, #counts-wrap, #key-wrap, #census-wrap, #wordmark, #corner-refresh, .maplibregl-ctrl"
   )) return;
+
+  // choosing an area: the press picks the area under it, whatever else is there
+  if (areaPick) {
+    pickAreaAt(e);
+    return;
+  }
 
   // reporting a missing place: the press places the pin and opens its card
   if (reportMode) {
@@ -4668,6 +4676,12 @@ let traditionFocus = null;
 let placesLoadProblem = null;
 // the name of an area chosen in search, while the view is still that area's
 let summaryArea = null;
+// two census areas side by side: the pinned area { code, name }, the second,
+// and the level they belong to; and whether a tap on the map chooses an area
+// ("compare" for the second area, "open" for the census panel's "Choose on
+// map"), or null
+let compareState = { a: null, b: null, level: null };
+let areaPick = null;
 // the chosen area's extent and the zoom the map arrives at: { extent:
 // [west, south, east, north], zoom }
 let summaryAreaView = null;
@@ -7166,7 +7180,11 @@ function openCensusPopup(feature, lngLat) {
     requestAnimationFrame(() => clampPopupToViewport(pending));
     return;
   }
-  const fmtPercent = (v) => (Number.isFinite(v) ? `${v.toFixed(1)}%` : "–");
+  // a blank cell in a row the source has is a figure it did not tabulate
+  // (vanuatu's 1967 census has no affiliation or no-religion count); a
+  // positive share under 0.05 per cent does not round to zero
+  const NOT_TABULATED = '<span class="cell-missing">Not tabulated</span>';
+  const fmtPercent = (v) => (Number.isFinite(v) ? escText(shareText(v, true, (x) => `${x.toFixed(1)}%`)) : NOT_TABULATED);
   const fmtRate = (v) => (Number.isFinite(v) ? v.toFixed(1) : "–");
   const fmtCount = (v) => (Number.isFinite(v) ? v : "–");
   // no-religion is a NZ/VU-style census-question construct; a country whose
@@ -7200,7 +7218,8 @@ function openCensusPopup(feature, lngLat) {
   const showActive = activeDef && activeDef.kind !== "div" &&
     !fixedColumnMetrics.includes(censusState.metric);
   const activeMetric = censusState.metric;
-  const fmtActive = (v) => (Number.isFinite(v) ? activeDef.format(v) : "–");
+  const activeIsShareMetric = typeof activeMetric === "string" && activeMetric.endsWith("_percent");
+  const fmtActive = (v) => (Number.isFinite(v) ? escText(shareText(v, activeIsShareMetric, activeDef.format)) : NOT_TABULATED);
   // the active-metric column is a derived share only when the metric is a
   // *_percent field; the count metrics render as published and carry no
   // small-cell marker (docs/development/small-cell-rule.md: the count itself
@@ -7234,7 +7253,7 @@ function openCensusPopup(feature, lngLat) {
     return `<tr${selected}>
       <th scope="row">${escText(year)}${flagged ? "*" : ""}</th>
       ${showActive ? cell(activeDef.label, `${fmtActive(row[activeMetric])}${activeIsShare ? shareMark(row) : ""}`) : ""}
-      ${hasCountMetric ? cell(countLabel, Number.isFinite(row.religious_affiliation_count) ? countDef.format(row.religious_affiliation_count) : "–") : ""}
+      ${hasCountMetric ? cell(countLabel, Number.isFinite(row.religious_affiliation_count) ? countDef.format(row.religious_affiliation_count) : NOT_TABULATED) : ""}
       ${hasAffiliationPercent ? cell(affiliationLabel, `${fmtPercent(row.religious_affiliation_percent)}${shareMark(row)}`) : ""}
       ${hasNoReligion ? cell(noReligionLabel, `${fmtPercent(row.no_religion_percent)}${shareMark(row)}`) : ""}
     </tr>`;
@@ -7289,6 +7308,7 @@ function openCensusPopup(feature, lngLat) {
     `<thead><tr><th>${RC.dataNoun || "Census"}</th>${showActive ? `<th>${activeDef.label}</th>` : ""}${hasCountMetric ? `<th>${countLabel}</th>` : ""}${hasAffiliationPercent ? `<th>${affiliationLabel}</th>` : ""}${hasNoReligion ? `<th>${noReligionLabel}</th>` : ""}</tr></thead>` +
     `<tbody>${rowsHtml}</tbody></table></div>` +
     placeTotalHtml +
+    compareButtonHtml(code, name) +
     compositionHtml +
     flagNote +
     smallCellNote +
@@ -7303,6 +7323,18 @@ function openCensusPopup(feature, lngLat) {
     .setLngLat(lngLat)
     .setHTML(html)
     .addTo(map);
+  const compareButton = popup.getElement().querySelector(".census-compare-start");
+  if (compareButton) {
+    compareButton.addEventListener("click", () => {
+      popup.remove();
+      if (compareState.a && String(compareState.a.code) !== String(code)) {
+        if (areaPick === "compare") endAreaPick(false);
+        setCompareSecond({ code, name });
+      } else {
+        startCompare({ code, name });
+      }
+    });
+  }
   trackPlacePopup(popup);
   requestAnimationFrame(() => clampPopupToViewport(popup));
 }
@@ -7332,7 +7364,9 @@ function censusChangeHtml(store, code) {
     return `<li><span class="census-change-words">${escText(line.words)}</span><span class="census-change-bar" aria-hidden="true">${bar}</span></li>`;
   }).join("");
   const title = change ? def.label : `${def.label}, change between censuses`;
-  return `<div class="place-note">${escText(title)}</div><ul class="census-change">${items}</ul>`;
+  // a page whose censuses differ in what they counted says so beside the bars
+  const caveat = RC.censusChangeNote ? `<p class="census-change-note">${escText(RC.censusChangeNote)}</p>` : "";
+  return `<div class="place-note">${escText(title)}</div><ul class="census-change">${items}</ul>${caveat}`;
 }
 
 // the september osm snapshot represents the recent past: when the census
@@ -8359,6 +8393,9 @@ function renderCensusFold() {
   // the geography is the first part to give way when the bar is short
   levelEl.textContent = level ? `\u00a0· ${level}` : "";
   censusFold.title = `${metric}${year}${level ? ` · ${level}` : ""}. Change the data shown`;
+  // an open comparison follows the measure and year; a new level ends it.
+  // while the second area is still to choose, the chooser stays as it is
+  if (compareState.a && (compareState.b || compareState.level !== censusState.level)) renderCompare();
 }
 
 function updateDataPassport() {
@@ -8542,7 +8579,7 @@ function updateCensusLegend() {
     ? `; a dashed amber ring marks a reviewed place whose start or end is only bounded around ${censusState.year}, a dashed line a relocation in progress, a pale disc an approximate location`
     : "";
   const dotEraNote = pointsMode === "period"
-    ? `<div class="census-legend-note">showing only places whose ${datedSourceWords} say they existed in ${censusState.year} — the OpenStreetMap snapshot as at 1 September 2026 is hidden${windowWords}${placesDotState.future ? `; hollow slate rings mark places founded after ${censusState.year}${futureCount !== null ? ` (${futureCount} in this dataset)` : ""}` : ""}</div>`
+    ? `<div class="census-legend-note">showing places with a recorded start by ${censusState.year} (${datedSourceWords}); a recorded start does not show that a place was still in use in ${censusState.year}, which stays unknown unless its record gives an end or a later year of use — the OpenStreetMap snapshot as at 1 September 2026 is hidden${windowWords}${placesDotState.future ? `; hollow slate rings mark places founded after ${censusState.year}${futureCount !== null ? ` (${futureCount} in this dataset)` : ""}` : ""}</div>`
     : pointsMode === "all" && placeSnapshotStale()
       ? `<div class="census-legend-note">place dots show OpenStreetMap places as at 1 September 2026, not ${censusState.year} places${RC.datedPlaces ? ` — amber-ringed dots carry ${datedSourceWords} saying they existed in ${censusState.year}${windowWords}` : " — historical place layers are being assembled from evidence"}</div>`
       : "";
@@ -8974,7 +9011,7 @@ if (censusSourceSelect && RC.pulotuCultures) {
   if (censusPointsSelect) {
     // each choice says what the map then shows
     const modes = RC.datedPlaces
-      ? [["all", "Places: all mapped"], ["period", "Places: dated to this census year"], ["off", "Places: hidden"]]
+      ? [["all", "Places: all mapped"], ["period", "Places: recorded starts by this year"], ["off", "Places: hidden"]]
       : [["all", "Places: all mapped"], ["off", "Places: hidden"]];
     // pulotu is a data source, not a points mode (pi directive
     // 2026-07-12): the points control speaks only for the pow dots,
@@ -10396,6 +10433,273 @@ attachSuggestions({
     map.fitBounds(bounds, { padding: chromePadding(), maxZoom: 13, duration: prefersReducedMotion() ? 0 : 500 });
   }
 });
+
+// ---- two areas side by side ---------------------------------------------------
+// "Compare with…" on an area's card pins that area; the second is chosen by
+// name or by a tap on the map. the two show the chosen measure in every
+// census year (or pair of years, for a change), with bars on one scale, the
+// mapped places in each and the source. the pair is written in the address
+// (compare=<code>~<code>), so a link reopens it
+// a share's words: a positive share under 0.05 per cent reads "<0.05%"
+// rather than a rounded zero
+function shareText(value, percent, format) {
+  if (!Number.isFinite(value)) return null;
+  if (percent && value > 0 && value < 0.05) return "<0.05%";
+  return format(value);
+}
+// the rows of a comparison: one per year, or one per pair of years for a
+// change measure (its first year has no earlier census). points are [[year,
+// value or null], ...] for each area; widths share one scale
+function compareLines(years, pointsA, pointsB, { change = false, percent = false, format = (v) => String(v), missing = "Not tabulated" } = {}) {
+  const sorted = [...(years || [])].sort((x, y) => x - y);
+  const valueAt = (points, year) => {
+    const hit = (points || []).find((p) => p[0] === year);
+    return hit && Number.isFinite(hit[1]) ? hit[1] : null;
+  };
+  const rows = sorted
+    .map((year, i) => ({ year, label: change ? (i > 0 ? `${sorted[i - 1]} to ${year}` : null) : String(year) }))
+    .filter((row) => row.label)
+    .map((row) => ({ ...row, a: valueAt(pointsA, row.year), b: valueAt(pointsB, row.year) }));
+  const signed = (text, plus) => (plus && !/^[+−-]/.test(text) ? `+${text}` : text);
+  const largest = Math.max(0, ...rows.flatMap((row) => [row.a, row.b]).filter(Number.isFinite).map(Math.abs)) || 1;
+  const side = (v) => ({
+    value: v,
+    text: Number.isFinite(v) ? signed(shareText(v, percent && !change, format), change && v > 0) : missing,
+    width: Number.isFinite(v) && v !== 0 ? Math.max(2, Math.round(100 * Math.abs(v) / largest)) : 0,
+    down: Number.isFinite(v) && v < 0
+  });
+  return rows.map((row) => ({ year: row.year, label: row.label, a: side(row.a), b: side(row.b) }));
+}
+// the address value for a pair of area codes, as written in the fragment,
+// and back from the fragment's (once decoded) value. each code is escaped,
+// "~" too, and the whole escaped again, since the fragment reader decodes once
+function compareAddressValue(codeA, codeB) {
+  if (codeA === undefined || codeA === null || codeA === "") return null;
+  const joined = [codeA, codeB].filter((c) => c !== undefined && c !== null && c !== "")
+    .map((c) => encodeURIComponent(String(c)).replace(/~/g, "%7E")).join("~");
+  return encodeURIComponent(joined);
+}
+function parseCompareAddress(value) {
+  if (!value) return null;
+  const parts = String(value).split("~").map((part) => {
+    try { return decodeURIComponent(part); } catch (err) { return ""; }
+  }).filter(Boolean);
+  return parts.length ? { a: parts[0], b: parts[1] || null } : null;
+}
+// one column of the comparison: the area's name, its rows, its mapped places
+function compareColumnHtml(name, lines, side, placeWords) {
+  return `<div class="compare-col"><h3 dir="auto">${escText(name)}</h3><ul class="compare-rows">` +
+    lines.map((line) => {
+      const cell = line[side];
+      const bar = cell.width ? `<span class="compare-bar${cell.down ? " down" : ""}" style="width:${cell.width}%"></span>` : "";
+      return `<li><span class="compare-year">${escText(line.label)}</span><span class="compare-value${Number.isFinite(cell.value) ? "" : " compare-missing"}">${escText(cell.text)}</span><span class="compare-track" aria-hidden="true">${bar}</span></li>`;
+    }).join("") +
+    `</ul>${placeWords ? `<p class="compare-places">${escText(placeWords)}</p>` : ""}</div>`;
+}
+function areaPickBar() {
+  let bar = document.getElementById("area-pick-bar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "area-pick-bar";
+    bar.className = "area-pick-bar";
+    bar.setAttribute("role", "status");
+    bar.innerHTML = '<span class="area-pick-words"></span><button type="button" class="area-pick-cancel">Cancel</button>';
+    (document.getElementById("region-root") || document.body).appendChild(bar);
+    bar.querySelector(".area-pick-cancel").addEventListener("click", () => endAreaPick(true));
+  }
+  return bar;
+}
+function startAreaPick(purpose, words) {
+  areaPick = purpose;
+  const bar = areaPickBar();
+  bar.querySelector(".area-pick-words").textContent = words;
+  bar.hidden = false;
+  document.body.classList.add("area-picking");
+  // a phone's sheet covers the map it is to be tapped on
+  const sheet = document.getElementById("census-compare");
+  if (IS_MOBILE && sheet) sheet.hidden = true;
+}
+function endAreaPick(cancelled) {
+  const purpose = areaPick;
+  areaPick = null;
+  const bar = document.getElementById("area-pick-bar");
+  if (bar) bar.hidden = true;
+  document.body.classList.remove("area-picking");
+  if (cancelled && purpose === "open" && IS_MOBILE && censusPanel) {
+    // back to the panel the visitor came from
+    censusPanelOpen = true;
+    syncCensusPanel();
+  }
+  // a desktop chooses the second area with the sheet beside the map, so
+  // Cancel there ends the comparison; a phone goes back to the sheet
+  if (cancelled && purpose === "compare") {
+    if (IS_MOBILE) renderCompare();
+    else endCompare();
+  }
+}
+// the area under a press while choosing: the second area of a comparison,
+// or the area the census panel's "Choose on map" asked for
+function pickAreaAt(e) {
+  const area = featuresAt(e.point, [CENSUS.fill])[0];
+  if (!area) {
+    showClickHint("Tap inside an area, or press Cancel", { durationMs: 2000 });
+    return;
+  }
+  const purpose = areaPick;
+  endAreaPick(false);
+  if (purpose === "compare") {
+    const def = censusLevelDef();
+    setCompareSecond({ code: area.properties[def.codeProp], name: area.properties[def.nameProp] });
+  } else {
+    openCensusPopup(area, e.lngLat);
+  }
+}
+function compareSheet() {
+  let sheet = document.getElementById("census-compare");
+  if (!sheet) {
+    sheet = document.createElement("section");
+    sheet.id = "census-compare";
+    sheet.className = "shell-sheet census-compare";
+    sheet.setAttribute("aria-labelledby", "compare-heading");
+    sheet.hidden = true;
+    (document.getElementById("region-root") || document.body).appendChild(sheet);
+    sheet.addEventListener("click", (event) => {
+      const button = event.target instanceof Element ? event.target.closest("button[data-compare]") : null;
+      if (!button) return;
+      const act = button.dataset.compare;
+      if (act === "unpin") endCompare();
+      else if (act === "change") {
+        compareState.b = null;
+        writeHashParam("compare", compareAddressValue(compareState.a.code));
+        renderCompare();
+      } else if (act === "map") startAreaPick("compare", `Tap an area to compare with ${compareState.a.name}`);
+    });
+  }
+  return sheet;
+}
+function startCompare(area) {
+  if (!area || area.code === undefined) return;
+  compareState = { a: area, b: null, level: censusState.level };
+  writeHashParam("compare", compareAddressValue(area.code));
+  foldCensusOnPhone();
+  if (placesIsOpen()) closePlacesPanel(false);
+  renderCompare({ focus: true });
+}
+function setCompareSecond(area) {
+  if (!compareState.a || !area) return;
+  if (areaPick === "compare") endAreaPick(false);
+  compareState.b = area;
+  writeHashParam("compare", compareAddressValue(compareState.a.code, area.code));
+  renderCompare({ focus: true });
+}
+function endCompare() {
+  compareState = { a: null, b: null, level: null };
+  if (areaPick === "compare") endAreaPick(false);
+  writeHashParam("compare", null);
+  const sheet = document.getElementById("census-compare");
+  if (sheet) sheet.hidden = true;
+  document.body.classList.remove("compare-open");
+}
+// the comparison for the measure and level now chosen; a level change leaves
+// the codes meaningless, so the comparison ends
+function renderCompare(opts = {}) {
+  if (!compareState.a) return;
+  const store = censusActive();
+  const def = censusLevelDef();
+  if (!store || !def || !censusState.enabled || compareState.level !== censusState.level) { endCompare(); return; }
+  const sheet = compareSheet();
+  const metric = censusState.metric;
+  const measure = CENSUS_METRICS[metric];
+  const change = isChangeMetric(metric);
+  const percent = metric === "religious_change" || /_percent$/.test(metric);
+  const head = `<div class="sheet-head"><div class="sheet-titles"><h2 id="compare-heading" tabindex="-1">Compare areas</h2>` +
+    `<p class="compare-sub">${escText(measure ? measure.label : metric)}${change ? ", change between censuses" : ""} · ${escText(def.label)}</p></div>` +
+    `<button type="button" class="panel-close" data-compare="unpin" aria-label="Unpin ${escText(compareState.a.name)} and close the comparison"><span aria-hidden="true">×</span></button></div>`;
+  let body;
+  if (!compareState.b) {
+    body = `<div class="compare-choose"><p><strong dir="auto">${escText(compareState.a.name)}</strong> is pinned. Choose a second area: type its name, or tap it on the map.</p>` +
+      `<label for="compare-input" class="sr-only">Second area</label>` +
+      `<input id="compare-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="compare-list" autocomplete="off" spellcheck="false" placeholder="Type an area name">` +
+      `<ul id="compare-list" class="suggest-list" role="listbox" aria-label="Areas" hidden></ul>` +
+      `<p id="compare-status" class="sr-only" role="status" aria-live="polite"></p>` +
+      `<div class="compare-actions"><button type="button" data-compare="map">Choose on map</button><button type="button" data-compare="unpin">Unpin</button></div></div>`;
+  } else {
+    const points = (code) => store.years.map((year) => [year, storeValue(store, code, year, metric)]);
+    const lines = compareLines(store.years, points(compareState.a.code), points(compareState.b.code), { change, percent, format: (v) => (measure && measure.format ? measure.format(v) : String(v)) });
+    const placesOf = (code) => {
+      const row = store.byAreaYear.get(`${code}|${censusState.year}`) ||
+        store.years.map((year) => store.byAreaYear.get(`${code}|${year}`)).find((r) => r && Number.isFinite(r.place_count));
+      return row && Number.isFinite(row.place_count) ? `${Number(row.place_count).toLocaleString("en-NZ")} mapped places of worship` : "";
+    };
+    body = `<div class="compare-body"><div class="compare-cols">` +
+      compareColumnHtml(compareState.a.name, lines, "a", placesOf(compareState.a.code)) +
+      compareColumnHtml(compareState.b.name, lines, "b", placesOf(compareState.b.code)) +
+      `</div>` +
+      (RC.censusChangeNote && change ? `<p class="compare-note">${escText(RC.censusChangeNote)}</p>` : "") +
+      `<p class="compare-note">Bars share one scale${change ? "; a bar in the other colour is a fall" : ""}. ${def.credit || ""}</p>` +
+      `<div class="compare-actions"><button type="button" data-compare="change">Change second area</button><button type="button" data-compare="unpin">Unpin ${escText(compareState.a.name)}</button></div></div>`;
+  }
+  sheet.innerHTML = head + body;
+  sheet.hidden = false;
+  document.body.classList.add("compare-open");
+  if (!compareState.b) {
+    attachSuggestions({
+      input: sheet.querySelector("#compare-input"),
+      list: sheet.querySelector("#compare-list"),
+      status: sheet.querySelector("#compare-status"),
+      minChars: 2,
+      debounceMs: 120,
+      lookup: async (query) => ({
+        candidates: censusAreaMatches(store.geojson.features, def.nameProp, query)
+          .filter((m) => String(m.feature.properties[def.codeProp]) !== String(compareState.a.code))
+          .map((m) => ({ kind: "area", label: m.name, detail: def.label, feature: m.feature }))
+      }),
+      onChoose: (option) => setCompareSecond({ code: option.feature.properties[def.codeProp], name: option.label })
+    });
+    // on a desktop the map is beside the sheet: a click on an area chooses
+    // the second without a further step
+    if (!IS_MOBILE) startAreaPick("compare", `Click an area to compare with ${compareState.a.name}`);
+  }
+  if (opts.focus) {
+    // a phone's keyboard would cover the sheet, so its focus goes to the heading
+    const target = sheet.querySelector(compareState.b || IS_MOBILE ? "#compare-heading" : "#compare-input");
+    if (target) target.focus({ preventScroll: true });
+  }
+}
+// the area card's way into a comparison: with an area pinned, this area
+// becomes the second; otherwise it is pinned
+function compareButtonHtml(code, name) {
+  if (code === undefined || code === null) return "";
+  const pinned = compareState.a && String(compareState.a.code) !== String(code) ? compareState.a.name : null;
+  return `<div class="census-card-actions"><button type="button" class="census-compare-start">${pinned ? `Compare with ${escText(pinned)}` : "Compare with…"}</button></div>`;
+}
+// a link with compare= reopens the pair once the census areas have loaded
+function restoreCompareFromAddress() {
+  const wanted = parseCompareAddress(readHashParam("compare"));
+  const store = censusActive();
+  const def = censusLevelDef();
+  if (!wanted || !store || !store.geojson || !def) return;
+  const named = (code) => {
+    const hit = store.geojson.features.find((f) => String(f.properties[def.codeProp]) === String(code));
+    return hit ? { code: hit.properties[def.codeProp], name: hit.properties[def.nameProp] } : null;
+  };
+  const a = named(wanted.a);
+  if (!a) { writeHashParam("compare", null); return; }
+  compareState = { a, b: wanted.b ? named(wanted.b) : null, level: censusState.level };
+  renderCompare();
+}
+// the census panel's "Choose on map": on a phone the panel covers the map,
+// so it folds, and the next tap on an area opens that area's card
+{
+  const pick = document.getElementById("census-area-pick");
+  if (pick) pick.addEventListener("click", () => {
+    if (IS_MOBILE && censusPanel) {
+      censusPanelOpen = false;
+      syncCensusPanel();
+    }
+    startAreaPick("open", "Tap an area to open its card");
+  });
+}
 
 // ---- room for the chrome ------------------------------------------------------
 // the height the bottom bar takes from the window, kept in a css variable so
