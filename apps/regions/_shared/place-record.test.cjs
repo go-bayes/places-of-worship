@@ -133,7 +133,7 @@ function load(extra = {}) {
   assert.match(html, />Directions<span class="link-dest">Google Maps ↗<\/span>/);
   assert.match(html, />Open in OpenStreetMap</);
   assert.match(html, />Edit in OSM</);
-  assert.match(html, />Correct this record<\/a><span class="invited-tag">For invited contributors<\/span>/, "the correction route says who it is for");
+  assert.match(html, />Correct this record<\/a><span class="invited-tag">For invited contributors: <a class="revise-join" href="\.\.\/nz\/verification\.html">Ask to join<\/a> <a class="revise-guide" href="\.\.\/guides\/ra\.html#evidence-examples">What evidence looks like<\/a><\/span>/, "the correction route says who it is for, how to join and what evidence looks like");
   assert.doesNotMatch(html, /Drag to move|popup-drag-toast/);
   const bare = api.placeCardHtml({ name: "" }, [0, 0], {});
   assert.equal((bare.match(/Not recorded/g) || []).length, 3, "three unknown facts, each in words");

@@ -45,10 +45,13 @@ const ctx = load();
 const html = ctx.api.placeActionsHtml(record, coords, { approximate: true, radius: 2000, revise: true, name: "Old Mission" });
 const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
 
-// one link only: the correction route
-assert.equal(hrefs.length, 1, "only the correction route");
+// the correction route and its guidance only: the portal to ask to join and
+// the guide's examples of evidence
+assert.equal(hrefs.length, 3, "the correction route, Ask to join and the guide");
 assert.match(html, />Correct this record</);
-checks += 2;
+assert.equal(hrefs[1], "https://example.org/portal/verification.html?country=nz", "Ask to join opens the portal without the record");
+assert.equal(hrefs[2], "../guides/ra.html#evidence-examples");
+checks += 4;
 // every link: no point, no source identity
 for (const href of hrefs) {
   assert.doesNotMatch(href, /174\.776|41\.286/, "no point to three or more decimals");

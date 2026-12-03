@@ -1578,3 +1578,32 @@ body #census-panel { background: rgb(15, 23, 42); }
   /* the list of places and the time panel share the screen's foot */
   body.time-on.places-open .time-note { display: none; }
 }
+
+/* the english name under a name in another script, in the list and the
+   suggestions */
+.place-row-en, .suggest-en { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.suggest-list .suggest-en { margin-top: 1px; }
+/* the correction route's guidance */
+.maplibregl-popup-content .popup-actions .invited-tag a {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.maplibregl-popup-content .popup-actions .invited-tag a:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .maplibregl-popup-content .popup-actions .invited-tag a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* the open search sheet takes the lower left, and a phone's card the whole
+   screen: "Recorded starts" waits */
+body.dock-open .time-control { display: none; }
+.maplibregl-popup-content .popup-actions .invited-tag a + a { margin-left: 10px; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body.card-open .time-control { display: none; }
+}

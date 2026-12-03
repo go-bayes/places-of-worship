@@ -1322,7 +1322,7 @@ function placeActionsHtml(props, coords, opts = {}) {
     // shown as an area: no link carries the point or the source record, and
     // nothing shares it; only the correction route, with the published area
     const href = opts.revise ? portalAreaReviseHref(opts.name, coords, opts.radius, props) : "";
-    if (href) parts.push(`<span class="revise-group"><a class="popup-revise" href="${escText(href)}">Correct this record</a><span class="invited-tag">For invited contributors</span></span>`);
+    if (href) parts.push(reviseLinkHtml(opts.name, null, null, props, href));
     return parts.length ? `<div class="popup-actions">${parts.join("")}</div>` : "";
   }
   parts.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
@@ -1560,9 +1560,19 @@ function pinLinkCoords(lngLat) {
   const lat = Number(lngLat.lat);
   return { latFixed: lat.toFixed(6), lngFixed: lng.toFixed(6), latLabel: lat.toFixed(5), lngLabel: lng.toFixed(5) };
 }
-function reviseLinkHtml(name, latFixed, lngFixed, props) {
-  const href = portalReviseHref(name, latFixed, lngFixed, props);
-  return href ? `<span class="revise-group"><a class="popup-revise" href="${escText(href)}">Correct this record</a><span class="invited-tag">For invited contributors</span></span>` : "";
+// the correction route and its guidance: corrections come from invited
+// contributors, so "Ask to join" (the portal without the record) and the short
+// guide's examples of evidence sit beside it. presetHref is a route already
+// built (an approximate place's, which carries its area)
+function reviseLinkHtml(name, latFixed, lngFixed, props, presetHref = null) {
+  const href = presetHref || portalReviseHref(name, latFixed, lngFixed, props);
+  if (!href) return "";
+  const at = href.indexOf("revise=1");
+  const join = at > 0 ? href.slice(0, at - 1) : "";
+  const guides = typeof SHARED_BASE === "string" ? SHARED_BASE.replace(/shared\/$/, "guides/") : "../guides/";
+  return `<span class="revise-group"><a class="popup-revise" href="${escText(href)}">Correct this record</a>` +
+    `<span class="invited-tag">For invited contributors${join ? `: <a class="revise-join" href="${escText(join)}">Ask to join</a>` : ""}` +
+    ` <a class="revise-guide" href="${escText(`${guides}ra.html#evidence-examples`)}">What evidence looks like</a></span></span>`;
 }
 // a place shown at an approximate location is published as an area: its
 // centre to the precision its radius allows (0.1° for 10 km or more, 0.01°
@@ -2033,12 +2043,30 @@ function popupOpenAt(coords) {
   const at = activePlacePopup.getLngLat();
   return Math.abs(at.lng - coords[0]) < 1e-9 && Math.abs(at.lat - coords[1]) < 1e-9;
 }
+// a card is a non-modal dialog named by its title, so a screen reader
+// announces what opened
+let cardTitleCount = 0;
+function labelCard(popup) {
+  const el = popup && typeof popup.getElement === "function" ? popup.getElement() : null;
+  if (!el || typeof el.querySelector !== "function") return;
+  const title = el.querySelector(".popup-title");
+  if (typeof document !== "undefined" && document.body) document.body.classList.add("card-open");
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "false");
+  if (title) {
+    if (!title.id) title.id = `card-title-${++cardTitleCount}`;
+    el.setAttribute("aria-labelledby", title.id);
+  } else {
+    el.setAttribute("aria-label", "Place card");
+  }
+}
 function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   if (activePlacePopup && activePlacePopup !== popup) activePlacePopup.remove();
   closePinCard();
   activePlacePopup = popup;
   activePlaceReviseArgs = reviseArgs;
   activePossiblePopup = possibleProps ? { popup, props: possibleProps } : null;
+  labelCard(popup);
   makePopupDraggable(popup);
   // a card opens whole on screen: the camera move that follows its opening
   // (a search, a list row brought into view) and a window resize keep it
@@ -2056,6 +2084,7 @@ function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
     if (activePlacePopup === popup) {
       activePlacePopup = null;
       activePlaceReviseArgs = null;
+      if (typeof document !== "undefined" && document.body) document.body.classList.remove("card-open");
     }
     if (activePossiblePopup?.popup === popup) activePossiblePopup = null;
   });
@@ -3715,6 +3744,7 @@ function setDockOpen(open) {
     if (contributeIsOpen()) setContributeOpen(false);
   }
   dock.style.display = open ? "flex" : "none";
+  document.body.classList.toggle("dock-open", Boolean(open));
   const filtersWrap = document.getElementById("dock-filters");
   if (!open) {
     if (searchInput) searchInput.blur();
@@ -3919,6 +3949,8 @@ function placeNameCandidates(query, items, centre, distance, limit) {
     return {
       kind: "place",
       label: placeDisplayName(props),
+      // a name in another script carries its english name under it
+      labelEn: placeTitles(props).subtitle,
       detail: `Mapped place · ${traditionWords(props.religion, countLabels)}`,
       coords: item.coords,
       feature: item.feature,
@@ -4403,6 +4435,7 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
     list.innerHTML = found.map((option, i) =>
       `<li id="${idPrefix}-${i}" role="option" aria-selected="false" class="suggest-option suggest-${escText(option.kind || "item")}" data-index="${i}">` +
       `<span class="suggest-label" dir="auto">${escText(option.label)}</span>` +
+      (option.labelEn ? `<span class="suggest-en" lang="en" dir="ltr">${escText(option.labelEn)}</span>` : "") +
       (option.detail ? `<span class="suggest-detail">${escText(option.detail)}</span>` : "") +
       `</li>`).join("");
     list.hidden = !found.length;
@@ -10028,7 +10061,8 @@ function renderPlacesPanel() {
     const denomination = denominationWords(p.denomination, denominationLabelByAlias);
     const meta = traditionWords(p.religion, countLabels) + (denomination !== NOT_RECORDED ? ` · ${denomination}` : "");
     return `<li><button type="button" class="place-row" data-index="${index}" data-key="${escText(row.key)}">` +
-      `<span class="place-row-name" dir="auto">${escText(placeDisplayName(p))}</span>` +
+      `<span class="place-row-name" dir="auto">${escText(placeDisplayName(p))}` +
+      (placeTitles(p).subtitle ? `<span class="place-row-en" lang="en" dir="ltr">${escText(placeTitles(p).subtitle)}</span>` : "") + `</span>` +
       `<span class="place-row-meta">${traditionMarkSvg(key, traditionColour(key))}<span>${escText(meta)}</span></span>` +
       `<span class="place-row-distance">${escText(roundedDistanceWords(row.metres))}</span>` +
       `</button></li>`;
