@@ -390,7 +390,8 @@ function interpolate(expr, z) {
     const sandbox = context(map, {
       effectiveDotMode: () => "all", placesLoadProblem: null,
       KNOWN_RELIGIONS: ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist"],
-      placesCountsSampled: () => false, drawnPlacesTileZooms: () => [12]
+      placesCountsSampled: () => false, drawnPlacesTileZooms: () => [12],
+      religionTags: new Map()
     });
     sandbox.placesDotState.possible = possible;
     vm.runInContext(`${lift("function traditionTally(")}\n${lift("function summaryLayers(")}\n${lift("function sourceSettled(")}\n${lift("function measureSummary(")}\nthis.measureSummary = measureSummary;`, sandbox);
@@ -489,7 +490,7 @@ function interactiveMap(rendered, isMobile) {
     syncDatedPlaces() {}, syncPulotuCultures() {}, syncPointsControl() {}, syncKeyToDots() {},
     datedGeojson: {}, datedHandlersAttached: false, ensureDashedRingImage() {}, DATED_AMBER: "#d68910",
     religionColors: {},
-    datedPlacePopupHtml: (props) => props.name,
+    datedPlacePopupHtml: (props) => props.name, religionTags: null,
     loadPulotuData: async () => ({ data: {} }), pulotuColourExpression: () => "#fff",
     PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false
   });
@@ -507,7 +508,7 @@ function interactiveMap(rendered, isMobile) {
     constant("PROJECT_CODE_FOR_ISO"),
     lift("function projectCountryCode("), lift("function countryForPlace("), lift("function portalReviseHref("),
     lift("function reviseLinkHtml("), lift("function directionsUrl("),
-    lift("function isRepresentativeDot("), lift("function handlePlaceFeatureClick("),
+    lift("function isRepresentativeDot("), lift("function handlePlaceFeatureClick("), lift("function wireCardWays("),
     lift("function openPossiblePopup("),
     lift("function handleMapPlaceClick("), 'map.on("click", handleMapPlaceClick);',
     lift("function initBasemapSelect("), lift("function rebuildCustomLayers("), lift("function addCustomLayers("),

@@ -524,7 +524,10 @@ const GOOGLE_MAPS_KEY = window.GOOGLE_MAPS_API_KEY || "";
 const MAPTILER_API_KEY = window.MAPTILER_API_KEY || "";
 const NOMINATIM_EMAIL = window.NOMINATIM_EMAIL || "";
 const BACKDROP_BASEMAP_ID = "backdrop";
-const IS_MOBILE = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+// a phone: a narrow screen, or a touch screen on its side (short and coarse),
+// which gets the same bar and sheets as a phone held upright
+const PHONE_MEDIA = "(max-width: 640px), (pointer: coarse) and (max-height: 480px)";
+const IS_MOBILE = window.matchMedia && window.matchMedia(PHONE_MEDIA).matches;
 // a finger, not a mouse: bigger hit boxes, no hover labels
 const COARSE_POINTER = window.matchMedia("(pointer: coarse)").matches;
 const NO_HOVER = IS_MOBILE || window.matchMedia("(hover: none)").matches;
@@ -676,6 +679,16 @@ function cameraHashValue(view) {
   if (pitch) out += `/${pitch}`;
   return out;
 }
+// for the rest of the session after a location fix, a view centred within
+// 2 km of any fix reaches the fragment and links rounded to two decimal
+// places (about a kilometre), so a short drag by hand from a located view
+// cannot carry the device's position
+function roundNearFixes(view, fixes) {
+  const neighbourhoodMetres = 2000;
+  if (!view || !Array.isArray(fixes) || !fixes.some((fix) => haversineMetres(view.center, fix) < neighbourhoodMetres)) return view;
+  const round2 = (value) => Math.round(value * 100) / 100;
+  return { ...view, center: [round2(view.center[0]), round2(view.center[1])] };
+}
 // a shared link's camera wins over the page's own
 const HASH_CAMERA = parseCameraHash(readHashParam("map"));
 
@@ -708,6 +721,16 @@ map.addControl(new maplibregl.AttributionControl({
 // the chrome's sheets (search, contribute, the census
 // panel) open over the same corner, so a press anywhere outside the credit
 // folds it too (ui suggestions item 4); the disc reopens it
+// a short phone screen has no room to spare: the open credit folds to its
+// disc a few seconds after the map draws, once it has been seen
+if (IS_MOBILE && window.innerHeight < 700) {
+  map.once("load", () => {
+    window.setTimeout(() => {
+      const attrib = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
+      if (attrib) attrib.classList.remove("maplibregl-compact-show");
+    }, 5000);
+  });
+}
 document.addEventListener("click", (event) => {
   const attrib = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
   if (!attrib || attrib.contains(event.target)) return;
@@ -918,6 +941,7 @@ document.querySelectorAll("#onboard .onboard-fix").forEach((button) => {
 // every distance answers from one reference: the planning pin when down
 // (ported in a later step), otherwise the blue dot.
 let userLocation = null;   // [lng, lat] from the last geolocate fix
+const sessionFixes = [];   // every distinct fix this session, kept on this device only
 let pinLocation = null;    // [lng, lat] of the planning pin, once ported
 let focusedPlace = null;   // coords the guide line is held on
 let focusedKey = null;     // its osm identity, for the click-again toggle
@@ -942,6 +966,7 @@ function haversineMetres(a, b) {
 geolocate.on("geolocate", (event) => {
   const firstFix = !userLocation;
   userLocation = [event.coords.longitude, event.coords.latitude];
+  if (!sessionFixes.some((fix) => haversineMetres(fix, userLocation) < 200)) sessionFixes.push(userLocation);
   // a held guide line tracks the moving dot
   ensureNearestLine();
   if (nearMeIntent) {
@@ -1296,7 +1321,7 @@ function censusHoverHtml(name, metricLabel, year, valueText) {
 }
 // the dated-place popup. every record string is escaped; the osm link needs a
 // valid object type and id; coords is [lng, lat]
-function datedPlacePopupHtml(pr, coords) {
+function datedPlacePopupHtml(pr, coords, opts = {}) {
   const [lng, lat] = coords;
   const name = pr.name || UNNAMED_PLACE;
   const reviewed = pr.source === "reviewed_occupancy";
@@ -1322,7 +1347,6 @@ function datedPlacePopupHtml(pr, coords) {
         : reviewed && pr.still_active_asof
           ? `in use as of ${pr.still_active_asof}`
           : `${shownEnd || "present"}`;
-  const span = reviewed ? `${startWords} to ${endWords}` : `${pr.start_year || "?"}–${pr.end_year || "present"}`;
   const founded = annual ? pr.founding_year : pr.start_year;
   const prospective = censusState.enabled &&
     Number.isFinite(founded) && founded > censusState.year;
@@ -1338,7 +1362,7 @@ function datedPlacePopupHtml(pr, coords) {
     `<dl class="place-attrs place-facts">` +
     row("Tradition", `${traditionMarkSvg(key, traditionColour(key))}${words(traditionWords(pr.religion, countLabels))}`) +
     row("Denomination", words(denominationWords(pr.denomination, denominationLabelByAlias))) +
-    row("Dated", reviewed ? escText(span) : `${escText(span)} <span class="fact-source">OpenStreetMap tag</span>`) +
+    datedRowsHtml(pr, reviewed, startWords, endWords) +
     (annual ? row("Counted", `in use in ${escText(pr.target_year)}`) : "") +
     (approximate ? row("Location", `approximate, within ${pr.radius_m >= 1000 ? `${pr.radius_m / 1000} km` : `${pr.radius_m} m`}`) : "") +
     (reviewed && pr.end_reason ? row("Ended", escText(String(pr.end_reason).replace(/_/g, " "))) : "") +
@@ -1346,9 +1370,25 @@ function datedPlacePopupHtml(pr, coords) {
     (prospective ? `<div class="place-note">Founded after ${censusState.year} — shown because "show later foundations" is on.</div>` : "") +
     (reviewed
       ? `<div class="place-note">A period of use recorded from evidence and accepted by a reviewer; a dashed ring means ${censusState.year} falls inside a start or end window.</div>`
-      : `<p class="place-status">${escText(recordStatusLine(null))}</p>`) +
+      : `<p class="place-status">${escText(recordStatusLine(PLACE_SNAPSHOT))}</p>`) +
     placeActionsHtml(pr, [lng, lat], { approximate, osmHref: osmObjectUrl(pr.osm_type, pr.osm_id), revise: true, name }) +
+    (opts.onwardHtml || "") +
+    (opts.fromList ? `<button type="button" class="card-back">Back to the list</button>` : "") +
     `</div>`;
+}
+// the dated card's start and end in the snapshot card's words: "Recorded
+// start" and, where the record has one, "Recorded end"; a tag-dated place
+// marks both as OpenStreetMap tags, a reviewed period gives its windows
+function datedRowsHtml(pr, reviewed, startWords, endWords) {
+  const tag = reviewed ? "" : ' <span class="fact-source">OpenStreetMap tag</span>';
+  const start = reviewed ? startWords : `${pr.start_year || "?"}`;
+  const rows = [factRowHtml("Recorded start", `${escText(start)}${tag}`)];
+  if (reviewed && pr.still_active_asof && endWords === `in use as of ${pr.still_active_asof}`) {
+    rows.push(factRowHtml("Still in use", `as of ${escText(pr.still_active_asof)}`));
+  } else if (reviewed ? endWords !== "present" : Boolean(pr.end_year)) {
+    rows.push(factRowHtml("Recorded end", `${escText(reviewed ? endWords : pr.end_year)}${tag}`));
+  }
+  return rows.join("");
 }
 
 // holding focus keys on osm identity so the line survives popup close
@@ -2077,11 +2117,22 @@ function chromeSafeRect(padding = 12) {
     const r = el.getBoundingClientRect();
     if (r.height && r.bottom < window.innerHeight / 3) rect.top = Math.max(rect.top, r.bottom + 8);
   });
-  // a phone's folded census bar sits under the top row: a card starts below it
+  // the folded census bar sits under the top row: a card starts below it
   const fold = document.getElementById("census-fold");
-  if (IS_MOBILE && shown(fold)) {
+  if (shown(fold)) {
     const r = fold.getBoundingClientRect();
     if (r.height && r.top < window.innerHeight / 3) rect.top = Math.max(rect.top, r.bottom + 8);
+  }
+  // an open census panel at the top: a card keeps beside it where a card
+  // fits there, else below it where enough room is left
+  const census = document.getElementById("census-panel");
+  if (!IS_MOBILE && shown(census)) {
+    const r = census.getBoundingClientRect();
+    if (r.height && r.top < window.innerHeight / 3) {
+      if (r.left - 8 - rect.left >= 300) rect.right = Math.min(rect.right, r.left - 8);
+      else if (rect.right - (r.right + 8) >= 300) rect.left = Math.max(rect.left, r.right + 8);
+      else if (rect.bottom - (r.bottom + 8) >= 200) rect.top = Math.max(rect.top, r.bottom + 8);
+    }
   }
   const panel = document.getElementById("places-panel");
   if (!IS_MOBILE && shown(panel)) {
@@ -2101,6 +2152,12 @@ function clampPopupToViewport(popup, padding = 12) {
     popupEl.dataset.opened = "1";
   }
   const safe = chromeSafeRect(padding);
+  // a card's facts take one column when its text is large for its width (a
+  // larger text setting), so no value is cut short
+  popupEl.querySelectorAll(".place-facts").forEach((facts) => {
+    const em = parseFloat(getComputedStyle(facts).fontSize) || 16;
+    facts.classList.toggle("place-facts-stacked", facts.clientWidth > 0 && facts.clientWidth < 18 * em);
+  });
   // a card is no taller than the room between the top and bottom chrome
   const content = popupEl.querySelector(".maplibregl-popup-content");
   if (content && safe.bottom - safe.top > 0) content.style.maxHeight = `${Math.max(120, Math.floor(safe.bottom - safe.top - 12))}px`;
@@ -2189,28 +2246,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     title.setAttribute("tabindex", "-1");
     if (opts.focus) title.focus({ preventScroll: true });
   }
-  const back = popupEl.querySelector(".card-back");
-  if (back) {
-    back.addEventListener("click", () => {
-      popup.remove();
-      openPlacesPanel(null, { restore: true });
-    });
-  }
-  const nextButton = popupEl.querySelector('[data-way="next"]');
-  if (nextButton && onward.next) {
-    nextButton.addEventListener("click", () => {
-      popup.remove();
-      void handlePlaceFeatureClick(onward.next.feature, { lng: onward.next.coords[0], lat: onward.next.coords[1] }, { focus: true, fromList });
-    });
-  }
-  const sameButton = popupEl.querySelector('[data-way="same"]');
-  if (sameButton) {
-    sameButton.addEventListener("click", () => {
-      popup.remove();
-      setTraditionFocus(tradition);
-      openPlacesPanel({ kind: "near", origin: coords, label: placeDisplayName(props) });
-    });
-  }
+  wireCardWays(popup, onward, tradition, props, coords, fromList);
   const copyButton = popupEl.querySelector("[data-copy]");
   if (copyButton) {
     copyButton.addEventListener("click", async () => {
@@ -3635,10 +3671,21 @@ function nominatimParts(result) {
 }
 // candidates from geocoded parts: the page's own country first, then the
 // rest, each once by its name and label
-function geocodeCandidates(partsList, countryCode) {
+// the page's own country first, then what lies in the view (bounds is
+// [west, south, east, north]) or within 2,000 km of its centre, then the
+// rest, each group in the service's own order
+function geocodeCandidates(partsList, countryCode, view = null) {
   const home = String(countryCode || "").toLowerCase();
-  const ranked = (partsList || []).map((parts, index) => ({ parts, index }))
-    .sort((a, b) => (home ? (b.parts.countryCode === home) - (a.parts.countryCode === home) : 0) || a.index - b.index);
+  const nearness = (parts) => {
+    if (!view) return 0;
+    const b = view.bounds;
+    const lng = parts.lng;
+    const inside = b && parts.lat >= b[1] && parts.lat <= b[3] && (b[0] <= b[2] ? lng >= b[0] && lng <= b[2] : lng >= b[0] || lng <= b[2]);
+    if (inside) return 2;
+    return view.centre && haversineMetres(view.centre, [parts.lng, parts.lat]) <= 2000000 ? 1 : 0;
+  };
+  const ranked = (partsList || []).map((parts, index) => ({ parts, index, near: nearness(parts) }))
+    .sort((a, b) => (home ? (b.parts.countryCode === home) - (a.parts.countryCode === home) : 0) || b.near - a.near || a.index - b.index);
   const seen = new Set();
   const out = [];
   ranked.forEach(({ parts }) => {
@@ -3683,7 +3730,11 @@ function placeNameCandidates(query, items, centre, distance, limit) {
 }
 // the five shown: a filter word first, then places, then addresses, with
 // at least two places left for addresses when both are found
-function mergeSearchCandidates(filter, places, addresses, limit = SEARCH_LIMIT) {
+function mergeSearchCandidates(filter, places, rawAddresses, limit = SEARCH_LIMIT) {
+  // a mapped place found again as an address (the same name within 500 m)
+  // shows once, as the mapped place
+  const addresses = rawAddresses.filter((a) => !places.some((p) =>
+    searchFold(p.label) === searchFold(a.label) && p.coords && a.coords && haversineMetres(p.coords, a.coords) <= 500));
   const out = filter ? [filter] : [];
   const room = limit - out.length;
   const addressRoom = Math.min(addresses.length, Math.max(2, room - places.length));
@@ -3868,7 +3919,11 @@ async function searchCandidates(query, opts = {}) {
     unreachable = true;
     parts = [];
   }
-  let addresses = geocodeCandidates(parts, RC.geocode && RC.geocode.country);
+  const bounds = map.getBounds();
+  let addresses = geocodeCandidates(parts, RC.geocode && RC.geocode.country, {
+    centre: [centre.lng, centre.lat],
+    bounds: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
+  });
   // a tradition word is mostly a filter: an address of that name far from
   // the view (another country's "Mosque Street") is left out
   if (filter) addresses = addresses.filter((a) => haversineMetres([centre.lng, centre.lat], a.coords) <= SEARCH_FILTER_NEAR_METRES);
@@ -4165,6 +4220,8 @@ async function loadDenominationBuckets() {
     // every denomination's english label by its openstreetmap aliases, so a
     // card names a denomination in words rather than as its tag
     denominationLabelByAlias = denominationLabelMap(tax);
+    // the summary folds the taxonomy's religion aliases into their tradition
+    religionTags = religionTagMap(tax, KNOWN_RELIGIONS);
     christianBuckets = CHRISTIAN_BUCKET_CODES.map((code) => {
       const entry = (tax.denominations || []).find((d) => d.code === code);
       if (!entry) return null;
@@ -4620,7 +4677,33 @@ function noneMappedLine(counts, labels) {
 // "unknown" keeps both for the dots' colour; otherCounts names each
 // tradition outside the palette and unrecorded counts the places with none.
 // traditions is the number of traditions the opened panel names
-function traditionTally(features, knownKeys) {
+// tag values that name no tradition count as "Tradition not recorded"; a
+// spelling the palette does not list folds into the tradition it names. the
+// taxonomy's religion aliases cover most spellings; this table covers the
+// ones it does not. keys are lower case with spaces as underscores
+const RELIGION_TAG_TABLE = { islamic: "muslim", moslem: "muslim", christianity: "christian", hinduism: "hindu", sikhism: "sikh", judaism: "jewish", buddhism: "buddhist", shintoism: "shinto", taoism: "taoist" };
+const NOT_A_TRADITION = ["none", "no", "yes", "other", "others", "place_of_worship", "religious", "religion", "unspecified", "undefined", "n/a"];
+function religionTagKey(value) {
+  return String(value === undefined || value === null ? "" : value).trim().toLowerCase().replace(/\s+/g, "_");
+}
+// tag value → palette key, or "" for a value that names no tradition
+function religionTagMap(taxonomy, knownKeys) {
+  const out = new Map();
+  ((taxonomy && taxonomy.religions) || []).forEach((r) => {
+    if (!r || !knownKeys.includes(r.code)) return;
+    (r.osm_aliases || []).forEach((alias) => {
+      const key = religionTagKey(alias);
+      if (key && key !== r.code) out.set(key, r.code);
+    });
+  });
+  Object.entries(RELIGION_TAG_TABLE).forEach(([alias, code]) => {
+    if (knownKeys.includes(code) && !out.has(alias)) out.set(alias, code);
+  });
+  NOT_A_TRADITION.forEach((value) => out.set(value, ""));
+  return out;
+}
+let religionTags = null;
+function traditionTally(features, knownKeys, aliases = new Map()) {
   const counts = { unknown: 0 };
   knownKeys.forEach((key) => { counts[key] = 0; });
   const otherCounts = {};
@@ -4638,7 +4721,9 @@ function traditionTally(features, knownKeys) {
     }
     const n = Number(p.n);
     const places = Number.isFinite(n) && n > 1 ? n : 1;
-    const religion = String(p.religion === undefined || p.religion === null ? "" : p.religion).trim().toLowerCase();
+    const raw = String(p.religion === undefined || p.religion === null ? "" : p.religion).trim().toLowerCase();
+    const folded = aliases.size ? aliases.get(raw.replace(/\s+/g, "_")) : undefined;
+    const religion = folded === undefined ? raw : folded;
     total += places;
     if (knownKeys.includes(religion)) {
       counts[religion] += places;
@@ -4923,7 +5008,7 @@ function measureSummary() {
     const sourceId = mode === "period" ? DATED.source : zoom < 6 ? SOURCES.overview : SOURCES.places;
     if (!layers.length || !sourceSettled(sourceId)) return { state: "loading" };
   }
-  const tally = traditionTally(features, KNOWN_RELIGIONS);
+  const tally = traditionTally(features, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)));
   const sampled = mode === "period" ? false : zoom < 6 ? true : placesCountsSampled(zoom, drawnPlacesTileZooms());
   // tiles still arriving: the count so far is labelled as partial
   const sourceId = mode === "period" ? DATED.source : zoom < 6 ? SOURCES.overview : SOURCES.places;
@@ -6039,6 +6124,12 @@ function attachCensusHandlers() {
   });
   map.on("mousemove", CENSUS.fill, (e) => {
     if (!censusState.enabled) return;
+    // a touch screen has no hover: a tap's emulated move would leave a
+    // see-through label over the area card it opens
+    if (NO_HOVER) {
+      censusHoverPopup.remove();
+      return;
+    }
     const feature = e.features && e.features[0];
     if (!feature) return;
     const codeProp = censusLevelDef().codeProp;
@@ -6520,15 +6611,49 @@ function addDatedPlacesLayer() {
     }
   }
 }
+// a card's ways on: "Next nearest" opens that place's card (a dated one
+// when the row is dated), "Others of this tradition nearby" lists them
+function wireCardWays(popup, onward, tradition, props, coords, fromList) {
+  const popupEl = popup.getElement();
+  const nextButton = popupEl.querySelector('[data-way="next"]');
+  if (nextButton && onward && onward.next) {
+    nextButton.addEventListener("click", () => {
+      popup.remove();
+      if (onward.next.dated) openDatedPlaceCard(onward.next.feature, { focus: true, fromList });
+      else void handlePlaceFeatureClick(onward.next.feature, { lng: onward.next.coords[0], lat: onward.next.coords[1] }, { focus: true, fromList });
+    });
+  }
+  const sameButton = popupEl.querySelector('[data-way="same"]');
+  if (sameButton) {
+    sameButton.addEventListener("click", () => {
+      popup.remove();
+      setTraditionFocus(tradition);
+      openPlacesPanel({ kind: "near", origin: coords, label: placeDisplayName(props) });
+    });
+  }
+  const back = popupEl.querySelector(".card-back");
+  if (back && !back.dataset.wired) {
+    back.dataset.wired = "1";
+    back.addEventListener("click", () => {
+      popup.remove();
+      openPlacesPanel(null, { restore: true });
+    });
+  }
+}
 // a dated place's card, from a press on its dot or a row of the list
 function openDatedPlaceCard(feature, opts = {}) {
   foldCensusOnPhone();
   const pr = feature.properties || {};
   const coords = feature.geometry.coordinates;
+  const fromList = Boolean(opts.fromList) || (IS_MOBILE && placesIsOpen());
+  if (IS_MOBILE && placesIsOpen()) stepAsideFromList(placeListKey(pr, coords));
+  const tradition = focusKeyFor(pr.religion, KNOWN_RELIGIONS);
+  const onward = onwardPlaces(collectPlaceRows(coords, { allTraditions: true, limit: Infinity }).rows, placeListKey(pr, coords), tradition, KNOWN_RELIGIONS);
   const popup = new maplibregl.Popup({ maxWidth: "340px", className: "place-card-popup" })
     .setLngLat(coords)
-    .setHTML(datedPlacePopupHtml(pr, coords))
+    .setHTML(datedPlacePopupHtml(pr, coords, { fromList, onwardHtml: onwardHtml(onward, traditionWords(pr.religion, countLabels)) }))
     .addTo(map);
+  wireCardWays(popup, onward, tradition, pr, coords, fromList);
   trackPlacePopup(popup);
   markSelectedPlace(coords);
   popup.on("close", () => {
@@ -6982,27 +7107,42 @@ function syncPulotuCultures() {
 
 // the condition that picks out one tradition's dots ("unknown" stands for
 // every religion outside the palette and for none recorded)
-function traditionCondition(key, knownKeys) {
+function traditionCondition(key, knownKeys, aliases = new Map()) {
   const rel = ["downcase", ["to-string", ["coalesce", ["get", "religion"], "unknown"]]];
-  if (key === "unknown") return ["!", ["match", rel, knownKeys, true, false]];
+  // the summary's folding (religionTagMap): each tag, with spaces for its
+  // underscores, that stands for a palette tradition ("muslim") or for none ("")
+  const spellings = (want) => {
+    const out = [];
+    aliases.forEach((code, tag) => {
+      if (want !== undefined && code !== want) return;
+      out.push(tag, tag.replace(/_/g, " "));
+    });
+    return out;
+  };
+  const unique = (list) => [...new Set(list)];
+  const folded = unique(spellings().filter((tag) => !knownKeys.includes(tag)));
+  const toTraditions = [];
+  aliases.forEach((code, tag) => { if (code) toTraditions.push(tag, tag.replace(/_/g, " ")); });
+  if (key === "unknown") return ["!", ["match", rel, unique([...knownKeys, ...toTraditions]), true, false]];
   // "other": recorded outside the palette; "unrecorded": none recorded
-  if (key === "other") return ["!", ["match", rel, [...knownKeys, "unknown", ""], true, false]];
-  if (key === "unrecorded") return ["match", rel, ["unknown", ""], true, false];
-  return ["==", rel, key];
+  if (key === "other") return ["!", ["match", rel, unique([...knownKeys, "unknown", "", ...folded]), true, false]];
+  if (key === "unrecorded") return ["match", rel, unique(["unknown", "", ...spellings("")]), true, false];
+  const own = unique(spellings(key));
+  return own.length ? ["match", rel, unique([key, ...own]), true, false] : ["==", rel, key];
 }
 // a zoom ramp of dot opacity ([zoom, opacity, …]); with a tradition shown
 // alone, every other dot keeps 15 per cent of its opacity at each stop
-function focusOpacityExpression(stops, focusKey, knownKeys) {
+function focusOpacityExpression(stops, focusKey, knownKeys, aliases) {
   const out = ["interpolate", ["linear"], ["zoom"]];
-  const cond = focusKey ? traditionCondition(focusKey, knownKeys) : null;
+  const cond = focusKey ? traditionCondition(focusKey, knownKeys, aliases) : null;
   for (let i = 0; i < stops.length; i += 2) {
     const value = stops[i + 1];
     out.push(stops[i], cond ? ["case", cond, value, Math.round(value * 150) / 1000] : value);
   }
   return out;
 }
-function focusStrokeExpression(focusKey, knownKeys) {
-  return focusKey ? ["case", traditionCondition(focusKey, knownKeys), 1, 0.15] : 1;
+function focusStrokeExpression(focusKey, knownKeys, aliases) {
+  return focusKey ? ["case", traditionCondition(focusKey, knownKeys, aliases), 1, 0.15] : 1;
 }
 
 function syncPlaceDotEra() {
@@ -7034,8 +7174,8 @@ function syncPlaceDotEra() {
   // a tradition shown alone keeps its opacity; the others drop to a trace
   if (map.getLayer(LAYERS.overview)) {
     map.setPaintProperty(LAYERS.overview, "circle-opacity",
-      focusOpacityExpression([0, ov, 5, ov, 6, 0.0], traditionFocus, KNOWN_RELIGIONS));
-    map.setPaintProperty(LAYERS.overview, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS));
+      focusOpacityExpression([0, ov, 5, ov, 6, 0.0], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
+    map.setPaintProperty(LAYERS.overview, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
   }
   if (map.getLayer(LAYERS.places)) {
     const censusFirst = censusState.enabled && !stale;
@@ -7043,8 +7183,8 @@ function syncPlaceDotEra() {
       ? [6, 0.1, 9, 0.45, 12, 0.4, 18, 0.4]
       : censusFirst
         ? [6, 0.08, 8, 0.45, 9, 0.85, 12, 0.75, 18, 0.7]
-        : [6, 0.2, 9, 0.85, 12, 0.75, 18, 0.7], traditionFocus, KNOWN_RELIGIONS));
-    map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS));
+        : [6, 0.2, 9, 0.85, 12, 0.75, 18, 0.7], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
+    map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined));
   }
   // the possible or former rings go with the september snapshot dots
   syncPossiblePlaces(possibleRingsWanted(mode), stale);
@@ -8144,7 +8284,22 @@ function afterLoadWhenIdle(arm) {
 // country pages draw their home shade from the same read
 // country pages draw their home shade from the same read; a failure to
 // build it leaves the map unshaded rather than raising
-if (HANDOFF_HOME) afterLoadWhenIdle(() => readRegionManifest().then(applyHomeShade).catch(() => {}));
+// on a country page the boundary manifest waits for the visitor's first
+// press, key or wheel (anywhere on the page) or a location fix, so the page
+// fetches nothing it does not show at load
+function afterFirstInteraction(run) {
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    ["pointerdown", "keydown", "wheel"].forEach((type) => document.removeEventListener(type, start, true));
+    afterLoadWhenIdle(run);
+  };
+  ["pointerdown", "keydown", "wheel"].forEach((type) => document.addEventListener(type, start, { capture: true, passive: true }));
+  geolocate.on("geolocate", start);
+}
+const afterManifestNeeded = HANDOFF_HOME ? afterFirstInteraction : afterLoadWhenIdle;
+if (HANDOFF_HOME) afterManifestNeeded(() => readRegionManifest().then(applyHomeShade).catch(() => {}));
 
 // near me can land the camera outside this country entirely (the phone
 // is in another country); the choropleth has nothing to paint there, so
@@ -8249,7 +8404,7 @@ if (offerGo && !RC.disableBorderHandoff) {
   };
   // every consumer null-checks handoffRegions, and arming ends in
   // updateBorderHandoff(), so a late arrival only delays the pill
-  afterLoadWhenIdle(armOffers);
+  afterManifestNeeded(armOffers);
   // the offer engine claims the main zone's clicks in every non-resting
   // state; this listener registers before the switcher's (script order),
   // so resting clicks fall through to the panel as usual
@@ -8434,7 +8589,7 @@ function sameView(a, b) {
     Math.abs(a.bearing - b.bearing) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01;
 }
 function writeCameraHash(view) {
-  writeHashParam("map", cameraHashValue(view));
+  writeHashParam("map", cameraHashValue(roundNearFixes(view, sessionFixes)));
 }
 // the centre a lookup or a link may carry: the view now, or the last view
 // chosen by hand while a located view is showing; null when there is none
@@ -8449,7 +8604,7 @@ function handChosenCentre() {
 // the view as links to other sites carry it: whole zoom, five decimals; a
 // located view gives the last view chosen by hand instead
 function viewForLinks() {
-  const view = viewFromLocation ? (lastHandView || { center: CONFIG.center, zoom: CONFIG.initialZoom }) : currentView();
+  const view = roundNearFixes(viewFromLocation ? (lastHandView || { center: CONFIG.center, zoom: CONFIG.initialZoom }) : currentView(), sessionFixes);
   return {
     zoom: Math.max(1, Math.round(view.zoom)),
     lat: view.center[1].toFixed(5),

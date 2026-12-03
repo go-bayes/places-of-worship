@@ -150,4 +150,31 @@ assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
   assert.equal(context.copy({ intro: "Data from e.g. the census. Second. Third." }).lead, "Data from e.g. the census. Second.");
   assert.equal(context.copy(null).lead, "");
 }
+// tag values that name no tradition go under "Tradition not recorded", and
+// another spelling of a listed tradition folds into it, from the taxonomy's
+// religion aliases and the runtime's own table
+{
+  const context = vm.createContext({});
+  const tables = runtime.slice(runtime.indexOf("const RELIGION_TAG_TABLE = "), runtime.indexOf("let religionTags = null;"));
+  vm.runInContext(`${tables}\n${lift("function traditionTally(")}\n${lift("function summaryRows(")}\n${lift("function tagWords(")}\nthis.map = religionTagMap; this.tally = traditionTally; this.rows = summaryRows;`, context);
+  const taxonomy = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "schemas", "denomination-taxonomy.json"), "utf8"));
+  const known = ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist"];
+  const tags = context.map(taxonomy, known);
+  assert.equal(tags.get("islam"), "muslim", "a taxonomy alias");
+  assert.equal(tags.get("islamic"), "muslim", "the table covers a spelling the taxonomy lacks");
+  assert.equal(tags.get("place_of_worship"), "", "a value that names no tradition");
+  assert.equal(tags.has("bahai"), false, "a tradition outside the palette stays itself");
+  const feature = (id, religion) => ({ properties: { osm_type: "node", osm_id: id, religion } });
+  const t = context.tally([
+    feature(1, "muslim"), feature(2, "Islamic"), feature(3, "None"), feature(4, "Other"),
+    feature(5, "place_of_worship"), feature(6, "Place of worship"), feature(7, "religious"), feature(8, "bahai"), feature(9, "")
+  ], known, tags);
+  assert.equal(t.counts.muslim, 2, "Islamic counts as Muslim");
+  assert.equal(t.unrecorded, 6, "none, other, place of worship and religious are not recorded");
+  assert.deepEqual([...t.others], ["bahai"], "only a named tradition is another tradition");
+  assert.equal(t.traditions, 2);
+  const rows = context.rows(t, known.map((key) => ({ key, label: key, color: "#000" })).concat([{ key: "unknown", label: "Other", color: "#999" }]));
+  assert.deepEqual(rows.map((r) => r.word), ["muslim", "Other traditions (1)", "Tradition not recorded"]);
+  assert.deepEqual(context.tally([feature(1, "islamic")], known).others.length, 1, "without the map the tally leaves a tag as it is");
+}
 console.log("counts-label.test.cjs ok");

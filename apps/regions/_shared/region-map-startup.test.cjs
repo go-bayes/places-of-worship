@@ -47,9 +47,16 @@ ok(/fetch\(`\$\{REGIONS_BASE\}_shared\/data\/region-bboxes\.json`, HANDOFF_HOME 
 ok(/if \(!regionManifestRead\) \{\n\s*regionManifestRead = fetch\(/.test(manifestRead), "the read is made once and shared");
 ok(/requestIdleCallback\(arm, \{ timeout: 5000 \}\)/.test(arm) && /setTimeout\(arm, 1\)/.test(arm), "idle callback with a timeout fallback");
 ok(/map\.once\("load", armWhenIdle\)/.test(arm), "arming waits for map load");
-ok(/afterLoadWhenIdle\(armOffers\);/.test(runtime), "the handoff arms after load and idle");
-ok(/if \(HANDOFF_HOME\) afterLoadWhenIdle\(\(\) => readRegionManifest\(\)\.then\(applyHomeShade\)\.catch\(\(\) => \{\}\)\);/.test(runtime),
-  "the home shade reads the manifest after load and idle, on country pages only");
+ok(/afterManifestNeeded\(armOffers\);/.test(runtime), "the handoff arms when the manifest is needed");
+ok(/const afterManifestNeeded = HANDOFF_HOME \? afterFirstInteraction : afterLoadWhenIdle;/.test(runtime),
+  "a country page waits for the first interaction; the global map for load and idle");
+ok(/if \(HANDOFF_HOME\) afterManifestNeeded\(\(\) => readRegionManifest\(\)\.then\(applyHomeShade\)\.catch\(\(\) => \{\}\)\);/.test(runtime),
+  "the home shade reads the manifest on country pages only, once it is needed");
+{
+  const first = runtime.slice(runtime.indexOf("function afterFirstInteraction(run) {"), runtime.indexOf("const afterManifestNeeded"));
+  ok(/\["pointerdown", "keydown", "wheel"\]/.test(first) && /geolocate\.on\("geolocate", start\)/.test(first) && /afterLoadWhenIdle\(run\)/.test(first),
+    "a press, a key, the wheel or a location fix starts it, still after load and idle");
+}
 ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 3, "the handoff, the exact names the global map loads on demand and the home shade are the manifest's only readers");
 // the global map's first screen fetches neither the manifest nor the outlines:
 // it names countries from the registry it already holds, and loads the exact

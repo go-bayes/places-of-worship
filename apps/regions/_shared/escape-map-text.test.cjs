@@ -34,7 +34,7 @@ function loadCard(names, extra = {}) {
   vm.runInContext(`${body}\n${paletteBlock}\n${recordBlock}\n${names.map((name) => `this.${name} = ${name};`).join("")}`, context);
   return context;
 }
-const DATED_CARD = ["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "datedPlacePopupHtml"];
+const DATED_CARD = ["escText", "osmObjectUrl", "osmEditUrl", "osmEditLinkHtml", "directionsUrl", "datedPlacePopupHtml", "datedRowsHtml"];
 
 const XSS = "<img src=x onerror=alert(1)>";
 const QUOTE = 'node" onmouseover="alert(1)';
@@ -131,8 +131,14 @@ const noRawMarkup = (html, message) => {
   // the dated card matches the snapshot card: a heading, a description list,
   // the same status line and the correction route
   assert.match(tagged, /<h2 class="popup-title">Chapel<\/h2>/);
-  assert.match(tagged, /<dl class="place-attrs place-facts">[^]*<dt class="place-attr-key">Dated<\/dt>/);
-  assert.ok(tagged.includes("From OpenStreetMap. Not reviewed by the project."), "the snapshot card's status wording");
+  assert.match(tagged, /<dl class="place-attrs place-facts">[^]*<dt class="place-attr-key">Recorded start<\/dt><dd class="place-attr-val">1850 <span class="fact-source">OpenStreetMap tag<\/span>/, "the snapshot card's start wording");
+  assert.match(tagged, /<dt class="place-attr-key">Recorded end<\/dt><dd class="place-attr-val">1900 <span class="fact-source">OpenStreetMap tag<\/span>/, "an end the record has");
+  assert.ok(!tagged.includes(">Dated<"), "no Dated row");
+  const open = ctx.datedPlacePopupHtml({ name: "Chapel", start_year: 2010 }, [1, 2]);
+  assert.ok(open.includes("Recorded start") && !open.includes("Recorded end") && !open.includes("present"), "no end row without an end");
+  assert.ok(tagged.includes("From OpenStreetMap, snapshot 1 September 2026. Not reviewed by the project."), "the snapshot card's status wording, with the date");
+  const onward = ctx.datedPlacePopupHtml({ name: "Chapel", start_year: 2010 }, [1, 2], { onwardHtml: '<nav class="card-onward"></nav>', fromList: true });
+  assert.ok(onward.includes('class="card-onward"') && onward.includes("Back to the list"), "the onward links and the way back");
   assert.ok(tagged.includes("Correct this record"), "the correction route");
 }
 
@@ -142,7 +148,7 @@ const noRawMarkup = (html, message) => {
   const ctx = loadCard(DATED_CARD, { censusState: { enabled: true, year: 1980 }, IS_MOBILE: false });
   const record = { name: "Chapel", source: "reviewed_occupancy", target_year: 1999, start_year: 1999, end_year: 1999, period_start_year: 1985, period_end_year: 2020, founding_year: 1985 };
   const html = ctx.datedPlacePopupHtml(record, [1, 2]);
-  assert.ok(html.includes("1985 to 2020"), "the dated span is the period's");
+  assert.ok(/Recorded start<\/dt><dd class="place-attr-val">1985</.test(html) && /Recorded end<\/dt><dd class="place-attr-val">2020</.test(html), "the dated span is the period's");
   assert.ok(html.includes("in use in 1999"), "the counted year is named");
   assert.ok(html.includes("Founded after 1980"), "the founding year decides the later-foundations note");
   const later = loadCard(DATED_CARD, { censusState: { enabled: true, year: 1990 }, IS_MOBILE: false });
