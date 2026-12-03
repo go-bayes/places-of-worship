@@ -419,6 +419,19 @@ const entries = async (t, kind) => {
     assert.deepEqual((await entries(w, "data")).sort(), [...held].sort(), "those census files are kept");
     assert.ok(!w.calls.some((u, i) => u.endsWith("adm2.geojson") && !asked.includes(u)), "a file the page never loaded is only looked for in the browser's cache");
     checks += 4;
+
+    // the opening view's public tiles, glyphs and style files are fetched and
+    // kept in their own caches; any other address the page lists is not
+    const tile = "https://tiles.placemap.org/places-v2-20260901-x/12/4032/2563.pbf";
+    const glyph = "https://api.maptiler.com/fonts/Noto%20Sans%20Regular/0-255.pbf?key=k";
+    const other = "https://elsewhere.test/analytics.js";
+    assert.deepEqual(Array.from(w.api.openingFiles([tile, glyph, other, tile]), (f) => f.cache), ["places", "glyphs"], "tiles and glyphs only, once each");
+    const o = load({ network: async (url) => (url === vu ? ok(html, "text/html") : ok("x")) });
+    await o.lifecycle("message", { type: "warm", urls: [vu], opening: [tile, glyph, other] }, { source: { url: vu } });
+    assert.deepEqual(await entries(o, "places"), [tile], "the opening tile is kept");
+    assert.deepEqual(await entries(o, "glyphs"), [glyph], "the opening glyph range is kept");
+    assert.ok(!o.calls.includes(other), "another site's address is never fetched");
+    checks += 4;
   }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);
 })().catch((err) => {

@@ -19,7 +19,7 @@
 // docs/development/map-service-worker.md gives the steps.
 "use strict";
 
-const SW_VERSION = "20261205b";
+const SW_VERSION = "20261206a";
 const CACHE_PREFIX = "pow-map-";
 // the page cache follows the worker's version; the tile and data caches
 // outlive a version, since a tile's address names its own edition
@@ -358,6 +358,39 @@ function pageAssets(html, base) {
   }
   return out;
 }
+// the tiles, glyphs and style files the opening view drew before this
+// worker answered for the page, as the page lists them: the public tile and
+// basemap addresses alone, at most WARM_TILES of them
+const WARM_TILES = 80;
+function openingFiles(urls) {
+  const out = [];
+  for (const href of Array.isArray(urls) ? urls : []) {
+    let request;
+    try {
+      request = new Request(new URL(href).href);
+    } catch (err) {
+      continue;
+    }
+    const route = routeFor(request);
+    if (!route || !["places", "basemap", "glyphs"].includes(route.cache)) continue;
+    if (!out.some((r) => r.key === route.key)) out.push({ href: request.url, cache: route.cache, key: route.key });
+  }
+  return out.slice(-WARM_TILES);
+}
+// fetched again (the browser's cache usually answers) and kept, so the
+// opening view draws without a connection on the next visit
+async function warmOpening(urls) {
+  for (const item of openingFiles(urls)) {
+    const cache = await caches.open(CACHES[item.cache]);
+    if (await cache.match(item.key)) continue;
+    try {
+      const response = await fetch(item.href, { mode: "cors", credentials: "omit" });
+      await keep(item.cache, item.key, response);
+    } catch (err) {
+      // offline already, or refused: left for the next visit
+    }
+  }
+}
 // returns the keys of what it kept or found kept
 async function warmUrls(urls) {
   const kept = [];
@@ -467,8 +500,8 @@ self.addEventListener("message", (event) => {
     return;
   }
   if (data.type !== "warm" || !Array.isArray(data.urls)) return;
-  event.waitUntil(warmFrom(event.source, data.urls).catch(() => {}));
+  event.waitUntil(warmFrom(event.source, data.urls).then(() => warmOpening(data.opening)).catch(() => {}));
 });
 
 // for the worker's tests
-self.__powMapSw = { CACHES, CAPS, RECENT, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, isGlyphRequest, countryPageKey, pageDataFiles, withRecentPage, withRecentFiles, heldKeys, evictable };
+self.__powMapSw = { CACHES, CAPS, RECENT, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, isGlyphRequest, countryPageKey, pageDataFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles };
