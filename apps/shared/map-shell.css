@@ -801,7 +801,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   cursor: pointer;
 }
 #places-list li:last-child .place-row { border-bottom: 0; }
-.place-row:hover { background: var(--chrome-wash); }
+.place-row:hover { background: rgba(255, 255, 255, 0.12); }
 .place-row:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
 .place-row-name { grid-area: name; font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
 .place-row-meta { grid-area: meta; display: flex; align-items: baseline; font-size: 0.8125rem; color: var(--muted); }
@@ -866,6 +866,34 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .maplibregl-popup-content .onward-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
 .maplibregl-popup-content .onward-meta { grid-area: meta; align-self: end; color: var(--muted); font-size: var(--fs-chrome-xs); white-space: nowrap; }
 
+/* a phone's card: the correction route on its own row, then one "More" row
+   that opens the outside services and Share */
+.maplibregl-popup-content .card-revise { margin-top: 10px; }
+.maplibregl-popup-content .card-back + .card-revise,
+.maplibregl-popup-content .card-onward + .card-revise { padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+.maplibregl-popup-content .card-more { margin-top: 8px; }
+.maplibregl-popup-content .card-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-md);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font-size: var(--fs-chrome);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.maplibregl-popup-content .card-more > summary::-webkit-details-marker { display: none; }
+.maplibregl-popup-content .card-more > summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
+.maplibregl-popup-content .card-more[open] > summary::after { content: "▴"; }
+.maplibregl-popup-content .card-more > summary:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.maplibregl-popup-content .card-more-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-chrome-xs); font-weight: 400; color: var(--muted); }
+.maplibregl-popup-content .card-more .popup-actions { margin-top: 6px; }
+
 /* "Correct this record" carries who it is for beside it */
 .maplibregl-popup-content .revise-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .maplibregl-popup-content .invited-tag,
@@ -907,6 +935,11 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 body.summary-open .shell-banner {
   top: auto;
   bottom: calc(var(--bar-clear, 80px) + 8px);
+}
+/* on a desktop country page the census bar holds the top centre: a banner
+   sits below it */
+@media (min-width: 641px) {
+  html.census-bar-shown body:not(.summary-open) .shell-banner { top: calc(var(--census-bottom, 56px) + 8px); }
 }
 
 /* suggestions under a field: the search field and the census area chooser */

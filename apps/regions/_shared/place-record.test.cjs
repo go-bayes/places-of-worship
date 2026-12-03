@@ -84,7 +84,8 @@ function load(extra = {}) {
   assert.ok(shapes.every(Boolean), "a shape for each tradition and for other or not recorded");
   assert.equal(new Set(shapes).size, keys.length, "no two traditions share a shape");
   const mark = api.traditionMarkSvg("muslim", "#16a34a");
-  assert.match(mark, /^<svg class="trad-mark"[^>]*aria-hidden="true"[^>]*style="color:#16a34a">/);
+  // the mark's colour is the chrome tint of the one given (chromeInk)
+  assert.match(mark, /^<svg class="trad-mark"[^>]*aria-hidden="true"[^>]*style="color:#[0-9a-f]{6}">/);
   checks += 3;
 }
 

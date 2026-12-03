@@ -3,16 +3,16 @@
 // colours mix in oklab, so the twilight tones stay clean instead of greying.
 
 export const TRADITIONS = [
-  { key: "christian", label: "Christian", color: "#b4193f" },
-  { key: "muslim", label: "Muslim", color: "#0b6641" },
-  { key: "hindu", label: "Hindu", color: "#a25f14" },
-  { key: "buddhist", label: "Buddhist", color: "#aa8703" },
-  { key: "jewish", label: "Jewish", color: "#1f58ab" },
-  { key: "sikh", label: "Sikh", color: "#6b40fe" },
-  { key: "shinto", label: "Shinto", color: "#874d7b" },
-  { key: "taoist", label: "Taoist", color: "#1685a4" },
+  { key: "christian", label: "Christian", color: "#c8143a" },
+  { key: "muslim", label: "Muslim", color: "#12a361" },
+  { key: "hindu", label: "Hindu", color: "#f0900a" },
+  { key: "buddhist", label: "Buddhist", color: "#fbe36a" },
+  { key: "jewish", label: "Jewish", color: "#1f3fef" },
+  { key: "sikh", label: "Sikh", color: "#8f7df7" },
+  { key: "shinto", label: "Shinto", color: "#b4467f" },
+  { key: "taoist", label: "Taoist", color: "#45c8e8" },
   // every other value, and none, draws in the live map's fallback grey
-  { key: "other", label: "Other or unknown", color: "#636363" }
+  { key: "other", label: "Other or unknown", color: "#a4a6aa" }
 ];
 
 export const KNOWN_TRADITIONS = TRADITIONS.filter((t) => t.key !== "other").map((t) => t.key);

@@ -105,6 +105,8 @@ function make({ mobile = false, loads = true } = {}) {
     // no tradition is shown alone, so the dot opacities are the plain ramps
     traditionFocus: null, KNOWN_RELIGIONS: ["christian", "muslim"], religionTags: null,
     LAYERS: { overview: "overview", places: "places", marks: "marks" }, DOT_MARK_MIN_ZOOM: 13,
+    // the hollow ring and the neutral census dots are checked in palette.test.cjs
+    hollowUnrecorded: (expr) => expr, timeState: { on: false }, unrecordedExpression: () => false, censusDotColour: () => "#f1f5f9",
     map: {
       getLayer: () => true,
       setLayoutProperty: (id, key, value) => { layers[id] = value; },

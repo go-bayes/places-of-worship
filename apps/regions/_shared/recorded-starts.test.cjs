@@ -21,8 +21,8 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["TIME_UNDATED_OPACITY", "TIME_LATER_OPACITY", "TILE_START_YEAR"].map(constant).join("") +
-  ["tileStartYear", "timeOpacityFactor", "decadeRange", "decadeEndYear", "timeTwoFigures", "timeCountLine", "startedBy", "noneMappedLine", "absenceLine"].map(lift).join("\n") +
-  "\nthis.api = { tileStartYear, timeOpacityFactor, decadeRange, decadeEndYear, timeTwoFigures, timeCountLine, startedBy, noneMappedLine, absenceLine, TILE_START_YEAR };", sandbox);
+  ["tileStartYear", "timeOpacityFactor", "decadeRange", "decadeEndYear", "timeTwoFigures", "timeFiguresLine", "timeCountLine", "startedBy", "noneMappedLine", "absenceLine", "nextDecadeWithStarts", "timeAtPresent"].map(lift).join("\n") +
+  "\nthis.api = { tileStartYear, timeOpacityFactor, decadeRange, decadeEndYear, timeTwoFigures, timeFiguresLine, timeCountLine, startedBy, noneMappedLine, absenceLine, nextDecadeWithStarts, timeAtPresent, TILE_START_YEAR };", sandbox);
 const { api } = sandbox;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 let checks = 0;
@@ -71,12 +71,20 @@ assert.match(source, /Start dates as recorded in OpenStreetMap, not a history of
 assert.doesNotMatch(lift("setTimeOn"), /setTimePlaying\(true\)/, "opening never plays");
 assert.match(lift("setTimePlaying"), /timeState\.playing = Boolean\(playing\) && timeState\.on/);
 assert.match(lift("measureSummary"), /const time = timeSummaryPart\(features, mode, zoom\);/);
-assert.match(lift("collectPlaceRows"), /if \(timeState\.on && feature\.layer && feature\.layer\.id === LAYERS\.places && !startedBy\(props, timeEndYear\(\)\)\) return;/);
+assert.match(lift("collectPlaceRows"), /if \(timeState\.on && feature\.layer && feature\.layer\.id === LAYERS\.places && !timeAtPresent\(timeEndYear\(\)\) && !startedBy\(props, timeEndYear\(\)\)\) return;/);
 assert.match(lift("placesNarrowing"), /recorded start by \$\{timeEndYear\(\)\}/);
-assert.match(lift("summaryCollapsedText"), /const places = s\.timeEnd \? timeTwoFigures\(s\.timeStarted \?\? total, s\.timeDrawn, s\.timeEnd\)/);
+assert.match(lift("summaryCollapsedText"), /const places = s\.timeEnd \? timeFiguresLine\(s, total\)/);
 assert.match(lift("summaryCollapsedText"), /if \(s\.timeEnd\) return places;/, "the pill gives the two figures alone");
-// leaving it keeps its button, which takes focus
-assert.match(lift("setTimeOn"), /if \(!on\) document\.getElementById\("time-open"\)\.hidden = !timeAvailable\(\);\n\s*const target = document\.getElementById\(on \? "time-slider" : "time-open"\);/);
+// no pill waits on the map: the control opens from the summary or the
+// places menu, and leaving it (its close button or Escape) returns focus to
+// what opened it
+assert.match(lift("syncTimeAvailable"), /root\.querySelector\("#time-open"\)\.hidden = true;/);
+assert.match(source, /<button type="button" class="counts-link" id="countsStartsGo">See places by recorded start<\/button>/);
+assert.match(source, /\["starts", "Places: recorded starts by decade"\]/);
+assert.match(lift("setTimeOn"), /const back = timeOpener && document\.contains\(timeOpener\)/);
+assert.match(lift("timeRoot"), /if \(event\.key !== "Escape"\) return;[\s\S]*setTimeOn\(false\);/);
+// one dated-place control at a time
+assert.match(lift("setTimeOn"), /if \(placesDotState\.mode === "period"\) \{\n\s*placesDotState\.mode = "all";/);
 checks += 2;
 assert.match(lift("syncTimeAvailable"), /map\.getZoom\(\) < TIME_MIN_ZOOM - 0\.5\) setTimeOn\(false\)/, "zooming out leaves it");
 checks += 11;
@@ -90,4 +98,14 @@ const faded = { state: "ready", total: 3, counts: { christian: 3 }, timeEnd: 190
 assert.equal(api.absenceLine(faded, labels), "None mapped in view: Hindu", "Muslim places are drawn, only faded");
 assert.equal(api.absenceLine({ state: "ready", total: 3, counts: { christian: 3 } }, labels), "None mapped in view: Muslim, Hindu", "off the control, the counts decide");
 checks += 5;
+// at present every place is listed, with the count that has no start
+assert.equal(api.timeAtPresent(2026, 2026), true);
+assert.equal(api.timeAtPresent(1909, 2026), false);
+assert.equal(api.timeAtPresent(null, 2026), false);
+assert.equal(api.timeFiguresLine({ timePresent: true, timeDrawn: 42, timeUndated: 20, timeEnd: 2026 }, 42), "42 places · 20 with no recorded start");
+assert.equal(api.timeFiguresLine({ timeStarted: 15, timeDrawn: 42, timeEnd: 1989 }, 42), "15 started by 1989 · 27 later or undated");
+// "Next decade with new places" skips the decades where nothing started
+assert.equal(api.nextDecadeWithStarts([1868, 1905, 1999], 1870, [1860, 1870, 1880, 1890, 1900, 1910, 1990]), 1900);
+assert.equal(api.nextDecadeWithStarts([1868, 1905], 1900, [1860, 1900, 1910]), null);
+checks += 7;
 console.log(`recorded-starts.test.cjs ok (${checks} checks)`);

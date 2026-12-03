@@ -118,9 +118,6 @@ const DARK_GROUNDS = {
 const DOT_OPACITY = 0.95;
 const DARK_RING = hex2rgb("#0b0c10");
 const WHITE_RING = hex2rgb("#ffffff");
-// the hues that cannot hold 3:1 on light ground and stay themselves, with the
-// floor each holds; the others hold 3:1
-const FLOORS = { hindu: 2.7, buddhist: 2.0, taoist: 2.4 };
 const over = (fill, ground, alpha) => fill.map((c, i) => {
   const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   const enc = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
@@ -133,56 +130,83 @@ checks += 1;
 const chromeStart = source.indexOf("function chromeInk(");
 const chromeInk = vm.runInNewContext(`(${source.slice(chromeStart, source.indexOf("\n}\n", chromeStart) + 2)})`);
 const SURFACE = hex2rgb("#0f172a");
+// the lightest dark ground a tradition's mark sits on: a pill over white
+// land, or a summary row under the pointer or pressed (map-shell.css and
+// maplibre-flat.css), each at or below the tint's own ground
+const TINT_GROUND = hex2rgb("#3a4255");
+// css composites in srgb
+const blend = (hex, alpha, ground) => hex2rgb(hex).map((c, i) => alpha * c + (1 - alpha) * ground[i]);
+const ROW_GROUNDS = {
+  "a row under the pointer": blend("#ffffff", 0.12, SURFACE),
+  "a pressed row": blend("#60a5fa", 0.28, SURFACE),
+  "a list row under the pointer": blend("#ffffff", 0.12, SURFACE)
+};
+const fillReport = [];
 for (const { key, color } of palette) {
   const rgb = hex2rgb(color);
-  const floor = FLOORS[key] || 3;
-  for (const [theme, grounds] of Object.entries(LIGHT_GROUNDS)) {
-    for (const g of grounds.map(hex2rgb)) {
-      const c = contrast(over(rgb, g, DOT_OPACITY), g);
-      assert.ok(c >= floor, `${key} on ${theme}: ${c.toFixed(2)} (needs ${floor})`);
-      assert.ok(contrast(DARK_RING, g) >= 3, `the dark ring on ${theme}`);
-      checks += 2;
-    }
-  }
-  for (const [theme, grounds] of Object.entries(MID_GROUNDS)) {
-    for (const g of grounds.map(hex2rgb)) {
-      assert.ok(contrast(DARK_RING, g) >= 3, `the dark ring on ${theme}`);
-      checks += 1;
-    }
-  }
-  for (const [theme, grounds] of Object.entries(DARK_GROUNDS)) {
-    for (const g of grounds.map(hex2rgb)) {
-      assert.ok(contrast(WHITE_RING, g) >= 3, `the white ring on ${theme}`);
-      checks += 1;
+  // ring-plus-fill: the dot's edge (its ring) or its fill holds 3:1 on
+  // every ground, so the dot as a whole reads on each basemap; the fill alone
+  // is free to be light and clean
+  const rings = [
+    [{ ...LIGHT_GROUNDS, ...MID_GROUNDS }, DARK_RING, "dark"],
+    [DARK_GROUNDS, WHITE_RING, "white"]
+  ];
+  for (const [themes, ring, ringName] of rings) {
+    for (const [theme, grounds] of Object.entries(themes)) {
+      for (const g of grounds.map(hex2rgb)) {
+        const fill = contrast(over(rgb, g, DOT_OPACITY), g);
+        const edge = contrast(ring, g);
+        assert.ok(Math.max(fill, edge) >= 3, `${key} with its ${ringName} ring on ${theme}: ${Math.max(fill, edge).toFixed(2)}`);
+        fillReport.push([fill, key, theme]);
+        checks += 1;
+      }
     }
   }
   assert.ok(contrast(hex2rgb(markInk(color)), rgb) >= 3, `${key}'s mark on its dot`);
-  assert.ok(contrast(hex2rgb(chromeInk(color)), SURFACE) >= 3, `${key}'s chrome tint on the surface`);
-  checks += 2;
+  // the second tint, for dark surfaces: 4.5:1 on the panel and on the
+  // lightest row and pill grounds
+  const tint = hex2rgb(chromeInk(color));
+  assert.ok(contrast(tint, SURFACE) >= 4.5, `${key}'s chrome tint on the panel`);
+  assert.ok(contrast(tint, TINT_GROUND) >= 4.5, `${key}'s chrome tint on the lightest ground`);
+  for (const [name, g] of Object.entries(ROW_GROUNDS)) {
+    assert.ok(contrast(tint, g) >= 4.5, `${key}'s chrome tint on ${name}`);
+    checks += 1;
+  }
+  checks += 3;
 }
-// the hue-limited set is exactly the one recorded, so a change that lifts a
-// colour to 3:1 tightens the test rather than passing under a stale floor
-for (const key of Object.keys(FLOORS)) {
-  const rgb = hex2rgb(palette.find((c) => c.key === key).color);
-  const worst = Math.min(...Object.values(LIGHT_GROUNDS).flat().map(hex2rgb).map((g) => contrast(over(rgb, g, DOT_OPACITY), g)));
-  assert.ok(worst < 3, `${key} now holds 3:1: drop its floor`);
-  checks += 1;
-}
+// the ring is wide enough to carry the contrast: 1.1 px round a filled dot,
+// 1.8 round a hollow one
+assert.match(source, /"circle-stroke-width": dotRingWidthExpression\(1\.1, 1\.8\)/);
+// a place whose tradition is not recorded is a hollow ring with no mark, and
+// another tradition a neutral filled dot with its own centre mark
+assert.match(source, /function unrecordedExpression\(notTraditions = NOT_A_TRADITION\) \{/);
+assert.match(source, /"circle-opacity": hollowUnrecorded\(/);
+assert.match(source, /"icon-opacity", \["case", unrecordedExpression\(\), 0,/);
+assert.match(source, /DOT_MARK_PATHS\[c\.key === "unknown" \? "other" : c\.key\]/);
+assert.match(source, /traditionMarkSvg\("other", c\.color\)/);
+checks += 6;
+// the grounds where a fill is lightest against its ground, for the record
+fillReport.sort((a, b) => a[0] - b[0]);
+console.log(`palette: lowest fill contrasts (the ring carries these): ${fillReport.slice(0, 4).map(([c, k, t]) => `${k} on ${t} ${c.toFixed(2)}`).join("; ")}`);
 // the ring the page draws: white on Satellite, near-black elsewhere
 assert.match(source, /function dotRingColour\(\) \{\n  return activeBasemapId === "satellite" \? "#ffffff" : "#0b0c10";/);
 assert.match(source, /"circle-stroke-color": dotRingColour\(\)/);
 checks += 2;
 const cols = palette.map((c) => hex2rgb(c.color));
+const pairReport = [];
 for (const view of VIEWS) {
   const seen = cols.map((c) => sim(c, view));
   for (let i = 0; i < seen.length; i += 1) {
     for (let j = i + 1; j < seen.length; j += 1) {
       const d = de2000(seen[i], seen[j]);
       assert.ok(d >= 10, `${palette[i].key} and ${palette[j].key} under ${view || "ordinary vision"}: CIEDE2000 ${d.toFixed(1)}`);
+      pairReport.push([d, `${palette[i].key} and ${palette[j].key} (${view || "ordinary"})`]);
       checks += 1;
     }
   }
 }
+pairReport.sort((a, b) => a[0] - b[0]);
+console.log(`palette: closest pairs ${pairReport.slice(0, 4).map(([d, name]) => `${name} ${d.toFixed(1)}`).join("; ")}`);
 // the colour math itself, on known values
 assert.equal(de2000(hex2rgb("#ffffff"), hex2rgb("#ffffff")), 0);
 assert.ok(Math.abs(contrast(hex2rgb("#000000"), hex2rgb("#ffffff")) - 21) < 1e-9);

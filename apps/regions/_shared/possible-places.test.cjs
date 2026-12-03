@@ -178,6 +178,8 @@ function context(map, extra = {}) {
   ].join("\n"), ctx);
   return ctx;
 }
+// the place dot's radius, lifted, for each zoom its marks can start from
+const dotRadius = (markZoom) => JSON.parse(JSON.stringify(vm.runInNewContext(`const DOT_MARK_MIN_ZOOM = 13;\n${lift("function dotRadiusExpression(")}\ndotRadiusExpression(${markZoom});`)));
 // evaluate a maplibre ["interpolate", ["linear"], ["zoom"], z0, v0, ...] at z
 function interpolate(expr, z) {
   const stops = expr.slice(3);
@@ -213,15 +215,18 @@ function interpolate(expr, z) {
     const ringInner = interpolate(ring.paint["circle-radius"], z);
     const haloInner = interpolate(halo.paint["circle-radius"], z);
     assert.ok(Math.abs(haloInner + consts.POSSIBLE_HALO_WIDTH - ringInner) < 1e-9, `the rings meet at zoom ${z}`);
-    // the place dot's paint: radius 6 2.1, 10 3.85, 12.5 5.2, 13 7.5, 16 8.5
-    // (from zoom 13 it carries its tradition's mark), with a 0.8 stroke
-    const placeOuter = interpolate(["interpolate", ["linear"], ["zoom"], 6, 2.1, 10, 3.85, 12.5, 5.2, 13, 7.5, 16, 8.5], z) + 0.8;
+    // the place dot's paint, with its marks from street zoom (13) or, in a
+    // sparse view, from zoom 11, and a 1.1 ring
     const ringOuter = ringInner + consts.POSSIBLE_RING_WIDTH;
-    assert.ok(ringOuter < placeOuter, `a ring is smaller than a place dot at zoom ${z} (${ringOuter} < ${placeOuter})`);
+    for (const markZoom of [13, 11]) {
+      const placeOuter = interpolate(dotRadius(markZoom), z) + 1.1;
+      assert.ok(ringOuter < placeOuter, `a ring is smaller than a place dot at zoom ${z} (${ringOuter} < ${placeOuter})`);
+    }
     checks += 2;
   }
   // the place dot paint the comparison assumes is the runtime's own
-  assert.match(runtime, /"circle-radius": \[\s*"interpolate",\s*\["linear"\],\s*\["zoom"\],\s*6, 2\.1,\s*10, 3\.85,\s*DOT_MARK_MIN_ZOOM - 0\.5, 5\.2,\s*DOT_MARK_MIN_ZOOM, 7\.5,\s*16, 8\.5\s*\],\s*"circle-color": dotColourExpression\(\),\s*"circle-stroke-width": 0\.8,/);
+  assert.match(runtime, /"circle-radius": dotRadiusExpression\(dotMarkZoom\),\s*"circle-color": dotColourExpression\(\),\s*"circle-stroke-width": dotRingWidthExpression\(1\.1, 1\.8\),/);
+  assert.deepEqual(dotRadius(13), ["interpolate", ["linear"], ["zoom"], 6, 2.1, 10, 3.85, 12.5, 5.2, 13, 7.5, 16, 8.5]);
   assert.match(runtime, /const DOT_MARK_MIN_ZOOM = 13;/);
   checks += 6;
 }
@@ -422,7 +427,7 @@ function interpolate(expr, z) {
 // pill, the switch state is the session's only, and a basemap switch brings
 // the rings back only while they are wanted
 {
-  assert.match(runtime, /const modes = RC\.datedPlaces\n\s*\? \[\["all", "Places: all mapped"\], \["period", "Places: recorded starts by this year"\], \["off", "Places: hidden"\]\]\n\s*: \[\["all", "Places: all mapped"\], \["off", "Places: hidden"\]\];/);
+  assert.match(runtime, /const modes = RC\.datedPlaces\n\s*\? \[\["all", "Places: all mapped"\], \["period", "Places: recorded starts by this year"\], \["starts", "Places: recorded starts by decade"\], \["off", "Places: hidden"\]\]\n\s*: \[\["all", "Places: all mapped"\], \["starts", "Places: recorded starts by decade"\], \["off", "Places: hidden"\]\];/);
   assert.doesNotMatch(runtime, /"possible", "(Points|Places)|points-pill|fitSelectToValue/);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8"), /points-pill/);
   assert.match(runtime, /const placesDotState = \{ mode: null, future: false, possible: false \};/, "off by default, carried in no link or storage");
@@ -524,6 +529,8 @@ function interactiveMap(rendered, isMobile) {
     lift("function placeFilterSelection("), lift("function currentFilterClauses("),
     runtime.slice(runtime.indexOf("const RELIGION_TAG_TABLE = "), runtime.indexOf("\n}\n", runtime.indexOf("function religionTagMap(")) + 2),
     lift("function religionKeyExpression("),
+    lift("function unrecordedExpression("), lift("function hollowUnrecorded("),
+    constant("CENSUS_NEUTRAL_DOT"), constant("CENSUS_DOT_COLOUR_ZOOM"), lift("function censusDotColour("),
     lift("function placePassesFilters("), lift("function applyFilters("), mapListener("style.load"),
     constant("PLACE_SNAPSHOT_HORIZON"), lift("function placeSnapshotStale("),
     lift("function effectivePointsMode("), lift("function effectiveDotMode("),
@@ -615,7 +622,7 @@ function interactiveMap(rendered, isMobile) {
     click(25, 25);
     assert.match(lastPopup().html, /popup-title" dir="auto">Unnamed place</);
     assert.match(lastPopup().html, /class="popup-revise" href="[^"]*osm_type=way&amp;osm_id=269736970"/);
-    assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/way\/269736970"[^>]*>Open in OpenStreetMap</);
+    assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/way\/269736970"[^>]*>(Open in|View on) OpenStreetMap</);
     if (isMobile) assert.doesNotMatch(lastPopup().html, /Edit in OSM/, "the phone card is built without an editor link");
     else assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=269736970"[^>]*>Edit in OSM</, "the desktop popup opens the editor at the record");
     click(90, 100);
@@ -672,7 +679,9 @@ function interactiveMap(rendered, isMobile) {
     assert.equal(live.map.layers[layer].paint["circle-stroke-opacity"], 0.45);
     checks += 1;
   }
-  assert.equal(live.map.layers[LAYERS.places].paint["circle-opacity"][6], 0.45);
+  // each stop is the faded value, or 0 for a hollow dot (no recorded tradition)
+  assert.equal(live.map.layers[LAYERS.places].paint["circle-opacity"][6][3], 0.45);
+  assert.equal(live.map.layers[LAYERS.places].paint["circle-opacity"][6][2], 0);
   assert.equal(live.map.handlers.filter(([type, layer]) => type === "mousemove" && layer === LAYERS.possible).length, 1);
   checks += 3;
 

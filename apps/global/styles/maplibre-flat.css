@@ -1140,9 +1140,12 @@
   text-align: left;
   cursor: pointer;
 }
-#counts .count-row:hover { background: var(--chrome-wash); }
+/* a row under the pointer, and the pressed row, take a lighter step than the
+   chrome wash, so the row in hand stands out (palette.test.cjs checks each
+   tradition's mark against both) */
+#counts .count-row:hover { background: rgba(255, 255, 255, 0.12); }
 #counts .count-row:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
-#counts .count-row[aria-pressed="true"] { border-color: rgba(96, 165, 250, 0.85); background: rgba(59, 130, 246, 0.18); }
+#counts .count-row[aria-pressed="true"] { border-color: rgba(147, 197, 253, 0.95); background: rgba(96, 165, 250, 0.28); }
 #counts .count-row.dimmed { color: var(--muted); }
 #counts .count-row .legend { gap: 0; }
 #counts .count-value { font-variant-numeric: tabular-nums; }
@@ -1223,7 +1226,18 @@
   #datamaps-caret .dm-caret-word,
   #datamaps-caret .dm-caret-glyph { display: none; }
   #bottom-actions > .bar-cell { font-size: 0.75rem; }
-  #datamaps-pill.offering #datamaps-caret { color: #d1fae5; }
+  /* the Data cell is a bar cell like the others: slate, with an emerald
+     line along its top and an emerald icon to say it opens the data */
+  #bottom-actions > #datamaps-pill,
+  #bottom-actions > #datamaps-pill.offering {
+    background: var(--chrome-face);
+    color: var(--ink);
+    box-shadow: inset 0 3px 0 #34d399;
+  }
+  #bottom-actions > #datamaps-pill:hover { background: rgba(30, 41, 59, 0.92); }
+  #datamaps-pill #datamaps-caret,
+  #datamaps-pill.offering #datamaps-caret { color: var(--ink); }
+  #datamaps-pill #datamaps-caret .bar-icon { color: #6ee7b7; }
 }
 @media (max-width: 359px) {
   /* each cell takes its label's width and shares what is left, so the
@@ -1280,7 +1294,8 @@
 }
 #counts .counts-focus { display: grid; gap: 6px; margin: 8px 0 2px; }
 #counts .counts-focus[hidden] { display: none; }
-#counts .counts-link {
+#counts .counts-link,
+.time-panel .time-next {
   min-height: 44px;
   padding: 0 10px;
   border: 0;
@@ -1511,9 +1526,14 @@ body #census-panel { background: var(--surface-read); }
 }
 #counts .count-fact-name:hover { color: #fff; }
 #counts .count-fact-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
+/* under a finger the name stays inline, so the year after it never starts a
+   line of its own; padding gives it a 44 px target */
 @media (pointer: coarse) {
-  #counts .count-fact-name { display: inline-block; min-height: 44px; vertical-align: middle; }
+  #counts .count-fact-name { padding: 12px 0; line-height: 1.45; }
+  #counts .count-fact { line-height: 2.2; }
 }
+#counts .counts-starts { margin: 6px 0 0 -10px; }
+#counts .counts-starts[hidden] { display: none; }
 /* the list's city starts sit in a row of their own */
 .places-cities-item { list-style: none; }
 
@@ -1536,8 +1556,8 @@ body #census-panel { background: var(--surface-read); }
 .suggest-list .suggest-lookup { border-top: 1px solid var(--chrome-line); }
 .suggest-list .suggest-lookup .suggest-label { font-weight: 600; }
 
-/* "Recorded starts": a pill from city zoom, and its panel, at the lower left
-   above the bar */
+/* "Recorded starts": a panel at the lower left above the bar, shown only
+   while in use (it opens from the summary or a country's places menu) */
 .time-control { position: fixed; z-index: 13; left: var(--safe-left); bottom: calc(var(--bar-clear, 64px) + 64px); }
 .time-open { min-height: 44px; padding: 0 16px; font-size: var(--fs-chrome); font-weight: 600; cursor: pointer; }
 .time-open[hidden], .time-panel[hidden] { display: none; }
@@ -1572,6 +1592,8 @@ body #census-panel { background: var(--surface-read); }
 .time-panel input[type="range"] { flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; accent-color: var(--action); }
 .time-ends { display: flex; justify-content: space-between; margin: 0 0 4px 54px; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .time-count { margin: 4px 0 0; font-weight: 600; line-height: 1.35; }
+.time-panel .time-next { min-height: 44px; margin: 2px 0 0 -10px; font-size: var(--fs-chrome-xs); }
+.time-panel .time-next[hidden] { display: none; }
 .time-note { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .time-control { right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); pointer-events: none; }
@@ -1625,6 +1647,23 @@ body.dock-open .time-control { display: none; }
 @media (max-width: 260px) {
   #counts-toggle { padding-left: 10px; padding-right: 8px; gap: 4px; }
   body:has(.maplibregl-ctrl-attrib.maplibregl-compact-show) #census-fold-row { visibility: hidden; }
+  /* the open credits become a dark panel of their own between the summary
+     and the Reset map button, scrolling within it, so neither covers the
+     other */
+  .map-chrome .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    position: fixed;
+    z-index: 15;
+    left: var(--safe-left);
+    right: var(--safe-right);
+    top: calc(var(--pill-bottom, 120px) + 8px);
+    bottom: calc(var(--bar-clear, 80px) + 60px);
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    background: var(--surface-read);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
   #onboard { max-height: 72vh; max-height: 72dvh; overflow-y: auto; }
   #onboard .onboard-body p { display: block; -webkit-line-clamp: none; overflow: visible; }
 }
