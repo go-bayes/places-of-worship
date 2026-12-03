@@ -793,7 +793,8 @@
    screen; the panel comes back when the comparison closes */
 body.compare-open #census-panel { visibility: hidden; }
 @media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
-  body.compare-open .census-compare { top: calc(var(--safe-top) + 60px); max-height: calc(100vh - var(--safe-top) - 60px - var(--bar-clear, 64px) - 8px); width: min(460px, calc(100vw - 2 * var(--safe-right))); }
+  /* below the census row, so "Select an area" stays in reach */
+  body.compare-open .census-compare { top: calc(var(--safe-top) + 116px); max-height: calc(100vh - var(--safe-top) - 116px - var(--bar-clear, 64px) - 8px); width: min(460px, calc(100vw - 2 * var(--safe-right))); }
   /* the map's controls step left of the open census panel */
   body.census-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(var(--safe-right) + 312px); }
 }
