@@ -3441,10 +3441,9 @@ function resetSite() {
   handoffTapTarget = null;
   if (handoffRegions) setOffer(HANDOFF_HOME && HAS_CENSUS ? "toggle" : "resting", null);
   if (!censusState.enabled) void setCensusEnabled(true);
-  // the onboarding card returns on reset only while the visitor has not
-  // dismissed it with "Got it"; once dismissed it stays away, and the
-  // credits' "About these data" keeps the how-to in reach
-  if (shouldShowOnboard()) showOnboard();
+  // resurface the onboarding card (jb 2026-07-09): reset is how a visitor
+  // recovers the how-to and the about-this-map link after dismissing it
+  showOnboard();
   resetPageZoom();
   showClickHint("Map reset");
 }
