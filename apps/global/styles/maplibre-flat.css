@@ -1178,7 +1178,7 @@
   margin: 8px -16px -12px;
   padding: 6px 16px 8px;
   border-top: 1px solid var(--chrome-line);
-  background: var(--surface-read);
+  background: var(--surface);
   font-size: var(--fs-chrome-xs);
   line-height: 1.35;
   color: var(--muted);
