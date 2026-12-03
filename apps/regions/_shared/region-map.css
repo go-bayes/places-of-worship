@@ -56,6 +56,9 @@
 }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #census-close { display: flex; }
+  /* the close disc hangs over the panel's top-right corner; the passport
+     keeps its text clear of it at any text size */
+  #census-passport { padding-right: 1.75rem; }
   /* phones drop the panel's reference prose — the colour sentence and
      the construct note — to give the map back its screen; the wash and
      caveat disclosures stay, they change what the paint means. both
