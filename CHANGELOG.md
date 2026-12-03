@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### 2026-12-04 (approximate places as areas, recorded starts, the palette on the basemaps and repairs)
+
+- Approximate places. A place published at an approximate location is drawn as a soft circle of its published radius in its tradition's colour, centred on the published area, with no dot; a tap inside it opens the card (the smallest area wins where two overlap). The card's location reads "Within about 2 km"; the list gives the distance to the area ("within about 2 km", or a whole number of radii); "Next nearest" and the summary's facts pass over approximate places.
+- Recorded starts. Leaving the control with × brings back the "Recorded starts" button and puts focus on it. The pill and the summary give two figures ("6 started by 1909 · 36 later or undated"), and a tradition whose places are all faded is not listed as absent. On a phone the control hides while the list of places is open.
+- Palette. The tradition colours are tuned on sampled colours of the light, dark and satellite basemaps. Christian, Muslim, Jewish, Sikh, Shinto and the unknown grey hold 3:1 on the light basemaps; Hindu, Buddhist and Taoist keep their hue and rely on the dot's dark ring there. On Satellite the ring is white. Every pair stays apart (CIEDE2000 10 or more) in ordinary vision and under simulated protanopia, deuteranopia and tritanopia. Dots draw at 95 per cent from zoom 9. Marks in the chrome lift a colour toward white until it holds 3:1 on the chrome. The action blue is darker (#2b6fe6) so it holds 3:1 on the light basemaps.
+- Phone. The open summary, cards, census panel and correct-or-add panel take a reading surface with a trace of transparency; a fully opaque scrolling summary left a pale band below it in Chromium. At 200 per cent on a narrow phone the pill keeps to two lines, the open credits hide the census bar under them, and the first-visit card scrolls rather than cutting its sentence. A phone's area pick bar stops short of Reset. The search field's placeholder on a screen 360 px wide or less is "Place, address or tradition".
+- Desktop. The compare sheet opens below "Select an area". The theme menu is wide enough for "OpenStreetMap".
+- Reset map brings back the first-visit card when it would show on a first visit.
+- Search. The line under the field says that the text and the map's rough centre go to the address service when a lookup is asked for. A venue word that shows every place of worship ("chapel", "temple", "monastery", "meeting house") says that such places are drawn under their own tradition.
+- Tiles. A page loads the buildings layer only when its config names `buildingsTileset` (New Zealand's page does); the global map no longer names a polygons or buildings tileset.
+- Stamps: `region-map.js?v=20261204a`, `region-map.css?v=20261204a`, `maplibre-flat.css?v=20261204a` and `map-shell.css?v=20261204a` on every page that loads them; `apps/regions/_shared/tiles-v2-client.test.cjs` records them. The worker's version is `20261204a`.
+- Tests: `approximate-places` (new); `palette` checks the basemaps' sampled grounds, the rings and the chrome's marks; `recorded-starts`, `search-local`, `place-record`, `approximate-place`, `escape-map-text`, `possible-places` and `region-map-startup` follow the changes.
+- Files: `apps/regions/_shared/region-map.js`, `apps/regions/_shared/region-map.css`, `apps/global/styles/maplibre-flat.css`, `apps/shared/map-shell.css`, `apps/map-sw.js`, `apps/global/index.html`, `apps/regions/nz/index.html`, `apps/labs/shared/palette.mjs` and `apps/labs/relief/engine/categories.js`, the tests beside the runtime, and every map page.
+
 ### 2026-12-03 (search on the device, approximate places, comparing areas, recorded starts and the palette)
 
 - First visit. The first-visit card holds one sentence, its starts and Got it. The summary steps through the dated places in view ("Next dated place") and its other facts ("Another fact").
