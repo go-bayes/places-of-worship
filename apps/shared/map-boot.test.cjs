@@ -1,0 +1,122 @@
+// map-boot.js starts the opening view's requests before the runtime has
+// arrived: the basemap style, its tile lists and the place tiles under the
+// opening camera. checked here: the camera it chooses matches the runtime's
+// rule, the tiles match the ones the map library asks for, its tile
+// addresses match the runtime's, every map page loads it in the right place,
+// and the runtime's style transform leaves out an unused sprite sheet and
+// writes in the tile lists already fetched
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const apps = path.join(__dirname, "..");
+const bootSource = fs.readFileSync(path.join(__dirname, "map-boot.js"), "utf8");
+const runtime = fs.readFileSync(path.join(apps, "regions", "_shared", "region-map.js"), "utf8");
+let checks = 0;
+
+// loaded with no fetch, so it starts nothing and only exposes its functions
+const ctx = vm.createContext({ window: {} });
+vm.runInContext(bootSource, ctx);
+const boot = ctx.window.PowBoot;
+// values from the other realm, read as plain data
+const J = (value) => JSON.parse(JSON.stringify(value));
+assert.ok(boot && typeof boot.coveringTiles === "function");
+checks += 1;
+
+// the overview tiles the library asked for on a 390 × 844 phone opening on
+// new zealand at zoom 4.5 (the kit's request log): four, wrapped at 180°
+const nz = boot.placeTileUrls({ center: [174.7762, -41.2865], zoom: 4.5 }, 390, 844).map((u) => u.split("/").slice(-3).join("/")).sort();
+assert.deepEqual(J(nz), ["4/0/10", "4/0/9", "4/15/10", "4/15/9"]);
+checks += 1;
+// from zoom 6 the places tier, at the whole zoom below the camera's
+const city = boot.placeTileUrls({ center: [174.7762, -41.2865], zoom: 12.4 }, 390, 844);
+assert.ok(city.length >= 1 && city.length <= 6);
+assert.ok(city.every((u) => u.startsWith("https://tiles.placemap.org/places-v2-20260901-grid/12/")));
+checks += 2;
+// the overview never past its last zoom
+assert.ok(boot.placeTileUrls({ center: [0, 0], zoom: 5.9 }, 390, 844).every((u) => /grid\/5\//.test(u)));
+checks += 1;
+
+// the camera: a link's own first, then the visitor's country, then the page's
+const rc = { homeView: "auto", center: [1, 2], initialZoom: 4.5 };
+const table = { zones: { "Pacific/Auckland": "nz" }, cameras: { nz: [174, -41, 5], fj: [178, -17, 6] } };
+assert.deepEqual(J(boot.openingCamera(rc, "#map=10/-41.3/174.8", table, "Pacific/Auckland", null, true)), { center: [174.8, -41.3], zoom: 10 });
+assert.deepEqual(J(boot.openingCamera(rc, "", table, "Pacific/Auckland", null, true)), { center: [174, -41], zoom: 5 });
+assert.deepEqual(J(boot.openingCamera(rc, "", table, "Pacific/Auckland", "fj", true)), { center: [178, -17], zoom: 6 });
+assert.deepEqual(J(boot.openingCamera({ center: [1, 2], initialZoom: 4.5 }, "#f=x", table, "Pacific/Auckland", null, true)), { center: [1, 2], zoom: 4.5 });
+// held to the least zoom a phone's map allows
+assert.equal(boot.openingCamera({ center: [1, 2], initialZoom: 1 }, "", null, null, null, true).zoom, 3);
+assert.equal(boot.openingCamera({ center: [1, 2], initialZoom: 1 }, "", null, null, null, false).zoom, 1.5);
+// a malformed link camera falls back
+assert.deepEqual(J(boot.openingCamera({ center: [1, 2], initialZoom: 4.5 }, "#map=10/95/0", null, null, null, false)), { center: [1, 2], zoom: 4.5 });
+checks += 7;
+// the runtime's own rule names the same least zooms and phone test
+assert.match(runtime, /mobileMinZoom: 3\.0,\n\s*desktopMinZoom: 1\.5,/);
+assert.ok(runtime.includes('const PHONE_MEDIA = "(max-width: 640px), (pointer: coarse) and (max-height: 480px)";'));
+assert.ok(bootSource.includes('var PHONE_MEDIA = "(max-width: 640px), (pointer: coarse) and (max-height: 480px)";'));
+checks += 3;
+
+// the tile addresses are the runtime's
+assert.ok(runtime.includes(`overview: "${boot.OVERVIEW_TILES}"`), "overview template matches the runtime");
+assert.ok(runtime.includes(`places: "${boot.PLACES_TILES}"`), "places template matches the runtime");
+assert.ok(runtime.includes(`url: \`https://api.maptiler.com/maps/backdrop/style.json?key=\${encodeURIComponent(MAPTILER_API_KEY)}\``));
+assert.equal(boot.styleUrl("k"), "https://api.maptiler.com/maps/backdrop/style.json?key=k");
+checks += 4;
+
+// every map page: the key and config, then map-boot.js as a plain script,
+// then the runtime; and early connections to the two hosts
+const pages = [path.join(apps, "global", "index.html")].concat(
+  fs.readdirSync(path.join(apps, "regions")).map((d) => path.join(apps, "regions", d, "index.html")).filter((p) => fs.existsSync(p) && fs.readFileSync(p, "utf8").includes("_shared/region-map.min.js"))
+);
+assert.ok(pages.length >= 100);
+for (const page of pages) {
+  const html = fs.readFileSync(page, "utf8");
+  const at = (re) => html.search(re);
+  const config = at(/<script src="[^"]*config\.public\.js"><\/script>/);
+  const rcAt = html.indexOf("window.REGION_CONFIG");
+  const bootAt = at(/<script src="[^"]*shared\/map-boot\.js\?v=\w+"><\/script>/);
+  const runtimeAt = at(/<script defer src="[^"]*_shared\/region-map\.min\.js\?v=\w+"><\/script>/);
+  const rel = path.relative(apps, page);
+  assert.ok(config >= 0 && config < bootAt, `${rel}: config.public.js runs before map-boot.js`);
+  assert.ok(rcAt >= 0 && rcAt < bootAt, `${rel}: map-boot.js follows REGION_CONFIG`);
+  assert.ok(bootAt < runtimeAt, `${rel}: map-boot.js before the runtime`);
+  assert.ok(html.includes('<link rel="preconnect" href="https://api.maptiler.com" crossorigin>'), `${rel}: preconnect to the basemap host`);
+  assert.ok(html.includes('<link rel="preconnect" href="https://tiles.placemap.org" crossorigin>'), `${rel}: preconnect to the place-tile host`);
+  assert.doesNotMatch(html, /_shared\/region-map\.js\?v=/, `${rel}: loads the minified runtime, not the source`);
+  checks += 6;
+}
+
+// the runtime's style transform
+function lift(marker) {
+  const start = runtime.indexOf(marker);
+  assert.ok(start >= 0, marker);
+  return runtime.slice(start, runtime.indexOf("\n}\n", start) + 2);
+}
+const tctx = vm.createContext({});
+vm.runInContext(`${runtime.match(/^const TILEJSON_FIELDS = [^\n]*;$/m)[0]}\n${lift("function spriteUsers(")}\n${lift("function preparedBasemapStyle(")}\nthis.spriteUsers = spriteUsers; this.preparedBasemapStyle = preparedBasemapStyle;`, tctx);
+const style = {
+  version: 8,
+  sprite: "https://api.maptiler.com/sprites/general/sprite",
+  sources: { planet: { type: "vector", url: "https://api.maptiler.com/tiles/v3/tiles.json?key=k" }, dem: { type: "raster-dem", url: "https://x/tiles.json" } },
+  layers: [{ id: "water", type: "fill", paint: { "fill-color": "#00f" } }, { id: "label", type: "symbol", layout: { "text-field": "{name}" } }]
+};
+const out = tctx.preparedBasemapStyle(style, { "https://api.maptiler.com/tiles/v3/tiles.json?key=k": { tiles: ["https://t/{z}/{x}/{y}"], maxzoom: 15, attribution: "© x", vector_layers: [{ id: "water" }], extra: 1 } });
+assert.equal(out.sprite, undefined, "no layer draws from the sprite: it is left out");
+assert.equal(style.sprite, "https://api.maptiler.com/sprites/general/sprite", "the fetched style itself is untouched");
+assert.deepEqual(JSON.parse(JSON.stringify(out.sources.planet)), { tiles: ["https://t/{z}/{x}/{y}"], maxzoom: 15, attribution: "© x", vector_layers: [{ id: "water" }], type: "vector" });
+assert.equal(out.sources.dem.url, "https://x/tiles.json", "a tile list not yet fetched stays an address");
+checks += 4;
+for (const [part, key] of [["layout", "icon-image"], ["paint", "fill-pattern"], ["paint", "line-pattern"]]) {
+  const withIcon = { ...style, layers: style.layers.concat([{ id: "poi", type: "symbol", [part]: { [key]: "x" } }]) };
+  assert.deepEqual(Array.from(tctx.spriteUsers(withIcon)), ["poi"]);
+  assert.equal(tctx.preparedBasemapStyle(withIcon, null).sprite, style.sprite, `a layer with ${key} keeps the sprite`);
+  checks += 2;
+}
+// every basemap load goes through the transform, with the local glyphs kept
+assert.match(runtime, /map\.setStyle\(initialStyle, basemapStyleOptions\(\)\);/);
+assert.match(runtime, /localIdeographFontFamily: "sans-serif",/);
+assert.doesNotMatch(runtime, /new maplibregl\.Map\(\{\n\s*container: "map",\n\s*style:/, "the constructor sets no style of its own");
+checks += 3;
+
+console.log(`map-boot: ${checks} checks passed`);

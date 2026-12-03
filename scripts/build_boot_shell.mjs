@@ -65,7 +65,7 @@ export function stampBootShell(html, api) {
 
 export function mapPages() {
   const out = execFileSync("git", ["ls-files", "-z", "apps/global/index.html", "apps/regions/*/index.html"], { cwd: ROOT, encoding: "utf8" });
-  return out.split("\0").filter(Boolean).filter((page) => readFileSync(join(ROOT, page), "utf8").includes("_shared/region-map.js")).sort();
+  return out.split("\0").filter(Boolean).filter((page) => readFileSync(join(ROOT, page), "utf8").includes("_shared/region-map.")).sort();
 }
 
 function main() {

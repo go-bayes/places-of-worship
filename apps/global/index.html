@@ -39,11 +39,11 @@
   </div>
   <!-- boot-shell:end -->
   </div>
-  <script defer src="config.public.js"></script>
+  <script src="config.public.js"></script>
   <script defer src="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <!-- timezone -> landing camera table, so the map can open on the visitor's
        own country without a permission prompt (homeView below) -->
-  <script defer src="../shared/data/tz-home.js?v=20261013a"></script>
+  <script src="../shared/data/tz-home.js?v=20261013a"></script>
   <script>
     // global world map: homeless config — no countryCode, no census, no
     // geocode bias. path bases point one level shallower than country pages.
@@ -90,9 +90,10 @@
       ]
     };
   </script>
+  <script src="../shared/map-boot.js?v=20261205a"></script>
   <script defer src="../shared/region-resolve.js?v=20260904a"></script>
   <script defer src="../shared/data/country-registry.js?v=20260903a"></script>
-  <script defer src="../regions/_shared/region-map.js?v=20261204b"></script>
+  <script defer src="../regions/_shared/region-map.min.js?v=20261205a"></script>
   <script defer src="../shared/datamaps-switcher.js?v=20261203d"></script>
 </body>
 </html>

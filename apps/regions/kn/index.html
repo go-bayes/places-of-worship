@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Saint Kitts and Nevis</title>
+  <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
+  <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.css?v=20261204a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261204a" rel="stylesheet">
@@ -38,7 +40,7 @@
   </div>
   <!-- boot-shell:end -->
   </div>
-  <script defer src="../../global/config.public.js"></script>
+  <script src="../../global/config.public.js"></script>
   <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
@@ -115,8 +117,9 @@
       censusFlagNote: "* The Department of Statistics publishes religion for the whole federation only. It publishes parish geography for every other census variable, but it publishes parish religion for no wave. The 1991 wave carries printed one-decimal percentages; the 1991→2001 change therefore compares a printed-percentage basis with a count-derived basis. The 2001→2011 change uses count-derived shares. Not stated remains in the denominator and outside both headline numerators. The 2011 religion-table total is 47,195, compared with the 46,398 resident-population figure; the map records this universe difference without repair. The 2021–2022 census has released no religion table; thematic reports remain pending."
     };
   </script>
+  <script src="../../shared/map-boot.js?v=20261205a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.js?v=20261204b"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261205a"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261203d"></script>
 </body>
 </html>

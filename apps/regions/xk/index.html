@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Kosovo</title>
+  <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
+  <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.css?v=20261204a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261204a" rel="stylesheet">
@@ -38,7 +40,7 @@
   </div>
   <!-- boot-shell:end -->
   </div>
-  <script defer src="../../global/config.public.js"></script>
+  <script src="../../global/config.public.js"></script>
   <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
@@ -148,8 +150,9 @@
       censusFlagNote: "* Universe: usually resident population, all ages, in both waves. The six census categories (Islam, Orthodox, Catholic, Others, No religious affiliation, Prefers not to answer) are identical across waves; religious affiliation % sums Islam, Orthodox, Catholic, and Others, no religion % is the single No-religious-affiliation line, and Prefers not to answer stays in the denominator and in neither slot; the two shares therefore need not sum to 100. Each wave reconciles exactly at both margins (2011 national 1,739,825 on 34 enumerated municipalities; 2024 national 1,585,566 on all 38). The four northern Serb-majority municipalities (Leposaviq, Zubin Potok, Zveqan, North Mitrovica) are unenumerated in 2011 (boycott; North Mitrovica was carved from Mitrovica in 2013 and did not yet exist as a separate municipality), rendered as no-data, never as zero, and only partially enumerated in 2024 (continued boycott), rendered as published. No cross-wave municipal change is claimed across this coverage break. Census data ship under the KAS open reuse grant with source acknowledgement; boundaries are geoBoundaries XKX ADM2 (CC BY-SA 2.0, source OpenStreetMap contributors), the simplified boundary carrying the same share-alike."
     };
   </script>
+  <script src="../../shared/map-boot.js?v=20261205a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.js?v=20261204b"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261205a"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261203d"></script>
 </body>
 </html>

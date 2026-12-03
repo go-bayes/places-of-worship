@@ -29,6 +29,7 @@ jobs:
           node scripts/osm_confidence_judgments.mjs --check
           node scripts/stamp_csp.mjs --check
           node scripts/build_boot_shell.mjs --check
+          node scripts/build_runtime.mjs --check
           node crates/pow-cli/tests/fixtures/legacy_authority_bundle.mjs --check
       - name: check the ruling register against the definition
         # main's register is the base: an id there must survive here
@@ -36,7 +37,7 @@ jobs:
           git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
           node scripts/check_ruling_register.mjs --check --base origin/main
       - name: test evidence submission contract
-        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs scripts/check_ruling_register.node-test.mjs scripts/check_public_boundary.node-test.mjs scripts/check_public_text.node-test.mjs
+        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs scripts/check_ruling_register.node-test.mjs scripts/check_public_boundary.node-test.mjs scripts/check_public_text.node-test.mjs scripts/build_runtime.node-test.mjs
       - name: typecheck workbench
         working-directory: apps/workbench
         run: |

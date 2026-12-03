@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Slovakia</title>
+  <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
+  <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.css?v=20261204a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261204a" rel="stylesheet">
@@ -38,7 +40,7 @@
   </div>
   <!-- boot-shell:end -->
   </div>
-  <script defer src="../../global/config.public.js"></script>
+  <script src="../../global/config.public.js"></script>
   <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // the country page stays declarative; shared behaviour lives in
@@ -120,8 +122,9 @@
       censusFlagNote: "* SODB 2021 reports Bratislava and Košice by city parts. The denominator includes nezistené / not found out. The kraj (region) companion carries the 2001 and 2011 waves (Infostat SODB 2001 data118 and SODB 2011 TAB. 118), with 2021 counts summed to the eight current kraje; its boundaries dissolve the SODB 2021 OB GeoJSON to those kraje. No municipality-level 1991-2011 change layer is shown because the older subnational extraction route and official boundary concordance are deferred."
     };
   </script>
+  <script src="../../shared/map-boot.js?v=20261205a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.js?v=20261204b"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261205a"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261203d"></script>
 </body>
 </html>

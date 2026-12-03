@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · North Macedonia</title>
+  <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
+  <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.css?v=20261204a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261204a" rel="stylesheet">
@@ -38,7 +40,7 @@
   </div>
   <!-- boot-shell:end -->
   </div>
-  <script defer src="../../global/config.public.js"></script>
+  <script src="../../global/config.public.js"></script>
   <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
@@ -156,8 +158,9 @@
       censusFlagNote: "* Single wave (2021), municipality level, on the 80-municipality frame; both margins, and the City of Skopje ten-municipality partition, close integer-exact to the total resident population 1,836,713. The Undeclared and Unknown lines stay in the denominator and in neither slot, and the affiliation and no-religion shares therefore need not sum to 100%. The total resident population includes 132,260 residents (7.20%) whose data were taken from administrative sources; they form the distinct published category “Persons for whom data are taken from administrative sources”, rendered as published and never enumerated into a religion, repaired, or redistributed. The thirteen verbatim source categories are preserved in the published data. 2002 is held: the 2002 religion table (Book X) is on the pre-2004 123-municipality frame with no licensed boundary, and the 2004 re-tabulation excludes religion. No open-data licence is stated; the SSO requests source attribution (reuse terms not yet confirmed, licence under review). Boundaries: OCHA COD-AB North Macedonia ADM2 (CC BY-IGO), source EuroGeographics and SSO."
     };
   </script>
+  <script src="../../shared/map-boot.js?v=20261205a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.js?v=20261204b"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261205a"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261203d"></script>
 </body>
 </html>

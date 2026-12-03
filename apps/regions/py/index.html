@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Paraguay</title>
+  <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
+  <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.css?v=20261204a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261204a" rel="stylesheet">
@@ -38,7 +40,7 @@
   </div>
   <!-- boot-shell:end -->
   </div>
-  <script defer src="../../global/config.public.js"></script>
+  <script src="../../global/config.public.js"></script>
   <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
@@ -145,8 +147,9 @@
       censusFlagNote: "* The construct is census affiliation (each enumerated resident's declared religion, 'Religión que profesa', population aged 10 and over); it does not measure belief, practice, attendance, or membership. The department table is an extraction from the CELADE-hosted INE REDATAM engine (base CPV2002), recoded from the detailed denomination list to the seven published P16 groups; the seven national group totals reconcile to the published census totals exactly (national total 3,892,603). The 'No informado' non-response group stays in the denominator and outside both shares, so the two shares need not sum to 100. Single wave (2002), department grain; no change metric (2012 and 2022 asked no religion; 1992 is not in REDATAM). † marks a department carrying a P16 group count under ten people (the Indígena group in Cordillera, Misiones, Paraguarí and Ñeembucú); counts render exactly as published, none suppressed. Census reuse accepted under the Paraguay open-data licence (Decreto 4064 / Ley 5282/2014); boundaries geoBoundaries PRY ADM1 (CC BY 4.0)."
     };
   </script>
+  <script src="../../shared/map-boot.js?v=20261205a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.js?v=20261204b"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261205a"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261203d"></script>
 </body>
 </html>

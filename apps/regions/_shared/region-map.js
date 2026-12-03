@@ -615,6 +615,46 @@ let activeBasemapId = defaultBasemapId;
 const initialBasemap = basemapOptions.find((s) => s.id === defaultBasemapId) || cartoStyle;
 const initialStyle = initialBasemap.style || initialBasemap.url || cartoStyle.style;
 
+// the layers of a basemap style that draw an icon or a pattern from its
+// sprite sheet. the runtime's own marks are added as images of their own
+// (map.addImage), so they never need the sheet
+function spriteUsers(style) {
+  const keys = { layout: ["icon-image"], paint: ["fill-pattern", "line-pattern", "fill-extrusion-pattern", "background-pattern"] };
+  return ((style && style.layers) || []).filter((layer) =>
+    Object.entries(keys).some(([part, names]) => names.some((name) => layer[part] && layer[part][name] !== undefined)))
+    .map((layer) => layer.id);
+}
+// a basemap style as the map should load it: the sprite sheet left out when
+// no layer draws from it (backdrop's is 340 KB at double density and none
+// of its layers uses it), and each source's tile list written in when
+// map-boot.js has already fetched it, so the library does not ask again
+const TILEJSON_FIELDS = ["tiles", "minzoom", "maxzoom", "attribution", "bounds", "scheme", "tileSize", "encoding", "vector_layers"];
+function preparedBasemapStyle(style, tilejsons) {
+  if (!style || typeof style !== "object") return style;
+  const out = { ...style };
+  if (out.sprite && !spriteUsers(out).length) delete out.sprite;
+  if (out.sources && tilejsons) {
+    out.sources = Object.fromEntries(Object.entries(out.sources).map(([id, source]) => {
+      const tj = source && typeof source.url === "string" ? tilejsons[source.url] : null;
+      if (!tj || !Array.isArray(tj.tiles)) return [id, source];
+      const inline = {};
+      TILEJSON_FIELDS.forEach((field) => {
+        if (tj[field] !== undefined) inline[field] = tj[field];
+      });
+      const { url, ...rest } = source;
+      return [id, { ...inline, ...rest }];
+    }));
+  }
+  return out;
+}
+function basemapStyleOptions() {
+  return {
+    diff: false,
+    localIdeographFontFamily: "sans-serif",
+    transformStyle: (previous, next) => preparedBasemapStyle(next, window.PowBoot && window.PowBoot.tilejson)
+  };
+}
+
 function nudgeMap() {
   if (!map || !map.isStyleLoaded()) return;
   const center = map.getCenter();
@@ -679,7 +719,7 @@ const HASH_CAMERA = parseCameraHash(readHashParam("map"));
 
 const map = new maplibregl.Map({
   container: "map",
-  style: initialStyle,
+  // the style is set straight after, with the transform below
   center: HASH_CAMERA ? HASH_CAMERA.center : CONFIG.center,
   zoom: HASH_CAMERA ? HASH_CAMERA.zoom : CONFIG.initialZoom,
   pitch: HASH_CAMERA ? HASH_CAMERA.pitch : 0,
@@ -692,6 +732,7 @@ const map = new maplibregl.Map({
   maxZoom: 18,
   minZoom: IS_MOBILE ? CONFIG.mobileMinZoom : CONFIG.desktopMinZoom
 });
+map.setStyle(initialStyle, basemapStyleOptions());
 
 // attribution: the standard tap-to-expand disc on every screen (jb
 // 2026-11-03: the visitor is drawn into the map, not its text; phones had
@@ -742,7 +783,7 @@ map.on("error", (e) => {
   maptilerFallbackDone = true;
   activeBasemapId = cartoStyle.id;
   if (basemapSelect) basemapSelect.value = cartoStyle.id;
-  map.setStyle(cartoStyle.style, { diff: false });
+  map.setStyle(cartoStyle.style, basemapStyleOptions());
 });
 
 if (!IS_MOBILE) {
@@ -2023,7 +2064,7 @@ function initBasemapSelect() {
     const selected = basemapOptions.find((style) => style.id === event.target.value);
     if (selected) {
       activeBasemapId = selected.id;
-      map.setStyle(selected.style || selected.url, { diff: false });
+      map.setStyle(selected.style || selected.url, basemapStyleOptions());
     }
   });
   basemapSelect.disabled = basemapOptions.length <= 1;
@@ -10525,7 +10566,7 @@ function retryMapLoad() {
   setMapProblem(null);
   if (kind === "basemap") {
     const current = basemapOptions.find((style) => style.id === activeBasemapId) || cartoStyle;
-    map.setStyle(current.style || current.url, { diff: false });
+    map.setStyle(current.style || current.url, basemapStyleOptions());
     return;
   }
   [SOURCES.places, SOURCES.overview].forEach((id) => {
@@ -11539,7 +11580,7 @@ document.addEventListener("keydown", (event) => {
 // "enabled": false the page unregisters the worker and deletes its caches.
 // an unreadable switch (offline, say) registers nothing new and leaves a
 // worker already in place as it is
-const MAP_SW_SCRIPT = document.currentScript || document.querySelector('script[src*="region-map.js"]');
+const MAP_SW_SCRIPT = document.currentScript || document.querySelector('script[src*="_shared/region-map."]');
 async function withdrawMapWorker() {
   const registrations = await navigator.serviceWorker.getRegistrations();
   await Promise.all(registrations

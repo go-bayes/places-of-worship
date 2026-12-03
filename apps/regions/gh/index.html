@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Ghana</title>
+  <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
+  <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.css?v=20261204a" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.css?v=20261204a" rel="stylesheet">
@@ -38,7 +40,7 @@
   </div>
   <!-- boot-shell:end -->
   </div>
-  <script defer src="../../global/config.public.js"></script>
+  <script src="../../global/config.public.js"></script>
   <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
@@ -126,8 +128,9 @@
       censusFlagNote: "* Percentages use the table 5.7 regional total (all locality types, both sexes). The census allocates every person to one of eight religion groups; there is no not-stated category. Volume 3C publishes religion at region level only. The 16 regions carry both waves: the 2010 rows are GSS's re-tabulation of the StatsBank PHC2010 POP16 enumeration onto the current 16-region frame, with no areal interpolation, alongside the 2021 counts from table 5.7. The pre-2019 ten-region companion also carries both waves (2010 from GSS StatsBank PHC2010 POP16, 2021 aggregated to the same ten regions); its boundaries dissolve the geoBoundaries GHA ADM1 derivative (CC BY-SA 2.0, source OpenStreetMap contributors) to the pre-2019 ten-region frame."
     };
   </script>
+  <script src="../../shared/map-boot.js?v=20261205a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.js?v=20261204b"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261205a"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261203d"></script>
 </body>
 </html>

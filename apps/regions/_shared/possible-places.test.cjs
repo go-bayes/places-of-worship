@@ -517,7 +517,7 @@ function interactiveMap(rendered, isMobile) {
     lift("function isRepresentativeDot("), lift("function handlePlaceFeatureClick("), lift("function wireCardWays("),
     lift("function openPossiblePopup("),
     lift("function handleMapPlaceClick("), 'map.on("click", handleMapPlaceClick);',
-    lift("function initBasemapSelect("), lift("function rebuildCustomLayers("), lift("function addCustomLayers("),
+    lift("function initBasemapSelect("), lift("function spriteUsers("), lift("function preparedBasemapStyle("), lift("function basemapStyleOptions("), constant("TILEJSON_FIELDS"), lift("function rebuildCustomLayers("), lift("function addCustomLayers("),
     lift("function ensureCustomLayers("), lift("function refreshMapLayers("), lift("function nudgeMap("),
     mapListener("zoom"),
     lift("function christianTotals("), lift("function allFiltersOn("), lift("function denominationMatch("),
