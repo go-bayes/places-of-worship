@@ -1,0 +1,35 @@
+# The public map's service worker
+
+The public map pages (the global map at `apps/global/` and each country page at `apps/regions/<country>/`) register a small service worker, `apps/map-sw.js`. It keeps, in the visitor's browser:
+
+- the map page itself, read from the cache at once and refreshed from the network behind it, so a repeat visit paints straight away and the next visit after a release gets the new page;
+- this site's own scripts and styles (a stamped address, `?v=`, is read from the cache; an unstamped one is refreshed behind the cached copy), the vendored map library and the country data files;
+- the most recent place tiles (`tiles.placemap.org`, at most 800) and basemap tiles and styles (`api.maptiler.com`, the CARTO fallback, at most 1,200). Past either cap the oldest entries are deleted first.
+
+A reload without a connection shows the last view from what was kept, under the map's existing offline banner.
+
+The worker answers for nothing else. It leaves to the network the contributor portal and review pages, any sign-in, any request that carries an `Authorization` header, and anything that is not a `GET`. A request made by a page that is not a public map page goes to the network and is not kept. It keeps only complete, successful (200), readable responses: a failed, refused, opaque or `no-store` response is passed on and never stored.
+
+## Withdrawing it
+
+The worker is withdrawn by one switch, `apps/sw-switch.json`:
+
+```json
+{
+  "enabled": true
+}
+```
+
+1. Set `"enabled"` to `false` and deploy. The file is served with `Cache-Control: no-store` (`_headers`), so the change reaches the next request.
+2. On its next load, each map page reads the switch, unregisters the worker and deletes every cache whose name starts with `pow-map-`. The worker reads the same switch whenever a map page is opened and when it activates, and does the same: it deletes its caches, unregisters itself and answers no further request.
+3. Keep `apps/map-sw.js` in place while visitors may still hold the worker, so that their browsers can fetch it, read the switch and withdraw. Remove the registration code in `apps/regions/_shared/region-map.js` (the block headed "the map's service worker") only after that.
+
+A missing or unreadable switch (offline, for example) changes nothing: the page registers no new worker, and a worker already in place stays as it is. Setting `"enabled"` back to `true` lets pages register the worker again.
+
+## Releasing a new version
+
+The worker's page cache is named with `SW_VERSION` in `apps/map-sw.js`. Changing it and deploying replaces the old page cache when the new worker activates; the tile caches are kept, since a tile's address names its own edition. A release that only restamps scripts and styles needs no change to the worker: the new page names the new stamps, which are fetched and kept on first use.
+
+## Tests
+
+`apps/shared/map-sw.test.cjs` runs the worker in Node against a fake cache store and network (`node apps/shared/map-sw.test.cjs`; CI runs it with the other `apps/shared` tests). It checks that a cached tile read leaves the tile in the cache, that a first reload without a connection gets the kept page and script, that a 404, a 500, an opaque or a `no-store` response is never kept, that a full cache deletes its oldest entries first, that the switch unregisters the worker and deletes its caches, that portal pages, sign-ins, credentials and `POST` requests are left to the network, and that a new version's activation deletes the old page cache and keeps the tile caches.
