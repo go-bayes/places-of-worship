@@ -433,6 +433,44 @@ const entries = async (t, kind) => {
     assert.ok(!o.calls.includes(other), "another site's address is never fetched");
     checks += 4;
   }
+
+  // 9. a first visit downloads nothing twice: what the worker fetches for
+  // itself is read from the browser's own cache (force-cache), each address
+  // once however many lists name it, and a file kept moments ago is answered
+  // with no refresh behind it
+  {
+    const lib = `${ORIGIN}/apps/vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js`;
+    const runtime = `${ORIGIN}/apps/regions/_shared/region-map.min.js?v=x`;
+    const global = `${ORIGIN}/apps/global/index.html`;
+    const html = '<script src="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script><script src="../regions/_shared/region-map.min.js?v=x"></script>';
+    const modes = [];
+    const t = load({ network: async (url, init) => {
+      modes.push(init && init.cache);
+      await new Promise((r) => setTimeout(r, 5));
+      return url === global ? ok(html, "text/html") : ok("x");
+    }, clientUrls: { g: global } });
+    // the page's own list and the next pages' lists name the same files, at once
+    await Promise.all([
+      t.lifecycle("message", { type: "warm", urls: [global, lib, runtime] }, { source: { url: global } }),
+      t.lifecycle("message", { type: "warm-pages", urls: [global] })
+    ]);
+    const count = (u) => t.calls.filter((c) => c === u).length;
+    assert.equal(count(lib), 1, "the map library is fetched once");
+    assert.equal(count(runtime), 1, "the runtime is fetched once");
+    assert.equal(count(global), 1, "the page is fetched once");
+    assert.ok(modes.length && modes.every((m) => m === "force-cache"), "every warm fetch reads the browser's cache first");
+    // the page then asks for a file the worker kept moments ago: no refresh
+    const before = t.calls.length;
+    const data = `${ORIGIN}/apps/regions/nz/data/area_summary_ta.json`;
+    await t.run(data, { clientId: "g" });
+    const fetchedOnce = t.calls.length;
+    await t.run(data, { clientId: "g" });
+    assert.equal(t.calls.length, fetchedOnce, "a data file kept moments ago is answered without a refresh");
+    assert.equal(fetchedOnce - before, 1, "and was fetched once");
+    assert.equal(t.api.keptLately(data), true);
+    assert.equal(t.api.keptLately(data, Date.now() + 11 * 60 * 1000), false, "after ten minutes it is refreshed behind the answer again");
+    checks += 7;
+  }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);
 })().catch((err) => {
   console.error(err);

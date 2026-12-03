@@ -19,7 +19,7 @@
 // docs/development/map-service-worker.md gives the steps.
 "use strict";
 
-const SW_VERSION = "20261206a";
+const SW_VERSION = "20261207a";
 const CACHE_PREFIX = "pow-map-";
 // the page cache follows the worker's version; the tile and data caches
 // outlive a version, since a tile's address names its own edition
@@ -144,11 +144,16 @@ function evictable(keys, cap, held) {
   }
   return out;
 }
+// when each entry was kept while this worker runs: a copy kept moments ago
+// (from the page's own load, say) is not fetched again to refresh it
+const keptAt = new Map();
+const FRESH_FOR_MS = 10 * 60 * 1000;
 // keep a response, then let the oldest entries go past the cap
 async function keep(name, key, response) {
   if (withdrawn || !cacheable(response)) return;
   const cache = await caches.open(CACHES[name]);
   await cache.put(key, response);
+  keptAt.set(key, Date.now());
   const keys = await cache.keys();
   if (keys.length <= CAPS[name]) return;
   const held = heldKeys(await readRecent());
@@ -167,6 +172,7 @@ async function readFirst(route, request) {
 async function readFresh(route, request, event) {
   const cache = await caches.open(CACHES[route.cache]);
   const hit = await cache.match(route.key);
+  if (hit && keptLately(route.key)) return hit;
   const network = fetch(request).then(async (response) => {
     await keep(route.cache, route.key, response.clone()).catch(() => {});
     return response;
@@ -176,6 +182,12 @@ async function readFresh(route, request, event) {
     return hit;
   }
   return network;
+}
+// a copy kept in the last few minutes is answered as it is, with no refresh
+// behind it, so a first visit's files are not downloaded a second time
+function keptLately(key, now = Date.now()) {
+  const at = keptAt.get(key);
+  return Boolean(at) && now - at < FRESH_FOR_MS;
 }
 // a request from a page that is not a public map page goes to the network.
 // the map library fetches tiles from a worker of its own, made from a blob:
@@ -358,6 +370,34 @@ function pageAssets(html, base) {
   }
   return out;
 }
+// what the worker fetches for itself (the files a first visit loaded before
+// the worker answered, the pages a visitor may open next) is read from the
+// browser's own cache where it holds the file, and each address is fetched
+// once however many lists name it: a page and the next page name the same
+// scripts, and the map library is the largest file of all
+// resolves true once the file is kept (or was kept already), false when it
+// could not be had
+const warming = new Map();
+function warmKeep(name, key, href, init = {}) {
+  let pending = warming.get(key);
+  if (!pending) {
+    pending = (async () => {
+      if (await (await caches.open(CACHES[name])).match(key)) return true;
+      try {
+        const response = await fetch(href, { ...init, cache: "force-cache" });
+        await keep(name, key, response);
+        return cacheable(response);
+      } catch (err) {
+        // offline already, or refused: left for the next visit
+        return false;
+      }
+    })();
+    warming.set(key, pending);
+    // a file that could not be had is tried afresh next time
+    pending.then((done) => { if (!done) warming.delete(key); });
+  }
+  return pending;
+}
 // the tiles, glyphs and style files the opening view drew before this
 // worker answered for the page, as the page lists them: the public tile and
 // basemap addresses alone, at most WARM_TILES of them
@@ -377,18 +417,11 @@ function openingFiles(urls) {
   }
   return out.slice(-WARM_TILES);
 }
-// fetched again (the browser's cache usually answers) and kept, so the
-// opening view draws without a connection on the next visit
+// read from the browser's cache, which holds them from the page's own load,
+// and kept, so the opening view draws without a connection on the next visit
 async function warmOpening(urls) {
   for (const item of openingFiles(urls)) {
-    const cache = await caches.open(CACHES[item.cache]);
-    if (await cache.match(item.key)) continue;
-    try {
-      const response = await fetch(item.href, { mode: "cors", credentials: "omit" });
-      await keep(item.cache, item.key, response);
-    } catch (err) {
-      // offline already, or refused: left for the next visit
-    }
+    await warmKeep(item.cache, item.key, item.href, { mode: "cors", credentials: "omit" });
   }
 }
 // returns the keys of what it kept or found kept
@@ -405,18 +438,7 @@ async function warmUrls(urls) {
     const page = isServedPage(url);
     const route = page ? { cache: "shell", key: pageKey(url), page: true } : routeFor(request);
     if (!route || route.cache !== "shell") continue;
-    const cache = await caches.open(CACHES.shell);
-    if (await cache.match(route.key)) {
-      kept.push(route.key);
-      continue;
-    }
-    try {
-      const response = await fetch(request);
-      await keep("shell", route.key, response);
-      if (cacheable(response)) kept.push(route.key);
-    } catch (err) {
-      // offline already: nothing to keep
-    }
+    if (await warmKeep("shell", route.key, request.url)) kept.push(route.key);
   }
   return kept;
 }
@@ -478,16 +500,8 @@ async function warmPages(urls) {
       continue;
     }
     if (!isServedPage(url)) continue;
-    const cache = await caches.open(CACHES.shell);
-    let response = await cache.match(pageKey(url));
-    if (!response) {
-      try {
-        response = await fetch(new Request(url.href));
-        await keep("shell", pageKey(url), response.clone());
-      } catch (err) {
-        return;
-      }
-    }
+    if (!(await warmKeep("shell", pageKey(url), url.href))) continue;
+    const response = await (await caches.open(CACHES.shell)).match(pageKey(url));
     if (!response || !response.ok) continue;
     await warmUrls(pageAssets(await response.text(), url.href));
   }
@@ -504,4 +518,4 @@ self.addEventListener("message", (event) => {
 });
 
 // for the worker's tests
-self.__powMapSw = { CACHES, CAPS, RECENT, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, isGlyphRequest, countryPageKey, pageDataFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles };
+self.__powMapSw = { CACHES, CAPS, RECENT, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, warmUrls, isGlyphRequest, countryPageKey, pageDataFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles, keptLately };
