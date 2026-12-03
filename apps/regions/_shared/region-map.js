@@ -13418,9 +13418,15 @@ async function startMapWorker(workerUrl) {
     homeCode: HOME_CAMERA ? HOME_CAMERA.code : null,
     pageCodes: (registryCountries() || []).filter((c) => c && c.page).map((c) => String(c.code || "").toLowerCase())
   });
-  // only on a visit the worker already answered (a repeat visit): a first
-  // visit downloads nothing beyond what its own view needs
-  if (worker && pages.length && MAP_SW_CONTROLLED_AT_LOAD) worker.postMessage({ type: "warm-pages", urls: pages });
+  // a first visit keeps only the other map page (a small page whose scripts
+  // the browser already holds); the guides wait for a visit the worker
+  // already answered, so a first visit downloads little beyond its own view
+  const warmNow = MAP_SW_CONTROLLED_AT_LOAD ? pages : firstVisitWarmPages(pages);
+  if (worker && warmNow.length) worker.postMessage({ type: "warm-pages", urls: warmNow });
+}
+// on a first visit, the map pages of that list without the guides
+function firstVisitWarmPages(pages) {
+  return (pages || []).filter((href) => !/\/guides\//.test(String(href)));
 }
 // the pages worth keeping for a visit without a connection: from the global
 // map, the page of the visitor's own country (named by the time zone) where

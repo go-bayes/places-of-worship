@@ -16,7 +16,7 @@ function lift(marker) {
   return runtime.slice(start, runtime.indexOf("\n}\n", start) + 2);
 }
 const ctx = vm.createContext({ URL });
-vm.runInContext(`${lift("function idleWarmPages(")}\nthis.idleWarmPages = idleWarmPages;`, ctx);
+vm.runInContext(`${lift("function idleWarmPages(")}\n${lift("function firstVisitWarmPages(")}\nthis.idleWarmPages = idleWarmPages; this.firstVisitWarmPages = firstVisitWarmPages;`, ctx);
 const J = (v) => JSON.parse(JSON.stringify(v));
 
 // the global map keeps the visitor's own country page (when it has one) and the guides
@@ -30,8 +30,16 @@ assert.deepEqual(J(ctx.idleWarmPages({ here: "https://religionmap.org/apps/globa
 // a country page keeps the global map
 assert.deepEqual(J(ctx.idleWarmPages({ here: "https://religionmap.org/apps/regions/vu/", regionsBase: "../", guidesBase: "../../guides/", countryCode: "VU", homeCode: null, pageCodes: [] }))[0], "https://religionmap.org/apps/global/");
 checks += 3;
-assert.match(runtime, /worker\.postMessage\(\{ type: "warm-pages", urls: pages \}\)/);
-checks += 1;
+// a first visit keeps the other map page only; the guides wait for a
+// visit the worker already answered
+assert.deepEqual(J(ctx.firstVisitWarmPages([
+  "https://religionmap.org/apps/regions/nz/",
+  "https://religionmap.org/apps/guides/definition.html",
+  "https://religionmap.org/apps/guides/ra.html"
+])), ["https://religionmap.org/apps/regions/nz/"]);
+assert.match(runtime, /const warmNow = MAP_SW_CONTROLLED_AT_LOAD \? pages : firstVisitWarmPages\(pages\);/);
+assert.match(runtime, /worker\.postMessage\(\{ type: "warm-pages", urls: warmNow \}\)/);
+checks += 3;
 
 // every outline file holds its manifest entry, and every country page has one
 const manifest = JSON.parse(fs.readFileSync(path.join(apps, "regions", "_shared", "data", "region-bboxes.json"), "utf8"));
