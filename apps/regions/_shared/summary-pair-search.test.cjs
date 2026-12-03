@@ -119,8 +119,11 @@ assert.deepEqual(call("plausibleAddresses", cuba, "Cuba Street, Wellington").map
 assert.deepEqual(call("plausibleAddresses", cuba, "cuba").map((m) => m.detail), ["Country"], "the place named exactly as typed");
 const stops = cuba.concat([addr("Ghuznee Street at Cuba Street", "Address · Te Aro, Wellington", [174.775, -41.294])]);
 assert.deepEqual(call("plausibleAddresses", stops, "Cuba Street, Wellington").map((m) => m.label), ["Cuba Street"], "a stop named after the street is not offered beside it");
+const kil = [addr("Kilbirnie", "Suburb · Wellington", [174.79, -41.32]), addr("Kilbirnie Crescent", "Street · Kilbirnie, Wellington", [174.79, -41.31]), addr("Kilbirnie Plaza", "Street · Kilbirnie, Wellington", [174.795, -41.318])];
+assert.deepEqual(call("plausibleAddresses", kil, "Kilbirnee, Wellington").map((m) => m.label), ["Kilbirnie"], "a name misspelt by a letter is the one meant");
+assert.deepEqual(call("plausibleAddresses", [addr("Kilbirnie", "Suburb · Wellington", [174.794, -41.318]), addr("Kilbirnie", "Address · Wellington", [174.796, -41.316])], "Kilbirnie").map((m) => m.detail), ["Suburb · Wellington"], "a suburb and an address in it are one place");
 assert.equal(call("plausibleAddresses", [addr("Zzz", "Town", [0, 0])], "qqqq").length, 1, "none fits: all are offered");
-checks += 5;
+checks += 7;
 
 // the search button says when it will send the text away
 assert.equal(call("searchButtonWords", "cuba street", false), "Look up address");

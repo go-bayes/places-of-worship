@@ -4836,8 +4836,16 @@ function plausibleAddresses(addresses, query, limit = 5) {
   // the places named exactly as typed (before any comma) are the ones meant:
   // one of them moves the map; several are offered side by side
   const head = searchFold(String(query || "").split(",")[0]).trim();
-  const exact = out.filter((a) => searchFold(a.label) === head);
-  return (exact.length ? exact : out).slice(0, limit);
+  // a name misspelt by a letter or two ("Kilbirnee") counts as named as typed
+  let exact = out.filter((a) => searchFold(a.label) === head);
+  if (!exact.length && head.length >= 5) exact = out.filter((a) => editDistance(searchFold(a.label), head, 2) <= (head.length >= 8 ? 2 : 1));
+  // of those, two within 2 km of each other (a suburb and an address in it)
+  // are one place, the first named
+  const places = [];
+  exact.forEach((a) => {
+    if (!places.some((b) => haversineMetres(b.coords, a.coords) < 2000)) places.push(a);
+  });
+  return (places.length ? places : out).slice(0, limit);
 }
 let searchCountries = null;
 function registryCountries() {
@@ -10356,7 +10364,8 @@ if (censusClose) {
 let censusChangedWhileOpen = false;
 if (censusPanel) {
   ["change", "input"].forEach((type) => censusPanel.addEventListener(type, (event) => {
-    if (event.target && event.target.matches && event.target.matches("select, input[type=range]")) censusChangedWhileOpen = true;
+    // the places menu changes the dots, not what an area's card says
+    if (event.target && event.target.matches && event.target.matches("select:not(#censusPoints), input[type=range]")) censusChangedWhileOpen = true;
   }));
 }
 function pickAreaAfterFold() {
