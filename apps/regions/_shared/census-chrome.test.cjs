@@ -107,6 +107,7 @@ function make({ mobile = false, loads = true } = {}) {
     LAYERS: { overview: "overview", places: "places", marks: "marks" }, DOT_MARK_MIN_ZOOM: 13,
     // the hollow ring and the neutral census dots are checked in palette.test.cjs
     hollowUnrecorded: (expr) => expr, timeState: { on: false }, unrecordedExpression: () => false, censusDotColour: () => "#f1f5f9",
+    dotRingColour: () => "#0a0b0e", dotColourExpression: () => "#c8143a", dotRingWidthExpression: () => 1.1, timeLaterCondition: () => false, timeEndYear: () => null,
     map: {
       getLayer: () => true,
       setLayoutProperty: (id, key, value) => { layers[id] = value; },

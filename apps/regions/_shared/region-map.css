@@ -195,7 +195,7 @@
    as many years as the strip holds; unlabelled spans are empty and shrink
    to nothing), so any residue clips at the panel edge instead of riding
    over the map */
-.census-ticks { display: flex; margin-top: 2px; color: var(--muted); font-size: var(--fs-chrome-xs); overflow: hidden; }
+.census-ticks { display: flex; margin-top: 2px; color: var(--muted); font-size: 0.8125rem; overflow: hidden; }
 .census-ticks span { flex: 1; text-align: center; }
 .census-ticks span:first-child { text-align: left; }
 .census-ticks span:last-child { text-align: right; }
@@ -789,11 +789,13 @@
    screen it docks left of the panel, and narrower screens fold the panel
    away while the two areas are compared */
 .census-compare { background: var(--surface-read); }
+/* the comparison takes the census panel's place while it is open, on every
+   screen; the panel comes back when the comparison closes */
+body.compare-open #census-panel { visibility: hidden; }
 @media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
-  body.compare-open:has(#census-panel:not([hidden])) .census-compare { right: calc(var(--safe-right) + 312px); }
-}
-@media (max-width: 1150px), (max-height: 480px) and (pointer: coarse) {
-  body.compare-open #census-panel { visibility: hidden; }
+  body.compare-open .census-compare { top: calc(var(--safe-top) + 60px); max-height: calc(100vh - var(--safe-top) - 60px - var(--bar-clear, 64px) - 8px); width: min(460px, calc(100vw - 2 * var(--safe-right))); }
+  /* the map's controls step left of the open census panel */
+  body.census-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(var(--safe-right) + 312px); }
 }
 #compare-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
 #compare-heading:focus { outline: none; }
@@ -889,9 +891,6 @@
 }
 /* beside the docked census panel the sheet sits further in, and the map's
    controls keep to its left, clear of it */
-@media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
-  body.compare-open:has(#census-panel:not([hidden])) .map-chrome .maplibregl-ctrl-bottom-right { right: calc(var(--safe-right) + 312px + min(460px, calc(100vw - 24px))); }
-}
 /* choosing an area on the map: one line and a way out, above the bar */
 .area-pick-bar {
   position: fixed;
@@ -950,4 +949,12 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
 .compare-offer button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .compare-offer { top: calc(var(--pill-bottom, 120px) + 64px); }
+}
+
+/* on a wide screen the summary pill keeps clear of the census row: a long
+   line (an area's name) ends in an ellipsis, and its whole text is the
+   pill's name */
+@media (min-width: 1001px) {
+  #top-left-controls #counts-toggle { max-width: calc(50vw - 230px); }
+  #top-left-controls #counts-toggle .key-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

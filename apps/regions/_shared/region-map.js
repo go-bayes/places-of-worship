@@ -92,10 +92,12 @@ function onboardCardMarkup(rc, opts = {}) {
   const about = parts.about ? `<a class="onboard-about" href="${parts.about.href}">${parts.about.label}</a>` : "";
   const shell = opts.boot
     ? `<div id="onboard" class="visible boot-onboard" inert>`
-    : `<div id="onboard" role="dialog" aria-label="${onboarding.ariaLabel || onboarding.title || "About this map"}">`;
+    : `<div id="onboard" role="region" aria-labelledby="onboard-heading">`;
+  // a card the visitor reads first, not a dialog: it is first in the order
+  // of keys and holds no focus
   return `${shell}
     <div class="onboard-body">
-      <div class="onboard-head"><h3>${onboarding.title}</h3>${about}</div>
+      <div class="onboard-head"><h2 id="${opts.boot ? "onboard-heading-boot" : "onboard-heading"}">${onboarding.title}</h2>${about}</div>
       ${parts.lead ? `<p>${parts.lead}</p>` : ""}
     </div>
     <div class="onboard-actions">
@@ -127,7 +129,7 @@ function bottomBarMarkup(rc, opts = {}) {
     <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
     <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
     <button id="places-toggle" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="places-panel">${LIST_ICON}<span class="bar-label">Places</span></button>
-    <div id="datamaps-pill" class="shell-pill" aria-live="polite">
+    <div id="datamaps-pill" class="shell-pill">
       <a id="datamaps-go" href="${regionsBase}" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
       <button id="datamaps-caret" type="button" aria-label="Search all country data maps">${DATA_ICON}<span class="dm-cell-label bar-label">${cellLabel}</span><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
     </div>
@@ -163,6 +165,8 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
   // the chrome tokens in map-shell.css are scoped to this class, so the
   // light working tools that link the same sheet keep their own ink
   root.classList.add("map-chrome");
+  // the page's one landmark and its one first-level heading
+  root.setAttribute("role", "main");
   // a country page keeps a visible way back to the global map on phones,
   // where the wordmark that carries it hides
   const globalLink = (RC.wordmarkLinks || []).find((link) => link && link.id === "wordmark-global");
@@ -208,7 +212,8 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     </button>
     <button id="census-select-area" class="shell-pill" type="button" aria-controls="census-panel">Select an area</button>
     </div>
-    <div id="census-panel" hidden>
+    <section id="census-panel" hidden aria-labelledby="census-panel-heading">
+      <h2 id="census-panel-heading" class="sr-only">${RC.dataNoun || "Census"} data</h2>
       <!-- phone-only dismiss: the panel covers half a phone screen, and
            field-testing (jb 2026-07-16) showed the census button's caret
            is not discovered as the way to clear it; the X collapses via
@@ -251,13 +256,18 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
         <summary>About these data</summary>
         <div id="census-evidence-body"></div>
       </details>
-    </div>
+    </section>
   </div>
   </div>` : "";
   root.innerHTML = `
+  <h1 class="sr-only">${escText(RC.title || "religionmap.org")}</h1>
   <div id="map"></div>
   <div id="tile-status" aria-hidden="true">Loading tiles…</div>
   <div id="click-hint" class="shell-toast" role="status" aria-live="polite"></div>
+  <!-- one polite line a screen reader hears after an action (a filter, a
+       tradition shown alone, a pin placed), and the map's keys -->
+  <p id="map-status" class="sr-only" role="status" aria-live="polite"></p>
+  <p id="map-keys" class="sr-only">Arrow keys move the map; plus and minus zoom in and out. While reporting a missing place, Enter drops the pin at the centre of the map.</p>
   <!-- standing states: a failure stays on screen with its way out, and the
        pin placement for a missing place says what to do until it is done -->
   <div id="map-banner" class="shell-banner" role="alert" hidden>
@@ -286,9 +296,11 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     </div>
     <div id="contribute-osm-route"></div>
     <div id="contribute-routes"></div>
+    <!-- a missing place: the invitation comes first, before any pin -->
     <div id="contribute-report" class="panel-invited">
-      <button type="button" id="report-missing" class="panel-action" aria-describedby="report-missing-note">Report a missing place</button>
-      <p id="report-missing-note" class="invited-note">For invited contributors. <span id="report-missing-join"></span></p>
+      <h3 id="report-missing-heading" class="panel-sub">Report a missing place</h3>
+      <p id="report-missing-note" class="invited-note">Sending a missing place to the project needs an invitation. You can place a pin to try it first.</p>
+      <div class="invited-actions"><span id="report-missing-join"></span><button type="button" id="report-missing" class="panel-action" aria-describedby="report-missing-note">Try placing a pin</button></div>
     </div>
     <p class="panel-note">A reviewer checks each submission against evidence before the record changes.</p>
     <div id="contribute-minor"></div>
@@ -317,7 +329,8 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     <!-- one tradition shown alone, the others dimmed; the chip clears it -->
     <button id="focus-chip" class="shell-pill" type="button" hidden></button>
     <div id="counts" role="region" aria-labelledby="counts-heading">
-      <h3 id="counts-heading" tabindex="-1">Mapped places in this view</h3>
+      <h2 id="counts-heading" tabindex="-1">Traditions in this view</h2>
+      <p class="count-total" id="countsTotal">Loading…</p>
       <div id="countsHint">Zoom in to count places</div>
       <div id="countsShare" class="counts-share" aria-hidden="true"></div>
       <ul id="countsList"></ul>
@@ -325,20 +338,26 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
         <button type="button" id="counts-list-focus" class="panel-action">List these places</button>
         <button type="button" id="counts-show-all" class="counts-link">Show all traditions</button>
       </div>
-      <p id="countsNone" class="counts-note" hidden></p>
-      <!-- the possible or former places: the layer's legend and its switch
-           in one row (jb ruling 2026-11-23, "strict + flagged extras"), off
-           by default and never counted -->
-      <ul id="countsPossible">
-        <li class="count-possible">
-          <label class="legend" for="countsPossibleToggle"><span class="dot dot-possible" aria-hidden="true"></span>Possible or former places</label>
-          <input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">
-          <span class="count-possible-note" id="countsPossibleNote">not counted</span>
-        </li>
-      </ul>
-      <div class="count-total" id="countsTotal">Loading…</div>
       <p id="countsSample" class="counts-note" hidden></p>
-      <p id="countsFooter" class="counts-note counts-footer"></p>
+      <!-- the rest folds under one disclosure on a phone (open on a desktop):
+           the possible or former places (jb ruling 2026-11-23, "strict +
+           flagged extras": off by default and never counted), the traditions
+           with none mapped, recorded starts and pinning -->
+      <details id="counts-more" class="counts-more">
+        <summary>Compare and more</summary>
+        <div id="counts-more-body">
+          <ul id="countsPossible">
+            <li class="count-possible">
+              <label class="legend" for="countsPossibleToggle"><span class="dot dot-possible" aria-hidden="true"></span>Possible or former places</label>
+              <input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">
+              <span class="count-possible-note" id="countsPossibleNote">not counted</span>
+            </li>
+          </ul>
+          <p id="countsNone" class="counts-note" hidden></p>
+        </div>
+      </details>
+      <p id="countsCity" class="counts-city" hidden><button type="button" class="counts-link" id="counts-another-city">Explore another city</button></p>
+      <p id="countsFooter" class="counts-footer"></p>
     </div>
   </div>
   </div>
@@ -545,8 +564,13 @@ function hollowUnrecorded(expr) {
 // the ring is wider round a hollow dot, so it holds the eye on its own; at
 // country zoom, where a dot is a few pixels across, the ring thins so the
 // fill still reads
-function dotRingWidthExpression(width, hollow) {
-  const hollowAt = (w) => ["case", unrecordedExpression(), w, Math.round(w * width / hollow * 100) / 100];
+// under "Recorded starts" a place started later than the decade is a hollow
+// outline: later names those places, whose ring is drawn at least 2 px wide
+function dotRingWidthExpression(width, hollow, later = null) {
+  const hollowAt = (w) => {
+    const ring = ["case", unrecordedExpression(), w, Math.round(w * width / hollow * 100) / 100];
+    return later ? ["case", later, Math.max(2, Math.round(w * 1.4 * 100) / 100), ring] : ring;
+  };
   return ["interpolate", ["linear"], ["zoom"], 6, hollowAt(hollow * 0.55), 9, hollowAt(hollow * 0.8), 11, hollowAt(hollow)];
 }
 
@@ -756,6 +780,8 @@ const map = new maplibregl.Map({
   minZoom: IS_MOBILE ? CONFIG.mobileMinZoom : CONFIG.desktopMinZoom
 });
 map.setStyle(initialStyle, basemapStyleOptions());
+// the map region says which keys move it
+map.getCanvas().setAttribute("aria-describedby", "map-keys");
 
 // attribution: the standard tap-to-expand disc on every screen (jb
 // 2026-11-03: the visitor is drawn into the map, not its text; phones had
@@ -816,7 +842,7 @@ function foldCredits() {
 // or a wait past BASEMAP_STYLE_WAIT_MS. one-shot per chosen style, so a
 // flaky tile cannot flip the style repeatedly. a style already drawn keeps
 // its own tiles' failures to itself
-const BASEMAP_STYLE_WAIT_MS = 6000;
+const BASEMAP_STYLE_WAIT_MS = 4000;
 function basemapFailure(e, styleLoaded) {
   const err = e && e.error;
   if (!err) return null;
@@ -951,7 +977,7 @@ function contributePortalMarkup(decision, idPrefix) {
 function contributeOsmRouteMarkup(view, isMobile) {
   const at = `${view.zoom}/${view.lat}/${view.lng}`;
   if (isMobile) {
-    return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>Edit OpenStreetMap yourself</strong><span>Anyone with an OpenStreetMap account can. Editing works on a computer; this opens the view on openstreetmap.org. Edits reach this map at the next annual audit.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
+    return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>View on OpenStreetMap</strong><span>Anyone with an OpenStreetMap account can edit it. Editing works on a computer; this opens the view on openstreetmap.org. Edits reach this map at the next annual audit.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
   }
   return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/edit#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>Edit OpenStreetMap yourself</strong><span>Anyone with an OpenStreetMap account can. Edits reach this map at the next annual audit. Opens the OpenStreetMap editor.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
 }
@@ -998,6 +1024,7 @@ function setContributeOpen(open, opener = null) {
     if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
   });
   if (open) {
+    closeCountriesList();
     contributeOpener = opener;
     // one panel at a time: the list and this panel share the same side;
     // on a phone the sheet would cover an open card, so the card closes
@@ -1163,6 +1190,17 @@ function ensureNearestLine() {
 // html as elsewhere in this file
 function escText(value) {
   return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+// one polite line for a screen reader after an action (a filter ticked, a
+// tradition shown alone, a pin dropped): the line is cleared first, so the
+// same words said twice are heard twice
+let announceTimer = null;
+function announce(text) {
+  const el = typeof document !== "undefined" ? document.getElementById("map-status") : null;
+  if (!el) return;
+  el.textContent = "";
+  if (announceTimer) clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { el.textContent = String(text || ""); }, 60);
 }
 // an href only when the value parses as an http or https url; else ""
 function safeHttpUrl(value) {
@@ -1370,10 +1408,25 @@ function chromeInk(hex, ground = "#3a4255") {
   }
   return "#ffffff";
 }
+// a tradition's swatch beside its words (summary rows, cards, lists, the
+// pill): the dot as the map draws it, in the map's fill colour with the glyph
+// it carries, set off the dark chrome by a thin light ring; "not recorded" is
+// the map's hollow ring. the pale tints (chromeInk) are for words only
+const DOT_MARK_INK = { muslim: "#ffffff" };
+function dotMarkInk(key, colour) {
+  return DOT_MARK_INK[key] || markInk(colour);
+}
 function traditionMarkSvg(key, colour) {
-  const shape = TRADITION_MARK_SHAPES[key] || TRADITION_MARK_SHAPES.unknown;
-  const ink = typeof chromeInk === "function" ? chromeInk(colour) : colour;
-  return `<svg class="trad-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" fill="currentColor" style="color:${ink}">${shape}</svg>`;
+  const ring = '<circle cx="6" cy="6" r="5.6" fill="none" stroke="rgba(248,250,252,0.85)" stroke-width="0.8"/>';
+  if (key === "unknown" || key === "unrecorded") {
+    return `<svg class="trad-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="4.6" fill="none" stroke="${colour}" stroke-width="1.8"/>${ring}</svg>`;
+  }
+  const paths = (DOT_MARK_PATHS[key] || []).map((p) => {
+    const [d, rule] = Array.isArray(p) ? p : [p];
+    return `<path d="${d}"${rule ? ` fill-rule="${rule}"` : ""}/>`;
+  }).join("");
+  const glyph = paths ? `<g fill="${dotMarkInk(key, colour)}">${paths}</g>` : "";
+  return `<svg class="trad-mark" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="5.2" fill="${colour}"/>${glyph}${ring}</svg>`;
 }
 // the snapshot the place tiles were built from, read from the tile address
 // the runtime already uses (places-v2-YYYYMMDD-…), so the date is written in
@@ -1496,13 +1549,12 @@ function placeActionsHtml(props, coords, opts = {}) {
   parts.push(placeShareButtonHtml(props));
   return `<div class="popup-actions">${parts.join("")}</div>`;
 }
-// a phone's card keeps its facts and ways on in reach: the correction route
-// on its own row, and the outside services (directions, street view, the
-// record on openstreetmap) with Share under one "More" row. a phone gets no
-// link to the openstreetmap editor
+// a phone's card keeps its facts and ways on in reach: Directions beside
+// "Next nearest" in its first row, the correction route on its own row, and
+// the other outside services (street view, the record on openstreetmap) with
+// Share under one "More" row. a phone gets no link to the openstreetmap editor
 function placeMoreActionsHtml(props, latFixed, lngFixed, opts = {}) {
   const more = [];
-  more.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
   more.push(opts.streetViewPanel
     ? `<button type="button" class="sv-toggle" aria-expanded="false" aria-controls="${opts.streetViewPanel}">Load Google Street View</button>`
     : `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`);
@@ -1511,7 +1563,17 @@ function placeMoreActionsHtml(props, latFixed, lngFixed, opts = {}) {
   more.push(placeShareButtonHtml(props));
   const revise = opts.revise ? reviseLinkHtml(opts.name, latFixed, lngFixed, props) : "";
   return (revise ? `<div class="popup-actions card-revise">${revise}</div>` : "") +
-    `<details class="card-more"><summary>More<span class="card-more-what">Directions, Street View, OpenStreetMap, Share</span></summary><div class="popup-actions">${more.filter(Boolean).join("")}</div></details>`;
+    `<details class="card-more"><summary>More<span class="card-more-what">Street View, OpenStreetMap, Share</span></summary><div class="popup-actions">${more.filter(Boolean).join("")}</div></details>`;
+}
+// a phone card's first row: the way on to the next nearest place and, for a
+// precisely located place, Directions beside it. onward is the html of the
+// card's ways on (or ""); coords is [lng, lat], or null for no Directions
+function cardFirstRowHtml(onward, coords) {
+  const directions = Array.isArray(coords)
+    ? `<a class="card-directions" href="${escText(directionsUrl(coords[1].toFixed(6), coords[0].toFixed(6)))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`
+    : "";
+  if (!onward && !directions) return "";
+  return `<div class="card-first-row">${onward || ""}${directions}</div>`;
 }
 // "Share": a link that reopens this card, for a place with an openstreetmap
 // identity only
@@ -1536,7 +1598,7 @@ function placeCardHtml(props, coords, opts = {}) {
     `<p class="place-status">${escText(recordStatusLine(PLACE_SNAPSHOT))}</p>` +
     (opts.compact
       // a phone: facts, then the ways on, then the correction route and "More"
-      ? (opts.onwardHtml || "") +
+      ? cardFirstRowHtml(opts.onwardHtml || "", opts.approximate ? null : coords) +
         (opts.fromList ? `<button type="button" class="card-back">Back to the list</button>` : "") +
         placeActionsHtml(props, coords, { revise: true, name: opts.name, streetViewPanel: opts.streetViewPanel, compact: true }) +
         (opts.streetViewPanel ? `<div class="streetview" id="${opts.streetViewPanel}" hidden></div>` : "") +
@@ -2295,6 +2357,11 @@ function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   closePinCard();
   activePlacePopup = popup;
   activePlaceReviseArgs = reviseArgs;
+  // a desktop's open summary sits where a card opens: it closes, so the card
+  // is never drawn under it (the pill reopens it)
+  if (typeof IS_MOBILE !== "undefined" && !IS_MOBILE && typeof countsUserEnabled !== "undefined" && countsUserEnabled && typeof closeSummary === "function") closeSummary();
+  // a phone's pair sheet gives way to the card
+  if (typeof IS_MOBILE !== "undefined" && IS_MOBILE && typeof pairOpen !== "undefined" && pairOpen && typeof closePairSheet === "function") closePairSheet(false);
   activePossiblePopup = possibleProps ? { popup, props: possibleProps } : null;
   labelCard(popup);
   makePopupDraggable(popup);
@@ -2309,7 +2376,17 @@ function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   const watchesResize = typeof window !== "undefined" && typeof window.addEventListener === "function";
   if (typeof map.once === "function") map.once("moveend", reclamp);
   if (watchesResize) window.addEventListener("resize", onResize);
+  // a card that grows (its "More" opened, Street View loaded, larger text
+  // spacing) is kept above the bar again and scrolls inside
+  const cardEl = typeof popup.getElement === "function" ? popup.getElement() : null;
+  const cardContent = cardEl && typeof cardEl.querySelector === "function" ? cardEl.querySelector(".maplibregl-popup-content") : null;
+  const sizeWatch = cardContent && typeof ResizeObserver === "function" ? new ResizeObserver(() => onResize()) : null;
+  if (sizeWatch) sizeWatch.observe(cardContent);
+  if (cardEl && typeof cardEl.addEventListener === "function") {
+    cardEl.addEventListener("toggle", () => requestAnimationFrame(() => onResize()), true);
+  }
   popup.on("close", () => {
+    if (sizeWatch) sizeWatch.disconnect();
     if (watchesResize) window.removeEventListener("resize", onResize);
     if (activePlacePopup === popup) {
       activePlacePopup = null;
@@ -2609,6 +2686,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
     // a phone's card keeps "Next nearest" alone as its way on, so it fits the screen
     .setHTML(placeCardHtml(props, coords, { name, copy: !IS_MOBILE, compact: IS_MOBILE, streetViewPanel: panoId, fromList, onwardHtml: onwardHtml(IS_MOBILE && onward ? { ...onward, same: [] } : onward, traditionWords(props.religion, countLabels)) }))
     .addTo(map);
+  addCensusAreaAction(popup, coords);
   trackPlacePopup(popup, { reviseArgs: [name, latFixed, lngFixed, props] });
   popup.on("close", () => {
     if (selectedPlaceCoords === coords) markSelectedPlace(null);
@@ -2783,7 +2861,8 @@ function ensureDotMarkImages() {
       canvas.height = size;
       const ctx = canvas.getContext("2d");
       ctx.scale(2, 2);
-      ctx.fillStyle = markInk(c.color);
+      // the crescent is white on its green dot, as the summary's swatch shows it
+      ctx.fillStyle = dotMarkInk(c.key, c.color);
       // "unknown" draws another tradition's dot: a neutral fill with a centre point
       (DOT_MARK_PATHS[c.key === "unknown" ? "other" : c.key] || DOT_MARK_PATHS.other).forEach(([d, rule]) => ctx.fill(new Path2D(d), rule || "nonzero"));
       map.addImage(id, ctx.getImageData(0, 0, size, size), { pixelRatio: 2 });
@@ -3425,9 +3504,7 @@ function handleMapPlaceClick(e) {
 
   // reporting a missing place: the press places the pin and opens its card
   if (reportMode) {
-    endReportMode();
-    setPin(e.lngLat, { quiet: true });
-    openPinCard();
+    dropReportPin(e.lngLat, "press");
     return;
   }
 
@@ -4678,14 +4755,78 @@ function lookupCandidate(query) {
 }
 // the suggestions made on this device: a tradition filter first, then
 // places, cities and countries, with the lookup row last
-function localSearchCandidates({ filter, places, cities, countries, areas }, query, limit = SEARCH_LIMIT) {
+// a typed city or country ranks above the places of worship whose names
+// hold the text ("welington" offers Wellington first), then the suburbs and
+// towns the background map draws in view, then census areas, then places
+function localSearchCandidates({ filter, places, cities, countries, areas, labels }, query, limit = SEARCH_LIMIT) {
   const out = filter ? [filter] : [];
-  out.push(...(places || []).slice(0, Math.max(0, limit - out.length - Math.min(2, (cities || []).length + (countries || []).length + (areas || []).length))));
-  out.push(...(cities || []).slice(0, Math.max(0, limit - out.length)));
-  out.push(...(areas || []).slice(0, Math.max(0, limit - out.length)));
-  out.push(...(countries || []).slice(0, Math.max(0, limit - out.length)));
+  const take = (list, most = Infinity) => out.push(...(list || []).slice(0, Math.max(0, Math.min(most, limit - out.length))));
+  take(cities, 2);
+  take(countries, 2);
+  // places keep at least two rows where they match
+  const keep = Math.min(2, (places || []).length);
+  take(labels, Math.max(0, limit - out.length - keep));
+  take(areas, Math.max(0, limit - out.length - keep));
+  take(places);
   out.push(lookupCandidate(query));
   return out;
+}
+// the suburbs, towns and cities the background map draws in view whose
+// name starts with the text (or nearly does), read on this device. features
+// are the basemap's place labels; centre ranks equals by distance
+const LABEL_KIND_WORD = { city: "City", town: "Town", village: "Village", suburb: "Suburb", quarter: "Suburb", neighbourhood: "Suburb", hamlet: "Locality", island: "Island" };
+function basemapLabelCandidates(query, features, centre, limit = 2) {
+  const q = searchFold(query);
+  if (q.length < SEARCH_MIN_CHARS) return [];
+  const best = new Map();
+  (features || []).forEach((feature) => {
+    const props = (feature && feature.properties) || {};
+    const kind = LABEL_KIND_WORD[String(props.class || "")];
+    const name = String(props["name:en"] || props["name:latin"] || props.name || "").trim();
+    const coords = feature && feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
+    if (!kind || !name || !coords) return;
+    const n = searchFold(name);
+    const rank = n.startsWith(q) ? 0 : n.includes(` ${q}`) ? 1 : nearMiss(query, name) ? 2 : -1;
+    if (rank < 0) return;
+    const metres = Array.isArray(centre) ? haversineMetres(centre, coords) : 0;
+    const key = `${n}|${kind}`;
+    const was = best.get(key);
+    if (!was || rank < was.rank || (rank === was.rank && metres < was.metres)) best.set(key, { name, kind, coords, rank, metres });
+  });
+  return [...best.values()]
+    .sort((a, b) => a.rank - b.rank || a.metres - b.metres || a.name.localeCompare(b.name))
+    .slice(0, limit)
+    .map((b) => ({ kind: "address", label: b.name, detail: `${b.kind} · on the map`, heading: b.name, coords: b.coords, zoom: geocodeZoom(b.kind === "Island" ? "Town" : b.kind), areaKind: b.kind === "Island" ? "Town" : b.kind }));
+}
+// the place labels the background map draws now
+function basemapPlaceLabels() {
+  try {
+    const style = map.getStyle();
+    const layers = ((style && style.layers) || [])
+      .filter((layer) => layer.type === "symbol" && layer["source-layer"] === "place")
+      .map((layer) => layer.id);
+    return layers.length ? map.queryRenderedFeatures({ layers }) : [];
+  } catch (err) {
+    return [];
+  }
+}
+// the address matches a lookup offers before the map moves: those whose name
+// holds the text or nearly does (all of them when none does), with only true
+// duplicates (one name, one kind, one place) folded together
+function plausibleAddresses(addresses, query, limit = 5) {
+  const q = searchFold(query);
+  const first = q.split(" ")[0] || q;
+  const list = (addresses || []).filter((a) => a && Array.isArray(a.coords));
+  const fits = list.filter((a) => {
+    const n = searchFold(a.label);
+    return n.includes(first) || n.includes(q) || nearMiss(query, a.label);
+  });
+  const out = [];
+  (fits.length ? fits : list).forEach((a) => {
+    const same = out.some((b) => searchFold(b.label) === searchFold(a.label) && searchFold(b.detail) === searchFold(a.detail) && haversineMetres(b.coords, a.coords) < 1000);
+    if (!same) out.push(a);
+  });
+  return out.slice(0, limit);
 }
 let searchCountries = null;
 function registryCountries() {
@@ -4754,7 +4895,8 @@ async function searchCandidates(query, opts = {}) {
     places,
     cities: opts.lookup ? [] : cityCandidates(query, cityPresets),
     countries: opts.lookup ? [] : countryCandidates(query, registryCountries()),
-    areas: opts.lookup ? [] : censusSearchCandidates(query)
+    areas: opts.lookup ? [] : censusSearchCandidates(query),
+    labels: opts.lookup ? [] : basemapLabelCandidates(query, basemapPlaceLabels(), [centre.lng, centre.lat])
   };
   // Enter on text that is wholly a tradition word applies that filter here
   if (opts.submit && filter) return { candidates: [filter], unreachable: false };
@@ -4798,8 +4940,9 @@ async function searchCandidates(query, opts = {}) {
     syncSearchSwitch();
     // several distinct places by that name: the visitor chooses before the
     // map moves, each named with its suburb and city
-    const several = !places.some((p) => searchFold(p.label) === searchFold(query)) && distinctAddresses(addresses).length > 1;
-    return { candidates: addresses.concat(places).slice(0, SEARCH_LIMIT), unreachable, several };
+    const matches = plausibleAddresses(addresses, query);
+    const several = !places.some((p) => searchFold(p.label) === searchFold(query)) && matches.length > 1;
+    return { candidates: (several ? matches : addresses.concat(places)).slice(0, SEARCH_LIMIT), unreachable, several };
   }
   return { candidates: mergeSearchCandidates(filter, places, addresses).concat([lookupCandidate(query)]), unreachable };
 }
@@ -4992,6 +5135,9 @@ function chooseSearchCandidate(option) {
       const named = target.kind === "other-christian" ? ` (${target.named} is counted there)` : "";
       showClickHint(`Showing ${target.label} places only${named} — tap ✕ to clear`, { durationMs: 3600 });
     }
+    // the search has closed: focus goes to the summary pill, which names
+    // what the map now shows
+    if (countsToggle && countsToggle.offsetParent !== null) countsToggle.focus({ preventScroll: true });
     return;
   }
   setDockOpen(false);
@@ -5005,14 +5151,33 @@ function chooseSearchCandidate(option) {
   }
   if (option.kind === "census-area") {
     const box = geometryBounds(option.feature.geometry);
+    // the area's card opens once the map has arrived, with focus on its name;
+    // its "Compare with…" is the way into a comparison
+    const opener = dockToggle && dockToggle.getClientRects().length ? dockToggle : null;
+    const openCard = () => {
+      const centre = map.getCenter();
+      const inside = pointInGeometry([centre.lng, centre.lat], option.feature.geometry);
+      const at = inside ? centre : (box ? { lng: (box[0][0] + box[1][0]) / 2, lat: (box[0][1] + box[1][1]) / 2 } : centre);
+      openCensusPopup(option.feature, at, { focus: true, opener });
+    };
     if (box) {
       const fit = { padding: chromePadding(), maxZoom: 13 };
       const camera = map.cameraForBounds(box, fit);
+      let opened = false;
+      const once = () => {
+        if (opened) return;
+        opened = true;
+        openCard();
+      };
+      map.once("moveend", once);
       map.fitBounds(box, { ...fit, duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
+      // a map already there may not move at all
+      setTimeout(once, IS_MOBILE || prefersReducedMotion() ? 400 : 1400);
       setSummaryArea(option.label, [box[0][0], box[0][1], box[1][0], box[1][1]], camera && Number.isFinite(camera.zoom) ? camera.zoom : null);
+    } else {
+      openCard();
     }
     hideClickHint();
-    offerCompareAt(null, { code: option.code, name: option.label });
     return;
   }
   if (option.kind === "country") {
@@ -5020,6 +5185,8 @@ function chooseSearchCandidate(option) {
     // a country across the antimeridian is fitted on its own side
     map.fitBounds([[west, south], [west <= east ? east : east + 360, north]], { padding: chromePadding(), duration: IS_MOBILE || prefersReducedMotion() ? 0 : 900 });
     hideClickHint();
+    if (countsToggle && countsToggle.offsetParent !== null) countsToggle.focus({ preventScroll: true });
+    announce(`Showing ${option.label}.`);
     return;
   }
   const [lon, lat] = option.coords;
@@ -5129,6 +5296,18 @@ function maybeShowPinTip() {
 }
 
 searchButton.addEventListener("click", () => void runSearch());
+// the button says when pressing it sends the text to the address service
+function searchButtonWords(query, answeredHere) {
+  const q = String(query || "").trim();
+  return q.length >= SEARCH_MIN_CHARS && !answeredHere ? "Look up address" : "Search";
+}
+function syncSearchButton() {
+  const q = searchInput ? searchInput.value : "";
+  const here = Boolean(searchFilterTarget(q, { prefix: false }) || findCityPresetMatch(q));
+  const words = searchButtonWords(q, here);
+  if (searchButton.textContent !== words) searchButton.textContent = words;
+}
+if (searchInput) searchInput.addEventListener("input", syncSearchButton);
 
 const countsPanel = document.getElementById("counts");
 const countsHint = document.getElementById("countsHint");
@@ -5176,10 +5355,11 @@ let compareState = { a: null, b: null, level: null };
 let areaPick = null;
 // "Recorded starts": off by default; on, a decade from the start dates of
 // the places drawn, whether it is playing, and the decades on offer
-const timeState = { on: false, decade: null, playing: false, timer: null, decades: [] };
+const timeState = { on: false, decade: null, playing: false, timer: null, decades: [], ended: null, only: null };
 // the chosen area's extent and the zoom the map arrives at: { extent:
 // [west, south, east, north], zoom }
 let summaryAreaView = null;
+let summaryAreaIsCity = false;
 const EMPTY_COUNTS = {
   christian: 0,
   muslim: 0,
@@ -5426,10 +5606,12 @@ function filterChip(group, key, label, colour, state, onChange) {
   const box = document.createElement("input");
   box.type = "checkbox";
   box.checked = Boolean(state[key]);
+  box.dataset.filter = key;
   box.addEventListener("change", () => {
     state[key] = box.checked;
     chip.classList.toggle("unchecked", !box.checked);
     onChange();
+    announce(`${label} ${box.checked ? "shown" : "hidden"} on the map.`);
   });
   chip.appendChild(box);
   if (colour) {
@@ -5460,8 +5642,10 @@ function religionMasterChip(group) {
   box.checked = on === total;
   box.indeterminate = on > 0 && on < total;
   chip.classList.toggle("unchecked", on === 0);
+  box.dataset.filter = "__all";
   box.addEventListener("change", () => {
     const target = box.checked;
+    announce(target ? "Every tradition shown on the map." : "Every tradition hidden from the map.");
     countLabels.forEach((c) => { religionFilterState[c.key] = target; });
     if (christianBuckets) {
       christianBuckets.forEach((b) => { denomFilterState[b.code] = target; });
@@ -5486,8 +5670,10 @@ function christianMasterChip(group) {
   box.checked = totals.on === totals.total;
   box.indeterminate = totals.on > 0 && totals.on < totals.total;
   chip.classList.toggle("unchecked", totals.on === 0);
+  box.dataset.filter = "__christian";
   box.addEventListener("change", () => {
     const target = box.checked;
+    announce(`${c.label} ${target ? "shown" : "hidden"} on the map.`);
     christianBuckets.forEach((b) => { denomFilterState[b.code] = target; });
     denomFilterState.__other = target;
     religionFilterState.christian = target;
@@ -5497,7 +5683,7 @@ function christianMasterChip(group) {
   chip.appendChild(box);
   const dot = document.createElement("span");
   dot.className = "dot";
-  dot.style.background = chromeInk(c.color);
+  dot.style.background = c.color;
   chip.appendChild(dot);
   chip.appendChild(document.createTextNode(c.label));
   group.appendChild(chip);
@@ -5515,6 +5701,19 @@ function buildFilterUi() {
   const religionGroup = document.getElementById("religion-filters");
   const denomGroup = document.getElementById("denom-filters");
   if (!religionGroup || !denomGroup) return;
+  // the box in focus is focused again once the boxes are rebuilt
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.filter : null;
+  const inDenoms = Boolean(focused && denomGroup.contains(document.activeElement));
+  try {
+    buildFilterBoxes(religionGroup, denomGroup);
+  } finally {
+    if (focused) {
+      const again = Array.from((inDenoms ? denomGroup : religionGroup).querySelectorAll("input[data-filter]")).find((b) => b.dataset.filter === focused);
+      if (again) again.focus({ preventScroll: true });
+    }
+  }
+}
+function buildFilterBoxes(religionGroup, denomGroup) {
   religionGroup.innerHTML = "";
   denomGroup.innerHTML = "";
   religionMasterChip(religionGroup);
@@ -5896,6 +6095,22 @@ function syncCountsToggleLabel() {
   renderCountsToggle();
 }
 
+// "Explore another city": the search opens on its row of cities
+{
+  const another = document.getElementById("counts-another-city");
+  if (another) another.addEventListener("click", () => {
+    closeSummary();
+    setDockOpen(true);
+    const chip = document.querySelector("#cityChips .dock-chip");
+    const target = chip && chip.offsetParent !== null ? chip : searchInput;
+    if (target) target.focus({ preventScroll: true });
+  });
+}
+// "Compare and more" starts open on a desktop, folded on a phone
+{
+  const more = document.getElementById("counts-more");
+  if (more && !IS_MOBILE) more.open = true;
+}
 if (countsToggle) {
   syncCountsToggleLabel();
   countsToggle.addEventListener("click", () => {
@@ -5910,6 +6125,11 @@ if (countsToggle) {
     // on a phone the summary replaces an open card or the list of places
     if (countsUserEnabled && IS_MOBILE && activePlacePopup) activePlacePopup.remove();
     if (countsUserEnabled && IS_MOBILE && placesIsOpen()) closePlacesPanel(false);
+    // a phone shows one sheet at a time: recorded starts close too
+    if (countsUserEnabled && IS_MOBILE && timeState.on) setTimeOn(false, null, { quiet: true });
+    if (countsUserEnabled && IS_MOBILE && pairOpen) closePairSheet(false);
+    // a desktop's summary and a place card would overlap at the top left
+    if (countsUserEnabled && !IS_MOBILE && activePlacePopup) activePlacePopup.remove();
     syncSummaryOpen();
     syncCountsToggleLabel();
     updateCounts();
@@ -5922,9 +6142,27 @@ if (countsToggle) {
 // the open summary and the census bar share a phone's top: the summary folds
 // the census panel and its bar while it is open, and the census panel, opened,
 // closes the summary
+// the country list (apps/shared/datamaps-switcher.js) is a sheet of its own on
+// a phone: opening another sheet closes it, and its opening closes the others
+function closeCountriesList() {
+  if (typeof document === "undefined" || !document.body || !document.body.classList.contains("countries-open")) return;
+  document.dispatchEvent(new CustomEvent("pow:countries-close"));
+}
+document.addEventListener("pow:countries", (event) => {
+  if (!event.detail || !event.detail.open || !IS_MOBILE) return;
+  closeSummary();
+  if (activePlacePopup) activePlacePopup.remove();
+  if (placesIsOpen()) closePlacesPanel(false);
+  foldCensusOnPhone();
+  if (timeState.on) setTimeOn(false, null, { quiet: true });
+  if (pairOpen) closePairSheet(false);
+  if (contributeIsOpen()) setContributeOpen(false);
+  if (dockIsOpen()) setDockOpen(false);
+});
 function syncSummaryOpen() {
   document.body.classList.toggle("summary-open", countsUserEnabled);
   if (countsUserEnabled) foldCensusOnPhone();
+  if (countsUserEnabled) closeCountriesList();
   if (typeof syncCensusPanel === "function") syncCensusPanel();
 }
 function closeSummary() {
@@ -5989,6 +6227,9 @@ function renderCounts(summary) {
   const none = document.getElementById("countsNone");
   const sample = document.getElementById("countsSample");
   const footer = document.getElementById("countsFooter");
+  // the row in focus is focused again once the rows are rebuilt
+  const focusedRow = document.activeElement && countsList.contains(document.activeElement) ? document.activeElement : null;
+  const focusKey = focusedRow ? (focusedRow.classList.contains("count-row-other") ? "__other" : focusedRow.getAttribute("data-key")) : null;
   countsList.innerHTML = "";
   if (share) share.innerHTML = "";
   if (countsHint) {
@@ -6006,7 +6247,8 @@ function renderCounts(summary) {
     if (share) {
       const part = document.createElement("span");
       part.style.flexGrow = String(value);
-      part.style.background = chromeInk(c.color);
+      // the map's own fill colour; a thin light ring sets it off the dark card
+      part.style.background = c.color;
       share.appendChild(part);
     }
     const item = document.createElement("li");
@@ -6016,7 +6258,7 @@ function renderCounts(summary) {
       item.className = "count-other";
       item.innerHTML =
         `<button type="button" class="count-row count-row-other${dimmed}" aria-expanded="${countsOthersOpen ? "true" : "false"}" aria-controls="countsOthers">` +
-        `<span class="legend">${traditionMarkSvg("other", c.color)}${escText(c.word)}</span>` +
+        `<span class="legend">${traditionMarkSvg("other", c.color)}${escText(c.word)}<span class="count-caret" aria-hidden="true">${countsOthersOpen ? "▾" : "▸"}</span></span>` +
         `<span class="count-value">${value.toLocaleString("en-NZ")}</span></button>` +
         `<div id="countsOthers" class="count-others"${countsOthersOpen ? "" : " hidden"}><p class="count-others-note">As tagged in OpenStreetMap</p><ul>` +
         c.names.map((o) => o.named
@@ -6033,6 +6275,12 @@ function renderCounts(summary) {
   });
   countsList.style.display = rows.length ? "grid" : "none";
   if (share) share.hidden = !rows.length;
+  if (focusKey) {
+    const again = focusKey === "__other"
+      ? countsList.querySelector(".count-row-other")
+      : Array.from(countsList.querySelectorAll("[data-key]")).find((el) => el.getAttribute("data-key") === focusKey);
+    if (again) again.focus({ preventScroll: true });
+  }
   // one changing line under the rows, labelled as recorded in openstreetmap
   let factEl = document.getElementById("countsFact");
   if (!factEl && countsList.parentNode) {
@@ -6058,6 +6306,11 @@ function renderCounts(summary) {
     const steps = [];
     if (facts.dated.length > 1) steps.push(`<button type="button" class="counts-link count-fact-step" data-step="dated">Next dated place</button>`);
     if (facts.facts.length > 1) steps.push(`<button type="button" class="counts-link count-fact-step" data-step="fact">Another fact</button>`);
+    // on a phone, stepping through dated places shrinks the summary to this
+    // line, so the ringed dot shows above it; one press brings the rest back
+    const stepping = IS_MOBILE && countsDatedCursor !== null && Boolean(fact);
+    if (stepping) steps.push(`<button type="button" class="counts-link count-fact-step" data-step="whole">Show all counts</button>`);
+    if (countsPanel) countsPanel.classList.toggle("counts-stepping", stepping);
     const keep = document.activeElement && factEl.contains(document.activeElement) ? document.activeElement.getAttribute("data-step") : null;
     factEl.innerHTML = fact
       ? `<span class="count-fact-line">${escText(fact.lead)} ${name}${escText(fact.tail.slice(punct.length))} <span class="fact-source">as recorded in OpenStreetMap</span></span>` +
@@ -6070,12 +6323,13 @@ function renderCounts(summary) {
   }
   // the way into "Recorded starts": a row of the summary, from city zoom
   let startsEl = document.getElementById("countsStarts");
-  if (!startsEl && factEl && factEl.parentNode) {
+  const moreBody = document.getElementById("counts-more-body");
+  if (!startsEl && moreBody) {
     startsEl = document.createElement("p");
     startsEl.id = "countsStarts";
     startsEl.className = "counts-starts";
     startsEl.innerHTML = '<button type="button" class="counts-link" id="countsStartsGo">See places by recorded start</button>';
-    factEl.after(startsEl);
+    moreBody.appendChild(startsEl);
     startsEl.querySelector("button").addEventListener("click", () => {
       closeSummary();
       setTimeOn(true, countsToggle);
@@ -6091,7 +6345,7 @@ function renderCounts(summary) {
   }
   // one label for the total; a sampled view says so and how to see all
   countsTotal.textContent = ready
-    ? (s.timeEnd ? timeFiguresLine(s, total) : s.sampled ? `${total.toLocaleString("en-NZ")} shown at this zoom` : `${total.toLocaleString("en-NZ")} mapped ${total === 1 ? "place" : "places"}`)
+    ? (s.timeEnd ? timeFiguresLine(s, total) : s.sampled ? `${total.toLocaleString("en-NZ")} shown at this zoom` : summaryTotalLine(total, summaryArea, summaryAreaIsCity))
     : "";
   countsTotal.style.display = ready && total ? "block" : "none";
   if (sample) {
@@ -6105,8 +6359,14 @@ function renderCounts(summary) {
     sample.textContent = notes.join(" ");
     sample.hidden = !notes.length;
   }
+  // a city's summary ends with the way to another city
+  const another = document.getElementById("countsCity");
+  if (another) another.hidden = !(ready && summaryArea && summaryAreaIsCity && cityPresets && cityPresets.length > 1);
   if (footer) {
-    footer.textContent = `OpenStreetMap${PLACE_SNAPSHOT ? `, snapshot ${PLACE_SNAPSHOT.words}` : ""}. An area without dots may be unmapped, not without worship.`;
+    // the short line shows; the whole sentence is what a screen reader hears
+    const whole = `OpenStreetMap${PLACE_SNAPSHOT ? `, snapshot ${PLACE_SNAPSHOT.words}` : ""}. An area without dots may be unmapped, not without worship.`;
+    footer.innerHTML = `<span aria-hidden="true">${escText(summaryFooterLine(PLACE_SNAPSHOT))}</span><span class="sr-only">${escText(whole)}</span>`;
+    footer.title = whole;
   }
   renderPinSection(s);
   // the possible or former rings are never counted; their row sits below
@@ -6194,6 +6454,15 @@ document.addEventListener("click", (event) => {
   if (!step) return;
   const facts = summaryState && summaryState.facts;
   if (!facts) return;
+  if (step.getAttribute("data-step") === "whole") {
+    // back from stepping through dated places to the whole summary
+    countsDatedCursor = null;
+    renderCounts(summaryState);
+    ringDatedStep(null);
+    const again = document.querySelector('#countsFact [data-step="dated"]');
+    if (again) again.focus({ preventScroll: true });
+    return;
+  }
   if (step.getAttribute("data-step") === "dated") {
     if (countsDatedCursor === null) {
       // from the line showing, the next place in order of recorded start
@@ -6246,6 +6515,7 @@ function ringDatedStep(line) {
 map.on("moveend", () => {
   if (datedStepMoving) return;
   countsDatedCursor = null;
+  if (countsPanel) countsPanel.classList.remove("counts-stepping");
   if (datedStepMarker) datedStepMarker.remove();
 });
 document.addEventListener("click", (event) => {
@@ -6263,9 +6533,24 @@ document.addEventListener("click", (event) => {
 // moved by hand (summaryArea is declared with the summary's other state)
 function summaryHeading(area, city = false) {
   if (area && city) return `Traditions in ${area}`;
-  return area ? `Mapped places in view near ${area}` : "Mapped places in this view";
+  return area ? `Traditions near ${area}` : "Traditions in this view";
 }
-let summaryAreaIsCity = false;
+// the total under the heading, with what it covers: "126 mapped places in
+// this view", "30 mapped places in view near Kilbirnie"
+function summaryTotalLine(total, area = null, city = false) {
+  const n = Number(total) || 0;
+  const places = `${n.toLocaleString("en-NZ")} mapped ${n === 1 ? "place" : "places"}`;
+  if (area && city) return `${places} in this view of ${area}`;
+  return area ? `${places} in view near ${area}` : `${places} in this view`;
+}
+// the summary's last line, kept to one line on a phone: the snapshot's date
+// and that an empty area may be unmapped
+function summaryFooterLine(snapshot) {
+  const m = snapshot && /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(snapshot.iso || ""));
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const short = m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}` : "";
+  return `${short ? `Snapshot ${short}` : "OpenStreetMap"} · blank areas may be unmapped`;
+}
 function setSummaryArea(name, extent = null, zoom = null, opts = {}) {
   const was = summaryArea;
   summaryArea = name || null;
@@ -6381,7 +6666,10 @@ function summaryRows(s, labels) {
 // can be read beside it: each tradition's count and share in both, with what
 // each count covers. a link carries both cameras and reopens the pair; no
 // count leaves the device. a view near a location fix is never pinned
-function pinnedViewRecord(s, label, centre, zoom) {
+// each record also keeps the snapshot it was counted from and, under
+// "Recorded starts", the year its count stops at (by), so each column says
+// what it counts
+function pinnedViewRecord(s, label, centre, zoom, snapshot = null) {
   const counts = {};
   summaryRows(s, countLabels).forEach((row) => { counts[row.key] = row.count; });
   return {
@@ -6391,8 +6679,28 @@ function pinnedViewRecord(s, label, centre, zoom) {
     total: Number(s.total) || 0,
     counts,
     sampled: Boolean(s.sampled),
-    partial: Boolean(s.partial || s.coverage === "partial")
+    partial: Boolean(s.partial || s.coverage === "partial"),
+    snap: snapshot ? String(snapshot) : null,
+    by: s.timeEnd && !s.timePresent ? Number(s.timeEnd) : null
   };
+}
+// what a column counts: its snapshot, its scope and its rule
+function pinColumnFacts(rec, snapshotWords = null) {
+  return {
+    snapshot: snapshotWords ? `OpenStreetMap snapshot ${snapshotWords}` : "OpenStreetMap",
+    scope: rec && rec.partial ? "partial: some places could not load" : rec && rec.sampled ? "a sample drawn at this zoom" : "the whole view",
+    rule: rec && Number.isFinite(rec.by) && rec.by > 0 ? `only places with a recorded start by ${rec.by}` : "all places, dated or not"
+  };
+}
+// the one sentence under the pair: the tradition whose share differs most
+// between the two views, in both views' words; "" when nothing is counted
+function pinLargestDifference(rows, names) {
+  const best = (rows || []).filter((r) => r.key !== "unrecorded")
+    .reduce((top, r) => (!top || Math.abs(r.aShare - r.bShare) > Math.abs(top.aShare - top.bShare) ? r : top), null);
+  if (!best) return "";
+  const [a, b] = names;
+  if (best.aShare === best.bShare) return `The traditions hold the same shares in ${a} and ${b}.`;
+  return `The largest difference is ${best.word}: ${best.aShare}% of mapped places in ${a}, ${best.bShare}% in ${b}.`;
 }
 // the rows of the pair: every tradition counted in either view, largest first
 function pinCompareRows(pinned, current, wordFor) {
@@ -6433,9 +6741,12 @@ function pinStoredRecord(rec, fixes) {
 function pinLinkHash(pinned, current, fromLocation, fixes, keep = []) {
   const there = roundNearFixes({ center: pinned.c, zoom: pinned.z, bearing: 0, pitch: 0 }, fixes || []);
   const here = shareableView(current, fromLocation, fixes);
-  const parts = (keep || []).filter((part) => part && !/^(map|pin)=/.test(part));
-  if (!here) return { pair: false, hash: [`map=${cameraHashValue(there)}`, ...parts].join("&") };
-  return { pair: true, hash: [`map=${cameraHashValue({ ...here, bearing: 0, pitch: 0 })}`, ...parts, `pin=${cameraHashValue(there)}`].join("&") };
+  const parts = (keep || []).filter((part) => part && !/^(map|pin|pinby|by)=/.test(part));
+  // a count stopped at a recorded-start year carries that year, so the link
+  // restores the count the column showed
+  const cut = (name, year) => (Number.isFinite(year) && year > 0 ? [`${name}=${year}`] : []);
+  if (!here) return { pair: false, hash: [`map=${cameraHashValue(there)}`, ...parts, ...cut("by", pinned.by)].join("&") };
+  return { pair: true, hash: [`map=${cameraHashValue({ ...here, bearing: 0, pitch: 0 })}`, ...parts, ...cut("by", current.by), `pin=${cameraHashValue(there)}`, ...cut("pinby", pinned.by)].join("&") };
 }
 // the name of the place a view shows, from the place labels the background
 // map draws in it: the largest kind of place (a city before a town before a
@@ -6463,6 +6774,8 @@ function pinColumnLabels(pinnedLabel, currentLabel) {
 }
 const PIN_KEY = `pow-pin-${String(RC.countryCode || "global").toLowerCase()}`;
 let pinnedView = null;
+let pairOpen = false;
+let pairReturn = null;
 try {
   const kept = JSON.parse(localStorage.getItem(PIN_KEY) || "null");
   if (kept && Array.isArray(kept.c) && kept.counts) pinnedView = kept;
@@ -6534,62 +6847,173 @@ function pinStatus(text) {
     el.textContent = "";
   }, 6000);
 }
+// the summary's way into the pair: pin this view, or, with one pinned,
+// open the pair in its own sheet
 function pinSectionHtml(s) {
   if (!s || s.state !== "ready" || !s.total) return "";
   if (!pinnedView) {
     return `<button type="button" class="counts-link" data-pin="pin">Pin this view</button>` +
       `<span class="counts-pin-note">to read another view beside it; kept on this device</span>`;
   }
+  return `<button type="button" class="counts-link" data-pin="open">Compare with ${escText(pinnedView.label)}</button>` +
+    `<button type="button" class="counts-link" data-pin="unpin">Unpin</button>`;
+}
+// the pair in its own sheet: each tradition's mark and a thin share bar for
+// both views, the largest difference in one sentence, and what each column
+// counts (snapshot, scope, rule)
+function pairSheetHtml(s) {
+  if (!pinnedView || !s || s.state !== "ready") return "";
   const c = map.getCenter();
-  const current = pinnedViewRecord(s, viewPlaceName() || "This view", [c.lng, c.lat], map.getZoom());
+  const current = pinnedViewRecord(s, viewPlaceName() || "This view", [c.lng, c.lat], map.getZoom(), PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null);
   const [pinnedName, currentName] = pinColumnLabels(pinnedView.label, current.label);
   const rows = pinCompareRows(pinnedView, current, traditionWordFor);
-  const head = `<tr><th scope="col"><span class="sr-only">Tradition</span></th><th scope="col" dir="auto">${escText(pinnedName)}</th><th scope="col" dir="auto">${escText(currentName)}</th></tr>`;
   // a view Near me chose stays out of links: the link offers the pinned view alone
   const alone = viewCameFromNearMe();
   const linkButton = alone
-    ? `<button type="button" class="counts-link" data-pin="link">Copy a link to ${escText(pinnedName)} alone</button>`
-    : `<button type="button" class="counts-link" data-pin="link">Copy a link to this pair</button>`;
-  const linkNote = alone ? `<span class="counts-pin-note">This view came from Near me, so no link carries it.</span>` : "";
-  const cell = (n, pct) => `<td><span class="pin-count">${n.toLocaleString("en-NZ")}</span> <span class="pin-share">${pct}%</span></td>`;
-  return `<h3 class="counts-pin-title" dir="auto">${escText(pinnedName)} beside ${escText(currentName)}</h3>` +
-    `<table class="counts-pin-table"><thead>${head}</thead><tbody>` +
-    rows.map((r) => `<tr><th scope="row">${escText(r.word)}</th>${cell(r.a, r.aShare)}${cell(r.b, r.bShare)}</tr>`).join("") +
-    `<tr class="pin-total"><th scope="row">All mapped places</th><td>${pinnedView.total.toLocaleString("en-NZ")}</td><td>${current.total.toLocaleString("en-NZ")}</td></tr>` +
-    `</tbody></table>` +
-    `<p class="counts-note">Coverage: ${escText(pinnedName)}, ${escText(pinCoverageWords(pinnedView))}; ${escText(currentName)}, ${escText(pinCoverageWords(current))}. Counts from OpenStreetMap${PLACE_SNAPSHOT ? `, snapshot ${escText(PLACE_SNAPSHOT.words)}` : ""}; the pinned counts stay on this device.</p>` +
-    `<span class="counts-pin-actions">${linkButton}${linkNote}<button type="button" class="counts-link" data-pin="back">Go to ${escText(pinnedName)}</button><button type="button" class="counts-link" data-pin="unpin">Unpin</button></span>`;
+    ? `<button type="button" data-pin="link">Copy a link to ${escText(pinnedName)} alone</button>`
+    : `<button type="button" data-pin="link">Copy link</button>`;
+  const linkNote = alone ? `<p class="counts-pin-note">This view came from Near me, so no link carries it.</p>` : "";
+  const snapWords = (rec) => {
+    if (!rec.snap) return PLACE_SNAPSHOT ? PLACE_SNAPSHOT.words : null;
+    const kept = placeSnapshotDate(`/places-v2-${String(rec.snap).replace(/-/g, "")}-x/`);
+    return kept ? kept.words : rec.snap;
+  };
+  const column = (name, rec) => {
+    const facts = pinColumnFacts(rec, snapWords(rec));
+    return `<div class="pair-col"><h3 dir="auto">${escText(name)}</h3>` +
+      `<p class="pair-total">${rec.total.toLocaleString("en-NZ")} mapped ${rec.total === 1 ? "place" : "places"}</p>` +
+      `<p class="pair-facts">${escText(facts.snapshot)}; ${escText(facts.scope)}; ${escText(facts.rule)}.</p></div>`;
+  };
+  const bar = (pct, colour) => `<span class="pair-track" aria-hidden="true"><span class="pair-bar" style="width:${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%;background:${colour}"></span></span>`;
+  const rowHtml = (r) => {
+    const colour = r.key === "unrecorded" ? "#a4a6aa" : traditionColour(r.key);
+    return `<li><span class="pair-word">${traditionMarkSvg(r.key === "unrecorded" ? "unknown" : r.key, colour)}<span dir="auto">${escText(r.word)}</span></span>` +
+      `<span class="pair-side"><span class="pair-num"><span class="sr-only">${escText(pinnedName)}: </span>${r.a.toLocaleString("en-NZ")} · ${r.aShare}%</span>${bar(r.aShare, colour)}</span>` +
+      `<span class="pair-side"><span class="pair-num"><span class="sr-only">${escText(currentName)}: </span>${r.b.toLocaleString("en-NZ")} · ${r.bShare}%</span>${bar(r.bShare, colour)}</span></li>`;
+  };
+  return `<div class="sheet-head"><div class="sheet-titles"><h2 id="pair-heading" tabindex="-1" dir="auto">${escText(pinnedName)} beside ${escText(currentName)}</h2>` +
+    `<p class="pair-sub">Share of mapped places by tradition; the pinned counts stay on this device</p></div>` +
+    `<button type="button" class="panel-close" data-pin="close" aria-label="Close the pair"><span aria-hidden="true">×</span></button></div>` +
+    `<div class="pair-body">` +
+    `<p class="pair-sentence">${escText(pinLargestDifference(rows, [pinnedName, currentName]))}</p>` +
+    `<div class="pair-heads" aria-hidden="true"><span></span><span dir="auto">${escText(pinnedName)}</span><span dir="auto">${escText(currentName)}</span></div>` +
+    `<ul class="pair-rows">${rows.map(rowHtml).join("")}</ul>` +
+    `<div class="pair-cols">${column(pinnedName, pinnedView)}${column(currentName, current)}</div>` +
+    `<div class="pair-actions">${linkButton}<button type="button" data-pin="back">Go to ${escText(pinnedName)}</button><button type="button" data-pin="swap">Swap</button><button type="button" data-pin="unpin">Unpin</button></div>` +
+    linkNote +
+    `<p id="pair-status" class="counts-pin-status" role="status"></p></div>`;
 }
 function renderPinSection(s) {
   let el = document.getElementById("countsPin");
-  const footer = document.getElementById("countsFooter");
-  if (!el && footer && footer.parentNode) {
+  const moreBody = document.getElementById("counts-more-body");
+  if (!el && moreBody) {
     el = document.createElement("div");
     el.id = "countsPin";
     el.className = "counts-pin";
-    footer.before(el);
+    moreBody.appendChild(el);
   }
-  if (!el) return;
-  const keep = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute("data-pin") : null;
-  el.innerHTML = pinSectionHtml(s);
-  el.hidden = !el.innerHTML;
+  if (el) {
+    const keep = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute("data-pin") : null;
+    el.innerHTML = pinSectionHtml(s);
+    el.hidden = !el.innerHTML;
+    if (keep) {
+      const again = el.querySelector(`[data-pin="${keep}"]`) || el.querySelector("[data-pin]");
+      if (again) {
+        // the button that took focus is brought into the summary's view
+        again.focus({ preventScroll: true });
+        if (typeof again.scrollIntoView === "function") again.scrollIntoView({ block: "nearest" });
+      }
+    }
+  }
+  if (pairOpen) renderPairSheet(s);
+}
+// the pair's sheet: beside the map on a desktop, above the bar on a phone,
+// where it is the one sheet showing
+function pairSheet() {
+  let sheet = document.getElementById("pin-pair");
+  if (!sheet) {
+    sheet = document.createElement("section");
+    sheet.id = "pin-pair";
+    sheet.className = "shell-sheet pin-pair";
+    sheet.setAttribute("role", "region");
+    sheet.setAttribute("aria-labelledby", "pair-heading");
+    sheet.hidden = true;
+    sheet.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      closePairSheet(true);
+    });
+    (document.getElementById("region-root") || document.body).appendChild(sheet);
+  }
+  return sheet;
+}
+function renderPairSheet(s, opts = {}) {
+  const sheet = pairSheet();
+  const html = pairSheetHtml(s || summaryState);
+  if (!html) {
+    if (!pinnedView) closePairSheet(false);
+    return;
+  }
+  const active = document.activeElement && sheet.contains(document.activeElement) ? document.activeElement : null;
+  const keep = active ? active.getAttribute("data-pin") : null;
+  const onHeading = Boolean(active && active.id === "pair-heading");
+  const status = sheet.querySelector("#pair-status");
+  const said = status ? status.textContent : "";
+  sheet.innerHTML = html;
+  if (said) sheet.querySelector("#pair-status").textContent = said;
+  sheet.hidden = false;
+  document.body.classList.add("pair-open");
   if (keep) {
-    const again = el.querySelector(`[data-pin="${keep}"]`) || el.querySelector("[data-pin]");
+    const again = sheet.querySelector(`[data-pin="${keep}"]`);
     if (again) again.focus({ preventScroll: true });
+  } else if (opts.focus || onHeading) {
+    const heading = sheet.querySelector("#pair-heading");
+    if (heading) heading.focus({ preventScroll: true });
   }
+}
+function openPairSheet(opener = null) {
+  pairReturn = opener;
+  pairOpen = true;
+  closeCountriesList();
+  // a phone shows one sheet: the summary, a card and the list give way
+  if (IS_MOBILE) {
+    closeSummary();
+    if (activePlacePopup) activePlacePopup.remove();
+    if (placesIsOpen()) closePlacesPanel(false);
+    foldCensusOnPhone();
+    if (timeState.on) setTimeOn(false, null, { quiet: true });
+  }
+  renderPairSheet(summaryState, { focus: true });
+}
+function closePairSheet(giveFocusBack) {
+  const was = pairOpen;
+  pairOpen = false;
+  const sheet = document.getElementById("pin-pair");
+  if (sheet) sheet.hidden = true;
+  document.body.classList.remove("pair-open");
+  const back = pairReturn && document.contains(pairReturn) && pairReturn.offsetParent !== null ? pairReturn : countsToggle;
+  pairReturn = null;
+  if (was && giveFocusBack && back) back.focus({ preventScroll: true });
 }
 function pinPairUrl() {
   const url = new URL(window.location.href);
   const c = map.getCenter();
-  const current = { center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom() };
+  const now = summaryState && summaryState.state === "ready" && summaryState.timeEnd && !summaryState.timePresent ? Number(summaryState.timeEnd) : null;
+  const current = { center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom(), by: now };
   const link = pinLinkHash(pinnedView, current, viewCameFromNearMe(), pinFixes(), url.hash.slice(1).split("&"));
   url.hash = link.hash;
   return { href: url.href, pair: link.pair };
 }
+function pairStatus(text) {
+  const el = document.getElementById("pair-status");
+  if (el) el.textContent = text;
+  else pinStatus(text);
+}
 document.addEventListener("click", (event) => {
-  const button = event.target && event.target.closest ? event.target.closest("#countsPin [data-pin]") : null;
+  const button = event.target && event.target.closest ? event.target.closest("#countsPin [data-pin], #pin-pair [data-pin]") : null;
   if (!button) return;
   const act = button.getAttribute("data-pin");
+  const inSheet = Boolean(button.closest("#pin-pair"));
   let status = "";
   if (act === "pin") {
     const c = map.getCenter();
@@ -6598,43 +7022,92 @@ document.addEventListener("click", (event) => {
       status = "This view came from Near me, so it is not pinned. Move the map by hand, then pin.";
     } else {
       const label = pinLabelNow();
-      keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom));
+      keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null));
       status = `Pinned ${label === "Pinned view" ? "this view" : label}. Move the map to read another view beside it.`;
     }
+  } else if (act === "open" && pinnedView) {
+    openPairSheet(countsToggle);
+    return;
+  } else if (act === "close") {
+    closePairSheet(true);
+    return;
   } else if (act === "unpin") {
     keepPinnedView(null);
+    if (inSheet) closePairSheet(true);
     status = "Unpinned.";
   } else if (act === "back" && pinnedView) {
     map.jumpTo({ center: pinnedView.c, zoom: pinnedView.z });
+    applyStartsCutoff(pinnedView.by);
+  } else if (act === "swap" && pinnedView) {
+    // this view is pinned in its place and the map goes to the pinned one
+    const c = map.getCenter();
+    const view = shareableView({ center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom() }, viewCameFromNearMe(), pinFixes());
+    if (!view) {
+      status = "This view came from Near me, so it cannot be pinned. Move the map by hand first.";
+    } else {
+      const old = pinnedView;
+      keepPinnedView(pinnedViewRecord(summaryState, pinLabelNow(), view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null));
+      map.jumpTo({ center: old.c, zoom: old.z });
+      applyStartsCutoff(old.by);
+      status = `Swapped: ${pinnedView.label} is pinned, and the map shows ${old.label}.`;
+    }
   } else if (act === "link" && pinnedView) {
     const link = pinPairUrl();
     const what = link.pair ? "Link to the pair copied." : "Link to the pinned view copied; this view stays out of it.";
-    const failed = () => pinStatus("Could not copy the link.");
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link.href).then(() => pinStatus(what), failed);
+    const say = inSheet ? pairStatus : pinStatus;
+    const failed = () => say("Could not copy the link.");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link.href).then(() => say(what), failed);
     else failed();
   }
   renderPinSection(summaryState);
-  if (status) pinStatus(status);
+  if (status) (inSheet && pairOpen ? pairStatus : pinStatus)(status);
 });
-// a link with pin= reopens the pair: the pinned camera is measured first,
-// then the map returns to the link's own view
+// a count stopped at a recorded-start year: "Recorded starts" opens at the
+// decade holding that year (from city zoom); none closes it
+function applyStartsCutoff(by) {
+  if (!Number.isFinite(by) || by <= 0) {
+    if (timeState.on) setTimeOn(false, null, { quiet: true });
+    return;
+  }
+  if (!timeAvailable()) return;
+  if (!timeState.on) setTimeOn(true, null);
+  const decade = Math.floor(by / 10) * 10;
+  const list = timeState.decades;
+  const chosen = list.includes(decade) ? decade : [...list].reverse().find((d) => d <= decade);
+  if (Number.isFinite(chosen) && chosen !== timeState.decade) setTimeDecade(chosen);
+}
+// a link with pin= reopens the pair: the pinned camera is measured first
+// (with its recorded-start year, pinby=), then the map returns to the link's
+// own view (and its year, by=) and the pair opens
 function restorePinFromAddress() {
   const camera = parseCameraHash(readHashParam("pin"));
-  if (!camera) return;
+  const yearOf = (name) => {
+    const n = Number(readHashParam(name));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const nowBy = yearOf("by");
+  if (!camera) {
+    // a link to one view with a recorded-start year
+    if (nowBy) map.once("idle", () => applyStartsCutoff(nowBy));
+    return;
+  }
+  const pinBy = yearOf("pinby");
   const back = { center: map.getCenter(), zoom: map.getZoom() };
   map.jumpTo({ center: camera.center, zoom: camera.zoom });
   map.once("idle", () => {
+    applyStartsCutoff(pinBy);
     const s = measureSummary();
     if (s && s.state === "ready" && s.total) {
-      keepPinnedView(pinnedViewRecord(s, pinLabelNow(), camera.center, camera.zoom));
+      keepPinnedView(pinnedViewRecord(s, pinLabelNow(), camera.center, camera.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null));
     }
     map.jumpTo(back);
     map.once("idle", () => {
+      applyStartsCutoff(nowBy);
       writeHashParam("pin", null);
-      countsUserEnabled = true;
-      syncSummaryOpen();
-      syncCountsToggleLabel();
+      writeHashParam("pinby", null);
+      writeHashParam("by", null);
       updateCounts();
+      if (pinnedView) openPairSheet(countsToggle);
     });
   });
 }
@@ -7085,7 +7558,12 @@ function syncCensusPanel() {
   if (foldRow && censusFold) foldRow.hidden = censusFold.hidden;
   // a phone shows the data pill only while the layer is off (its press turns
   // it on); with the layer on, the folded bar is the census row
-  if (typeof document !== "undefined" && document.body) document.body.classList.toggle("census-on", !off);
+  if (typeof document !== "undefined" && document.body) {
+    document.body.classList.toggle("census-on", !off);
+    const shown = Boolean(censusPanel && !censusPanel.hidden);
+    document.body.classList.toggle("census-open", shown);
+    if (shown && typeof closeCountriesList === "function") closeCountriesList();
+  }
   if (!censusToggle) return;
   const noun = RC.dataNoun || "Census";
   const caret = censusToggle.querySelector(".census-caret");
@@ -7943,7 +8421,7 @@ function attachCensusHandlers() {
   });
 }
 
-function openCensusPopup(feature, lngLat) {
+function openCensusPopup(feature, lngLat, opts = {}) {
   const store = censusActive();
   const levelDef = censusLevelDef();
   const code = feature.properties[levelDef.codeProp];
@@ -8174,6 +8652,44 @@ function openCensusPopup(feature, lngLat) {
   }
   trackPlacePopup(popup);
   requestAnimationFrame(() => clampPopupToViewport(popup));
+  // the card's heading takes focus, so a keyboard starts at the area's name
+  // rather than below its table; escape goes back to what opened it
+  const title = popup.getElement().querySelector(".popup-title");
+  if (title) title.setAttribute("tabindex", "-1");
+  if (opts.opener) cardReturn = { el: opts.opener };
+  if (opts.focus && title) {
+    requestAnimationFrame(() => {
+      title.focus({ preventScroll: true });
+      const scroller = popup.getElement().querySelector(".card-scroll");
+      if (scroller) scroller.scrollTop = 0;
+    });
+  }
+}
+
+// with census shading on, a place's card offers the census for the area it
+// stands in ("Census for Te Aro"), which opens that area's card
+function censusAreaForPlace(coords) {
+  if (typeof HAS_CENSUS === "undefined" || !HAS_CENSUS || !censusState.enabled || censusLayerOff()) return null;
+  const store = censusActive();
+  const def = censusLevelDef();
+  if (!store || !store.geojson || !def || !Array.isArray(coords)) return null;
+  const feature = censusAreaAtPoint(store.geojson.features, coords);
+  return feature ? { feature, name: String(feature.properties[def.nameProp] || "") } : null;
+}
+function censusAreaActionHtml(name) {
+  return name ? `<div class="census-card-actions card-census-row"><button type="button" class="card-census">${escText(`Census for ${name}`)}</button></div>` : "";
+}
+function addCensusAreaAction(popup, coords) {
+  const area = censusAreaForPlace(coords);
+  const scroller = area && popup.getElement() ? popup.getElement().querySelector(".card-scroll") || popup.getElement().querySelector(".maplibregl-popup-content") : null;
+  if (!scroller || !area.name) return;
+  scroller.insertAdjacentHTML("beforeend", censusAreaActionHtml(area.name));
+  const button = scroller.querySelector(".card-census");
+  button.addEventListener("click", () => {
+    const opener = document.activeElement;
+    popup.remove();
+    openCensusPopup(area.feature, { lng: coords[0], lat: coords[1] }, { focus: true, opener: opener && opener !== button ? opener : null });
+  });
 }
 
 // the area card's lines for the chosen measure, one per pair of censuses,
@@ -9062,7 +9578,16 @@ function syncPlaceDotEra() {
         ? [6, 0.85, 9, 0.95, 18, 0.95]
         : [6, 0.2, 9, 0.95, 18, 0.95], traditionFocus, KNOWN_RELIGIONS, religionTags || undefined, factor)));
     map.setPaintProperty(LAYERS.places, "circle-color", censusDotColour(censusFirst));
-    map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined, factor));
+    // a place started after the decade keeps its ring, in its own colour
+    const end = factor ? timeEndYear() : null;
+    const ringFactor = factor ? timeOpacityFactor(end, TIME_LATER_RING) : null;
+    map.setPaintProperty(LAYERS.places, "circle-stroke-opacity", focusStrokeExpression(traditionFocus, KNOWN_RELIGIONS, religionTags || undefined, ringFactor));
+    // set while recorded starts are on, and put back once when they close
+    if (factor || syncPlaceDotEra.hollow) {
+      map.setPaintProperty(LAYERS.places, "circle-stroke-color", factor ? ["case", timeLaterCondition(end), dotColourExpression(), dotRingColour()] : dotRingColour());
+      map.setPaintProperty(LAYERS.places, "circle-stroke-width", dotRingWidthExpression(1.1, 1.8, factor ? timeLaterCondition(end) : null));
+      syncPlaceDotEra.hollow = Boolean(factor);
+    }
   }
   if (map.getLayer(LAYERS.marks)) {
     const markOpacity = stale ? 0.45 : 1;
@@ -9759,7 +10284,9 @@ if (censusToggle) {
     censusFoldedForOnboard = false;
     censusPanelOpen = !censusPanelOpen;
     if (censusPanelOpen && IS_MOBILE) closeSummary();
+    if (censusPanelOpen) censusChangedWhileOpen = false;
     syncCensusPanel();
+    if (!censusPanelOpen) pickAreaAfterFold();
   });
 }
 // the folded bar opens the panel through the same state; focus moves to
@@ -9806,7 +10333,23 @@ if (censusClose) {
     censusFoldedForOnboard = false;
     censusPanelOpen = false;
     syncCensusPanel();
+    pickAreaAfterFold();
   });
+}
+// on a phone, a measure or year changed in the panel and then folded away
+// means the visitor wants to read an area: the next tap opens the area under
+// it, and a line says so
+let censusChangedWhileOpen = false;
+if (censusPanel) {
+  ["change", "input"].forEach((type) => censusPanel.addEventListener(type, (event) => {
+    if (event.target && event.target.matches && event.target.matches("select, input[type=range]")) censusChangedWhileOpen = true;
+  }));
+}
+function pickAreaAfterFold() {
+  const changed = censusChangedWhileOpen;
+  censusChangedWhileOpen = false;
+  if (!IS_MOBILE || !changed || censusLayerOff() || areaPick) return;
+  startAreaPick("open", "Tap an area to open its card");
 }
 if (censusLevelSelect && HAS_CENSUS) {
   for (const [id, def] of Object.entries(CENSUS_LEVELS)) {
@@ -9952,6 +10495,9 @@ if (censusSourceSelect && RC.pulotuCultures) {
       placesDotState.possible = possibleToggle.checked;
       syncPossiblePlaces(possibleRingsWanted(), placeSnapshotStale());
       syncPossibleQualifier();
+      announce(possibleToggle.checked ? `Possible or former places shown as rings, ${possibleQualifier(true, map.getZoom())}.` : "Possible or former places hidden.");
+      // the switch keeps focus whatever the map redraws
+      if (document.activeElement !== possibleToggle && typeof possibleToggle.focus === "function") possibleToggle.focus({ preventScroll: true });
     });
   }
 }
@@ -10707,9 +11253,15 @@ function setTraditionFocus(key) {
     }
   }
   const focusActions = document.getElementById("countsFocus");
+  // a button that hides with the change hands focus on: the chip to the
+  // summary pill, "Show all traditions" to the summary's heading
+  const hiding = document.activeElement && ((focusChip && focusChip.contains(document.activeElement)) || (focusActions && focusActions.contains(document.activeElement))) && !traditionFocus;
+  const handTo = hiding ? (focusChip && focusChip.contains(document.activeElement) ? countsToggle : document.getElementById("counts-heading")) : null;
   if (focusActions) focusActions.hidden = !traditionFocus;
   updateCounts();
   refreshPlacesPanel(true);
+  if (handTo && handTo.offsetParent !== null) handTo.focus({ preventScroll: true });
+  announce(traditionFocus ? `Showing ${traditionWordFor(traditionFocus)} places only. The others are dimmed.` : "Showing every tradition.");
 }
 if (focusChip) focusChip.addEventListener("click", () => setTraditionFocus(null));
 // on a phone the chip sits beside the pill as a single ×
@@ -10742,7 +11294,8 @@ function placesNarrowing() {
   const parts = [];
   if (traditionFocus) parts.push(`${traditionWordFor(traditionFocus)} only`);
   else if (filtersOffCount()) parts.push("filters on");
-  if (timeState.on && timeEndYear() !== null && !timeAtPresent(timeEndYear())) parts.push(`recorded start by ${timeEndYear()}`);
+  if (timeState.on && timeState.only !== null) parts.push(`recorded start in the ${timeState.only}s`);
+  else if (timeState.on && timeEndYear() !== null && !timeAtPresent(timeEndYear())) parts.push(`recorded start by ${timeEndYear()}`);
   return parts.join(" · ");
 }
 function placesIsOpen() {
@@ -10833,6 +11386,8 @@ function collectPlaceRows(origin, opts = {}) {
     if (isRepresentativeDot(props) || (!opts.allTraditions && !placeMatchesFocus(props))) return;
     // under "Recorded starts" the list holds the places started by the decade
     if (timeState.on && feature.layer && feature.layer.id === LAYERS.places && !timeAtPresent(timeEndYear()) && !startedBy(props, timeEndYear())) return;
+    // the busiest decade's list, after play has ended
+    if (timeState.on && timeState.only !== null && !startedInDecade(props, timeState.only)) return;
     const coords = feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
     if (!coords) return;
     const key = placeListKey(props, coords);
@@ -10934,6 +11489,9 @@ function refreshPlacesPanel(now = false) {
 function openPlacesPanel(context, opts = {}) {
   if (!placesPanel) return;
   foldCensusOnPhone();
+  closeCountriesList();
+  // a phone shows one sheet: recorded starts' panel and the pair give way
+  if (IS_MOBILE && typeof pairOpen !== "undefined" && pairOpen) closePairSheet(false);
   if (context) {
     placesContext = context;
   } else if (!opts.restore) {
@@ -11144,7 +11702,7 @@ function startReportMode() {
   if (reportBanner) {
     document.getElementById("report-banner-text").textContent = COARSE_POINTER
       ? "Tap the map where the missing place is."
-      : "Click the map where the missing place is.";
+      : "Click the map where the missing place is, or move the map with the arrow keys and press Enter to drop the pin at its centre.";
     const join = document.getElementById("report-join");
     const portal = contributePortalHref();
     if (join) {
@@ -11162,11 +11720,28 @@ function endReportMode() {
   if (reportBanner) reportBanner.hidden = true;
   map.getCanvas().style.cursor = "";
 }
+// the pin for a missing place, dropped where the press was or, from the
+// keyboard, at the map's centre; a screen reader hears where it went
+function dropReportPin(lngLat, how) {
+  endReportMode();
+  setPin(lngLat, { quiet: true });
+  openPinCard();
+  announce(how === "keys" ? "Pin dropped at the centre of the map. Its card is open." : "Pin dropped. Its card is open.");
+}
 {
   const cancel = document.getElementById("report-cancel");
   if (cancel) cancel.addEventListener("click", endReportMode);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && reportMode) endReportMode();
+    // Enter with the map (or the banner's words) in focus drops the pin at
+    // the centre; the banner's buttons keep their own Enter
+    if (event.key === "Enter" && reportMode && !event.defaultPrevented) {
+      const on = document.activeElement;
+      const atMap = on === map.getCanvas() || (on && on.closest && on.closest(".maplibregl-canvas-container"));
+      if (!atMap) return;
+      event.preventDefault();
+      dropReportPin(map.getCenter(), "keys");
+    }
   });
 }
 
@@ -11370,10 +11945,21 @@ attachSuggestions({
         const def = censusLevelDef();
         return def && f.properties[def.nameProp] === option.label;
       });
-      openCensusPopup(hit || option.feature, centre);
+      // focus goes to the card's heading; escape brings it back to the finder,
+      // or, on a phone where the panel has folded, to "Select an area"
+      const finder = document.getElementById("census-area-input");
+      const back = finder && finder.getClientRects().length && !IS_MOBILE ? finder : document.getElementById("census-select-area");
+      openCensusPopup(hit || option.feature, centre, { focus: true, opener: back });
     };
-    map.once("moveend", open);
+    let opened = false;
+    const once = () => {
+      if (opened) return;
+      opened = true;
+      open();
+    };
+    map.once("moveend", once);
     map.fitBounds(bounds, { padding: chromePadding(), maxZoom: 13, duration: prefersReducedMotion() ? 0 : 500 });
+    setTimeout(once, prefersReducedMotion() ? 300 : 1000);
   }
 });
 
@@ -11725,6 +12311,11 @@ function restoreCompareFromAddress() {
   compareState = { a, b: wanted.b ? named(wanted.b) : null, level: censusState.level };
   renderCompare();
 }
+// the ready comparison's words: the measure, then the two areas
+function readyCompareLabel(measure, nameA, nameB) {
+  const what = String(measure || "").replace(/\s*(\([^)]*\)|%)\s*$/, "").trim();
+  return what ? `${what} in ${nameA} and ${nameB}` : `Compare ${nameA} and ${nameB}`;
+}
 // the first-visit card's ready comparison: the census on, the pair compared
 function readyCompareFromStore() {
   const store = censusActive();
@@ -11746,7 +12337,9 @@ function openReadyCompare() {
 function nameReadyCompare() {
   const button = document.querySelector(".onboard-start-compare");
   const pair = button ? readyCompareFromStore() : null;
-  if (pair) button.textContent = `Compare ${pair[0].name} and ${pair[1].name}`;
+  // the start names the measure it compares: "Customary beliefs in Shefa and Sanma"
+  const measure = CENSUS_METRICS[censusState.metric];
+  if (pair) button.textContent = readyCompareLabel(measure ? measure.label : "", pair[0].name, pair[1].name);
 }
 // after a search for a town or district on a country page, the census area
 // it falls in can be compared at once
@@ -11792,12 +12385,13 @@ function offerCompareAt(point, known = null) {
 // ---- recorded starts -------------------------------------------------------
 // from city zoom, a decade slider over the start dates the drawn places carry
 // in openstreetmap: places with a recorded start by the decade's end show as
-// usual, later ones fade and undated ones are muted and counted. it is off
+// usual, later ones are empty rings and undated ones are muted and counted. it is off
 // by default, labelled as recorded start dates rather than a history, and
 // one control leaves it. the summary and the list follow the decade
 const TIME_MIN_ZOOM = 11;
 const TIME_UNDATED_OPACITY = 0.35;
-const TIME_LATER_OPACITY = 0.1;
+const TIME_LATER_OPACITY = 0;
+const TIME_LATER_RING = 1;
 const TIME_STEP_MS = 1400;
 // a tile's start_date as a year: its first four characters as a number, the
 // rule the map's own expression applies; null where they are not one
@@ -11808,12 +12402,18 @@ function tileStartYear(value) {
 }
 // the same year inside the map's paint (0 for none)
 const TILE_START_YEAR = ["to-number", ["slice", ["to-string", ["coalesce", ["get", "start_date"], ""]], 0, 4], 0];
-// each dot's opacity against the decade's last year: undated muted, later faint
-function timeOpacityFactor(endYear) {
+// each dot's opacity against the decade's last year: undated muted, later
+// drawn as a hollow outline (no fill, a ring in its own colour), since a
+// faint fill vanished on the light basemap
+function timeOpacityFactor(endYear, later = TIME_LATER_OPACITY) {
   return ["case",
     ["<=", TILE_START_YEAR, 0], TIME_UNDATED_OPACITY,
     ["<=", TILE_START_YEAR, endYear], 1,
-    TIME_LATER_OPACITY];
+    later];
+}
+// true for a place recorded as started after the decade's last year
+function timeLaterCondition(endYear) {
+  return [">", TILE_START_YEAR, endYear];
 }
 // the decades from the earliest recorded start to this year's
 function decadeRange(years, thisYear) {
@@ -11912,7 +12512,8 @@ function timeRoot() {
       '<div class="time-ends" aria-hidden="true"><span id="time-first"></span><span id="time-last"></span></div>' +
       '<p id="time-count" class="time-count"></p>' +
       '<button type="button" id="time-next" class="counts-link time-next">Next decade with new places</button>' +
-      '<p class="time-note">Start dates as recorded in OpenStreetMap, not a history of the places: a place with no recorded start is muted, and one recorded later is faint.</p>' +
+      '<div id="time-ended" class="time-ended" hidden><p id="time-ended-line" role="status"></p><span class="time-ended-actions"><button type="button" id="time-ended-list" class="counts-link"></button><button type="button" id="time-ended-place" class="counts-link"></button></span></div>' +
+      '<p class="time-note">Start dates as recorded in OpenStreetMap, not a history of the places: a place with no recorded start is muted, and one recorded later is an empty ring.</p>' +
       '</section>';
     (document.getElementById("region-root") || document.body).appendChild(root);
     root.querySelector("#time-open").addEventListener("click", () => setTimeOn(true));
@@ -11930,6 +12531,17 @@ function timeRoot() {
       setTimeOn(false);
     });
     root.querySelector("#time-play").addEventListener("click", () => setTimePlaying(!timeState.playing));
+    // the busiest decade's places as a list, and one of them to open
+    root.querySelector("#time-ended-list").addEventListener("click", () => {
+      if (!timeState.ended) return;
+      timeState.only = timeState.ended.decade;
+      openPlacesPanel(null, { opener: root.querySelector("#time-ended-list"), focusHeading: true });
+      refreshPlacesPanel(true);
+    });
+    root.querySelector("#time-ended-place").addEventListener("click", () => {
+      const row = timeEndedPlace();
+      if (row) choosePlaceRow(row);
+    });
     root.querySelector("#time-slider").addEventListener("input", (event) => {
       const decade = timeState.decades[Number(event.target.value)];
       if (timeState.playing) setTimePlaying(false);
@@ -11941,6 +12553,11 @@ function timeRoot() {
 // the decade chosen, with the map, the summary and the list following it
 function setTimeDecade(decade) {
   timeState.decade = decade;
+  if (!timeState.playing) timeState.ended = null;
+  if (timeState.only !== null) {
+    timeState.only = null;
+    refreshPlacesPanel(true);
+  }
   applyTime();
 }
 function applyTime() {
@@ -11953,11 +12570,12 @@ function applyTime() {
 // places by recorded start" or, on a country page, the places menu, and
 // focus returns there when it closes
 let timeOpener = null;
-function setTimeOn(on, opener = null) {
+function setTimeOn(on, opener = null, opts = {}) {
   if (timeState.on === on) return;
   timeState.on = on;
   setTimePlaying(false);
   if (on) {
+    closeCountriesList();
     timeOpener = opener || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
     // one dated-place control at a time: the census's recorded starts by
     // year give way
@@ -11971,6 +12589,8 @@ function setTimeOn(on, opener = null) {
     timeState.decade = timeState.decades.length ? timeState.decades[timeState.decades.length - 1] : null;
   } else {
     timeState.decade = null;
+    timeState.ended = null;
+    timeState.only = null;
   }
   applyTime();
   if (on) {
@@ -11980,6 +12600,8 @@ function setTimeOn(on, opener = null) {
   }
   const back = timeOpener && document.contains(timeOpener) && timeOpener.offsetParent !== null ? timeOpener : null;
   timeOpener = null;
+  // closed by another sheet opening: focus stays where the visitor is
+  if (opts.quiet) return;
   if (back) back.focus({ preventScroll: true });
   else if (map && map.getCanvas) map.getCanvas().focus({ preventScroll: true });
 }
@@ -11989,6 +12611,32 @@ function nextDecadeWithStarts(years, decade, decades) {
   const list = (decades || []).filter((d) => d > decade);
   const starts = new Set((years || []).map((y) => Math.floor(y / 10) * 10));
   return list.find((d) => starts.has(d)) ?? null;
+}
+// the decade that added the most places in view, from the recorded start
+// years of the places drawn (ties go to the earlier decade); null when none
+// is dated. years is a list of start years, one per place
+function busiestDecade(years, thisYear = new Date().getFullYear()) {
+  const tally = new Map();
+  (years || []).forEach((y) => {
+    if (!Number.isFinite(y) || y <= 0 || y > thisYear) return;
+    const decade = Math.floor(y / 10) * 10;
+    tally.set(decade, (tally.get(decade) || 0) + 1);
+  });
+  let best = null;
+  [...tally.entries()].sort((a, b) => a[0] - b[0]).forEach(([decade, count]) => {
+    if (!best || count > best.count) best = { decade, count };
+  });
+  return best;
+}
+// the sentence when play ends: the busiest decade and how many it added
+function busiestDecadeSentence(best) {
+  if (!best) return "";
+  return `The ${best.decade}s added the most places in view: ${best.count.toLocaleString("en-NZ")} with a recorded start in that decade.`;
+}
+// whether a place's recorded start falls inside a decade
+function startedInDecade(props, decade) {
+  const year = tileStartYear((props || {}).start_date);
+  return year !== null && Number.isFinite(decade) && year >= decade && year <= decade + 9;
 }
 // "at present": the latest decade, where every place is listed and the
 // count says how many have no recorded start
@@ -12004,9 +12652,15 @@ function setTimePlaying(playing) {
   if (timeState.playing) {
     const list = timeState.decades;
     if (timeState.decade === list[list.length - 1]) setTimeDecade(list[0]);
+    timeState.ended = null;
     timeState.timer = setInterval(() => {
       const i = list.indexOf(timeState.decade);
-      if (i < 0 || i >= list.length - 1) { setTimePlaying(false); return; }
+      if (i < 0 || i >= list.length - 1) {
+        // play has reached the present: name the decade that added the most
+        timeState.ended = busiestDecade(timeDrawnYears());
+        setTimePlaying(false);
+        return;
+      }
       setTimeDecade(list[i + 1]);
     }, TIME_STEP_MS);
   }
@@ -12038,6 +12692,24 @@ function syncTimeAvailable() {
 function timeAvailable() {
   return map.getZoom() >= TIME_MIN_ZOOM && effectiveDotMode() === "all" && Boolean(map.getLayer(LAYERS.places));
 }
+// one named place from the busiest decade: the earliest recorded start in it
+// among the places drawn, as a row the list could open
+function timeEndedPlace() {
+  if (!timeState.ended || !map.getLayer(LAYERS.places)) return null;
+  const decade = timeState.ended.decade;
+  let best = null;
+  map.queryRenderedFeatures({ layers: [LAYERS.places] }).forEach((feature) => {
+    const props = feature.properties || {};
+    if (!startedInDecade(props, decade) || !props.name || isApproximatePlace(props)) return;
+    const coords = feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
+    if (!coords) return;
+    const year = tileStartYear(props.start_date);
+    if (!best || year < best.year || (year === best.year && String(props.name).localeCompare(String(best.props.name)) < 0)) {
+      best = { year, props, coords, feature };
+    }
+  });
+  return best ? { key: placeListKey(best.props, best.coords), coords: best.coords, props: best.props, feature: best.feature, dated: false } : null;
+}
 function renderTimeControl() {
   const root = timeRoot();
   const panel = root.querySelector("#time-panel");
@@ -12059,7 +12731,7 @@ function renderTimeControl() {
   const value = root.querySelector("#time-value");
   const play = root.querySelector("#time-play");
   if (!list.length || end === null) {
-    value.textContent = "No place in view has a recorded start";
+    if (value.textContent !== "No place in view has a recorded start") value.textContent = "No place in view has a recorded start";
     slider.disabled = true;
     play.disabled = true;
   } else {
@@ -12070,9 +12742,24 @@ function renderTimeControl() {
     const present = timeAtPresent(end);
     const words = present ? "At present: every place, dated or not" : `${timeState.decade}s: places with a recorded start by ${end}`;
     slider.setAttribute("aria-valuetext", words);
-    value.textContent = present ? "At present" : `By ${end}`;
+    // the live line speaks only when its words change
+    const said = present ? "At present" : `By ${end}`;
+    if (value.textContent !== said) value.textContent = said;
     root.querySelector("#time-first").textContent = `${list[0]}s`;
     root.querySelector("#time-last").textContent = `${list[list.length - 1]}s`;
+  }
+  // the ending: the decade that added the most, its list and one place
+  const ended = root.querySelector("#time-ended");
+  const endedPlace = timeState.ended && !timeState.playing ? timeEndedPlace() : null;
+  ended.hidden = !(timeState.ended && !timeState.playing);
+  if (!ended.hidden) {
+    const line = busiestDecadeSentence(timeState.ended);
+    const lineEl = root.querySelector("#time-ended-line");
+    if (lineEl.textContent !== line) lineEl.textContent = line;
+    root.querySelector("#time-ended-list").textContent = `List the ${timeState.ended.decade}s places`;
+    const placeButton = root.querySelector("#time-ended-place");
+    placeButton.hidden = !endedPlace;
+    if (endedPlace) placeButton.textContent = `Open ${placeDisplayName(endedPlace.props)}`;
   }
   play.setAttribute("aria-label", timeState.playing ? "Pause" : "Play through the decades");
   play.querySelector("span").textContent = timeState.playing ? "❚❚" : "▶";
@@ -12265,10 +12952,15 @@ function startAtCity(city) {
   countsUserEnabled = true;
   syncSummaryOpen();
   syncCountsToggleLabel();
+  // focus moves at once to the summary's heading (the chip that was pressed
+  // has gone with the search), and the summary's counts follow the map
+  const heading = document.getElementById("counts-heading");
+  if (heading) heading.focus({ preventScroll: true });
+  announce(`Showing ${city.label}. The summary is open.`);
   map.once("idle", () => {
     updateCounts();
-    const heading = document.getElementById("counts-heading");
-    if (heading) heading.focus({ preventScroll: true });
+    const now = document.getElementById("counts-heading");
+    if (now && (document.activeElement === document.body || !document.activeElement)) now.focus({ preventScroll: true });
   });
 }
 
@@ -12343,7 +13035,7 @@ async function addOnboardStarts() {
       census = { label: `${entry.name}'s census`, href, before: () => { try { localStorage.setItem(seenKey, "1"); } catch (err) { /* the country page hides its card itself */ } } };
     }
   }
-  if (city) starts.push({ label: city.label, run: () => startAtCity(city) });
+  if (city) starts.push({ label: `Traditions in ${city.label}`, run: () => startAtCity(city) });
   if (census) starts.push(census);
   if (compareStart) starts.push(compareStart);
   if (!starts.length) return;
@@ -12506,10 +13198,16 @@ function resumeView(view) {
     });
     const bar = document.getElementById("bottom-actions");
     const summary = (countsToggle && countsToggle.closest("#top-left-controls, #counts-wrap")) || null;
+    // the first-visit card first, then the summary and the census controls
+    // that sit at the top, then the bar and the corners
+    const onboardEl = document.getElementById("onboard");
+    const censusEl = document.getElementById("top-center-controls");
     parent.insertBefore(skip, mapEl);
-    if (bar) parent.insertBefore(bar, mapEl);
+    if (onboardEl && onboardEl.parentElement === parent) parent.insertBefore(onboardEl, mapEl);
     if (summary && summary.parentElement === parent) parent.insertBefore(summary, mapEl);
-    ["wordmark", "corner-refresh"].forEach((id) => {
+    if (censusEl && censusEl.parentElement === parent) parent.insertBefore(censusEl, mapEl);
+    if (bar) parent.insertBefore(bar, mapEl);
+    ["wordmark", "corner-refresh", "dock", "places-panel", "contribute-panel"].forEach((id) => {
       const el = document.getElementById(id);
       if (el && el.parentElement === parent) parent.insertBefore(el, mapEl);
     });
@@ -12537,6 +13235,15 @@ document.addEventListener("keydown", (event) => {
   if (target) {
     target.focus({ preventScroll: true });
     return;
+  }
+  // an area card goes back to the census controls that show
+  if (popupEl.matches(".census-card-popup")) {
+    const census = ["census-area-input", "census-select-area", "census-fold", "census-toggle"]
+      .map((id) => document.getElementById(id)).find((el) => el && el.offsetParent !== null && el.getClientRects().length);
+    if (census) {
+      census.focus({ preventScroll: true });
+      return;
+    }
   }
   const canvas = map.getCanvas();
   if (canvas) canvas.focus({ preventScroll: true });

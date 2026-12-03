@@ -84,9 +84,15 @@ function load(extra = {}) {
   assert.ok(shapes.every(Boolean), "a shape for each tradition and for other or not recorded");
   assert.equal(new Set(shapes).size, keys.length, "no two traditions share a shape");
   const mark = api.traditionMarkSvg("muslim", "#16a34a");
-  // the mark's colour is the chrome tint of the one given (chromeInk)
-  assert.match(mark, /^<svg class="trad-mark"[^>]*aria-hidden="true"[^>]*style="color:#[0-9a-f]{6}">/);
-  checks += 3;
+  // the swatch is the map's dot: its fill colour, the crescent in white, and
+  // a thin light ring that sets it off the dark chrome
+  assert.match(mark, /^<svg class="trad-mark"[^>]*aria-hidden="true"/);
+  assert.match(mark, /<circle cx="6" cy="6" r="5\.2" fill="#16a34a"\/>/);
+  assert.match(mark, /<g fill="#ffffff"><path d="M8\.2 1\.1/);
+  assert.match(mark, /stroke="rgba\(248,250,252,0\.85\)"/);
+  // not recorded is the map's hollow ring
+  assert.match(api.traditionMarkSvg("unknown", "#a4a6aa"), /<circle cx="6" cy="6" r="4\.6" fill="none" stroke="#a4a6aa"/);
+  checks += 6;
 }
 
 // 4. the snapshot date comes from the tile address, and the status line uses it

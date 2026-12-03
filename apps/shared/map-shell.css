@@ -875,11 +875,44 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .maplibregl-popup-content .onward-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
 .maplibregl-popup-content .onward-meta { grid-area: meta; align-self: end; color: var(--muted); font-size: var(--fs-chrome-xs); white-space: nowrap; }
 
-/* a phone's card: the correction route on its own row, then one "More" row
-   that opens the outside services and Share */
+/* a phone's card: Directions beside "Next nearest" in the first row, the
+   correction route on its own row, then one "More" row that opens the other
+   outside services and Share */
+.maplibregl-popup-content .card-first-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--chrome-line);
+}
+.maplibregl-popup-content .card-first-row .card-onward { flex: 1 1 10rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.maplibregl-popup-content .card-first-row .card-directions { flex: 1 0 auto; }
+.maplibregl-popup-content .card-first-row .card-onward + .card-directions { flex: 0 1 auto; }
+.maplibregl-popup-content a.card-directions {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font-size: var(--fs-chrome);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.maplibregl-popup-content a.card-directions .link-dest { margin: 0; font-weight: 400; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.maplibregl-popup-content a.card-directions:hover { background: var(--chrome-line); }
+.maplibregl-popup-content a.card-directions:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 .maplibregl-popup-content .card-revise { margin-top: 10px; }
 .maplibregl-popup-content .card-back + .card-revise,
-.maplibregl-popup-content .card-onward + .card-revise { padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+.maplibregl-popup-content .card-onward + .card-revise,
+.maplibregl-popup-content .card-first-row + .card-revise { padding-top: 8px; border-top: 1px solid var(--chrome-line); }
 .maplibregl-popup-content .card-more { margin-top: 8px; }
 .maplibregl-popup-content .card-more > summary {
   display: flex;
@@ -928,7 +961,25 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .shell-panel a.panel-route .route-text > span { color: var(--muted); }
 .shell-panel a.panel-route .route-go { color: var(--ink); font-size: 1.25rem; line-height: 1; }
 .shell-panel a.panel-route:hover { background: var(--chrome-line); }
-#contribute-report { display: grid; gap: 4px; }
+#contribute-report { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+#contribute-report .panel-sub { margin: 0 10px; font-size: var(--fs-chrome); font-weight: 600; color: var(--ink); }
+/* "Ask to join" first, "Try placing a pin" second, on one row where both fit */
+#contribute-report .invited-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 0 10px; }
+#contribute-report .invited-actions #report-missing { flex: 1 1 10rem; }
+#contribute-report #report-missing-join a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  background: var(--action);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+#contribute-report #report-missing-join a:hover { background: #2563eb; }
+#contribute-report #report-missing-join a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--action); }
+#contribute-report #report-missing-join:empty { display: none; }
 #contribute-report .invited-note { margin: 0 10px; }
 #contribute-report .invited-note a { display: inline; padding: 0; color: #93c5fd; text-decoration: underline; }
 .shell-banner .shell-banner-link {

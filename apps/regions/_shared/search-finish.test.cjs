@@ -93,8 +93,8 @@ checks += 7;
 
 // a city start opens "Traditions in <city>"; a searched place keeps "near"
 assert.equal(call("summaryHeading", "Wellington", true), "Traditions in Wellington");
-assert.equal(call("summaryHeading", "Cuba Street", false), "Mapped places in view near Cuba Street");
-assert.equal(call("summaryHeading", null, true), "Mapped places in this view");
+assert.equal(call("summaryHeading", "Cuba Street", false), "Traditions near Cuba Street");
+assert.equal(call("summaryHeading", null, true), "Traditions in this view");
 const start = lift("startAtCity");
 assert.match(start, /setSummaryArea\(city\.label, areaPointExtent\(city\.coords, zoom\), zoom, \{ city: true \}\)/);
 assert.doesNotMatch(start, /openPlacesPanel/, "a city start opens the summary, not the list");

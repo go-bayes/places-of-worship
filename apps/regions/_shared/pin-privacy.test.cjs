@@ -94,9 +94,9 @@ checks += 7;
 
 // the pin's messages are written into the summary, never as a floating
 // message the open summary would cover
-const handler = source.slice(source.indexOf('const button = event.target && event.target.closest ? event.target.closest("#countsPin [data-pin]")'), source.indexOf("// a link with pin= reopens the pair"));
+const handler = source.slice(source.indexOf('const button = event.target && event.target.closest ? event.target.closest("#countsPin [data-pin], #pin-pair [data-pin]")'), source.indexOf("// a count stopped at a recorded-start year: "));
 assert.doesNotMatch(handler, /showClickHint/);
-assert.match(handler, /pinStatus\(/);
+assert.match(handler, /pinStatus/);
 checks += 2;
 
 console.log(`pin-privacy.test.cjs ok (${checks} checks)`);

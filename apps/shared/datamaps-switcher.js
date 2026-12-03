@@ -41,7 +41,7 @@
         width: min(340px, calc(100vw - 24px));
         display: flex;
         flex-direction: column;
-        background: rgba(15, 23, 42, 0.94);
+        background: rgba(15, 23, 42, 0.99);
         border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 16px;
         box-shadow: 0 18px 32px rgba(0, 0, 0, 0.32);
@@ -59,8 +59,14 @@
         font: inherit;
         font-size: 13px;
       }
-      #dm-filter::placeholder { color: #94a3b8; }
+      #dm-filter::placeholder { color: #b8c2d0; }
       #dm-filter:focus { outline: none; border-color: rgba(148, 163, 184, 0.6); }
+      /* the site's focus ring: the panel sits outside the map chrome, so it
+         carries its own copy */
+      #dm-filter:focus-visible { outline: 3px solid #2b6fe6; outline-offset: 2px; }
+      a.dm-item:focus-visible { outline: 3px solid #2b6fe6; outline-offset: -3px; }
+      #dm-panel:has(#dm-filter:focus) a.dm-item.dm-active { outline: 3px solid #2b6fe6; outline-offset: -3px; }
+      #dm-foot a:focus-visible { outline: 3px solid #2b6fe6; outline-offset: 2px; border-radius: 2px; }
       /* ios auto-zooms the page when a focused input's type is under
          16px, throwing the panel off its top pin (jb 2026-07-17); full
          16px type on touch screens stops that zoom at the source */
@@ -112,7 +118,7 @@
         cursor: pointer;
       }
       #dm-lead[hidden] { display: none; }
-      #dm-lead:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+      #dm-lead:focus-visible { outline: 3px solid #2b6fe6; outline-offset: 2px; }
       .dm-sr {
         position: absolute;
         width: 1px;
@@ -600,6 +606,7 @@
         back.id = "dm-opt-prev";
         back.setAttribute("role", "option");
         back.setAttribute("aria-selected", "false");
+        back.tabIndex = -1;
         back.href = new URL(`${previousRegion.code}/`, hubUrl).href;
         const name = document.createElement("div");
         name.className = "dm-name";
@@ -620,6 +627,9 @@
         a.id = "dm-opt-" + i;
         a.setAttribute("role", "option");
         a.setAttribute("aria-selected", "false");
+        // the filter walks the options by arrow keys (listbox pattern), so
+        // the options themselves are not tab stops
+        a.tabIndex = -1;
         a.href = c.href;
         const here = c.dir === herePath;
         if (here) a.setAttribute("aria-current", "page");
@@ -681,9 +691,20 @@
         panel.style.width = fit + "px";
         panel.style.left = (vx + Math.max(12, (vw - fit) / 2)) + "px";
         panel.style.right = "auto";
-        panel.style.top = (vy + 12) + "px";
+        // the sheet starts below the summary pill and ends above the bar, so
+        // it covers neither; with too little room between them it takes the
+        // screen from the top
+        const pill = document.getElementById("counts-bar");
+        const pillRect = pill && pill.getClientRects().length ? pill.getBoundingClientRect() : null;
+        const barRect = shell.getClientRects().length ? (shell.closest("#bottom-actions") || shell).getBoundingClientRect() : null;
+        let top = 12;
+        if (pillRect && pillRect.bottom > 0 && pillRect.bottom < vh / 3) top = Math.round(pillRect.bottom + 8);
+        let bottom = vh - 12;
+        if (barRect && barRect.top > vh / 2) bottom = Math.round(barRect.top - 8);
+        if (bottom - top < 200) top = 12;
+        panel.style.top = (vy + top) + "px";
         panel.style.bottom = "auto";
-        panel.style.maxHeight = Math.max(160, Math.min(vh - 24, Math.round(vh * 0.72))) + "px";
+        panel.style.maxHeight = Math.max(160, Math.min(bottom - top, vh - 24)) + "px";
         return;
       }
       // centre on the pill, clamped inside the viewport margins (width set
@@ -710,8 +731,16 @@
       }
     }
 
+    // the page hears when the list opens and closes, so a phone's other
+    // sheets can step aside
+    function announceOpen(open) {
+      document.body.classList.toggle("countries-open", open);
+      document.dispatchEvent(new CustomEvent("pow:countries", { detail: { open } }));
+    }
+
     function openPanel() {
       panel.hidden = false;
+      announceOpen(true);
       if (caretTrigger) caretTrigger.setAttribute("aria-expanded", "true");
       placePanel();
       filterEl.value = "";
@@ -736,6 +765,7 @@
     function closePanel() {
       if (!panel || panel.hidden) return;
       panel.hidden = true;
+      announceOpen(false);
       if (caretTrigger) caretTrigger.setAttribute("aria-expanded", "false");
       document.removeEventListener("pointerdown", onOutside, true);
       document.removeEventListener("keydown", onEscape, true);
@@ -772,6 +802,9 @@
       closePanel();
       activeTrigger.focus();
     }
+
+    // the page closes the list when a phone opens another sheet
+    document.addEventListener("pow:countries-close", () => closePanel());
 
     // the hub escape below opens only after a real wait, so an ordinary
     // double-click cannot yank the user away mid-fetch

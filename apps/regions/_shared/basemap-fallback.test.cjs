@@ -40,7 +40,7 @@ assert.equal(failure({}, false), null);
 checks += 4;
 
 // the fallback, the wait and the words
-assert.match(source, /const BASEMAP_STYLE_WAIT_MS = 6000;/);
+assert.match(source, /const BASEMAP_STYLE_WAIT_MS = 4000;/);
 const watch = lift("watchBasemapStyle");
 assert.match(watch, /if \(map\.style && !map\.style\._loaded\) fallBackToPlainBasemap\(\);/, "a hung style takes the fallback");
 assert.match(source, /watchBasemapStyle\(\);\nmap\.on\("error", \(e\) => \{/, "the opening style is watched from the start");

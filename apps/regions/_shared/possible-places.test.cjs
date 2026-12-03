@@ -314,7 +314,7 @@ function interpolate(expr, z) {
 // unchecked by default; checked below zoom 8 its qualifier says where the
 // rings appear, otherwise that they are not counted
 {
-  const panel = runtime.slice(runtime.indexOf('<ul id="countsList"></ul>'), runtime.indexOf('<div class="count-total" id="countsTotal">'));
+  const panel = runtime.slice(runtime.indexOf('<ul id="countsList"></ul>'), runtime.indexOf('<p id="countsFooter"'));
   assert.match(panel, /<ul id="countsPossible">\s*<li class="count-possible">\s*<label class="legend" for="countsPossibleToggle"><span class="dot dot-possible" aria-hidden="true"><\/span>Possible or former places<\/label>\s*<input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">\s*<span class="count-possible-note" id="countsPossibleNote">not counted<\/span>/);
   assert.doesNotMatch(panel, /checked/, "unchecked in the markup");
   const chrome = runtime.slice(runtime.indexOf("root.innerHTML = `"), runtime.indexOf("`;\n})();"));
@@ -350,16 +350,20 @@ function interpolate(expr, z) {
   // or hides the rings and updates the qualifier; no toast
   const block = runtime.slice(runtime.indexOf("{\n  const possibleToggle"), runtime.indexOf("\n}\n", runtime.indexOf("{\n  const possibleToggle")) + 2);
   const listeners = {};
-  const toggle = { checked: true, addEventListener: (type, fn) => { listeners[type] = fn; } };
+  const toggle = { checked: true, addEventListener: (type, fn) => { listeners[type] = fn; }, focus: () => {} };
   const calls = [];
   const wired = vm.createContext({
-    document: { getElementById: (id) => (id === "countsPossibleToggle" ? toggle : null) },
+    document: { getElementById: (id) => (id === "countsPossibleToggle" ? toggle : null), activeElement: toggle },
     placesDotState: { mode: null, future: false, possible: false },
     possibleRingsWanted: () => wired.placesDotState.possible && wired.mode === "all",
     placeSnapshotStale: () => false,
     syncPossiblePlaces: (show) => calls.push(["rings", show]),
     syncPossibleQualifier: () => calls.push(["qualifier"]),
     showClickHint: () => calls.push(["toast"]),
+    // a screen reader hears the change in one polite line
+    announce: (text) => calls.push(["said", text]),
+    possibleQualifier: () => "not counted",
+    map: { getZoom: () => 12 },
     mode: "all"
   });
   vm.runInContext(block, wired);
@@ -367,14 +371,14 @@ function interpolate(expr, z) {
   toggle.checked = true;
   listeners.change();
   assert.equal(wired.placesDotState.possible, true);
-  assert.deepEqual(calls, [["rings", true], ["qualifier"]]);
+  assert.deepEqual(calls, [["rings", true], ["qualifier"], ["said", "Possible or former places shown as rings, not counted."]]);
   wired.mode = "off";
   listeners.change();
-  assert.deepEqual(calls.slice(2), [["rings", false], ["qualifier"]], "points off: no rings even with the switch on");
+  assert.deepEqual(calls.slice(3, 5), [["rings", false], ["qualifier"]], "points off: no rings even with the switch on");
   toggle.checked = false;
   wired.mode = "all";
   listeners.change();
-  assert.deepEqual(calls.slice(4), [["rings", false], ["qualifier"]]);
+  assert.deepEqual(calls.slice(6), [["rings", false], ["qualifier"], ["said", "Possible or former places hidden."]]);
   assert.ok(!calls.some(([c]) => c === "toast"), "no toast");
   assert.doesNotMatch(runtime, /POSSIBLE_ZOOM_NOTE|showClickHint\([^)]*zoom in/, "the centre toast is gone");
   checks += 25;
@@ -537,6 +541,7 @@ function interactiveMap(rendered, isMobile) {
     lift("function effectivePointsMode("), lift("function effectiveDotMode("),
     lift("function possibleRingsWanted("), lift("function traditionCondition("),
     lift("function focusOpacityExpression("), lift("function focusStrokeExpression("), lift("function syncPlaceDotEra("),
+    "function announce() {}", "function addCensusAreaAction() {}",
     lift("{\n  const possibleToggle"), lift("function addDatedPlacesLayer("), lift("function openDatedPlaceCard("), lift("async function addPulotuLayer("),
     "const SAMPLED_BELOW_ZOOM = 8;",
     "initBasemapSelect();"

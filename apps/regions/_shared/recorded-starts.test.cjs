@@ -20,9 +20,9 @@ function constant(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["TIME_UNDATED_OPACITY", "TIME_LATER_OPACITY", "TILE_START_YEAR"].map(constant).join("") +
-  ["tileStartYear", "timeOpacityFactor", "decadeRange", "decadeEndYear", "timeTwoFigures", "timeFiguresLine", "timeCountLine", "startedBy", "noneMappedLine", "absenceLine", "nextDecadeWithStarts", "timeAtPresent"].map(lift).join("\n") +
-  "\nthis.api = { tileStartYear, timeOpacityFactor, decadeRange, decadeEndYear, timeTwoFigures, timeFiguresLine, timeCountLine, startedBy, noneMappedLine, absenceLine, nextDecadeWithStarts, timeAtPresent, TILE_START_YEAR };", sandbox);
+vm.runInContext(["TIME_UNDATED_OPACITY", "TIME_LATER_OPACITY", "TIME_LATER_RING", "TILE_START_YEAR"].map(constant).join("") +
+  ["tileStartYear", "timeOpacityFactor", "timeLaterCondition", "decadeRange", "decadeEndYear", "timeTwoFigures", "timeFiguresLine", "timeCountLine", "startedBy", "noneMappedLine", "absenceLine", "nextDecadeWithStarts", "timeAtPresent", "busiestDecade", "busiestDecadeSentence", "startedInDecade"].map(lift).join("\n") +
+  "\nthis.api = { tileStartYear, timeOpacityFactor, timeLaterCondition, decadeRange, decadeEndYear, timeTwoFigures, timeFiguresLine, timeCountLine, startedBy, noneMappedLine, absenceLine, nextDecadeWithStarts, timeAtPresent, busiestDecade, busiestDecadeSentence, startedInDecade, TILE_START_YEAR, TIME_LATER_RING };", sandbox);
 const { api } = sandbox;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 let checks = 0;
@@ -39,12 +39,31 @@ assert.equal(api.tileStartYear(1905), 1905, "a number tag reads as itself");
 assert.deepEqual(plain(api.TILE_START_YEAR), ["to-number", ["slice", ["to-string", ["coalesce", ["get", "start_date"], ""]], 0, 4], 0]);
 checks += 8;
 
-// undated muted, later faint, started by the decade's end as drawn
+// undated muted, started by the decade's end as drawn, later a hollow
+// outline: no fill, its ring kept in full
 assert.deepEqual(plain(api.timeOpacityFactor(1909)), ["case",
   ["<=", plain(api.TILE_START_YEAR), 0], 0.35,
   ["<=", plain(api.TILE_START_YEAR), 1909], 1,
-  0.1]);
-checks += 1;
+  0]);
+assert.deepEqual(plain(api.timeOpacityFactor(1909, api.TIME_LATER_RING)).slice(-1), [1]);
+assert.deepEqual(plain(api.timeLaterCondition(1909)), [">", plain(api.TILE_START_YEAR), 1909]);
+const dotRing = source.slice(source.indexOf("function dotRingWidthExpression("), source.indexOf("\n}\n", source.indexOf("function dotRingWidthExpression(")));
+assert.match(dotRing, /later \? \["case", later, Math\.max\(2,/, "a later place's ring is at least 2 px");
+const era = source.slice(source.indexOf("function syncPlaceDotEra("), source.indexOf("\n}\n", source.indexOf("function syncPlaceDotEra(")));
+assert.match(era, /"circle-stroke-color", factor \? \["case", timeLaterCondition\(end\), dotColourExpression\(\), dotRingColour\(\)\]/, "the ring takes the tradition's colour");
+assert.match(era, /if \(factor \|\| syncPlaceDotEra\.hollow\)/, "the plain ring comes back when recorded starts close");
+checks += 5;
+
+// when play ends: the decade that added the most places in view, ties to
+// the earlier; undated and future years are left out
+assert.deepEqual({ ...api.busiestDecade([1905, 1911, 1912, 1913, 1921, 1922, 1923, 0, 2999], 2026) }, { decade: 1910, count: 3 });
+assert.equal(api.busiestDecade([], 2026), null);
+assert.equal(api.busiestDecadeSentence({ decade: 1960, count: 1234 }), "The 1960s added the most places in view: 1,234 with a recorded start in that decade.");
+assert.equal(api.busiestDecadeSentence(null), "");
+assert.equal(api.startedInDecade({ start_date: "1964-05" }, 1960), true);
+assert.equal(api.startedInDecade({ start_date: "1970" }, 1960), false);
+assert.equal(api.startedInDecade({}, 1960), false);
+checks += 7;
 
 // decades from the earliest recorded start to this year's; a later date is
 // left out of the range rather than stretching it
@@ -64,7 +83,7 @@ checks += 5;
 // the source: off by default, the control from city zoom, no play by itself,
 // one button leaves it, labelled as recorded start dates, and the summary and
 // list follow the decade
-assert.match(source, /const timeState = \{ on: false, decade: null, playing: false, timer: null, decades: \[\] \};/);
+assert.match(source, /const timeState = \{ on: false, decade: null, playing: false, timer: null, decades: \[\], ended: null, only: null \};/);
 assert.match(source, /const TIME_MIN_ZOOM = 11;/);
 assert.match(source, /<button type="button" id="time-close" class="panel-close" aria-label="Leave recorded starts">/);
 assert.match(source, /Start dates as recorded in OpenStreetMap, not a history of the places/);

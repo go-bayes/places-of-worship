@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
-  <link href="../../shared/map-shell.css?v=20261205b" rel="stylesheet">
-  <link href="../../global/styles/maplibre-flat.css?v=20261205c" rel="stylesheet">
-  <link href="../_shared/region-map.css?v=20261205b" rel="stylesheet">
+  <link href="../../shared/map-shell.min.css?v=20261206a" rel="stylesheet">
+  <link href="../../global/styles/maplibre-flat.min.css?v=20261206a" rel="stylesheet">
+  <link href="../_shared/region-map.min.css?v=20261206a" rel="stylesheet">
 </head>
 <body>
   <div id="region-root" class="map-chrome has-census">
@@ -20,7 +20,7 @@
   <div id="top-left-controls"><div id="key-wrap"><div id="counts-bar"><span id="counts-toggle" class="shell-pill boot-pill" role="status"><span class="key-text">Loading map…</span></span></div></div></div>
   <div id="onboard" class="visible boot-onboard" inert>
     <div class="onboard-body">
-      <div class="onboard-head"><h3>Spain research map</h3><a class="onboard-about" href="overview.html">About this map</a></div>
+      <div class="onboard-head"><h2 id="onboard-heading-boot">Spain research map</h2><a class="onboard-about" href="overview.html">About this map</a></div>
       <p>Survey religious self-definition by autonomous community, from the CIS (Centro de Investigaciones Sociológicas) Barómetro de Abril 2025, Estudio nº 3505, a single wave.</p>
     </div>
     <div class="onboard-actions">
@@ -32,7 +32,7 @@
     <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
     <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
     <button id="places-toggle" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="places-panel"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span class="bar-label">Places</span></button>
-    <div id="datamaps-pill" class="shell-pill" aria-live="polite">
+    <div id="datamaps-pill" class="shell-pill">
       <a id="datamaps-go" href="../" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
       <button id="datamaps-caret" type="button" aria-label="Search all country data maps"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="dm-cell-label bar-label">ES Data</span><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
     </div>
@@ -175,7 +175,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261205a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261205f"></script>
-  <script defer src="../../shared/datamaps-switcher.js?v=20261203d"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261206a"></script>
+  <script defer src="../../shared/datamaps-switcher.js?v=20261206a"></script>
 </body>
 </html>
