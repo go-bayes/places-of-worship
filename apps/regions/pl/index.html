@@ -1,19 +1,60 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-onboard-key="pow-pl-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-kywoqfYUuBknKiMlxNWMS7OsTJAjIoQtgaFPA1F2On0='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-kywoqfYUuBknKiMlxNWMS7OsTJAjIoQtgaFPA1F2On0='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Poland</title>
-  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261203a" rel="stylesheet">
-  <link href="../../global/styles/maplibre-flat.css?v=20261203a" rel="stylesheet">
-  <link href="../_shared/region-map.css?v=20261203a" rel="stylesheet">
+  <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261203b" rel="stylesheet">
+  <link href="../../global/styles/maplibre-flat.css?v=20261203b" rel="stylesheet">
+  <link href="../_shared/region-map.css?v=20261203b" rel="stylesheet">
 </head>
 <body>
-  <div id="region-root"></div>
-  <script src="../../global/config.public.js"></script>
-  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js" integrity="sha384-uofOi1moPDuBpTo0FkNAG4WsnGegNBw9g6c0yU85W9DOyVkz3Ht2vKC744Y92hu0" crossorigin="anonymous"></script>
+  <div id="region-root" class="map-chrome has-census">
+  <!-- boot-shell:begin -->
+  <div id="map" class="boot-map"></div>
+  <div id="top-left-controls"><div id="key-wrap"><div id="counts-bar"><span id="counts-toggle" class="shell-pill boot-pill" role="status"><span class="key-text">Loading map…</span></span></div></div></div>
+  <div id="onboard" class="visible boot-onboard" inert>
+    <div class="onboard-body">
+      <h3>Poland research map</h3>
+      <p>Mass attendance by Catholic diocese, from ISKK's annual head-count of everyone physically present at Sunday Mass, dominicantes, and everyone receiving communion, communicantes, on one October or November Sunday each year, 2014–2024 (2020 not counted). This is Catholic religious practice, its own construct, distinct from census religious affiliation and from Italy's self-reported attendance survey.</p>
+      
+      <details class="onboard-notes">
+        <summary>Source notes</summary>
+        
+        <ul>
+        <li>The 41 Latin-rite territorial dioceses are shaded by the dominicantes rate, the share of obligati (Catholics obliged to attend Sunday Mass) physically present at Mass on the count Sunday, or the communicantes rate, the share receiving communion.</li>
+        <li>This is a head count taken on one Sunday a year, never a survey and never census religious affiliation; the denominator is obligati, not the total population and not all Catholics.</li>
+        <li>Ten counted years ship: 2014–2019 and 2021–2024. 2020 was not counted because of COVID-19, and 2013 is not freely published; the change metric therefore measures 2021 against 2019.</li>
+        <li>Diocese boundaries are mixed and provisional: 24 of 41 dioceses carry complete OpenStreetMap religious-administration polygons; the other 17, including seven flagged low confidence, are approximate digitisations built from municipal (gmina) boundaries assigned by parish and deanery evidence, not mapped diocese lines. Authoritative GIS-Expert/KUL church polygons are pending; the low-confidence dioceses are named in the manifest.</li>
+        <li>These rates are never comparable on one axis to census religious affiliation or to Italy's self-reported attendance survey: different construct, different denominator, different collection.</li>
+        <li>Open <strong>Show Attendance Data</strong> (top centre) for the metric and year controls.</li>
+      </ul>
+      </details>
+    </div>
+    <div class="onboard-actions">
+      <a href="overview.html">About this map</a>
+      <a href="../../global/">Global map</a>
+      <button type="button" id="onboard-dismiss">Got it</button>
+    </div>
+  </div>
+  <div id="bottom-actions" class="shell-bottom-centre boot-bar" inert aria-hidden="true">
+    <button id="dock-toggle" class="shell-pill bar-cell" type="button"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="bar-label"><span class="bar-label-long">Search &amp; Filters</span><span class="bar-label-short">Search</span></span></button>
+    <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
+    <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
+    <button id="places-toggle" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="places-panel"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span class="bar-label">Places</span></button>
+    <div id="datamaps-pill" class="shell-pill" aria-live="polite">
+      <a id="datamaps-go" href="../" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
+      <button id="datamaps-caret" type="button" aria-label="Search all country data maps"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="dm-cell-label bar-label">PL Data</span><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
+    </div>
+    <button id="contribute-go" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="bar-label">Contribute</span></button>
+  </div>
+  <!-- boot-shell:end -->
+  </div>
+  <script defer src="../../global/config.public.js"></script>
+  <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
     // Poland is the second practice-lane map, and the pilot's COUNT
@@ -114,8 +155,8 @@
       censusFlagNote: "* This diocese boundary layer is mixed-source and provisional: 24 of 41 dioceses use complete OpenStreetMap religious-administration polygons (© OpenStreetMap contributors, ODbL); the other 17 are approximate digitisations, built from Eurostat/GISCO gmina (municipality) boundaries assigned by parish and deanery evidence rather than mapped diocese lines, and seven of those carry low confidence: Białystok, Bydgoszcz, Gdańsk, Łomża, Lublin, Włocławek, Zielona Góra-Gorzów (see docs/manifests/pl-attendance-2014-2024.json). Authoritative GIS-Expert/KUL church polygons are pending. Dominicantes and communicantes are ISKK's counts-based Mass-attendance rates over obliged Catholics, never census religious affiliation, and never comparable on one axis to Italy's self-reported attendance survey."
     };
   </script>
-  <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261203b"></script>
-  <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
+  <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
+  <script defer src="../_shared/region-map.js?v=20261203c"></script>
+  <script defer src="../../shared/datamaps-switcher.js?v=20261203a"></script>
 </body>
 </html>

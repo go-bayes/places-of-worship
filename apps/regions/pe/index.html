@@ -1,19 +1,59 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-onboard-key="pow-pe-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-yZVj0MIvBM91v4fscIsK+ADTkT6a2CIbfLKXe9+/kIM='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-yZVj0MIvBM91v4fscIsK+ADTkT6a2CIbfLKXe9+/kIM='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Peru</title>
-  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261203a" rel="stylesheet">
-  <link href="../../global/styles/maplibre-flat.css?v=20261203a" rel="stylesheet">
-  <link href="../_shared/region-map.css?v=20261203a" rel="stylesheet">
+  <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261203b" rel="stylesheet">
+  <link href="../../global/styles/maplibre-flat.css?v=20261203b" rel="stylesheet">
+  <link href="../_shared/region-map.css?v=20261203b" rel="stylesheet">
 </head>
 <body>
-  <div id="region-root"></div>
-  <script src="../../global/config.public.js"></script>
-  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js" integrity="sha384-uofOi1moPDuBpTo0FkNAG4WsnGegNBw9g6c0yU85W9DOyVkz3Ht2vKC744Y92hu0" crossorigin="anonymous"></script>
+  <div id="region-root" class="map-chrome has-census">
+  <!-- boot-shell:begin -->
+  <div id="map" class="boot-map"></div>
+  <div id="top-left-controls"><div id="key-wrap"><div id="counts-bar"><span id="counts-toggle" class="shell-pill boot-pill" role="status"><span class="key-text">Loading map…</span></span></div></div></div>
+  <div id="onboard" class="visible boot-onboard" inert>
+    <div class="onboard-body">
+      <h3>Peru research map</h3>
+      <p>Census religious affiliation across Peru's 25 departments over two waves, 2007 and 2017, from the Instituto Nacional de Estadística e Informática (INEI). Both waves count the population aged 12 and over with the same four INEI categories (Católica, Evangélica, Otra, Ninguna); the department series is therefore comparable with no universe or frame break.</p>
+      
+      <details class="onboard-notes">
+        <summary>Source notes</summary>
+        <p>The construct is census affiliation; it does not measure belief, practice, attendance, or membership.</p>
+        <ul>
+        <li>Departments are shaded by the share reporting a religious affiliation (Católica, Evangélica, or Otra), or by the share in the INEI <code>Ninguna</code> category, shown as No religion %. The four categories partition the population aged 12 and over; the two shares are exact complements and sum to 100 by construction.</li>
+        <li>Two census waves, 2007 and 2017, at department level. The 2017 wave carries exact published counts. For 2007 the department Total and the Ninguna percentage are exact-published; the Católica, Evangélica and Otra counts are derived from the published one-decimal percentages under a recorded per-category rounding bound of ceiling(Total × 0.0005).</li>
+        <li>A change metric reports the percentage-point change in the affiliation share between 2007 and 2017 on the stable 25-department frame. A wave-to-wave difference is not an annual rate, and national population growth (20.85M to 23.20M) is never treated as a religion change.</li>
+        <li>No religion (Ninguna) varies sharply: San Martín is the national maximum (2007 8.5%, 2017 11.3%), against Piura and Apurímac near 1-2%. Evangélica concentrates in the Amazon and central highlands (2017 Ucayali 27.6%, Huánuco 26.4%, Huancavelica 25.2%); that per-category split is source context on each area-summary row, not a shipped map metric.</li>
+        <li>Open <strong>Show Census Data</strong> (top centre) for the metric and year controls.</li>
+      </ul>
+      </details>
+    </div>
+    <div class="onboard-actions">
+      <a href="overview.html">About this map</a>
+      <a href="../../global/">Global map</a>
+      <button type="button" id="onboard-dismiss">Got it</button>
+    </div>
+  </div>
+  <div id="bottom-actions" class="shell-bottom-centre boot-bar" inert aria-hidden="true">
+    <button id="dock-toggle" class="shell-pill bar-cell" type="button"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="bar-label"><span class="bar-label-long">Search &amp; Filters</span><span class="bar-label-short">Search</span></span></button>
+    <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
+    <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
+    <button id="places-toggle" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="places-panel"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span class="bar-label">Places</span></button>
+    <div id="datamaps-pill" class="shell-pill" aria-live="polite">
+      <a id="datamaps-go" href="../" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
+      <button id="datamaps-caret" type="button" aria-label="Search all country data maps"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="dm-cell-label bar-label">PE Data</span><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
+    </div>
+    <button id="contribute-go" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="bar-label">Contribute</span></button>
+  </div>
+  <!-- boot-shell:end -->
+  </div>
+  <script defer src="../../global/config.public.js"></script>
+  <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
     // Peru's product is INEI census religious affiliation by the 25 departments
@@ -129,8 +169,8 @@
       censusFlagNote: "* Universe: population aged 12 and over in both waves. The four verbatim INEI categories (Católica, Evangélica, Otra, Ninguna) partition the answering population; religious affiliation % sums Católica, Evangélica and Otra, no religion % is the Ninguna share, and the two shares sum to 100 by construction. 2017 carries exact published counts (Resultados Definitivos, CUADRO Nº 1). For 2007 the department Total and the Ninguna percentage are exact-published (Perfil Sociodemográfico, CUADRO Nº 2.46); the Católica, Evangélica and Otra counts are derived from the published one-decimal percentages under a recorded per-category rounding bound of ceiling(Total × 0.0005). The change metric differences the affiliation share across the 2007-2017 pair on the stable 25-department frame; a wave-to-wave difference is not an annual rate. INEI states no explicit reuse licence on its published census results; the derived department summaries are published with attribution to INEI; reuse terms have not been confirmed by INEI, and the licence position is under review. Boundaries are geoBoundaries PER ADM1, Public Domain (Wikimedia Commons source), dissolved to the 25 departments."
     };
   </script>
-  <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261203b"></script>
-  <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
+  <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
+  <script defer src="../_shared/region-map.js?v=20261203c"></script>
+  <script defer src="../../shared/datamaps-switcher.js?v=20261203a"></script>
 </body>
 </html>

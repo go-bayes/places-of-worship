@@ -1,19 +1,60 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-onboard-key="pow-mh-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-73LYdHV4BiUksO5NH3hsWvZYm2ec2RF63mazlXiYgUI='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-73LYdHV4BiUksO5NH3hsWvZYm2ec2RF63mazlXiYgUI='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Marshall Islands</title>
-  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261203a" rel="stylesheet">
-  <link href="../../global/styles/maplibre-flat.css?v=20261203a" rel="stylesheet">
-  <link href="../_shared/region-map.css?v=20261203a" rel="stylesheet">
+  <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261203b" rel="stylesheet">
+  <link href="../../global/styles/maplibre-flat.css?v=20261203b" rel="stylesheet">
+  <link href="../_shared/region-map.css?v=20261203b" rel="stylesheet">
 </head>
 <body>
-  <div id="region-root"></div>
-  <script src="../../global/config.public.js"></script>
-  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js" integrity="sha384-uofOi1moPDuBpTo0FkNAG4WsnGegNBw9g6c0yU85W9DOyVkz3Ht2vKC744Y92hu0" crossorigin="anonymous"></script>
+  <div id="region-root" class="map-chrome has-census">
+  <!-- boot-shell:begin -->
+  <div id="map" class="boot-map"></div>
+  <div id="top-left-controls"><div id="key-wrap"><div id="counts-bar"><span id="counts-toggle" class="shell-pill boot-pill" role="status"><span class="key-text">Loading map…</span></span></div></div></div>
+  <div id="onboard" class="visible boot-onboard" inert>
+    <div class="onboard-body">
+      <h3>Marshall Islands research map</h3>
+      <p>Census religious affiliation for the Marshall Islands' atolls, a single 2021 snapshot from the Economic Policy, Planning and Statistics Office (EPPSO) and the Pacific Community (SPC), from the 2021 Census Report Volume 1, Table 9. The construct is census affiliation; it does not measure belief, practice, attendance, or membership.</p>
+      
+      <details class="onboard-notes">
+        <summary>Source notes</summary>
+        <p>The universe is all persons of all ages (41,575).</p>
+        <ul>
+        <li>Atolls are shaded by the share reporting a religious affiliation, or by the share in the census <code>None</code> line, shown as No religion %.</li>
+        <li>This is one census wave, 2021, at atoll level. Every percentage uses the atoll's own printed census Total (all persons of all ages). No change metric is offered: the atoll religion table exists for 2021 alone.</li>
+        <li>Religious affiliation is the atoll Total minus the single None line; every other category, including Other (specify), stays in the affiliation denominator as a religious body. No religion is the printed None line exactly (444 nationally); the frame carries no separate refused or not-stated line.</li>
+        <li>The substantive contrast is denominational. United Church of Christ is the largest body nationally (19,920 of 41,575), then Assembly of God (5,864), Roman Catholic (3,863), Mormon (2,363), Full Gospel (2,086), and Marshall-Islands-founded bodies such as Bukot Nan Jesus (1,246); Assembly of God leads on some outer atolls such as Likiep, and Jehovah's Witness shares concentrate on Arno. That composition lives in the source Table 9; the headline shares do not carry it.</li>
+        <li>Two atolls are zero-population from resettlement history and carry null shares. Bikini has no boundary polygon and is excluded from the map join; Rongelap has a polygon and renders as no-data.</li>
+        <li>Open <strong>Show Census Data</strong> (top centre) for the metric controls.</li>
+      </ul>
+      </details>
+    </div>
+    <div class="onboard-actions">
+      <a href="overview.html">About this map</a>
+      <a href="../../global/">Global map</a>
+      <button type="button" id="onboard-dismiss">Got it</button>
+    </div>
+  </div>
+  <div id="bottom-actions" class="shell-bottom-centre boot-bar" inert aria-hidden="true">
+    <button id="dock-toggle" class="shell-pill bar-cell" type="button"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="bar-label"><span class="bar-label-long">Search &amp; Filters</span><span class="bar-label-short">Search</span></span></button>
+    <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
+    <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
+    <button id="places-toggle" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="places-panel"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span class="bar-label">Places</span></button>
+    <div id="datamaps-pill" class="shell-pill" aria-live="polite">
+      <a id="datamaps-go" href="../" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
+      <button id="datamaps-caret" type="button" aria-label="Search all country data maps"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="dm-cell-label bar-label">MH Data</span><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
+    </div>
+    <button id="contribute-go" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="bar-label">Contribute</span></button>
+  </div>
+  <!-- boot-shell:end -->
+  </div>
+  <script defer src="../../global/config.public.js"></script>
+  <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
     // The Marshall Islands product is census religious affiliation by atoll from
@@ -143,8 +184,8 @@
       censusFlagNote: "* Percentages use each atoll's printed census Total from the 2021 Census Report Volume 1 Table 9 (all persons of all ages, 41,575). The construct is census affiliation; it does not measure belief, practice, attendance, or membership. Religious affiliation is the atoll Total minus the single None line, and every other category, including Other (specify), stays in the affiliation denominator as a religious body; no religion is the printed None line exactly (444 nationally), the frame carrying no separate refused or not-stated line. Single wave (2021); no atoll-level change metric exists. The substantive subnational structure is denominational (United Church of Christ the largest body nationally at 19,920, then Assembly of God 5,864, Roman Catholic 3,863, Mormon 2,363, Full Gospel 2,086, and Marshall-Islands-founded bodies such as Bukot Nan Jesus 1,246); that composition lives in the source Table 9, not in these headline metrics. Two atolls are zero-population from resettlement history and carry null shares: Bikini (no boundary polygon, excluded from the map join) and Rongelap (has a polygon, renders as no-data). The 2021 Census Volume 1 carries an explicit EPPSO/SPC partial-reproduction-with-acknowledgement clause; the derived atoll summaries are published with attribution to the RMI EPPSO and SPC under that clause. The boundary is geoBoundaries MHL ADM1, ODbL 1.0, source OpenStreetMap contributors, Wambacher."
     };
   </script>
-  <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261203b"></script>
-  <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
+  <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
+  <script defer src="../_shared/region-map.js?v=20261203c"></script>
+  <script defer src="../../shared/datamaps-switcher.js?v=20261203a"></script>
 </body>
 </html>

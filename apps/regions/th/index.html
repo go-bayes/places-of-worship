@@ -1,19 +1,60 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-onboard-key="pow-th-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-BL76j4efocLJy0c4+F1arrNjxinHUTk9w9Aq65nJHbw='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-BL76j4efocLJy0c4+F1arrNjxinHUTk9w9Aq65nJHbw='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Thailand</title>
-  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261203a" rel="stylesheet">
-  <link href="../../global/styles/maplibre-flat.css?v=20261203a" rel="stylesheet">
-  <link href="../_shared/region-map.css?v=20261203a" rel="stylesheet">
+  <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261203b" rel="stylesheet">
+  <link href="../../global/styles/maplibre-flat.css?v=20261203b" rel="stylesheet">
+  <link href="../_shared/region-map.css?v=20261203b" rel="stylesheet">
 </head>
 <body>
-  <div id="region-root"></div>
-  <script src="../../global/config.public.js"></script>
-  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js" integrity="sha384-uofOi1moPDuBpTo0FkNAG4WsnGegNBw9g6c0yU85W9DOyVkz3Ht2vKC744Y92hu0" crossorigin="anonymous"></script>
+  <div id="region-root" class="map-chrome has-census">
+  <!-- boot-shell:begin -->
+  <div id="map" class="boot-map"></div>
+  <div id="top-left-controls"><div id="key-wrap"><div id="counts-bar"><span id="counts-toggle" class="shell-pill boot-pill" role="status"><span class="key-text">Loading map…</span></span></div></div></div>
+  <div id="onboard" class="visible boot-onboard" inert>
+    <div class="onboard-body">
+      <h3>Thailand research map</h3>
+      <p>Census religious affiliation across Thailand's 76 provinces (changwat), a single 2010 snapshot from the National Statistical Office of Thailand (NSO), 2010 Population and Housing Census, provincial final reports, Table 4. The table is a full-count integer count of religion by province; religion was asked of every resident of all ages.</p>
+      
+      <details class="onboard-notes">
+        <summary>Source notes</summary>
+        <p>The construct is census affiliation; it does not measure belief, practice, attendance, or registered membership.</p>
+        <ul>
+        <li>Provinces are shaded by the share reporting a named religion (the province population minus the No religion and Unknown lines), or by the No religion % share (the single No religion line, <code>ไม่มีศาสนา</code>).</li>
+        <li>This is one census wave, 2010, on the 76-province 2010 census frame. Counts are full-count integers: the 76 province Totals sum to 65,981,653 against the WholeKingdom Table 4 total of 65,981,660 (&minus;7), within the NSO's disclosed independent-rounding residuals, and every category reconciles within &plusmn;14. Counts are carried verbatim, never repaired.</li>
+        <li>The 2010 enumeration (1 September 2010) predates Bueng Kan province, created in March 2011 from eight Nong Khai districts. The NSO's separate Bueng Kan report re-tabulates those districts; summing all 77 provincial reports would therefore double-count them. This product ships the 76-province 2010 frame with the Bueng Kan polygon unioned into Nong Khai (geometrically exact), the vintage documented per feature.</li>
+        <li>The Unknown non-response line (<code>ไม่ทราบ</code>) stays in the denominator and in neither slot; the affiliation and no-religion shares therefore need not sum to 100%. All nine verbatim source categories (Buddhism, Islam, Christianity, Hindus, Confucious, Sikh, Others, No religion, Unknown) are preserved in the published data.</li>
+        <li>In the deep-South provinces of Pattani, Yala, Narathiwat, and Satun, Islam is the majority declared religion &mdash; Pattani reports 513,841 Muslim residents of 609,015 (84.4%) &mdash; while Buddhism is the majority across the rest of the kingdom. This Muslim&ndash;Buddhist composition sits within the affiliation share, which is above 99% in nearly every province; it is preserved in the verbatim category counts rather than shaded directly.</li>
+        <li>Open <strong>Show Census Data</strong> (top centre) for the metric controls.</li>
+      </ul>
+      </details>
+    </div>
+    <div class="onboard-actions">
+      <a href="overview.html">About this map</a>
+      <a href="../../global/">Global map</a>
+      <button type="button" id="onboard-dismiss">Got it</button>
+    </div>
+  </div>
+  <div id="bottom-actions" class="shell-bottom-centre boot-bar" inert aria-hidden="true">
+    <button id="dock-toggle" class="shell-pill bar-cell" type="button"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="bar-label"><span class="bar-label-long">Search &amp; Filters</span><span class="bar-label-short">Search</span></span></button>
+    <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
+    <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
+    <button id="places-toggle" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="places-panel"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span class="bar-label">Places</span></button>
+    <div id="datamaps-pill" class="shell-pill" aria-live="polite">
+      <a id="datamaps-go" href="../" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
+      <button id="datamaps-caret" type="button" aria-label="Search all country data maps"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="dm-cell-label bar-label">TH Data</span><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
+    </div>
+    <button id="contribute-go" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="bar-label">Contribute</span></button>
+  </div>
+  <!-- boot-shell:end -->
+  </div>
+  <script defer src="../../global/config.public.js"></script>
+  <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
     // Thailand's product is NSO 2010 census religious affiliation by the 76
@@ -152,8 +193,8 @@
       censusFlagNote: "* Single wave (2010), province level, on the 76-unit 2010 census frame; the 76 province Totals sum to 65,981,653 against the WholeKingdom Table 4 total of 65,981,660 (&minus;7 over 66 million), within the NSO's disclosed independent-rounding residuals, and every category reconciles within &plusmn;14 &mdash; carried verbatim, never repaired. The 2010 enumeration predates Bueng Kan province (created March 2011 from eight Nong Khai districts); the NSO's separate Bueng Kan report re-tabulates those districts; summing all 77 provincial reports therefore double-counts them. The product ships the 76-province 2010 frame with the Bueng Kan polygon unioned into Nong Khai (geometrically exact), the vintage documented per feature. Religious affiliation is the province population minus the No religion and Unknown lines; No religion is the single No religion line; the Unknown non-response line stays in the denominator and in neither slot; the two shares therefore need not sum to 100%. The nine verbatim source categories are preserved in the published data. No reuse licence is stated on the census report PDFs; the summaries are published with attribution to the National Statistical Office of Thailand (reuse terms not yet confirmed by the NSO; licence under review). Boundaries: geoBoundaries THA ADM1 (ODbL 1.0), boundary source OpenStreetMap contributors."
     };
   </script>
-  <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261203b"></script>
-  <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
+  <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
+  <script defer src="../_shared/region-map.js?v=20261203c"></script>
+  <script defer src="../../shared/datamaps-switcher.js?v=20261203a"></script>
 </body>
 </html>

@@ -1,19 +1,60 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-onboard-key="pow-mk-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-YNNa2W9ssqdjM2Ze+mg04IeOlebddSiOv1lmSt9F3Ck='; style-src 'self' 'unsafe-inline' https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-YNNa2W9ssqdjM2Ze+mg04IeOlebddSiOv1lmSt9F3Ck='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · North Macedonia</title>
-  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet" integrity="sha384-p5cy4wHtKSqjnLUNjQ+8ffCwUp0vlLS+6lg1lc3qqXax2E1EmVCMCAimU+R0MOZH" crossorigin="anonymous">
-  <link href="../../shared/map-shell.css?v=20261203a" rel="stylesheet">
-  <link href="../../global/styles/maplibre-flat.css?v=20261203a" rel="stylesheet">
-  <link href="../_shared/region-map.css?v=20261203a" rel="stylesheet">
+  <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="../../shared/map-shell.css?v=20261203b" rel="stylesheet">
+  <link href="../../global/styles/maplibre-flat.css?v=20261203b" rel="stylesheet">
+  <link href="../_shared/region-map.css?v=20261203b" rel="stylesheet">
 </head>
 <body>
-  <div id="region-root"></div>
-  <script src="../../global/config.public.js"></script>
-  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js" integrity="sha384-uofOi1moPDuBpTo0FkNAG4WsnGegNBw9g6c0yU85W9DOyVkz3Ht2vKC744Y92hu0" crossorigin="anonymous"></script>
+  <div id="region-root" class="map-chrome has-census">
+  <!-- boot-shell:begin -->
+  <div id="map" class="boot-map"></div>
+  <div id="top-left-controls"><div id="key-wrap"><div id="counts-bar"><span id="counts-toggle" class="shell-pill boot-pill" role="status"><span class="key-text">Loading map…</span></span></div></div></div>
+  <div id="onboard" class="visible boot-onboard" inert>
+    <div class="onboard-body">
+      <h3>North Macedonia research map</h3>
+      <p>Census religious affiliation across North Macedonia's 80 municipalities, a single 2021 snapshot from the State Statistical Office (SSO), Census of Population, Households and Dwellings 2021, table T-06. Religion was asked of the resident population.</p>
+      
+      <details class="onboard-notes">
+        <summary>Source notes</summary>
+        <p>The construct is census affiliation; it does not measure belief, practice, attendance, or registered membership.</p>
+        <ul>
+        <li>Municipalities are shaded by the share reporting a named religion (nine affiliation lines summed), or by the No religion % share &mdash; the census's single Non-believer (atheist) line.</li>
+        <li>This is one census wave, 2021, on the 80-municipality frame. Counts are integer-exact: both margins, and the City of Skopje ten-municipality partition, close to the total resident population of 1,836,713. Nationally, Orthodox is 46.1% and Muslim 32.2% of the resident total.</li>
+        <li>The Undeclared and Unknown lines stay in the denominator and in neither slot, and the affiliation and no-religion shares therefore need not sum to 100%. All thirteen verbatim source categories are preserved in the published data.</li>
+        <li>The total resident population (1,836,713) includes 132,260 residents (7.20%) whose data, including religion, were taken from administrative sources under the 2021 combined-census methodology. They form the distinct published category “Persons for whom data are taken from administrative sources”, which stays in each municipality's denominator and is rendered as published, never enumerated into a religion, repaired, or redistributed.</li>
+        <li>The gradient is sharp. The Skopje-area municipality of Saraj is 93.6% Muslim in table T-06, and central Skopje's Centar carries the highest No religion share at 4.5%, an order of magnitude above the national 0.48%, against the Orthodox-majority east and southeast.</li>
+        <li>Open <strong>Show Census Data</strong> (top centre) for the metric controls.</li>
+      </ul>
+      </details>
+    </div>
+    <div class="onboard-actions">
+      <a href="overview.html">About this map</a>
+      <a href="../../global/">Global map</a>
+      <button type="button" id="onboard-dismiss">Got it</button>
+    </div>
+  </div>
+  <div id="bottom-actions" class="shell-bottom-centre boot-bar" inert aria-hidden="true">
+    <button id="dock-toggle" class="shell-pill bar-cell" type="button"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="bar-label"><span class="bar-label-long">Search &amp; Filters</span><span class="bar-label-short">Search</span></span></button>
+    <button id="filters-clear" class="shell-pill" type="button" hidden aria-label="Clear filters"></button>
+    <button id="near-me" class="shell-pill bar-cell" type="button" aria-pressed="false"><span class="nm-dot" aria-hidden="true"></span><span class="bar-label">Near Me</span></button>
+    <button id="places-toggle" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="places-panel"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/></svg><span class="bar-label">Places</span></button>
+    <div id="datamaps-pill" class="shell-pill" aria-live="polite">
+      <a id="datamaps-go" href="../" title="Country data maps"><span class="dm-label-long">Data Maps</span><span class="dm-label-short">Data</span></a>
+      <button id="datamaps-caret" type="button" aria-label="Search all country data maps"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="dm-cell-label bar-label">MK Data</span><span class="dm-caret-word">Countries</span><span class="dm-caret-glyph" aria-hidden="true">▴</span></button>
+    </div>
+    <button id="contribute-go" class="shell-pill bar-cell" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place"><svg class="bar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span class="bar-label">Contribute</span></button>
+  </div>
+  <!-- boot-shell:end -->
+  </div>
+  <script defer src="../../global/config.public.js"></script>
+  <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     // country-specific config only; shared behaviour lives in the runtime.
     // North Macedonia's product is State Statistical Office (SSO) 2021 census
@@ -130,8 +171,8 @@
       censusFlagNote: "* Single wave (2021), municipality level, on the 80-municipality frame; both margins, and the City of Skopje ten-municipality partition, close integer-exact to the total resident population 1,836,713. The Undeclared and Unknown lines stay in the denominator and in neither slot, and the affiliation and no-religion shares therefore need not sum to 100%. The total resident population includes 132,260 residents (7.20%) whose data were taken from administrative sources; they form the distinct published category “Persons for whom data are taken from administrative sources”, rendered as published and never enumerated into a religion, repaired, or redistributed. The thirteen verbatim source categories are preserved in the published data. 2002 is held: the 2002 religion table (Book X) is on the pre-2004 123-municipality frame with no licensed boundary, and the 2004 re-tabulation excludes religion. No open-data licence is stated; the SSO requests source attribution (reuse terms not yet confirmed, licence under review). Boundaries: OCHA COD-AB North Macedonia ADM2 (CC BY-IGO), source EuroGeographics and SSO."
     };
   </script>
-  <script src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script src="../_shared/region-map.js?v=20261203b"></script>
-  <script src="../../shared/datamaps-switcher.js?v=20261013a"></script>
+  <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
+  <script defer src="../_shared/region-map.js?v=20261203c"></script>
+  <script defer src="../../shared/datamaps-switcher.js?v=20261203a"></script>
 </body>
 </html>
