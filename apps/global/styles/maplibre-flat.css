@@ -1123,6 +1123,8 @@
 }
 /* at 200 per cent a phone is under 240 px wide: the summary keeps inside it */
 #counts { width: min(300px, calc(100vw - 24px)); min-width: 0; box-sizing: border-box; }
+/* a control scrolled or focused into view stops above the sticky footer */
+#counts { scroll-padding-bottom: 3rem; }
 #counts h2 { margin-bottom: 10px; }
 .counts-share {
   display: flex;

@@ -6932,7 +6932,9 @@ function renderPinSection(s) {
       if (again) {
         // the button that took focus is brought into the summary's view
         again.focus({ preventScroll: true });
-        if (typeof again.scrollIntoView === "function") again.scrollIntoView({ block: "nearest" });
+        // with its status line under it, when there is one
+        const last = document.getElementById("countsPinStatus") || again;
+        if (typeof last.scrollIntoView === "function") last.scrollIntoView({ block: "nearest" });
       }
     }
   }
