@@ -263,6 +263,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
   <div id="map-banner" class="shell-banner" role="alert" hidden>
     <p id="map-banner-text"></p>
     <button type="button" id="map-banner-retry">Retry</button>
+    <button type="button" id="map-banner-dismiss" class="shell-banner-quiet" hidden>Dismiss</button>
   </div>
   <div id="report-banner" class="shell-banner" role="status" hidden>
     <p id="report-banner-text"></p>
@@ -766,6 +767,23 @@ map.addControl(new maplibregl.AttributionControl({
   compact: true,
   customAttribution: '<strong>Project compilation <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></strong>'
 }), "bottom-right");
+// the credit's disc is named and says whether the credit is open, so Enter
+// or Space reads as the toggle it is (on a wide screen it starts open, and
+// the first press folds it)
+{
+  const attrib = document.querySelector(".maplibregl-ctrl-attrib");
+  const disc = attrib && attrib.querySelector(".maplibregl-ctrl-attrib-button");
+  if (attrib && disc) {
+    const sync = () => {
+      const open = attrib.classList.contains("maplibregl-compact-show") || !attrib.classList.contains("maplibregl-compact");
+      if (disc.getAttribute("aria-label") !== "Credits") disc.setAttribute("aria-label", "Credits");
+      disc.title = open ? "Hide the credits" : "Show the credits";
+      disc.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    sync();
+    if (typeof MutationObserver === "function") new MutationObserver(sync).observe(attrib, { attributes: true, attributeFilter: ["class"] });
+  }
+}
 // the chrome's sheets (search, contribute, the census
 // panel) open over the same corner, so a press anywhere outside the credit
 // folds it too (ui suggestions item 4); the disc reopens it
@@ -791,21 +809,59 @@ function foldCredits() {
   if (attrib) attrib.classList.remove("maplibregl-compact-show");
 }
 
-// fall back to the free carto basemap when the keyed maptiler style or
-// tiles stop loading: 401/403 key blocked or credit exhausted, 429
-// rate-limited. one-shot so a flaky tile cannot flip the style repeatedly.
-let maptilerFallbackDone = false;
-map.on("error", (e) => {
-  if (maptilerFallbackDone || activeBasemapId === cartoStyle.id) return;
+// fall back to the free openstreetmap basemap when the keyed maptiler
+// style or tiles stop loading: 401/403 key blocked or credit exhausted, 429
+// rate-limited, and, while the style itself has not loaded, any failure to
+// fetch it (connection refused, offline with nothing kept, a server error)
+// or a wait past BASEMAP_STYLE_WAIT_MS. one-shot per chosen style, so a
+// flaky tile cannot flip the style repeatedly. a style already drawn keeps
+// its own tiles' failures to itself
+const BASEMAP_STYLE_WAIT_MS = 6000;
+function basemapFailure(e, styleLoaded) {
   const err = e && e.error;
-  const status = err && err.status;
-  const url = (err && err.url) || "";
-  if (![401, 402, 403, 429].includes(status)) return;
-  if (typeof url === "string" && url && !url.includes("api.maptiler.com")) return;
+  if (!err) return null;
+  const url = String(err.url || "");
+  if (url && !url.includes("api.maptiler.com")) return null;
+  if ([401, 402, 403, 429].includes(err.status)) return "refused";
+  // before the style has loaded, an error that names no source is the
+  // style's own: its document could not be fetched
+  if (!styleLoaded && !(e && e.sourceId)) return "unreachable";
+  return null;
+}
+let maptilerFallbackDone = false;
+let basemapFellBackFrom = null;
+let basemapWatch = null;
+function fallBackToPlainBasemap() {
+  if (maptilerFallbackDone || activeBasemapId === cartoStyle.id) return false;
   maptilerFallbackDone = true;
+  basemapFellBackFrom = activeBasemapId;
   activeBasemapId = cartoStyle.id;
   if (basemapSelect) basemapSelect.value = cartoStyle.id;
+  if (basemapWatch) clearTimeout(basemapWatch);
   map.setStyle(cartoStyle.style, basemapStyleOptions());
+  // the banner says a plainer background map is showing, once it has loaded
+  map.once("style.load", () => {
+    if (typeof showBasemapFallback === "function") showBasemapFallback(true);
+  });
+  return true;
+}
+// a keyed style that neither loads nor fails within the wait takes the
+// fallback too, so a hung request never leaves a blank map
+function watchBasemapStyle() {
+  if (basemapWatch) clearTimeout(basemapWatch);
+  if (activeBasemapId === cartoStyle.id) return;
+  basemapWatch = setTimeout(() => {
+    basemapWatch = null;
+    if (map.style && !map.style._loaded) fallBackToPlainBasemap();
+  }, BASEMAP_STYLE_WAIT_MS);
+}
+watchBasemapStyle();
+map.on("error", (e) => {
+  if (maptilerFallbackDone || activeBasemapId === cartoStyle.id) return;
+  const failure = basemapFailure(e, Boolean(map.style && map.style._loaded));
+  if (!failure) return;
+  // the error belongs to the chosen style, not to the fallback after it
+  e.basemapFellBack = fallBackToPlainBasemap();
 });
 
 if (!IS_MOBILE) {
@@ -1022,6 +1078,12 @@ geolocate.on("geolocate", (event) => {
   const firstFix = !userLocation;
   userLocation = [event.coords.longitude, event.coords.latitude];
   if (!sessionFixes.some((fix) => haversineMetres(fix, userLocation) < 200)) sessionFixes.push(userLocation);
+  // a pinned view kept on this device near the new fix is rounded as well
+  try {
+    if (pinnedView) keepPinnedView(pinnedView);
+  } catch (err) {
+    // the pin's state is not set up yet: nothing is pinned
+  }
   // a held guide line tracks the moving dot
   ensureNearestLine();
   if (nearMeIntent) {
@@ -1697,9 +1759,12 @@ function reviseLinkHtml(name, latFixed, lngFixed, props, presetHref = null) {
   const at = href.indexOf("revise=1");
   const join = at > 0 ? href.slice(0, at - 1) : "";
   const guides = typeof SHARED_BASE === "string" ? SHARED_BASE.replace(/shared\/$/, "guides/") : "../guides/";
+  // "Correct this record" with who it is for beside it, and its two ways
+  // on in one line under it
   return `<span class="revise-group"><a class="popup-revise" href="${escText(href)}">Correct this record</a>` +
-    `<span class="invited-tag">For invited contributors${join ? `: <a class="revise-join" href="${escText(join)}">Ask to join</a>` : ""}` +
-    ` <a class="revise-guide" href="${escText(`${guides}ra.html#evidence-examples`)}">What evidence looks like</a></span></span>`;
+    `<span class="invited-tag">For invited contributors</span>` +
+    `<span class="invited-tag revise-links">${join ? `<a class="revise-join" href="${escText(join)}">Ask to join</a>` : ""}` +
+    `<a class="revise-guide" href="${escText(`${guides}ra.html#evidence-examples`)}">What evidence looks like</a></span></span>`;
 }
 // a place shown at an approximate location is published as an area: its
 // centre to the precision its radius allows (0.1° for 10 km or more, 0.01°
@@ -2130,6 +2195,10 @@ function initBasemapSelect() {
     if (selected) {
       activeBasemapId = selected.id;
       map.setStyle(selected.style || selected.url, basemapStyleOptions());
+      // a style chosen by hand gets its own chance, and its own fallback
+      maptilerFallbackDone = false;
+      if (typeof showBasemapFallback === "function") showBasemapFallback(false);
+      watchBasemapStyle();
     }
   });
   basemapSelect.disabled = basemapOptions.length <= 1;
@@ -6344,8 +6413,53 @@ function pinCoverageWords(rec) {
   if (rec.sampled) return "a sample drawn at this zoom";
   return "every mapped place in view";
 }
-function pinAddressValue(rec) {
-  return `${rec.z}/${rec.c[1]}/${rec.c[0]}`;
+// what a view may write anywhere that outlasts the screen (a link, the
+// address bar, this device's storage), by the address bar's rule: nothing
+// for a view Near me chose, and a view within 2 km of a location fix rounded
+// to two decimal places
+function shareableView(view, fromLocation, fixes) {
+  if (fromLocation || !view || !Array.isArray(view.center)) return null;
+  return roundNearFixes(view, fixes || []);
+}
+// a pinned record as this device keeps it: its centre under the same rule
+function pinStoredRecord(rec, fixes) {
+  if (!rec || !Array.isArray(rec.c)) return rec;
+  const view = roundNearFixes({ center: rec.c, zoom: rec.z }, fixes || []);
+  return { ...rec, c: [Number(Number(view.center[0]).toFixed(4)), Number(Number(view.center[1]).toFixed(4))] };
+}
+// the cameras a link to the pair may carry: the pinned view's, and this
+// view's unless it came from Near me (then the link offers the pinned view
+// alone). keep is the address's other parts (filters, census, place)
+function pinLinkHash(pinned, current, fromLocation, fixes, keep = []) {
+  const there = roundNearFixes({ center: pinned.c, zoom: pinned.z, bearing: 0, pitch: 0 }, fixes || []);
+  const here = shareableView(current, fromLocation, fixes);
+  const parts = (keep || []).filter((part) => part && !/^(map|pin)=/.test(part));
+  if (!here) return { pair: false, hash: [`map=${cameraHashValue(there)}`, ...parts].join("&") };
+  return { pair: true, hash: [`map=${cameraHashValue({ ...here, bearing: 0, pitch: 0 })}`, ...parts, `pin=${cameraHashValue(there)}`].join("&") };
+}
+// the name of the place a view shows, from the place labels the background
+// map draws in it: the largest kind of place (a city before a town before a
+// suburb), the one nearest the centre among equals; "" when none is drawn
+const PLACE_LABEL_RANK = ["city", "town", "village", "suburb", "quarter", "neighbourhood", "hamlet", "island"];
+function placeLabelNear(features, centre) {
+  let best = null;
+  (features || []).forEach((feature) => {
+    const props = (feature && feature.properties) || {};
+    const rank = PLACE_LABEL_RANK.indexOf(String(props.class || ""));
+    const name = String(props["name:en"] || props["name:latin"] || props.name || "").trim();
+    const coords = feature && feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates : null;
+    if (rank < 0 || !name || !Array.isArray(coords)) return;
+    const metres = haversineMetres(coords, centre);
+    if (!best || rank < best.rank || (rank === best.rank && metres < best.metres)) best = { rank, metres, name };
+  });
+  return best ? best.name : "";
+}
+// two views with one name are told apart in the pair's columns
+function pinColumnLabels(pinnedLabel, currentLabel) {
+  const a = String(pinnedLabel || "Pinned view");
+  const b = String(currentLabel || "This view");
+  if (a.toLowerCase() !== b.toLowerCase()) return [a, b];
+  return [`${a} (pinned)`, `${b} (now)`];
 }
 const PIN_KEY = `pow-pin-${String(RC.countryCode || "global").toLowerCase()}`;
 let pinnedView = null;
@@ -6355,7 +6469,19 @@ try {
 } catch (err) {
   pinnedView = null;
 }
+function pinFixes() {
+  return [...sessionFixes, ...(userLocation ? [userLocation] : [])];
+}
+// true while the view on screen is one Near me chose
+function viewCameFromNearMe() {
+  try {
+    return Boolean(viewFromLocation);
+  } catch (err) {
+    return false;
+  }
+}
 function keepPinnedView(rec) {
+  rec = pinStoredRecord(rec, pinFixes());
   pinnedView = rec;
   try {
     if (rec) localStorage.setItem(PIN_KEY, JSON.stringify(rec));
@@ -6364,17 +6490,49 @@ function keepPinnedView(rec) {
     // storage refused: the pin lasts this visit only
   }
 }
-// the name a pinned view takes: the searched area, or the city preset in
-// view, else the plain words
-function pinLabelNow() {
+// the name a view takes in the pair: the searched area, the city start in
+// view nearest the centre, else the place label the background map draws
+// (read from the map on this device; nothing is looked up)
+function viewPlaceName() {
   if (summaryArea) return summaryArea;
   const bounds = map.getBounds();
-  const city = (cityPresets || []).find((c) => Array.isArray(c.coords) && bounds.contains(c.coords));
-  return city ? city.label : "Pinned view";
+  const c = map.getCenter();
+  const centre = [c.lng, c.lat];
+  const cities = (cityPresets || []).filter((city) => Array.isArray(city.coords) && bounds.contains(city.coords))
+    .sort((a, b) => haversineMetres(a.coords, centre) - haversineMetres(b.coords, centre));
+  if (cities.length) return cities[0].label;
+  try {
+    const style = map.getStyle();
+    const layers = ((style && style.layers) || [])
+      .filter((layer) => layer.type === "symbol" && layer["source-layer"] === "place")
+      .map((layer) => layer.id);
+    return layers.length ? placeLabelNear(map.queryRenderedFeatures({ layers }), centre) : "";
+  } catch (err) {
+    return "";
+  }
 }
-function pinNearFix(centre) {
-  const fixes = [...sessionFixes, ...(userLocation ? [userLocation] : [])];
-  return fixes.some((fix) => haversineMetres(fix, centre) < 2000);
+function pinLabelNow() {
+  return viewPlaceName() || "Pinned view";
+}
+// a short line under the pair, in the summary itself, so it is never drawn
+// behind it; it clears after a few seconds
+let pinStatusTimer = null;
+function pinStatus(text) {
+  let el = document.getElementById("countsPinStatus");
+  const pin = document.getElementById("countsPin");
+  if (!el && pin) {
+    el = document.createElement("p");
+    el.id = "countsPinStatus";
+    el.className = "counts-pin-status";
+    el.setAttribute("role", "status");
+    pin.after(el);
+  }
+  if (!el) return;
+  el.textContent = text;
+  if (pinStatusTimer) clearTimeout(pinStatusTimer);
+  pinStatusTimer = setTimeout(() => {
+    el.textContent = "";
+  }, 6000);
 }
 function pinSectionHtml(s) {
   if (!s || s.state !== "ready" || !s.total) return "";
@@ -6383,17 +6541,24 @@ function pinSectionHtml(s) {
       `<span class="counts-pin-note">to read another view beside it; kept on this device</span>`;
   }
   const c = map.getCenter();
-  const current = pinnedViewRecord(s, summaryArea || "This view", [c.lng, c.lat], map.getZoom());
+  const current = pinnedViewRecord(s, viewPlaceName() || "This view", [c.lng, c.lat], map.getZoom());
+  const [pinnedName, currentName] = pinColumnLabels(pinnedView.label, current.label);
   const rows = pinCompareRows(pinnedView, current, traditionWordFor);
-  const head = `<tr><th scope="col"><span class="sr-only">Tradition</span></th><th scope="col" dir="auto">${escText(pinnedView.label)}</th><th scope="col" dir="auto">${escText(current.label)}</th></tr>`;
+  const head = `<tr><th scope="col"><span class="sr-only">Tradition</span></th><th scope="col" dir="auto">${escText(pinnedName)}</th><th scope="col" dir="auto">${escText(currentName)}</th></tr>`;
+  // a view Near me chose stays out of links: the link offers the pinned view alone
+  const alone = viewCameFromNearMe();
+  const linkButton = alone
+    ? `<button type="button" class="counts-link" data-pin="link">Copy a link to ${escText(pinnedName)} alone</button>`
+    : `<button type="button" class="counts-link" data-pin="link">Copy a link to this pair</button>`;
+  const linkNote = alone ? `<span class="counts-pin-note">This view came from Near me, so no link carries it.</span>` : "";
   const cell = (n, pct) => `<td><span class="pin-count">${n.toLocaleString("en-NZ")}</span> <span class="pin-share">${pct}%</span></td>`;
-  return `<h3 class="counts-pin-title">Pinned view beside this view</h3>` +
+  return `<h3 class="counts-pin-title" dir="auto">${escText(pinnedName)} beside ${escText(currentName)}</h3>` +
     `<table class="counts-pin-table"><thead>${head}</thead><tbody>` +
     rows.map((r) => `<tr><th scope="row">${escText(r.word)}</th>${cell(r.a, r.aShare)}${cell(r.b, r.bShare)}</tr>`).join("") +
     `<tr class="pin-total"><th scope="row">All mapped places</th><td>${pinnedView.total.toLocaleString("en-NZ")}</td><td>${current.total.toLocaleString("en-NZ")}</td></tr>` +
     `</tbody></table>` +
-    `<p class="counts-note">Coverage: ${escText(pinnedView.label)}, ${escText(pinCoverageWords(pinnedView))}; ${escText(current.label)}, ${escText(pinCoverageWords(current))}. Counts from OpenStreetMap${PLACE_SNAPSHOT ? `, snapshot ${escText(PLACE_SNAPSHOT.words)}` : ""}; the pinned counts stay on this device.</p>` +
-    `<span class="counts-pin-actions"><button type="button" class="counts-link" data-pin="link">Copy a link to this pair</button><button type="button" class="counts-link" data-pin="back">Go to the pinned view</button><button type="button" class="counts-link" data-pin="unpin">Unpin</button></span>`;
+    `<p class="counts-note">Coverage: ${escText(pinnedName)}, ${escText(pinCoverageWords(pinnedView))}; ${escText(currentName)}, ${escText(pinCoverageWords(current))}. Counts from OpenStreetMap${PLACE_SNAPSHOT ? `, snapshot ${escText(PLACE_SNAPSHOT.words)}` : ""}; the pinned counts stay on this device.</p>` +
+    `<span class="counts-pin-actions">${linkButton}${linkNote}<button type="button" class="counts-link" data-pin="back">Go to ${escText(pinnedName)}</button><button type="button" class="counts-link" data-pin="unpin">Unpin</button></span>`;
 }
 function renderPinSection(s) {
   let el = document.getElementById("countsPin");
@@ -6415,35 +6580,41 @@ function renderPinSection(s) {
 }
 function pinPairUrl() {
   const url = new URL(window.location.href);
-  const keep = url.hash.slice(1).split("&").filter((part) => part && !/^(map|pin)=/.test(part));
   const c = map.getCenter();
-  const camera = `map=${Number(map.getZoom().toFixed(2))}/${c.lat.toFixed(4)}/${normaliseLng(c.lng).toFixed(4)}`;
-  url.hash = [camera, ...keep, `pin=${pinAddressValue(pinnedView)}`].join("&");
-  return url.href;
+  const current = { center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom() };
+  const link = pinLinkHash(pinnedView, current, viewCameFromNearMe(), pinFixes(), url.hash.slice(1).split("&"));
+  url.hash = link.hash;
+  return { href: url.href, pair: link.pair };
 }
 document.addEventListener("click", (event) => {
   const button = event.target && event.target.closest ? event.target.closest("#countsPin [data-pin]") : null;
   if (!button) return;
   const act = button.getAttribute("data-pin");
+  let status = "";
   if (act === "pin") {
     const c = map.getCenter();
-    if (pinNearFix([c.lng, c.lat])) {
-      showClickHint("A view near your location is not pinned", { durationMs: 2600 });
-      return;
+    const view = shareableView({ center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom() }, viewCameFromNearMe(), pinFixes());
+    if (!view) {
+      status = "This view came from Near me, so it is not pinned. Move the map by hand, then pin.";
+    } else {
+      const label = pinLabelNow();
+      keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom));
+      status = `Pinned ${label === "Pinned view" ? "this view" : label}. Move the map to read another view beside it.`;
     }
-    keepPinnedView(pinnedViewRecord(summaryState, pinLabelNow(), [c.lng, c.lat], map.getZoom()));
-    showClickHint("Pinned. Move the map to read another view beside it", { durationMs: 2600 });
   } else if (act === "unpin") {
     keepPinnedView(null);
+    status = "Unpinned.";
   } else if (act === "back" && pinnedView) {
     map.jumpTo({ center: pinnedView.c, zoom: pinnedView.z });
   } else if (act === "link" && pinnedView) {
-    const url = pinPairUrl();
-    const done = () => showClickHint("Link copied", { durationMs: 2000 });
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, () => showClickHint("Could not copy the link", { durationMs: 2400 }));
-    else showClickHint("Could not copy the link", { durationMs: 2400 });
+    const link = pinPairUrl();
+    const what = link.pair ? "Link to the pair copied." : "Link to the pinned view copied; this view stays out of it.";
+    const failed = () => pinStatus("Could not copy the link.");
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link.href).then(() => pinStatus(what), failed);
+    else failed();
   }
   renderPinSection(summaryState);
+  if (status) pinStatus(status);
 });
 // a link with pin= reopens the pair: the pinned camera is measured first,
 // then the map returns to the link's own view
@@ -6455,9 +6626,7 @@ function restorePinFromAddress() {
   map.once("idle", () => {
     const s = measureSummary();
     if (s && s.state === "ready" && s.total) {
-      const bounds = map.getBounds();
-      const city = (cityPresets || []).find((c) => Array.isArray(c.coords) && bounds.contains(c.coords));
-      keepPinnedView(pinnedViewRecord(s, city ? city.label : "Pinned view", camera.center, camera.zoom));
+      keepPinnedView(pinnedViewRecord(s, pinLabelNow(), camera.center, camera.zoom));
     }
     map.jumpTo(back);
     map.once("idle", () => {
@@ -11013,13 +11182,35 @@ function mapProblemMessage(kind) {
   if (kind === "basemap") return "The background map could not load. The place dots that loaded still show.";
   return kind ? "Some or all places could not load here. This is not an absence of places." : "";
 }
+// after the chosen background map failed and the plainer one loaded: a
+// notice, not a problem, so the counts and the list are untouched
+const BASEMAP_FALLBACK_MESSAGE = "The chosen background map could not load, so a plainer one is showing. The places are not affected.";
+let basemapFallbackShown = false;
+function renderMapBanner() {
+  if (!mapBanner) return;
+  const notice = !placesLoadProblem && basemapFallbackShown;
+  const text = placesLoadProblem ? mapProblemMessage(placesLoadProblem) : notice ? BASEMAP_FALLBACK_MESSAGE : "";
+  document.getElementById("map-banner-text").textContent = text;
+  mapBanner.setAttribute("role", notice ? "status" : "alert");
+  mapBanner.classList.toggle("is-notice", notice);
+  const retry = document.getElementById("map-banner-retry");
+  if (retry) retry.textContent = notice ? "Try again" : "Retry";
+  const dismiss = document.getElementById("map-banner-dismiss");
+  if (dismiss) dismiss.hidden = !notice;
+  mapBanner.hidden = !text;
+}
+function showBasemapFallback(on) {
+  if (on && navigator.onLine === false) {
+    setMapProblem("offline");
+    return;
+  }
+  basemapFallbackShown = Boolean(on);
+  renderMapBanner();
+}
 function setMapProblem(kind) {
   if (placesLoadProblem === kind) return;
   placesLoadProblem = kind;
-  if (mapBanner) {
-    document.getElementById("map-banner-text").textContent = mapProblemMessage(kind);
-    mapBanner.hidden = !kind;
-  }
+  renderMapBanner();
   updateCounts();
   refreshPlacesPanel(true);
 }
@@ -11052,8 +11243,10 @@ map.on("error", (e) => {
     return;
   }
   if (id && Object.values(SOURCES).includes(id)) return;
-  // the background map: only once the free fallback is the style in use
-  if (activeBasemapId !== cartoStyle.id) return;
+  // the background map: only once the free fallback is the style in use, and
+  // never for the chosen style's own failure that brought the fallback in
+  if (activeBasemapId !== cartoStyle.id || (e && e.basemapFellBack)) return;
+  if (String((err && err.url) || "").includes("api.maptiler.com")) return;
   const status = err && err.status;
   const failed = (Number.isFinite(status) && status >= 400 && status !== 404) || (err && /fetch|network/i.test(String(err.message || "")));
   if (!failed) return;
@@ -11076,6 +11269,19 @@ window.addEventListener("online", () => {
 });
 function retryMapLoad() {
   const kind = placesLoadProblem;
+  // the plainer map is showing: try the chosen one again
+  if (!kind && basemapFallbackShown) {
+    const chosen = basemapOptions.find((style) => style.id === basemapFellBackFrom);
+    showBasemapFallback(false);
+    if (chosen) {
+      activeBasemapId = chosen.id;
+      if (basemapSelect) basemapSelect.value = chosen.id;
+      maptilerFallbackDone = false;
+      map.setStyle(chosen.style || chosen.url, basemapStyleOptions());
+      watchBasemapStyle();
+    }
+    return;
+  }
   failedPlaceTiles.clear();
   basemapErrors = 0;
   setMapProblem(null);
@@ -11093,6 +11299,8 @@ function retryMapLoad() {
 {
   const retry = document.getElementById("map-banner-retry");
   if (retry) retry.addEventListener("click", retryMapLoad);
+  const dismiss = document.getElementById("map-banner-dismiss");
+  if (dismiss) dismiss.addEventListener("click", () => showBasemapFallback(false));
 }
 
 // ---- an area by name ----------------------------------------------------------

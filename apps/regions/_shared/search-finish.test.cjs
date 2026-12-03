@@ -23,7 +23,7 @@ const sandbox = { summaryRows: (s) => Object.entries(s.counts).map(([key, count]
 vm.createContext(sandbox);
 vm.runInContext(["SEARCH_MIN_CHARS"].map(constant).join("") + ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "cityCandidates", "countryCandidates", "censusAreaMatches",
   "haversineMetres", "distinctAddresses", "directionsOrigin", "summaryHeading",
-  "pinnedViewRecord", "pinCompareRows", "pinCoverageWords", "pinAddressValue"].map(lift).join("\n") +
+  "pinnedViewRecord", "pinCompareRows", "pinCoverageWords"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -126,7 +126,6 @@ checks += 2;
 const rec = call("pinnedViewRecord", { total: 40, counts: { christian: 30, buddhist: 10 } }, "Wellington", [174.776236, -41.286461], 12.3456);
 assert.deepEqual(rec.c, [174.7762, -41.2865], "the centre is kept to about 10 m");
 assert.equal(rec.z, 12.35);
-assert.equal(call("pinAddressValue", rec), "12.35/-41.2865/174.7762");
 const now = { total: 100, counts: { christian: 60, hindu: 25, buddhist: 15 } };
 const rows = JSON.parse(vm.runInContext(`JSON.stringify(pinCompareRows(${JSON.stringify(rec)}, ${JSON.stringify(now)}, (k) => k))`, sandbox));
 assert.deepEqual(rows.map((r) => r.key), ["christian", "hindu", "buddhist"]);
@@ -135,7 +134,7 @@ assert.equal(rows[1].a, 0, "a tradition missing from one view counts zero there"
 assert.equal(call("pinCoverageWords", { partial: true }), "partial: some places could not load");
 assert.equal(call("pinCoverageWords", { sampled: true }), "a sample drawn at this zoom");
 assert.equal(call("pinCoverageWords", {}), "every mapped place in view");
-checks += 8;
+checks += 7;
 
 // the summary's place name keeps the comma after it inside its button
 assert.match(source, /<span class="count-fact-punct" aria-hidden="true">\$\{escText\(punct\)\}<\/span>/);

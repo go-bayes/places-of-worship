@@ -126,7 +126,7 @@ const nominate = (ctx, latFixed = "-41.286500", lngFixed = "174.776200") =>
   const place = { osm_type: "way", osm_id: 12345 };
   const run = (opts) => load(opts).reviseLinkHtml("St Paul's & Co", "-41.286500", "174.776200", place);
   const rest = (join) => "&amp;lat=-41.286500&amp;lng=174.776200&amp;name=St+Paul%27s+%26+Co&amp;osm_type=way&amp;osm_id=12345\">Correct this record</a>" +
-    `<span class="invited-tag">For invited contributors: <a class="revise-join" href="${join}">Ask to join</a> <a class="revise-guide" href="../guides/ra.html#evidence-examples">What evidence looks like</a></span></span>`;
+    `<span class="invited-tag">For invited contributors</span><span class="invited-tag revise-links"><a class="revise-join" href="${join}">Ask to join</a><a class="revise-guide" href="../guides/ra.html#evidence-examples">What evidence looks like</a></span></span>`;
   const head = (base) => `<span class="revise-group"><a class="popup-revise" href="${base}`;
   const tail = (join) => `&amp;revise=1${rest(join)}`;
   assert.equal(
