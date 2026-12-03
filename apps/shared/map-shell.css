@@ -951,3 +951,25 @@ body.summary-open .shell-banner {
   body:has(.maplibregl-popup.place-card-popup) #corner-refresh { visibility: hidden; }
   .maplibregl-popup.place-card-popup { z-index: 4; }
 }
+
+/* the first screen's bar names the search cell as the map's own bar does:
+   "Search & Filters" on a wide screen, "Search" on a phone */
+.boot-bar .bar-label-short { display: none; }
+@media (max-width: 640px) {
+  .boot-bar .bar-label-long { display: none; }
+  .boot-bar .bar-label-short { display: inline; }
+}
+/* below 300 px (a phone at 200 per cent) the first-visit card scrolls as a
+   whole and offers Got it first, so it is always within reach */
+@media (max-width: 299px) {
+  body #onboard.visible { max-height: 80vh; max-height: 80dvh; overflow-y: auto; }
+  body #onboard .onboard-body { flex: none; overflow: visible; }
+  body #onboard #onboard-dismiss { order: -1; }
+}
+/* a larger text setting: a fact's label gives way to its value, and a long
+   value wraps inside its column instead of running past the card */
+@media (min-width: 300px) {
+  .maplibregl-popup .maplibregl-popup-content .place-facts { grid-template-columns: minmax(min-content, max-content) minmax(0, 1fr); }
+}
+.maplibregl-popup .maplibregl-popup-content .place-facts .place-attr-val { min-width: 0; overflow-wrap: break-word; }
+

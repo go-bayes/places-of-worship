@@ -2071,12 +2071,18 @@ function chromeSafeRect(padding = 12) {
     const r = bar.getBoundingClientRect();
     if (r.height && r.top > window.innerHeight / 2) rect.bottom = Math.min(rect.bottom, r.top - 8);
   }
-  ["counts-bar", "wordmark", "data-pill", "global-back", "census-fold"].forEach((id) => {
+  ["counts-bar", "wordmark", "data-pill", "global-back"].forEach((id) => {
     const el = document.getElementById(id);
     if (!shown(el)) return;
     const r = el.getBoundingClientRect();
     if (r.height && r.bottom < window.innerHeight / 3) rect.top = Math.max(rect.top, r.bottom + 8);
   });
+  // a phone's folded census bar sits under the top row: a card starts below it
+  const fold = document.getElementById("census-fold");
+  if (IS_MOBILE && shown(fold)) {
+    const r = fold.getBoundingClientRect();
+    if (r.height && r.top < window.innerHeight / 3) rect.top = Math.max(rect.top, r.bottom + 8);
+  }
   const panel = document.getElementById("places-panel");
   if (!IS_MOBILE && shown(panel)) {
     const r = panel.getBoundingClientRect();
@@ -2097,7 +2103,7 @@ function clampPopupToViewport(popup, padding = 12) {
   const safe = chromeSafeRect(padding);
   // a card is no taller than the room between the top and bottom chrome
   const content = popupEl.querySelector(".maplibregl-popup-content");
-  if (content && safe.bottom - safe.top > 0) content.style.maxHeight = `${Math.max(160, Math.floor(safe.bottom - safe.top - 12))}px`;
+  if (content && safe.bottom - safe.top > 0) content.style.maxHeight = `${Math.max(120, Math.floor(safe.bottom - safe.top - 12))}px`;
   const popupRect = popupEl.getBoundingClientRect();
   if (!Number.isFinite(popupRect.width) || !Number.isFinite(popupRect.height)) return;
   let dx = 0;
@@ -4697,8 +4703,9 @@ if (countsToggle) {
   countsToggle.addEventListener("click", () => {
     if (countsToggle.disabled) return;
     countsUserEnabled = !countsUserEnabled;
-    // on a phone the summary replaces an open card
+    // on a phone the summary replaces an open card or the list of places
     if (countsUserEnabled && IS_MOBILE && activePlacePopup) activePlacePopup.remove();
+    if (countsUserEnabled && IS_MOBILE && placesIsOpen()) closePlacesPanel(false);
     syncSummaryOpen();
     syncCountsToggleLabel();
     updateCounts();

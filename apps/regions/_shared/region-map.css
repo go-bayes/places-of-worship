@@ -593,13 +593,15 @@
 }
 /* below 300 px (a phone at 200 per cent) the top row keeps whole: the way
    back to the global map shows its arrow alone (its name stays for screen
-   readers), and the census button and the points menu take a line each */
+   readers), the census button and the points menu share one row, and an
+   open card takes the census controls' room until it closes */
 @media (max-width: 299px) {
   #global-back .global-back-word { display: none; }
   .map-chrome:has(#global-back) #counts-toggle { max-width: calc(100vw - 76px); }
   #top-center-controls { left: var(--safe-left); right: var(--safe-right); transform: none; }
-  #data-pill { display: flex; flex-wrap: wrap; gap: 0; padding: 0 10px; }
-  #data-pill > #census-toggle, #data-pill > .shell-pill-select { flex: 1 1 100%; min-height: 44px; }
-  #data-pill > .shell-pill-select { border-top: 1px solid var(--chrome-line); }
+  #data-pill { display: flex; flex-wrap: nowrap; gap: 0; padding: 0 6px; }
+  #data-pill > #census-toggle { flex: none; min-height: 44px; }
+  #data-pill > .shell-pill-select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+  body:has(.maplibregl-popup.census-card-popup, .maplibregl-popup.place-card-popup) #top-center-controls { display: none; }
   #census-fold, #census-panel { left: 0; right: 0; transform: none; width: auto; }
 }
