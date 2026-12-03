@@ -4817,7 +4817,14 @@ function plausibleAddresses(addresses, query, limit = 5) {
   const q = searchFold(query);
   const first = q.split(" ")[0] || q;
   const list = (addresses || []).filter((a) => a && Array.isArray(a.coords));
-  const fits = list.filter((a) => {
+  // a match that holds every word typed ("Cuba Street, Wellington") is the
+  // one meant; failing that, those whose name holds the first word
+  const words = q.split(/[\s,;.]+/).filter(Boolean);
+  const whole = list.filter((a) => {
+    const hay = searchFold(`${a.label} ${a.detail || ""}`);
+    return words.every((w) => hay.includes(w));
+  });
+  const fits = whole.length ? whole : list.filter((a) => {
     const n = searchFold(a.label);
     return n.includes(first) || n.includes(q) || nearMiss(query, a.label);
   });
@@ -4826,7 +4833,11 @@ function plausibleAddresses(addresses, query, limit = 5) {
     const same = out.some((b) => searchFold(b.label) === searchFold(a.label) && searchFold(b.detail) === searchFold(a.detail) && haversineMetres(b.coords, a.coords) < 1000);
     if (!same) out.push(a);
   });
-  return out.slice(0, limit);
+  // the places named exactly as typed (before any comma) are the ones meant:
+  // one of them moves the map; several are offered side by side
+  const head = searchFold(String(query || "").split(",")[0]).trim();
+  const exact = out.filter((a) => searchFold(a.label) === head);
+  return (exact.length ? exact : out).slice(0, limit);
 }
 let searchCountries = null;
 function registryCountries() {

@@ -114,9 +114,13 @@ const cuba = [
   addr("Havana", "City · Cuba", [-82.38, 23.13])
 ];
 const matches = call("plausibleAddresses", cuba, "cuba street");
-assert.deepEqual(matches.map((m) => m.detail), ["Street · Te Aro, Wellington", "Street · Petone, Lower Hutt", "Country"]);
+assert.deepEqual(matches.map((m) => m.detail), ["Street · Te Aro, Wellington", "Street · Petone, Lower Hutt"], "both streets hold every word; the country does not");
+assert.deepEqual(call("plausibleAddresses", cuba, "Cuba Street, Wellington").map((m) => m.detail), ["Street · Te Aro, Wellington"], "a named city settles it");
+assert.deepEqual(call("plausibleAddresses", cuba, "cuba").map((m) => m.detail), ["Country"], "the place named exactly as typed");
+const stops = cuba.concat([addr("Ghuznee Street at Cuba Street", "Address · Te Aro, Wellington", [174.775, -41.294])]);
+assert.deepEqual(call("plausibleAddresses", stops, "Cuba Street, Wellington").map((m) => m.label), ["Cuba Street"], "a stop named after the street is not offered beside it");
 assert.equal(call("plausibleAddresses", [addr("Zzz", "Town", [0, 0])], "qqqq").length, 1, "none fits: all are offered");
-checks += 2;
+checks += 5;
 
 // the search button says when it will send the text away
 assert.equal(call("searchButtonWords", "cuba street", false), "Look up address");
