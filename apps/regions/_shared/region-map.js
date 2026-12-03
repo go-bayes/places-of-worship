@@ -6981,7 +6981,8 @@ function openPairSheet(opener = null) {
     if (activePlacePopup) activePlacePopup.remove();
     if (placesIsOpen()) closePlacesPanel(false);
     foldCensusOnPhone();
-    if (timeState.on) setTimeOn(false, null, { quiet: true });
+    // recorded starts stays on, so the cut-off still counts, with its panel
+    // out of the way under the pair
   }
   renderPairSheet(summaryState, { focus: true });
 }
@@ -13289,9 +13290,15 @@ async function startMapWorker(workerUrl) {
   const urls = [location.href.split("#")[0]]
     .concat(Array.from(document.querySelectorAll('script[src], link[rel="stylesheet"][href]'), (el) => el.src || el.href))
     .filter((href) => href && href.startsWith(location.origin));
+  // and the public tiles, glyphs and style files the opening view drew, so
+  // the next visit without a connection draws the same view
+  const opening = (typeof performance !== "undefined" && performance.getEntriesByType ? performance.getEntriesByType("resource") : [])
+    .map((entry) => entry.name)
+    .filter((href) => /^https:/.test(href) && !href.startsWith(location.origin))
+    .slice(-160);
   const ready = await navigator.serviceWorker.ready;
   const worker = ready.active || registration.active;
-  if (worker) worker.postMessage({ type: "warm", urls });
+  if (worker) worker.postMessage({ type: "warm", urls, opening });
   // then the pages a visitor may open next, so they too open offline
   const pages = idleWarmPages({
     here: location.href,

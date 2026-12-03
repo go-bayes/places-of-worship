@@ -1355,7 +1355,8 @@
 #counts .counts-focus { display: grid; gap: 6px; margin: 8px 0 2px; }
 #counts .counts-focus[hidden] { display: none; }
 #counts .counts-link,
-.time-panel .time-next {
+.time-panel .time-next,
+.time-panel .time-ended-actions .counts-link {
   min-height: 44px;
   padding: 0 10px;
   border: 0;
@@ -1664,7 +1665,7 @@ body #census-panel { background: var(--surface-read); }
 .time-ended { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--chrome-line); }
 .time-ended p { margin: 0; font-weight: 600; line-height: 1.35; }
 .time-ended-actions { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: -10px; }
-.time-ended-actions .counts-link { min-height: 44px; text-align: left; }
+.time-panel .time-ended-actions .counts-link { min-height: 44px; font-size: var(--fs-chrome-xs); text-align: left; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .time-control { right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); pointer-events: none; }
   .time-control > * { pointer-events: auto; }
@@ -1854,6 +1855,8 @@ body.dock-open .time-control { display: none; }
     max-height: calc(100dvh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
   }
   body.pair-open #top-center-controls { visibility: hidden; }
+  /* recorded starts stays on under the pair, its panel out of the way */
+  body.pair-open #time-panel { display: none; }
 }
 
 /* stepping through dated places on a phone: the summary keeps its fact line
