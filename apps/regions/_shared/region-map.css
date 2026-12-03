@@ -783,6 +783,16 @@
   width: min(460px, calc(100vw - 2 * var(--safe-right)));
 }
 .census-compare[hidden] { display: none; }
+/* the comparison is opaque, and never sits over the census panel: on a wide
+   screen it docks left of the panel, and narrower screens fold the panel
+   away while the two areas are compared */
+.census-compare { background: var(--surface); }
+@media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
+  body.compare-open:has(#census-panel:not([hidden])) .census-compare { right: calc(var(--safe-right) + 312px); }
+}
+@media (max-width: 1150px), (max-height: 480px) and (pointer: coarse) {
+  body.compare-open #census-panel { visibility: hidden; }
+}
 #compare-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
 #compare-heading:focus { outline: none; }
 #compare-heading:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }

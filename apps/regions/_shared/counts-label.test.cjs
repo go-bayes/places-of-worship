@@ -97,6 +97,7 @@ assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
   assert.equal(context.text(mostly, { lead: true }), "212 places · mostly Christian, 6 Muslim");
   assert.equal(context.lead({ total: 71, counts: { christian: 40, hindu: 31 }, labels: leadLabels }), "40 Christian, 31 Hindu", "under two thirds: the two largest with counts");
   assert.equal(context.lead({ total: 0, counts: {}, labels: leadLabels }), "");
+  assert.equal(context.lead({ total: 1, counts: { christian: 1 }, labels: leadLabels }), "1 Christian", "one place is not 'mostly'");
   assert.equal(context.text({ state: "ready", total: 4, traditions: 0 }), "4 mapped places", "places of no recorded tradition count no tradition");
   const labels = ["christian", "muslim", "sikh", "unknown"].map((key) => ({ key, label: key[0].toUpperCase() + key.slice(1) }));
   assert.equal(context.none({ christian: 3, muslim: 0, sikh: 0, unknown: 2 }, labels), "None mapped in view: Muslim, Sikh");

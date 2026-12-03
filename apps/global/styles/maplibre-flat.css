@@ -1604,6 +1604,8 @@ body #census-panel { background: rgb(15, 23, 42); }
    screen: "Recorded starts" waits */
 body.dock-open .time-control { display: none; }
 .maplibregl-popup-content .popup-actions .invited-tag a + a { margin-left: 10px; }
+/* the guide link takes a line of its own, so a wrap never indents it */
+.maplibregl-popup-content .popup-actions .invited-tag a.revise-guide { display: flex; width: fit-content; margin: 2px 0 0; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   body.card-open .time-control { display: none; }
 }

@@ -3931,7 +3931,8 @@ function geocodeCandidates(partsList, countryCode, view = null) {
 // { key, props, coords, feature }; distance is a function of two points
 function placeNameCandidates(query, items, centre, distance, limit) {
   const q = searchFold(query);
-  if (q.length < SEARCH_MIN_CHARS) return [];
+  // kanji, kana and hangul: one character can be a whole word
+  if (q.length < SEARCH_MIN_CHARS && !/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/.test(q)) return [];
   const seen = new Set();
   const found = [];
   (items || []).forEach((item) => {
@@ -4449,7 +4450,9 @@ function attachSuggestions({ input, list, status, minChars = SEARCH_MIN_CHARS, d
   async function refresh(opts = {}) {
     const query = input.value.trim();
     const mine = ++token;
-    if (query.length < minChars) {
+    // one character of a script written without spaces (kanji, kana, hangul)
+    // can be a whole word, so it is enough to suggest from
+    if (query.length < minChars && !/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/.test(query)) {
       close();
       options = [];
       announce("");
@@ -5225,8 +5228,8 @@ function summaryCollapsedText(summary, opts = {}) {
   return parts.join(" · ");
 }
 // the leading traditions in words for a phone's pill: "mostly Christian, 6
-// Muslim" when one holds two thirds of the places or more, else the two largest
-// with their counts ("40 Christian, 31 Hindu")
+// Muslim" when one holds two thirds of three or more places, else the two
+// largest with their counts ("40 Christian, 31 Hindu", or "1 Christian")
 function summaryLeadText(summary) {
   const s = summary || {};
   const counts = s.counts || {};
@@ -5236,7 +5239,7 @@ function summaryLeadText(summary) {
     .sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0));
   if (!ranked.length || !s.total) return "";
   const [first, second] = ranked;
-  const head = (counts[first.key] || 0) * 3 >= s.total * 2
+  const head = s.total >= 3 && (counts[first.key] || 0) * 3 >= s.total * 2
     ? `mostly ${first.label}`
     : `${(counts[first.key] || 0).toLocaleString("en-NZ")} ${first.label}`;
   return second ? `${head}, ${(counts[second.key] || 0).toLocaleString("en-NZ")} ${second.label}` : head;

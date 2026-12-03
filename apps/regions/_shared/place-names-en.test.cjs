@@ -31,6 +31,10 @@ assert.equal(found[0].label, "浅草寺", "the name its community writes leads")
 assert.equal(found[0].labelEn, "Sensō-ji", "the english name goes with it");
 assert.equal(found[1].labelEn, "", "a place with one name has no second line");
 checks += 3;
+// one kanji is a word: "寺" (temple) finds 浅草寺, two latin letters find nothing
+assert.equal(api.placeNameCandidates("寺", [sensoji, plain], null, () => 0, 5).length, 1);
+assert.equal(api.placeNameCandidates("se", [sensoji, plain], null, () => 0, 5).length, 0);
+checks += 2;
 
 // the markup marks the english line as english, in both places
 assert.match(source, /<span class="suggest-en" lang="en" dir="ltr">\$\{escText\(option\.labelEn\)\}<\/span>/);
