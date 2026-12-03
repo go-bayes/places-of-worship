@@ -54,7 +54,7 @@
   font-size: var(--fs-chrome-lg);
   line-height: 1;
 }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #census-close { display: flex; }
   /* phones drop the panel's reference prose — the colour sentence and
      the construct note — to give the map back its screen; the wash and
@@ -101,7 +101,8 @@
 .evidence-reuse { list-style: none; margin-left: -16px; font-style: italic; }
 .evidence-note { margin: 4px 0 0; color: var(--muted); }
 .census-colour-note { color: var(--ink); }
-#census-options { display: flex; gap: 6px; margin-bottom: 8px; }
+/* each census menu takes a line of its own, so its choice reads whole */
+#census-options { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 #census-options select {
   flex: 1;
   min-width: 0;
@@ -300,7 +301,7 @@
   text-overflow: ellipsis;
 }
 /* wide screens have room for the whole sentence beside the pill */
-@media (min-width: 901px) {
+@media (min-width: 901px) and (min-height: 481px), (min-width: 901px) and (pointer: fine) {
   #census-fold { max-width: 560px; }
 }
 .census-fold-change {
@@ -313,7 +314,7 @@
   white-space: nowrap;
 }
 #census-fold:hover .census-fold-change { background: var(--chrome-wash); }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #census-fold {
     left: 50%;
     transform: translateX(-50%);
@@ -326,7 +327,7 @@
 /* each top offset takes the same amount off the card's maximum height, so
    the pinned buttons stay on screen (maplibre-flat.css keeps 76px below a
    card that starts at 52px) */
-@media (min-width: 641px) {
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
   .map-chrome.has-census #onboard {
     top: calc(var(--safe-top) + 112px);
     max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 188px);
@@ -335,7 +336,7 @@
 }
 /* below 1150px the census row drops 52px (see #top-center-controls), so the
    card drops with it */
-@media (min-width: 641px) and (max-width: 1150px) {
+@media (min-width: 641px) and (max-width: 1150px) and (min-height: 481px), (min-width: 641px) and (max-width: 1150px) and (pointer: fine) {
   .map-chrome.has-census #onboard {
     top: calc(var(--safe-top) + 164px);
     max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 240px);
@@ -411,13 +412,13 @@
 #data-pill #census-toggle { align-self: stretch; }
 #data-pill .shell-pill-select { height: 42px; }
 .census-label-short { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   /* the top row is tight on phones: the key shrinks to its colour dots and
      the census button drops to its short label */
   #counts-toggle .key-label { display: none; }
   .census-label-long { display: none; }
   .census-label-short { display: inline; }
-  #census-panel { width: min(300px, 76vw); }
+  #census-panel { width: min(360px, calc(100vw - 24px)); background: rgba(15, 23, 42, 0.98); }
   /* the summary pill leaves room for the way back to the global map */
   .map-chrome:has(#global-back) #counts-toggle { max-width: calc(100vw - 172px); }
   /* the area card's table fits a phone's width */
@@ -432,7 +433,7 @@
 /* long timelines (six or more year stops) earn a wider panel so the
    slider has room to be dragged precisely; the module adds the class */
 #census-panel.census-long { width: min(560px, 92vw); }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #census-panel.census-long { width: min(360px, 92vw); }
 }
 
@@ -509,7 +510,7 @@
    pill at the left never runs under them; below 1150 px they take the
    second row at the right edge. the folded bar and the panel hang from the
    pill's right edge */
-@media (min-width: 641px) {
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
   #top-center-controls {
     left: auto;
     right: calc(var(--safe-right) + var(--wordmark-w, 440px) + 12px);
@@ -518,7 +519,7 @@
   #census-fold { left: auto; right: 0; }
   #census-panel { left: auto; right: 0; transform: none; }
 }
-@media (min-width: 641px) and (max-width: 1150px) {
+@media (min-width: 641px) and (max-width: 1150px) and (min-height: 481px), (min-width: 641px) and (max-width: 1150px) and (pointer: fine) {
   #top-center-controls {
     top: calc(var(--safe-top) + 52px);
     right: var(--safe-right);
@@ -528,7 +529,7 @@
 /* a short wide screen (a phone on its side) keeps the map's own controls at
    the right, so the census controls centre on the second row there, and the
    first-visit card, narrower, keeps to the left of them below the top row */
-@media (min-width: 641px) and (max-width: 1150px) and (max-height: 500px) {
+@media (min-width: 641px) and (max-width: 1150px) and (max-height: 500px) and (pointer: fine), (min-width: 641px) and (max-width: 1150px) and (min-height: 481px) and (max-height: 500px) {
   #top-center-controls { left: 50%; right: auto; transform: translateX(-50%); }
   #census-fold, #census-panel { left: 50%; right: auto; transform: translateX(-50%); }
   .map-chrome.has-census #onboard {
@@ -539,11 +540,13 @@
   }
   .map-chrome:has(#onboard.visible) #census-fold { visibility: hidden; }
 }
-/* the fold bar's action names what it changes; phones keep the short word */
+/* the fold bar's action names what it changes, on every screen; on a
+   phone the metric wraps beside it rather than being cut short */
 .census-fold-change-short { display: none; }
-@media (max-width: 640px) {
-  .census-fold-change-long { display: none; }
-  .census-fold-change-short { display: inline; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .census-fold-text { display: block; white-space: normal; }
+  .census-fold-metric { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
+  #census-fold { padding-top: 4px; padding-bottom: 4px; line-height: 1.25; }
 }
 /* census menus and the slider answer a finger at 44 px */
 @media (pointer: coarse) {
@@ -588,7 +591,7 @@
 .census-card-popup .maplibregl-popup-content { overflow-y: hidden; }
 /* a phone's census row keeps below the summary pill however its text wraps
    (--pill-bottom is measured in region-map.js) */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #top-center-controls { top: max(calc(var(--safe-top) + 52px), calc(var(--pill-bottom, 0px) + 8px)); }
 }
 /* below 300 px (a phone at 200 per cent) the top row keeps whole: the way
@@ -604,4 +607,14 @@
   #data-pill > .shell-pill-select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
   body:has(.maplibregl-popup.census-card-popup, .maplibregl-popup.place-card-popup) #top-center-controls { display: none; }
   #census-fold, #census-panel { left: 0; right: 0; transform: none; width: auto; }
+}
+
+/* a phone at 200 per cent: while the census panel is open it takes the top
+   of the screen (the summary pill and the way back step aside until it
+   closes), and it sits above the map's corner buttons */
+@media (max-width: 299px) {
+  body:has(#census-panel:not([hidden])) #counts-bar,
+  body:has(#census-panel:not([hidden])) #global-back { display: none; }
+  body:has(#census-panel:not([hidden])) #top-center-controls { top: calc(var(--safe-top) + 8px); z-index: 20; }
+  body:has(#census-panel:not([hidden])) #corner-refresh { visibility: hidden; }
 }

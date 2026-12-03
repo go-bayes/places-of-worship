@@ -29,7 +29,7 @@ const settle = () => new Promise((r) => setImmediate(r));
 // the credit is the compact disc on every screen (jb 2026-11-03), and an
 // opened credit keeps the old width on a wide map
 assert.match(runtime, /new maplibregl\.AttributionControl\(\{\s*compact: true,/, "the credit is compact on every screen");
-assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "shared", "map-shell.css"), "utf8"), /@media \(min-width: 641px\) \{\s*\.map-chrome \.maplibregl-ctrl-attrib\.maplibregl-compact-show \{\s*max-width: min\(560px, 44vw\);/, "an opened credit keeps its width on a wide map");
+assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "shared", "map-shell.css"), "utf8"), /@media \(min-width: 641px\) and \(min-height: 481px\), \(min-width: 641px\) and \(pointer: fine\) \{\s*\.map-chrome \.maplibregl-ctrl-attrib\.maplibregl-compact-show \{\s*max-width: min\(560px, 44vw\);/, "an opened credit keeps its width on a wide map");
 let checks = 0;
 const focusLog = [];
 
@@ -101,7 +101,7 @@ function make({ mobile = false, loads = true } = {}) {
     // the key sync is in the slice; with no key element it returns at once
     keyWrap: null, countsToggle: null,
     // no tradition is shown alone, so the dot opacities are the plain ramps
-    traditionFocus: null, KNOWN_RELIGIONS: ["christian", "muslim"],
+    traditionFocus: null, KNOWN_RELIGIONS: ["christian", "muslim"], religionTags: null,
     LAYERS: { overview: "overview", places: "places" },
     map: {
       getLayer: () => true,

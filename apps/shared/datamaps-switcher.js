@@ -86,7 +86,7 @@
       #dm-foot { padding: 8px 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
       #dm-foot a { color: #cbd5f5; font-size: 12.5px; text-decoration: none; }
       #dm-foot a:hover { color: #fff; text-decoration: underline; }
-      @media (max-width: 640px) {
+      @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
         a.dm-item { padding: 12px 10px; }
       }
       /* a phone's bar folds the pill into one cell; the panel's first row

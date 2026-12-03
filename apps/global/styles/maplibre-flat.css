@@ -433,7 +433,7 @@
        button joins the right-hand stack with the credits disc, which
        empties the bottom-left corner and keeps the credit off the bar.
        desktop keeps its row of pills */
-    @media (max-width: 640px) {
+    @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
       #bottom-actions {
         left: var(--safe-left);
         right: var(--safe-right);
@@ -759,7 +759,7 @@
       height: 26px;
       display: block;
     }
-    @media (max-width: 640px) {
+    @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
       #dock {
         left: 50%;
         right: auto;
@@ -843,7 +843,7 @@
     }
 
 /* larger blue dot on phones: easier to spot under a thumb */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .maplibregl-user-location-dot,
   .maplibregl-user-location-dot::before {
     width: 22px;
@@ -972,7 +972,7 @@
   min-height: 36px;
 }
 #filters-toggle:hover { color: #fff; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #filters-toggle {
     font-size: var(--fs-chrome);
     padding: 11px 6px;
@@ -1017,7 +1017,7 @@
 
 /* the phone-only contribute pill: the bottom-row group above sets inline-flex, so re-hide it here and let only the phone breakpoint show it (r-d2) */
 #contribute-go { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #contribute-go { display: inline-flex; }
 }
 
@@ -1025,7 +1025,7 @@
 #places-toggle[aria-expanded="true"],
 #contribute-go[aria-expanded="true"],
 #dock-toggle[aria-expanded="true"] { color: #fff; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #bottom-actions > [aria-expanded="true"] { background: var(--chrome-line); }
 }
 /* the open summary stops above the bar and scrolls within itself, above
@@ -1034,13 +1034,13 @@
 #counts { max-height: calc(100dvh - var(--bar-clear, 80px) - 84px); overflow-y: auto; overscroll-behavior: contain; }
 /* between a phone and a wide screen the centred summary would run under
    the links at top right, so it sits at the left edge instead */
-@media (min-width: 641px) and (max-width: 1000px) {
+@media (min-width: 641px) and (max-width: 1000px) and (min-height: 481px), (min-width: 641px) and (max-width: 1000px) and (pointer: fine) {
   #counts-wrap { align-items: flex-start; padding-left: var(--safe-left, 12px); }
   #counts-wrap > #key-wrap { align-items: flex-start; }
 }
 /* the bar's cells take their labels' width, the rest shared out, so
    "Countries" and "Contribute" stay whole beside the Places cell */
-@media (min-width: 360px) and (max-width: 640px) {
+@media (min-width: 360px) and (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #bottom-actions { grid-auto-columns: auto; }
   #bottom-actions > .bar-cell { padding: 6px 4px; }
 }
@@ -1177,7 +1177,7 @@
 /* a country page on a phone keeps a visible way back to the global map
    once the first-visit card is gone (the wordmark that carries it hides) */
 #global-back { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #global-back {
     position: fixed;
     z-index: 12;
@@ -1199,7 +1199,7 @@
    the country list, whose first row carries the pill's own action (the
    census switch or the offer of another country); labels stay at 12 px */
 #datamaps-caret .dm-cell-label { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #datamaps-pill {
     grid-column: auto;
     display: flex;
@@ -1277,4 +1277,28 @@
   text-align: left;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* a phone's bar never cuts a label short: each cell is at least as wide as
+   its label, and when the five no longer fit in one row (a larger text
+   setting, or a phone at 200 per cent) the bar takes a second row */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #bottom-actions { display: flex; flex-wrap: wrap; }
+  #bottom-actions > .shell-pill,
+  #bottom-actions > #datamaps-pill { flex: 1 1 auto; min-width: max-content; }
+  #bottom-actions > #filters-clear { flex: none; min-width: 0; }
+  #bottom-actions .bar-label,
+  #datamaps-go > span:not(.dm-dot):not(.dm-offer-arrow) { overflow: visible; text-overflow: clip; }
+  #bottom-actions > .bar-cell,
+  #datamaps-go,
+  #datamaps-caret { font-size: 0.75rem; }
+  /* the open search keeps within the screen above the bar and scrolls, so
+     its field stays in view however long the list of suggestions */
+  #dock {
+    max-height: calc(100vh - var(--bar-clear, 80px) - var(--safe-top) - 16px);
+    max-height: calc(100dvh - var(--bar-clear, 80px) - var(--safe-top) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #dock .suggest-list { max-height: max(96px, min(50vh, 18rem, calc(100dvh - var(--bar-clear, 80px) - 280px))); }
 }

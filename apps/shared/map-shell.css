@@ -151,7 +151,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   white-space: nowrap;
 }
 .shell-toast.visible { opacity: 1; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .shell-toast {
     font-size: var(--fs-chrome);
     padding: 8px 14px;
@@ -163,7 +163,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 }
 
 /* touch floor: thumb-sized targets on phones (style-guide rule) */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .shell-touch { min-height: 44px; min-width: 44px; }
 }
 
@@ -178,7 +178,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
    see the contribute block below). the class qualifier outranks the
    surface sheets' unqualified #wordmark display rules, which load after
    this sheet and would otherwise win the cascade tie */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #wordmark.shell-pill { display: none; }
 }
 
@@ -288,7 +288,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .census-card-popup .maplibregl-popup-content { overflow-y: auto; touch-action: pan-y; }
 .place-card-popup .popup-header { padding-right: 32px; }
 /* a card never runs past the edge of a phone's screen */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .place-card-popup, .census-card-popup { max-width: calc(100vw - 24px) !important; }
 }
 /* below 300 px (a phone at 200 per cent) each fact takes its own lines */
@@ -492,7 +492,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* opened on a wide map, a long census credit wraps beside the control
    stack and scrolls past six lines, rather than running across the
    action row */
-@media (min-width: 641px) {
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
   .map-chrome .maplibregl-ctrl-attrib.maplibregl-compact-show {
     max-width: min(560px, 44vw);
     max-height: calc(6 * 1.4em + 26px);
@@ -630,7 +630,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .panel-note { margin: 2px 10px 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
 #contribute-minor { display: flex; flex-wrap: wrap; gap: 2px; }
 #contribute-go { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #contribute-go { display: inline-flex; }
   #contribute-panel {
     left: var(--safe-left);
@@ -729,7 +729,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   bottom: calc(var(--bar-clear, 64px) + 8px);
   width: min(360px, 42vw);
 }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #places-panel {
     left: var(--safe-left);
     right: var(--safe-right);
@@ -801,14 +801,14 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   .place-row-distance { align-self: start; }
 }
 /* the map's controls step left of an open side panel */
-@media (min-width: 641px) {
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
   body.places-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(360px, 42vw) + var(--safe-right)); }
 }
 
-/* type in rem inside the card, the list, the summary and the panels, so a
-   visitor's larger text setting scales them; the pills keep their px */
+/* type in rem inside the card, the list, the summary, the panels and the
+   top pills, so a visitor's larger text setting scales them */
 .maplibregl-popup-content, #counts, .shell-sheet, .shell-panel, #census-panel,
-#census-fold, #dock, #onboard, .suggest-list {
+#census-fold, #dock, #onboard, .suggest-list, #counts-bar, #data-pill, #global-back {
   --fs-chrome-xs: 0.8125rem;
   --fs-chrome: 0.875rem;
   --fs-chrome-lg: 1rem;
@@ -946,16 +946,16 @@ body.summary-open .shell-banner {
 
 /* on a phone one sheet shows at a time: the open summary hides the census
    controls behind it, and an open place card the round refresh button */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   body.summary-open #top-center-controls { visibility: hidden; }
-  body:has(.maplibregl-popup.place-card-popup) #corner-refresh { visibility: hidden; }
-  .maplibregl-popup.place-card-popup { z-index: 4; }
+  body:has(.maplibregl-popup.place-card-popup, .maplibregl-popup.census-card-popup) #corner-refresh { visibility: hidden; }
+  .maplibregl-popup.place-card-popup, .maplibregl-popup.census-card-popup { z-index: 4; }
 }
 
 /* the first screen's bar names the search cell as the map's own bar does:
    "Search & Filters" on a wide screen, "Search" on a phone */
 .boot-bar .bar-label-short { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .boot-bar .bar-label-long { display: none; }
   .boot-bar .bar-label-short { display: inline; }
 }
@@ -973,3 +973,25 @@ body.summary-open .shell-banner {
 }
 .maplibregl-popup .maplibregl-popup-content .place-facts .place-attr-val { min-width: 0; overflow-wrap: break-word; }
 
+
+/* small links answer a finger at 44 px: "Ask to join" beside the report
+   route and in the report banner */
+@media (pointer: coarse) {
+  #contribute-report .invited-note a,
+  .shell-banner .shell-banner-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 6px; }
+}
+/* a card's close button keeps its whole focus ring inside the card */
+.maplibregl-popup-close-button:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+
+.maplibregl-popup .maplibregl-popup-content .place-facts.place-facts-stacked { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.maplibregl-popup .maplibregl-popup-content .place-facts.place-facts-stacked .place-attr-key { margin-top: 6px; }
+/* the map's own 12px/20px font fixes the line height in pixels; a card's
+   lines grow with its text instead, so a larger text setting never overlaps
+   them */
+.maplibregl-map .maplibregl-popup-content { line-height: 1.43; }
+/* on a phone a card covers the map's corner buttons outright: nothing shows
+   through its text */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .maplibregl-popup.place-card-popup .maplibregl-popup-content,
+  .maplibregl-popup.census-card-popup .maplibregl-popup-content { background: rgba(15, 23, 42, 0.98); }
+}
