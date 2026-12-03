@@ -31,6 +31,14 @@
    maplibre popups, so the light working tools that also link this sheet
    keep their own --ink and --muted */
 .map-chrome, .maplibregl-popup-content {
+  /* the surface and text colours, named once: the opaque surface the sheets
+     and cards sit on, the sheet face over the map, the hairline, the inner
+     wash, the ink and its muted form, the action and focus blue, and the
+     caution yellow. ink, muted and caution hold 4.5:1 on the surface; the
+     action holds 3:1 on the surface and on the light basemap
+     (palette.test.cjs) */
+  --surface: #0f172a;
+  --surface-sheet: rgba(15, 23, 42, 0.96);
   --chrome-face: rgba(15, 23, 42, 0.85);
   --chrome-line: rgba(255, 255, 255, 0.16);
   --chrome-wash: rgba(255, 255, 255, 0.08);
@@ -720,7 +728,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: rgba(15, 23, 42, 0.96);
+  background: var(--surface-sheet);
   border: 1px solid var(--chrome-line);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-2);

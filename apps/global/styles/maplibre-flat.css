@@ -1544,7 +1544,7 @@ body #census-panel { background: rgb(15, 23, 42); }
   box-sizing: border-box;
   width: min(340px, calc(100vw - 2 * var(--safe-left)));
   padding: 8px 12px 10px 14px;
-  background: rgba(15, 23, 42, 0.96);
+  background: var(--surface-sheet);
   border: 1px solid var(--chrome-line);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-2);

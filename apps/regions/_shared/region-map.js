@@ -4692,15 +4692,20 @@ const keyWrap = document.getElementById("key-wrap");
 // set by syncKeyToDots when "Points: off" leaves the key describing
 // nothing; updateCounts folds it into the toggle's disabled state
 let keyDotsOff = false;
+// the tradition palette, recorded here once: each tradition keeps its hue
+// family, every colour holds 3:1 against the dark and satellite basemaps
+// (the dot's dark ring carries it on the light ones), and every pair stays
+// apart (CIEDE2000 10 or more) in ordinary vision and under simulated
+// protanopia, deuteranopia and tritanopia. palette.test.cjs checks all three
 const countLabels = [
-  { key: "christian", label: "Christian", color: "#e11d48" },
-  { key: "muslim", label: "Muslim", color: "#16a34a" },
-  { key: "hindu", label: "Hindu", color: "#f97316" },
-  { key: "buddhist", label: "Buddhist", color: "#facc15" },
-  { key: "jewish", label: "Jewish", color: "#2563eb" },
-  { key: "sikh", label: "Sikh", color: "#7c3aed" },
-  { key: "shinto", label: "Shinto", color: "#ec4899" },
-  { key: "taoist", label: "Taoist", color: "#06b6d4" },
+  { key: "christian", label: "Christian", color: "#fd4c63" },
+  { key: "muslim", label: "Muslim", color: "#3f9f72" },
+  { key: "hindu", label: "Hindu", color: "#e48509" },
+  { key: "buddhist", label: "Buddhist", color: "#dcce36" },
+  { key: "jewish", label: "Jewish", color: "#5992fd" },
+  { key: "sikh", label: "Sikh", color: "#c4b1ff" },
+  { key: "shinto", label: "Shinto", color: "#de5ac3" },
+  { key: "taoist", label: "Taoist", color: "#64e0df" },
   { key: "unknown", label: "Unknown", color: "#9ca3af" }
 ];
 // one tradition shown alone (its key), or null for all; and why the place

@@ -835,7 +835,7 @@
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .census-area-pick { display: inline-flex; align-items: center; }
 }
-.cell-missing { color: #64748b; font-style: italic; }
+.cell-missing { color: var(--muted); font-style: italic; }
 @media (pointer: coarse) {
   .compare-actions button, .census-card-actions button, .census-area-pick, .area-pick-cancel { min-height: 44px; }
 }
@@ -868,7 +868,7 @@
   gap: 12px;
   box-sizing: border-box;
   padding: 6px 6px 6px 16px;
-  background: rgba(15, 23, 42, 0.96);
+  background: var(--surface-sheet);
   border: 1px solid var(--action);
   border-radius: var(--r-pill);
   box-shadow: var(--shadow-2);
