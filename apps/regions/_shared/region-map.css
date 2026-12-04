@@ -872,7 +872,7 @@ body.compare-open #census-panel { visibility: hidden; }
   .census-area-pick { display: inline-flex; align-items: center; }
 }
 .cell-missing { color: var(--muted); font-style: italic; }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
   .compare-actions button, .census-card-actions button, .census-area-pick, .area-pick-cancel { min-height: 44px; }
 }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
@@ -963,11 +963,11 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
    keeps to one line under the pill, "Select an area" waits in the panel
    (its area finder), and the open panel takes the screen (maplibre-flat.css) */
 @media (max-height: 340px) {
-  /* the right-hand 104 px hold Reset and the credit's disc */
+  /* Reset and the credit's disc sit in the row below, at the right */
   #top-center-controls { left: var(--safe-left); right: var(--safe-right); transform: none; }
-  #census-fold-row { left: 12px; right: auto; transform: none; width: calc(100vw - var(--safe-left) - var(--safe-right) - 136px); max-width: none; margin-left: -12px; }
+  #census-fold-row { left: 12px; right: auto; transform: none; width: calc(100vw - var(--safe-left) - var(--safe-right) - 104px); max-width: none; margin-left: -12px; }
   #census-fold-row .census-fold-text { display: flex; gap: 0; white-space: nowrap; min-width: 0; }
-  #census-fold-row .census-fold-metric { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #census-fold-row .census-fold-metric { white-space: nowrap; overflow: hidden; text-overflow: clip; }
   #census-fold-row .census-fold-change-short { display: none; }
   #census-select-area { display: none; }
 }

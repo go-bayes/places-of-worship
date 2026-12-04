@@ -54,11 +54,13 @@ assert.match(era, /"circle-stroke-color", factor \? \["case", timeLaterCondition
 assert.match(era, /if \(factor \|\| syncPlaceDotEra\.hollow\)/, "the plain ring comes back when recorded starts close");
 checks += 5;
 
-// when play ends: the decade that added the most places in view, ties to
-// the earlier; undated and future years are left out
-assert.deepEqual({ ...api.busiestDecade([1905, 1911, 1912, 1913, 1921, 1922, 1923, 0, 2999], 2026) }, { decade: 1910, count: 3 });
+// when play ends: the decade with the most recorded starts in view, every
+// tied decade named; undated and future years are left out
+assert.deepEqual(plain(api.busiestDecade([1905, 1911, 1912, 1913, 1921, 1922, 1923, 0, 2999], 2026)), { decade: 1910, count: 3, tied: [1910, 1920] });
+assert.deepEqual(plain(api.busiestDecade([1905, 1911, 1912], 2026)), { decade: 1910, count: 2, tied: [1910] });
 assert.equal(api.busiestDecade([], 2026), null);
-assert.equal(api.busiestDecadeSentence({ decade: 1960, count: 1234 }), "The 1960s added the most places in view: 1,234 with a recorded start in that decade.");
+assert.equal(api.busiestDecadeSentence({ decade: 1960, count: 1234, tied: [1960] }), "The 1960s hold the most recorded starts among the places in view: 1,234.");
+assert.equal(api.busiestDecadeSentence({ decade: 1910, count: 3, tied: [1910, 1920] }, 6, 2), "The 1910s and 1920s tie for the most recorded starts among the places in view: 3 each. 6 places have a recorded start and 2 have none.");
 assert.equal(api.busiestDecadeSentence(null), "");
 assert.equal(api.startedInDecade({ start_date: "1964-05" }, 1960), true);
 assert.equal(api.startedInDecade({ start_date: "1970" }, 1960), false);

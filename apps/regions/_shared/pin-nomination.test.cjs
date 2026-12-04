@@ -46,6 +46,9 @@ function load({ portal = null, rc = {}, region = null } = {}) {
     loadExactRegions: async () => null,
     window: { POW_COUNTRY_REGISTRY: { countries: [{ code: "nz" }, { code: "uk" }, { code: "fj" }] } },
     normaliseLng,
+    // no location fix and no place card: the pin's card offers no directions
+    sessionFixes: [], userLocation: null, lastCardPlace: null, loadedPlaceItems: () => [],
+    directionsOrigin: () => "", pinDirectionsTarget: () => null,
     escText: (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
   };
   const context = vm.createContext(sandbox);
@@ -169,9 +172,11 @@ function descendants(node) {
 function loadCard(opts, cleared) {
   const ctx = load(opts);
   const body = lift("function pinCardElement(");
+  // no fix this session and no place card opened: the card offers no directions
+  Object.assign(ctx, { sessionFixes: [], userLocation: null, lastCardPlace: null, loadedPlaceItems: () => [] });
   ctx.clearPin = () => { cleared.count += 1; };
   ctx.loadExactRegions = async () => null;
-  vm.runInContext(`${body}\nthis.pinCardElement = pinCardElement;`, ctx);
+  vm.runInContext(`${body}\n${lift("function haversineMetres(")}\n${lift("function directionsOrigin(")}\n${lift("function directionsUrl(")}\n${lift("function pinDirectionsTarget(")}\nthis.pinCardElement = pinCardElement; this.pinDirectionsTarget = pinDirectionsTarget;`, ctx);
   return ctx;
 }
 
@@ -184,7 +189,7 @@ function loadCard(opts, cleared) {
   assert.ok(nodes.some((n) => n.textContent === "-41.28650, 174.77620"), "the card shows the pin to five decimals");
   const links = nodes.filter((n) => n.tag === "a");
   assert.equal(links.length, 1, "one link");
-  assert.equal(links[0].textContent, "Report a missing place here");
+  assert.equal(links[0].textContent, "Sign in to report a place here", "the action says that the next step is to sign in");
   assert.ok(nodes.some((n) => n.className === "pin-card-note" && /^For invited contributors/.test(n.textContent)), "the card says who reporting is for before the hand-off");
   assert.equal(
     links[0].attributes.href,
@@ -199,6 +204,28 @@ function loadCard(opts, cleared) {
   assert.equal(cleared.count, 0, "building the card clears nothing");
   buttons[0].handlers.click({ stopPropagation() {} });
   assert.equal(cleared.count, 1, "Remove pin clears the pin");
+}
+
+// with a place card opened and the pin 2 km or more from every fix, the card
+// offers directions from the pin and says what goes to google; beside a fix
+// it offers none
+{
+  const ctx = loadCard({ rc: { countryCode: "nz" } }, { count: 0 });
+  Object.assign(ctx, { map: { getSource() {} }, lastCardPlace: { name: "St Paul's", coords: [174.78, -41.28] } });
+  const nodes = descendants(ctx.pinCardElement({ lng: 174.7, lat: -41.3 }, stubDocument()));
+  const go = nodes.find((n) => n.className === "pin-card-directions");
+  assert.equal(go.textContent, "Directions from this pin to St Paul's");
+  assert.match(go.attributes.href, /destination=-41\.280000,174\.780000.*&origin=-41\.300000,174\.700000$/);
+  assert.ok(nodes.some((n) => n.className === "pin-card-note pin-card-sends" && n.textContent === "Sends this pin's position (-41.30000, 174.70000) and St Paul's to Google Maps."));
+  ctx.sessionFixes = [[174.701, -41.301]];
+  const near = descendants(ctx.pinCardElement({ lng: 174.7, lat: -41.3 }, stubDocument()));
+  assert.equal(near.filter((n) => n.className === "pin-card-directions").length, 0, "no directions from a pin beside a fix");
+  // without a place card: the nearest named place within 20 km, never an
+  // approximate one
+  Object.assign(ctx, { placeDisplayName: (p) => p.name || "", isApproximatePlace: (p) => Boolean(p.approx) });
+  const items = [{ coords: [174.71, -41.3], props: { name: "Near", approx: true } }, { coords: [174.72, -41.3], props: { name: "Chapel" } }, { coords: [175.5, -41.3], props: { name: "Far" } }];
+  assert.equal(JSON.parse(JSON.stringify(ctx.pinDirectionsTarget([174.7, -41.3], null, items))).name, "Chapel");
+  assert.equal(ctx.pinDirectionsTarget([174.7, -41.3], null, items.slice(2)), null, "nothing named within 20 km");
 }
 
 // an unwrapped longitude shows and links wrapped
@@ -269,10 +296,12 @@ function loadCard(opts, cleared) {
     clearTimeout() {},
     loadExactRegions: async () => null
   });
-  const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "pinPlaceWords", "movePinByKey", "onPinKeydown"];
+  const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "pinPlaceWords", "movePinByKey", "onPinKeydown",
+    "haversineMetres", "compassPoint", "bearingDegrees", "distanceWords", "pinMoveWords"];
   const pinKeyConsts = runtime.slice(runtime.indexOf("const PIN_KEY_STEP_PX"), runtime.indexOf("let pinMoveSayTimer = null;"));
   vm.runInContext(
-    `${liftConst("PIN_CARD_OFFSETS")}\n${pinKeyConsts}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinCardContent = null, pinLocation = null, activePlacePopup = null, pinKeyHeld = "", pinMoveSayTimer = null;\n` +
+    `${liftConst("PIN_CARD_OFFSETS")}\n${pinKeyConsts}\nlet pinMarker = null, pinDragging = false, pinCard = null, pinCardContent = null, pinLocation = null, activePlacePopup = null, pinKeyHeld = "", pinMoveSayTimer = null, pinKeyOrigin = null;\n` +
+      `const COMPASS_POINTS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];\nfunction basemapNameAt() { return "on Cuba Street"; }\nfunction endReportFollowUp() {}\n` +
       `${names.map((name) => lift(`function ${name}(`)).join("\n")}\n` +
       `${names.map((name) => `this.${name} = ${name};`).join("")}\n` +
       `this.isCardOpen = () => pinCard !== null;`,
@@ -305,9 +334,12 @@ function loadCard(opts, cleared) {
     press("ArrowUp");
     assert.equal(ctx.isCardOpen(), false, "moving the pin closes its card");
     assert.equal(ctx.referenceChanges, changes + 1, "moving the pin updates what depends on it");
-    assert.match(ctx.said, /^Pin moved to -41\.18650, 174\.77620\.$/, "the move is announced with the new place");
+    // how far and which way from where the pin was set, and the street the
+    // background map names there (one degree is 100 px on this stub map)
+    assert.equal(ctx.said, "Pin moved 11 km north, on Cuba Street.", "the move is announced as a distance, a direction and a street");
     press("ArrowDown");
-    assert.match(ctx.said, new RegExp(`^Pin moved to ${before.lat.toFixed(5).replace(".", "\\.")}, `), "and back");
+    assert.equal(ctx.said, "Pin back where it started, on Cuba Street.", "and back");
+    assert.ok(before, "the pin started here");
     // Enter opens the card again, as the checks below expect
     press("Enter");
   }
@@ -477,7 +509,17 @@ function loadCard(opts, cleared) {
   vm.runInContext(lift("function pinPlaceWords(") + "\nthis.pinPlaceWords = pinPlaceWords;", ctx);
   assert.equal(ctx.pinPlaceWords("Pin moved to", { lng: 174.7787912, lat: -41.2918634 }), "Pin moved to -41.29186, 174.77879.");
   const move = lift("function movePinByKey(");
-  assert.ok(/PIN_ARROWS/.test(move) && /referenceChanged\(\)/.test(move) && /announce\(pinPlaceWords\("Pin moved to"/.test(move), "an arrow key moves the pin, updates what depends on it and announces where");
+  assert.ok(/PIN_ARROWS/.test(move) && /referenceChanged\(\)/.test(move) && /announce\(pinMoveWords\(/.test(move), "an arrow key moves the pin, updates what depends on it and announces how far and which way");
+  // the words: metres to the nearest 5 under a kilometre, a compass point
+  vm.runInContext(["haversineMetres", "compassPoint", "bearingDegrees", "distanceWords", "pinMoveWords"].map((n) => lift(`function ${n}(`)).join("\n") +
+    '\nconst COMPASS_POINTS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];\nthis.pinMoveWords = pinMoveWords; this.distanceWords = distanceWords; this.compassPoint = compassPoint;', ctx);
+  assert.equal(ctx.distanceWords(7.4), "7 m");
+  assert.equal(ctx.distanceWords(42), "40 m");
+  assert.equal(ctx.distanceWords(1530), "1.5 km");
+  assert.equal(ctx.compassPoint(44), "north-east");
+  assert.equal(ctx.compassPoint(350), "north");
+  assert.equal(ctx.pinMoveWords([174.7762, -41.2865], [174.7766, -41.2862], "on Cuba Street"), "Pin moved 45 m north-east, on Cuba Street.");
+  assert.equal(ctx.pinMoveWords([174.7762, -41.2865], [174.7762, -41.2865]), "Pin back where it started.");
   assert.ok(/movePinByKey\(event\)/.test(lift("function onPinKeydown(")), "the pin's keydown moves it before anything else");
   assert.ok(runtime.includes('pinPlaceWords("Enter drops the pin at"'), "report mode names the centre the pin would drop at");
   assert.ok(runtime.includes('"Planning pin: show options. Arrow keys move it"'), "the pin's name says the arrow keys move it");

@@ -22,7 +22,7 @@ function constant(name) {
 const sandbox = { summaryRows: (s) => Object.entries(s.counts).map(([key, count]) => ({ key, count })), countLabels: {} };
 vm.createContext(sandbox);
 vm.runInContext(["SEARCH_MIN_CHARS"].map(constant).join("") + ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "cityCandidates", "countryCandidates", "censusAreaMatches",
-  "haversineMetres", "distinctAddresses", "directionsOrigin", "summaryHeading",
+  "haversineMetres", "distinctAddresses", "directionsOrigin", "directionsUrl", "summaryHeading",
   "pinnedViewRecord", "pinCompareRows", "pinCoverageWords"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
@@ -85,10 +85,15 @@ assert.equal(call("directionsOrigin", pin, []), "&origin=-41.300000,174.700000",
 assert.equal(call("directionsOrigin", pin, [[174.701, -41.301]]), "", "a pin beside a fix is not sent");
 assert.equal(call("directionsOrigin", pin, [[174.9, -41.1]]), "&origin=-41.300000,174.700000", "a pin far from every fix");
 assert.equal(call("directionsOrigin", null, [[174.9, -41.1]]), "", "no pin, no origin: the visitor's fix is never an origin");
+// a place card's Directions sends the destination alone; only the pin's own
+// card adds the pin as the origin, and says so
 const du = lift("directionsUrl");
-assert.match(du, /directionsOrigin\(pin, fixes\)/);
-assert.match(du, /fixes = \[\.\.\.sessionFixes, \.\.\.\(userLocation \? \[userLocation\] : \[\]\)\]/, "every fix this session and the last one");
-assert.doesNotMatch(du, /userLocation\[|userLocation\.toFixed/, "the fix itself is never written into the link");
+assert.doesNotMatch(du, /pinLocation|sessionFixes|userLocation/, "a place card's link carries no origin of its own");
+assert.equal(call("directionsUrl", "-41.300000", "174.700000"), "https://www.google.com/maps/dir/?api=1&destination=-41.300000,174.700000&travelmode=walking");
+const pinCard = lift("pinCardElement");
+assert.match(pinCard, /directionsOrigin\(pin, fixes\)/, "the pin's card checks the pin against every fix");
+assert.match(pinCard, /Directions from this pin to/);
+assert.match(pinCard, /Sends this pin's position/);
 checks += 7;
 
 // a city start opens "Traditions in <city>"; a searched place keeps "near"
@@ -108,8 +113,8 @@ assert.match(lift("attachSuggestions"), /if \(result\.several && options\.length
 assert.match(lift("lookUpAddress"), /if \(result\.several && searchSuggest\) \{[\s\S]*?searchSuggest\.show\(/);
 // a lookup names its service and its fallback, and can be cancelled
 const sc = lift("searchCandidates");
-assert.match(sc, /lookupStage\(`Looking up “\$\{query\}” with \$\{ADDRESS_SERVICE\}…`\)/);
-assert.match(sc, /trying \$\{FALLBACK_SERVICE\}…/);
+assert.match(sc, /lookupStage\(lookupStageWords\(query, ADDRESS_SERVICE\)\)/);
+assert.match(sc, /lookupStage\(lookupStageWords\(query, FALLBACK_SERVICE, askedServices\[0\]\)\)/);
 assert.match(sc, /photonLookup\(query, opts\.signal\)/);
 assert.match(sc, /nominatimLookup\(query, opts\.signal\)/);
 assert.match(lift("lookupStage"), /cancel\.addEventListener\("click", \(\) => \{\n\s*if \(lookupController\) lookupController\.abort\(\);/);

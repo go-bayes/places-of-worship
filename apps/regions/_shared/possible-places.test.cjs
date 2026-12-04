@@ -140,6 +140,9 @@ function context(map, extra = {}) {
     CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}", possible: "https://tiles.placemap.org/places-v2-20260901-possible/{z}/{x}/{y}" } },
     currentFilterClauses: () => ["==", ["get", "religion"], "muslim"],
     pinLocation: null, userLocation: null, sessionFixes: [],
+    // no shapes at city zoom here (shapes.test.cjs checks them)
+    dotShapesOn: false, dotMarkZoom: 13, SHAPE_MIN_ZOOM: 11, withShapeGap: (expr) => expr, shapedCondition: () => true,
+    timeState: { on: false, only: null, decade: null }, lastCardPlace: null,
     countLabels: palette.countLabels, KNOWN_RELIGIONS: palette.KNOWN_RELIGIONS,
     maplibregl: { Popup },
     placesDotState: { mode: null, future: false, possible: false },

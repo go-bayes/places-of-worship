@@ -21,7 +21,7 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["PLACE_LABEL_RANK"].map(constant).join("") +
-  ["haversineMetres", "roundNearFixes", "cameraHashValue", "shareableView", "pinStoredRecord", "pinLinkHash", "placeLabelNear", "pinColumnLabels"].map(lift).join("\n") +
+  ["haversineMetres", "roundNearFixes", "cameraHashValue", "shareableView", "pinStoredRecord", "pinLinkHash", "placeLabelNear", "pinViewName", "pinColumnLabels"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -87,8 +87,9 @@ assert.equal(call("placeLabelNear", drawn, [174.777, -41.29]), "Wellington", "a 
 assert.equal(call("placeLabelNear", drawn.slice(0, 1).concat(drawn.slice(2, 3)), [174.777, -41.293]), "Te Aro");
 assert.equal(call("placeLabelNear", [label("city", "東京", [139.69, 35.69], { "name:en": "Tokyo" })], [139.7, 35.7]), "Tokyo", "the English name where the map has one");
 assert.equal(call("placeLabelNear", [label("peak", "Mount Victoria", [174.79, -41.3])], [174.79, -41.3]), "", "a hill is not a place's name");
-assert.deepEqual(call("pinColumnLabels", "Auckland", "Wellington"), ["Auckland", "Wellington"]);
-assert.deepEqual(call("pinColumnLabels", "Wellington", "Wellington"), ["Wellington (pinned)", "Wellington (now)"]);
+// a column is named as a view near a place, never as the place itself
+assert.deepEqual(call("pinColumnLabels", "Auckland", "Wellington"), ["View near Auckland", "View near Wellington"]);
+assert.deepEqual(call("pinColumnLabels", "Wellington", "Wellington"), ["View near Wellington (pinned)", "View near Wellington (now)"]);
 assert.deepEqual(call("pinColumnLabels", "", ""), ["Pinned view", "This view"]);
 checks += 7;
 

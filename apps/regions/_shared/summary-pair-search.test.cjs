@@ -25,10 +25,12 @@ const sandbox = {
   geocodeZoom: (kind) => ({ City: 12, Town: 12, Suburb: 14, Village: 14, Locality: 14 }[kind] || 15)
 };
 vm.createContext(sandbox);
-vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD"].map(constant).join("") +
-  ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "haversineMetres", "summaryTotalLine", "summaryFooterLine",
-    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinLargestDifference", "pinCompareRows", "pinLinkHash", "shareableView", "roundNearFixes", "cameraHashValue",
-    "localSearchCandidates", "basemapLabelCandidates", "plausibleAddresses", "searchButtonWords", "readyCompareLabel"].map(lift).join("\n") +
+vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_PLACES", "LOOKUP_TIMEOUT_MS"].map(constant).join("") +
+  ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "haversineMetres", "summaryTotalLine", "summaryFooterLine", "summaryCoverageWords",
+    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinTooSmall", "pinLargestDifference", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
+    "pinCompareRows", "pinLinkHash", "shareableView", "roundNearFixes", "cameraHashValue", "readyPairCities",
+    "localSearchCandidates", "basemapLabelCandidates", "withoutCityRepeats", "censusLevelsFromPage", "cachedAreaEntries", "cachedAreaCandidates",
+    "plausibleAddresses", "searchButtonWords", "readyCompareLabel", "lookupStageWords", "noResultWords"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -42,6 +44,15 @@ assert.equal(call("summaryFooterLine", { iso: "2026-09-01", words: "1 September 
 assert.equal(call("summaryFooterLine", null), "OpenStreetMap · blank areas may be unmapped");
 checks += 6;
 
+// beside the total: what it covers and how complete it is
+assert.equal(call("summaryCoverageWords", { state: "ready" }), "Every place drawn in view. OpenStreetMap records, not reviewed by the project.");
+assert.match(call("summaryCoverageWords", { state: "ready", sampled: true }), /^A sample drawn at this zoom; zoom in to count every place\./);
+assert.match(call("summaryCoverageWords", { state: "ready", partial: true }), /^Still loading/);
+assert.match(call("summaryCoverageWords", { state: "ready", coverage: "partial" }), /^Partial: some places in view could not load\./);
+assert.equal(call("summaryCoverageWords", { state: "ready", period: true }), "Dated places drawn for the census year, in view.");
+assert.equal(call("summaryCoverageWords", { state: "loading" }), "");
+checks += 6;
+
 // a pinned record keeps its snapshot and, under recorded starts, its year
 const ready = { state: "ready", total: 10, counts: { christian: 8, muslim: 2 } };
 const rec = call("pinnedViewRecord", ready, "Te Aro", [174.7765123, -41.2905123], 14.123, "2026-09-01");
@@ -49,25 +60,60 @@ assert.equal(rec.snap, "2026-09-01");
 assert.equal(rec.by, null, "no recorded-start year without the control");
 assert.equal(call("pinnedViewRecord", { ...ready, timeEnd: 1959 }, "Te Aro", [174.77, -41.29], 14).by, 1959);
 assert.equal(call("pinnedViewRecord", { ...ready, timeEnd: 2026, timePresent: true }, "Te Aro", [174.77, -41.29], 14).by, null, "at present every place counts");
-checks += 4;
+// on a country page the column keeps its own places layer and census year
+const dated = call("pinnedViewRecord", { ...ready, period: true }, "Te Aro", [174.77, -41.29], 14, null, 2018);
+assert.equal(dated.layer, "period");
+assert.equal(dated.year, 2018);
+assert.equal(rec.layer, "all");
+assert.equal(rec.year, null);
+checks += 8;
 
 // each column says what it counts: snapshot, scope and rule
-assert.deepEqual(call("pinColumnFacts", { by: null }, "1 September 2026"), { snapshot: "OpenStreetMap snapshot 1 September 2026", scope: "the whole view", rule: "all places, dated or not" });
+assert.deepEqual(call("pinColumnFacts", { by: null }, "1 September 2026"), { snapshot: "OpenStreetMap snapshot 1 September 2026", scope: "every mapped place in its view", rule: "all places, dated or not" });
 assert.equal(call("pinColumnFacts", { by: 1959, sampled: true }, null).rule, "only places with a recorded start by 1959");
 assert.equal(call("pinColumnFacts", { sampled: true }, null).scope, "a sample drawn at this zoom");
 assert.equal(call("pinColumnFacts", { partial: true }, null).scope, "partial: some places could not load");
+assert.deepEqual(call("pinColumnFacts", { layer: "period", year: 2018 }, "1 September 2026"), { snapshot: "dated places for the census year", scope: "every mapped place in its view", rule: "only places with a recorded start by 2018, the census year" });
+checks += 5;
+
+// the facts both columns share are said once, beneath them; those that
+// differ are named per view
+assert.equal(call("pinSharedFacts", { by: null }, { by: null }, ["the view near A", "the view near B"], ["1 September 2026", "1 September 2026"]),
+  "Both: OpenStreetMap snapshot 1 September 2026; every mapped place in its view; all places, dated or not.");
+assert.equal(call("pinSharedFacts", { layer: "period", year: 2018 }, { layer: "all" }, ["the view near A", "the view near B"], ["1 September 2026", "1 September 2026"]),
+  "Both: every mapped place in its view. The view near A: dated places for the census year; only places with a recorded start by 2018, the census year. The view near B: OpenStreetMap snapshot 1 September 2026; all places, dated or not.");
+checks += 2;
+
+// a pinned view is named as a view near a place, with its count
+assert.equal(call("pinViewName", "Wellington", "Pinned view"), "View near Wellington");
+assert.equal(call("pinViewName", "", "Pinned view"), "Pinned view");
+assert.equal(call("pinColumnTitle", "View near Wellington", 34), "View near Wellington (34 places)");
+assert.equal(call("pinColumnTitle", "View near Wellington", 1), "View near Wellington (1 place)");
 checks += 4;
 
-// one sentence names the largest difference in share
+// one sentence names the largest difference, with its counts; a view under
+// PAIR_MIN_TOTAL places, or a difference resting on fewer than
+// PAIR_MIN_PLACES places, gives counts only
 const rows = [
-  { key: "christian", word: "Christian", aShare: 88.9, bShare: 87.5 },
-  { key: "muslim", word: "Muslim", aShare: 2.8, bShare: 12.5 },
-  { key: "unrecorded", word: "Tradition not recorded", aShare: 0, bShare: 40 }
+  { key: "christian", word: "Christian", a: 32, b: 7, aShare: 88.9, bShare: 77.8 },
+  { key: "muslim", word: "Muslim", a: 1, b: 1, aShare: 2.8, bShare: 11.1 },
+  { key: "unrecorded", word: "Tradition not recorded", a: 0, b: 4, aShare: 0, bShare: 40 }
 ];
-assert.equal(call("pinLargestDifference", rows, ["Wellington", "Hataitai"]), "The largest difference is Muslim: 2.8% of mapped places in Wellington, 12.5% in Hataitai.");
-assert.equal(call("pinLargestDifference", [{ key: "christian", word: "Christian", aShare: 50, bShare: 50 }], ["A", "B"]), "The traditions hold the same shares in A and B.");
+assert.equal(call("pinLargestDifference", rows, ["the view near Wellington", "the view near Kilbirnie"], [36, 9]),
+  "These views are too small to compare shares. Christian: 32 of 36 mapped places in the view near Wellington, 7 of 9 in the view near Kilbirnie.");
+assert.equal(call("pinTooSmall", 36, 9), true);
+assert.equal(call("pinTooSmall", 36, 20), false);
+const big = [
+  { key: "christian", word: "Christian", a: 99, b: 30, aShare: 93.4, bShare: 96.8 },
+  { key: "muslim", word: "Muslim", a: 2, b: 1, aShare: 1.9, bShare: 3.2 }
+];
+assert.equal(call("pinLargestDifference", big, ["the view near Wellington", "the view near Kilbirnie"], [106, 31]),
+  "The largest difference is Christian: 99 of 106 mapped places in the view near Wellington (93.4%), 30 of 31 in the view near Kilbirnie (96.8%).");
+const thin = [{ key: "muslim", word: "Muslim", a: 2, b: 0, aShare: 1.9, bShare: 0 }, { key: "christian", word: "Christian", a: 98, b: 30, aShare: 92.5, bShare: 93.75 }];
+assert.equal(call("pinLargestDifference", thin, ["A", "B"], [106, 32]), "These views are too small to compare shares. Muslim: 2 of 106 mapped places in A, 0 of 32 in B.", "a difference of two places is no share");
+assert.equal(call("pinLargestDifference", [{ key: "christian", word: "Christian", a: 25, b: 25, aShare: 50, bShare: 50 }], ["A", "B"], [50, 50]), "The traditions hold the same shares in A and B.");
 assert.equal(call("pinLargestDifference", [], ["A", "B"]), "");
-checks += 3;
+checks += 7;
 
 // the pair's link carries each view's recorded-start year beside its camera
 const pinned = { c: [174.7765, -41.2905], z: 14, by: 1959 };
@@ -79,7 +125,22 @@ assert.doesNotMatch(plain.hash, /by=/, "no year without one");
 const alone = call("pinLinkHash", pinned, { center: [174.8, -41.31], zoom: 14, by: 1909 }, true, [], []);
 assert.equal(alone.pair, false);
 assert.match(alone.hash, /^map=[^&]+&by=1959$/, "the pinned view alone carries its own year");
-checks += 5;
+// each column's places layer and census year ride the link, and read back
+const layered = call("pinLinkHash", { c: [174.7765, -41.2905], z: 9, by: null, layer: "period", year: 2018 }, { center: [174.8, -41.31], zoom: 9, layer: "all" }, false, [], ["places=period:2013"]);
+assert.match(layered.hash, /&pinplaces=period:2018$/);
+assert.doesNotMatch(layered.hash, /&places=/, "a column of all mapped places carries no layer");
+assert.deepEqual(call("parsePlacesLayer", "period:2018"), { layer: "period", year: 2018 });
+assert.deepEqual(call("parsePlacesLayer", "period"), { layer: "period", year: null });
+assert.equal(call("parsePlacesLayer", "all"), null);
+checks += 10;
+
+// the ready pair: two of the page's cities, inside the home country when it
+// holds two
+const cities = [{ label: "Wellington", coords: [174.78, -41.29] }, { label: "LA", coords: [-118.24, 34.05] }, { label: "Auckland", coords: [174.76, -36.85] }];
+assert.deepEqual(call("readyPairCities", cities, [166, -47.5, 179, -34]).map((c) => c.label), ["Wellington", "Auckland"]);
+assert.deepEqual(call("readyPairCities", cities, null).map((c) => c.label), ["Wellington", "LA"]);
+assert.equal(call("readyPairCities", cities.slice(0, 1), null), null);
+checks += 3;
 
 // a typed city ranks above places whose names hold the text
 const city = { kind: "address", label: "Wellington", detail: "City" };
@@ -102,7 +163,36 @@ assert.equal(found[0].detail, "Suburb · on the map");
 assert.equal(found[0].areaKind, "Suburb");
 assert.equal(call("basemapLabelCandidates", "welington", labels, [174.77, -41.29])[0].label, "Wellington", "a misspelt name too");
 assert.deepEqual(call("basemapLabelCandidates", "k", labels, null), [], "too short");
-checks += 6;
+// letters swapped are one slip ("auckalnd")
+assert.equal(call("basemapLabelCandidates", "auckalnd", [label("Auckland", "city", [174.76, -36.85])], null)[0].label, "Auckland");
+// one row per place: the page's own city is not offered again from the map
+const welly = call("basemapLabelCandidates", "welington", labels, [174.77, -41.29]);
+assert.deepEqual(call("withoutCityRepeats", welly, [{ label: "Wellington", coords: [174.7762, -41.2865] }]), []);
+assert.equal(call("withoutCityRepeats", welly, [{ label: "Wellington", coords: [-81.07, 26.65] }]).length, 1, "a namesake far away is another place");
+checks += 9;
+
+// a country page's census levels, read from its own text, and its areas
+const pageText = 'censusLevels: {\n  ta: {\n    label: "Territorial authority",\n    boundaries: "data/ta.geojson",\n    summary: "data/s.json",\n    codeProp: "TA_CODE",\n    nameProp: "TA_NAME"\n  }\n},\ndefaultLevel: "ta"';
+assert.deepEqual(call("censusLevelsFromPage", pageText), [{ level: "ta", label: "Territorial authority", boundaries: "data/ta.geojson", codeProp: "TA_CODE", nameProp: "TA_NAME" }]);
+assert.deepEqual(call("censusLevelsFromPage", "no census here"), []);
+const entries = call("cachedAreaEntries", [{ properties: { TA_CODE: "047", TA_NAME: "Wellington City" } }, { properties: { TA_CODE: "", TA_NAME: "x" } }],
+  { level: "ta", label: "Territorial authority", codeProp: "TA_CODE", nameProp: "TA_NAME" }, "New Zealand", "https://religionmap.org/apps/regions/nz/");
+assert.deepEqual(entries, [{ name: "Wellington City", code: "047", kind: "Territorial authority", country: "New Zealand", href: "https://religionmap.org/apps/regions/nz/#area=ta:047" }]);
+assert.deepEqual(call("cachedAreaCandidates", "welli", entries), [{ kind: "cached-area", label: "Wellington City", detail: "Territorial authority · New Zealand · opens its census card", href: "https://religionmap.org/apps/regions/nz/#area=ta:047" }]);
+assert.deepEqual(call("cachedAreaCandidates", "w", entries), [], "too short");
+checks += 5;
+
+// a lookup names the service asked and its limit from the start, and says
+// plainly when nothing was found
+assert.equal(call("lookupStageWords", "zzqx", "Photon"), "Asking Photon for “zzqx” (up to 5 s)…");
+assert.equal(call("lookupStageWords", "zzqx", "OpenStreetMap Nominatim", { service: "Photon", failed: false }), "Photon found nothing. Asking OpenStreetMap Nominatim for “zzqx” (up to 5 s)…");
+assert.equal(call("noResultWords", "zzqx", [{ service: "Photon", failed: false }, { service: "OpenStreetMap Nominatim", failed: false }], false),
+  "Nothing found for “zzqx”: Photon and OpenStreetMap Nominatim have no match. Try a street, a suburb or a town.");
+assert.equal(call("noResultWords", "zzqx", [{ service: "Photon", failed: false }, { service: "OpenStreetMap Nominatim", failed: true }], false),
+  "Nothing found for “zzqx”: Photon has no match. OpenStreetMap Nominatim could not be reached. Try a street, a suburb or a town.");
+assert.equal(call("noResultWords", "zzqx", [{ service: "Photon", failed: true }, { service: "OpenStreetMap Nominatim", failed: true }], true),
+  "Photon and OpenStreetMap Nominatim could not be reached. Check your connection, then try again.");
+checks += 5;
 
 // a lookup's matches: those that fit the text, true duplicates folded
 const addr = (label, detail, coords) => ({ kind: "address", label, detail, coords });

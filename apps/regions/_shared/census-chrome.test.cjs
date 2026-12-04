@@ -105,6 +105,8 @@ function make({ mobile = false, loads = true } = {}) {
     // no tradition is shown alone, so the dot opacities are the plain ramps
     traditionFocus: null, KNOWN_RELIGIONS: ["christian", "muslim"], religionTags: null,
     LAYERS: { overview: "overview", places: "places", marks: "marks" }, DOT_MARK_MIN_ZOOM: 13,
+    // no shapes at city zoom here (shapes.test.cjs checks them)
+    dotShapesOn: false, dotMarkZoom: 13, SHAPE_MIN_ZOOM: 11, withShapeGap: (expr) => expr, shapedCondition: () => true,
     // the hollow ring and the neutral census dots are checked in palette.test.cjs
     hollowUnrecorded: (expr) => expr, timeState: { on: false }, unrecordedExpression: () => false, censusDotColour: () => "#f1f5f9",
     dotRingColour: () => "#0a0b0e", dotColourExpression: () => "#c8143a", dotRingWidthExpression: () => 1.1, timeLaterCondition: () => false, timeEndYear: () => null,

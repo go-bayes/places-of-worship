@@ -391,9 +391,9 @@
        both without colour vision. the face matches the chrome alpha and
        the pale mint ink clears AA over the light basemap */
     /* the pill rests in the chrome's own face, as the phone's Data cell
-       does; only the offer's arrow carries the emerald accent */
+       does, its arrow in the same ink */
     #datamaps-pill.offering { --pill-opacity: 1; }
-    #datamaps-pill.offering .dm-offer-arrow { color: #6ee7b7; }
+    #datamaps-pill.offering .dm-offer-arrow { color: inherit; }
     /* the census toggle dot (country pages, over home): filled blue —
        the data ramp's colour — while the choropleth is on, hollow when
        off; mirrors the near-me pill's dot idiom */
@@ -1028,6 +1028,16 @@
    the round map buttons */
 #counts-wrap:has(#counts-toggle[aria-expanded="true"]) { z-index: 15; }
 #counts { max-height: calc(100dvh - var(--bar-clear, 80px) - 84px); overflow-y: auto; overscroll-behavior: contain; }
+/* the room measured between the summary's top and the bar (a tradition's
+   chip above the summary moves it down), so its foot always ends above
+   the bar */
+#counts { max-height: min(calc(100dvh - var(--bar-clear, 80px) - 84px), var(--counts-room, 100dvh)); }
+/* the count's scope and coverage, beside the total */
+#counts .count-total-figure { display: block; }
+#counts .count-scope { display: block; margin-top: 2px; font-size: var(--fs-chrome-xs); font-weight: 400; line-height: 1.35; color: var(--muted); }
+/* the way to the definition guide's sentence on what the counts are */
+#counts .counts-about { margin: 2px 0 0; }
+#counts .counts-about .counts-link { margin-left: -10px; font-size: var(--fs-chrome-xs); }
 /* between a phone and a wide screen the centred summary would run under
    the links at top right, so it sits at the left edge instead */
 @media (min-width: 641px) and (max-width: 1000px) and (min-height: 481px), (min-width: 641px) and (max-width: 1000px) and (pointer: fine) {
@@ -1039,6 +1049,11 @@
 @media (min-width: 360px) and (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #bottom-actions { grid-auto-columns: auto; }
   #bottom-actions > .bar-cell { padding: 6px 4px; }
+}
+/* a phone's bar wears the sheets' face, so dots do not show through its
+   labels */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #bottom-actions { background: var(--surface-sheet); }
 }
 /* below 360 px (a small phone, or a phone at 200 per cent) the bar takes
    two rows of three, so every label stays whole */
@@ -1170,8 +1185,8 @@
 #counts .count-value { font-variant-numeric: tabular-nums; }
 #counts li.count-possible { display: flex; }
 .counts-note { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
-/* the provenance line: one line, always at the foot of the summary, which
-   scrolls above it */
+/* the provenance line: always at the foot of the summary, which scrolls
+   above it */
 .counts-footer {
   position: sticky;
   bottom: -12px;
@@ -1182,9 +1197,10 @@
   font-size: var(--fs-chrome-xs);
   line-height: 1.35;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* wraps to a second line where it does not fit: the date and the caveat
+     stay whole */
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 /* the provenance line paints above the lines that scroll under it */
 .counts-footer { z-index: 2; }
@@ -1363,15 +1379,38 @@
 /* a named other tradition is a row like the summary's own, a tag value a
    plain line with its count apart */
 #counts .count-others .count-other-row { min-height: 36px; font-size: var(--fs-chrome-xs); }
-#counts .count-others li.count-other-tag { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 32px; padding: 2px 9px; }
+#counts .count-others li.count-other-tag { display: block; min-height: 32px; padding: 2px 9px; }
+#counts .count-others .count-other-tag-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 28px; }
+/* one named place of the tradition in view, to open */
+#counts .count-others .count-other-place {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  margin: 0 0 2px;
+  padding: 0 9px 0 1.25rem;
+  border: 0;
+  background: none;
+  color: #93c5fd;
+  font: inherit;
+  font-size: var(--fs-chrome-xs);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#counts .count-others li.count-other-tag .count-other-place { padding-left: 0.75rem; }
+#counts .count-others .count-other-place:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+#counts .count-others .count-other-place-lead { margin-right: 0.25em; color: var(--muted); text-decoration: none; }
 @media (pointer: coarse), (max-width: 640px) {
   #counts .count-others .count-other-row { min-height: 44px; }
   #counts .count-others li.count-other-tag { min-height: 36px; }
+  #counts .count-others .count-other-place { min-height: 44px; }
 }
 #counts .counts-focus { display: grid; gap: 6px; margin: 8px 0 2px; }
 #counts .counts-focus[hidden] { display: none; }
 #counts .counts-link,
 .time-panel .time-next,
+.time-panel .time-list,
 .time-panel .time-ended-actions .counts-link {
   min-height: 44px;
   padding: 0 10px;
@@ -1539,7 +1578,8 @@ body #census-panel { background: var(--surface-read); }
   z-index: 13;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(var(--bar-clear, 64px) + 10px);
+  /* above the open credits (--offer-above, set by the page) */
+  bottom: max(calc(var(--bar-clear, 64px) + 10px), var(--offer-above, 0px));
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1561,7 +1601,8 @@ body #census-panel { background: var(--surface-read); }
   font-weight: 600;
   cursor: pointer;
 }
-#resume-offer .resume-go { text-decoration: underline; }
+#resume-offer .resume-go,
+#resume-offer .resume-pair { text-decoration: underline; }
 #resume-offer .resume-forget { font-weight: 400; color: var(--muted); }
 #resume-offer .resume-note { font-size: var(--fs-chrome-xs); color: var(--muted); }
 #resume-offer.shell-pill { border-radius: 14px; }
@@ -1573,7 +1614,8 @@ body #census-panel { background: var(--surface-read); }
     justify-content: space-between;
     padding: 0 4px 8px;
   }
-  #resume-offer .resume-go { flex: 1 1 auto; text-align: left; }
+  #resume-offer .resume-go,
+  #resume-offer .resume-pair { flex: 1 1 auto; text-align: left; }
   #resume-offer .resume-note { order: 3; flex: 1 1 100%; padding: 0 12px; }
 }
 /* the summary's changing line */
@@ -1603,6 +1645,7 @@ body #census-panel { background: var(--surface-read); }
 }
 /* the comma after the name, inside the button but not underlined */
 #counts .count-fact-punct { display: inline-block; text-decoration: none; }
+#counts .count-fact-name .nowrap { white-space: nowrap; }
 #counts .count-fact-name:hover { color: #fff; }
 #counts .count-fact-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
 /* under a finger the name gets a 44 px target from its padding, and an
@@ -1671,13 +1714,24 @@ body #census-panel { background: var(--surface-read); }
 }
 .time-play:disabled { opacity: 0.45; cursor: default; }
 .time-panel input[type="range"] { flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; accent-color: var(--action); }
+/* recorded starts by decade: a bar each, the decade shown marked, a tap
+   lists its places */
+.time-bars { display: flex; align-items: flex-end; gap: 2px; height: 2.25rem; margin: 0 0 4px 54px; }
+.time-bars[hidden] { display: none; }
+.time-bar { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+.time-bar > span { display: block; width: 100%; min-height: 0; border-radius: 2px 2px 0 0; background: rgba(147, 197, 253, 0.45); }
+.time-bar:hover > span { background: rgba(147, 197, 253, 0.7); }
+.time-bar-on > span { background: #93c5fd; }
+.time-bar-listed > span { background: #fff; }
+.time-panel .time-list { min-height: 44px; margin: 0 0 0 -10px; font-size: var(--fs-chrome-xs); text-align: left; }
+.time-panel .time-list[hidden] { display: none; }
 .time-ends { display: flex; justify-content: space-between; margin: 0 0 4px 54px; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .time-count { margin: 4px 0 0; font-weight: 600; line-height: 1.35; }
 .time-panel .time-next { min-height: 44px; margin: 2px 0 0 -10px; font-size: var(--fs-chrome-xs); }
 .time-panel .time-next[hidden] { display: none; }
 .time-note { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
-/* when play ends: the decade that added the most places, its list and one of
-   them to open */
+/* when play ends: the decade with the most recorded starts, its list and
+   one of them to open */
 .time-ended { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--chrome-line); }
 .time-ended p { margin: 0; font-weight: 600; line-height: 1.35; }
 .time-ended-actions { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: -10px; }
@@ -1821,7 +1875,9 @@ body.dock-open .time-control { display: none; }
 .pair-heads { font-size: 0.8125rem; color: var(--muted); margin-bottom: 4px; }
 /* the column names stay in view while the rows scroll under them */
 .pair-heads { position: sticky; top: -10px; z-index: 1; margin: 0 -14px 4px; padding: 10px 14px 4px; background: var(--surface); }
-.pair-heads span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a column's name and count wrap whole rather than end in an ellipsis */
+.pair-heads { align-items: end; }
+.pair-heads span { overflow-wrap: anywhere; line-height: 1.3; }
 .pair-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .pair-word { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .pair-side { display: grid; gap: 3px; min-width: 0; }
@@ -1833,6 +1889,12 @@ body.dock-open .time-control { display: none; }
 .pair-col h3 { margin: 0 0 2px; font-size: 0.875rem; color: #fff; overflow-wrap: anywhere; }
 .pair-total { margin: 0; font-weight: 600; }
 .pair-facts { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+/* the snapshot and scope, once, beneath both columns */
+.pair-body > .pair-facts { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+.pair-note { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+/* "Try another pair": the city starts, two chosen in turn */
+.pair-cities { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
+.pair-cities .counts-pin-note { margin: 0 0 6px; }
 .pair-actions {
   flex: none;
   display: flex;
@@ -1858,8 +1920,14 @@ body.dock-open .time-control { display: none; }
 .pair-actions button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 .pin-pair .counts-pin-status:empty { display: none; }
 .pin-pair .counts-pin-status { font-size: 0.8125rem; }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 640px) {
   .pair-actions button { min-height: 44px; }
+}
+/* a short phone (320 by 568): the actions would take most of the sheet, so
+   the whole sheet scrolls, the actions after the columns' facts */
+@media (max-width: 640px) and (max-height: 600px) {
+  .pin-pair { overflow-y: auto; overscroll-behavior: contain; }
+  .pin-pair .pair-body { flex: none; overflow: visible; }
 }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .pin-pair {
@@ -1871,7 +1939,9 @@ body.dock-open .time-control { display: none; }
     max-height: calc(100vh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
     max-height: calc(100dvh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
   }
-  body.pair-open #top-center-controls { visibility: hidden; }
+  body.pair-open #top-center-controls,
+  body.pair-open #counts-bar,
+  body.pair-open #focus-chip { visibility: hidden; }
   /* recorded starts stays on under the pair, its panel out of the way */
   body.pair-open #time-panel { display: none; }
 }
@@ -1893,9 +1963,16 @@ body.dock-open .time-control { display: none; }
    year slider, a card's links and the credits' links */
 .maplibregl-popup-close-button { min-width: 24px; min-height: 24px; }
 .census-slider { min-height: 24px; }
-.maplibregl-popup-content .popup-actions a,
-.maplibregl-popup-content .popup-actions button { min-height: 24px; }
 .maplibregl-popup-content .popup-actions a { display: inline-flex; align-items: center; }
+/* a finger keeps 44 px for every action on a card, its links under
+   "Correct this record" and under More included */
+@media (pointer: coarse), (max-width: 640px) {
+  .maplibregl-popup-content .popup-actions a,
+  .maplibregl-popup-content .popup-actions button,
+  .maplibregl-popup-content .popup-actions .revise-links a,
+  .maplibregl-popup-content .card-more > summary { min-height: 44px; }
+  .maplibregl-popup-content .popup-actions .revise-links a { display: inline-flex; align-items: center; }
+}
 .map-chrome .maplibregl-ctrl-attrib a { display: inline-block; padding: 4px 0; }
 
 /* at a very short screen (a phone on its side at a large text size, or a
