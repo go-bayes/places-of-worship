@@ -15268,9 +15268,12 @@ function resumeView(view) {
     const pairWords = pinnedView ? `Reopen the pair with ${pinViewPhrase(pinViewName(pinnedView.label, "Pinned view"))}` : "";
     // one row: the way back, a short note where there is room, and Forget as
     // a button that says what it forgets
+    // with a pair kept too, each way back has a short name, so the offer
+    // stays one row; the pair's button keeps the pinned view's name for a
+    // screen reader and on hover
     offer.innerHTML =
-      (view ? `<button type="button" class="resume-go">Resume where you were</button>` : "") +
-      (pairWords ? `<button type="button" class="resume-pair">${escText(pairWords)}</button>` : "") +
+      (view ? `<button type="button" class="resume-go">${pairWords ? "Resume view" : "Resume where you were"}</button>` : "") +
+      (pairWords ? `<button type="button" class="resume-pair" aria-label="${escText(pairWords)}" title="${escText(pairWords)}">Reopen the pair</button>` : "") +
       `<span class="resume-note" aria-hidden="true">Kept on this device</span>` +
       `<button type="button" class="resume-forget" aria-label="Forget, kept on this device">Forget</button>`;
     const chrome = document.querySelector(".map-chrome") || document.body;

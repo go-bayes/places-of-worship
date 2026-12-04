@@ -619,6 +619,18 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   padding-left: 10px;
 }
 .panel-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
+/* the correct-or-add panel's title and close button stay at its top, on an
+   opaque band, while the rest scrolls under them (a phone on its side, a
+   large text size) */
+#contribute-panel > .panel-head {
+  position: sticky;
+  top: -6px;
+  z-index: 2;
+  margin: -6px -8px 0;
+  padding: 6px 8px 6px 18px;
+  background: var(--surface);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
 .panel-head h2:focus { outline: none; }
 .panel-head h2:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 .panel-close {

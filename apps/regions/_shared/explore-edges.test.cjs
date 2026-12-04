@@ -117,4 +117,13 @@ assert.match(shell, /#report-banner \{ top: auto; bottom: calc\(var\(--bar-clear
 assert.match(shell, /\.shell-sheet > \.sheet-head, \.pin-pair > \.sheet-head, \.census-compare > \.sheet-head \{\n    position: sticky;/);
 checks += 6;
 
+// the resume offer with a pair kept: short names, one row
+assert.match(source, /\$\{pairWords \? "Resume view" : "Resume where you were"\}/);
+assert.match(source, /class="resume-pair" aria-label="\$\{escText\(pairWords\)\}" title="\$\{escText\(pairWords\)\}">Reopen the pair</);
+// the correct-or-add panel's head stays at its top on an opaque band
+assert.match(shell, /#contribute-panel > \.panel-head \{\n  position: sticky;[^}]*background: var\(--surface\);/);
+// at 400 per cent the summary shows two rows on opening
+assert.match(flat, /@media \(pointer: fine\) and \(max-height: 340px\) \{\n  #counts \.count-row \{ min-height: 32px; \}/);
+assert.match(flat, /body\.summary-open #counts #countsShare \{ display: none; \}/);
+checks += 5;
 console.log(`explore-edges: ${checks} checks passed`);

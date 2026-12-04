@@ -1282,6 +1282,11 @@
 @media (pointer: coarse), (max-width: 640px) {
   #counts .count-row { min-height: 44px; }
 }
+/* a desktop at 400 per cent: a pointer's rows need not be a finger's
+   height, so two show on opening */
+@media (pointer: fine) and (max-height: 340px) {
+  #counts .count-row { min-height: 32px; }
+}
 @media (max-width: 400px) {
   #counts-toggle .key-marks { display: none; }
 }
@@ -1966,7 +1971,7 @@ body.dock-open .time-control { display: none; }
   top: calc(var(--safe-top) + 60px);
   max-height: calc(100vh - var(--safe-top) - 60px - var(--bar-clear, 64px) - 8px);
   width: min(420px, calc(100vw - 24px));
-  background: var(--surface);
+  background: var(--surface-read);
   container: pair / inline-size;
 }
 /* the title and close button are a fixed, opaque head; under it the body and
@@ -2205,6 +2210,12 @@ span.pair-side { padding: 4px 6px; }
     max-height: none !important;
     z-index: 30;
   }
+  /* at 400 per cent the summary keeps two tradition rows in view on
+     opening: its share bar, a picture of the rows below, gives way */
+  body.summary-open #counts { padding-top: 6px; padding-bottom: 6px; }
+  body.summary-open #counts h2 { margin-bottom: 2px; }
+  body.summary-open #counts #countsList { gap: 2px; }
+  body.summary-open #counts #countsShare { display: none; }
   body.summary-open #counts {
     position: fixed;
     top: calc(var(--safe-top) + 52px);
