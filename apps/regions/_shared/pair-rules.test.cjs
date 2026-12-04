@@ -180,4 +180,19 @@ assert.match(lift("cityStartsElement"), /const short = opts\.full \? null : city
 assert.match(lift("renamePinnedWhenNamed"), /map\.once\("idle", rename\);/);
 assert.match(source, /renamePinnedWhenNamed\(pinnedView, \[c\.lng, c\.lat\], map\.getZoom\(\)\);/);
 checks += 18;
+// "Show these places" and a column's number list the places that view
+// counted, held to its extent, so framing them recounts none
+assert.match(lift("openPairTradition"), /const box = which === "a" \? pinnedView\.b : rec\.b;/);
+assert.match(lift("openPairTradition"), /kind: "view", box: Array\.isArray\(box\) \? box : null/);
+assert.match(lift("collectPlaceRows"), /if \(opts\.box && !lngLatInBox\(coords, opts\.box\)\) return;/);
+assert.match(lift("renderPlacesPanel"), /box: placesContext\.box/);
+{
+  const s2 = {}; vm.createContext(s2); vm.runInContext(lift("lngLatInBox"), s2);
+  assert.equal(s2.lngLatInBox([174.77, -36.85], [174.75, -36.86, 174.78, -36.84]), true);
+  assert.equal(s2.lngLatInBox([174.80, -36.85], [174.75, -36.86, 174.78, -36.84]), false);
+}
+// both views outlined: the status is said before the sheet is measured, and
+// a phone's outlined sheet keeps "Back to this view" alone
+assert.ok(lift("togglePairExtents").indexOf("pairStatus(") < lift("togglePairExtents").indexOf("getBoundingClientRect"));
+checks += 7;
 console.log(`pair-rules: ${checks} checks passed`);

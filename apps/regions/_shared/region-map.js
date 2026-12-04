@@ -8347,11 +8347,15 @@ function togglePairExtents() {
       paint: { "circle-radius": 8, "circle-color": ["match", ["get", "which"], "pinned", "#fbbf24", "#f8fafc"], "circle-stroke-color": ["match", ["get", "which"], "pinned", "#b45309", "#0f172a"], "circle-stroke-width": 3 } });
   }
   renderPairSheet(summaryState);
+  // the status is said before the sheet is measured, so the outlines are
+  // fitted to the map left above the sheet as it will stand
+  pairStatus("Both views outlined: solid with a white dot for this view, dashed amber for the pinned view. The counts are the ones you compared.");
   const sheet = document.getElementById("pin-pair");
   const box = sheet && !sheet.hidden ? sheet.getBoundingClientRect() : null;
   const pad = { top: 60, bottom: 80, left: 40, right: 40 };
-  if (box && IS_MOBILE) pad.bottom = Math.max(pad.bottom, window.innerHeight - box.top + 16);
-  else if (box) pad.right = Math.max(pad.right, window.innerWidth - box.left + 16);
+  // the ringed dots stand 11 px out from each view's centre
+  if (box && IS_MOBILE) pad.bottom = Math.max(pad.bottom, window.innerHeight - box.top + 24);
+  else if (box) pad.right = Math.max(pad.right, window.innerWidth - box.left + 24);
   const fit = () => map.fitBounds([[union[0], union[1]], [union[2], union[3]]], { padding: pad, duration: prefersReducedMotion() ? 0 : 600, maxZoom: Math.min(pinnedView.z, pairHeldCurrent.camera.zoom) });
   try {
     fit();
@@ -8359,7 +8363,6 @@ function togglePairExtents() {
     // a sheet taller than the screen leaves no room for padding: fit without it
     map.fitBounds([[union[0], union[1]], [union[2], union[3]]], { duration: 0 });
   }
-  pairStatus("Both views outlined: a solid dark line and a white dot for this view, a dashed amber line and an amber dot for the pinned view. The counts are the ones you compared.");
 }
 function hidePairExtents(restore) {
   const held = pairHeldCurrent;
@@ -8390,7 +8393,10 @@ function openPairTradition(which, key, opener, frame = false) {
   const focus = key === "unrecorded" ? "unknown" : key;
   setTraditionFocus(focus);
   const word = traditionWordFor(key);
-  openPlacesPanel({ kind: "view", message: { text: `${word} places in ${pinViewPhrase(which === "a" ? pinnedName : currentName)}, from the comparison.`, action: { label: "Back to the comparison", run: backToPair } } }, { opener, focusHeading: true });
+  // the list holds the places that view counted, inside its extent, so a
+  // map framed round them, or stepped out for the open list, recounts none
+  const box = which === "a" ? pinnedView.b : rec.b;
+  openPlacesPanel({ kind: "view", box: Array.isArray(box) ? box : null, message: { text: `${word} places in ${pinViewPhrase(which === "a" ? pinnedName : currentName)}, from the comparison.`, action: { label: "Back to the comparison", run: backToPair } } }, { opener, focusHeading: true });
   if (frame) frameListedPlaces();
 }
 // the box round a list's places, for "Show these places"; a single place,
@@ -12825,6 +12831,12 @@ map.on("move", (event) => {
 map.on("moveend", (event) => {
   const byHand = movingByHand || Boolean(event && event.originalEvent);
   movingByHand = false;
+  // a list held to the pair's view follows the map again once the visitor
+  // moves it
+  if (byHand && placesContext && placesContext.box) {
+    placesContext = { ...placesContext, box: null };
+    refreshPlacesPanel(true);
+  }
   if (byHand) {
     viewFromLocation = false;
   } else if (userLocation || nearMeBusy || nearMeIntent) {
@@ -13044,6 +13056,10 @@ const SEARCH_INSTEAD = {
   }
 };
 // the rows for the list's origin, from the dots drawn now
+// a point inside a [west, south, east, north] box
+function lngLatInBox(coords, box) {
+  return Array.isArray(box) && box.length === 4 && coords[0] >= box[0] && coords[0] <= box[2] && coords[1] >= box[1] && coords[1] <= box[3];
+}
 function collectPlaceRows(origin, opts = {}) {
   const layers = placesListLayers();
   const features = layers.length ? map.queryRenderedFeatures({ layers }) : [];
@@ -13057,6 +13073,8 @@ function collectPlaceRows(origin, opts = {}) {
     if (timeState.on && timeState.only !== null && !startedInDecade(props, timeState.only, timeState.onlySpan)) return;
     const coords = feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
     if (!coords) return;
+    // a list from the pair holds the places its view counted, and no more
+    if (opts.box && !lngLatInBox(coords, opts.box)) return;
     const key = placeListKey(props, coords);
     // the place whose others are listed is not one of them
     if (opts.exclude && opts.exclude.includes(key)) return;
@@ -13103,7 +13121,7 @@ function renderPlacesPanel() {
     }
     return;
   }
-  const found = collectPlaceRows(where.origin, { exclude: placesContext.exclude });
+  const found = collectPlaceRows(where.origin, { exclude: placesContext.exclude, box: placesContext.box });
   // some place tiles failed: the list says so, with Retry, and claims no absence
   const tilesFailed = placesLoadProblem === "tiles" || placesLoadProblem === "offline";
   if (tilesFailed && !placesContext.message) {

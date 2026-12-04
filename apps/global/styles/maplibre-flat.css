@@ -2149,6 +2149,9 @@ span.pair-side { padding: 4px 6px; }
      the outlines show on the map above it */
   .pin-pair.pair-outlined .pair-body,
   .pin-pair.pair-outlined .pair-sub { display: none; }
+  /* and of its actions, "Back to this view" alone, so the map above the
+     sheet keeps the room to show both outlines */
+  .pin-pair.pair-outlined .pair-actions button:not([data-pin="extent"]) { display: none; }
   /* recorded starts stays on under the pair, its panel out of the way */
   body.pair-open #time-panel { display: none; }
 }
