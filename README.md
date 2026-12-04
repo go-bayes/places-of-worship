@@ -1,6 +1,6 @@
 # Places of Worship
 
-This research project maps places of worship and studies religious and cultural variation across space and time.
+This project maps places of worship (PoWs).
 
 ## Operational definition
 
@@ -12,7 +12,7 @@ A site meets the operational definition when source evidence supports all three 
 2. **Recurring religious worship**
 3. **Worship by or for a community**
 
-Our long-term aim is to build a research portal for places of worship (PoWs) that can track opening, closure, persistence, relocation, shared use, and repurposing at the level of the place itself. These site histories can be linked to other historical data when evaluating theories about the social consequences of religion. The public map is an active prototype under development. The lowest-level analytical unit is a mappable place of worship with a time-indexed worship-function state. Buildings, organisations, and congregations are distinct objects linked to that site.
+Our long-term aim is to build a research portal for places of worship (PoWs) that can track opening, closure, persistence, relocation, shared use, and repurposing at the level of the place itself. PoW site histories can be linked to other historical data when evaluating theories about the social consequences of religion. Our public map is an active prototype, and is still under development. The project's lowest-level analytical unit is a mappable place of worship with a time-indexed worship-function state. Buildings, organisations, and congregations are distinct objects linked to that site.
 
 Building historical datasets fit for scientific inference is remarkably difficult because the records are diffuse and incomplete. Somewhat inconveniently, our ancestors documented only a fraction of what we would now like to know. Having built a prototype global location map, we are focusing on New Zealand and Vanuatu, two very different island settings, to establish the feasibility of scientific work on religion that uses PoWs as the smallest units of analysis.
 
@@ -59,9 +59,9 @@ Instructions are audience-addressed under [docs/people/](docs/people/): [JB](doc
 
 ## Data
 
-The project uses OpenStreetMap data for the preliminary global map. We thank the OpenStreetMap community for the base global places-of-worship data.
+The project's initial mapping pass uses OpenStreetMap data. We thank the OpenStreetMap community for the base global places-of-worship data.
 
-We also use public statistical and boundary data, including Statistics New Zealand data where documented in the relevant data products.
+We also use public statistical and boundary data, including Statistics New Zealand data, as documented on the site.
 
 OpenStreetMap-derived databases are distributed under the Open Database Licence (ODbL 1.0), consistent with OpenStreetMap's licence terms.
 
@@ -73,21 +73,23 @@ Source data retain their own licences, recorded per product in provenance manife
 
 ## History
 
-Nick Young of the University of Auckland Centre for eResearch built the first version of the [global places of worship map](https://uoa-eresearch.github.io/religion/churches.html) in 2018, after a conversation with JB. The present site grew out of that work. This repository began on 20 August 2025.
+Nick Young of the University of Auckland Centre for eResearch built the first version of the [global places of worship map](https://uoa-eresearch.github.io/religion/churches.html) in 2018, in conversation with Joseph Bulbulia. The present site grew out of that work. This current repository began on 20 August 2025.
 
 ## Project Team
 
-The project team includes Professor Joseph Bulbulia (Victoria University of Wellington, New Zealand), Dr Joseph Watts (University of Canterbury, New Zealand), and Professor Robert Woodberry (Baylor University, United States), who contributes the historical mission-station data and reviews it.
-
-This work is supported by a Templeton Religion Trust subgrant (TRT-2022-30666).
+The project team includes Professor Joseph Bulbulia (Victoria University of Wellington, New Zealand), Associate Professor Joseph Watts (University of Canterbury, New Zealand), Dr Guy Lavender Forsyth (University of Auckland, Victoria University of Wellington, and Max Planck Institute for the Science of Human History), and Professor Robert Woodberry (Baylor University, United States), who contributes the historical mission-station data and reviews it.
 
 ## Contribution Status
-
-During stabilisation, contribution intake runs through the agreed map-first pilot and shared backend workflow. The maintainers will reopen external pull requests after the data contracts, research-assistant workflow, and map products stabilise.
-
 Public corrections to places of worship should generally be made through OpenStreetMap itself, following OpenStreetMap's own contribution rules and licence requirements.
 
 See [ROADMAP.md](ROADMAP.md) for planned phases, [FAQ.md](FAQ.md) for plain-language answers about site identity, task generation, and staged review, and [LEXICON.md](LEXICON.md) for preferred project terms. Planning and decision records live in the project's private research tier during the work phase. Maintainer references include the [documentation health check](docs/documentation-health-check.md), the [Convex function inventory](docs/api/convex-functions.md), the [workflow script catalogue](docs/api/workflow-scripts.md), and the [UI style guide](docs/ui-style-guide.md).
+
+
+## Acknowledgements and Declarations
+
+This work is supported by a Templeton Religion Trust subgrant (TRT-2022-30666). The funders played no role in the design or evaluation of this site. 
+
+We declare no competing interests. 
 
 
 ## Note
