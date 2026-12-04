@@ -795,6 +795,43 @@ const LABEL_FADE_MS = 300;
 map.once("idle", () => {
   map._fadeDuration = LABEL_FADE_MS;
 });
+// controls the first screen does not show (the search dock's city starts and
+// filter boxes, the recorded-starts control) are built once the map has
+// first drawn, one piece per idle moment, so the start-up task stays short;
+// a piece a visitor asks for sooner (by opening its sheet) is built at once
+const startupSlices = [];
+let startupSlicesOpen = false;
+function buildLater(name, run) {
+  startupSlices.push({ name, run, done: false });
+  if (startupSlicesOpen) nextStartupSlice();
+}
+function buildNow(name) {
+  startupSlices.filter((slice) => slice.name === name && !slice.done).forEach((slice) => {
+    slice.done = true;
+    slice.run();
+  });
+}
+function nextStartupSlice() {
+  const slice = startupSlices.find((s) => !s.done);
+  if (!slice) return;
+  const go = () => {
+    if (!slice.done) {
+      slice.done = true;
+      try {
+        slice.run();
+      } catch (err) {
+        // one control failing to build leaves the others to build
+      }
+    }
+    nextStartupSlice();
+  };
+  if ("requestIdleCallback" in window) window.requestIdleCallback(go, { timeout: 1500 });
+  else setTimeout(go, 30);
+}
+map.once("idle", () => {
+  startupSlicesOpen = true;
+  nextStartupSlice();
+});
 // the map stays reachable by its name from outside the runtime (the
 // minified copy keeps its other names to itself), for measuring tools and the
 // browser's console
@@ -4034,12 +4071,14 @@ function findCityPresetMatch(query) {
   return cityPresets.find((city) => [city.label, city.shortLabel, ...(city.aliases || [])].filter(Boolean).some((term) => nearMiss(query, term) && fuzzyFold(query).length >= fuzzyFold(term).length - 1)) || null;
 }
 
-cityPresets.forEach((city) => {
-  const chip = document.createElement("button");
-  chip.className = "dock-chip";
-  chip.textContent = city.shortLabel || city.label;
-  chip.addEventListener("click", () => startAtCity(city));
-  cityChips.appendChild(chip);
+buildLater("dock", () => {
+  cityPresets.forEach((city) => {
+    const chip = document.createElement("button");
+    chip.className = "dock-chip";
+    chip.textContent = city.shortLabel || city.label;
+    chip.addEventListener("click", () => startAtCity(city));
+    cityChips.appendChild(chip);
+  });
 });
 
 if (cityChips) {
@@ -4471,6 +4510,10 @@ function dockIsOpen() {
 // tap clears them), so persistence carries no invisible state.
 function setDockOpen(open) {
   if (!dock) return;
+  if (open) {
+    buildNow("dock");
+    buildNow("filters");
+  }
   // one sheet at a time above a phone's bar: the dock replaces the list of
   // places or the correct-or-add panel
   if (open && IS_MOBILE) {
@@ -6254,6 +6297,7 @@ function buildFilterUi() {
   }
 }
 function buildFilterBoxes(religionGroup, denomGroup) {
+  filterUiBuilt = true;
   religionGroup.innerHTML = "";
   denomGroup.innerHTML = "";
   religionMasterChip(religionGroup);
@@ -6362,10 +6406,13 @@ if (filtersToggle) {
   });
 }
 
-// religion chips render immediately; the denomination row joins when
-// the taxonomy fetch lands, so a quick first tap never finds an empty
-// panel on a slow connection
-buildFilterUi();
+// religion chips are built once the map has first drawn (or when the dock
+// opens); the denomination row joins when the taxonomy fetch lands, so a
+// quick first tap never finds an empty panel on a slow connection
+let filterUiBuilt = false;
+buildLater("filters", () => {
+  if (!filterUiBuilt) buildFilterUi();
+});
 loadDenominationBuckets();
 
 const COUNTS_MIN_INTERVAL_MS = 160;
@@ -6609,6 +6656,20 @@ function renderCountsToggle() {
   // longer line stays only if it makes the pill no taller
   const area = s.state === "ready" ? summaryArea : null;
   let plain = pillAreaText(area, summaryCollapsedText(s));
+  // the same words at the same width fit as they did last time: the pill is
+  // left as it is, with no measuring
+  const fitKey = [plain, IS_MOBILE ? summaryCollapsedText(s, { lead: true }) : "", area || "", marks, countsUserEnabled, window.innerWidth, window.innerHeight, countsToggle.parentElement ? countsToggle.parentElement.clientWidth : 0].join("|");
+  if (pillFit.key === fitKey && pillFit.html === countsToggle.innerHTML) return;
+  try {
+    fitCountsToggle(s, area, plain, draw);
+  } finally {
+    pillFit.key = fitKey;
+    pillFit.html = countsToggle.innerHTML;
+  }
+}
+// the last fitted pill: its words, width and markup
+const pillFit = { key: null, html: null };
+function fitCountsToggle(s, area, plain, draw) {
   // under 300 px (a phone at 200 per cent) the pill keeps to two lines: the
   // count alone, the traditions in its spoken name and the opened summary
   if (window.innerWidth < 300) {
@@ -6666,7 +6727,9 @@ function syncCountsToggleLabel() {
   if (more && !IS_MOBILE) more.open = true;
 }
 if (countsToggle) {
-  syncCountsToggleLabel();
+  // the pill reads "Loading map…" from the page's own first screen; its first
+  // fitting waits for the next frame, so the start-up task forces no layout
+  requestAnimationFrame(syncCountsToggleLabel);
   countsToggle.addEventListener("click", () => {
     if (countsToggle.disabled) return;
     countsUserEnabled = !countsUserEnabled;
@@ -13903,7 +13966,7 @@ function renderTimeControl() {
   next.hidden = nextDecadeWithStarts(timeDrawnYears(), timeState.decade, list) === null;
 }
 map.on("moveend", syncTimeAvailable);
-map.once("idle", syncTimeAvailable);
+buildLater("starts", syncTimeAvailable);
 
 // ---- room for the chrome ------------------------------------------------------
 // the height the bottom bar takes from the window, kept in a css variable so
