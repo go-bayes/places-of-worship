@@ -113,6 +113,22 @@ for (const [part, key] of [["layout", "icon-image"], ["paint", "fill-pattern"], 
   assert.equal(tctx.preparedBasemapStyle(withIcon, null).sprite, style.sprite, `a layer with ${key} keeps the sprite`);
   checks += 2;
 }
+// the opening style is taken whole from map-boot.js once it holds the style
+// and its tile lists, for the same address only
+{
+  const hctx = vm.createContext({});
+  vm.runInContext(`${runtime.match(/^const TILEJSON_FIELDS = [^\n]*;$/m)[0]}\n${lift("function spriteUsers(")}\n${lift("function preparedBasemapStyle(")}\n${lift("function heldOpeningStyle(")}\nthis.heldOpeningStyle = heldOpeningStyle;`, hctx);
+  const url = "https://api.maptiler.com/maps/backdrop/style.json?key=k";
+  const tj = { "https://api.maptiler.com/tiles/v3/tiles.json?key=k": { tiles: ["https://t/{z}/{x}/{y}"] } };
+  const got = hctx.heldOpeningStyle({ held: { url, style }, tilejson: tj }, url);
+  assert.deepEqual(J(got.sources.planet.tiles), ["https://t/{z}/{x}/{y}"], "the tile list is written in");
+  assert.equal(got.sprite, undefined);
+  assert.equal(hctx.heldOpeningStyle({ held: { url, style }, tilejson: tj }, "https://api.maptiler.com/maps/streets/style.json?key=k"), null, "another style is asked for by address");
+  assert.equal(hctx.heldOpeningStyle({ held: null, tilejson: tj }, url), null, "nothing held yet");
+  assert.equal(hctx.heldOpeningStyle(undefined, url), null);
+  assert.match(bootSource, /boot\.held = style \? \{ url: styleUrl\(key\), style: style \} : null;/);
+  checks += 6;
+}
 // every basemap load goes through the transform, with the local glyphs kept
 assert.match(runtime, /map\.setStyle\(initialStyle, basemapStyleOptions\(\)\);/);
 assert.match(runtime, /localIdeographFontFamily: "sans-serif",/);

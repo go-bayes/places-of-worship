@@ -471,6 +471,28 @@ const entries = async (t, kind) => {
     assert.equal(t.api.keptLately(data, Date.now() + 11 * 60 * 1000), false, "after ten minutes it is refreshed behind the answer again");
     checks += 7;
   }
+  {
+    // a data file the page named but never fetched is not asked for; with
+    // no list from the page, every named file stays a candidate
+    const t = load();
+    const named = [`${ORIGIN}/apps/regions/nz/data/area_summary_ta.json`, `${ORIGIN}/apps/regions/nz/data/sa2_2023.geojson`];
+    assert.deepEqual(Array.from(t.api.loadedDataFiles(named, [`${ORIGIN}/apps/regions/nz/data/area_summary_ta.json`])), [named[0]]);
+    assert.deepEqual(Array.from(t.api.loadedDataFiles(named, [])), []);
+    assert.deepEqual(Array.from(t.api.loadedDataFiles(named, undefined)), named);
+    // the basemap style and tile lists the page holds are kept as data: the
+    // basemap's own json addresses alone
+    const held = t.api.heldFiles([
+      { url: "https://api.maptiler.com/maps/backdrop/style.json?key=k", json: { version: 8 } },
+      { url: "https://api.maptiler.com/tiles/v3/tiles.json?key=k", json: { tiles: ["x"] } },
+      { url: "https://api.maptiler.com/tiles/v3/tiles.json?key=k", json: { tiles: ["x"] } },
+      { url: "https://evil.example/style.json", json: { version: 8 } },
+      { url: "https://api.maptiler.com/tiles/v3/1/0/0.pbf?key=k", json: {} },
+      { url: "https://api.maptiler.com/maps/backdrop/style.json?key=k", json: "not an object" }
+    ]);
+    assert.deepEqual(Array.from(held, (h) => h.key), ["https://api.maptiler.com/maps/backdrop/style.json?key=k", "https://api.maptiler.com/tiles/v3/tiles.json?key=k"]);
+    assert.equal(held[0].body, '{"version":8}');
+    checks += 5;
+  }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);
 })().catch((err) => {
   console.error(err);

@@ -424,6 +424,37 @@ async function warmOpening(urls) {
     await warmKeep(item.cache, item.key, item.href, { mode: "cors", credentials: "omit" });
   }
 }
+// the basemap style and tile lists the page already holds as data, kept as
+// they are, so the worker never asks for them again: [{ url, json }], the
+// basemap's own addresses alone
+function heldFiles(held) {
+  const out = [];
+  for (const item of Array.isArray(held) ? held : []) {
+    if (!item || typeof item.url !== "string" || !item.json || typeof item.json !== "object") continue;
+    let request;
+    try {
+      request = new Request(new URL(item.url).href);
+    } catch (err) {
+      continue;
+    }
+    const route = routeFor(request);
+    if (!route || route.cache !== "basemap" || !/\.json$/.test(new URL(request.url).pathname)) continue;
+    if (!out.some((r) => r.key === route.key)) out.push({ key: route.key, body: JSON.stringify(item.json) });
+  }
+  return out;
+}
+async function keepHeld(held, empty) {
+  for (const item of heldFiles(held)) {
+    if (await (await caches.open(CACHES.basemap)).match(item.key)) continue;
+    await keep("basemap", item.key, new Response(item.body, { status: 200, headers: { "Content-Type": "application/json" } }));
+  }
+  // the place tiles that came back empty (204, no body) are kept as that
+  // answer, which the browser's own cache does not hold to be read again
+  for (const item of openingFiles(empty).filter((r) => r.cache === "places")) {
+    if (await (await caches.open(CACHES.places)).match(item.key)) continue;
+    await keep("places", item.key, new Response(null, { status: 204 }));
+  }
+}
 // returns the keys of what it kept or found kept
 async function warmUrls(urls) {
   const kept = [];
@@ -460,8 +491,15 @@ function pageDataFiles(html, base) {
 // a country page loaded before this worker answered for it names what it
 // loaded: the page becomes the most recent, holding its scripts and styles,
 // and the data files its text names that this browser already holds from
-// that load (read from the browser's own cache only, never the network)
-async function warmFrom(source, urls) {
+// that load (read from the browser's own cache only, never the network).
+// loaded, when the page sends it, lists the files the page fetched: a file
+// the page named but never fetched is not asked for at all
+function loadedDataFiles(files, loaded) {
+  if (!Array.isArray(loaded)) return files;
+  const fetched = new Set(loaded.map((href) => String(href).split("#")[0]));
+  return files.filter((href) => fetched.has(href));
+}
+async function warmFrom(source, urls, loaded) {
   let key = null;
   try {
     key = source && source.url ? countryPageKey(new URL(source.url)) : null;
@@ -473,7 +511,7 @@ async function warmFrom(source, urls) {
   if (!key) return;
   const page = await (await caches.open(CACHES.shell)).match(key);
   const data = await caches.open(CACHES.data);
-  for (const href of page ? pageDataFiles(await page.text(), key).slice(0, RECENT.files) : []) {
+  for (const href of page ? loadedDataFiles(pageDataFiles(await page.text(), key), loaded).slice(0, RECENT.files) : []) {
     if (await data.match(href)) {
       kept.push(href);
       continue;
@@ -514,8 +552,8 @@ self.addEventListener("message", (event) => {
     return;
   }
   if (data.type !== "warm" || !Array.isArray(data.urls)) return;
-  event.waitUntil(warmFrom(event.source, data.urls).then(() => warmOpening(data.opening)).catch(() => {}));
+  event.waitUntil(keepHeld(data.held, data.empty).then(() => warmFrom(event.source, data.urls, data.loaded)).then(() => warmOpening(data.opening)).catch(() => {}));
 });
 
 // for the worker's tests
-self.__powMapSw = { CACHES, CAPS, RECENT, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, warmUrls, isGlyphRequest, countryPageKey, pageDataFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles, keptLately };
+self.__powMapSw = { CACHES, CAPS, RECENT, routeFor, cacheable, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, warmUrls, isGlyphRequest, countryPageKey, pageDataFiles, loadedDataFiles, heldFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles, keptLately };

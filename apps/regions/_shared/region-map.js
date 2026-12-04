@@ -784,13 +784,58 @@ const map = new maplibregl.Map({
   hash: false,
   attributionControl: false,
   maxZoom: 18,
-  minZoom: IS_MOBILE ? CONFIG.mobileMinZoom : CONFIG.desktopMinZoom
+  minZoom: IS_MOBILE ? CONFIG.mobileMinZoom : CONFIG.desktopMinZoom,
+  // the first view's labels appear at once rather than fading in over
+  // frames the first load can ill afford; the usual fade returns once the
+  // map is first idle
+  fadeDuration: 0
+});
+const LABEL_FADE_MS = 300;
+map.once("idle", () => {
+  map._fadeDuration = LABEL_FADE_MS;
 });
 // the map stays reachable by its name from outside the runtime (the
 // minified copy keeps its other names to itself), for measuring tools and the
 // browser's console
 window.map = map;
-map.setStyle(initialStyle, basemapStyleOptions());// the map region says which keys move it
+// the opening style: map-boot.js fetched it and the tile lists it names
+// while the page's scripts were still arriving, so the map takes them whole
+// from there and never asks for them again. while they are still on their
+// way the map waits for them (BOOT_STYLE_WAIT_MS at most); a page without
+// them asks by address, through the same transform as every later style
+function heldOpeningStyle(boot, url) {
+  const held = boot && boot.held;
+  if (!held || typeof url !== "string" || held.url !== url || !held.style || typeof held.style !== "object") return null;
+  return preparedBasemapStyle(held.style, boot.tilejson);
+}
+const BOOT_STYLE_WAIT_MS = 4000;
+function setOpeningStyle() {
+  const boot = window.PowBoot;
+  const asHeld = () => {
+    const held = heldOpeningStyle(boot, initialStyle);
+    if (!held) return false;
+    map.setStyle(held, { diff: false, localIdeographFontFamily: "sans-serif" });
+    return true;
+  };
+  if (asHeld()) return;
+  const coming = Boolean(boot && boot.ready && typeof boot.styleUrl === "function" && hasMaptilerKey && initialStyle === boot.styleUrl(MAPTILER_API_KEY));
+  if (!coming) {
+    map.setStyle(initialStyle, basemapStyleOptions());
+    return;
+  }
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    // a style set meanwhile (the fallback) stands
+    if (map.style) return;
+    if (!asHeld()) map.setStyle(initialStyle, basemapStyleOptions());
+  };
+  boot.ready.then(go, go);
+  setTimeout(go, BOOT_STYLE_WAIT_MS);
+}
+setOpeningStyle();
+// the map region says which keys move it
 map.getCanvas().setAttribute("aria-describedby", "map-keys");
 
 // attribution: the standard tap-to-expand disc on every screen (jb
@@ -14531,13 +14576,20 @@ async function startMapWorker(workerUrl) {
     .filter((href) => href && href.startsWith(location.origin));
   // and the public tiles, glyphs and style files the opening view drew, so
   // the next visit without a connection draws the same view
-  const opening = (typeof performance !== "undefined" && performance.getEntriesByType ? performance.getEntriesByType("resource") : [])
-    .map((entry) => entry.name)
+  const entries = typeof performance !== "undefined" && performance.getEntriesByType ? performance.getEntriesByType("resource") : [];
+  const resources = entries.map((entry) => entry.name);
+  // the place tiles that came back empty, which the worker keeps as they are
+  const empty = entries.filter((entry) => entry.responseStatus === 204).map((entry) => entry.name).slice(-80);
+  const opening = resources
     .filter((href) => /^https:/.test(href) && !href.startsWith(location.origin))
     .slice(-160);
+  // and the data files it fetched, so the worker asks only for those
+  const loaded = resources.filter((href) => href.startsWith(location.origin) && /\/data\/[^?#]+\.(json|geojson)(\?|$)/.test(href));
   const ready = await navigator.serviceWorker.ready;
   const worker = ready.active || registration.active;
-  if (worker) worker.postMessage({ type: "warm", urls, opening });
+  // and the basemap style and tile lists map-boot.js holds, handed over as
+  // data, so the worker need not ask for them
+  if (worker) worker.postMessage({ type: "warm", urls, opening, loaded, held: heldBasemapFiles(window.PowBoot), empty });
   // then the pages a visitor may open next, so they too open offline
   const pages = idleWarmPages({
     here: location.href,
@@ -14553,7 +14605,46 @@ async function startMapWorker(workerUrl) {
   // visit the worker already answered, so a first visit downloads little
   // beyond its own view
   const warmNow = MAP_SW_CONTROLLED_AT_LOAD ? pages : firstVisitWarmPages(pages);
-  if (worker && warmNow.length) worker.postMessage({ type: "warm-pages", urls: warmNow });
+  // they wait until the map has drawn its view and the page has fetched
+  // nothing for a few seconds, then for an idle moment, so the guide never
+  // shares the connection with the opening view
+  if (worker && warmNow.length) whenPageQuiet(() => worker.postMessage({ type: "warm-pages", urls: warmNow }));
+}
+// run once the map is idle and the page has started no fetch for QUIET_TICKS
+// checks QUIET_TICK_MS apart, then at the browser's next idle moment
+const QUIET_TICK_MS = 2000;
+const QUIET_TICKS = 2;
+let pageFetches = 0;
+try {
+  new PerformanceObserver((list) => { pageFetches += list.getEntries().length; }).observe({ type: "resource" });
+} catch (err) {
+  // no observer: the map's own idle decides alone
+}
+function whenPageQuiet(run) {
+  let seen = -1;
+  let still = 0;
+  const tick = () => {
+    const quiet = pageFetches === seen && map.loaded();
+    still = quiet ? still + 1 : 0;
+    seen = pageFetches;
+    if (still < QUIET_TICKS) {
+      setTimeout(tick, QUIET_TICK_MS);
+      return;
+    }
+    if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 5000 });
+    else run();
+  };
+  setTimeout(tick, QUIET_TICK_MS);
+}
+// the style and tile lists map-boot.js fetched for the opening view, as
+// [{ url, json }]
+function heldBasemapFiles(boot) {
+  const out = [];
+  if (boot && boot.held && boot.held.style && typeof boot.held.url === "string") out.push({ url: boot.held.url, json: boot.held.style });
+  Object.entries((boot && boot.tilejson) || {}).forEach(([url, json]) => {
+    if (json && typeof json === "object") out.push({ url, json });
+  });
+  return out;
 }
 // on a first visit, the map pages of that list and the definition guide
 function firstVisitWarmPages(pages) {

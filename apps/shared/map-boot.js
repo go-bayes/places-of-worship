@@ -3,11 +3,12 @@
 // after the page's REGION_CONFIG and starts three things:
 //   - the basemap style, and the tile lists its sources name;
 //   - the place tiles under the opening camera.
-// it hands nothing to the map directly: the runtime (region-map.js) asks for
-// the same addresses later and the browser answers from its cache, and the
-// runtime reads the style's tile lists from window.PowBoot when they have
-// arrived, so the map library need not ask for them again. a page without a
-// basemap key, or a browser without fetch, starts nothing.
+// the runtime (region-map.js) takes the style and its tile lists from
+// window.PowBoot once they have arrived (held, or ready while they are on
+// their way) and hands them to the map whole, so the map library never asks
+// for them a second time; the place tiles it asks for again, and the browser
+// answers from its cache. a page without a basemap key, or a browser without
+// fetch, starts nothing.
 (function () {
   "use strict";
   var w = window;
@@ -119,7 +120,11 @@
     PLACES_TILES: PLACES_TILES,
     // a source's tile list by its address, once it has arrived
     tilejson: {},
-    style: null
+    style: null,
+    // once the style and every tile list it names have arrived (or failed):
+    // { url, style }, and ready resolves to the same
+    held: null,
+    ready: null
   };
   w.PowBoot = boot;
 
@@ -137,18 +142,25 @@
   };
 
   if (key) {
+    var lists = [];
     boot.style = json(styleUrl(key)).then(function (style) {
       if (!style || !style.sources) return null;
       Object.keys(style.sources).forEach(function (id) {
         var url = style.sources[id] && style.sources[id].url;
         if (typeof url !== "string" || !/^https:\/\//.test(url)) return;
-        json(url).then(function (tj) {
+        lists.push(json(url).then(function (tj) {
           if (tj && Array.isArray(tj.tiles)) boot.tilejson[url] = tj;
-        }).catch(function () {});
+        }).catch(function () {}));
       });
       return style;
     }).catch(function () {
       return null;
+    });
+    boot.ready = boot.style.then(function (style) {
+      return Promise.all(lists).then(function () {
+        boot.held = style ? { url: styleUrl(key), style: style } : null;
+        return boot.held;
+      });
     });
   }
 
