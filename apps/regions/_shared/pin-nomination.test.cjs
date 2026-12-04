@@ -176,7 +176,7 @@ function loadCard(opts, cleared) {
   Object.assign(ctx, { sessionFixes: [], userLocation: null, lastCardPlace: null, loadedPlaceItems: () => [] });
   ctx.clearPin = () => { cleared.count += 1; };
   ctx.loadExactRegions = async () => null;
-  vm.runInContext(`${body}\n${lift("function haversineMetres(")}\n${lift("function directionsOrigin(")}\n${lift("function directionsUrl(")}\n${lift("function pinDirectionsTarget(")}\nthis.pinCardElement = pinCardElement; this.pinDirectionsTarget = pinDirectionsTarget;`, ctx);
+  vm.runInContext(`${body}\n${lift("function pinHeadingWords(")}\n${lift("function haversineMetres(")}\n${lift("function directionsOrigin(")}\n${lift("function directionsUrl(")}\n${lift("function pinDirectionsTarget(")}\nthis.pinCardElement = pinCardElement; this.pinDirectionsTarget = pinDirectionsTarget; this.pinHeadingWords = pinHeadingWords;`, ctx);
   return ctx;
 }
 
@@ -187,6 +187,13 @@ function loadCard(opts, cleared) {
   const card = ctx.pinCardElement({ lng: 174.7762, lat: -41.2865 }, stubDocument());
   const nodes = descendants(card);
   assert.ok(nodes.some((n) => n.textContent === "-41.28650, 174.77620"), "the card shows the pin to five decimals");
+  // a heading first, the coordinates on the line under it
+  assert.equal(card.children[0].tag, "h3");
+  assert.equal(card.children[0].textContent, "Dropped pin", "no map names here");
+  assert.equal(card.children[1].className, "pin-card-coords");
+  assert.equal(ctx.pinHeadingWords("Cuba Street", "Te Aro"), "Pin on Cuba Street, Te Aro");
+  assert.equal(ctx.pinHeadingWords("", "Te Aro"), "Pin in Te Aro");
+  assert.equal(ctx.pinHeadingWords("Cuba Street", ""), "Pin on Cuba Street");
   const links = nodes.filter((n) => n.tag === "a");
   assert.equal(links.length, 1, "one link");
   assert.equal(links[0].textContent, "Sign in to report a place here", "the action says that the next step is to sign in");
@@ -216,7 +223,10 @@ function loadCard(opts, cleared) {
   const go = nodes.find((n) => n.className === "pin-card-directions");
   assert.equal(go.textContent, "Directions from this pin to St Paul's");
   assert.match(go.attributes.href, /destination=-41\.280000,174\.780000.*&origin=-41\.300000,174\.700000$/);
-  assert.ok(nodes.some((n) => n.className === "pin-card-note pin-card-sends" && n.textContent === "Sends this pin's position (-41.30000, 174.70000) and St Paul's to Google Maps."));
+  assert.ok(nodes.some((n) => n.className === "pin-card-note pin-card-sends" && n.textContent === "Choosing Directions sends this pin's position (-41.30000, 174.70000) and St Paul's to Google Maps."));
+  // the note sits directly under the link it describes, in one group
+  const group = descendants(ctx.pinCardElement({ lng: 174.7, lat: -41.3 }, stubDocument())).find((n) => n.className === "popup-actions pin-card-go");
+  assert.deepEqual(group.children.map((n) => n.className), ["pin-card-directions", "pin-card-note pin-card-sends"]);
   ctx.sessionFixes = [[174.701, -41.301]];
   const near = descendants(ctx.pinCardElement({ lng: 174.7, lat: -41.3 }, stubDocument()));
   assert.equal(near.filter((n) => n.className === "pin-card-directions").length, 0, "no directions from a pin beside a fix");
@@ -299,7 +309,7 @@ function loadCard(opts, cleared) {
     clearTimeout() {},
     loadExactRegions: async () => null
   });
-  const names = ["pinCardElement", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "pinPlaceWords", "movePinByKey", "onPinKeydown",
+  const names = ["pinCardElement", "pinHeadingWords", "setPin", "openPinCard", "setPinExpanded", "refreshPinCard", "closePinCard", "clearPin", "pinPlaceWords", "movePinByKey", "onPinKeydown",
     "haversineMetres", "compassPoint", "bearingDegrees", "distanceWords", "pinMoveWords"];
   const pinKeyConsts = runtime.slice(runtime.indexOf("const PIN_KEY_STEP_PX"), runtime.indexOf("let pinMoveSayTimer = null;"));
   vm.runInContext(
@@ -424,7 +434,7 @@ function loadCard(opts, cleared) {
     setTimeout: (fn, ms) => { const timer = { fn, at: clock.t + ms, done: false }; timers.push(timer); return timer; },
     clearTimeout: (timer) => { if (timer) timer.done = true; },
   });
-  const names = ["pinCardElement", "onPinClick", "openPinCard", "setPinExpanded", "closePinCard"];
+  const names = ["pinCardElement", "pinHeadingWords", "onPinClick", "openPinCard", "setPinExpanded", "closePinCard"];
   const constant = runtime.match(/const PIN_HOLD_CLICK_GUARD_MS = \d+;/);
   assert.ok(constant, "the guard window is a named constant");
   const stateStart = runtime.indexOf(constant[0]);

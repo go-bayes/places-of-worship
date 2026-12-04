@@ -27,7 +27,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "LOOKUP_TIMEOUT_MS"].map(constant).join("") +
   ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "haversineMetres", "summaryTotalLine", "summaryFooterLine", "summaryCoverageWords",
-    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinPairReading", "pinLargestDifference", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
+    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinRuleWhat", "pinGapReason", "pinPairReading", "pinLargestDifference", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
     "pinCompareRows", "pinLinkHash", "shareableView", "roundNearFixes", "cameraHashValue", "readyPairCities",
     "localSearchCandidates", "basemapLabelCandidates", "withoutCityRepeats", "censusLevelsFromPage", "cachedAreaEntries", "cachedAreaCandidates",
     "plausibleAddresses", "searchButtonWords", "readyCompareLabel", "lookupStageWords", "noResultWords"].map(lift).join("\n") +
@@ -85,10 +85,10 @@ assert.equal(call("pinSharedFacts", { layer: "period", year: 2018 }, { layer: "a
 checks += 2;
 
 // a pinned view is named as a view near a place, with its count
-assert.equal(call("pinViewName", "Wellington", "Pinned view"), "View near Wellington");
+assert.equal(call("pinViewName", "Wellington", "Pinned view"), "Wellington");
 assert.equal(call("pinViewName", "", "Pinned view"), "Pinned view");
-assert.equal(call("pinColumnTitle", "View near Wellington", 34), "View near Wellington (34 places)");
-assert.equal(call("pinColumnTitle", "View near Wellington", 1), "View near Wellington (1 place)");
+assert.equal(call("pinColumnTitle", "Wellington", 34), "Wellington (34 places)");
+assert.equal(call("pinColumnTitle", "Wellington", 1), "Wellington (1 place)");
 checks += 4;
 
 // the pair is read once, for its sentence and its rows: a view under
@@ -152,8 +152,9 @@ assert.equal(call("pinLargestDifference", [{ key: "christian", word: "Christian"
 assert.equal(call("pinPairReading", [{ key: "unrecorded", word: "Tradition not recorded", a: 30, b: 10, aShare: 100, bShare: 100 }], [30, 20]).mode, "alike");
 assert.equal(call("pinLargestDifference", [], ["A", "B"]), "");
 // the rows follow the same reading: no share or bar in the counts reading
-assert.match(lift("pairSheetHtml"), /const small = pinPairReading\(rows, \[pinnedView\.total, current\.total\]\)\.mode === "counts";/);
-assert.match(lift("pairSheetHtml"), /\$\{small \? "" : bar\(r\.aShare, colour\)\}/);
+assert.match(lift("pairSheetHtml"), /const reading = pinPairReading\(rows, totals, gaps\);/);
+assert.match(lift("pairSheetHtml"), /const small = reading\.mode === "counts";/);
+assert.match(lift("pairSheetHtml"), /\$\{small \? "" : bar\(share, colour\)\}/);
 checks += 15;
 
 // the pair's link carries each view's recorded-start year beside its camera

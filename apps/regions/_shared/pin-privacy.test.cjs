@@ -87,9 +87,9 @@ assert.equal(call("placeLabelNear", drawn, [174.777, -41.29]), "Wellington", "a 
 assert.equal(call("placeLabelNear", drawn.slice(0, 1).concat(drawn.slice(2, 3)), [174.777, -41.293]), "Te Aro");
 assert.equal(call("placeLabelNear", [label("city", "東京", [139.69, 35.69], { "name:en": "Tokyo" })], [139.7, 35.7]), "Tokyo", "the English name where the map has one");
 assert.equal(call("placeLabelNear", [label("peak", "Mount Victoria", [174.79, -41.3])], [174.79, -41.3]), "", "a hill is not a place's name");
-// a column is named as a view near a place, never as the place itself
-assert.deepEqual(call("pinColumnLabels", "Auckland", "Wellington"), ["View near Auckland", "View near Wellington"]);
-assert.deepEqual(call("pinColumnLabels", "Wellington", "Wellington"), ["View near Wellington (pinned)", "View near Wellington (now)"]);
+// a column is named by its place; two views with one name are told apart
+assert.deepEqual(call("pinColumnLabels", "Auckland", "Wellington"), ["Auckland", "Wellington"]);
+assert.deepEqual(call("pinColumnLabels", "Wellington", "Wellington"), ["Wellington (pinned)", "Wellington (now)"]);
 assert.deepEqual(call("pinColumnLabels", "", ""), ["Pinned view", "This view"]);
 checks += 7;
 

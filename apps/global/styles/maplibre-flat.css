@@ -1188,6 +1188,12 @@
 #counts .count-row .legend { gap: 0; }
 #counts .count-value { font-variant-numeric: tabular-nums; }
 #counts li.count-possible { display: flex; }
+/* the possible or former places' checkbox row answers across 44 px to a finger */
+@media (pointer: coarse) {
+  #counts li.count-possible { align-items: center; min-height: 44px; }
+  #counts li.count-possible .legend { display: inline-flex; align-items: center; min-height: 44px; }
+  #counts li.count-possible input[type="checkbox"] { width: 24px; height: 24px; margin: 10px; }
+}
 .counts-note { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
 /* the provenance line: always at the foot of the summary, which scrolls
    above it */
@@ -1208,9 +1214,37 @@
 }
 /* the provenance line paints above the lines that scroll under it */
 .counts-footer { z-index: 2; }
+/* a short screen (a phone on its side, a desktop at 200 per cent and more):
+   the footer scrolls with the summary, and the coverage sentence waits under
+   "About these counts", so the first traditions show when it opens */
+@media (max-height: 480px) {
+  .counts-footer { position: static; margin-bottom: -4px; }
+}
+#counts .counts-about-fold > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-left: -10px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  color: #93c5fd;
+  font-size: var(--fs-chrome-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+#counts .counts-about-fold > summary:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+#counts .counts-about-fold[open] > summary { margin-bottom: 2px; }
+#counts .counts-about-fold .counts-link { display: inline-flex; align-items: center; min-height: 32px; margin-top: 2px; }
+@media (pointer: coarse) {
+  #counts .counts-about-fold > summary { min-height: 44px; }
+}
 /* a city's way on sits close under the disclosure, aligned with it */
 #counts .counts-city { margin: 2px 0 0; }
 #counts .counts-city .counts-link { margin-left: -8px; padding-left: 8px; padding-right: 8px; }
+#counts .counts-city { display: flex; flex-wrap: wrap; column-gap: 8px; }
+#counts .counts-city[hidden] { display: none; }
+#counts .counts-city .counts-link + .counts-link { margin-left: 0; }
+.pair-cities .pair-mixed { margin: 0 0 8px; }
 /* a short phone (320 x 568) keeps "Compare and more" above the footer
    with four traditions in view: the spacing between parts tightens */
 @media (max-width: 640px) and (max-height: 700px) {
@@ -1263,6 +1297,15 @@
   --pill-border: rgba(96, 165, 250, 0.85);
 }
 #focus-chip .chip-x { margin-left: 8px; font-size: 1rem; }
+/* the one-time note on the shapes, under the summary pill: it opens the
+   summary, or closes */
+#shapes-key { display: inline-flex; align-items: stretch; padding: 0; overflow: hidden; --pill-border: rgba(96, 165, 250, 0.85); }
+#shapes-key[hidden] { display: none; }
+#shapes-key button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 12px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+#shapes-key .shapes-key-open { text-decoration: underline; }
+#shapes-key .shapes-key-close { padding: 0 14px; border-left: 1px solid var(--chrome-line); font-size: 1rem; }
+#shapes-key button:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+#shapes-key .shapes-key-marks { display: inline-flex; gap: 2px; }
 
 /* the first-visit card's "How to fix data" opens the correct-or-add panel;
    it wears the card's secondary face, not the primary of Got it */
@@ -1607,20 +1650,35 @@ body #census-panel { background: var(--surface-read); }
 }
 #resume-offer .resume-go,
 #resume-offer .resume-pair { text-decoration: underline; }
-#resume-offer .resume-forget { font-weight: 400; color: var(--muted); }
+/* Forget is a button, outlined as one */
+#resume-offer .resume-forget {
+  flex: none;
+  min-height: 36px;
+  margin: 4px 0;
+  padding: 0 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-pill);
+  background: var(--chrome-wash);
+  font-weight: 600;
+}
+#resume-offer .resume-forget:hover { background: var(--chrome-line); }
+@media (pointer: coarse) {
+  #resume-offer .resume-forget { min-height: 44px; margin: 0; }
+}
 #resume-offer .resume-note { font-size: var(--fs-chrome-xs); color: var(--muted); }
 #resume-offer.shell-pill { border-radius: 14px; }
 @media (max-width: 600px) {
-  /* a phone: the offer spans the screen, Resume and Forget on one line and
-     the note under them */
+  /* a phone: the offer spans the screen in one row, the way back and
+     Forget; Forget's name carries the note */
   #resume-offer {
     width: calc(100vw - 24px);
+    flex-wrap: nowrap;
     justify-content: space-between;
-    padding: 0 4px 8px;
+    padding: 0 4px;
   }
   #resume-offer .resume-go,
-  #resume-offer .resume-pair { flex: 1 1 auto; text-align: left; }
-  #resume-offer .resume-note { order: 3; flex: 1 1 100%; padding: 0 12px; }
+  #resume-offer .resume-pair { flex: 1 1 auto; min-width: 0; text-align: left; line-height: 1.25; }
+  #resume-offer .resume-note { display: none; }
 }
 /* the summary's changing line */
 #counts .count-fact { margin: 8px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
@@ -1681,8 +1739,10 @@ body #census-panel { background: var(--surface-read); }
 .search-switch[hidden] { display: none; }
 .search-switch input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--action); }
 .search-switch input:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
-.suggest-list .suggest-lookup { border-top: 1px solid var(--chrome-line); }
-.suggest-list .suggest-lookup .suggest-label { font-weight: 600; }
+/* the lookup row is the other way, set apart below the suggestions found on
+   this device: a rule above it, quieter words, and what it sends beneath */
+.suggest-list .suggest-lookup { margin-top: 4px; border-top: 1px solid var(--chrome-line); }
+.suggest-list .suggest-lookup .suggest-label { font-weight: 400; font-size: 0.875rem; color: var(--muted); }
 
 /* "Recorded starts": a panel at the lower left above the bar, shown only
    while in use (it opens from the summary or a country's places menu) */
@@ -1724,7 +1784,32 @@ body #census-panel { background: var(--surface-read); }
 .time-bars[hidden] { display: none; }
 /* a tap target holds one decade's bar, or two where a decade alone would be
    narrower than 24 px */
-.time-bar-target { display: flex; align-items: flex-end; gap: 2px; flex: 1 1 0; min-width: 0; height: 100%; cursor: pointer; }
+.time-bar-target { position: relative; display: flex; align-items: flex-end; gap: 2px; flex: 1 1 0; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.time-bar-target:focus-visible { outline: 3px solid var(--action); outline-offset: 1px; }
+.time-bar-target:focus-visible .time-bar > span { background: rgba(147, 197, 253, 0.7); }
+/* a bar's decades and count, above it on hover and focus */
+.time-bar-target:hover::after,
+.time-bar-target:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 3px 8px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-md, 6px);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.time-bar-target.tip-start:hover::after,
+.time-bar-target.tip-start:focus-visible::after { left: 0; transform: none; }
+.time-bar-target.tip-end:hover::after,
+.time-bar-target.tip-end:focus-visible::after { left: auto; right: 0; transform: none; }
 .time-bar { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
 .time-bar > span { display: block; width: 100%; min-height: 0; border-radius: 2px 2px 0 0; background: rgba(147, 197, 253, 0.45); }
 .time-bar-target:hover .time-bar > span { background: rgba(147, 197, 253, 0.7); }
@@ -1897,11 +1982,54 @@ body.dock-open .time-control { display: none; }
 .pair-sentence { margin: 0 0 10px; font-weight: 600; line-height: 1.4; }
 .pair-heads, .pair-rows li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; align-items: center; }
 .pair-heads { font-size: 0.8125rem; color: var(--muted); margin-bottom: 4px; }
-/* the column names stay in view while the rows scroll under them */
-.pair-heads { position: sticky; top: -10px; z-index: 1; margin: 0 -14px 4px; padding: 10px 14px 4px; background: var(--surface); }
-/* a column's name and count wrap whole rather than end in an ellipsis */
-.pair-heads { align-items: end; }
-.pair-heads span { overflow-wrap: anywhere; line-height: 1.3; }
+/* each column's name, its count and, directly under them, what it counts */
+.pair-heads { align-items: start; margin: 0 0 6px; padding: 8px 0 6px; border-top: 1px solid var(--chrome-line); border-bottom: 1px solid var(--chrome-line); }
+.pair-head { display: grid; gap: 1px; min-width: 0; }
+.pair-head span { overflow-wrap: anywhere; line-height: 1.3; }
+.pair-head-name { font-size: 0.875rem; font-weight: 600; color: #fff; }
+.pair-head-count { font-size: 0.8125rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pair-head-rule { font-size: 0.75rem; color: var(--muted); }
+/* "Use the same rule for both" and "Show these places", under the sentence */
+.pair-same, .pair-show {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 0 0 10px;
+  padding: 0 14px;
+  border: 1px solid var(--action);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pair-same + .pair-show { margin-left: 8px; }
+.pair-same:hover, .pair-show:hover { background: rgba(255, 255, 255, 0.08); }
+.pair-same:focus-visible, .pair-show:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+/* the row the sentence names comes first, marked at its edge and in words */
+.pair-rows li.pair-named { margin: 0 -8px; padding: 4px 8px; border-left: 3px solid var(--action); border-radius: 4px; background: rgba(255, 255, 255, 0.05); }
+.pair-word { flex-wrap: wrap; column-gap: 0; }
+.pair-flag { flex: 1 0 100%; margin-left: 0; font-size: 0.75rem; color: var(--muted); }
+/* a column's number opens that view's places of the tradition */
+button.pair-side {
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.pair-side:hover { border-color: var(--chrome-line); background: rgba(255, 255, 255, 0.06); }
+button.pair-side:focus-visible { outline: 3px solid var(--action); outline-offset: 1px; }
+span.pair-side { padding: 4px 6px; }
+@media (pointer: coarse), (max-width: 640px) {
+  button.pair-side, span.pair-side { min-height: 44px; align-content: center; }
+  .pair-same, .pair-show { min-height: 44px; }
+}
 .pair-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .pair-word { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .pair-side { display: grid; gap: 3px; min-width: 0; }
@@ -1966,6 +2094,10 @@ body.dock-open .time-control { display: none; }
   body.pair-open #top-center-controls,
   body.pair-open #counts-bar,
   body.pair-open #focus-chip { visibility: hidden; }
+  /* both views outlined: the sheet keeps its title, actions and status, so
+     the outlines show on the map above it */
+  .pin-pair.pair-outlined .pair-body,
+  .pin-pair.pair-outlined .pair-sub { display: none; }
   /* recorded starts stays on under the pair, its panel out of the way */
   body.pair-open #time-panel { display: none; }
 }

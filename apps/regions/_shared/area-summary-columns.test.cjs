@@ -61,11 +61,11 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     rowNoted: () => false, rowSmallCell: () => false, rowSmallDenominator: () => false,
     censusAreaHeaderHtml: (name) => name, map: {}, trackPlacePopup() {},
     IS_MOBILE: false, clampPopupToViewport() {}, requestAnimationFrame: (fn) => fn(),
-    foldCensusOnPhone() {}, PLACE_SNAPSHOT: null, censusChangeHtml: () => "",
+    foldCensusOnPhone() {}, PLACE_SNAPSHOT: null, censusChangeHtml: () => "", pulotuState: { active: false },
     maplibregl: { Popup: function () { return popup; } },
   };
   context.compareState = { a: null, b: null, level: null };
-  vm.runInNewContext(["escText", "shareText", "compareButtonHtml", "censusPlaceTotalHtml", "openCensusPopup"].map(lift).join("\n"), context);
+  vm.runInNewContext(["escText", "shareText", "compareButtonHtml", "censusPlaceTotalHtml", "largestCensusChange", "censusChangeFactWords", "openCensusPopup"].map(lift).join("\n"), context);
   const render = (rows) => {
     context.censusActive = () => ({
       years: rows.map((row) => row.year),

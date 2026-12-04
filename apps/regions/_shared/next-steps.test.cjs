@@ -24,7 +24,7 @@ const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["LOOK_WIDER_MIN_ZOOM", "SEARCH_MIN_CHARS", "RELIGION_TAG_TABLE", "NOT_A_TRADITION", "OTHER_TRADITION_NAMES", "OTHER_TRADITION_SPELLINGS"].map(constant).join("") +
   ["escText", "decadeTally", "nameWithPunctHtml", "wholeWordsPrefixes", "reportNextWords", "parseAreaAddress", "lookWiderZoom", "lookWiderOffer", "censusYearMovedWords",
-    "decadeBarTargets", "decadeSpanWords", "startedInDecade", "pillShortForms", "nearestLineName", "cityCandidates", "searchFold", "fuzzyFold", "editDistance", "nearMiss",
+    "decadeBarTargets", "decadeTargetWords", "placesFrame", "decadeSpanWords", "startedInDecade", "pillShortForms", "nearestLineName", "cityCandidates", "searchFold", "fuzzyFold", "editDistance", "nearMiss",
     "religionTagKey", "religionTagMap", "religionReading", "focusKeyFor", "otherTraditionKey", "otherTraditionName"].map(lift).join("\n") +
   "\nfunction tileStartYear(v) { const m = /^(\\d{4})/.exec(String(v || \"\")); return m ? Number(m[1]) : null; }" +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
@@ -63,14 +63,14 @@ assert.equal(call("parseAreaAddress", ""), null);
 checks += 3;
 
 // "Look wider" steps out two whole zooms at a time, to zoom 8 at the widest,
-// saying how wide the view is, and at the widest says nothing is mapped
-// within half its width
+// saying how wide the view is, at the widest step too
 assert.equal(call("lookWiderZoom", 14.6), 12);
 assert.equal(call("lookWiderZoom", 11), 9);
 assert.equal(call("lookWiderZoom", 9), 8);
-assert.deepEqual(call("lookWiderOffer", 12, 9400), { next: 10, words: "Nothing is mapped in this view, about 9.4 km across." });
-assert.deepEqual(call("lookWiderOffer", 10, 37600), { next: 8, words: "Nothing is mapped in this view, about 38 km across." });
-assert.deepEqual(call("lookWiderOffer", 8, 150000), { next: null, words: "Nothing is mapped within about 75 km of the pin." });
+assert.deepEqual(call("lookWiderOffer", 12, 9400), { next: 10, words: "No mapped places in this view, about 9.4 km across." });
+assert.deepEqual(call("lookWiderOffer", 10, 37600), { next: 8, words: "No mapped places in this view, about 38 km across." });
+assert.deepEqual(call("lookWiderOffer", 8, 150000), { next: null, words: "No mapped places in this view, about 150 km across." }, "the last step names the view's width, never a radius");
+assert.match(source, /\["search", "pin", "user", "near"\]\.includes\(where\.kind\)/, "Near me looks wider too");
 checks += 6;
 
 // the first census has none before it: the note says why the year moved
@@ -106,15 +106,29 @@ assert.equal(call("decadeSpanWords", 1840, 20), "1840s and 1850s");
 assert.equal(call("decadeSpanWords", 1840), "1840s");
 assert.equal(call("startedInDecade", { start_date: "1859" }, 1840, 20), true);
 assert.equal(call("startedInDecade", { start_date: "1859" }, 1840), false);
+// a target of three decades lists all three, and names them on hover and focus
+assert.equal(call("startedInDecade", { start_date: "1865" }, 1840, 30), true);
+assert.equal(call("decadeTargetWords", { decade: 1840, span: 20, bars: [{ count: 3 }, { count: 9 }] }), "1840s and 1850s: 12 recorded starts");
+assert.equal(call("decadeTargetWords", { decade: 1840, span: 10, bars: [{ count: 1 }] }), "1840s: 1 recorded start");
+assert.match(lift("renderTimeControl"), /<button type="button" class="time-bar-target/);
+assert.match(lift("renderTimeControl"), /data-tip=/);
+// "Show these places" frames what it lists
+assert.deepEqual(call("placesFrame", [[174.77, -41.29], [174.78, -41.28]]), [174.77, -41.29, 174.78, -41.28]);
+assert.equal(call("placesFrame", []), null);
+const one = call("placesFrame", [[174.77, -41.29]]);
+assert.ok(one[2] - one[0] >= 0.004 - 1e-9, "a single place gets a box round it");
+assert.match(source, /openPlacesPanel\(null, \{ opener: button, focusHeading: true \}\);\n      refreshPlacesPanel\(true\);\n      frameListedPlaces\(\);/);
 // when decades tie, the end of play links each one
-assert.match(lift("renderTimeControl"), /\(timeState\.ended\.tied \|\| \[timeState\.ended\.decade\]\)\.map\(\(d\) => `<button type="button" class="counts-link" data-decade="\$\{d\}">List the \$\{d\}s places<\/button>`\)/);
+assert.match(lift("renderTimeControl"), /const tied = timeState\.ended\.tied \|\| \[timeState\.ended\.decade\];/);
+assert.match(lift("renderTimeControl"), /tied\.length > 1 \? `Show the \$\{d\}s places` : "Show these places"/);
 checks += 12;
 
 // the pill is shortened by whole clauses, never cut by an ellipsis: the other
-// tags, then the traditions, then the area, "(sample)", "mapped" and the noun;
+// tags, then the traditions, then the area, "mapped" and the noun; "(sample)"
+// stays beside the count at every width;
 // the count stays whole
 assert.deepEqual(call("pillShortForms", "3,425 places (sample) · 14 traditions · 3 other tags"),
-  ["3,425 places (sample) · 14 traditions", "3,425 places (sample)", "3,425 places", "3,425"]);
+  ["3,425 places (sample) · 14 traditions", "3,425 places (sample)", "3,425 (sample)"]);
 assert.deepEqual(call("pillShortForms", "30 mapped places in view near Kilbirnie · 3 traditions"),
   ["30 mapped places in view near Kilbirnie", "30 mapped places", "30 places", "30"]);
 assert.deepEqual(call("pillShortForms", "Partial coverage · 54 places loaded"), [], "the clause with the count is never dropped");
@@ -130,7 +144,7 @@ const lines = [
 assert.equal(call("nearestLineName", lines, [174.7748, -41.2925], 60), "Cuba Street", "about 25 m from Cuba Street");
 assert.equal(call("nearestLineName", lines, [174.7760, -41.2916], 60), "Dixon Street", "about 11 m from Dixon Street");
 assert.equal(call("nearestLineName", lines, [174.7900, -41.2800], 60), "", "nothing within 60 m");
-assert.match(lift("basemapNameAt"), /querySourceFeatures\(source, \{ sourceLayer: kind \}\)/, "read from the loaded tiles, not the drawn labels");
+assert.match(lift("basemapPartsAt"), /querySourceFeatures\(source, \{ sourceLayer: kind \}\)/, "read from the loaded tiles, not the drawn labels");
 checks += 4;
 
 // a city typed at any zoom: the page's cities and the further cities it names

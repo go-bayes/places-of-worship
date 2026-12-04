@@ -442,7 +442,10 @@
 #data-pill { padding-top: 0; padding-bottom: 0; }
 #data-pill .shell-pill-select,
 #data-pill #census-toggle { align-self: stretch; }
-#data-pill .shell-pill-select { height: 42px; }
+#data-pill .shell-pill-select { height: 44px; }
+/* the census button answers across a full 44 px, inside the pill's border,
+   offline as online */
+#data-pill #census-toggle { min-height: 44px; box-sizing: border-box; }
 .census-label-short { display: none; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   /* the top row is tight on phones: the key shrinks to its colour dots and
@@ -611,6 +614,19 @@
 }
 #census-area-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 3; }
 .census-area-hint { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-chrome-xs); }
+/* the area card's "Another fact" and the line it opens */
+.census-fact { margin: 6px 0 0; }
+.census-fact .counts-link { min-height: 32px; margin-left: -10px; padding: 0 10px; border: 0; background: none; color: #93c5fd; font: inherit; font-size: var(--fs-chrome-xs); text-decoration: underline; cursor: pointer; }
+.census-fact .counts-link:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.census-fact-line { margin: 2px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
+@media (pointer: coarse) {
+  .census-fact .counts-link { min-height: 44px; }
+}
+/* a phone's census panel covers the map it would ask to be tapped, so the
+   hint waits for a wider screen */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .census-area-hint { display: none; }
+}
 /* the area card: one line for the mapped places, under the census years,
    and a table wider than a phone scrolls inside its own strip */
 .census-table-wrap { overflow-x: auto; max-width: 100%; }

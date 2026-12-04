@@ -249,6 +249,12 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   color: var(--ink);
 }
 .maplibregl-popup-content .pin-card-sends { max-width: 34ch; }
+/* the heading names the street and suburb; the coordinates sit under it */
+.maplibregl-popup-content .pin-card-heading { margin: 0 0 2px; padding-right: 28px; font-size: 1rem; font-weight: 600; line-height: 1.3; color: #fff; overflow-wrap: anywhere; }
+.maplibregl-popup-content .pin-card-coords { margin-bottom: 4px; font-size: var(--fs-chrome-xs); color: var(--muted); }
+/* the directions and the note on what they send, one group */
+.maplibregl-popup-content .pin-card-go { flex-direction: column; align-items: flex-start; gap: 4px; }
+.maplibregl-popup-content .pin-card-go .pin-card-sends { margin: 0; }
 /* a pin's card held between the top controls and the bar scrolls inside */
 .pin-card-popup .maplibregl-popup-content { overflow-y: auto; overscroll-behavior: contain; }
 .maplibregl-popup-content .popup-actions a.pin-card-link {
@@ -681,9 +687,9 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font-size: 0.875rem;
 }
 #report-banner { border-color: var(--action); }
-/* after the pin drops, the next step sits above the bottom bar, clear of the
-   pin's card (which opens above the pin) */
-#report-banner.is-follow-up { top: auto; bottom: calc(var(--bar-clear, 80px) + 10px); }
+/* the report banner keeps one place, above the bottom bar, before the pin
+   drops and after, clear of the pin's card (which opens above the pin) */
+#report-banner { top: auto; bottom: calc(var(--bar-clear, 80px) + 10px); }
 /* a notice rather than a fault: the plainer background map is showing */
 #map-banner.is-notice { border-color: var(--chrome-line); }
 .shell-banner .shell-banner-quiet { background: transparent; color: var(--ink); border-color: var(--chrome-line); }
@@ -777,6 +783,19 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   border-bottom: 1px solid var(--chrome-line);
 }
 .sheet-titles { min-width: 0; padding-top: 4px; }
+/* a phone on its side: a sheet scrolls as one, inside itself, its heading
+   and close button held at the top while the rest moves under them */
+@media (pointer: coarse) and (max-height: 480px) {
+  .shell-sheet, .pin-pair, .census-compare { overflow-y: auto; overscroll-behavior: contain; }
+  .shell-sheet > .sheet-head, .pin-pair > .sheet-head, .census-compare > .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface-read);
+  }
+  .shell-sheet > #places-list, .pin-pair > .pair-body, .census-compare > .compare-body { flex: none; overflow: visible; }
+  #places-panel { max-height: min(58vh, 380px); max-height: min(58dvh, 380px); }
+}
 #places-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
 #places-heading:focus { outline: none; }
 #places-heading:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
@@ -1074,8 +1093,8 @@ html.census-bar-shown body:not(.summary-open) .shell-banner { top: calc(var(--ce
   body:has(.maplibregl-popup.place-card-popup, .maplibregl-popup.census-card-popup) #corner-refresh { visibility: hidden; }
   body:is(.summary-open, .places-open, .dock-open, .card-open, .compare-open) #corner-refresh,
   body:is(.summary-open, .places-open, .dock-open, .card-open, .compare-open) .map-chrome .maplibregl-ctrl-bottom-right,
-  body:has(#onboard.visible, #contribute-panel:not([hidden]), #report-banner.is-follow-up:not([hidden])) #corner-refresh,
-  body:has(#onboard.visible, #contribute-panel:not([hidden]), #report-banner.is-follow-up:not([hidden])) .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
+  body:has(#onboard.visible, #contribute-panel:not([hidden]), #report-banner:not([hidden])) #corner-refresh,
+  body:has(#onboard.visible, #contribute-panel:not([hidden]), #report-banner:not([hidden])) .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
   .maplibregl-popup.place-card-popup, .maplibregl-popup.census-card-popup { z-index: 4; }
 }
 

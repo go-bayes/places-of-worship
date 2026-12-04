@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-xxWjx48+C1Qy4vkBZ5uvW/Zfgj/cnpUTTARtGpZ3FwQ='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-QsDsJ2BFO8MoQlWXMEUiOszhTBvXzG0snIpYyUrLSv0='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>World map · religionmap.org</title>
@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../shared/map-boot-home.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../regions/_shared/region-map.min.js?v=20261209a" as="script" fetchpriority="high">
+  <link rel="preload" href="../regions/_shared/region-map.min.js?v=20261210a" as="script" fetchpriority="high">
   <link href="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
-  <link href="../shared/map-shell.min.css?v=20261209a" rel="stylesheet">
-  <link href="styles/maplibre-flat.min.css?v=20261209a" rel="stylesheet">
+  <link href="../shared/map-shell.min.css?v=20261210a" rel="stylesheet">
+  <link href="styles/maplibre-flat.min.css?v=20261210a" rel="stylesheet">
 </head>
 <body>
   <div id="region-root" class="map-chrome">
@@ -61,10 +61,10 @@
       onboardStorageKey: "pow-onboard-dismissed",
       cityPresets: [
         { label: "Wellington", coords: [174.7762, -41.2865], zoom: 10 },
-        { label: "LA", aliases: ["Los Angeles"], coords: [-118.2437, 34.0522], zoom: 9 },
+        { label: "Los Angeles", shortLabel: "LA", coords: [-118.2437, 34.0522], zoom: 9 },
         { label: "Nassau", coords: [-77.3554, 25.0343], zoom: 11 },
         { label: "Atlanta", coords: [-84.388, 33.749], zoom: 11 },
-        { label: "NYC", aliases: ["New York", "New York City"], coords: [-74.006, 40.7128], zoom: 9 },
+        { label: "New York", shortLabel: "NYC", aliases: ["New York City"], coords: [-74.006, 40.7128], zoom: 9 },
         { label: "Buenos Aires", shortLabel: "BA", coords: [-58.3816, -34.6037], zoom: 10 },
         { label: "London", coords: [-0.1276, 51.5072], zoom: 9 },
         { label: "Jerusalem", coords: [35.2137, 31.7683], zoom: 11 },
@@ -88,7 +88,7 @@
         { label: "Adelaide", coords: [138.6007, -34.9285] },
         { label: "Suva", coords: [178.4419, -18.1416] },
         { label: "Apia", coords: [-171.7514, -13.8333] },
-        { label: "Nukuʻalofa", coords: [-175.2049, -21.1394] },
+        { label: "Nukuʻalofa", aliases: ["Nuku'alofa", "Nukualofa"], coords: [-175.2049, -21.1394] },
         { label: "Port Moresby", coords: [147.1803, -9.4438] },
         { label: "Honolulu", coords: [-157.8583, 21.3069] },
         { label: "Hong Kong", coords: [114.1694, 22.3193] },
@@ -130,7 +130,100 @@
         { label: "Lima", coords: [-77.0428, -12.0464] },
         { label: "Bogotá", coords: [-74.0721, 4.711] },
         { label: "Santiago", coords: [-70.6693, -33.4489] },
-        { label: "Havana", coords: [-82.3666, 23.1136] }
+        { label: "Havana", coords: [-82.3666, 23.1136] },
+        // the capital and largest city of each country in the Countries menu
+        { label: "St John's", aliases: ["Saint John's"], coords: [-61.8456, 17.1175] },
+        { label: "Tirana", aliases: ["Tiranë"], coords: [19.8187, 41.3275] },
+        { label: "Vienna", aliases: ["Wien"], coords: [16.3738, 48.2082] },
+        { label: "Canberra", coords: [149.13, -35.2809] },
+        { label: "Sarajevo", coords: [18.4131, 43.8563] },
+        { label: "Bridgetown", coords: [-59.6167, 13.0975] },
+        { label: "Ouagadougou", coords: [-1.5197, 12.3714] },
+        { label: "Sofia", coords: [23.3219, 42.6977] },
+        { label: "Manama", coords: [50.586, 26.228] },
+        { label: "Brasília", aliases: ["Brasilia"], coords: [-47.8825, -15.7942] },
+        { label: "Thimphu", coords: [89.6339, 27.4728] },
+        { label: "Belmopan", coords: [-88.7713, 17.251] },
+        { label: "Belize City", coords: [-88.1886, 17.4957] },
+        { label: "Ottawa", coords: [-75.6972, 45.4215] },
+        { label: "Bern", aliases: ["Berne"], coords: [7.4474, 46.948] },
+        { label: "Zürich", aliases: ["Zurich"], coords: [8.5417, 47.3769] },
+        { label: "Yamoussoukro", coords: [-5.2767, 6.8276] },
+        { label: "Abidjan", coords: [-4.0083, 5.3599] },
+        { label: "Avarua", coords: [-159.775, -21.207] },
+        { label: "Praia", coords: [-23.5087, 14.9177] },
+        { label: "Prague", aliases: ["Praha"], coords: [14.4378, 50.0755] },
+        { label: "Copenhagen", aliases: ["København"], coords: [12.5683, 55.6761] },
+        { label: "Roseau", coords: [-61.387, 15.301] },
+        { label: "Tallinn", coords: [24.7536, 59.437] },
+        { label: "Helsinki", coords: [24.9384, 60.1699] },
+        { label: "Palikir", coords: [158.16, 6.92] },
+        { label: "Weno", coords: [151.85, 7.45] },
+        { label: "St. George's", aliases: ["Saint George's"], coords: [-61.7488, 12.0561] },
+        { label: "Tbilisi", coords: [44.7833, 41.7167] },
+        { label: "Conakry", coords: [-13.6773, 9.537] },
+        { label: "Bissau", coords: [-15.5977, 11.8636] },
+        { label: "Georgetown", coords: [-61.1204, 13.2805] },
+        { label: "Zagreb", coords: [15.9819, 45.815] },
+        { label: "Budapest", coords: [19.0402, 47.4979] },
+        { label: "Reykjavík", aliases: ["Reykjavik"], coords: [-21.9426, 64.1466] },
+        { label: "Kingston", coords: [-76.7936, 17.9714] },
+        { label: "Phnom Penh", coords: [104.916, 11.5564] },
+        { label: "South Tarawa", aliases: ["Tarawa"], coords: [173.03, 1.33] },
+        { label: "Basseterre", coords: [-62.7241, 17.3026] },
+        { label: "Astana", coords: [71.4272, 51.1605] },
+        { label: "Almaty", coords: [76.8897, 43.2389] },
+        { label: "Castries", coords: [-60.9875, 14.0101] },
+        { label: "Vaduz", coords: [9.5209, 47.141] },
+        { label: "Schaan", coords: [9.5108, 47.165] },
+        { label: "Sri Jayawardenepura Kotte", aliases: ["Kotte"], coords: [79.9167, 6.9] },
+        { label: "Colombo", coords: [79.8612, 6.9271] },
+        { label: "Vilnius", coords: [25.2797, 54.6872] },
+        { label: "Chișinău", aliases: ["Chisinau"], coords: [28.8353, 47.0245] },
+        { label: "Podgorica", coords: [19.2594, 42.4304] },
+        { label: "Majuro", coords: [171.38, 7.09] },
+        { label: "Skopje", coords: [21.4314, 41.9981] },
+        { label: "Naypyidaw", aliases: ["Nay Pyi Taw"], coords: [96.1297, 19.7633] },
+        { label: "Yangon", aliases: ["Rangoon"], coords: [96.1951, 16.8661] },
+        { label: "Ulaanbaatar", aliases: ["Ulan Bator"], coords: [106.9057, 47.9184] },
+        { label: "Port Louis", coords: [57.5012, -20.1609] },
+        { label: "Lilongwe", coords: [33.7703, -13.9626] },
+        { label: "Oslo", coords: [10.7522, 59.9139] },
+        { label: "Kathmandu", coords: [85.324, 27.7172] },
+        { label: "Yaren", coords: [166.9209, -0.5477] },
+        { label: "Denigomodu", coords: [166.9159, -0.5225] },
+        { label: "Alofi", coords: [-169.918, -19.055] },
+        { label: "Quezon City", coords: [121.0437, 14.676] },
+        { label: "Islamabad", coords: [73.06, 33.68] },
+        { label: "Warsaw", aliases: ["Warszawa"], coords: [21.0122, 52.2297] },
+        { label: "Ramallah", coords: [35.2042, 31.9038] },
+        { label: "Gaza", coords: [34.4668, 31.5017] },
+        { label: "Lisbon", aliases: ["Lisboa"], coords: [-9.1393, 38.7223] },
+        { label: "Ngerulmud", coords: [134.6236, 7.5006] },
+        { label: "Koror", coords: [134.4795, 7.3419] },
+        { label: "Asunción", aliases: ["Asuncion"], coords: [-57.6359, -25.2637] },
+        { label: "Bucharest", aliases: ["București", "Bucuresti"], coords: [26.1025, 44.4268] },
+        { label: "Belgrade", aliases: ["Beograd"], coords: [20.4489, 44.7866] },
+        { label: "Kigali", coords: [30.0619, -1.9441] },
+        { label: "Honiara", coords: [159.9556, -9.4319] },
+        { label: "Victoria", aliases: ["Victoria, Seychelles"], coords: [55.4527, -4.6197] },
+        { label: "Stockholm", coords: [18.0686, 59.3293] },
+        { label: "Bratislava", coords: [17.1077, 48.1486] },
+        { label: "Fakaofo", coords: [-171.22, -9.38] },
+        { label: "Nukunonu", coords: [-171.85, -9.17] },
+        { label: "Atafu", coords: [-172.5, -8.55] },
+        { label: "Port of Spain", coords: [-61.5019, 10.6549] },
+        { label: "Chaguanas", coords: [-61.4111, 10.5167] },
+        { label: "Funafuti", coords: [179.1942, -8.5243] },
+        { label: "Taipei", coords: [121.5654, 25.033] },
+        { label: "New Taipei", coords: [121.4658, 25.0124] },
+        { label: "Washington", aliases: ["Washington, D.C."], coords: [-77.0369, 38.9072] },
+        { label: "Kingstown", coords: [-61.2248, 13.16] },
+        { label: "Port Vila", coords: [168.3219, -17.7404] },
+        { label: "Pristina", aliases: ["Prishtinë", "Prishtina"], coords: [21.1655, 42.6629] },
+        { label: "Pretoria", aliases: ["Tshwane"], coords: [28.1878, -25.7479] },
+        { label: "Bloemfontein", coords: [26.1596, -29.0852] },
+        { label: "Lusaka", coords: [28.2833, -15.4167] }
       ],
       onboarding: {
         title: "What am I looking at?",
@@ -153,7 +246,7 @@
   <script src="../shared/map-boot-home.js?v=20261210a"></script>
   <script defer src="../shared/region-resolve.js?v=20260904a"></script>
   <script defer src="../shared/data/country-registry.js?v=20260903a"></script>
-  <script defer src="../regions/_shared/region-map.min.js?v=20261209a"></script>
-  <script defer src="../shared/datamaps-switcher.js?v=20261206a"></script>
+  <script defer src="../regions/_shared/region-map.min.js?v=20261210a"></script>
+  <script defer src="../shared/datamaps-switcher.js?v=20261210a"></script>
 </body>
 </html>

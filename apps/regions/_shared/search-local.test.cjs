@@ -22,7 +22,7 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["ADDRESS_SERVICE", "SEARCH_NOTE_LOCAL", "SEARCH_NOTE_SUGGEST", "SEARCH_MIN_CHARS", "SEARCH_LIMIT"].map(constant).join("") +
-  ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "cityCandidates", "countryCandidates", "lookupCandidate", "localSearchCandidates", "searchNoteText"].map(lift).join("") +
+  ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "cityCandidates", "countryCandidates", "haversineMetres", "lookupCandidate", "cityLedCandidates", "localSearchCandidates", "searchNoteText"].map(lift).join("") +
   "this.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -59,6 +59,22 @@ assert.equal(call("localSearchCandidates", { places: [], cities: [], countries: 
 const many = call("localSearchCandidates", { places: Array.from({ length: 9 }, (_, i) => ({ kind: "place", label: `P${i}` })), cities: [{ kind: "address", label: "C" }], countries: [] }, "p");
 assert.equal(many.length, 6, "five suggestions and the lookup row");
 assert.ok(many.some((c) => c.label === "C"), "a city keeps its place among many places");
+checks += 7;
+
+// a city found on this device leads, the lookup row after it as the other way
+const portVila = { kind: "address", label: "Port Vila", detail: "City", coords: [168.3219, -17.7404] };
+const led = call("localSearchCandidates", { places: [{ kind: "place", label: "Port Vila Mosque" }], cities: [portVila], countries: [] }, "port vila");
+assert.equal(led[0].label, "Port Vila");
+assert.equal(led[led.length - 1].label, "Or look up “port vila” as an address");
+assert.equal(led[led.length - 1].detail, "Sends this text to Photon", "its disclosure stays with it");
+// a part word: the city before the tradition's filter; the whole word: the filter first
+const part = call("localSearchCandidates", { filter: { kind: "filter", label: "Show Christian places only" }, places: [], cities: [{ kind: "address", label: "Christchurch" }], countries: [], filterLeads: false }, "christ");
+assert.deepEqual(part.map((c) => c.kind), ["address", "filter", "lookup"]);
+const whole = call("localSearchCandidates", { filter: { kind: "filter", label: "Show Christian places only" }, places: [], cities: [{ kind: "address", label: "Christchurch" }], countries: [] }, "christian");
+assert.equal(whole[0].kind, "filter");
+// with address suggestions on, the service's own match for the same city goes
+const remote = call("cityLedCandidates", [portVila], [{ kind: "address", label: "Port Vila", coords: [168.32, -17.74] }, { kind: "address", label: "Port Vila Wharf", coords: [168.31, -17.75] }, { kind: "address", label: "Port Moresby", coords: [147.18, -9.44] }]);
+assert.deepEqual(remote.map((c) => c.label), ["Port Vila", "Port Vila Wharf", "Port Moresby"]);
 checks += 7;
 
 // the line under the field says what happens, in one sentence for each state

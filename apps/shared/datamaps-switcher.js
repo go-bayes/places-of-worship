@@ -85,7 +85,7 @@
       }
       a.dm-item:hover, a.dm-item.dm-active { background: rgba(255, 255, 255, 0.09); }
       a.dm-item .dm-name { font-size: 13.5px; font-weight: 600; }
-      a.dm-item .dm-meta { font-size: 11.5px; color: #94a3b8; margin-top: 1px; }
+      a.dm-item .dm-meta { font-size: 13px; color: #94a3b8; margin-top: 1px; }
       a.dm-item[aria-current="page"] { border: 1px solid rgba(148, 163, 184, 0.45); }
       a.dm-item.dm-previous { border-bottom: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px 10px 0 0; margin-bottom: 4px; }
       a.dm-item.dm-previous .dm-name { color: #6ee7b7; }

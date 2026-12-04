@@ -93,7 +93,7 @@ assert.equal(call("directionsUrl", "-41.300000", "174.700000"), "https://www.goo
 const pinCard = lift("pinCardElement");
 assert.match(pinCard, /directionsOrigin\(pin, fixes\)/, "the pin's card checks the pin against every fix");
 assert.match(pinCard, /Directions from this pin to/);
-assert.match(pinCard, /Sends this pin's position/);
+assert.match(pinCard, /Choosing Directions sends this pin's position/);
 checks += 7;
 
 // a city start opens "Traditions in <city>"; a searched place keeps "near"

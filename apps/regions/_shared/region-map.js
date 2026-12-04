@@ -360,7 +360,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
           <p id="countsNone" class="counts-note" hidden></p>
         </div>
       </details>
-      <p id="countsCity" class="counts-city" hidden><button type="button" class="counts-link" id="counts-another-city">Explore another city</button></p>
+      <p id="countsCity" class="counts-city" hidden><button type="button" class="counts-link" id="counts-another-city">Explore another city</button><button type="button" class="counts-link" id="counts-compare-city">Compare with another city</button></p>
       <!-- the definition guide's sentence on how its reviewed criteria relate
            to these unreviewed openstreetmap records -->
       <p id="countsAbout" class="counts-about"><a class="counts-link" href="${escText(COUNTS_ABOUT_HREF)}">About these counts</a></p>
@@ -1640,17 +1640,21 @@ function placeActionsHtml(props, coords, opts = {}) {
     return parts.length ? `<div class="popup-actions">${parts.join("")}</div>` : "";
   }
   if (opts.compact) return placeMoreActionsHtml(props, latFixed, lngFixed, opts);
+  // a desktop card: Directions and the correction route in view, the other
+  // services, the editor, the coordinates and Share under one "More"
   parts.push(`<a href="${escText(directionsUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Directions${LINK_TO_GOOGLE}</a>`);
-  parts.push(opts.streetViewPanel
+  if (opts.revise) parts.push(reviseLinkHtml(opts.name, latFixed, lngFixed, props));
+  const more = [];
+  more.push(opts.streetViewPanel
     ? `<button type="button" class="sv-toggle" aria-expanded="false" aria-controls="${opts.streetViewPanel}">Load Google Street View</button>`
     : `<a href="${escText(streetViewPageUrl(latFixed, lngFixed))}" target="_blank" rel="noopener">Street View${LINK_TO_GOOGLE}</a>`);
   const osm = opts.osmHref !== undefined ? opts.osmHref : osmLinkHref(props, latFixed, lngFixed);
-  if (osm) parts.push(`<a href="${escText(osm)}" target="_blank" rel="noopener">Open in OpenStreetMap${LINK_OUT}</a>`);
-  parts.push(osmEditLinkHtml(props, TOUCH_ONLY));
-  if (opts.revise) parts.push(reviseLinkHtml(opts.name, latFixed, lngFixed, props));
-  if (opts.copy) parts.push(`<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>`);
-  parts.push(placeShareButtonHtml(props));
-  return `<div class="popup-actions">${parts.join("")}</div>`;
+  if (osm) more.push(`<a href="${escText(osm)}" target="_blank" rel="noopener">Open in OpenStreetMap${LINK_OUT}</a>`);
+  more.push(osmEditLinkHtml(props, TOUCH_ONLY));
+  if (opts.copy) more.push(`<button type="button" data-copy="${latFixed},${lngFixed}">Copy coords</button>`);
+  more.push(placeShareButtonHtml(props));
+  return `<div class="popup-actions">${parts.join("")}</div>` +
+    `<details class="card-more"><summary>More<span class="card-more-what">Street View, OpenStreetMap, Share</span></summary><div class="popup-actions">${more.filter(Boolean).join("")}</div></details>`;
 }
 // a phone's card keeps its facts and ways on in reach: Directions beside
 // "Next nearest" in its first row, the correction route on its own row, and
@@ -2100,6 +2104,13 @@ function pinCardElement(lngLat, doc = document) {
   const { latFixed, lngFixed, latLabel, lngLabel } = pinLinkCoords(lngLat);
   const card = doc.createElement("div");
   card.className = "pin-card";
+  // the heading names where the pin is; the coordinates follow on a line
+  // of their own
+  const named = typeof map !== "undefined" && map && map.getStyle ? basemapPartsAt(lngLat) : { street: "", place: "" };
+  const heading = doc.createElement("h3");
+  heading.className = "pin-card-heading";
+  heading.textContent = pinHeadingWords(named.street, named.place);
+  card.append(heading);
   const coords = doc.createElement("div");
   coords.className = "pin-card-coords";
   coords.textContent = `${latLabel}, ${lngLabel}`;
@@ -2126,18 +2137,23 @@ function pinCardElement(lngLat, doc = document) {
   const fixes = [...sessionFixes, ...(userLocation ? [userLocation] : [])];
   const target = typeof map !== "undefined" && map && map.getSource ? pinDirectionsTarget(pin, lastCardPlace, loadedPlaceItems()) : null;
   const origin = directionsOrigin(pin, fixes);
+  let goGroup = null;
   if (target && origin) {
+    // the directions and what they send, together: the note sits directly
+    // under the link it describes
+    goGroup = doc.createElement("div");
+    goGroup.className = "popup-actions pin-card-go";
     const go = doc.createElement("a");
     go.className = "pin-card-directions";
     go.setAttribute("href", directionsUrl(target.coords[1].toFixed(6), target.coords[0].toFixed(6), origin));
     go.setAttribute("target", "_blank");
     go.setAttribute("rel", "noopener");
     go.textContent = `Directions from this pin to ${target.name}`;
-    actions.append(go);
+    goGroup.append(go);
     const sends = doc.createElement("p");
     sends.className = "pin-card-note pin-card-sends";
-    sends.textContent = `Sends this pin's position (${latLabel}, ${lngLabel}) and ${target.name} to Google Maps.`;
-    card.append(sends);
+    sends.textContent = `Choosing Directions sends this pin's position (${latLabel}, ${lngLabel}) and ${target.name} to Google Maps.`;
+    goGroup.append(sends);
   }
   const remove = doc.createElement("button");
   remove.setAttribute("type", "button");
@@ -2147,8 +2163,12 @@ function pinCardElement(lngLat, doc = document) {
     clearPin();
     if (typeof map !== "undefined" && map && map.getCanvas) map.getCanvas().focus();
   });
-  actions.append(remove);
-  card.append(actions);
+  if (actions.childNodes.length) card.append(actions);
+  if (goGroup) card.append(goGroup);
+  const foot = doc.createElement("div");
+  foot.className = "popup-actions";
+  foot.append(remove);
+  card.append(foot);
   return card;
 }
 
@@ -2312,6 +2332,21 @@ function nearestLineName(lines, at, metres) {
 // read from the background map's loaded tiles (not only the labels drawn
 // near it): "on Cuba Street", "in Te Aro", or ""
 function basemapNameAt(lngLat) {
+  const parts = basemapPartsAt(lngLat);
+  return parts.street ? `on ${parts.street}` : parts.place ? `in ${parts.place}` : "";
+}
+// the pin card's heading: the street and the suburb or town the background
+// map names there, "Pin on Cuba Street, Te Aro", or "Dropped pin"
+function pinHeadingWords(street, place) {
+  const s = String(street || "").trim();
+  const p = String(place || "").trim();
+  if (s && p && s.toLowerCase() !== p.toLowerCase()) return `Pin on ${s}, ${p}`;
+  if (s) return `Pin on ${s}`;
+  if (p) return `Pin in ${p}`;
+  return "Dropped pin";
+}
+// the street and the suburb or town at a point, each "" where none is named
+function basemapPartsAt(lngLat) {
   try {
     const at = Array.isArray(lngLat) ? lngLat : [lngLat.lng, lngLat.lat];
     const style = map.getStyle();
@@ -2324,7 +2359,6 @@ function basemapNameAt(lngLat) {
       return out;
     };
     const street = nearestLineName(read("transportation_name"), at, 60);
-    if (street) return `on ${street}`;
     const places = read("place").filter((f) => f.geometry && f.geometry.type === "Point" && ["suburb", "quarter", "neighbourhood", "village", "town", "city", "hamlet"].includes((f.properties || {}).class));
     let place = "";
     let nearest = 3000;
@@ -2336,9 +2370,9 @@ function basemapNameAt(lngLat) {
         place = name;
       }
     });
-    return place ? `in ${place}` : "";
+    return { street, place };
   } catch (err) {
-    return "";
+    return { street: "", place: "" };
   }
 }
 // where the pin is, in words a screen reader can say: five decimal places
@@ -3350,6 +3384,47 @@ function syncDotShapes(summary = summaryState) {
   map.setLayerZoomRange(LAYERS.shapes, SHAPE_MIN_ZOOM, Math.max(SHAPE_MIN_ZOOM, dotMarkZoom));
   map.setLayoutProperty(LAYERS.shapes, "visibility", dotShapesOn ? "visible" : "none");
   syncPlaceDotEra();
+  syncShapesKey();
+}
+// the first time the shapes show, a one-time key says what they are and
+// opens the summary, which lists each tradition beside its shape; the
+// device remembers it was shown
+const SHAPES_KEY_SEEN = "pow-shapes-key-seen";
+map.on("zoomend", () => syncShapesKey());
+function shapesKeyWanted(shapesOn, zoom, seen, summaryOpen) {
+  return Boolean(shapesOn) && zoom >= SHAPE_MIN_ZOOM && !seen && !summaryOpen;
+}
+function syncShapesKey() {
+  let key = document.getElementById("shapes-key");
+  const showing = Boolean(key && !key.hidden);
+  if (!showing && !shapesKeyWanted(dotShapesOn, map.getZoom(), storedFlag(SHAPES_KEY_SEEN), countsUserEnabled)) return;
+  if (showing) {
+    // it goes when the shapes do, or when the summary opens
+    if (!dotShapesOn || map.getZoom() < SHAPE_MIN_ZOOM || countsUserEnabled) key.hidden = true;
+    return;
+  }
+  if (!key) {
+    key = document.createElement("div");
+    key.id = "shapes-key";
+    key.className = "shell-pill";
+    key.setAttribute("role", "note");
+    const marks = ["christian", "muslim", "buddhist"].map((k) => traditionMarkSvg(k, traditionColour(k))).join("");
+    key.innerHTML = `<button type="button" class="shapes-key-open"><span class="shapes-key-marks" aria-hidden="true">${marks}</span>Shapes mark each tradition</button>` +
+      `<button type="button" class="shapes-key-close" aria-label="Dismiss the note on shapes"><span aria-hidden="true">×</span></button>`;
+    const anchor = document.getElementById("focus-chip");
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(key, anchor.nextSibling);
+    else (document.querySelector(".map-chrome") || document.body).appendChild(key);
+    key.querySelector(".shapes-key-open").addEventListener("click", () => {
+      key.hidden = true;
+      openSummary();
+    });
+    key.querySelector(".shapes-key-close").addEventListener("click", () => {
+      key.hidden = true;
+      if (countsToggle) countsToggle.focus({ preventScroll: true });
+    });
+  }
+  key.hidden = false;
+  storeFlag(SHAPES_KEY_SEEN, true);
 }
 // the taxonomy's spellings arrive after the first draw: the dots, their marks
 // and the filters take them up, so every view agrees with the summary
@@ -4024,7 +4099,7 @@ const searchInput = document.getElementById("searchInput");
 // keeps the whole phrase
 const SEARCH_PLACEHOLDER_NARROW = "Place, address or tradition";
 if (searchInput && typeof window.matchMedia === "function") {
-  const narrow = window.matchMedia("(max-width: 360px)");
+  const narrow = window.matchMedia("(max-width: 420px)");
   const full = searchInput.getAttribute("placeholder");
   const syncPlaceholder = () => searchInput.setAttribute("placeholder", narrow.matches ? SEARCH_PLACEHOLDER_NARROW : full);
   syncPlaceholder();
@@ -5286,26 +5361,39 @@ function distinctAddresses(addresses) {
   });
   return out;
 }
-// the row that sends the text: always last
-function lookupCandidate(query) {
-  return { kind: "lookup", label: `Look up “${query}” as an address`, detail: `Sends this text to ${ADDRESS_SERVICE}`, query };
+// the row that sends the text: always last, and after a city found on this
+// device it reads as the other way ("Or look up …"), with what it sends
+// beneath it
+function lookupCandidate(query, after = false) {
+  return { kind: "lookup", label: `${after ? "Or look up" : "Look up"} “${query}” as an address`, detail: `Sends this text to ${ADDRESS_SERVICE}`, query };
+}
+// with address suggestions on, a city found on this device still leads: the
+// cities first, then the service's matches that are not the same city again
+function cityLedCandidates(cities, merged, limit = SEARCH_LIMIT) {
+  const lead = (cities || []).slice(0, 2);
+  const same = (a) => lead.some((c) => searchFold(c.label) === searchFold(a.label) && (!a.coords || !c.coords || haversineMetres(a.coords, c.coords) < 30000));
+  return lead.concat((merged || []).filter((a) => a.kind === "filter" || !same(a))).slice(0, limit);
 }
 // the suggestions made on this device: a tradition filter first, then
 // places, cities and countries, with the lookup row last
 // a typed city or country ranks above the places of worship whose names
 // hold the text ("welington" offers Wellington first), then the suburbs and
 // towns the background map draws in view, then census areas, then places
-function localSearchCandidates({ filter, places, cities, countries, areas, labels }, query, limit = SEARCH_LIMIT) {
-  const out = filter ? [filter] : [];
+function localSearchCandidates({ filter, places, cities, countries, areas, labels, filterLeads = true }, query, limit = SEARCH_LIMIT) {
+  // a tradition filter leads when the text is the whole word; a city found
+  // on this device leads a part word ("christ": Christchurch, then Christian)
+  const cityFirst = Boolean(filter) && !filterLeads && (cities || []).length > 0;
+  const out = filter && !cityFirst ? [filter] : [];
   const take = (list, most = Infinity) => out.push(...(list || []).slice(0, Math.max(0, Math.min(most, limit - out.length))));
   take(cities, 2);
+  if (cityFirst) out.push(filter);
   take(countries, 2);
   // places keep at least two rows where they match
   const keep = Math.min(2, (places || []).length);
   take(labels, Math.max(0, limit - out.length - keep));
   take(areas, Math.max(0, limit - out.length - keep));
   take(places);
-  out.push(lookupCandidate(query));
+  out.push(lookupCandidate(query, Boolean((cities || []).length)));
   return out;
 }
 // the suburbs, towns and cities the background map draws in view whose
@@ -5474,7 +5562,8 @@ async function searchCandidates(query, opts = {}) {
     cities: opts.lookup ? [] : cityCandidates(query, cityPresets.concat(RC.searchCities || [])),
     countries: opts.lookup ? [] : countryCandidates(query, registryCountries()),
     areas: opts.lookup ? [] : censusSearchCandidates(query).concat(HAS_CENSUS ? [] : cachedAreaCandidates(query, await cachedAreasSoon())),
-    labels: []
+    labels: [],
+    filterLeads: !filter || Boolean(searchFilterCandidate(query, { prefix: false }))
   };
   if (!opts.lookup) local.labels = withoutCityRepeats(basemapLabelCandidates(query, basemapPlaceLabels(), [centre.lng, centre.lat]), local.cities);
   // Enter on text that is wholly a tradition word applies that filter here
@@ -5528,7 +5617,8 @@ async function searchCandidates(query, opts = {}) {
     const several = !places.some((p) => searchFold(p.label) === searchFold(query)) && matches.length > 1;
     return { candidates: (several ? matches : addresses.concat(places)).slice(0, SEARCH_LIMIT), unreachable, several, asked: askedServices };
   }
-  return { candidates: mergeSearchCandidates(filter, places, addresses).concat([lookupCandidate(query)]), unreachable };
+  const cityFirst = local.cities.length ? cityLedCandidates(local.cities, mergeSearchCandidates(filter, places, addresses)) : mergeSearchCandidates(filter, places, addresses);
+  return { candidates: cityFirst.concat([lookupCandidate(query, Boolean(local.cities.length))]), unreachable };
 }
 
 // ---- a list of suggestions under a field --------------------------------------
@@ -6669,6 +6759,7 @@ function renderCountsToggle() {
 }
 // the last fitted pill: its words, width and markup
 const pillFit = { key: null, html: null };
+const PILL_MAX_LINES = 2;
 function fitCountsToggle(s, area, plain, draw) {
   // under 300 px (a phone at 200 per cent) the pill keeps to two lines: the
   // count alone, the traditions in its spoken name and the opened summary
@@ -6682,20 +6773,28 @@ function fitCountsToggle(s, area, plain, draw) {
   }
   // under 300 px (a phone at 200 per cent) the pill keeps to the short line
   const lead = IS_MOBILE && window.innerWidth >= 300 ? pillAreaText(area, summaryCollapsedText(s, { lead: true })) : plain;
+  // the pill keeps to PILL_MAX_LINES lines: the traditions' clause goes first
+  const overLines = () => {
+    const text = countsToggle.querySelector(".key-text");
+    if (!text) return false;
+    const style = getComputedStyle(text);
+    const line = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 16) * 1.25;
+    return text.getBoundingClientRect().height > line * PILL_MAX_LINES + 2;
+  };
   draw(plain);
   if (lead !== plain) {
     const plainHeight = countsToggle.getBoundingClientRect().height;
     draw(lead);
     const text = countsToggle.querySelector(".key-text");
     const taller = countsToggle.getBoundingClientRect().height > plainHeight + 1;
-    if (taller || (text && text.scrollWidth > text.clientWidth + 1)) draw(plain);
+    if (taller || overLines() || (text && text.scrollWidth > text.clientWidth + 1)) draw(plain);
     else return;
   }
-  // a line the pill would clip is shortened by whole clauses, never by an
-  // ellipsis; its spoken name keeps the whole line
+  // a line the pill would clip, or one over its lines, is shortened by whole
+  // clauses, never by an ellipsis; its spoken name keeps the whole line
   const clipped = () => {
     const text = countsToggle.querySelector(".key-text");
-    return Boolean(text) && (text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1);
+    return Boolean(text) && (text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1 || overLines());
   };
   if (!clipped()) return;
   for (const shorter of pillShortForms(plain)) {
@@ -6720,6 +6819,18 @@ function syncCountsToggleLabel() {
     const target = chip && chip.offsetParent !== null ? chip : searchInput;
     if (target) target.focus({ preventScroll: true });
   });
+  // "Compare with another city": this city's view is pinned and the pair
+  // opens on its cities, so the next city chosen reads beside it
+  const compare = document.getElementById("counts-compare-city");
+  if (compare) compare.addEventListener("click", () => {
+    if (!pinnedView) {
+      const pin = document.querySelector('#countsPin [data-pin="pin"]');
+      if (pin) pin.click();
+    }
+    if (!pinnedView) return;
+    openPairSheet(compare);
+    showPairCities(compare);
+  });
 }
 // "Compare and more" starts open on a desktop, folded on a phone
 {
@@ -6741,10 +6852,11 @@ if (countsToggle) {
     }
     // on a phone the summary replaces an open card or the list of places
     if (countsUserEnabled && IS_MOBILE && activePlacePopup) activePlacePopup.remove();
-    if (countsUserEnabled && IS_MOBILE && placesIsOpen()) closePlacesPanel(false);
+    // one dark panel at a time on a desktop too: the summary replaces the list
+    if (countsUserEnabled && placesIsOpen()) closePlacesPanel(false);
     // a phone shows one sheet at a time: recorded starts close too
     if (countsUserEnabled && IS_MOBILE && timeState.on) setTimeOn(false, null, { quiet: true });
-    if (countsUserEnabled && IS_MOBILE && pairOpen) closePairSheet(false);
+    if (countsUserEnabled && pairOpen) closePairSheet(false);
     // a desktop's summary and a place card would overlap at the top left
     if (countsUserEnabled && !IS_MOBILE && activePlacePopup) activePlacePopup.remove();
     syncSummaryOpen();
@@ -6781,6 +6893,14 @@ function syncSummaryOpen() {
   if (countsUserEnabled) foldCensusOnPhone();
   if (countsUserEnabled) closeCountriesList();
   if (typeof syncCensusPanel === "function") syncCensusPanel();
+  if (typeof syncShapesKey === "function" && map && map.getZoom) syncShapesKey();
+}
+// open the summary as its pill does, focus on its heading
+function openSummary() {
+  if (!countsToggle) return;
+  if (!countsUserEnabled) countsToggle.click();
+  const heading = document.getElementById("counts-heading");
+  if (heading) heading.focus({ preventScroll: true });
 }
 function closeSummary() {
   if (!countsUserEnabled) return;
@@ -6833,6 +6953,31 @@ function syncPossibleQualifier() {
   if (row && countsList) row.style.display = countsList.style.display === "none" ? "none" : "";
   const text = possibleQualifier(placesDotState.possible, map.getZoom());
   if (note.textContent !== text) note.textContent = text;
+}
+// a screen under SUMMARY_SHORT_PX high, which a desktop at 200 per cent is
+// too: the summary's footer scrolls with it and its coverage sentence folds
+const SUMMARY_SHORT_QUERY = "(max-height: 480px)";
+function summaryFoldsScope() {
+  return Boolean(window.matchMedia && window.matchMedia(SUMMARY_SHORT_QUERY).matches);
+}
+// "About these counts": a link to the guide's sentence, or on a short screen
+// a disclosure with the coverage sentence and that link
+function renderCountsAbout(coverage) {
+  const about = document.getElementById("countsAbout");
+  if (!about) return;
+  const key = coverage ? `fold|${coverage}` : "link";
+  if (about.dataset.shown === key) return;
+  const open = Boolean(about.querySelector("details[open]"));
+  about.dataset.shown = key;
+  about.innerHTML = coverage
+    ? `<details class="counts-about-fold"${open ? " open" : ""}><summary>About these counts</summary><span class="count-scope">${escText(coverage)}</span>` +
+      `<a class="counts-link" href="${escText(COUNTS_ABOUT_HREF)}">How the counts are made</a></details>`
+    : `<a class="counts-link" href="${escText(COUNTS_ABOUT_HREF)}">About these counts</a>`;
+}
+if (window.matchMedia) {
+  const short = window.matchMedia(SUMMARY_SHORT_QUERY);
+  const again = () => { if (countsUserEnabled) updateCounts(); };
+  if (short.addEventListener) short.addEventListener("change", again);
 }
 // the rows of the opened summary, from a measured view
 function renderCounts(summary) {
@@ -6978,9 +7123,15 @@ function renderCounts(summary) {
   // the scope and coverage sit under the figure, so the figure is never read
   // without them
   const coverageWords = ready && total && !s.timeEnd ? summaryCoverageWords(s) : "";
+  // on a short screen (a phone on its side, or 200 per cent and more) the
+  // coverage sentence folds behind "About these counts", so the rows show
+  const folded = summaryFoldsScope();
+  // possible or former rings on the map are never in the total, and it says so
+  const ringsWords = ready && total && typeof possibleRingsWanted === "function" && possibleRingsWanted() ? "; possible or former places shown, not counted" : "";
   countsTotal.innerHTML = totalWords
-    ? `<span class="count-total-figure">${escText(totalWords)}</span>${coverageWords ? `<span class="count-scope">${escText(coverageWords)}</span>` : ""}`
+    ? `<span class="count-total-figure">${escText(totalWords + ringsWords)}</span>${coverageWords && !folded ? `<span class="count-scope">${escText(coverageWords)}</span>` : ""}`
     : "";
+  renderCountsAbout(folded ? coverageWords : "");
   countsTotal.style.display = ready && total ? "block" : "none";
   if (sample) {
     const notes = [];
@@ -7210,8 +7361,9 @@ function setSummaryArea(name, extent = null, zoom = null, opts = {}) {
 }
 // shorter forms of the pill's line, each ending on a whole word, tried in turn
 // until one fits: the trailing clauses go first (the other tags, then the
-// traditions), then the area's name, "(sample)", "mapped" and last the noun;
-// the part that holds the count, and the count itself, are never cut
+// traditions), then the area's name, "mapped" and last the noun; the part
+// that holds the count, the count itself and "(sample)" beside it are never
+// cut
 function pillShortForms(text) {
   const out = [];
   let parts = String(text || "").split(" · ");
@@ -7222,7 +7374,7 @@ function pillShortForms(text) {
   }
   let head = parts[parts.length - 1];
   const lead = parts.slice(0, -1);
-  [/ in view near .+$/, / \(sample\)$/, /(?<=^\d[\d,]*) mapped(?= places?\b)/, /(?<=^\d[\d,]*) places?$/].forEach((cut) => {
+  [/ in view near .+$/, /(?<=^\d[\d,]*) mapped(?= places?\b)/, /(?<=^\d[\d,]*) places?(?= \(sample\)$|$)/].forEach((cut) => {
     const next = head.replace(cut, "");
     if (next !== head) {
       head = next;
@@ -7400,7 +7552,7 @@ function summaryRows(s, labels) {
 // each record also keeps the snapshot it was counted from and, under
 // "Recorded starts", the year its count stops at (by), so each column says
 // what it counts
-function pinnedViewRecord(s, label, centre, zoom, snapshot = null, censusYear = null) {
+function pinnedViewRecord(s, label, centre, zoom, snapshot = null, censusYear = null, bounds = null) {
   const counts = {};
   summaryRows(s, countLabels).forEach((row) => { counts[row.key] = row.count; });
   // on a country page, the places layer counted (all mapped, or the dated
@@ -7418,7 +7570,10 @@ function pinnedViewRecord(s, label, centre, zoom, snapshot = null, censusYear = 
     snap: snapshot ? String(snapshot) : null,
     by: s.timeEnd && !s.timePresent ? Number(s.timeEnd) : null,
     layer: period ? "period" : "all",
-    year: period && Number.isFinite(Number(censusYear)) && Number(censusYear) > 0 ? Number(censusYear) : null
+    year: period && Number.isFinite(Number(censusYear)) && Number(censusYear) > 0 ? Number(censusYear) : null,
+    // the view's extent [west, south, east, north], so "Show both views" can
+    // outline it
+    b: Array.isArray(bounds) && bounds.length === 4 && bounds.every(Number.isFinite) ? bounds.map((v) => Number(Number(v).toFixed(4))) : null
   };
 }
 // what a column counts: its snapshot, its scope and its rule
@@ -7462,23 +7617,80 @@ function pinSharedFacts(recA, recB, names, words = [null, null]) {
 const PAIR_MIN_TOTAL = 20;
 const PAIR_MIN_EACH = 3;
 const PAIR_MIN_ONE = 5;
-function pinPairReading(rows, totals = [null, null]) {
+// the places a column counts, in words: "all mapped places", "places with a
+// recorded start by 1950" or "dated places for the 2018 census"
+function pinRuleWhat(rec) {
+  if (rec && rec.layer === "period") return Number.isFinite(rec.year) && rec.year > 0 ? `dated places for the ${rec.year} census` : "dated places for the census year";
+  return rec && Number.isFinite(rec.by) && rec.by > 0 ? `places with a recorded start by ${rec.by}` : "all mapped places";
+}
+// a column's counting rule for the line under its heading: the places
+// counted, the snapshot and, when not every place was counted, why
+function pinColumnRuleLine(rec, snapshotWords = null) {
+  const what = pinRuleWhat(rec);
+  const parts = [what.charAt(0).toUpperCase() + what.slice(1), snapshotWords ? `snapshot ${snapshotWords}` : "OpenStreetMap"];
+  if (rec && rec.partial) parts.push("partial: some places could not load");
+  else if (rec && rec.sampled) parts.push("a sample drawn at this zoom");
+  return parts.join(" · ");
+}
+// what keeps two columns from being compared by share: another places
+// layer, census year or recorded-start cut-off (rule; "Use the same rule
+// for both" mends it), another snapshot, or a column that is a sample or
+// only partly loaded ([pinned, current] each)
+function pinRuleGaps(a, b) {
+  const rule = (r) => `${r && r.layer === "period" ? `period:${r.year || ""}` : "all"}|${r && Number.isFinite(r.by) && r.by > 0 ? r.by : ""}`;
+  return {
+    rule: rule(a) !== rule(b),
+    snapshot: Boolean(a && b && a.snap && b.snap && a.snap !== b.snap),
+    sampled: [Boolean(a && a.sampled), Boolean(b && b.sampled)],
+    partial: [Boolean(a && a.partial), Boolean(b && b.partial)]
+  };
+}
+// the first reason the columns are read as counts, or null when both count
+// the same thing in full
+function pinGapReason(gaps) {
+  if (!gaps) return null;
+  if (gaps.rule) return "rule";
+  if (gaps.snapshot) return "snapshot";
+  if ((gaps.partial || []).some(Boolean)) return "partial";
+  if ((gaps.sampled || []).some(Boolean)) return "sampled";
+  return null;
+}
+function pinPairReading(rows, totals = [null, null], gaps = null) {
+  const why = pinGapReason(gaps);
+  if (why) return { mode: "counts", best: null, why };
   const [ta, tb] = totals.map((t) => Number(t) || 0);
-  if (ta < PAIR_MIN_TOTAL || tb < PAIR_MIN_TOTAL) return { mode: "counts", best: null };
+  if (ta < PAIR_MIN_TOTAL || tb < PAIR_MIN_TOTAL) return { mode: "counts", best: null, why: "small" };
   const best = (rows || [])
     .filter((r) => r.key !== "unrecorded" && ((r.a >= PAIR_MIN_EACH && r.b >= PAIR_MIN_EACH) || r.a >= PAIR_MIN_ONE || r.b >= PAIR_MIN_ONE))
     .reduce((top, r) => (!top || Math.abs(r.aShare - r.bShare) > Math.abs(top.aShare - top.bShare) ? r : top), null);
   return best && best.aShare !== best.bShare ? { mode: "shares", best } : { mode: "alike", best: null };
 }
 // the one sentence under the pair. names are the columns' names; totals
-// each view's count; "" when nothing is counted
-function pinLargestDifference(rows, names, totals = [null, null]) {
+// each view's count; gaps what pinRuleGaps found, with recs the two records
+// and words their snapshots in words; "" when nothing is counted. a
+// difference between the columns' rules comes first, so a difference in
+// what was counted never reads as a difference between places
+function pinLargestDifference(rows, names, totals = [null, null], gaps = null, recs = [null, null], words = [null, null]) {
   if (!(rows || []).length) return "";
   const [a, b] = names;
   const [ta, tb] = totals.map((t) => Number(t) || 0);
   const n = (v) => Number(v).toLocaleString("en-NZ");
   const of = (count, total) => (total ? `${n(count)} of ${n(total)}` : n(count));
-  const reading = pinPairReading(rows, totals);
+  const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+  const reading = pinPairReading(rows, totals, gaps);
+  if (reading.why === "rule") {
+    return `${cap(a)} counts ${pinRuleWhat(recs[0])}; ${b} counts ${pinRuleWhat(recs[1])}. So the sheet gives counts only, not shares.`;
+  }
+  if (reading.why === "snapshot") {
+    return `${cap(a)} was counted from the snapshot of ${words[0] || recs[0].snap}, ${b} from ${words[1] || recs[1].snap}. So the sheet gives counts only: pin ${a} again to compare shares.`;
+  }
+  if (reading.why === "partial" || reading.why === "sampled") {
+    const flags = reading.why === "partial" ? gaps.partial : gaps.sampled;
+    const which = flags[0] && flags[1] ? "both views" : flags[0] ? a : b;
+    return reading.why === "partial"
+      ? `Some places in ${which} could not load, so the sheet gives counts only.`
+      : `${cap(which)} ${flags[0] && flags[1] ? "are samples" : "is a sample"} drawn at the zoom shown, so the sheet gives counts only. Zoom in to count every place.`;
+  }
   if (reading.mode === "counts") {
     const holds = [[a, ta], [b, tb]].filter(([, t]) => t < PAIR_MIN_TOTAL)
       .map(([name, t]) => `${name} holds ${n(t)} mapped ${t === 1 ? "place" : "places"}`);
@@ -7489,6 +7701,18 @@ function pinLargestDifference(rows, names, totals = [null, null]) {
   }
   const best = reading.best;
   return `The largest difference is ${best.word}: ${of(best.a, ta)} mapped places in ${a} (${best.aShare}%), ${of(best.b, tb)} in ${b} (${best.bShare}%).`;
+}
+// the rows in the order they are read: by the size of the difference in
+// share, the row the sentence names first; by size alone when the columns
+// are read as counts
+function pinOrderedRows(rows, reading) {
+  const list = (rows || []).slice();
+  if (!reading || reading.mode === "counts") return list;
+  const gap = (r) => Math.abs(r.aShare - r.bShare);
+  list.sort((x, y) => gap(y) - gap(x) || Math.max(y.a, y.b) - Math.max(x.a, x.b) || x.word.localeCompare(y.word));
+  const at = reading.best ? list.findIndex((r) => r.key === reading.best.key) : -1;
+  if (at > 0) list.unshift(list.splice(at, 1)[0]);
+  return list;
 }
 // the rows of the pair: every tradition counted in either view, largest first
 function pinCompareRows(pinned, current, wordFor) {
@@ -7562,13 +7786,21 @@ function placeLabelNear(features, centre) {
   });
   return best ? best.name : "";
 }
-// a view is named by what it is, never by a bare place name that reads as
-// the whole place: "View near Wellington", or "Pinned view" and "This view"
-// when no place is named
+// the name a view goes by in the pair: its suburb and city ("Te Aro,
+// Wellington") or its city, as the background map names them; "Pinned view"
+// and "This view" when no place is named
 function pinViewName(label, fallback) {
   const name = String(label || "").trim();
   if (!name || name === "Pinned view" || name === "This view") return fallback;
-  return `View near ${name}`;
+  return name;
+}
+// the same name inside a sentence, as a view and not the whole place: "the
+// Wellington view", "the pinned view"
+function pinViewPhrase(name) {
+  const text = String(name || "").trim();
+  if (!text || /^(pinned|this) view$/i.test(text)) return /^this/i.test(text) ? "this view" : "the pinned view";
+  const tail = /^(.*?)( \((?:pinned|now)\))$/.exec(text);
+  return tail ? `the ${tail[1]} view${tail[2]}` : `the ${text} view`;
 }
 // the columns' names; two views with one name are told apart
 function pinColumnLabels(pinnedLabel, currentLabel) {
@@ -7577,10 +7809,39 @@ function pinColumnLabels(pinnedLabel, currentLabel) {
   if (a.toLowerCase() !== b.toLowerCase()) return [a, b];
   return [`${a} (pinned)`, `${b} (now)`];
 }
-// a column's name with its count: "View near Wellington (34 places)"
+// the pair's title: the two names alone
+function pinPairTitle(names) {
+  return `${names[0]} · ${names[1]}`;
+}
+// a column's count under its name: "34 places"
 function pinColumnTitle(name, total) {
   const n = Number(total) || 0;
   return `${name} (${n.toLocaleString("en-NZ")} ${n === 1 ? "place" : "places"})`;
+}
+// a view's name from the place labels the background map draws in it: the
+// suburb nearest the centre with its city ("City Centre, Auckland") once the
+// view is a few streets across (SUBURB_NAME_ZOOM and closer), else the city.
+// city is the built-in city in view, spelt out, when there is one
+const SUBURB_NAME_ZOOM = 13;
+const SUBURB_CLASSES = ["suburb", "quarter", "neighbourhood"];
+const TOWN_CLASSES = ["city", "town", "village"];
+function suburbCityName(features, centre, zoom, city = "") {
+  let suburb = null;
+  let town = null;
+  (features || []).forEach((feature) => {
+    const props = (feature && feature.properties) || {};
+    const kind = String(props.class || "");
+    const name = String(props["name:en"] || props["name:latin"] || props.name || "").trim();
+    const coords = feature && feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates : null;
+    if (!name || !Array.isArray(coords)) return;
+    const metres = haversineMetres(coords, centre);
+    if (SUBURB_CLASSES.includes(kind) && (!suburb || metres < suburb.metres)) suburb = { name, metres };
+    const rank = TOWN_CLASSES.indexOf(kind);
+    if (rank >= 0 && (!town || rank < town.rank || (rank === town.rank && metres < town.metres))) town = { name, metres, rank };
+  });
+  const place = String(city || "").trim() || (town ? town.name : "");
+  if (zoom >= SUBURB_NAME_ZOOM && suburb && suburb.name.toLowerCase() !== place.toLowerCase()) return place ? `${suburb.name}, ${place}` : suburb.name;
+  return place || (suburb ? suburb.name : "");
 }
 const PIN_KEY = `pow-pin-${String(RC.countryCode || "global").toLowerCase()}`;
 let pinnedView = null;
@@ -7616,22 +7877,32 @@ function keepPinnedView(rec) {
 // the name a view takes in the pair: the searched area, the city start in
 // view nearest the centre, else the place label the background map draws
 // (read from the map on this device; nothing is looked up)
+// the built-in city a view sits in: the nearest within CITY_NAME_METRES of
+// its centre, by its full name
+const CITY_NAME_METRES = 30000;
+function nearestBuiltInCity(centre) {
+  const cities = [...(cityPresets || []), ...(RC.searchCities || [])].filter((city) => Array.isArray(city.coords));
+  let best = null;
+  cities.forEach((city) => {
+    const metres = haversineMetres(city.coords, centre);
+    if (metres <= CITY_NAME_METRES && (!best || metres < best.metres)) best = { metres, label: city.label };
+  });
+  return best ? best.label : "";
+}
 function viewPlaceName() {
   if (summaryArea) return summaryArea;
-  const bounds = map.getBounds();
   const c = map.getCenter();
   const centre = [c.lng, c.lat];
-  const cities = (cityPresets || []).filter((city) => Array.isArray(city.coords) && bounds.contains(city.coords))
-    .sort((a, b) => haversineMetres(a.coords, centre) - haversineMetres(b.coords, centre));
-  if (cities.length) return cities[0].label;
+  const city = nearestBuiltInCity(centre);
   try {
     const style = map.getStyle();
     const layers = ((style && style.layers) || [])
       .filter((layer) => layer.type === "symbol" && layer["source-layer"] === "place")
       .map((layer) => layer.id);
-    return layers.length ? placeLabelNear(map.queryRenderedFeatures({ layers }), centre) : "";
+    const features = layers.length ? map.queryRenderedFeatures({ layers }) : [];
+    return suburbCityName(features, centre, map.getZoom(), city) || placeLabelNear(features, centre);
   } catch (err) {
-    return "";
+    return city;
   }
 }
 function pinLabelNow() {
@@ -7665,23 +7936,47 @@ function pinSectionHtml(s) {
     return `<button type="button" class="counts-link" data-pin="pin">Pin this view</button>` +
       `<span class="counts-pin-note">to read another view beside it; kept on this device</span>`;
   }
-  return `<button type="button" class="counts-link" data-pin="open">Compare with ${escText(pinViewName(pinnedView.label, "the pinned view").replace(/^View/, "the view"))}</button>` +
+  return `<button type="button" class="counts-link" data-pin="open">Compare with ${escText(pinViewPhrase(pinViewName(pinnedView.label, "Pinned view")))}</button>` +
     `<button type="button" class="counts-link" data-pin="unpin">Unpin</button>`;
 }
-// the pair in its own sheet: each tradition's mark and a thin share bar for
-// both views, the largest difference in one sentence, and what each column
-// counts (snapshot, scope, rule)
+// the record the current column reads: the view on screen, or the view held
+// while "Show both views" has the map stepped out to show both
+let pairHeldCurrent = null;
+function currentPairRecord(s) {
+  if (pairHeldCurrent) return pairHeldCurrent.rec;
+  const c = map.getCenter();
+  const b = map.getBounds();
+  return pinnedViewRecord(s, viewPlaceName() || "This view", [c.lng, c.lat], map.getZoom(), PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null,
+    [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
+}
+// the pair in its own sheet: the two names as its title, each column's
+// count and counting rule under its name, one sentence (the difference in
+// rules first, when the columns count different things), and a row per
+// tradition, by the size of the difference, each side opening that view's
+// places of the tradition
 function pairSheetHtml(s) {
   if (!pinnedView || !s || s.state !== "ready") return "";
-  const c = map.getCenter();
-  const current = pinnedViewRecord(s, viewPlaceName() || "This view", [c.lng, c.lat], map.getZoom(), PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null);
+  const current = currentPairRecord(s);
   const [pinnedName, currentName] = pinColumnLabels(pinnedView.label, current.label);
-  const pinnedTitle = pinColumnTitle(pinnedName, pinnedView.total);
-  const currentTitle = pinColumnTitle(currentName, current.total);
+  const snapWords = (rec) => {
+    if (!rec.snap) return PLACE_SNAPSHOT ? PLACE_SNAPSHOT.words : null;
+    const kept = placeSnapshotDate(`/places-v2-${String(rec.snap).replace(/-/g, "")}-x/`);
+    return kept ? kept.words : rec.snap;
+  };
+  const words = [snapWords(pinnedView), snapWords(current)];
+  const gaps = pinRuleGaps(pinnedView, current);
+  const totals = [pinnedView.total, current.total];
   const rows = pinCompareRows(pinnedView, current, traditionWordFor);
-  // too few places for a share to mean much: the rows give counts alone, as
-  // the sentence says
-  const small = pinPairReading(rows, [pinnedView.total, current.total]).mode === "counts";
+  const reading = pinPairReading(rows, totals, gaps);
+  const ordered = pinOrderedRows(rows, reading);
+  // counts alone when the columns count different things, either is a sample
+  // or partial, or either is too small for a share to mean much
+  const small = reading.mode === "counts";
+  const phrases = [pinViewPhrase(pinnedName), pinViewPhrase(currentName)];
+  const sentence = pinLargestDifference(rows, phrases, totals, gaps, [pinnedView, current], words);
+  // a different layer or cut-off is mended here: this view takes the pinned
+  // view's rule. a sample or another snapshot is not
+  const sameRule = gaps.rule ? `<button type="button" class="pair-same" data-pin="same">Use the same rule for both</button>` : "";
   // a view Near me chose stays out of links: the link offers the pinned view alone
   const alone = viewCameFromNearMe();
   const linkButton = alone
@@ -7690,34 +7985,45 @@ function pairSheetHtml(s) {
   const linkNote = alone
     ? `<p class="counts-pin-note">This view came from Near me, so no link carries it.</p>`
     : `<p class="counts-pin-note">A link opens the same map views; their totals depend on how much of the map is on screen, so another screen may count more or fewer places.</p>`;
-  const snapWords = (rec) => {
-    if (!rec.snap) return PLACE_SNAPSHOT ? PLACE_SNAPSHOT.words : null;
-    const kept = placeSnapshotDate(`/places-v2-${String(rec.snap).replace(/-/g, "")}-x/`);
-    return kept ? kept.words : rec.snap;
-  };
-  // what both columns count, said once beneath them
-  const facts = pinSharedFacts(pinnedView, current, [pinnedName, currentName], [snapWords(pinnedView), snapWords(current)]);
+  const n = (v) => Number(v).toLocaleString("en-NZ");
+  const head = (name, rec, word) => `<div class="pair-head"><span class="pair-head-name" dir="auto">${escText(name)}</span>` +
+    `<span class="pair-head-count">${n(rec.total)} ${rec.total === 1 ? "place" : "places"}</span>` +
+    `<span class="pair-head-rule">${escText(pinColumnRuleLine(rec, word))}</span></div>`;
   const bar = (pct, colour) => `<span class="pair-track" aria-hidden="true"><span class="pair-bar" style="width:${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%;background:${colour}"></span></span>`;
+  const named = reading.best ? reading.best.key : null;
+  const side = (which, r, count, share, name, colour) => {
+    const label = `${r.word} in ${phrases[which === "a" ? 0 : 1]}: ${n(count)}${small ? "" : `, ${share}%`}${count ? ". List these places" : ""}`;
+    const inner = `<span class="pair-num">${n(count)}${small ? "" : ` · ${share}%`}</span>${small ? "" : bar(share, colour)}`;
+    return count
+      ? `<button type="button" class="pair-side" data-pair-side="${which}" data-key="${escText(r.key)}" aria-label="${escText(label)}">${inner}</button>`
+      : `<span class="pair-side" aria-label="${escText(label)}">${inner}</span>`;
+  };
   const rowHtml = (r) => {
     const colour = r.key === "unrecorded" ? "#a4a6aa" : traditionColour(r.key);
-    return `<li><span class="pair-word">${traditionMarkSvg(r.key === "unrecorded" ? "unknown" : r.key, colour)}<span dir="auto">${escText(r.word)}</span></span>` +
-      `<span class="pair-side"><span class="pair-num"><span class="sr-only">${escText(pinnedName)}: </span>${r.a.toLocaleString("en-NZ")}${small ? "" : ` · ${r.aShare}%`}</span>${small ? "" : bar(r.aShare, colour)}</span>` +
-      `<span class="pair-side"><span class="pair-num"><span class="sr-only">${escText(currentName)}: </span>${r.b.toLocaleString("en-NZ")}${small ? "" : ` · ${r.bShare}%`}</span>${small ? "" : bar(r.bShare, colour)}</span></li>`;
+    const isNamed = r.key === named;
+    return `<li${isNamed ? ' class="pair-named"' : ""}><span class="pair-word">${traditionMarkSvg(r.key === "unrecorded" ? "unknown" : r.key, colour)}<span dir="auto">${escText(r.word)}</span>` +
+      (isNamed ? `<span class="pair-flag">largest difference</span>` : "") + `</span>` +
+      side("a", r, r.a, r.aShare, pinnedName, colour) + side("b", r, r.b, r.bShare, currentName, colour) + `</li>`;
   };
   // a phone offers another pair from the city starts, in place of panning
   const another = cityPresets && cityPresets.length > 1 ? `<button type="button" data-pin="another">Try another pair</button>` : "";
-  return `<div class="sheet-head"><div class="sheet-titles"><h2 id="pair-heading" tabindex="-1" dir="auto">${escText(pinnedName)} beside ${escText(currentName.replace(/^View near/, "view near").replace(/^This view/, "this view"))}</h2>` +
+  const extent = pairHeldCurrent
+    ? `<button type="button" data-pin="extent" aria-pressed="true">Back to this view</button>`
+    : `<button type="button" data-pin="extent" aria-pressed="false">Show both views</button>`;
+  return `<div class="sheet-head"><div class="sheet-titles"><h2 id="pair-heading" tabindex="-1" dir="auto">${escText(pinPairTitle([pinnedName, currentName]))}</h2>` +
     `<p class="pair-sub">${small ? "Mapped places by tradition, as counts" : "Share of mapped places by tradition"}; the pinned counts stay on this device</p></div>` +
     `<button type="button" class="panel-close" data-pin="close" aria-label="Close the pair"><span aria-hidden="true">×</span></button></div>` +
     `<div class="pair-body">` +
-    `<p class="pair-sentence">${escText(pinLargestDifference(rows, [pinnedName.replace(/^View near/, "the view near").replace(/^(Pinned|This) view/, (m) => m.toLowerCase()), currentName.replace(/^View near/, "the view near").replace(/^(Pinned|This) view/, (m) => m.toLowerCase())], [pinnedView.total, current.total]))}</p>` +
-    `<div class="pair-heads" aria-hidden="true"><span></span><span dir="auto">${escText(pinnedTitle)}</span><span dir="auto">${escText(currentTitle)}</span></div>` +
-    `<ul class="pair-rows">${rows.map(rowHtml).join("")}</ul>` +
-    `<p class="pair-facts">${escText(facts)}</p>` +
+    `<p class="pair-sentence">${escText(sentence)}</p>${sameRule}` +
+    // the places the sentence names, listed and framed in this view
+    (reading.best && reading.best.b > 0 ? `<button type="button" class="pair-show" data-pair-side="b" data-key="${escText(reading.best.key)}" data-frame>Show these places</button>` : "") +
+    `<div class="pair-heads"><span class="pair-heads-lead" aria-hidden="true"></span>${head(pinnedName, pinnedView, words[0])}${head(currentName, current, words[1])}</div>` +
+    `<ul class="pair-rows" aria-label="Traditions, ${small ? "by size" : "by the size of the difference"}">${ordered.map(rowHtml).join("")}</ul>` +
+    `<p class="pair-note">Choose a number to list that view's places of the tradition.${pairHeldCurrent ? " The outlines show each view: solid and dark with a white dot for this view, dashed and amber with an amber dot for the pinned view." : ""}</p>` +
     linkNote + `</div>` +
     // the actions are the sheet's foot, outside the part that scrolls, so no
     // line of the pair ever sits under them
-    `<div class="pair-actions">${linkButton}<button type="button" data-pin="back">Go to the pinned view</button><button type="button" data-pin="swap">Swap</button><button type="button" data-pin="unpin">Unpin</button>${another}` +
+    `<div class="pair-actions">${extent}${linkButton}<button type="button" data-pin="back">Go to the pinned view</button><button type="button" data-pin="swap">Swap</button><button type="button" data-pin="unpin">Unpin</button>${another}` +
     `<p id="pair-status" class="counts-pin-status" role="status"></p></div>`;
 }
 function renderPinSection(s) {
@@ -7780,6 +8086,9 @@ function renderPairSheet(s, opts = {}) {
   const said = status ? status.textContent : "";
   sheet.innerHTML = html;
   if (said) sheet.querySelector("#pair-status").textContent = said;
+  // while both views are outlined a phone's sheet keeps its title and
+  // actions only, so the map shows the outlines above it
+  sheet.classList.toggle("pair-outlined", Boolean(pairHeldCurrent));
   sheet.hidden = false;
   document.body.classList.add("pair-open");
   if (keep) {
@@ -7794,11 +8103,13 @@ function openPairSheet(opener = null) {
   pairReturn = opener;
   pairOpen = true;
   closeCountriesList();
-  // a phone shows one sheet: the summary, a card and the list give way
+  // one dark panel at a time, on a desktop as on a phone: the summary and
+  // the list give way
+  closeSummary();
+  if (placesIsOpen()) closePlacesPanel(false);
+  // a phone shows one sheet: a card gives way too
   if (IS_MOBILE) {
-    closeSummary();
     if (activePlacePopup) activePlacePopup.remove();
-    if (placesIsOpen()) closePlacesPanel(false);
     foldCensusOnPhone();
     // recorded starts stays on, so the cut-off still counts, with its panel
     // out of the way under the pair
@@ -7807,6 +8118,7 @@ function openPairSheet(opener = null) {
 }
 function closePairSheet(giveFocusBack) {
   const was = pairOpen;
+  if (pairHeldCurrent) hidePairExtents(false);
   pairOpen = false;
   const sheet = document.getElementById("pin-pair");
   if (sheet) sheet.hidden = true;
@@ -7815,6 +8127,170 @@ function closePairSheet(giveFocusBack) {
   pairReturn = null;
   if (was && giveFocusBack && back) back.focus({ preventScroll: true });
 }
+// the view on screen as [west, south, east, north]
+function viewBoundsNow() {
+  const b = map.getBounds();
+  return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+}
+// the extent of a view of width × height css pixels at a centre and zoom,
+// for a pinned record kept before records held their own extent
+function viewBoundsAround(centre, zoom, width, height) {
+  const world = 512 * Math.pow(2, zoom);
+  const halfLng = (width / 2 / world) * 360;
+  const y = (lat) => {
+    const sin = Math.sin((Math.max(-85.05, Math.min(85.05, lat)) * Math.PI) / 180);
+    return (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * world;
+  };
+  const lat = (py) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * py) / world))) * 180) / Math.PI;
+  const cy = y(centre[1]);
+  return [centre[0] - halfLng, lat(cy + height / 2), centre[0] + halfLng, lat(cy - height / 2)];
+}
+// two extents as one box the camera can fit, taking the shorter way round
+// the world between them
+function unionAcrossWorld(a, b) {
+  const widths = [0, 360, -360].map((shift) => {
+    const w = Math.min(a[0], b[0] + shift);
+    const e = Math.max(a[2], b[2] + shift);
+    return { shift, box: [w, Math.min(a[1], b[1]), e, Math.max(a[3], b[3])], width: e - w };
+  });
+  return widths.reduce((best, c) => (c.width < best.width ? c : best)).box;
+}
+// "Show both views": each view's extent outlined on the map (solid for this
+// view, dashed for the pinned one) and the map stepped out to show both; the
+// current column keeps the view it was reading until "Back to this view"
+const PAIR_EXTENTS = { source: "pair-extents", line: "pair-extents-line", pinnedLine: "pair-extents-pinned", dot: "pair-extents-dot" };
+function togglePairExtents() {
+  if (pairHeldCurrent) {
+    hidePairExtents(true);
+    pairStatus("Back to this view.");
+    return;
+  }
+  const rec = currentPairRecord(summaryState);
+  const c = map.getCenter();
+  const canvas = map.getCanvas();
+  const pinnedBox = pinnedView.b || viewBoundsAround(pinnedView.c, pinnedView.z, canvas.clientWidth, canvas.clientHeight);
+  const currentBox = rec.b || viewBoundsNow();
+  pairHeldCurrent = { rec, camera: { center: [c.lng, c.lat], zoom: map.getZoom() } };
+  const ring = (box, shift = 0) => [[box[0] + shift, box[1]], [box[2] + shift, box[1]], [box[2] + shift, box[3]], [box[0] + shift, box[3]], [box[0] + shift, box[1]]];
+  const union = unionAcrossWorld(currentBox, pinnedBox);
+  // the pinned box drawn on the side of the world the union chose
+  const shift = [0, 360, -360].find((s) => pinnedBox[0] + s >= union[0] - 1e-6 && pinnedBox[2] + s <= union[2] + 1e-6) || 0;
+  const data = { type: "FeatureCollection", features: [
+    { type: "Feature", properties: { which: "current" }, geometry: { type: "LineString", coordinates: ring(currentBox) } },
+    { type: "Feature", properties: { which: "pinned" }, geometry: { type: "LineString", coordinates: ring(pinnedBox, shift) } },
+    // a ringed dot at each view's centre, so a view a few streets across
+    // still shows when the map steps out to a whole country
+    { type: "Feature", properties: { which: "current" }, geometry: { type: "Point", coordinates: [(currentBox[0] + currentBox[2]) / 2, (currentBox[1] + currentBox[3]) / 2] } },
+    { type: "Feature", properties: { which: "pinned" }, geometry: { type: "Point", coordinates: [(pinnedBox[0] + pinnedBox[2]) / 2 + shift, (pinnedBox[1] + pinnedBox[3]) / 2] } }
+  ] };
+  const source = map.getSource(PAIR_EXTENTS.source);
+  if (source) source.setData(data);
+  else map.addSource(PAIR_EXTENTS.source, { type: "geojson", data });
+  if (!map.getLayer(PAIR_EXTENTS.line)) {
+    const line = ["==", ["geometry-type"], "LineString"];
+    map.addLayer({ id: PAIR_EXTENTS.line, type: "line", source: PAIR_EXTENTS.source, filter: ["all", line, ["==", ["get", "which"], "current"]], paint: { "line-color": "#0f172a", "line-width": 3 } });
+    map.addLayer({ id: PAIR_EXTENTS.pinnedLine, type: "line", source: PAIR_EXTENTS.source, filter: ["all", line, ["==", ["get", "which"], "pinned"]], paint: { "line-color": "#b45309", "line-width": 3, "line-dasharray": [2, 1.5] } });
+    map.addLayer({ id: PAIR_EXTENTS.dot, type: "circle", source: PAIR_EXTENTS.source, filter: ["==", ["geometry-type"], "Point"],
+      paint: { "circle-radius": 8, "circle-color": ["match", ["get", "which"], "pinned", "#fbbf24", "#f8fafc"], "circle-stroke-color": ["match", ["get", "which"], "pinned", "#b45309", "#0f172a"], "circle-stroke-width": 3 } });
+  }
+  renderPairSheet(summaryState);
+  const sheet = document.getElementById("pin-pair");
+  const box = sheet && !sheet.hidden ? sheet.getBoundingClientRect() : null;
+  const pad = { top: 60, bottom: 80, left: 40, right: 40 };
+  if (box && IS_MOBILE) pad.bottom = Math.max(pad.bottom, window.innerHeight - box.top + 16);
+  else if (box) pad.right = Math.max(pad.right, window.innerWidth - box.left + 16);
+  const fit = () => map.fitBounds([[union[0], union[1]], [union[2], union[3]]], { padding: pad, duration: prefersReducedMotion() ? 0 : 600, maxZoom: Math.min(pinnedView.z, pairHeldCurrent.camera.zoom) });
+  try {
+    fit();
+  } catch (err) {
+    // a sheet taller than the screen leaves no room for padding: fit without it
+    map.fitBounds([[union[0], union[1]], [union[2], union[3]]], { duration: 0 });
+  }
+  pairStatus("Both views outlined: a solid dark line and a white dot for this view, a dashed amber line and an amber dot for the pinned view. The counts are the ones you compared.");
+}
+function hidePairExtents(restore) {
+  const held = pairHeldCurrent;
+  pairHeldCurrent = null;
+  [PAIR_EXTENTS.dot, PAIR_EXTENTS.line, PAIR_EXTENTS.pinnedLine].forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
+  if (map.getSource(PAIR_EXTENTS.source)) map.removeSource(PAIR_EXTENTS.source);
+  if (restore && held) map.jumpTo(held.camera);
+  if (pairOpen) renderPairSheet(summaryState);
+}
+// a tradition's number in either column lists that view's named places of
+// the tradition; the list offers the way back to the same comparison
+let pairBack = null;
+function openPairTradition(which, key, opener, frame = false) {
+  if (!pinnedView || !key) return;
+  const rec = currentPairRecord(summaryState);
+  const camera = pairHeldCurrent ? pairHeldCurrent.camera : { center: [map.getCenter().lng, map.getCenter().lat], zoom: map.getZoom() };
+  const [pinnedName, currentName] = pinColumnLabels(pinnedView.label, rec.label);
+  pairBack = { camera, layer: rec.layer, year: rec.year, by: rec.by, focus: traditionFocus };
+  if (pairHeldCurrent) hidePairExtents(false);
+  closePairSheet(false);
+  if (which === "a") {
+    map.jumpTo({ center: pinnedView.c, zoom: pinnedView.z });
+    applyPlacesLayer(pinnedView.layer, pinnedView.year);
+    applyStartsCutoff(pinnedView.by);
+  } else {
+    map.jumpTo(camera);
+  }
+  const focus = key === "unrecorded" ? "unknown" : key;
+  setTraditionFocus(focus);
+  const word = traditionWordFor(key);
+  openPlacesPanel({ kind: "view", message: { text: `${word} places in ${pinViewPhrase(which === "a" ? pinnedName : currentName)}, from the comparison.`, action: { label: "Back to the comparison", run: backToPair } } }, { opener, focusHeading: true });
+  if (frame) frameListedPlaces();
+}
+// the box round a list's places, for "Show these places"; a single place,
+// or places close together, get a box at least minDeg across. null for none
+function placesFrame(coordsList, minDeg = 0.004) {
+  const pts = (coordsList || []).filter((c) => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]));
+  if (!pts.length) return null;
+  let [w, s, e, n] = [pts[0][0], pts[0][1], pts[0][0], pts[0][1]];
+  pts.forEach(([x, y]) => { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); });
+  const padX = Math.max(0, (minDeg - (e - w)) / 2);
+  const padY = Math.max(0, (minDeg - (n - s)) / 2);
+  return [w - padX, s - padY, e + padX, n + padY];
+}
+// once the list has drawn, the map frames the places it lists, clear of the
+// open list
+function frameListedPlaces() {
+  setTimeout(() => {
+    const box = placesFrame((placesRows || []).map((row) => row.coords));
+    if (!box) return;
+    const panel = placesIsOpen() ? placesPanel.getBoundingClientRect() : null;
+    const pad = { top: 70, bottom: 90, left: 40, right: 40 };
+    if (panel && IS_MOBILE) pad.bottom = Math.max(pad.bottom, window.innerHeight - panel.top + 16);
+    else if (panel) pad.left = Math.max(pad.left, panel.right + 16);
+    try {
+      map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: pad, maxZoom: 16, duration: prefersReducedMotion() ? 0 : 500 });
+    } catch (err) {
+      // a list taller than the screen leaves no room: frame without padding
+      map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { maxZoom: 16, duration: 0 });
+    }
+  }, 60);
+}
+function backToPair() {
+  const back = pairBack;
+  pairBack = null;
+  if (!back) return;
+  if (activePlacePopup) activePlacePopup.remove();
+  if (placesIsOpen()) closePlacesPanel(false);
+  setTraditionFocus(back.focus || null);
+  map.jumpTo(back.camera);
+  applyPlacesLayer(back.layer, back.year);
+  applyStartsCutoff(back.by);
+  measureWhenReady(() => {
+    updateCounts();
+    setTimeout(() => {
+      if (pinnedView) openPairSheet(countsToggle);
+    }, COUNTS_MIN_INTERVAL_MS + 50);
+  });
+}
+document.addEventListener("click", (event) => {
+  const cell = event.target && event.target.closest ? event.target.closest("#pin-pair [data-pair-side]") : null;
+  if (!cell) return;
+  openPairTradition(cell.getAttribute("data-pair-side"), cell.getAttribute("data-key"), cell, cell.hasAttribute("data-frame"));
+});
 function pinPairUrl() {
   const url = new URL(window.location.href);
   const c = map.getCenter();
@@ -7836,6 +8312,9 @@ document.addEventListener("click", (event) => {
   const act = button.getAttribute("data-pin");
   const inSheet = Boolean(button.closest("#pin-pair"));
   let status = "";
+  // the outlines go, and the map is the one the pair reads again, before any
+  // step that moves the map or changes what is pinned
+  if (pairHeldCurrent && ["back", "swap", "same", "another", "unpin", "pin"].includes(act)) hidePairExtents(act === "same");
   if (act === "pin") {
     const c = map.getCenter();
     const view = shareableView({ center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom() }, viewCameFromNearMe(), pinFixes());
@@ -7843,8 +8322,8 @@ document.addEventListener("click", (event) => {
       status = "This view came from Near me, so it is not pinned. Move the map by hand, then pin.";
     } else {
       const label = pinLabelNow();
-      keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null));
-      status = `Pinned ${pinViewName(label, "this view").replace(/^View/, "the view")}. Move the map to read another view beside it.`;
+      keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null, viewBoundsNow()));
+      status = `Pinned ${pinViewPhrase(pinViewName(label, "This view"))}. Move the map to read another view beside it.`;
     }
   } else if (act === "open" && pinnedView) {
     openPairSheet(countsToggle);
@@ -7868,15 +8347,34 @@ document.addEventListener("click", (event) => {
       status = "This view came from Near me, so it cannot be pinned. Move the map by hand first.";
     } else {
       const old = pinnedView;
-      keepPinnedView(pinnedViewRecord(summaryState, pinLabelNow(), view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null));
+      keepPinnedView(pinnedViewRecord(summaryState, pinLabelNow(), view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null, viewBoundsNow()));
       map.jumpTo({ center: old.c, zoom: old.z });
       applyPlacesLayer(old.layer, old.year);
       applyStartsCutoff(old.by);
-      status = `Swapped: ${pinViewName(pinnedView.label, "this view").replace(/^View/, "the view")} is pinned, and the map shows ${pinViewName(old.label, "the pinned view").replace(/^View/, "the view")}.`;
+      status = `Swapped: ${pinViewPhrase(pinViewName(pinnedView.label, "This view"))} is pinned, and the map shows ${pinViewPhrase(pinViewName(old.label, "Pinned view"))}.`;
     }
   } else if (act === "another" && pinnedView) {
     // another pair: the city starts, the pinned view kept
     showPairCities(button);
+    return;
+  } else if (act === "same" && pinnedView) {
+    // this view takes the pinned view's rule (its places layer, census year
+    // and recorded-start cut-off), so both columns count the same thing
+    applyPlacesLayer(pinnedView.layer, pinnedView.year);
+    applyStartsCutoff(pinnedView.by);
+    measureWhenReady(() => {
+      updateCounts();
+      setTimeout(() => {
+        if (!pairOpen) return;
+        renderPairSheet(summaryState);
+        pairStatus(`Both columns now count ${pinRuleWhat(pinnedView)}.`);
+        const heading = document.getElementById("pair-heading");
+        if (heading) heading.focus({ preventScroll: true });
+      }, COUNTS_MIN_INTERVAL_MS + 50);
+    });
+    return;
+  } else if (act === "extent" && pinnedView) {
+    togglePairExtents();
     return;
   } else if (act === "link" && pinnedView) {
     const link = pinPairUrl();
@@ -9526,6 +10024,19 @@ function openCensusPopup(feature, lngLat, opts = {}) {
       `</div>`
     : "";
   const changeHtml = censusChangeHtml(store, code);
+  // "Another fact": the largest change in a share between two censuses
+  const factMeasures = [];
+  if (hasAffiliationPercent) factMeasures.push({ label: affiliationLabel === "Religious" ? "Religious affiliation" : affiliationLabel, key: "religious_affiliation_percent" });
+  if (hasNoReligion) factMeasures.push({ label: noReligionLabel, key: "no_religion_percent" });
+  if (showActive && activeIsShare) factMeasures.push({ label: activeDef.label, key: activeMetric });
+  const factChange = pulotuState.active ? null : largestCensusChange(factMeasures.map((m) => ({ label: m.label, points: store.years.map((year) => {
+    const row = store.byAreaYear.get(`${code}|${year}`);
+    return [Number(year), row ? Number(row[m.key]) : NaN];
+  }) })));
+  const factWords = censusChangeFactWords(factChange, (RC.dataNoun || "census").toLowerCase() === "census" ? "censuses" : "releases");
+  const factHtml = factWords
+    ? `<div class="census-fact"><button type="button" class="counts-link census-fact-more" aria-expanded="false">Another fact</button><p class="census-fact-line" hidden>${escText(factWords)}</p></div>`
+    : "";
   const html =
     censusAreaHeaderHtml(name) +
     `<div class="card-scroll">` +
@@ -9534,6 +10045,7 @@ function openCensusPopup(feature, lngLat, opts = {}) {
     `<thead><tr><th>${RC.dataNoun || "Census"}</th>${showActive ? `<th>${activeDef.label}</th>` : ""}${hasCountMetric ? `<th>${countLabel}</th>` : ""}${hasAffiliationPercent ? `<th>${affiliationLabel}</th>` : ""}${hasNoReligion ? `<th>${noReligionLabel}</th>` : ""}</tr></thead>` +
     `<tbody>${rowsHtml}</tbody></table></div>` +
     placeTotalHtml +
+    factHtml +
     compareButtonHtml(code, name) +
     compositionHtml +
     flagNote +
@@ -9549,6 +10061,16 @@ function openCensusPopup(feature, lngLat, opts = {}) {
     .setLngLat(lngLat)
     .setHTML(html)
     .addTo(map);
+  const factButton = popup.getElement().querySelector(".census-fact-more");
+  if (factButton) {
+    factButton.addEventListener("click", () => {
+      const line = factButton.nextElementSibling;
+      const open = factButton.getAttribute("aria-expanded") !== "true";
+      factButton.setAttribute("aria-expanded", open ? "true" : "false");
+      if (line) line.hidden = !open;
+      requestAnimationFrame(() => clampPopupToViewport(popup));
+    });
+  }
   const compareButton = popup.getElement().querySelector(".census-compare-start");
   if (compareButton) {
     compareButton.addEventListener("click", () => {
@@ -9603,6 +10125,28 @@ function addCensusAreaAction(popup, coords) {
   });
 }
 
+// the area card's "Another fact": the largest change in a share between two
+// censuses in a row, among measures given as [{ label, points: [[year,
+// value], …] }]; null when no two censuses in a row both hold a value
+function largestCensusChange(measures) {
+  let best = null;
+  (measures || []).forEach((m) => {
+    const pts = (m.points || []).filter(([year, v]) => Number.isFinite(year) && Number.isFinite(v)).sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < pts.length; i++) {
+      const delta = pts[i][1] - pts[i - 1][1];
+      if (!best || Math.abs(delta) > Math.abs(best.delta)) best = { label: m.label, from: pts[i - 1][0], to: pts[i][0], a: pts[i - 1][1], b: pts[i][1], delta };
+    }
+  });
+  return best && best.delta !== 0 ? best : null;
+}
+// the fact in words: "No religion rose from 41.9% in 2013 to 51.6% in 2018,
+// the largest change between two censuses here (9.7 points)"
+function censusChangeFactWords(change, noun = "censuses") {
+  if (!change) return "";
+  const pct = (v) => `${(Math.round(v * 10) / 10).toLocaleString("en-NZ")}%`;
+  const points = Math.round(Math.abs(change.delta) * 10) / 10;
+  return `${change.label} ${change.delta > 0 ? "rose" : "fell"} from ${pct(change.a)} in ${change.from} to ${pct(change.b)} in ${change.to}, the largest change between two ${noun} here (${points.toLocaleString("en-NZ")} ${points === 1 ? "point" : "points"}).`;
+}
 // the area card's lines for the chosen measure, one per pair of censuses,
 // each with a small bar out from the middle (up to the right, down to the
 // left); none for place counts, which repeat one snapshot across the years
@@ -12421,14 +12965,13 @@ function renderPlacesPanel() {
     }
     else {
       setPlacesCount("No mapped places in this view. An area without dots may be unmapped.");
-      // a searched address or a pin with nothing around it: each press looks
-      // wider around the pin, which stays the list's origin, saying how wide
-      // the view now is; at the widest step the list says nothing is mapped
-      // within that distance
-      if ((where.kind === "search" || where.kind === "pin") && Array.isArray(where.origin) && !placesContext.message) {
+      // a searched address, a pin or Near me with nothing around it: each
+      // press looks wider around the same point, which stays the list's
+      // origin, saying how wide the view now is, to the widest step
+      if (["search", "pin", "user", "near"].includes(where.kind) && Array.isArray(where.origin) && !placesContext.message) {
         const b = map.getBounds();
         const offer = lookWiderOffer(map.getZoom(), haversineMetres([b.getWest(), where.origin[1]], [b.getEast(), where.origin[1]]));
-        setPlacesMessage(offer.words, offer.next === null ? null : { label: "Look wider around this pin", run: () => lookWiderAround(where.origin) });
+        setPlacesMessage(offer.words, offer.next === null ? null : { label: lookWiderLabel(where.kind), run: () => lookWiderAround(where.origin, where.kind) });
       }
     }
     return;
@@ -12461,24 +13004,29 @@ const LOOK_WIDER_MIN_ZOOM = 8;
 function lookWiderZoom(zoom) {
   return Math.max(LOOK_WIDER_MIN_ZOOM, Math.floor(zoom) - 2);
 }
-// what an empty list says around a pin: the view's width, and the next step
-// out, or, at the widest step, that nothing is mapped within half the view's
-// width. widthMetres is the view's width through the pin
+// what an empty list says: the view's width, with the next step out until
+// the widest. it names the view's width, never a distance round the point,
+// since the view is not a circle. widthMetres is the view's width through
+// the point
 function lookWiderOffer(zoom, widthMetres) {
   const km = (m) => {
     const v = m / 1000;
     return v < 10 ? Math.max(0.1, Math.round(v * 10) / 10).toLocaleString("en-NZ") : Math.round(v).toLocaleString("en-NZ");
   };
-  if (!(zoom > LOOK_WIDER_MIN_ZOOM + 0.01)) {
-    return { next: null, words: `Nothing is mapped within about ${km(widthMetres / 2)} km of the pin.` };
-  }
-  return { next: lookWiderZoom(zoom), words: `Nothing is mapped in this view, about ${km(widthMetres)} km across.` };
+  const words = `No mapped places in this view, about ${km(widthMetres)} km across.`;
+  return { next: zoom > LOOK_WIDER_MIN_ZOOM + 0.01 ? lookWiderZoom(zoom) : null, words };
 }
-function lookWiderAround(origin) {
+// the button's words for the point the list measures from
+function lookWiderLabel(kind) {
+  if (kind === "user") return "Look wider around you";
+  if (kind === "near") return "Look wider around this place";
+  return "Look wider around this pin";
+}
+function lookWiderAround(origin, kind = "pin") {
   const zoom = lookWiderZoom(map.getZoom());
   setSummaryArea(null);
   map.easeTo({ center: origin, zoom, duration: IS_MOBILE || prefersReducedMotion() ? 0 : 600 });
-  announce(`Looking wider around the pin, at zoom ${zoom}.`);
+  announce(`Looking wider around ${kind === "user" ? "you" : kind === "near" ? "the place" : "the pin"}, at zoom ${zoom}.`);
   map.once("idle", () => refreshPlacesPanel(true));
 }
 function setPlacesCount(text) {
@@ -12505,6 +13053,9 @@ function openPlacesPanel(context, opts = {}) {
     placesContext = pinLocation ? { kind: "pin" } : userLocation ? { kind: "user" } : { kind: "view" };
   }
   const wasOpen = placesIsOpen();
+  // one dark panel at a time: the list replaces the summary, on a desktop as
+  // on a phone
+  closeSummary();
   placesPanel.hidden = false;
   if (placesToggle) placesToggle.setAttribute("aria-expanded", "true");
   document.body.classList.add("places-open");
@@ -13294,6 +13845,8 @@ function renderCompare(opts = {}) {
       `<div class="compare-actions"><button type="button" data-compare="change">Change second area</button><button type="button" data-compare="unpin">Unpin ${escText(compareState.a.name)}</button></div></div>`;
   }
   sheet.innerHTML = head + body;
+  // opening the comparison closes the summary: one dark panel at a time
+  if (!document.body.classList.contains("compare-open")) closeSummary();
   sheet.hidden = false;
   document.body.classList.add("compare-open");
   if (!compareState.b) {
@@ -13630,6 +14183,7 @@ function timeRoot() {
       timeState.onlySpan = 10;
       openPlacesPanel(null, { opener: button, focusHeading: true });
       refreshPlacesPanel(true);
+      frameListedPlaces();
     });
     root.querySelector("#time-ended-place").addEventListener("click", () => {
       const row = timeEndedPlace();
@@ -13783,12 +14337,19 @@ function busiestDecadeSentence(best, dated = null, undated = null) {
 // whether a place's recorded start falls inside a decade
 function startedInDecade(props, decade, span = 10) {
   const year = tileStartYear((props || {}).start_date);
-  return year !== null && Number.isFinite(decade) && year >= decade && year <= decade + (span === 20 ? 19 : 9);
+  const width = Math.max(10, Math.round((Number(span) || 10) / 10) * 10);
+  return year !== null && Number.isFinite(decade) && year >= decade && year <= decade + width - 1;
 }
 // "the 1840s", or "the 1840s and 1850s" for two decades listed together
 function decadeSpanWords(decade, span = 10) {
   if (!(span > 10)) return `${decade}s`;
   return span === 20 ? `${decade}s and ${decade + 10}s` : `${decade}s to ${decade + span - 10}s`;
+}
+// what a bar's target says on hover and focus: its decades and their
+// recorded starts, "1840s and 1850s: 12 recorded starts"
+function decadeTargetWords(group) {
+  const starts = (group.bars || []).reduce((sum, t) => sum + (Number(t.count) || 0), 0);
+  return `${decadeSpanWords(group.decade, group.span)}: ${starts.toLocaleString("en-NZ")} recorded ${starts === 1 ? "start" : "starts"}`;
 }
 // the decade bars' tap targets: one per decade, or, where a decade's share of
 // the row is narrower than minWidth px, one per two decades (the later one
@@ -13928,9 +14489,12 @@ function renderTimeControl() {
   const listed = (d) => timeState.only !== null && d >= timeState.only && d < timeState.only + (timeState.onlySpan || 10);
   const barHtml = (t) => `<span class="time-bar${t.decade === timeState.decade ? " time-bar-on" : ""}${listed(t.decade) ? " time-bar-listed" : ""}"><span style="height:${t.count ? Math.max(8, Math.round((100 * t.count) / most)) : 0}%"></span></span>`;
   // each tap target at least 24 px wide, the bars it lists inside it
-  const barsHtml = decadeBarTargets(tally, bars.clientWidth).map((g) => {
-    const starts = g.bars.reduce((sum, t) => sum + t.count, 0);
-    return `<span class="time-bar-target" style="flex-grow:${g.bars.length}" data-decade="${g.decade}" data-span="${g.span}" title="${decadeSpanWords(g.decade, g.span)}: ${starts.toLocaleString("en-NZ")} recorded ${starts === 1 ? "start" : "starts"}">${g.bars.map(barHtml).join("")}</span>`;
+  // each a button that names its decades and count on hover and focus
+  const targets = decadeBarTargets(tally, bars.clientWidth);
+  const barsHtml = targets.map((g, i) => {
+    const tip = decadeTargetWords(g);
+    const edge = i < targets.length / 3 ? " tip-start" : i >= (2 * targets.length) / 3 ? " tip-end" : "";
+    return `<button type="button" class="time-bar-target${edge}" style="flex-grow:${g.bars.length}" data-decade="${g.decade}" data-span="${g.span}" data-tip="${escText(tip)}" aria-label="${escText(`${tip}. List these places`)}">${g.bars.map(barHtml).join("")}</button>`;
   }).join("");
   if (bars.innerHTML !== barsHtml) bars.innerHTML = barsHtml;
   bars.hidden = !tally.length;
@@ -13951,7 +14515,9 @@ function renderTimeControl() {
     const lineEl = root.querySelector("#time-ended-line");
     if (lineEl.textContent !== line) lineEl.textContent = line;
     // a link for each decade that ties for the most
-    const endedHtml = (timeState.ended.tied || [timeState.ended.decade]).map((d) => `<button type="button" class="counts-link" data-decade="${d}">List the ${d}s places</button>`).join("");
+    // "Show these places" lists and frames the decade the sentence names
+    const tied = timeState.ended.tied || [timeState.ended.decade];
+    const endedHtml = tied.map((d) => `<button type="button" class="counts-link" data-decade="${d}">${tied.length > 1 ? `Show the ${d}s places` : "Show these places"}</button>`).join("");
     const endedLists = root.querySelector("#time-ended-list");
     if (endedLists.innerHTML !== endedHtml) endedLists.innerHTML = endedHtml;
     const placeButton = root.querySelector("#time-ended-place");
@@ -14156,6 +14722,17 @@ document.addEventListener("click", (event) => {
   const row = cityChips && cityChips.closest(".dock-cities-row");
   if (row && IS_MOBILE && cityPresets.length) row.classList.add("dock-cities-phone");
 }
+// "Somewhere mixed": a city start where many traditions sit close together,
+// the first of MIXED_CITIES the page offers that is not already a start
+const MIXED_CITIES = ["Singapore", "Mauritius", "London", "Jerusalem"];
+function mixedCity(presets, taken = []) {
+  const used = new Set((taken || []).filter(Boolean).map((c) => c.label));
+  for (const name of MIXED_CITIES) {
+    const city = (presets || []).find((c) => c.label === name && Array.isArray(c.coords));
+    if (city && !used.has(city.label)) return city;
+  }
+  return null;
+}
 function cityStartsElement(label, onPick = startAtCity) {
   const wrap = document.createElement("div");
   wrap.className = "places-cities";
@@ -14215,7 +14792,19 @@ function showPairCities(opener) {
     lead.className = "counts-pin-note";
     lead.id = "pair-cities-lead";
     lead.textContent = "Choose a city for the other view; the pinned view stays.";
-    wrap.append(lead, cityStartsElement("Cities for the other view", (city) => pairToCity(city)));
+    wrap.append(lead);
+    // somewhere many traditions sit close together, first
+    const mixed = mixedCity(cityPresets);
+    if (mixed) {
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "dock-chip pair-mixed";
+      go.textContent = "Somewhere mixed";
+      go.setAttribute("aria-label", `Somewhere mixed: ${mixed.label}`);
+      go.addEventListener("click", () => pairToCity(mixed));
+      wrap.append(go);
+    }
+    wrap.append(cityStartsElement("Cities for the other view", (city) => pairToCity(city)));
     body.appendChild(wrap);
   }
   const first = wrap.querySelector("button");
@@ -14347,6 +14936,8 @@ async function addOnboardStarts() {
     const entry = home && registry ? (registry.countries || []).find((c) => c.code === home) : null;
     const pair = readyPairCities(cityPresets, entry ? entry.bbox : null);
     if (pair) starts.push({ label: `Compare ${pair[0].label} and ${pair[1].label}`, className: "onboard-start-pair", run: () => openReadyPair(pair[0], pair[1]) });
+    const mixed = mixedCity(cityPresets, [city, ...(pair || [])]);
+    if (mixed) starts.push({ label: "Somewhere mixed", title: `${mixed.label}: many traditions close together`, className: "onboard-start-mixed", run: () => startAtCity(mixed) });
   }
   if (compareStart) starts.push(compareStart);
   if (!starts.length) return;
@@ -14360,6 +14951,8 @@ async function addOnboardStarts() {
     else el.type = "button";
     el.className = start.className ? `onboard-start ${start.className}` : "onboard-start";
     el.textContent = start.label;
+    // a start whose words do not name its place says where it goes
+    if (start.title) el.setAttribute("aria-label", `${start.label}: ${start.title}`);
     el.addEventListener("click", () => {
       hideOnboard(true);
       if (start.before) start.before();
@@ -14466,12 +15059,14 @@ function resumeView(view) {
     offer.setAttribute("role", "region");
     offer.setAttribute("aria-label", "Resume where you were");
     // a view pinned on an earlier visit: the pair reopens by name
-    const pairWords = pinnedView ? `Reopen the pair with the ${pinViewName(pinnedView.label, "pinned view").replace(/^View/, "view")}` : "";
+    const pairWords = pinnedView ? `Reopen the pair with ${pinViewPhrase(pinViewName(pinnedView.label, "Pinned view"))}` : "";
+    // one row: the way back, a short note where there is room, and Forget as
+    // a button that says what it forgets
     offer.innerHTML =
       (view ? `<button type="button" class="resume-go">Resume where you were</button>` : "") +
       (pairWords ? `<button type="button" class="resume-pair">${escText(pairWords)}</button>` : "") +
-      `<span class="resume-note">Kept on this device</span>` +
-      `<button type="button" class="resume-forget">Forget</button>`;
+      `<span class="resume-note" aria-hidden="true">Kept on this device</span>` +
+      `<button type="button" class="resume-forget" aria-label="Forget, kept on this device">Forget</button>`;
     const chrome = document.querySelector(".map-chrome") || document.body;
     chrome.appendChild(offer);
     const go = offer.querySelector(".resume-go");
