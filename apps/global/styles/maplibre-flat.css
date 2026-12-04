@@ -2078,6 +2078,10 @@ span.pair-side { padding: 4px 6px; }
 /* "Try another pair": the city starts, two chosen in turn */
 .pair-cities { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
 .pair-cities .counts-pin-note { margin: 0 0 6px; }
+/* before the second view is chosen the sentence asks for it, so the cities
+   need no lead of their own */
+.pair-choosing .pair-cities { margin-top: 0; padding-top: 0; border-top: 0; }
+.pair-choosing #pair-cities-lead { display: none; }
 .pair-actions {
   flex: none;
   display: flex;

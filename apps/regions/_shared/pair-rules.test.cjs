@@ -21,9 +21,9 @@ function constant(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "SUBURB_NAME_ZOOM", "SUBURB_CLASSES", "TOWN_CLASSES"].map(constant).join("") +
+vm.runInContext(["PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "SUBURB_NAME_ZOOM", "SUBURB_CLASSES", "TOWN_CLASSES", "REGION_NAME_ZOOM", "WORLD_NAME_ZOOM"].map(constant).join("") +
   ["haversineMetres", "pinRuleWhat", "pinColumnRuleLine", "pairRuleLines", "pairLeadLine", "pairShortNames", "pinRuleGaps", "pinGapReason", "pinPairReading", "pinLargestDifference", "pinOrderedRows",
-    "pinViewName", "pinViewPhrase", "pinColumnLabels", "pinPairTitle", "suburbCityName", "unionAcrossWorld", "viewBoundsAround"].map(lift).join("\n") +
+    "nameWithoutRepeats", "wideViewName", "samePairView", "pinViewName", "pinViewPhrase", "pinColumnLabels", "pinPairTitle", "suburbCityName", "unionAcrossWorld", "viewBoundsAround"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -155,4 +155,29 @@ checks += 8;
   assert.doesNotMatch(sheetSrc.split('<div class="pair-scroll">')[0], /pair-sub/, "the fixed head holds the title and close only");
   checks += 13;
 }
+// names: a repeated part said once; a national view named by its country,
+// never a town near its centre; a view of most of the world is "World"
+assert.equal(call("nameWithoutRepeats", "San Nicolás, Buenos Aires, Buenos Aires"), "San Nicolás, Buenos Aires");
+assert.equal(call("pinViewName", "San Nicolás, Buenos Aires, Buenos Aires", "x"), "San Nicolás, Buenos Aires");
+assert.equal(call("nameWithoutRepeats", "Te Aro, Wellington"), "Te Aro, Wellington");
+assert.equal(call("wideViewName", 5, "", "New Zealand"), "New Zealand");
+assert.equal(call("wideViewName", 5.5, "Australia", "New Zealand"), "Australia");
+assert.equal(call("wideViewName", 2, "Brazil", ""), "World");
+assert.equal(call("wideViewName", 8, "", "New Zealand"), "", "a closer view is named by its places");
+assert.match(lift("viewPlaceName"), /wideViewName\(map\.getZoom\(\)/);
+// the pinned view and the view on screen the same: nothing compared yet
+const here = { c: [103.85, 1.29], z: 12, layer: "all" };
+assert.equal(call("samePairView", here, { c: [103.8501, 1.2901], z: 12, layer: "all" }), true);
+assert.equal(call("samePairView", here, { c: [174.78, -41.29], z: 12, layer: "all" }), false);
+assert.equal(call("samePairView", here, { ...here, by: 1950 }), false, "another rule is a second view");
+assert.match(lift("pairSheetHtml"), /if \(samePairView\(pinnedView, current\)\) return pairChooseHtml\(/);
+assert.match(lift("pairChooseHtml"), /is pinned\. /);
+assert.doesNotMatch(lift("pairChooseHtml"), /\(now\)|alike/);
+// "Try another pair" spells the cities out; a pin made before the labels
+// drew takes their name when they arrive
+assert.match(lift("showPairCities"), /pairToCity\(city\), \{ full: true, skip: pinnedCity \}\)/);
+assert.match(lift("cityStartsElement"), /const short = opts\.full \? null : city\.shortLabel;/);
+assert.match(lift("renamePinnedWhenNamed"), /map\.once\("idle", rename\);/);
+assert.match(source, /renamePinnedWhenNamed\(pinnedView, \[c\.lng, c\.lat\], map\.getZoom\(\)\);/);
+checks += 18;
 console.log(`pair-rules: ${checks} checks passed`);

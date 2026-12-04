@@ -7850,9 +7850,36 @@ function placeLabelNear(features, centre) {
 // Wellington") or its city, as the background map names them; "Pinned view"
 // and "This view" when no place is named
 function pinViewName(label, fallback) {
-  const name = String(label || "").trim();
+  const name = nameWithoutRepeats(label);
   if (!name || name === "Pinned view" || name === "This view") return fallback;
   return name;
+}
+// a name's repeated parts said once: "San Nicolás, Buenos Aires, Buenos
+// Aires" reads "San Nicolás, Buenos Aires"
+function nameWithoutRepeats(name) {
+  const seen = new Set();
+  return String(name || "").split(",").map((part) => part.trim()).filter((part) => {
+    const key = part.toLowerCase();
+    if (!part || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).join(", ");
+}
+// a view at national zoom is named by the country or region it shows (the
+// country under its centre, else the page's country), never by a town near
+// its centre; a view of most of the world is "World"
+const REGION_NAME_ZOOM = 7;
+const WORLD_NAME_ZOOM = 3;
+function wideViewName(zoom, under = "", home = "") {
+  if (!(zoom < REGION_NAME_ZOOM)) return "";
+  if (zoom < WORLD_NAME_ZOOM) return "World";
+  return String(under || home || "").trim();
+}
+// two records of one view: the pair has nothing to compare yet
+function samePairView(a, b) {
+  if (!a || !b || !Array.isArray(a.c) || !Array.isArray(b.c)) return false;
+  return haversineMetres(a.c, b.c) < 50 && Math.abs(Number(a.z) - Number(b.z)) < 0.05 &&
+    (a.layer || "all") === (b.layer || "all") && (a.year || null) === (b.year || null) && (a.by || null) === (b.by || null);
 }
 // the same name inside a sentence, as a view and not the whole place: "the
 // Wellington view", "the pinned view"
@@ -7949,10 +7976,27 @@ function nearestBuiltInCity(centre) {
   });
   return best ? best.label : "";
 }
+// the page's own country, for a country page's wide views
+function homeCountryName() {
+  if (!RC.countryCode) return "";
+  const entry = typeof handoffRegions !== "undefined" && handoffRegions ? handoffRegions.find((r) => r.code === HANDOFF_HOME) : null;
+  if (entry && entry.name) return entry.name;
+  const titled = String(RC.title || "").split(" · ")[1];
+  return titled ? titled.trim() : "";
+}
 function viewPlaceName() {
-  if (summaryArea) return summaryArea;
+  if (summaryArea) return nameWithoutRepeats(summaryArea);
   const c = map.getCenter();
   const centre = [c.lng, c.lat];
+  const wide = wideViewName(map.getZoom(), (() => {
+    try {
+      const under = countryUnderPoint(c.lng, c.lat);
+      return under ? under.name : "";
+    } catch (err) {
+      return "";
+    }
+  })(), homeCountryName());
+  if (wide) return wide;
   const city = nearestBuiltInCity(centre);
   try {
     const style = map.getStyle();
@@ -7960,13 +8004,36 @@ function viewPlaceName() {
       .filter((layer) => layer.type === "symbol" && layer["source-layer"] === "place")
       .map((layer) => layer.id);
     const features = layers.length ? map.queryRenderedFeatures({ layers }) : [];
-    return suburbCityName(features, centre, map.getZoom(), city) || placeLabelNear(features, centre);
+    return nameWithoutRepeats(suburbCityName(features, centre, map.getZoom(), city) || placeLabelNear(features, centre));
   } catch (err) {
     return city;
   }
 }
 function pinLabelNow() {
   return viewPlaceName() || "Pinned view";
+}
+// a view pinned before the background map has drawn its place labels takes
+// the name they give once they arrive, while the map still shows that view;
+// so a pin's name does not depend on how soon after loading it was made
+function renamePinnedWhenNamed(rec, centre, zoom) {
+  if (!rec) return;
+  const rename = () => {
+    if (pinnedView !== rec || !map) return;
+    const c = map.getCenter();
+    if (haversineMetres([c.lng, c.lat], centre) > 5 || Math.abs(map.getZoom() - zoom) > 0.01) return;
+    const now = viewPlaceName();
+    if (!now || now === rec.label) return;
+    rec.label = now;
+    try {
+      localStorage.setItem(PIN_KEY, JSON.stringify(rec));
+    } catch (err) {
+      // storage refused: the new name lasts this visit only
+    }
+    renderPinSection(summaryState);
+  };
+  map.once("idle", rename);
+  setTimeout(rename, 1500);
+  setTimeout(rename, 4000);
 }
 // a short line under the pair, in the summary itself, so it is never drawn
 // behind it; it clears after a few seconds
@@ -8017,6 +8084,9 @@ function currentPairRecord(s) {
 function pairSheetHtml(s) {
   if (!pinnedView || !s || s.state !== "ready") return "";
   const current = currentPairRecord(s);
+  // the view on screen is still the pinned one: the sheet names the pinned
+  // view and asks for the second, with nothing compared yet
+  if (samePairView(pinnedView, current)) return pairChooseHtml(pinViewName(pinnedView.label, "The pinned view"));
   const [pinnedName, currentName] = pinColumnLabels(pinnedView.label, current.label);
   const snapWords = (rec) => {
     if (!rec.snap) return PLACE_SNAPSHOT ? PLACE_SNAPSHOT.words : null;
@@ -8098,6 +8168,16 @@ function pairSheetHtml(s) {
     `<div class="pair-actions">${extent}${linkButton}<button type="button" data-pin="swap">Swap</button><button type="button" data-pin="unpin">Unpin</button><button type="button" data-pin="back">Go to the pinned view</button>${another}` +
     `<p id="pair-status" class="counts-pin-status" role="status"></p></div></div>`;
 }
+// the pair before its second view is chosen
+function pairChooseHtml(name) {
+  const cities = cityPresets && cityPresets.length > 1;
+  return `<div class="sheet-head"><div class="sheet-titles"><h2 id="pair-heading" tabindex="-1" dir="auto">${escText(`Compare ${name} with…`)}</h2></div>` +
+    `<button type="button" class="panel-close" data-pin="close" aria-label="Close the pair"><span aria-hidden="true">×</span></button></div>` +
+    `<div class="pair-scroll"><div class="pair-body pair-choosing">` +
+    `<p class="pair-sentence">${escText(`${name} is pinned. ${cities ? "Choose a city for the other view, or move the map to another place." : "Move the map to another place to read it beside the pinned view."}`)}</p></div>` +
+    `<div class="pair-actions"><button type="button" data-pin="unpin">Unpin</button>` +
+    `<p id="pair-status" class="counts-pin-status" role="status"></p></div></div>`;
+}
 function renderPinSection(s) {
   let el = document.getElementById("countsPin");
   const moreBody = document.getElementById("counts-more-body");
@@ -8171,6 +8251,8 @@ function renderPairSheet(s, opts = {}) {
     const heading = sheet.querySelector("#pair-heading");
     if (heading) heading.focus({ preventScroll: true });
   }
+  // before a second view is chosen the cities are offered at once
+  if (!pairCitiesWanted && sheet.querySelector(".pair-choosing") && cityPresets && cityPresets.length > 1) pairCitiesWanted = true;
   if (pairCitiesWanted) showPairCities(null, { focus: inCities || pairCitiesWanted === "focus" });
 }
 function openPairSheet(opener = null) {
@@ -8394,6 +8476,7 @@ document.addEventListener("click", (event) => {
     } else {
       const label = pinLabelNow();
       keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null, viewBoundsNow()));
+      renamePinnedWhenNamed(pinnedView, [c.lng, c.lat], map.getZoom());
       status = `Pinned ${pinViewPhrase(pinViewName(label, "This view"))}. Move the map to read another view beside it.`;
     }
   } else if (act === "open" && pinnedView) {
@@ -14800,18 +14883,22 @@ function mixedCity(presets, taken = []) {
   }
   return null;
 }
-function cityStartsElement(label, onPick = startAtCity) {
+function cityStartsElement(label, onPick = startAtCity, opts = {}) {
   const wrap = document.createElement("div");
   wrap.className = "places-cities";
   wrap.setAttribute("role", "group");
   wrap.setAttribute("aria-label", label || "Start at a city");
   cityPresets.forEach((city) => {
+    if (opts.skip && opts.skip.includes(city)) return;
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = "dock-chip";
-    chip.textContent = city.shortLabel || city.label;
+    // the pair's cities are spelt out: a short label reads as a name only
+    // where the row is tight
+    const short = opts.full ? null : city.shortLabel;
+    chip.textContent = short || city.label;
     // a short label keeps the city's whole name for a screen reader
-    if (city.shortLabel) chip.setAttribute("aria-label", city.label);
+    if (short) chip.setAttribute("aria-label", city.label);
     chip.addEventListener("click", () => onPick(city));
     wrap.appendChild(chip);
   });
@@ -14869,7 +14956,9 @@ function showPairCities(opener, opts = {}) {
     lead.textContent = "Choose a city for the other view; the pinned view stays.";
     wrap.append(lead);
     // somewhere many traditions sit close together, first
-    const mixed = mixedCity(cityPresets);
+    // the pinned city is not offered as the other view
+    const pinnedCity = pinnedView && Array.isArray(pinnedView.c) ? cityPresets.filter((city) => Array.isArray(city.coords) && haversineMetres(city.coords, pinnedView.c) < CITY_NAME_METRES) : [];
+    const mixed = mixedCity(cityPresets, pinnedCity);
     if (mixed) {
       const go = document.createElement("button");
       go.type = "button";
@@ -14879,7 +14968,7 @@ function showPairCities(opener, opts = {}) {
       go.addEventListener("click", () => pairToCity(mixed));
       wrap.append(go);
     }
-    wrap.append(cityStartsElement("Cities for the other view", (city) => pairToCity(city)));
+    wrap.append(cityStartsElement("Cities for the other view", (city) => pairToCity(city), { full: true, skip: pinnedCity }));
     body.appendChild(wrap);
   }
   const first = wrap.querySelector("button");

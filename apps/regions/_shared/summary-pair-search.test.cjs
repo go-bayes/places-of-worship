@@ -27,7 +27,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "LOOKUP_TIMEOUT_MS"].map(constant).join("") +
   ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "haversineMetres", "summaryTotalLine", "summaryFooterLine", "summaryCoverageWords",
-    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinRuleWhat", "pinGapReason", "pinPairReading", "pinLargestDifference", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
+    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinRuleWhat", "pinGapReason", "pinPairReading", "pinLargestDifference", "nameWithoutRepeats", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
     "pinCompareRows", "pinLinkHash", "shareableView", "roundNearFixes", "cameraHashValue", "readyPairCities",
     "localSearchCandidates", "basemapLabelCandidates", "withoutCityRepeats", "censusLevelsFromPage", "cachedAreaEntries", "cachedAreaCandidates",
     "plausibleAddresses", "searchButtonWords", "readyCompareLabel", "lookupStageWords", "noResultWords"].map(lift).join("\n") +

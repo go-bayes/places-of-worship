@@ -21,7 +21,7 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["PLACE_LABEL_RANK"].map(constant).join("") +
-  ["haversineMetres", "roundNearFixes", "cameraHashValue", "shareableView", "pinStoredRecord", "pinLinkHash", "placeLabelNear", "pinViewName", "pinColumnLabels"].map(lift).join("\n") +
+  ["haversineMetres", "roundNearFixes", "cameraHashValue", "shareableView", "pinStoredRecord", "pinLinkHash", "placeLabelNear", "nameWithoutRepeats", "pinViewName", "pinColumnLabels"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;

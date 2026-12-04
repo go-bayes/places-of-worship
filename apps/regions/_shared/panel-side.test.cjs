@@ -59,7 +59,7 @@ assert.match(source, /"pow:countries", \(event\) => \{\n  if \(!event\.detail \|
 const registry = lift("darkPanels");
 NAMES.forEach((n) => assert.match(registry, new RegExp(`name: "${n}"`)));
 // the pill moves focus to the summary's heading when it opens it
-assert.match(source, /if \(countsUserEnabled\) \{\n      const heading = document\.getElementById\("counts-heading"\);\n      if \(heading\) heading\.focus/);
+assert.match(source, /if \(countsUserEnabled\) \{\n[^]{0,200}if \(countsPanel\) countsPanel\.style\.display = "block";\n      const heading = document\.getElementById\("counts-heading"\);\n      if \(heading\) heading\.focus/);
 checks += 13;
 
 console.log(`panel-side: ${checks} checks passed`);
