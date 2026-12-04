@@ -58,18 +58,29 @@ assert.equal(call("shapesKeyWanted", true, 12, false, false), true);
 assert.equal(call("shapesKeyWanted", true, 12, true, false), false, "kept on the device");
 assert.equal(call("shapesKeyWanted", true, 10, false, false), false);
 assert.equal(call("shapesKeyWanted", true, 12, false, true), false);
+assert.equal(call("shapesKeyWanted", true, 12, false, false, false), false, "no shape drawn in view");
+assert.match(source, /map\.on\("idle", \(\) => syncShapesKey\(\)\);/);
 assert.match(lift("syncShapesKey"), />Shapes mark each tradition</);
 assert.match(lift("syncShapesKey"), /openSummary\(\);/);
-checks += 6;
+checks += 8;
 
 // "Compare with another city" beside "Explore another city"
 assert.match(source, /id="counts-another-city">Explore another city<\/button><button type="button" class="counts-link" id="counts-compare-city">Compare with another city<\/button>/);
 checks += 1;
 
+// the pair's cities, asked for before the sheet has drawn, wait for it and
+// stay through its redraws until one is chosen
+assert.match(lift("showPairCities"), /if \(!body\) \{\n    pairCitiesWanted = "focus";/);
+assert.match(lift("renderPairSheet"), /if \(pairCitiesWanted\) showPairCities\(null, \{ focus: inCities \|\| pairCitiesWanted === "focus" \}\);/);
+assert.match(lift("pairToCity"), /pairCitiesWanted = false;/);
+checks += 3;
+
 // Look wider from Near me too
 assert.equal(call("lookWiderLabel", "user"), "Look wider around you");
 assert.equal(call("lookWiderLabel", "pin"), "Look wider around this pin");
-checks += 2;
+// the count line does not repeat what the offer says
+assert.match(source, /setPlacesCount\(wider \? "An area without dots may be unmapped\." : "No mapped places in this view\. An area without dots may be unmapped\."\);/);
+checks += 3;
 
 // a short screen: the footer scrolls with the summary, the coverage folds
 // behind "About these counts", and possible or former rings are named as

@@ -3390,14 +3390,22 @@ function syncDotShapes(summary = summaryState) {
 // opens the summary, which lists each tradition beside its shape; the
 // device remembers it was shown
 const SHAPES_KEY_SEEN = "pow-shapes-key-seen";
-map.on("zoomend", () => syncShapesKey());
-function shapesKeyWanted(shapesOn, zoom, seen, summaryOpen) {
-  return Boolean(shapesOn) && zoom >= SHAPE_MIN_ZOOM && !seen && !summaryOpen;
+map.on("idle", () => syncShapesKey());
+function shapesKeyWanted(shapesOn, zoom, seen, summaryOpen, drawn = true) {
+  return Boolean(shapesOn) && zoom >= SHAPE_MIN_ZOOM && !seen && !summaryOpen && Boolean(drawn);
+}
+// the note waits for a shape on screen, so an empty view never shows it
+function shapesDrawn() {
+  try {
+    return map.getLayer(LAYERS.shapes) ? map.queryRenderedFeatures({ layers: [LAYERS.shapes] }).length > 0 : false;
+  } catch (err) {
+    return false;
+  }
 }
 function syncShapesKey() {
   let key = document.getElementById("shapes-key");
   const showing = Boolean(key && !key.hidden);
-  if (!showing && !shapesKeyWanted(dotShapesOn, map.getZoom(), storedFlag(SHAPES_KEY_SEEN), countsUserEnabled)) return;
+  if (!showing && (!dotShapesOn || storedFlag(SHAPES_KEY_SEEN) || !shapesKeyWanted(dotShapesOn, map.getZoom(), false, countsUserEnabled, shapesDrawn()))) return;
   if (showing) {
     // it goes when the shapes do, or when the summary opens
     if (!dotShapesOn || map.getZoom() < SHAPE_MIN_ZOOM || countsUserEnabled) key.hidden = true;
@@ -8082,6 +8090,7 @@ function renderPairSheet(s, opts = {}) {
   const active = document.activeElement && sheet.contains(document.activeElement) ? document.activeElement : null;
   const keep = active ? active.getAttribute("data-pin") : null;
   const onHeading = Boolean(active && active.id === "pair-heading");
+  const inCities = Boolean(active && active.closest && active.closest(".pair-cities"));
   const status = sheet.querySelector("#pair-status");
   const said = status ? status.textContent : "";
   sheet.innerHTML = html;
@@ -8098,6 +8107,7 @@ function renderPairSheet(s, opts = {}) {
     const heading = sheet.querySelector("#pair-heading");
     if (heading) heading.focus({ preventScroll: true });
   }
+  if (pairCitiesWanted) showPairCities(null, { focus: inCities || pairCitiesWanted === "focus" });
 }
 function openPairSheet(opener = null) {
   pairReturn = opener;
@@ -8120,6 +8130,7 @@ function closePairSheet(giveFocusBack) {
   const was = pairOpen;
   if (pairHeldCurrent) hidePairExtents(false);
   pairOpen = false;
+  pairCitiesWanted = false;
   const sheet = document.getElementById("pin-pair");
   if (sheet) sheet.hidden = true;
   document.body.classList.remove("pair-open");
@@ -12964,11 +12975,13 @@ function renderPlacesPanel() {
       setPlacesMessage(`No ${traditionFocus ? traditionWordFor(traditionFocus) : "matching"} places in this view.`, SHOW_ALL_PLACES);
     }
     else {
-      setPlacesCount("No mapped places in this view. An area without dots may be unmapped.");
+      const wider = ["search", "pin", "user", "near"].includes(where.kind) && Array.isArray(where.origin) && !placesContext.message;
+      // the offer below says there are none, with the view's width
+      setPlacesCount(wider ? "An area without dots may be unmapped." : "No mapped places in this view. An area without dots may be unmapped.");
       // a searched address, a pin or Near me with nothing around it: each
       // press looks wider around the same point, which stays the list's
       // origin, saying how wide the view now is, to the widest step
-      if (["search", "pin", "user", "near"].includes(where.kind) && Array.isArray(where.origin) && !placesContext.message) {
+      if (wider) {
         const b = map.getBounds();
         const offer = lookWiderOffer(map.getZoom(), haversineMetres([b.getWest(), where.origin[1]], [b.getEast(), where.origin[1]]));
         setPlacesMessage(offer.words, offer.next === null ? null : { label: lookWiderLabel(where.kind), run: () => lookWiderAround(where.origin, where.kind) });
@@ -14780,10 +14793,18 @@ function startAtCity(city) {
 
 // "Try another pair": the city starts open in the pair's sheet, and a city
 // chosen becomes the view beside the pinned one
-function showPairCities(opener) {
+// the cities stay offered through the pair's redraws until one is chosen or
+// the sheet closes; asked for before the sheet has drawn, they wait for it
+let pairCitiesWanted = false;
+function showPairCities(opener, opts = {}) {
   const sheet = document.getElementById("pin-pair");
   const body = sheet && sheet.querySelector(".pair-body");
-  if (!body || !cityPresets || !cityPresets.length) return;
+  if (!cityPresets || !cityPresets.length) return;
+  if (!body) {
+    pairCitiesWanted = "focus";
+    return;
+  }
+  pairCitiesWanted = true;
   let wrap = body.querySelector(".pair-cities");
   if (!wrap) {
     wrap = document.createElement("div");
@@ -14808,7 +14829,7 @@ function showPairCities(opener) {
     body.appendChild(wrap);
   }
   const first = wrap.querySelector("button");
-  if (first) {
+  if (first && opts.focus !== false) {
     first.focus({ preventScroll: true });
     if (typeof wrap.scrollIntoView === "function") wrap.scrollIntoView({ block: "nearest" });
   }
@@ -14817,6 +14838,7 @@ function showPairCities(opener) {
 // the pinned view
 function pairToCity(city) {
   if (!city) return;
+  pairCitiesWanted = false;
   const zoom = Math.max(city.zoom || 11, 11);
   map.jumpTo({ center: city.coords, zoom });
   setSummaryArea(city.label, areaPointExtent(city.coords, zoom), zoom, { city: true });

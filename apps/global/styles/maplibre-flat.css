@@ -1245,6 +1245,9 @@
 #counts .counts-city[hidden] { display: none; }
 #counts .counts-city .counts-link + .counts-link { margin-left: 0; }
 .pair-cities .pair-mixed { margin: 0 0 8px; }
+@media (pointer: coarse) {
+  .pair-cities .pair-mixed { min-height: 44px; padding-inline: 16px; }
+}
 /* a short phone (320 x 568) keeps "Compare and more" above the footer
    with four traditions in view: the spacing between parts tightens */
 @media (max-width: 640px) and (max-height: 700px) {
@@ -1306,6 +1309,13 @@
 #shapes-key .shapes-key-close { padding: 0 14px; border-left: 1px solid var(--chrome-line); font-size: 1rem; }
 #shapes-key button:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
 #shapes-key .shapes-key-marks { display: inline-flex; gap: 2px; }
+/* a phone: the note takes its own line under the pill, so its words keep to
+   one or two lines */
+@media (max-width: 640px) {
+  #counts-bar:has(#shapes-key:not([hidden])) { flex-wrap: wrap; }
+  #shapes-key { flex: 0 1 100%; max-width: 100%; }
+  #shapes-key .shapes-key-open { flex: 1 1 auto; }
+}
 
 /* the first-visit card's "How to fix data" opens the correct-or-add panel;
    it wears the card's secondary face, not the primary of Got it */
