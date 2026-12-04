@@ -81,7 +81,7 @@ assert.deepEqual(call("lookWiderOffer", 8, 150000), { next: null, words: "No map
 assert.match(source, /offer\.next === null \? SEARCH_FOR_PLACE : \{/);
 assert.match(source, /const SEARCH_FOR_PLACE = \{ \.\.\.SEARCH_INSTEAD, label: "Search for a place" \};/);
 // the decade bars' tip sits below them, clear of the heading above
-assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8"), /\.time-bar-target:focus-visible::after \{\n  content: attr\(data-tip\);\n  position: absolute;\n  top: calc\(100% \+ 4px\);/);
+assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8"), /\.time-bar-target:focus-visible::after \{\n  content: attr\(data-tip\);\n  position: absolute;\n  bottom: calc\(100% \+ 4px\);/);
 assert.match(source, /\["search", "pin", "user", "near"\]\.includes\(where\.kind\)/, "Near me looks wider too");
 checks += 9;
 
