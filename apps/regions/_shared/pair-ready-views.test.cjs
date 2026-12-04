@@ -22,7 +22,7 @@ function constant(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["PAIR_MIN_EACH", "PAIR_MIN_ONE", "PAIR_MIN_GAP", "MIXED_CITIES"].map(constant).join("") +
+vm.runInContext(["PAIR_MIN_EACH", "PAIR_MIN_ONE", "PAIR_MIN_GAP", "PAIR_ALIKE_GAP", "MIXED_CITIES"].map(constant).join("") +
   ["pairRowCanLead", "haversineMetres", "pairViewTotalWords", "boxAround", "marksClear", "pairFitPadding", "pairCopyText", "pairListHeadingWords", "pairListCountText",
     "mixedCity", "cityInBox", "readyPairCities", "compareYearNote", "censusBasisKey", "censusChangeLines", "compareLines", "listedStartsCount", "decadeSpanWords",
     "busiestDecadeSentence", "reportBannerWords", "escText", "censusPlaceTotalHtml", "shareText"].map(lift).join("\n") +
@@ -126,5 +126,30 @@ assert.equal(call("listedStartsCount", tally, 1840, 20), 3);
 assert.equal(call("decadeSpanWords", 1840, 20), "1840s and 1850s");
 assert.equal(call("busiestDecadeSentence", { decade: 2000, count: 3, tied: [2000] }, 17, 11), "The 2000s added the most recorded starts here (3). Of 28 places, 17 have a recorded start and 11 have none.");
 checks += 4;
+
+// a ready pair's box is counted under the summary's own checks: a failed
+// tile, or tiles still arriving when the wait ran out, make its count
+// partial, so the pair gives counts only and says why
+{
+  const box = {
+    SAMPLED_BELOW_ZOOM: 11, KNOWN_RELIGIONS: [], religionTags: {}, LAYERS: { places: "p", overview: "o" }, SOURCES: { places: "ps", overview: "os" }, DATED: { layer: "d", windowLayer: "dw", areaLayer: "da", source: "ds" },
+    effectiveDotMode: () => "all", summaryLayers: () => ["p"], placesCountsSampled: () => false, drawnPlacesTileZooms: () => [14],
+    traditionTally: (features) => ({ total: features.length, counts: {} }), religionTagMap: () => ({}),
+    placesLoadProblem: null, settled: true,
+    map: { getLayer: () => true, getZoom: () => 13, project: ([x, y]) => ({ x, y }), queryRenderedFeatures: () => [{ geometry: { type: "Point", coordinates: [1, 1] } }], isSourceLoaded: () => box.settled, getSource: () => ({}) }
+  };
+  vm.createContext(box);
+  vm.runInContext(["sourceSettled", "measureBox"].map(lift).join("\n"), box);
+  const measure = () => JSON.parse(vm.runInContext("JSON.stringify(measureBox([0, 0, 2, 2]))", box));
+  assert.equal(measure().partial, false, "a settled box with no failure is whole");
+  box.settled = false;
+  assert.equal(measure().partial, true, "tiles still arriving make it partial");
+  box.settled = true;
+  box.placesLoadProblem = "tiles";
+  const failed = measure();
+  assert.equal(failed.partial, true, "a failed tile makes it partial");
+  assert.equal(failed.coverage, "partial");
+  checks += 4;
+}
 
 console.log(`pair-ready-views: ${checks} checks passed`);

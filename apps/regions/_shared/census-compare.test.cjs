@@ -101,7 +101,7 @@ checks += 5;
 // has a visible Cancel, the pair goes in the address and a level change ends it
 {
   assert.match(source, /compareButtonHtml\(code, name\) \+/);
-  assert.match(lift("handleMapPlaceClick"), /if \(areaPick\) \{\n\s*pickAreaAt\(e\);\n\s*return;\n\s*\}\n\n\s*\/\/ reporting a missing place/);
+  assert.match(lift("handleMapPlaceClick"), /if \(areaPick\) \{\n\s*pickAreaAt\(e\);\n\s*return;\n\s*\}\n[\s\S]*?if \(choosingSecondArea\(\)\) \{\n\s*chooseSecondAreaAt\(e\);\n\s*return;\n\s*\}\n\n\s*\/\/ reporting a missing place/);
   assert.match(source, /<button type="button" id="census-area-pick" class="census-area-pick">Choose on map<\/button>/);
   assert.match(source, /censusPanelOpen = false;\n\s*syncCensusPanel\(\);\n\s*\}\n\s*startAreaPick\("open", "Tap an area to open its card"\);/);
   assert.match(lift("areaPickBar"), /<button type="button" class="area-pick-cancel">Cancel<\/button>/);

@@ -792,6 +792,42 @@ const map = new maplibregl.Map({
   // map is first idle
   fadeDuration: 0
 });
+// until the opening style arrives the map has no style object, and
+// maplibre's layer and source calls would throw on it (an added layer or
+// source would instead build an empty style that the opening style then
+// would not replace). until then a lookup finds nothing, and a change waits
+// for the style to load
+{
+  const NONE = { getLayer: undefined, getSource: undefined, getFilter: undefined, getLayoutProperty: undefined, getPaintProperty: undefined, getFeatureState: undefined, getImage: undefined, querySourceFeatures: "list", listImages: "list", getLayersOrder: "list", hasImage: false };
+  Object.keys(NONE).forEach((name) => {
+    const own = map[name];
+    if (typeof own !== "function") return;
+    map[name] = function (...args) {
+      if (this.style) return own.apply(this, args);
+      return NONE[name] === "list" ? [] : NONE[name];
+    };
+  });
+  ["addLayer", "addSource", "removeLayer", "removeSource", "moveLayer", "setFilter", "setPaintProperty", "setLayoutProperty", "setFeatureState", "removeFeatureState", "addImage", "removeImage", "setLayerZoomRange"].forEach((name) => {
+    const own = map[name];
+    if (typeof own !== "function") return;
+    map[name] = function (...args) {
+      if (this.style) return own.apply(this, args);
+      this.once("style.load", () => {
+        const id = args[0] && typeof args[0] === "object" ? args[0].id : args[0];
+        // a layer or source the page has added meanwhile stands
+        if (name === "addLayer" && this.getLayer(id)) return;
+        if (name === "addSource" && this.getSource(id)) return;
+        if (name === "addImage" && this.hasImage(id)) return;
+        try {
+          own.apply(this, args);
+        } catch (err) {
+          // a change for a layer the new style does not hold has nothing to do
+        }
+      });
+      return this;
+    };
+  });
+}
 const LABEL_FADE_MS = 300;
 map.once("idle", () => {
   map._fadeDuration = LABEL_FADE_MS;
@@ -869,6 +905,8 @@ function setOpeningStyle() {
     // a style set meanwhile (the fallback) stands
     if (map.style) return;
     if (!asHeld()) map.setStyle(initialStyle, basemapStyleOptions());
+    // the style just set has the whole wait before the fallback
+    if (typeof watchBasemapStyle === "function") watchBasemapStyle();
   };
   boot.ready.then(go, go);
   setTimeout(go, BOOT_STYLE_WAIT_MS);
@@ -978,12 +1016,20 @@ function fallBackToPlainBasemap() {
 }
 // a keyed style that neither loads nor fails within the wait takes the
 // fallback too, so a hung request never leaves a blank map
+// the wait runs from the moment a style is set: while the map has no style
+// yet (the opening style waits for the boot script, at most
+// BOOT_STYLE_WAIT_MS, then is asked for by address) the watch waits too, and
+// the opening style's setting starts it afresh
 function watchBasemapStyle() {
   if (basemapWatch) clearTimeout(basemapWatch);
   if (activeBasemapId === cartoStyle.id) return;
   basemapWatch = setTimeout(() => {
     basemapWatch = null;
-    if (map.style && !map.style._loaded) fallBackToPlainBasemap();
+    if (!map.style) {
+      watchBasemapStyle();
+      return;
+    }
+    if (!map.style._loaded) fallBackToPlainBasemap();
   }, BASEMAP_STYLE_WAIT_MS);
 }
 watchBasemapStyle();
@@ -1053,18 +1099,45 @@ function armLocationWait() {
     openPlacesPanel({ kind: "user", waiting: true, message: { text: words, action: locationActions() } });
   }, LOCATION_WAIT_MS);
 }
-// asks for location again from any state: a watch in an error state is
-// turned off first, so the press starts a fresh request
+// what Try again does from each state of the location control (maplibre's
+// trigger() steps through them, and a second call from the background state
+// would turn location off): OFF asks once; WAITING_ACTIVE is asking already,
+// and the "Still looking" line stays; BACKGROUND and BACKGROUND_ERROR lock
+// on to the watch that is running and recentre, without turning it off;
+// ACTIVE_LOCK and ACTIVE_ERROR end the watch and ask afresh
+function locationRetryStep(state) {
+  if (!state || state === "OFF") return "ask";
+  if (state === "WAITING_ACTIVE") return "wait";
+  if (state === "BACKGROUND" || state === "BACKGROUND_ERROR") return "lock";
+  return "restart";
+}
 function retryLocation() {
-  // the old watch ends first: its end clears the intent, which the new
+  const step = locationRetryStep(geolocate._watchState);
+  // a watch to restart ends first: its end clears the intent, which the new
   // request then sets
-  if (locateWatching()) geolocate.trigger();
+  if (step === "restart") geolocate.trigger();
   nearMeIntent = true;
   nearMeRefused = false;
   setSummaryArea(null);
-  openPlacesPanel({ kind: "user", waiting: true });
-  geolocate.trigger();
-  armLocationWait();
+  if (step === "wait") {
+    openPlacesPanel({ kind: "user", waiting: true, message: { text: locationErrorWords("waiting"), action: locationActions() } });
+  } else if (step === "lock") {
+    openPlacesPanel({ kind: "user", waiting: true });
+    // from the background state one trigger() locks on and recentres on the
+    // last fix; the running watch is kept
+    geolocate._watchState = "BACKGROUND";
+    geolocate.trigger();
+    if (userLocation) {
+      nearMeIntent = false;
+      void nearMeFit(userLocation);
+    } else {
+      armLocationWait();
+    }
+  } else {
+    openPlacesPanel({ kind: "user", waiting: true });
+    geolocate.trigger();
+    armLocationWait();
+  }
   setTimeout(syncNearMe, 60);
 }
 if (nearMe) {
@@ -1199,6 +1272,7 @@ function setContributeOpen(open, opener = null) {
   });
   if (open) {
     claimPanelSide("contribute");
+    if (timeState.on && typeof setTimeOn === "function") setTimeOn(false, null, { quiet: true });
     contributeOpener = opener;
     // on a phone the sheet would cover an open card, so the card closes
     if (IS_MOBILE && activePlacePopup) activePlacePopup.remove();
@@ -1253,6 +1327,9 @@ document.querySelectorAll("#onboard .onboard-fix").forEach((button) => {
 let userLocation = null;   // [lng, lat] from the last geolocate fix
 const sessionFixes = [];   // every distinct fix this session, kept on this device only
 let pinLocation = null;    // [lng, lat] of the planning pin, once ported
+// the name of the place a search put the pin on, until the pin is moved by
+// hand; cards then measure "From <place>" rather than "From pin"
+let pinLabel = null;
 let focusedPlace = null;   // coords the guide line is held on
 let focusedKey = null;     // its osm identity, for the click-again toggle
 const NEAREST_LINE_SOURCE = "nearest-line";
@@ -1776,13 +1853,13 @@ function placeCardHtml(props, coords, opts = {}) {
       // a phone: facts, then the ways on, then the correction route and "More"
       ? cardFirstRowHtml(opts.onwardHtml || "", opts.approximate ? null : coords) +
         (opts.fromList ? `<button type="button" class="card-back">Back to the list</button>` : "") +
-        placeActionsHtml(props, coords, { revise: true, name: opts.name, streetViewPanel: opts.streetViewPanel, compact: true }) +
+        placeActionsHtml(props, coords, { revise: true, name: opts.name, streetViewPanel: opts.streetViewPanel, compact: true, approximate: opts.approximate, radius: opts.radius }) +
         (opts.streetViewPanel ? `<div class="streetview" id="${opts.streetViewPanel}" hidden></div>` : "") +
         `</div>`
       : placeCardActionsHtml(props, coords, opts));
 }
 function placeCardActionsHtml(props, coords, opts) {
-  return placeActionsHtml(props, coords, { revise: true, name: opts.name, copy: opts.copy, streetViewPanel: opts.streetViewPanel }) +
+  return placeActionsHtml(props, coords, { revise: true, name: opts.name, copy: opts.copy, streetViewPanel: opts.streetViewPanel, approximate: opts.approximate, radius: opts.radius }) +
     (opts.streetViewPanel ? `<div class="streetview" id="${opts.streetViewPanel}" hidden></div>` : "") +
     (opts.onwardHtml || "") +
     (opts.fromList ? `<button type="button" class="card-back">Back to the list</button>` : "") +
@@ -2123,7 +2200,7 @@ function distanceRowsHtml(coords) {
     rows.push(["From you", escText(distanceSummary(haversineMetres(userLocation, coords)))]);
   }
   if (pinLocation) {
-    rows.push(["From pin", escText(distanceSummary(haversineMetres(pinLocation, coords)))]);
+    rows.push([pinLabel ? `From ${escText(pinLabel)}` : "From pin", escText(distanceSummary(haversineMetres(pinLocation, coords)))]);
   }
   if (!rows.length) return "";
   const items = rows
@@ -2196,7 +2273,8 @@ function pinCardElement(lngLat, doc = document) {
     // the hand-off says first that reporting needs a contributor account
     const note = doc.createElement("p");
     note.className = "pin-card-note";
-    note.textContent = "For invited contributors: the portal asks you to sign in, or to ask to join.";
+    // the link carries the pin's position to the portal, and the note says so
+    note.textContent = "For invited contributors: the portal asks you to sign in, or to ask to join. Signing in opens the contributor portal with this pin's position.";
     card.append(note);
     const link = doc.createElement("a");
     link.className = "pin-card-link";
@@ -2474,6 +2552,7 @@ function movePinByKey(event) {
   closePinCard();
   pinMarker.setLngLat(next);
   pinLocation = [next.lng, next.lat];
+  pinLabel = null;
   referenceChanged();
   if (pinMoveSayTimer) clearTimeout(pinMoveSayTimer);
   pinMoveSayTimer = setTimeout(() => {
@@ -2531,6 +2610,7 @@ function setPin(lngLat, opts = {}) {
       const moved = pinMarker.getLngLat();
       pinLocation = [moved.lng, moved.lat];
       pinKeyOrigin = pinLocation.slice();
+      pinLabel = null;
       referenceChanged();
       // let the post-drag click slip past before re-arming tap-for-options
       setTimeout(() => { pinDragging = false; }, 80);
@@ -2552,6 +2632,7 @@ function setPin(lngLat, opts = {}) {
   }
   pinLocation = coords;
   pinKeyOrigin = coords.slice();
+  pinLabel = opts.label ? String(opts.label).split(",")[0].trim() || null : null;
   referenceChanged();
 }
 
@@ -2562,6 +2643,7 @@ function clearPin() {
     pinMarker = null;
   }
   pinLocation = null;
+  pinLabel = null;
   pinKeyOrigin = null;
   referenceChanged();
   if (typeof endReportFollowUp === "function") endReportFollowUp();
@@ -2741,6 +2823,20 @@ function popupOpenAt(coords) {
   return Math.abs(at.lng - coords[0]) < 1e-9 && Math.abs(at.lat - coords[1]) < 1e-9;
 }
 // a card is a non-modal dialog named by its title, so a screen reader
+// a resize observer whose callback measures in the next animation frame, at
+// most once a frame: a change it makes to the layout then reaches the next
+// round of observations, not this one, so the browser never reports a loop
+// with notifications left undelivered
+function framedResizeObserver(callback) {
+  let frame = 0;
+  return new ResizeObserver(() => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      callback();
+    });
+  });
+}
 // announces what opened
 let cardTitleCount = 0;
 function labelCard(popup) {
@@ -2785,7 +2881,7 @@ function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   // spacing) is kept above the bar again and scrolls inside
   const cardEl = typeof popup.getElement === "function" ? popup.getElement() : null;
   const cardContent = cardEl && typeof cardEl.querySelector === "function" ? cardEl.querySelector(".maplibregl-popup-content") : null;
-  const sizeWatch = cardContent && typeof ResizeObserver === "function" ? new ResizeObserver(() => onResize()) : null;
+  const sizeWatch = cardContent && typeof ResizeObserver === "function" ? framedResizeObserver(() => onResize()) : null;
   if (sizeWatch) sizeWatch.observe(cardContent);
   if (cardEl && typeof cardEl.addEventListener === "function") {
     cardEl.addEventListener("toggle", () => requestAnimationFrame(() => onResize()), true);
@@ -2993,10 +3089,10 @@ function chromeSafeRect(padding = 12) {
     const r = panel.getBoundingClientRect();
     if (r.left > window.innerWidth / 2) rect.right = Math.min(rect.right, r.left - 8);
   }
-  // on a phone a card keeps above the report banner, which stands above
-  // the bar while a missing place is reported
+  // a card keeps above the report banner, which stands above the bar while
+  // a missing place is reported, on a desktop as on a phone
   const banner = document.getElementById("report-banner");
-  if (IS_MOBILE && shown(banner)) {
+  if (shown(banner)) {
     const r = banner.getBoundingClientRect();
     if (r.height && r.top > window.innerHeight / 2) rect.bottom = Math.min(rect.bottom, r.top - 8);
   }
@@ -3485,9 +3581,29 @@ function shapesDrawn() {
     return false;
   }
 }
+// a panel open beside the note: the note has done its work, and goes
+const NOTE_PANEL_CLASSES = ["summary-open", "places-open", "dock-open", "card-open", "compare-open", "pair-open", "countries-open"];
+function notePanelOpen() {
+  if (NOTE_PANEL_CLASSES.some((name) => document.body.classList.contains(name))) return true;
+  return ["contribute-panel", "census-panel"].some((id) => {
+    const el = document.getElementById(id);
+    return Boolean(el && !el.hidden);
+  });
+}
+if (typeof MutationObserver === "function") {
+  new MutationObserver(() => {
+    const key = document.getElementById("shapes-key");
+    if (key && !key.hidden && notePanelOpen()) key.hidden = true;
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+}
 function syncShapesKey() {
   let key = document.getElementById("shapes-key");
   const showing = Boolean(key && !key.hidden);
+  if (showing && notePanelOpen()) {
+    key.hidden = true;
+    return;
+  }
+  if (!showing && notePanelOpen()) return;
   if (!showing && (!dotShapesOn || storedFlag(SHAPES_KEY_SEEN) || !shapesKeyWanted(dotShapesOn, map.getZoom(), false, countsUserEnabled, shapesDrawn()))) return;
   if (showing) {
     // it goes when the shapes do, or when the summary opens
@@ -4030,10 +4146,12 @@ function addCustomLayers() {
       map.removeSource(id);
     }
   });
-  [CENSUS.hover, CENSUS.line, CENSUS.fill, HOME_SHADE.fill, HOME_SHADE.outline].forEach((id) => {
+  [HOME_SHADE.fill, HOME_SHADE.outline].forEach((id) => {
     if (map.getLayer(id)) map.removeLayer(id);
   });
-  if (map.getSource(CENSUS.source)) map.removeSource(CENSUS.source);
+  // the census layers go by their one removal list (the hatches read the
+  // census source too), so the source can go after them
+  removeCensusLayers();
   // census fill first so the choropleth sits beneath every point layer
   addCensusLayers();
   if (OVERVIEW_ENABLED) {
@@ -4116,15 +4234,6 @@ map.on("load", () => {
   })();
 });
 
-map.on("error", (e) => {
-  const message = e && e.error && e.error.message ? e.error.message : "";
-  if (activeBasemapId !== "carto-light" && message.includes("api.maptiler.com")) {
-    activeBasemapId = "carto-light";
-    basemapSelect.value = "carto-light";
-    map.setStyle(cartoStyle.style);
-  }
-});
-
 function featuresAt(pointOrBox, layerIds) {
   const layers = layerIds.filter((id) => map.getLayer(id));
   return layers.length ? map.queryRenderedFeatures(pointOrBox, { layers }) : [];
@@ -4143,6 +4252,12 @@ function handleMapPlaceClick(e) {
   // choosing an area: the press picks the area under it, whatever else is there
   if (areaPick) {
     pickAreaAt(e);
+    return;
+  }
+  // a comparison waiting for its second area: the press chooses the area
+  // under it, over a dot too, and never opens a place's card
+  if (choosingSecondArea()) {
+    chooseSecondAreaAt(e);
     return;
   }
 
@@ -6093,7 +6208,7 @@ function chooseSearchCandidate(option) {
     setSummaryArea(areaName, extent, arrivalZoom);
   }
   hideClickHint();
-  setPin({ lng: lon, lat }, { quiet: true });
+  setPin({ lng: lon, lat }, { quiet: true, label: option.heading || option.label });
   openPlacesPanel({ kind: "search", label: option.heading || option.label, origin: [lon, lat], area: Boolean(areaName) }, { focusHeading: true });
   if (areaName && HAS_CENSUS) offerCompareAt([lon, lat]);
 }
@@ -7875,6 +7990,9 @@ const PAIR_MIN_TOTAL = 20;
 const PAIR_MIN_EACH = 10;
 const PAIR_MIN_ONE = 10;
 const PAIR_MIN_GAP = 10;
+// the leading tradition's shares must differ by at least this many points
+// for the sentence to name it; closer than this the views read as alike
+const PAIR_ALIKE_GAP = 3;
 // a tradition may lead the pair's sentence
 function pairRowCanLead(r) {
   if (!r || r.key === "unrecorded") return false;
@@ -7951,7 +8069,10 @@ function pinPairReading(rows, totals = [null, null], gaps = null) {
   const best = (rows || [])
     .filter(pairRowCanLead)
     .reduce((top, r) => (!top || Math.abs(r.aShare - r.bShare) > Math.abs(top.aShare - top.bShare) ? r : top), null);
-  return best && best.aShare !== best.bShare ? { mode: "shares", best } : { mode: "alike", best: null };
+  if (!best) return { mode: "alike", best: null };
+  // the widest gap is still narrow: no tradition is named as the difference
+  if (Math.abs(best.aShare - best.bShare) < PAIR_ALIKE_GAP - 1e-9) return { mode: "alike", best: null, close: true };
+  return { mode: "shares", best };
 }
 // the one sentence under the pair. names are the columns' names; totals
 // each view's count; gaps what pinRuleGaps found, with recs the two records
@@ -7984,6 +8105,9 @@ function pinLargestDifference(rows, names, totals = [null, null], gaps = null, r
     const holds = [[a, ta], [b, tb]].filter(([, t]) => t < PAIR_MIN_TOTAL)
       .map(([name, t]) => `${name} holds ${n(t)} mapped ${t === 1 ? "place" : "places"}`);
     return `Counts only: ${holds.join(" and ")}, and a share means little under ${PAIR_MIN_TOTAL} places.`;
+  }
+  if (reading.mode === "alike" && reading.close) {
+    return `The two views are alike in what can be compared: each tradition with enough places to compare has shares within ${PAIR_ALIKE_GAP} points of each other in ${a} and ${b}.`;
   }
   if (reading.mode === "alike") {
     return `The two views are alike in what can be compared: no tradition with ${PAIR_MIN_EACH} places in each view, or ${PAIR_MIN_ONE} in one and shares ${PAIR_MIN_GAP} points apart, differs in share between ${a} and ${b}.`;
@@ -8030,11 +8154,16 @@ function shareableView(view, fromLocation, fixes) {
   if (fromLocation || !view || !Array.isArray(view.center)) return null;
   return roundNearFixes(view, fixes || []);
 }
-// a pinned record as this device keeps it: its centre under the same rule
+// a pinned record as this device keeps it: its centre under the same rule,
+// and near a fix no extent of its own either (an extent gives back its
+// centre), so "Show both views" draws the box round the rounded centre
 function pinStoredRecord(rec, fixes) {
   if (!rec || !Array.isArray(rec.c)) return rec;
   const view = roundNearFixes({ center: rec.c, zoom: rec.z }, fixes || []);
-  return { ...rec, c: [Number(Number(view.center[0]).toFixed(4)), Number(Number(view.center[1]).toFixed(4))] };
+  const near = view.center[0] !== rec.c[0] || view.center[1] !== rec.c[1] || (fixes || []).some((fix) => haversineMetres(rec.c, fix) < 2000);
+  const kept = { ...rec, c: [Number(Number(view.center[0]).toFixed(4)), Number(Number(view.center[1]).toFixed(4))] };
+  if (near) kept.b = null;
+  return kept;
 }
 // the cameras a link to the pair may carry: the pinned view's, and this
 // view's unless it came from Near me (then the link offers the pinned view
@@ -8532,7 +8661,10 @@ function renderPairSheet(s, opts = {}) {
   const status = sheet.querySelector("#pair-status");
   const said = status ? status.textContent : "";
   sheet.innerHTML = html;
-  if (said) sheet.querySelector("#pair-status").textContent = said;
+  // the outlined line belongs to one press on one pair: it stays only while
+  // both views are outlined, and never beside the too-far offer
+  const stale = said === PAIR_OUTLINED_WORDS && (!pairHeldCurrent || pairFar);
+  if (said && !stale) sheet.querySelector("#pair-status").textContent = said;
   // while both views are outlined a phone's sheet keeps its title and
   // actions only, so the map shows the outlines above it
   sheet.classList.toggle("pair-outlined", Boolean(pairHeldCurrent));
@@ -8570,6 +8702,9 @@ function closePairSheet(giveFocusBack) {
   pairMoreOpen = false;
   pairFar = null;
   const sheet = document.getElementById("pin-pair");
+  // a closed sheet keeps no line of its own for the next pair it opens on
+  const status = sheet ? sheet.querySelector("#pair-status") : null;
+  if (status) status.textContent = "";
   if (sheet) sheet.hidden = true;
   document.body.classList.remove("pair-open");
   const back = pairReturn && document.contains(pairReturn) && pairReturn.offsetParent !== null ? pairReturn : countsToggle;
@@ -8828,7 +8963,14 @@ function pinPairUrl() {
   const c = map.getCenter();
   const now = summaryState && summaryState.state === "ready" && summaryState.timeEnd && !summaryState.timePresent ? Number(summaryState.timeEnd) : null;
   const period = Boolean(summaryState && summaryState.state === "ready" && summaryState.period);
-  const current = { center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom(), by: now, layer: period ? "period" : "all", year: period ? censusState.year : null };
+  let current = { center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom(), by: now, layer: period ? "period" : "all", year: period ? censusState.year : null };
+  // while "Show both views" holds the view the sheet reads, the link carries
+  // that view and its counting rule, not the stepped-out map
+  if (pairHeldCurrent && pairHeldCurrent.camera && pairHeldCurrent.rec) {
+    const rec = pairHeldCurrent.rec;
+    current = { center: [normaliseLng(pairHeldCurrent.camera.center[0]), pairHeldCurrent.camera.center[1]], zoom: pairHeldCurrent.camera.zoom,
+      by: Number.isFinite(rec.by) && rec.by > 0 ? rec.by : null, layer: rec.layer === "period" ? "period" : "all", year: rec.layer === "period" ? rec.year : null };
+  }
   const link = pinLinkHash(pinnedView, current, viewCameFromNearMe(), pinFixes(), url.hash.slice(1).split("&"));
   url.hash = link.hash;
   return { href: url.href, pair: link.pair };
@@ -10657,10 +10799,7 @@ function openCensusPopup(feature, lngLat, opts = {}) {
   if (hasAffiliationPercent) factMeasures.push({ label: affiliationLabel === "Religious" ? "Religious affiliation" : affiliationLabel, key: "religious_affiliation_percent" });
   if (hasNoReligion) factMeasures.push({ label: noReligionLabel, key: "no_religion_percent" });
   if (showActive && activeIsShare) factMeasures.push({ label: activeDef.label, key: activeMetric });
-  const factChange = pulotuState.active ? null : largestCensusChange(factMeasures.map((m) => ({ label: m.label, points: store.years.map((year) => {
-    const row = store.byAreaYear.get(`${code}|${year}`);
-    return [Number(year), row ? Number(row[m.key]) : NaN, censusBasisKey(row)];
-  }) })));
+  const factChange = pulotuState.active ? null : censusFactChange(store, code, factMeasures);
   const factWords = censusChangeFactWords(factChange, (RC.dataNoun || "census").toLowerCase() === "census" ? "censuses" : "releases");
   const factHtml = factWords
     ? `<div class="census-fact"><button type="button" class="counts-link census-fact-more" aria-expanded="false">Another fact</button><p class="census-fact-line" hidden>${escText(factWords)}</p></div>`
@@ -10756,13 +10895,39 @@ function addCensusAreaAction(popup, coords) {
 // the area card's "Another fact": the largest change in a share between two
 // censuses in a row, among measures given as [{ label, points: [[year,
 // value], …] }]; null when no two censuses in a row both hold a value
+// the area card's "Another fact" from a store: each point read through
+// storeValue, so a missing value (null, empty or not a number) stays missing
+// and never reads as zero; a point also says whether its comparison with the
+// census before it is withheld. measures are { label, key }
+function censusFactChange(store, code, measures) {
+  if (!store) return null;
+  const years = [...store.years].sort((a, b) => a - b);
+  return largestCensusChange((measures || []).map((m) => ({ label: m.label, points: years.map((year, i) => {
+    const row = store.byAreaYear.get(`${code}|${year}`);
+    const prevRow = i > 0 ? store.byAreaYear.get(`${code}|${years[i - 1]}`) : null;
+    return [Number(year), storeValue(store, code, year, m.key), censusBasisKey(row), Boolean(row && prevRow && changeWithheld(row, prevRow))];
+  }) })));
+}
+// a census value as a number, or null when it is missing: null, undefined,
+// empty and anything not a finite number are missing, never zero
+function censusNumber(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
+  return null;
+}
 function largestCensusChange(measures) {
   let best = null;
   (measures || []).forEach((m) => {
-    const pts = (m.points || []).filter(([year, v]) => Number.isFinite(year) && Number.isFinite(v)).sort((a, b) => a[0] - b[0]);
+    // every census year in order, missing values kept in place, so only two
+    // adjacent censuses that both hold a value are compared: a missing
+    // middle year makes no comparison across it
+    const pts = (m.points || []).filter(([year]) => Number.isFinite(year)).map(([year, v, basis, withheld]) => [year, censusNumber(v), basis, withheld]).sort((a, b) => a[0] - b[0]);
     for (let i = 1; i < pts.length; i++) {
-      // never across a change of census basis (a point's third element)
+      if (pts[i][1] === null || pts[i - 1][1] === null) continue;
+      // never across a change of census basis (a point's third element), nor
+      // where the census withholds the comparison (its fourth)
       if ((pts[i][2] || "") !== (pts[i - 1][2] || "")) continue;
+      if (pts[i][3]) continue;
       const delta = pts[i][1] - pts[i - 1][1];
       if (!best || Math.abs(delta) > Math.abs(best.delta)) best = { label: m.label, from: pts[i - 1][0], to: pts[i][0], a: pts[i - 1][1], b: pts[i][1], delta };
     }
@@ -11048,6 +11213,7 @@ function addDatedPlacesLayer() {
   if (!datedHandlersAttached) {
     datedHandlersAttached = true;
     const openDatedPopup = (e) => {
+      if (mapTapChoosesArea()) return;
       const f = e.features && e.features[0];
       if (f) openDatedPlaceCard(f);
     };
@@ -11059,6 +11225,7 @@ function addDatedPlacesLayer() {
     // a press inside an area opens its card unless it lands on a dot; of
     // overlapping areas, the smallest
     map.on("click", DATED.areaLayer, (e) => {
+      if (mapTapChoosesArea()) return;
       const dots = [DATED.layer, DATED.futureLayer, DATED.windowLayer, LAYERS.places].filter((id) => map.getLayer(id));
       if (dots.length && map.queryRenderedFeatures(e.point, { layers: dots }).length) return;
       const areas = (e.features || []).slice().sort((a, b) => Number(a.properties.radius_m) - Number(b.properties.radius_m));
@@ -11337,6 +11504,7 @@ async function addPulotuLayer() {
   if (!pulotuHandlersAttached) {
     pulotuHandlersAttached = true;
     map.on("click", PULOTU.layer, (e) => {
+      if (mapTapChoosesArea()) return;
       const f = e.features && e.features[0];
       if (!f) return;
       const pr = f.properties || {};
@@ -11885,7 +12053,7 @@ if (typeof window !== "undefined" && typeof ResizeObserver === "function") {
   const foldBox = document.getElementById("census-fold-row");
   if (foldBox) {
     let lastWidth = -1;
-    new ResizeObserver(() => {
+    framedResizeObserver(() => {
       const width = foldBox.clientWidth;
       if (width === lastWidth) return;
       lastWidth = width;
@@ -12781,13 +12949,16 @@ function handoffCarrySegment() {
 }
 
 function handoffHref(target) {
-  // a located view leaves with the last view chosen by hand, never the
-  // visitor's own position
-  const view = viewFromLocation && lastHandView ? lastHandView : currentView();
-  const centre = { lng: view.center[0], lat: view.center[1] };
-  const zoom = view.zoom.toFixed(2);
-  return `${REGIONS_BASE}${target.code}/#map=${zoom}/${centre.lat.toFixed(5)}/${normaliseLng(centre.lng).toFixed(5)}` +
-    handoffCarrySegment();
+  // the camera goes under the one rule the pair's link and the address bar
+  // follow: a located view leaves with the last view chosen by hand, a view
+  // within 2 km of any fix this session goes rounded, and with no view chosen
+  // by hand the country page opens on its own view
+  const view = shareableView(viewFromLocation ? lastHandView : currentView(), false, sessionFixes);
+  const parts = [];
+  if (view) parts.push(`map=${cameraHashValue({ center: [normaliseLng(view.center[0]), view.center[1]], zoom: view.zoom, bearing: 0, pitch: 0 })}`);
+  const carry = handoffCarrySegment().replace(/^&/, "");
+  if (carry) parts.push(carry);
+  return `${REGIONS_BASE}${target.code}/${parts.length ? `#${parts.join("&")}` : ""}`;
 }
 
 // ---- the data maps pill's offer states --------------------------------
@@ -13327,6 +13498,8 @@ map.on("moveend", (event) => {
     pairFixed = null;
     pairFar = null;
   }
+  // both views stay outlined only until the visitor moves the map
+  if (byHand && pairHeldCurrent) hidePairExtents(false);
   if (byHand) {
     viewFromLocation = false;
   } else if (userLocation || nearMeBusy || nearMeIntent) {
@@ -13951,6 +14124,9 @@ function reportBannerWords(purpose, coarse) {
     : "Click the map where the missing place is, or move the map with the arrow keys and press Enter to drop the pin at its centre.";
 }
 function startReportMode(purpose = "report") {
+  // recorded starts gives way to a report, as the other panels do, so the
+  // map is there to be tapped
+  if (timeState.on && typeof setTimeOn === "function") setTimeOn(false, null, { quiet: true });
   reportMode = true;
   reportPurpose = purpose === "point" ? "point" : "report";
   if (reportPurpose === "report") void loadExactRegions();
@@ -14015,10 +14191,10 @@ function dropReportPin(lngLat, how) {
     if (cancel) cancel.textContent = "Done";
     reportBanner.hidden = false;
   }
-  // on a phone the map moves the pin to just above the banner, so its card
-  // opens above the pin with every control clear of the banner, and the pin
-  // stays in sight to drag
-  if (IS_MOBILE) {
+  // the map moves the pin to just above the banner, so its card opens above
+  // the pin with every control clear of the banner, and the pin stays in
+  // sight to drag rather than under its own card
+  {
     const safe = chromeSafeRect();
     const at = map.project(lngLat);
     const target = Math.max(safe.top + 60, safe.bottom - 24);
@@ -14486,6 +14662,28 @@ function pickAreaAt(e) {
     openCensusPopup(area, e.lngLat);
   }
 }
+// a comparison of census areas is open and waiting for its second area
+function choosingSecondArea() {
+  return Boolean(HAS_CENSUS && compareState.a && !compareState.b && censusState.enabled && !censusLayerOff());
+}
+// a press on the map while the map chooses an area, not a place
+function mapTapChoosesArea() {
+  return Boolean(areaPick || reportMode || choosingSecondArea());
+}
+function chooseSecondAreaAt(e) {
+  const area = featuresAt(e.point, [CENSUS.fill])[0];
+  const def = censusLevelDef();
+  if (!area || !def) {
+    showClickHint("Tap inside an area to compare it", { durationMs: 2000 });
+    return;
+  }
+  const code = area.properties[def.codeProp];
+  if (String(code) === String(compareState.a.code)) {
+    showClickHint(`Tap another area to compare with ${compareState.a.name}`, { durationMs: 2000 });
+    return;
+  }
+  setCompareSecond({ code, name: area.properties[def.nameProp] });
+}
 function compareSheet() {
   let sheet = document.getElementById("census-compare");
   if (!sheet) {
@@ -14589,7 +14787,7 @@ function renderCompare(opts = {}) {
     const placesOf = (code) => {
       const row = store.byAreaYear.get(`${code}|${censusState.year}`) ||
         store.years.map((year) => store.byAreaYear.get(`${code}|${year}`)).find((r) => r && Number.isFinite(r.place_count));
-      return row && Number.isFinite(row.place_count) ? `${Number(row.place_count).toLocaleString("en-NZ")} mapped places of worship${snapshot}` : "";
+      return row && Number.isFinite(row.place_count) ? `${Number(row.place_count).toLocaleString("en-NZ")} mapped ${Number(row.place_count) === 1 ? "place" : "places"} of worship${snapshot}` : "";
     };
     body = `<div class="compare-body">` +
       (IS_MOBILE
@@ -15321,7 +15519,7 @@ buildLater("starts", syncTimeAvailable);
   // a resize observer measures once as it starts, after the first layout,
   // so the opening script forces no layout of its own
   if (typeof ResizeObserver !== "function") measure();
-  if (bar && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(bar);
+  if (bar && typeof ResizeObserver === "function") framedResizeObserver(measure).observe(bar);
   window.addEventListener("resize", measure);
 }
 
@@ -15339,7 +15537,7 @@ buildLater("starts", syncTimeAvailable);
   // a resize observer measures once as it starts, after the first layout,
   // so the opening script forces no layout of its own
   if (typeof ResizeObserver !== "function") measure();
-  if (wordmark && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(wordmark);
+  if (wordmark && typeof ResizeObserver === "function") framedResizeObserver(measure).observe(wordmark);
   window.addEventListener("resize", measure);
 }
 
@@ -15364,8 +15562,8 @@ buildLater("starts", syncTimeAvailable);
     const pill = document.getElementById("counts-toggle");
     const banner = document.getElementById("map-banner");
     if (typeof ResizeObserver === "function") {
-      parts.forEach((el) => new ResizeObserver(measure).observe(el));
-      if (pill) new ResizeObserver(later).observe(pill);
+      parts.forEach((el) => framedResizeObserver(measure).observe(el));
+      if (pill) framedResizeObserver(later).observe(pill);
     }
     if (typeof MutationObserver === "function") {
       parts.forEach((el) => new MutationObserver(measure).observe(el, { attributes: true, attributeFilter: ["hidden", "class", "style"] }));
@@ -15389,7 +15587,7 @@ buildLater("starts", syncTimeAvailable);
   // a resize observer measures once as it starts, after the first layout,
   // so the opening script forces no layout of its own
   if (typeof ResizeObserver !== "function") measure();
-  if (pill && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(pill);
+  if (pill && typeof ResizeObserver === "function") framedResizeObserver(measure).observe(pill);
   window.addEventListener("resize", measure);
 }
 
@@ -15411,7 +15609,7 @@ buildLater("starts", syncTimeAvailable);
   };
   if (panel && bar) {
     if (typeof ResizeObserver !== "function") measure();
-    if (typeof ResizeObserver === "function") [bar, chip].filter(Boolean).forEach((el) => new ResizeObserver(measure).observe(el));
+    if (typeof ResizeObserver === "function") [bar, chip].filter(Boolean).forEach((el) => framedResizeObserver(measure).observe(el));
     if (chip && typeof MutationObserver === "function") new MutationObserver(measure).observe(chip, { attributes: true, attributeFilter: ["hidden", "class"] });
     if (typeof MutationObserver === "function") new MutationObserver(measure).observe(panel, { attributes: true, attributeFilter: ["hidden", "class", "style"] });
     window.addEventListener("resize", measure);
@@ -15679,8 +15877,20 @@ function measureBox(box) {
     return !c || (c[0] >= box[0] && c[0] <= box[2] && c[1] >= box[1] && c[1] <= box[3]);
   };
   const features = layers.length ? map.queryRenderedFeatures([[a.x, a.y], [b.x, b.y]], { layers }).filter(inBox) : [];
-  const tally = traditionTally(features, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)));
-  return { state: "ready", ...tally, sampled: false, partial: false, coverage: null, period: mode === "period" };
+  // the summary's own checks: tiles that failed make the count partial, a
+  // zoom that draws a sample makes it a sample, and tiles still arriving
+  // when the wait ran out make it partial too; the pair then gives counts
+  // only, with the words for why
+  const zoom = map.getZoom();
+  const failed = placesLoadProblem === "tiles" || placesLoadProblem === "offline";
+  const coverage = failed ? "partial" : null;
+  const single = Boolean(coverage) && mode !== "period" && zoom >= SAMPLED_BELOW_ZOOM;
+  const tally = traditionTally(features, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)), { single });
+  const sampled = mode === "period" ? false : zoom < 6 ? true
+    : coverage && zoom >= SAMPLED_BELOW_ZOOM ? false : placesCountsSampled(zoom, drawnPlacesTileZooms());
+  const sourceId = mode === "period" ? DATED.source : zoom < 6 ? SOURCES.overview : SOURCES.places;
+  const partial = Boolean(placesLoadProblem) || (layers.length > 0 && !sourceSettled(sourceId));
+  return { state: "ready", ...tally, sampled: Boolean(sampled), partial, coverage, period: mode === "period" };
 }
 function measureBoxWhenReady(box, done, tries = 12) {
   map.once("idle", () => {
@@ -15905,14 +16115,26 @@ function storedResumeView() {
     return null;
   }
 }
+// what Forget says it forgot: the view, the pair, or both
+function resumeForgottenWords(view, pair) {
+  if (view && pair) return "Forgotten on this device: the view and the pair";
+  if (pair) return "Forgotten on this device: the pair";
+  return "Forgotten on this device: the view";
+}
 function forgetResumeView(hideOffer = true) {
   try {
     localStorage.removeItem(RESUME_KEY);
   } catch (err) {}
-  if (hideOffer) {
-    const offer = document.getElementById("resume-offer");
-    if (offer) offer.remove();
-  }
+  if (hideOffer) removeResumeOffer();
+}
+// the resume offer goes through one removal: its watchers end with it, and a
+// focus inside it moves to the summary pill (or the next control in the
+// bar), never to the page's body
+function removeResumeOffer() {
+  const offer = document.getElementById("resume-offer");
+  if (!offer) return;
+  if (typeof offer.removeOffer === "function") offer.removeOffer();
+  else offer.remove();
 }
 map.on("moveend", (event) => {
   if (event && event.originalEvent) keepResumeView();
@@ -15960,9 +16182,26 @@ function resumeView(view) {
       `<button type="button" class="resume-forget" aria-label="Forget, kept on this device">Forget</button>`;
     const chrome = document.querySelector(".map-chrome") || document.body;
     chrome.appendChild(offer);
+    let attribWatch = null;
+    let liftOffer = null;
+    const onDrag = () => removeOffer();
+    const removeOffer = () => {
+      if (!offer.isConnected) return;
+      const hadFocus = offer.contains(document.activeElement);
+      if (attribWatch) attribWatch.disconnect();
+      if (liftOffer) window.removeEventListener("resize", liftOffer);
+      map.off("dragstart", onDrag);
+      offer.remove();
+      if (hadFocus) {
+        const next = [countsToggle, document.getElementById("bar-search"), document.getElementById("near-me")]
+          .find((el) => el && el.getClientRects().length && !el.closest("[hidden]"));
+        if (next) next.focus({ preventScroll: true });
+      }
+    };
+    offer.removeOffer = removeOffer;
     const go = offer.querySelector(".resume-go");
     if (go) go.addEventListener("click", () => {
-      offer.remove();
+      removeOffer();
       hideOnboard(true);
       const apply = () => resumeView(view);
       if (map.loaded()) apply();
@@ -15970,7 +16209,7 @@ function resumeView(view) {
     });
     const pairGo = offer.querySelector(".resume-pair");
     if (pairGo) pairGo.addEventListener("click", () => {
-      offer.remove();
+      removeOffer();
       hideOnboard(true);
       // the pair opens beside the view the visitor last chose, or beside the
       // pinned view's own camera when none is kept
@@ -15985,15 +16224,16 @@ function resumeView(view) {
       if (map.loaded()) apply();
       else map.once("load", apply);
     });
+    // Forget clears everything the offer names: the view and the pair
     offer.querySelector(".resume-forget").addEventListener("click", () => {
+      const hadPair = Boolean(pinnedView);
       forgetResumeView(true);
-      // with no view kept, the offer was the pair's: Forget unpins it
-      if (!view && pinnedView) keepPinnedView(null);
-      showClickHint("Forgotten on this device", { durationMs: 2000 });
+      if (hadPair) keepPinnedView(null);
+      showClickHint(resumeForgottenWords(Boolean(view), hadPair), { durationMs: 2400 });
     });
     // the open credits keep their corner: the offer sits above them, and
     // comes back down when they fold
-    const liftOffer = () => {
+    liftOffer = () => {
       const open = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
       const top = open ? open.getBoundingClientRect().top : 0;
       offer.style.setProperty("--offer-above", open && top > 0 ? `${Math.round(window.innerHeight - top + 8)}px` : "0px");
@@ -16001,11 +16241,12 @@ function resumeView(view) {
     liftOffer();
     const attribCtl = document.querySelector(".maplibregl-ctrl-attrib");
     if (attribCtl && typeof MutationObserver === "function") {
-      new MutationObserver(liftOffer).observe(attribCtl, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
+      attribWatch = new MutationObserver(liftOffer);
+      attribWatch.observe(attribCtl, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
     }
     window.addEventListener("resize", liftOffer);
     // the first move by hand answers the offer
-    map.once("dragstart", () => offer.remove());
+    map.on("dragstart", onDrag);
   };
   if ((view || pinnedView) && !readHashParam("map") && !readHashParam("place")) {
     if (onboard && onboard.classList.contains("visible")) afterOnboard = offerResume;

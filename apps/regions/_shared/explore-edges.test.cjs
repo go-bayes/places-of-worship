@@ -24,7 +24,7 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["MIXED_CITIES", "SHAPE_MIN_ZOOM"].map(constant).join("") +
-  ["largestCensusChange", "censusChangeFactWords", "mixedCity", "shapesKeyWanted", "lookWiderLabel"].map(lift).join("\n") +
+  ["censusNumber", "largestCensusChange", "censusChangeFactWords", "mixedCity", "shapesKeyWanted", "lookWiderLabel"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -41,6 +41,23 @@ assert.equal(call("largestCensusChange", [{ label: "X", points: [[2013, 5], [201
 assert.match(call("censusChangeFactWords", { label: "Religious affiliation", from: 2018, to: 2023, a: 48.6, b: 44.1, delta: -4.5 }), /^Religious affiliation fell from 48\.6% in 2018 to 44\.1% in 2023/);
 assert.match(lift("openCensusPopup"), /census-fact-more" aria-expanded="false">Another fact</);
 checks += 5;
+// a missing value is missing, never zero: an area with no 2018 value and
+// 60.98% in 2023 (Ara Hill, a New Zealand SA2) has no change to tell
+assert.equal(call("largestCensusChange", [{ label: "Religious affiliation", points: [[2013, null], [2018, null], [2023, 60.98]] }]), null, "null is not zero");
+assert.equal(call("largestCensusChange", [{ label: "Religious affiliation", points: [[2018, ""], [2023, 60.98]] }]), null, "empty is not zero");
+assert.equal(call("largestCensusChange", [{ label: "Religious affiliation", points: [[2018, "n/a"], [2023, 60.98]] }]), null, "not a number is not zero");
+assert.equal(call("largestCensusChange", [{ label: "Religious affiliation", points: [[2018, undefined], [2023, 60.98]] }]), null, "undefined is not zero");
+// Romania's LAU area 27169 (Abrămuţ): 99.6% in 2011 and nothing in 2021, on the same basis
+assert.equal(call("largestCensusChange", [{ label: "Religious affiliation", points: [[2011, 99.6, ""], [2021, null, ""]] }]), null, "a value beside a missing one makes no change");
+// a missing middle year makes no comparison across it
+assert.equal(call("largestCensusChange", [{ label: "No religion", points: [[2013, 30], [2018, null], [2023, 45]] }]), null, "2013 is never set beside 2023 across a missing 2018");
+const besideGap = call("largestCensusChange", [{ label: "No religion", points: [[2006, 20], [2013, 30], [2018, null], [2023, 45]] }]);
+assert.deepEqual([besideGap.from, besideGap.to, besideGap.delta], [2006, 2013, 10], "only the adjacent pair with both values");
+// a comparison the census withholds (the point's fourth element) is skipped
+assert.equal(call("largestCensusChange", [{ label: "Religious affiliation", points: [[2013, 50, "", false], [2018, 40, "", true]] }]), null, "withheld");
+assert.equal(call("censusNumber", null), null);
+assert.equal(call("censusNumber", 0), 0, "a real zero stays zero");
+checks += 11;
 
 // "Somewhere mixed": the first of the mixed cities the page offers, not a
 // start already offered

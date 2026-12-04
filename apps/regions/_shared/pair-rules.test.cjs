@@ -21,7 +21,7 @@ function constant(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "PAIR_MIN_GAP", "SUBURB_NAME_ZOOM", "SUBURB_CLASSES", "TOWN_CLASSES", "REGION_NAME_ZOOM", "WORLD_NAME_ZOOM"].map(constant).join("") +
+vm.runInContext(["PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "PAIR_MIN_GAP", "PAIR_ALIKE_GAP", "SUBURB_NAME_ZOOM", "SUBURB_CLASSES", "TOWN_CLASSES", "REGION_NAME_ZOOM", "WORLD_NAME_ZOOM"].map(constant).join("") +
   ["haversineMetres", "pinRuleWhat", "pinColumnRuleLine", "pairRuleLines", "pairLeadLine", "pairShortNames", "pinRuleGaps", "pinGapReason", "pairRowCanLead", "pinPairReading", "pinLargestDifference", "pinOrderedRows",
     "nameWithoutRepeats", "wideViewName", "samePairView", "pinViewName", "pinViewPhrase", "pinColumnLabels", "pinPairTitle", "suburbCityName", "unionAcrossWorld", "viewBoundsAround"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);

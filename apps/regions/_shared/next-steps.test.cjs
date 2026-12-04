@@ -199,4 +199,82 @@ checks += 4;
   checks += 15;
 }
 
+// Try again over each state of the location control, with the control's
+// own steps (maplibre 3.6.1): one trigger() from the background locks on,
+// a second would turn location off
+{
+  const steps = new vm.Script(lift("locationRetryStep") + "\nthis.step = locationRetryStep;");
+  const box = {};
+  vm.createContext(box);
+  steps.runInContext(box);
+  assert.equal(box.step("OFF"), "ask");
+  assert.equal(box.step(undefined), "ask");
+  assert.equal(box.step("WAITING_ACTIVE"), "wait");
+  assert.equal(box.step("BACKGROUND"), "lock");
+  assert.equal(box.step("BACKGROUND_ERROR"), "lock");
+  assert.equal(box.step("ACTIVE_LOCK"), "restart");
+  assert.equal(box.step("ACTIVE_ERROR"), "restart");
+  checks += 7;
+  // wired: retryLocation against a control that steps as maplibre's does
+  const run = (start, located) => {
+    const log = [];
+    const control = {
+      _watchState: start,
+      trigger() {
+        const s = this._watchState;
+        if (s === "OFF") this._watchState = "WAITING_ACTIVE";
+        else if (s === "BACKGROUND") this._watchState = "ACTIVE_LOCK";
+        else { this._watchState = "OFF"; wired.nearMeIntent = false; log.push("end"); }
+        log.push(`${s}>${this._watchState}`);
+      }
+    };
+    const wired = { geolocate: control, nearMeIntent: false, nearMeRefused: true, userLocation: located ? [174.77, -41.29] : null,
+      setSummaryArea() {}, openPlacesPanel: (ctx) => log.push(ctx.message ? "panel:still" : "panel"), armLocationWait: () => log.push("wait-armed"),
+      nearMeFit: () => { log.push("fit"); return Promise.resolve(); }, setTimeout() {}, syncNearMe() {},
+      locationErrorWords: () => "Still looking", locationActions: () => [] };
+    vm.createContext(wired);
+    vm.runInContext(lift("locationRetryStep") + lift("retryLocation") + "\nretryLocation();", wired);
+    return { state: control._watchState, intent: wired.nearMeIntent, log };
+  };
+  const fromBackground = run("BACKGROUND", true);
+  assert.equal(fromBackground.state, "ACTIVE_LOCK", "a fix held in the background locks on, location stays on");
+  assert.ok(!fromBackground.log.includes("end"), "never turned off");
+  assert.ok(fromBackground.log.includes("fit"), "the list opens round the last fix");
+  assert.equal(run("BACKGROUND_ERROR", true).state, "ACTIVE_LOCK");
+  const fromOff = run("OFF", false);
+  assert.equal(fromOff.state, "WAITING_ACTIVE");
+  assert.equal(fromOff.intent, true, "the request stands until its fix");
+  const fromError = run("ACTIVE_ERROR", false);
+  assert.equal(fromError.state, "WAITING_ACTIVE", "an error ends the watch and asks afresh");
+  assert.equal(fromError.intent, true, "the end of the old watch does not clear the new request");
+  const waiting = run("WAITING_ACTIVE", false);
+  assert.equal(waiting.state, "WAITING_ACTIVE", "a request under way is left to finish");
+  assert.ok(waiting.log.includes("panel:still"), "and the Still looking line stays");
+  checks += 10;
+}
+
+// Forget on the resume offer: what it says it forgot, and one removal that
+// ends the offer's watchers and keeps the focus on the page's controls
+{
+  const said = new vm.Script(lift("resumeForgottenWords") + "\nthis.said = resumeForgottenWords;");
+  const box = {};
+  vm.createContext(box);
+  said.runInContext(box);
+  assert.equal(box.said(true, true), "Forgotten on this device: the view and the pair");
+  assert.equal(box.said(false, true), "Forgotten on this device: the pair");
+  assert.equal(box.said(true, false), "Forgotten on this device: the view");
+  const offer = source.slice(source.indexOf("const offerResume = () => {"), source.indexOf("// ── keyboard"));
+  assert.match(offer, /const hadPair = Boolean\(pinnedView\);\n      forgetResumeView\(true\);\n      if \(hadPair\) keepPinnedView\(null\);/, "Forget clears the pair as well as the view");
+  assert.match(offer, /if \(attribWatch\) attribWatch\.disconnect\(\);/);
+  assert.match(offer, /window\.removeEventListener\("resize", liftOffer\);/);
+  assert.match(offer, /map\.off\("dragstart", onDrag\);/);
+  assert.match(offer, /\[countsToggle, document\.getElementById\("bar-search"\), document\.getElementById\("near-me"\)\]/, "the focus goes to the summary pill first");
+  assert.doesNotMatch(offer, /offer\.remove\(\);\n      hideOnboard/, "every way out goes through the one removal");
+  assert.match(lift("forgetResumeView"), /if \(hideOffer\) removeResumeOffer\(\);/);
+  checks += 10;
+}
+// one place is a place, in the singular
+assert.match(source, /mapped \$\{Number\(row\.place_count\) === 1 \? "place" : "places"\} of worship/);
+checks += 1;
+
 console.log(`next-steps.test.cjs ok (${checks} checks)`);

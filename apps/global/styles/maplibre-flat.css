@@ -12,7 +12,7 @@
     }
     .dock-panel {
       background: var(--chrome-face); border: 1px solid var(--chrome-line);
-      border-radius: var(--r-md); padding: 6px 8px; backdrop-filter: blur(10px);
+      border-radius: var(--r-md); padding: 6px 8px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
       box-shadow: var(--shadow-2);
       width: 100%;
     }
@@ -2361,4 +2361,18 @@ span.pair-side { padding: 4px 6px; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   body:has(#resume-offer) #corner-refresh { bottom: calc(var(--bar-clear, 80px) + 66px); }
   body:has(#resume-offer) .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--bar-clear, 80px) + 118px); }
+}
+
+/* a phone on its side: the recorded-starts panel keeps to the left half of
+   the screen and below the summary pill, and scrolls inside itself, so the
+   map stays in sight and in reach beside it */
+@media (pointer: coarse) and (max-height: 480px) and (min-height: 341px) and (orientation: landscape) {
+  .time-control { right: auto; width: min(50vw, 420px); }
+  .time-panel {
+    width: 100%;
+    max-height: calc(100vh - var(--bar-clear, 64px) - var(--pill-bottom, 56px) - 16px);
+    max-height: calc(100dvh - var(--bar-clear, 64px) - var(--pill-bottom, 56px) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }

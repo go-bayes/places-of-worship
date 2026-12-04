@@ -46,7 +46,7 @@ const DATED = {
   areaLayer: "dated-area", transitionLayer: "dated-transition"
 };
 const PULOTU = { source: "pulotu", layer: "pulotu-point" };
-const CENSUS = { source: "census", fill: "census-fill", line: "census-line", hover: "census-hover" };
+const CENSUS = { source: "census", fill: "census-fill", line: "census-line", hover: "census-hover", firstHatch: "census-first-hatch", hatch: "census-hatch" };
 let checks = 0;
 
 // a stand-in maplibre map: sources, ordered layers, layout and paint
@@ -137,6 +137,7 @@ function context(map, extra = {}) {
   }
   const ctx = vm.createContext({
     map, LAYERS, SOURCES, DATED, PULOTU, CENSUS, POSSIBLE_LAYER: "places_possible", IS_MOBILE: false,
+    choosingSecondArea: () => false, mapTapChoosesArea: () => false,
     CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}", possible: "https://tiles.placemap.org/places-v2-20260901-possible/{z}/{x}/{y}" } },
     currentFilterClauses: () => ["==", ["get", "religion"], "muslim"],
     pinLocation: null, userLocation: null, sessionFixes: [],
@@ -530,7 +531,7 @@ function interactiveMap(rendered, isMobile) {
     lift("function isRepresentativeDot("), lift("function handlePlaceFeatureClick("), lift("function wireCardWays("),
     lift("function openPossiblePopup("),
     lift("function handleMapPlaceClick("), 'map.on("click", handleMapPlaceClick);',
-    lift("function initBasemapSelect("), lift("function spriteUsers("), lift("function preparedBasemapStyle("), lift("function basemapStyleOptions("), constant("TILEJSON_FIELDS"), lift("function rebuildCustomLayers("), lift("function addCustomLayers("),
+    lift("function initBasemapSelect("), lift("function spriteUsers("), lift("function preparedBasemapStyle("), lift("function basemapStyleOptions("), constant("TILEJSON_FIELDS"), lift("function rebuildCustomLayers("), lift("function addCustomLayers("), lift("function removeCensusLayers("),
     lift("function ensureCustomLayers("), lift("function refreshMapLayers("), lift("function nudgeMap("),
     mapListener("zoom"),
     lift("function christianTotals("), lift("function allFiltersOn("), lift("function denominationMatch("),

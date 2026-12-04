@@ -100,4 +100,61 @@ assert.doesNotMatch(handler, /showClickHint/);
 assert.match(handler, /pinStatus/);
 checks += 2;
 
+// no field this device keeps or a link carries gives back the centre more
+// finely than the rule: near a fix the stored record drops its extent (four
+// decimal places of an extent give the centre to about 10 m)
+const decimals = (v) => (String(v).split(".")[1] || "").length;
+const nearFixNumbers = (text) => (String(text).match(/-?\d+\.\d+/g) || []).map(Number)
+  .filter((v) => Math.abs(v - fix[0]) < 0.5 || Math.abs(v - fix[1]) < 0.5);
+const pinnedNearFix = { label: "Te Aro", c: [174.7781, -41.2893], z: 15, b: [174.7712, -41.2951, 174.785, -41.2835], total: 40, counts: { christian: 30 } };
+const stored = call("pinStoredRecord", pinnedNearFix, [fix]);
+assert.equal(stored.b, null, "near a fix the stored record keeps no extent");
+assert.deepEqual(stored.c, [174.78, -41.29]);
+assert.ok(nearFixNumbers(JSON.stringify(stored)).every((v) => decimals(v) <= 2), "no stored number near the fix finer than two decimal places");
+const farPinned = { label: "Christchurch", c: [172.6362, -43.5321], z: 12, b: [172.5, -43.6, 172.77, -43.46] };
+assert.deepEqual(call("pinStoredRecord", farPinned, [fix]).b, farPinned.b, "far from every fix the extent stays");
+// a record already rounded and rewritten when a later fix arrives stays clear
+assert.equal(call("pinStoredRecord", { ...pinnedNearFix, c: [174.78, -41.29] }, [fix]).b, null);
+const shared = call("pinLinkHash", stored, { center: [172.6362, -43.5321], zoom: 12 }, false, [fix], []);
+assert.ok(nearFixNumbers(shared.hash).every((v) => decimals(v) <= 2), "the pair's link carries nothing finer near the fix");
+checks += 6;
+
+// a country page's address from the global map follows the same rule: a
+// view near a fix goes rounded, a located view with no view chosen by hand
+// leaves no camera at all
+{
+  const box = { REGIONS_BASE: "../regions/", HAS_CENSUS: false, pulotuState: { active: false }, censusState: {}, normaliseLng: (v) => v };
+  vm.createContext(box);
+  vm.runInContext(["haversineMetres", "roundNearFixes", "cameraHashValue", "shareableView", "handoffCarrySegment", "handoffHref"].map(lift).join("\n") +
+    "\nthis.go = (state) => { Object.assign(this, state); return handoffHref({ code: 'nz' }); };", box);
+  const go = (state) => vm.runInContext(`go(${JSON.stringify(state)})`, box);
+  const here = (center, zoom = 14) => ({ center, zoom, bearing: 0, pitch: 0 });
+  box.currentView = () => box.__view;
+  const run = (view, state) => { box.__view = view; return go(state); };
+  assert.equal(run(here([174.7772, -41.2889]), { viewFromLocation: true, lastHandView: null, sessionFixes: [fix] }), "../regions/nz/", "a located view with none chosen by hand carries no camera");
+  assert.equal(run(here([174.7772, -41.2889]), { viewFromLocation: true, lastHandView: here([172.6362, -43.5321], 12), sessionFixes: [fix] }), "../regions/nz/#map=12/-43.5321/172.6362");
+  assert.equal(run(here([174.7781, -41.2893]), { viewFromLocation: false, lastHandView: null, sessionFixes: [fix] }), "../regions/nz/#map=14/-41.29/174.78", "a view panned by hand near a fix goes rounded");
+  assert.equal(run(here([172.6362, -43.5321], 12), { viewFromLocation: false, lastHandView: null, sessionFixes: [fix] }), "../regions/nz/#map=12/-43.5321/172.6362");
+  checks += 4;
+}
+
+// wired: the record this device keeps passes through the rule, and a fix
+// that arrives later rewrites it
+{
+  const kept = {};
+  const box = { PIN_KEY: "pow-pin", sessionFixes: [], userLocation: null, pinnedView: null,
+    localStorage: { setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } } };
+  vm.createContext(box);
+  vm.runInContext(["haversineMetres", "roundNearFixes", "pinStoredRecord", "pinFixes", "keepPinnedView"].map(lift).join("\n"), box);
+  vm.runInContext(`keepPinnedView(${JSON.stringify(pinnedNearFix)})`, box);
+  assert.ok(JSON.parse(kept["pow-pin"]).b, "before any fix the extent is kept");
+  box.userLocation = fix;
+  vm.runInContext("keepPinnedView(pinnedView)", box);
+  const after = JSON.parse(kept["pow-pin"]);
+  assert.equal(after.b, null, "a later fix rewrites the kept record without its extent");
+  assert.deepEqual(after.c, [174.78, -41.29]);
+  assert.match(source, /if \(pinnedView\) keepPinnedView\(pinnedView\);/, "the fix handler rewrites the pinned record");
+  checks += 4;
+}
+
 console.log(`pin-privacy.test.cjs ok (${checks} checks)`);

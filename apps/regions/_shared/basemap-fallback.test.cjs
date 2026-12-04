@@ -42,7 +42,30 @@ checks += 4;
 // the fallback, the wait and the words
 assert.match(source, /const BASEMAP_STYLE_WAIT_MS = 4000;/);
 const watch = lift("watchBasemapStyle");
-assert.match(watch, /if \(map\.style && !map\.style\._loaded\) fallBackToPlainBasemap\(\);/, "a hung style takes the fallback");
+assert.match(watch, /if \(!map\.style\._loaded\) fallBackToPlainBasemap\(\);/, "a hung style takes the fallback");
+// behaviour: the watch over each state of the map's style
+{
+  const timers = [];
+  const box = { BASEMAP_STYLE_WAIT_MS: 4000, cartoStyle: { id: "carto-light" }, activeBasemapId: "backdrop", basemapWatch: null, fellBack: 0,
+    map: { style: undefined }, setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout() {},
+    fallBackToPlainBasemap() { box.fellBack += 1; } };
+  vm.createContext(box);
+  vm.runInContext(watch + "\nwatchBasemapStyle();", box);
+  timers.shift()();
+  assert.equal(box.fellBack, 0, "no style yet: the watch waits on, never acting on a missing style");
+  assert.equal(timers.length, 1, "and is armed again");
+  box.map.style = { _loaded: false };
+  timers.shift()();
+  assert.equal(box.fellBack, 1, "a style set but not loaded within the wait takes the fallback");
+  box.map.style = { _loaded: true };
+  vm.runInContext("watchBasemapStyle();", box);
+  timers.shift()();
+  assert.equal(box.fellBack, 1, "a loaded style stands");
+}
+// the opening style, set late, starts the watch afresh
+assert.match(lift("setOpeningStyle"), /if \(!asHeld\(\)\) map\.setStyle\(initialStyle, basemapStyleOptions\(\)\);\n    \/\/ the style just set has the whole wait before the fallback\n    if \(typeof watchBasemapStyle === "function"\) watchBasemapStyle\(\);/);
+// one fallback path: no other handler swaps the style on a maptiler error
+assert.doesNotMatch(source, /map\.setStyle\(cartoStyle\.style\);/, "no leftover handler bypasses the fallback");
 assert.match(source, /watchBasemapStyle\(\);\nmap\.on\("error", \(e\) => \{/, "the opening style is watched from the start");
 const fall = lift("fallBackToPlainBasemap");
 assert.match(fall, /map\.setStyle\(cartoStyle\.style, basemapStyleOptions\(\)\);/);

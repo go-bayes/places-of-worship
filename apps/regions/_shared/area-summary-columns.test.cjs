@@ -65,7 +65,7 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     maplibregl: { Popup: function () { return popup; } },
   };
   context.compareState = { a: null, b: null, level: null };
-  vm.runInNewContext(["escText", "shareText", "compareButtonHtml", "censusPlaceTotalHtml", "compareYearNote", "censusBasisKey", "largestCensusChange", "censusChangeFactWords", "openCensusPopup"].map(lift).join("\n"), context);
+  vm.runInNewContext(["escText", "shareText", "compareButtonHtml", "censusPlaceTotalHtml", "compareYearNote", "censusBasisKey", "flagTokens", "changeWithheld", "storeValue", "censusNumber", "largestCensusChange", "censusFactChange", "censusChangeFactWords", "openCensusPopup"].map(lift).join("\n"), context);
   const render = (rows) => {
     context.censusActive = () => ({
       years: rows.map((row) => row.year),
@@ -94,6 +94,17 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
   ok(aucklandPopup.includes("today&#39;s map, the same for every census year."), "the count says it is today's map for every census year");
   ok(!aucklandPopup.includes("amenity=place_of_worship"), "the count line names no tag");
   ok(fs.readFileSync(path.join(data, "..", "index.html"), "utf8").includes("popupPlaceSnapshotNote: true"), "the New Zealand page enables the footnote");
+  // wired: the card's "Another fact" from a store with a missing value never
+  // reads it as zero (Ara Hill: no 2018 value, 60.98% in 2023)
+  const araHill = [2013, 2018, 2023].map((year) => ({ area_code: "999001", area_name: "Ara Hill", year,
+    religious_affiliation_percent: year === 2023 ? 60.98 : null, no_religion_percent: null }));
+  const araHtml = render(araHill);
+  ok(!/rose|fell/.test(araHtml), "no change is told from a missing census value");
+  ok(!araHtml.includes("Another fact"), "the card offers no fact with nothing to compare");
+  // and a real change still tells
+  const real = [2013, 2018, 2023].map((year, i) => ({ area_code: "999002", area_name: "Real", year,
+    religious_affiliation_percent: [55, 48.6, 44.1][i], no_religion_percent: null }));
+  ok(/fell from 55% in 2013 to 48\.6% in 2018/.test(render(real)), "a change between two held values is told");
 }
 
 // a response stub: the body is text, parsed or read as bytes on demand

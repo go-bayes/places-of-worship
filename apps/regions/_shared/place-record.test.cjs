@@ -28,6 +28,7 @@ function load(extra = {}) {
     IS_MOBILE: false, pinLocation: null, userLocation: null, sessionFixes: [],
     distanceRowsHtml: () => "",
     portalReviseHref: () => "../nz/verification.html?revise=1",
+    portalAreaReviseHref: () => "../nz/verification.html?revise=1&area=1",
     ...extra
   });
   vm.runInContext([
@@ -157,6 +158,13 @@ function load(extra = {}) {
   const back = api.placeCardHtml(props, [1, 2], { fromList: true });
   assert.match(back, /class="card-back">Back to the list</);
   checks += 23;
+  // an approximate place's card, on a desktop or a phone, carries no exact
+  // Directions, Street View or coordinates by any route
+  for (const compact of [false, true]) {
+    const card = api.placeCardHtml(props, [174.7, -41.3], { name: "St Mary", approximate: true, radius: 250, compact });
+    assert.doesNotMatch(card, /google\.com\/maps|map_action=pano|-41\.300000/, `no exact link on an approximate card (${compact ? "phone" : "desktop"})`);
+  }
+  checks += 2;
 }
 
 // 6b. the card's ways on, from the places drawn: the next nearest and the

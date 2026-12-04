@@ -25,9 +25,9 @@ const sandbox = {
   geocodeZoom: (kind) => ({ City: 12, Town: 12, Suburb: 14, Village: 14, Locality: 14 }[kind] || 15)
 };
 vm.createContext(sandbox);
-vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "PAIR_MIN_GAP", "LOOKUP_TIMEOUT_MS", "MIXED_CITIES"].map(constant).join("") +
+vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "PAIR_MIN_GAP", "PAIR_ALIKE_GAP", "LOOKUP_TIMEOUT_MS", "MIXED_CITIES"].map(constant).join("") +
   ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "haversineMetres", "summaryTotalLine", "summaryFooterLine", "summaryCoverageWords",
-    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinRuleWhat", "pinGapReason", "pairRowCanLead", "pinPairReading", "pinLargestDifference", "nameWithoutRepeats", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
+    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinRuleWhat", "pinGapReason", "pairRowCanLead", "pinPairReading", "pinLargestDifference", "pinOrderedRows", "nameWithoutRepeats", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
     "pinCompareRows", "pinLinkHash", "shareableView", "roundNearFixes", "cameraHashValue", "readyPairCities", "mixedCity", "cityInBox",
     "localSearchCandidates", "basemapLabelCandidates", "withoutCityRepeats", "censusLevelsFromPage", "cachedAreaEntries", "cachedAreaCandidates",
     "plausibleAddresses", "searchButtonWords", "readyCompareLabel", "lookupStageWords", "noResultWords"].map(lift).join("\n") +
@@ -135,7 +135,35 @@ const twentyNineHundredSix = [
   { key: "muslim", word: "Muslim", a: 1, b: 4, aShare: 3.4, bShare: 3.8 },
   { key: "jewish", word: "Jewish", a: 0, b: 3, aShare: 0, bShare: 2.8 }
 ];
-assert.equal(call("pinPairReading", twentyNineHundredSix, [29, 106]).best.key, "christian");
+// Christian's shares 0.1 points apart: no tradition is named as the difference
+assert.equal(call("pinPairReading", twentyNineHundredSix, [29, 106]).mode, "alike");
+assert.equal(call("pinPairReading", twentyNineHundredSix, [29, 106]).best, null);
+// London beside Los Angeles: Christian 0.7 points apart leads no sentence,
+// though Muslim's 5.5 against 1.0 sits below it (11 places and 1, short of
+// the support rule)
+const londonLosAngeles = [
+  { key: "christian", word: "Christian", a: 179, b: 92, aShare: 89.5, bShare: 90.2 },
+  { key: "muslim", word: "Muslim", a: 11, b: 1, aShare: 5.5, bShare: 1 },
+  { key: "jewish", word: "Jewish", a: 6, b: 5, aShare: 3, bShare: 4.9 },
+  { key: "hindu", word: "Hindu", a: 4, b: 4, aShare: 2, bShare: 3.9 }
+];
+assert.equal(call("pinPairReading", londonLosAngeles, [200, 102]).mode, "alike");
+assert.equal(call("pinLargestDifference", londonLosAngeles, ["London", "Los Angeles"], [200, 102]),
+  "The two views are alike in what can be compared: each tradition with enough places to compare has shares within 3 points of each other in London and Los Angeles.");
+assert.doesNotMatch(call("pinLargestDifference", londonLosAngeles, ["London", "Los Angeles"], [200, 102]), /largest difference/);
+assert.equal(call("pinOrderedRows", londonLosAngeles, call("pinPairReading", londonLosAngeles, [200, 102]))[0].key, "muslim", "no row is marked: the rows go by the size of the gap");
+// Nassau: 1.6 points apart, alike
+const nassau = [
+  { key: "christian", word: "Christian", a: 120, b: 141, aShare: 96, bShare: 94.4 },
+  { key: "other", word: "Other traditions", a: 5, b: 8, aShare: 4, bShare: 5.4 }
+];
+assert.equal(call("pinPairReading", nassau, [125, 149]).mode, "alike");
+// 2.5 points apart is alike; 3 points apart names the tradition, first in the rows
+assert.equal(call("pinPairReading", [{ key: "christian", word: "Christian", a: 175, b: 180, aShare: 87.5, bShare: 90 }], [200, 200]).mode, "alike");
+const threeApart = [{ key: "muslim", word: "Muslim", a: 11, b: 1, aShare: 5.5, bShare: 0.5 }, { key: "christian", word: "Christian", a: 174, b: 180, aShare: 87, bShare: 90 }];
+assert.equal(call("pinPairReading", threeApart, [200, 200]).best.key, "christian");
+assert.equal(call("pinOrderedRows", threeApart, call("pinPairReading", threeApart, [200, 200]))[0].key, "christian", "the marked first row is the tradition the sentence names");
+checks += 10;
 // the adequate desktop pair, 42 beside 295: a gap on 2 and 4 places never leads
 const fortyTwoTwoNinetyFive = [
   { key: "christian", word: "Christian", a: 37, b: 251, aShare: 88.1, bShare: 85.1 },
@@ -149,6 +177,8 @@ assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 5, b: 0
 assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 12, b: 3, aShare: 6, bShare: 1.5 }, { key: "christian", word: "Christian", a: 188, b: 197, aShare: 94, bShare: 98.5 }], [200, 200]).best.key, "christian", "12 places in one view 4.5 points apart do not lead");
 // alike: no tradition qualifies, or none differs
 assert.equal(call("pinLargestDifference", [{ key: "christian", word: "Christian", a: 25, b: 25, aShare: 50, bShare: 50 }, { key: "muslim", word: "Muslim", a: 2, b: 0, aShare: 4, bShare: 0 }], ["A", "B"], [50, 50]),
+  "The two views are alike in what can be compared: each tradition with enough places to compare has shares within 3 points of each other in A and B.");
+assert.equal(call("pinLargestDifference", [{ key: "christian", word: "Christian", a: 8, b: 9, aShare: 40, bShare: 45 }, { key: "muslim", word: "Muslim", a: 2, b: 0, aShare: 10, bShare: 0 }], ["A", "B"], [20, 20]),
   "The two views are alike in what can be compared: no tradition with 10 places in each view, or 10 in one and shares 10 points apart, differs in share between A and B.");
 assert.equal(call("pinPairReading", [{ key: "unrecorded", word: "Tradition not recorded", a: 30, b: 10, aShare: 100, bShare: 100 }], [30, 20]).mode, "alike");
 assert.equal(call("pinLargestDifference", [], ["A", "B"]), "");
