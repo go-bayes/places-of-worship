@@ -215,6 +215,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
       <span class="census-fold-change"><span class="census-fold-change-long">Change measure or year</span><span class="census-fold-change-short">Change</span> <span aria-hidden="true">▾</span></span>
     </button>
     <button id="census-select-area" class="shell-pill" type="button" aria-controls="census-panel">Select an area</button>
+    <button id="census-switch" class="shell-pill" type="button" aria-pressed="true"><span class="census-switch-dot" aria-hidden="true"></span><span class="census-switch-text">Hide ${(RC.dataNoun || "census").toLowerCase()} data</span></button>
     </div>
     <section id="census-panel" hidden aria-labelledby="census-panel-heading">
       <h2 id="census-panel-heading" class="sr-only">${RC.dataNoun || "Census"} data</h2>
@@ -1021,20 +1022,67 @@ function locateWatching() {
   // pill degrades to never showing active rather than crashing
   return Boolean(geolocate._watchState && geolocate._watchState !== "OFF");
 }
+// after a refusal the bar's Near Me reads plainly as off (a struck ring),
+// and a press asks for location again
+let nearMeRefused = false;
 function syncNearMe() {
   if (!nearMe) return;
-  const watching = locateWatching();
+  // a watch in an error state has no fix to show: the cell reads as off
+  const watching = locateWatching() && !/ERROR/.test(String(geolocate._watchState));
+  if (watching) nearMeRefused = false;
   nearMe.setAttribute("aria-pressed", watching ? "true" : "false");
   nearMe.classList.toggle("active", watching);
+  nearMe.classList.toggle("nm-refused", nearMeRefused && !watching);
+  if (nearMeRefused && !watching) nearMe.setAttribute("aria-description", "Location is off for this site");
+  else nearMe.removeAttribute("aria-description");
+}
+// Near Me never goes quiet: a press that brings neither a fix nor an error
+// within about 10 seconds says it is still looking, with the ways on
+const LOCATION_WAIT_MS = 10000;
+let locationWaitTimer = 0;
+function clearLocationWait() {
+  if (locationWaitTimer) clearTimeout(locationWaitTimer);
+  locationWaitTimer = 0;
+}
+function armLocationWait() {
+  clearLocationWait();
+  locationWaitTimer = setTimeout(() => {
+    locationWaitTimer = 0;
+    if (!nearMeIntent || !locateWatching()) return;
+    const words = locationErrorWords("waiting");
+    openPlacesPanel({ kind: "user", waiting: true, message: { text: words, action: locationActions() } });
+  }, LOCATION_WAIT_MS);
+}
+// asks for location again from any state: a watch in an error state is
+// turned off first, so the press starts a fresh request
+function retryLocation() {
+  // the old watch ends first: its end clears the intent, which the new
+  // request then sets
+  if (locateWatching()) geolocate.trigger();
+  nearMeIntent = true;
+  nearMeRefused = false;
+  setSummaryArea(null);
+  openPlacesPanel({ kind: "user", waiting: true });
+  geolocate.trigger();
+  armLocationWait();
+  setTimeout(syncNearMe, 60);
 }
 if (nearMe) {
   if (!(navigator && "geolocation" in navigator)) {
     nearMe.style.display = "none";
   } else {
     nearMe.addEventListener("click", () => {
+      // after a refusal or a failed fix, a press is a fresh request
+      const state = geolocate._watchState;
+      if (nearMeRefused || state === "ACTIVE_ERROR" || state === "BACKGROUND_ERROR") {
+        retryLocation();
+        return;
+      }
       // turning location on opens the list of nearest places once the
       // first fix lands; turning it off ends that wait
       nearMeIntent = !locateWatching();
+      if (nearMeIntent) armLocationWait();
+      else clearLocationWait();
       setSummaryArea(null);
       if (nearMeIntent) openPlacesPanel({ kind: "user", waiting: true });
       // strict toggle: when watching in any state, a tap turns location
@@ -1050,9 +1098,31 @@ if (nearMe) {
       setTimeout(syncNearMe, 60);
     });
     geolocate.on("trackuserlocationstart", syncNearMe);
-    geolocate.on("trackuserlocationend", syncNearMe);
-    geolocate.on("geolocate", syncNearMe);
+    geolocate.on("trackuserlocationend", () => {
+      if (!locateWatching()) clearLocationWait();
+      syncNearMe();
+    });
+    geolocate.on("geolocate", () => {
+      clearLocationWait();
+      syncNearMe();
+    });
     geolocate.on("error", syncNearMe);
+    // location allowed in the browser's settings while the page is open:
+    // a refused Near Me tries again by itself
+    if (navigator.permissions && typeof navigator.permissions.query === "function") {
+      navigator.permissions.query({ name: "geolocation" }).then((status) => {
+        if (!status) return;
+        const onChange = () => {
+          if (status.state === "granted" && nearMeRefused) retryLocation();
+          else if (status.state !== "denied" && nearMeRefused) {
+            nearMeRefused = false;
+            syncNearMe();
+          }
+        };
+        if (typeof status.addEventListener === "function") status.addEventListener("change", onChange);
+        else status.onchange = onChange;
+      }).catch(() => {});
+    }
   }
 }
 
@@ -4151,6 +4221,11 @@ const clickHint = document.getElementById("click-hint");
 const cornerInfo = document.getElementById("corner-info");
 const onboard = document.getElementById("onboard");
 const onboardDismiss = document.getElementById("onboard-dismiss");
+// what waits for the first-visit card to go: the resume offer is held back
+// while the card shows, so the two never stand one over the other, and
+// comes once the card is put away, unless a start already chose a place
+let afterOnboard = null;
+let onboardStartTaken = false;
 // per-country dismissal key, so one country's "got it" does not
 // silence the card everywhere; the global map overrides via config to
 // keep its pre-convergence dismissals (short-circuit leaves countryCode
@@ -4299,7 +4374,22 @@ function resetSite() {
   resetPageZoom();
   showClickHint("Map reset");
 }
-if (cornerRefresh) cornerRefresh.addEventListener("click", resetSite);
+// while the page is pinch-zoomed the button is "Reset zoom": one tap
+// returns the page scale to 1 and leaves open whatever the visitor was
+// reading; the whole reset applies only at the page's own scale
+function pageZoomed() {
+  const vv = window.visualViewport;
+  return Boolean(vv) && vv.scale > PAGE_ZOOMED_SCALE;
+}
+const PAGE_ZOOMED_SCALE = 1.02;
+if (cornerRefresh) cornerRefresh.addEventListener("click", (event) => {
+  if (pageZoomed()) {
+    event.stopPropagation();
+    resetPageZoom();
+    return;
+  }
+  resetSite();
+});
 
 // page pinch-zoom is distinct from the map's own zoom: it scales the
 // layout viewport, stranding the fixed chrome outside the visible area
@@ -4314,22 +4404,51 @@ function resetPageZoom() {
   const meta = document.querySelector('meta[name="viewport"]');
   if (!meta) return;
   const original = meta.getAttribute("content");
-  meta.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no");
-  window.setTimeout(() => meta.setAttribute("content", original), 250);
+  const pinned = "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no";
+  // a width the page does not ask for makes chromium work the viewport out
+  // afresh at scale 1; two frames on, the pinned scale holds it there for
+  // safari, then the page's own setting returns
+  const width = (document.documentElement.clientWidth || window.innerWidth) + 1;
+  meta.setAttribute("content", `width=${width}, initial-scale=1.0, maximum-scale=1.0`);
+  const settle = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (fn) => window.setTimeout(fn, 16);
+  settle(() => settle(() => {
+    meta.setAttribute("content", pinned);
+    window.setTimeout(() => meta.setAttribute("content", original), 300);
+  }));
   window.scrollTo(0, 0);
 }
 if (window.visualViewport && cornerRefresh) {
   const vv = window.visualViewport;
   let followRaf = 0;
+  // while zoomed the root carries "page-zoomed": the button stays in sight
+  // above every sheet and card, reads "Reset zoom", and is drawn at the
+  // screen's own size (scaled back by the zoom) in the visible corner
+  const label = document.createElement("span");
+  label.className = "reset-zoom-label";
+  label.textContent = "Reset zoom";
+  cornerRefresh.appendChild(label);
   const followViewport = () => {
     followRaf = 0;
-    if (vv.scale > 1.02) {
-      cornerRefresh.style.left = (vv.offsetLeft + 10) + "px";
-      cornerRefresh.style.top = (vv.offsetTop + vv.height - cornerRefresh.offsetHeight - 10) + "px";
+    const zoomed = vv.scale > PAGE_ZOOMED_SCALE;
+    const was = document.documentElement.classList.contains("page-zoomed");
+    document.documentElement.classList.toggle("page-zoomed", zoomed);
+    if (zoomed !== was) {
+      const words = zoomed ? "Reset zoom" : "Reset map";
+      cornerRefresh.setAttribute("aria-label", words);
+      cornerRefresh.title = words;
+    }
+    if (zoomed) {
+      const inset = 10 / vv.scale;
+      cornerRefresh.style.transform = `scale(${1 / vv.scale})`;
+      cornerRefresh.style.left = (vv.offsetLeft + inset) + "px";
+      cornerRefresh.style.top = (vv.offsetTop + vv.height - cornerRefresh.offsetHeight - inset) + "px";
+      cornerRefresh.style.right = "auto";
       cornerRefresh.style.bottom = "auto";
     } else {
+      cornerRefresh.style.transform = "";
       cornerRefresh.style.left = "";
       cornerRefresh.style.top = "";
+      cornerRefresh.style.right = "";
       cornerRefresh.style.bottom = "";
     }
   };
@@ -4558,6 +4677,9 @@ function showOnboard() {
   if (!onboard) return;
   onboard.classList.add("visible");
   foldCensusForOnboard();
+  // on a phone the card stands over the credits' corner: they fold to
+  // their disc, which shows again once the card goes
+  if (IS_MOBILE) foldCredits();
 }
 
 function hideOnboard(persist) {
@@ -4565,6 +4687,11 @@ function hideOnboard(persist) {
   const wasVisible = onboard.classList.contains("visible");
   onboard.classList.remove("visible");
   if (wasVisible) restoreCensusAfterOnboard();
+  if (wasVisible && afterOnboard) {
+    const next = afterOnboard;
+    afterOnboard = null;
+    if (!onboardStartTaken) next();
+  }
   if (!persist) return;
   try {
     localStorage.setItem(ONBOARD_STORAGE_KEY, "1");
@@ -4592,6 +4719,33 @@ function syncInfoPosition() {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") hideOnboard(false);
 });
+// on a phone a sheet and the first-visit card never stand one over the
+// other: a sheet that opens (the summary, the list, search, a card, the
+// pair, a comparison, the countries, Contribute or the census panel) puts
+// the card away for this visit, marking nothing as seen and no start as
+// used
+if (onboard && IS_MOBILE && typeof MutationObserver === "function") {
+  const SHEET_PANELS = ["contribute-panel", "census-panel"];
+  const sheetOpen = () => document.body.matches(".summary-open, .places-open, .dock-open, .card-open, .compare-open, .pair-open, .countries-open") ||
+    SHEET_PANELS.some((id) => {
+      const el = document.getElementById(id);
+      return Boolean(el) && !el.hidden && el.getClientRects().length > 0;
+    });
+  const putAway = () => {
+    if (onboard.classList.contains("visible") && sheetOpen()) hideOnboard(false);
+  };
+  const watch = new MutationObserver(putAway);
+  watch.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  const watchPanels = () => SHEET_PANELS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && !el.dataset.onboardWatched) {
+      el.dataset.onboardWatched = "1";
+      watch.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+    }
+  });
+  watchPanels();
+  map.once("load", watchPanels);
+}
 
 if (onboard) {
   // the page painted the card before the map library arrived; it stays put.
@@ -4602,6 +4756,16 @@ if (onboard) {
       hideOnboard(true);
     });
   }
+}
+// on a phone the first-visit card stands over the credits' corner: while it
+// shows, the credits fold to their disc, which shows again once it goes
+if (onboard && IS_MOBILE && onboard.classList.contains("visible")) {
+  const foldUnderCard = () => {
+    if (onboard.classList.contains("visible")) foldCredits();
+  };
+  foldUnderCard();
+  map.once("load", foldUnderCard);
+  map.once("idle", foldUnderCard);
 }
 
 function syncDockToggleLabel(isOpen) {
@@ -9327,13 +9491,19 @@ function syncCensusPanel() {
   // the open summary takes the bar's place, so the bar folds away
   if (censusFold) censusFold.hidden = off || censusPanelOpen || countsUserEnabled;
   const foldRow = document.getElementById("census-fold-row");
-  if (foldRow && censusFold) foldRow.hidden = censusFold.hidden;
+  // a phone keeps the row for its on and off switch in both states, so the
+  // census layer is one tap from off and one tap from on again
+  if (foldRow && censusFold) foldRow.hidden = censusFold.hidden && (!IS_MOBILE || countsUserEnabled);
+  const selectArea = document.getElementById("census-select-area");
+  if (selectArea) selectArea.hidden = Boolean(censusFold && censusFold.hidden);
+  syncCensusSwitch(off);
   // a phone shows the data pill only while the layer is off (its press turns
   // it on); with the layer on, the folded bar is the census row
   if (typeof document !== "undefined" && document.body) {
     document.body.classList.toggle("census-on", !off);
     const shown = Boolean(censusPanel && !censusPanel.hidden);
     document.body.classList.toggle("census-open", shown);
+    placeCensusSwitch(shown);
     if (shown && typeof closeCountriesList === "function") closeCountriesList();
   }
   if (!censusToggle) return;
@@ -9359,6 +9529,41 @@ function syncCensusPanel() {
     caret.textContent = censusPanelOpen ? "▴" : "▾";
   }
   if (shortLabel) shortLabel.textContent = noun;
+}
+
+// on a phone the open census panel takes the top of the screen, so the
+// switch moves to the head of the panel while it is open, and back to the
+// census row when it folds: the layer is one tap from off either way
+function placeCensusSwitch(panelShown) {
+  if (!IS_MOBILE || typeof document === "undefined") return;
+  const button = document.getElementById("census-switch");
+  const row = document.getElementById("census-fold-row");
+  if (!button || !row || !censusPanel) return;
+  const home = panelShown ? censusPanel : row;
+  if (button.parentElement === home) return;
+  const hadFocus = document.activeElement === button;
+  if (panelShown) censusPanel.insertBefore(button, document.getElementById("census-passport") || censusPanel.firstChild);
+  else row.appendChild(button);
+  if (hadFocus) button.focus({ preventScroll: true });
+}
+// the phone's census switch names what a tap does, and its pressed state
+// and dot say whether the layer is drawn
+function syncCensusSwitch(off = censusLayerOff()) {
+  const button = typeof document !== "undefined" && document.getElementById("census-switch");
+  if (!button) return;
+  const noun = (RC.dataNoun || "census").toLowerCase();
+  const text = button.querySelector(".census-switch-text");
+  if (text) text.textContent = `${off ? "Show" : "Hide"} ${noun} data`;
+  button.setAttribute("aria-pressed", off ? "false" : "true");
+  button.classList.toggle("census-switch-off", off);
+}
+{
+  const button = typeof document !== "undefined" && document.getElementById("census-switch");
+  if (button) button.addEventListener("click", () => {
+    Promise.resolve(setCensusEnabled(censusLayerOff()))
+      .catch(() => {})
+      .finally(syncCensusChrome);
+  });
 }
 
 function censusActive() {
@@ -12606,7 +12811,7 @@ function renderOfferToggle() {
   const noun = (RC.dataNoun || "census").toLowerCase();
   offerGo.innerHTML = `<span class="dm-dot${on ? " on" : ""}" aria-hidden="true"></span><span>${RC.countryCode.toUpperCase()} Data</span>`;
   offerGo.setAttribute("aria-pressed", want);
-  offerGo.setAttribute("aria-label", `${on ? "Hide" : "Show"} the ${RC.countryCode.toUpperCase()} ${noun} data layer`);
+  offerGo.setAttribute("aria-label", `${on ? "Hide" : "Show"} ${noun} data`);
 }
 
 function setOffer(mode, region) {
@@ -13692,19 +13897,36 @@ function chromePadding() {
     right: side
   };
 }
-// a refused or failed fix: a standing message in the sheet with a way on
+// the words for each way a location request can end without a fix: refused
+// (1), no position to be had (2), too slow (3), and no answer yet ("waiting")
+const LOCATION_WORDS = {
+  1: "Location is off for this site. To use Near Me, allow location for this site in your browser, or on an iPhone in Settings › Privacy & Security › Location Services › your browser. Then press Try again.",
+  2: "Your device could not tell where you are just now. Check that location is on and that you have a signal, then press Try again, or search an address or choose a point on the map.",
+  3: "Finding your location took too long. Press Try again, or search an address or choose a point on the map.",
+  waiting: "Still looking for your location… Press Try again, or search an address or choose a point on the map.",
+  other: "Your location could not be found. Press Try again, or search an address or choose a point on the map."
+};
+function locationErrorWords(code) {
+  return LOCATION_WORDS[code] || LOCATION_WORDS.other;
+}
+// Try again leads the row, then the two routes that need no location
+const TRY_LOCATION_AGAIN = {
+  label: "Try again",
+  run: () => retryLocation()
+};
+function locationActions() {
+  return [TRY_LOCATION_AGAIN, SEARCH_INSTEAD, CHOOSE_POINT];
+}
+// a refused or failed fix: a standing message in the sheet with ways on
 function onLocationError(err) {
+  clearLocationWait();
   nearMeIntent = false;
+  const code = err && err.code;
+  if (code === 1) nearMeRefused = true;
   syncNearMe();
-  const refused = err && err.code === 1;
   openPlacesPanel({
     kind: "view",
-    message: {
-      text: refused
-        ? "Location is off. Search an address or choose a point on the map instead."
-        : "Your location could not be found. Search an address or choose a point on the map instead.",
-      action: [SEARCH_INSTEAD, CHOOSE_POINT]
-    }
+    message: { text: locationErrorWords(code), action: locationActions() }
   });
 }
 
@@ -15614,6 +15836,7 @@ async function addOnboardStarts() {
     // a start whose words do not name its place says where it goes
     if (start.title) el.setAttribute("aria-label", `${start.label}: ${start.title}`);
     el.addEventListener("click", () => {
+      onboardStartTaken = true;
       hideOnboard(true);
       if (start.before) start.before();
       if (start.run) start.run();
@@ -15711,8 +15934,13 @@ function resumeView(view) {
 }
 {
   const view = storedResumeView();
-  // a link's own view comes first; the offer waits for a plain visit
-  if ((view || pinnedView) && !readHashParam("map") && !readHashParam("place")) {
+  // a link's own view comes first; the offer waits for a plain visit, and
+  // for the first-visit card to be put away: while the card shows it wins
+  // the visit, so no finger meant for Forget lands on one of its starts
+  const offerResume = () => {
+    const view = storedResumeView();
+    if (!view && !pinnedView) return;
+    if (document.getElementById("resume-offer")) return;
     const offer = document.createElement("div");
     offer.id = "resume-offer";
     offer.className = "shell-pill";
@@ -15778,6 +16006,10 @@ function resumeView(view) {
     window.addEventListener("resize", liftOffer);
     // the first move by hand answers the offer
     map.once("dragstart", () => offer.remove());
+  };
+  if ((view || pinnedView) && !readHashParam("map") && !readHashParam("place")) {
+    if (onboard && onboard.classList.contains("visible")) afterOnboard = offerResume;
+    else offerResume();
   }
 }
 

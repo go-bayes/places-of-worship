@@ -1158,3 +1158,42 @@ html.census-bar-shown body:not(.summary-open) .shell-banner { top: calc(var(--ce
   .maplibregl-popup.place-card-popup .maplibregl-popup-content,
   .maplibregl-popup.census-card-popup .maplibregl-popup-content { background: rgba(15, 23, 42, 0.98); }
 }
+
+/* a page zoomed by pinch always has a way back: the reset button stays in
+   sight above every sheet and card in the visible corner, labelled "Reset
+   zoom", at least 44 px on the screen (the script scales it back by the
+   zoom), and one tap returns the page to its own scale */
+#corner-refresh .reset-zoom-label { display: none; }
+html.page-zoomed #corner-refresh {
+  visibility: visible !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  position: fixed;
+  z-index: 1000;
+  width: auto !important;
+  height: auto !important;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px 0 10px !important;
+  transform-origin: left bottom;
+  font-size: 1rem;
+  font-weight: 600;
+}
+html.page-zoomed #corner-refresh .reset-zoom-label { display: inline; }
+/* controls take a tap at once: a double tap on a button or link does not
+   zoom the page, which still zooms by pinch */
+:where(button, a, summary, select, input, label, [role="button"]) { touch-action: manipulation; }
+/* a pinch over a card, a sheet or a pill zooms the page, as it does
+   anywhere off the map: the surfaces that take a one-finger drag or scroll
+   for themselves leave the two-finger pinch to the browser */
+html .maplibregl-popup-content,
+html #counts-bar,
+html #wordmark,
+html #dock,
+html #data-pill { touch-action: pinch-zoom; }
+html .maplibregl-popup-content .card-scroll,
+html .census-card-popup .maplibregl-popup-content,
+html #counts,
+html #census-panel,
+html #census-evidence-body { touch-action: pan-y pinch-zoom; }

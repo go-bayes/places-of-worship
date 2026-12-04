@@ -254,6 +254,7 @@
 #top-center-controls #data-pill,
 #top-center-controls #census-fold,
 #top-center-controls #census-select-area,
+#top-center-controls #census-switch,
 #top-center-controls #census-panel { pointer-events: auto; }
 /* the folded panel (ui suggestions item 1, accepted 2026-11-03): one bar
    under the data pill that names the overlay's metric, year and geography,
@@ -989,4 +990,46 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   #census-fold-row .census-fold-metric { white-space: nowrap; overflow: hidden; text-overflow: clip; }
   #census-fold-row .census-fold-change-short { display: none; }
   #census-select-area { display: none; }
+}
+
+/* the phone's census switch: one tap hides the census layer and one tap
+   brings it back, from the census row at the top in either state. the row
+   puts the switch and "Select an area" on its first line and the folded
+   bar, full width, under them; the data pill steps aside, as the switch
+   now does its work. desktop keeps the data pill's own switch */
+#census-switch { display: none; }
+#census-switch[hidden], #census-select-area[hidden] { display: none !important; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #data-pill { display: none; }
+  #census-fold-row { flex-wrap: wrap; }
+  #census-switch {
+    order: -2;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 1 auto;
+    min-height: 44px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #census-select-area { order: -1; }
+  #census-fold { flex: 1 1 100%; }
+  .census-switch-dot {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #3b82f6;
+    border: 2px solid #3b82f6;
+  }
+  #census-switch.census-switch-off .census-switch-dot { background: transparent; border-color: currentColor; }
+  /* at the head of the open panel, clear of its close button */
+  #census-panel > #census-switch { margin: 0 52px 10px 0; }
 }

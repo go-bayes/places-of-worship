@@ -1509,11 +1509,12 @@
   #bottom-actions > .bar-cell,
   #datamaps-go,
   #datamaps-caret { font-size: 0.75rem; }
-  /* the open search keeps within the screen above the bar and scrolls, so
-     its field stays in view however long the list of suggestions */
+  /* the open search keeps between the summary pill and the bar and scrolls,
+     so its field stays in view however long the list of suggestions, and
+     the pill's count stays in sight and in reach as filters change */
   #dock {
-    max-height: calc(100vh - var(--bar-clear, 80px) - var(--safe-top) - 16px);
-    max-height: calc(100dvh - var(--bar-clear, 80px) - var(--safe-top) - 16px);
+    max-height: calc(100vh - var(--bar-clear, 80px) - max(var(--safe-top), var(--pill-bottom, 76px)) - 16px);
+    max-height: calc(100dvh - var(--bar-clear, 80px) - max(var(--safe-top), var(--pill-bottom, 76px)) - 16px);
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -2345,4 +2346,19 @@ span.pair-side { padding: 4px 6px; }
    close button: the placeholder alone is a little smaller */
 @media (max-width: 360px) {
   .dock-search-row .search-field input::placeholder { font-size: 15px; }
+}
+
+/* Near Me after location was refused: the ring is struck through and the
+   label says off, so the cell plainly reads as off; a press asks again */
+#near-me.nm-refused .nm-dot {
+  border-color: var(--muted);
+  background: linear-gradient(135deg, transparent 42%, var(--muted) 42%, var(--muted) 58%, transparent 58%);
+}
+#near-me.nm-refused .bar-label::after { content: " off"; font-weight: 400; }
+
+/* while the resume offer shows on a phone, Reset map and the credits disc
+   rise above it, so the offer never lies over a button */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body:has(#resume-offer) #corner-refresh { bottom: calc(var(--bar-clear, 80px) + 66px); }
+  body:has(#resume-offer) .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--bar-clear, 80px) + 118px); }
 }

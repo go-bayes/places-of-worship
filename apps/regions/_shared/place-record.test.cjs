@@ -285,7 +285,7 @@ function load(extra = {}) {
   assert.doesNotMatch(runtime, /\(prototype\)/, "the search placeholder carries no prototype label");
   assert.match(runtime, /<h2 id="contribute-heading" tabindex="-1">Correct or add a place<\/h2>/);
   assert.match(runtime, /A reviewer checks each submission against evidence before the record changes\./);
-  assert.match(runtime, /Location is off\. Search an address or choose a point on the map instead\./);
+  assert.match(runtime, /Location is off for this site\. To use Near Me, allow location for this site in your browser/);
   assert.match(runtime, /No mapped places in this view\. An area without dots may be unmapped\./);
   assert.match(runtime, /<ol id="places-list"><\/ol>/);
   assert.match(runtime, /<p id="places-count" aria-live="polite"><\/p>/);

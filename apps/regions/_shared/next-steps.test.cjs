@@ -177,4 +177,26 @@ assert.equal(call("otherTraditionName", call("otherTraditionKey", "interfaith"))
 assert.equal(call("otherTraditionName", call("otherTraditionKey", "multifaith")), "Shared or multi-faith");
 checks += 4;
 
+// Near Me's words for each way a request ends without a fix, and the row
+// of ways on: Try again first, then the two routes that need no location
+{
+  const words = new vm.Script(constant("LOCATION_WORDS") + lift("locationErrorWords") + "\nthis.words = locationErrorWords;");
+  const box = {};
+  vm.createContext(box);
+  words.runInContext(box);
+  assert.equal(box.words(1), "Location is off for this site. To use Near Me, allow location for this site in your browser, or on an iPhone in Settings › Privacy & Security › Location Services › your browser. Then press Try again.");
+  assert.match(box.words(2), /^Your device could not tell where you are just now\./);
+  assert.match(box.words(3), /^Finding your location took too long\./);
+  assert.match(box.words("waiting"), /^Still looking for your location… Press Try again/);
+  assert.match(box.words(undefined), /^Your location could not be found\. Press Try again/);
+  for (const code of [1, 2, 3, "waiting", 9]) assert.match(box.words(code), /Try again/, `code ${code} names Try again`);
+  assert.notEqual(box.words(1), box.words(2));
+  assert.notEqual(box.words(2), box.words(3));
+  assert.match(lift("locationActions"), /return \[TRY_LOCATION_AGAIN, SEARCH_INSTEAD, CHOOSE_POINT\];/);
+  assert.match(source, /const LOCATION_WAIT_MS = 10000;/);
+  assert.match(source, /navigator\.permissions\.query\(\{ name: "geolocation" \}\)/);
+  assert.match(source, /status\.state === "granted" && nearMeRefused\) retryLocation\(\)/);
+  checks += 15;
+}
+
 console.log(`next-steps.test.cjs ok (${checks} checks)`);
