@@ -22,7 +22,7 @@ function constant(name) {
 const sandbox = {};
 vm.createContext(sandbox);
 vm.runInContext(["PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "SUBURB_NAME_ZOOM", "SUBURB_CLASSES", "TOWN_CLASSES"].map(constant).join("") +
-  ["haversineMetres", "pinRuleWhat", "pinColumnRuleLine", "pinRuleGaps", "pinGapReason", "pinPairReading", "pinLargestDifference", "pinOrderedRows",
+  ["haversineMetres", "pinRuleWhat", "pinColumnRuleLine", "pairRuleLines", "pairLeadLine", "pairShortNames", "pinRuleGaps", "pinGapReason", "pinPairReading", "pinLargestDifference", "pinOrderedRows",
     "pinViewName", "pinViewPhrase", "pinColumnLabels", "pinPairTitle", "suburbCityName", "unionAcrossWorld", "viewBoundsAround"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
@@ -70,7 +70,7 @@ checks += 6;
 // the sentence names the difference in rules first, and no largest difference
 const names = ["the Wellington view", "the Auckland view"];
 const ruleSentence = call("pinLargestDifference", rows, names, [100, 100], differ, [all, by1950], ["1 September 2026", "1 September 2026"]);
-assert.equal(ruleSentence, "The Wellington view counts all mapped places; the Auckland view counts places with a recorded start by 1950. So the sheet gives counts only, not shares.");
+assert.equal(ruleSentence, "The two views count different places, so the sheet gives counts only, not shares.");
 assert.doesNotMatch(ruleSentence, /largest|differ most/i);
 const sampleSentence = call("pinLargestDifference", rows, names, [100, 100], sampled, [all, { ...all, sampled: true }], [null, null]);
 assert.match(sampleSentence, /^The Auckland view is a sample drawn at the zoom shown, so the sheet gives counts only./);
@@ -122,15 +122,37 @@ checks += 2;
 
 // the sheet: rules under the headings, the same-rule button, row buttons
 const sheet = lift("pairSheetHtml");
-assert.match(sheet, /pinColumnRuleLine\(rec, word\)/);
+assert.match(sheet, /pairRuleLines\(\[pinnedView, current\], words\)/);
 assert.match(sheet, /data-pin="same">Use the same rule for both</);
 assert.match(sheet, /data-pair-side=/);
 assert.match(sheet, /data-pin="extent"/);
 assert.match(sheet, /pinPairTitle\(\[pinnedName, currentName\]\)/);
 assert.doesNotMatch(sheet, /beside view near/);
-// one dark panel at a time: the pair and the list close the summary
-assert.match(lift("openPairSheet"), /closeSummary\(\);\n  if \(placesIsOpen\(\)\) closePlacesPanel\(false\);/);
+// one dark panel at a time: the pair claims the side before it opens
+assert.match(lift("openPairSheet"), /claimPanelSide\("pair"\);/);
 assert.doesNotMatch(lift("openPairSheet").split("if (IS_MOBILE)")[0], /IS_MOBILE/);
 checks += 8;
 
+// what the columns count, said once when they agree, under each name only
+// when they differ, a shared snapshot said once
+{
+  const same = call("pairRuleLines", [all, all], ["1 September 2026", "1 September 2026"]);
+  assert.deepEqual(same, { shared: "All mapped places · snapshot 1 September 2026", each: null });
+  assert.equal(call("pairLeadLine", false, same.shared), "Shares of all mapped places · snapshot 1 September 2026");
+  assert.equal(call("pairLeadLine", true, same.shared), "Counts of all mapped places · snapshot 1 September 2026");
+  const differ = call("pairRuleLines", [all, by1950], ["1 September 2026", "1 September 2026"]);
+  assert.deepEqual(differ, { shared: "Snapshot 1 September 2026", each: ["All mapped places", "Places with a recorded start by 1950"] });
+  assert.equal(call("pairLeadLine", true, differ.shared), "Counts by tradition · snapshot 1 September 2026");
+  const apart = call("pairRuleLines", [all, all], ["1 September 2026", "1 March 2026"]);
+  assert.equal(apart.shared, null);
+  assert.deepEqual(apart.each, ["All mapped places · snapshot 1 September 2026", "All mapped places · snapshot 1 March 2026"]);
+  assert.equal(call("pairLeadLine", true, null), "Counts by tradition");
+  assert.deepEqual(call("pairShortNames", ["Te Aro, Wellington", "Midtown, Auckland"]), ["Te Aro", "Midtown"]);
+  assert.deepEqual(call("pairShortNames", ["Te Aro, Wellington", "Te Aro, Wellington (now)"]), ["Te Aro, Wellington", "Te Aro, Wellington (now)"]);
+  const sheetSrc = lift("pairSheetHtml");
+  assert.match(sheetSrc, /ruleLines\.each \? `<div class="pair-rules">/);
+  assert.match(sheetSrc, /<div class="pair-scroll"><div class="pair-body">/);
+  assert.doesNotMatch(sheetSrc.split('<div class="pair-scroll">')[0], /pair-sub/, "the fixed head holds the title and close only");
+  checks += 13;
+}
 console.log(`pair-rules: ${checks} checks passed`);

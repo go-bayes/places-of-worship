@@ -1127,11 +1127,9 @@ function setContributeOpen(open, opener = null) {
     if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
   });
   if (open) {
-    closeCountriesList();
+    claimPanelSide("contribute");
     contributeOpener = opener;
-    // one panel at a time: the list and this panel share the same side;
     // on a phone the sheet would cover an open card, so the card closes
-    closePlacesPanel(false);
     if (IS_MOBILE && activePlacePopup) activePlacePopup.remove();
     if (reportMode) endReportMode();
     void loadExactRegions();
@@ -6858,18 +6856,22 @@ if (countsToggle) {
       countsOpenedBefore = true;
       countsDatedCursor = null;
     }
-    // on a phone the summary replaces an open card or the list of places
-    if (countsUserEnabled && IS_MOBILE && activePlacePopup) activePlacePopup.remove();
-    // one dark panel at a time on a desktop too: the summary replaces the list
-    if (countsUserEnabled && placesIsOpen()) closePlacesPanel(false);
+    // on a phone the summary replaces an open card, and on a desktop the
+    // two would overlap at the top left
+    if (countsUserEnabled && activePlacePopup) activePlacePopup.remove();
     // a phone shows one sheet at a time: recorded starts close too
     if (countsUserEnabled && IS_MOBILE && timeState.on) setTimeOn(false, null, { quiet: true });
-    if (countsUserEnabled && pairOpen) closePairSheet(false);
-    // a desktop's summary and a place card would overlap at the top left
-    if (countsUserEnabled && !IS_MOBILE && activePlacePopup) activePlacePopup.remove();
+    // the other dark panels give way in syncSummaryOpen
     syncSummaryOpen();
     syncCountsToggleLabel();
     updateCounts();
+    if (countsUserEnabled) {
+      // shown at once, so its heading can take focus before the counts
+      // redraw
+      if (countsPanel) countsPanel.style.display = "block";
+      const heading = document.getElementById("counts-heading");
+      if (heading) heading.focus({ preventScroll: true });
+    }
   });
 }
 {
@@ -6885,21 +6887,46 @@ function closeCountriesList() {
   if (typeof document === "undefined" || !document.body || !document.body.classList.contains("countries-open")) return;
   document.dispatchEvent(new CustomEvent("pow:countries-close"));
 }
+// one dark panel at a time, on a desktop as on a phone: every panel's opener
+// calls this first, and each other panel that is open closes without taking
+// focus; the opening panel then focuses its own heading, and its own close
+// returns focus to the control that opened it
+function darkPanels() {
+  return [
+    { name: "pair", isOpen: () => pairOpen, close: () => closePairSheet(false) },
+    { name: "compare", isOpen: () => Boolean(compareState.a), close: () => endCompare() },
+    { name: "summary", isOpen: () => countsUserEnabled, close: () => closeSummary() },
+    { name: "places", isOpen: () => placesIsOpen(), close: () => closePlacesPanel(false) },
+    { name: "contribute", isOpen: () => contributeIsOpen(), close: () => setContributeOpen(false) },
+    { name: "countries", isOpen: () => Boolean(document.body && document.body.classList.contains("countries-open")), close: () => closeCountriesList() },
+  ];
+}
+// the names of the panels that gave way; a panel whose state is not yet set
+// up during start-up cannot be open
+function claimPanelSide(name, panels = darkPanels()) {
+  const closed = [];
+  panels.forEach((panel) => {
+    let open = false;
+    try { open = panel.name !== name && Boolean(panel.isOpen()); } catch (err) { open = false; }
+    if (!open) return;
+    panel.close();
+    closed.push(panel.name);
+  });
+  return closed;
+}
 document.addEventListener("pow:countries", (event) => {
-  if (!event.detail || !event.detail.open || !IS_MOBILE) return;
-  closeSummary();
+  if (!event.detail || !event.detail.open) return;
+  claimPanelSide("countries");
+  if (!IS_MOBILE) return;
   if (activePlacePopup) activePlacePopup.remove();
-  if (placesIsOpen()) closePlacesPanel(false);
   foldCensusOnPhone();
   if (timeState.on) setTimeOn(false, null, { quiet: true });
-  if (pairOpen) closePairSheet(false);
-  if (contributeIsOpen()) setContributeOpen(false);
   if (dockIsOpen()) setDockOpen(false);
 });
 function syncSummaryOpen() {
+  if (countsUserEnabled && !document.body.classList.contains("summary-open")) claimPanelSide("summary");
   document.body.classList.toggle("summary-open", countsUserEnabled);
   if (countsUserEnabled) foldCensusOnPhone();
-  if (countsUserEnabled) closeCountriesList();
   if (typeof syncCensusPanel === "function") syncCensusPanel();
   if (typeof syncShapesKey === "function" && map && map.getZoom) syncShapesKey();
 }
@@ -7633,12 +7660,36 @@ function pinRuleWhat(rec) {
 }
 // a column's counting rule for the line under its heading: the places
 // counted, the snapshot and, when not every place was counted, why
-function pinColumnRuleLine(rec, snapshotWords = null) {
+function pinColumnRuleLine(rec, snapshotWords = null, withSource = true) {
   const what = pinRuleWhat(rec);
-  const parts = [what.charAt(0).toUpperCase() + what.slice(1), snapshotWords ? `snapshot ${snapshotWords}` : "OpenStreetMap"];
+  const parts = [what.charAt(0).toUpperCase() + what.slice(1)];
+  if (withSource) parts.push(snapshotWords ? `snapshot ${snapshotWords}` : "OpenStreetMap");
   if (rec && rec.partial) parts.push("partial: some places could not load");
   else if (rec && rec.sampled) parts.push("a sample drawn at this zoom");
   return parts.join(" · ");
+}
+// what the two columns count, said once when they count the same thing:
+// shared is said in the sheet's first line, each under the columns' names
+// (null when the two agree); a snapshot both share is said once, in shared
+function pairRuleLines(recs, words = [null, null]) {
+  const full = recs.map((rec, i) => pinColumnRuleLine(rec, words[i]));
+  if (full[0] === full[1]) return { shared: full[0], each: null };
+  if (words[0] && words[0] === words[1]) return { shared: `Snapshot ${words[0]}`, each: recs.map((rec) => pinColumnRuleLine(rec, null, false)) };
+  return { shared: null, each: full };
+}
+// the sheet's first line, under its title: what is read and, when the two
+// columns agree, what both count
+function pairLeadLine(small, shared) {
+  const reads = small ? "Counts" : "Shares";
+  if (!shared) return `${reads} by tradition`;
+  if (/^Snapshot /.test(shared)) return `${reads} by tradition · ${shared.charAt(0).toLowerCase()}${shared.slice(1)}`;
+  return `${reads} of ${shared.charAt(0).toLowerCase()}${shared.slice(1)}`;
+}
+// a column's short name, for the label beside its count when the rows
+// stack: the part before the first comma, unless the two would then match
+function pairShortNames(names) {
+  const short = names.map((name) => String(name).split(", ")[0]);
+  return short[0].toLowerCase() === short[1].toLowerCase() ? names.slice() : short;
 }
 // what keeps two columns from being compared by share: another places
 // layer, census year or recorded-start cut-off (rule; "Use the same rule
@@ -7687,7 +7738,8 @@ function pinLargestDifference(rows, names, totals = [null, null], gaps = null, r
   const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   const reading = pinPairReading(rows, totals, gaps);
   if (reading.why === "rule") {
-    return `${cap(a)} counts ${pinRuleWhat(recs[0])}; ${b} counts ${pinRuleWhat(recs[1])}. So the sheet gives counts only, not shares.`;
+    // what each counts is said under its name
+    return "The two views count different places, so the sheet gives counts only, not shares.";
   }
   if (reading.why === "snapshot") {
     return `${cap(a)} was counted from the snapshot of ${words[0] || recs[0].snap}, ${b} from ${words[1] || recs[1].snap}. So the sheet gives counts only: pin ${a} again to compare shares.`;
@@ -7989,21 +8041,26 @@ function pairSheetHtml(s) {
   const alone = viewCameFromNearMe();
   const linkButton = alone
     ? `<button type="button" data-pin="link">Copy a link to the pinned view alone</button>`
-    : `<button type="button" data-pin="link">Copy link to these map views</button>`;
+    : `<button type="button" data-pin="link" aria-label="Copy link to these map views">Copy link</button>`;
   const linkNote = alone
     ? `<p class="counts-pin-note">This view came from Near me, so no link carries it.</p>`
     : `<p class="counts-pin-note">A link opens the same map views; their totals depend on how much of the map is on screen, so another screen may count more or fewer places.</p>`;
   const n = (v) => Number(v).toLocaleString("en-NZ");
-  // the names and counts stay in view as the rows scroll; each column's
-  // counting rule sits directly under them
+  // the names and counts stay in view as the rows scroll where the screen
+  // has the height; what each column counts is said once when the two
+  // agree, and under each name only when they differ
   const head = (name, rec) => `<div class="pair-head"><span class="pair-head-name" dir="auto">${escText(name)}</span>` +
     `<span class="pair-head-count">${n(rec.total)} ${rec.total === 1 ? "place" : "places"}</span></div>`;
-  const rule = (rec, word) => `<span class="pair-head-rule">${escText(pinColumnRuleLine(rec, word))}</span>`;
+  const ruleLines = pairRuleLines([pinnedView, current], words);
+  const rule = (line) => `<span class="pair-head-rule">${escText(line)}</span>`;
+  const shortNames = pairShortNames([pinnedName, currentName]);
   const bar = (pct, colour) => `<span class="pair-track" aria-hidden="true"><span class="pair-bar" style="width:${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%;background:${colour}"></span></span>`;
   const named = reading.best ? reading.best.key : null;
   const side = (which, r, count, share, name, colour) => {
     const label = `${r.word} in ${phrases[which === "a" ? 0 : 1]}: ${n(count)}${small ? "" : `, ${share}%`}${count ? ". List these places" : ""}`;
-    const inner = `<span class="pair-num">${n(count)}${small ? "" : ` · ${share}%`}</span>${small ? "" : bar(share, colour)}`;
+    // the column's short name shows beside the count when the rows stack
+    const inner = `<span class="pair-side-name" aria-hidden="true" dir="auto">${escText(shortNames[which === "a" ? 0 : 1])}</span>` +
+      `<span class="pair-num">${n(count)}${small ? "" : ` · ${share}%`}</span>${small ? "" : bar(share, colour)}`;
     return count
       ? `<button type="button" class="pair-side" data-pair-side="${which}" data-key="${escText(r.key)}" aria-label="${escText(label)}">${inner}</button>`
       : `<span class="pair-side" aria-label="${escText(label)}">${inner}</span>`;
@@ -8020,22 +8077,26 @@ function pairSheetHtml(s) {
   const extent = pairHeldCurrent
     ? `<button type="button" data-pin="extent" aria-pressed="true">Back to this view</button>`
     : `<button type="button" data-pin="extent" aria-pressed="false">Show both views</button>`;
-  return `<div class="sheet-head"><div class="sheet-titles"><h2 id="pair-heading" tabindex="-1" dir="auto">${escText(pinPairTitle([pinnedName, currentName]))}</h2>` +
-    `<p class="pair-sub">${small ? "Mapped places by tradition, as counts" : "Share of mapped places by tradition"}; the pinned counts stay on this device</p></div>` +
+  // the title and close button are the sheet's fixed head; everything under
+  // them scrolls as one where the screen is short
+  return `<div class="sheet-head"><div class="sheet-titles"><h2 id="pair-heading" tabindex="-1" dir="auto">${escText(pinPairTitle([pinnedName, currentName]))}</h2></div>` +
     `<button type="button" class="panel-close" data-pin="close" aria-label="Close the pair"><span aria-hidden="true">×</span></button></div>` +
-    `<div class="pair-body">` +
-    `<p class="pair-sentence">${escText(sentence)}</p>${sameRule}` +
-    // the places the sentence names, listed and framed in this view
-    (reading.best && reading.best.b > 0 ? `<button type="button" class="pair-show" data-pair-side="b" data-key="${escText(reading.best.key)}" data-frame>Show these places</button>` : "") +
+    `<div class="pair-scroll"><div class="pair-body">` +
+    (ruleLines.each ? "" : `<p class="pair-sub">${escText(pairLeadLine(small, ruleLines.shared))}</p>`) +
+    // the places the sentence names, listed and framed in this view, offered
+    // at the sentence's end
+    `<p class="pair-sentence">${escText(sentence)}` +
+    (reading.best && reading.best.b > 0 ? ` <button type="button" class="pair-show" data-pair-side="b" data-key="${escText(reading.best.key)}" data-frame>Show these places</button>` : "") +
+    `</p>${sameRule}` +
     `<div class="pair-heads"><span class="pair-heads-lead" aria-hidden="true"></span>${head(pinnedName, pinnedView)}${head(currentName, current)}</div>` +
-    `<div class="pair-rules"><span class="pair-heads-lead" aria-hidden="true"></span>${rule(pinnedView, words[0])}${rule(current, words[1])}</div>` +
+    (ruleLines.each ? `<div class="pair-rules"><span class="pair-heads-lead" aria-hidden="true"></span>${rule(ruleLines.each[0])}${rule(ruleLines.each[1])}</div>` : "") +
     `<ul class="pair-rows" aria-label="Traditions, ${small ? "by size" : "by the size of the difference"}">${ordered.map(rowHtml).join("")}</ul>` +
-    `<p class="pair-note">Choose a number to list that view's places of the tradition.${pairHeldCurrent ? " The outlines show each view: solid and dark with a white dot for this view, dashed and amber with an amber dot for the pinned view." : ""}</p>` +
+    `<p class="pair-note">Choose a number to list that view's places of the tradition.${ruleLines.each && ruleLines.shared ? ` Both views: ${escText(ruleLines.shared.charAt(0).toLowerCase() + ruleLines.shared.slice(1))}.` : ""} The pinned counts stay on this device.${pairHeldCurrent ? " The outlines show each view: solid and dark with a white dot for this view, dashed and amber with an amber dot for the pinned view." : ""}</p>` +
     linkNote + `</div>` +
     // the actions are the sheet's foot, outside the part that scrolls, so no
     // line of the pair ever sits under them
-    `<div class="pair-actions">${extent}${linkButton}<button type="button" data-pin="back">Go to the pinned view</button><button type="button" data-pin="swap">Swap</button><button type="button" data-pin="unpin">Unpin</button>${another}` +
-    `<p id="pair-status" class="counts-pin-status" role="status"></p></div>`;
+    `<div class="pair-actions">${extent}${linkButton}<button type="button" data-pin="swap">Swap</button><button type="button" data-pin="unpin">Unpin</button><button type="button" data-pin="back">Go to the pinned view</button>${another}` +
+    `<p id="pair-status" class="counts-pin-status" role="status"></p></div></div>`;
 }
 function renderPinSection(s) {
   let el = document.getElementById("countsPin");
@@ -8114,12 +8175,8 @@ function renderPairSheet(s, opts = {}) {
 }
 function openPairSheet(opener = null) {
   pairReturn = opener;
+  claimPanelSide("pair");
   pairOpen = true;
-  closeCountriesList();
-  // one dark panel at a time, on a desktop as on a phone: the summary and
-  // the list give way
-  closeSummary();
-  if (placesIsOpen()) closePlacesPanel(false);
   // a phone shows one sheet: a card gives way too
   if (IS_MOBILE) {
     if (activePlacePopup) activePlacePopup.remove();
@@ -13060,23 +13117,17 @@ function refreshPlacesPanel(now = false) {
 function openPlacesPanel(context, opts = {}) {
   if (!placesPanel) return;
   foldCensusOnPhone();
-  closeCountriesList();
-  // a phone shows one sheet: recorded starts' panel and the pair give way
-  if (IS_MOBILE && typeof pairOpen !== "undefined" && pairOpen) closePairSheet(false);
+  claimPanelSide("places");
   if (context) {
     placesContext = context;
   } else if (!opts.restore) {
     placesContext = pinLocation ? { kind: "pin" } : userLocation ? { kind: "user" } : { kind: "view" };
   }
   const wasOpen = placesIsOpen();
-  // one dark panel at a time: the list replaces the summary, on a desktop as
-  // on a phone
-  closeSummary();
   placesPanel.hidden = false;
   if (placesToggle) placesToggle.setAttribute("aria-expanded", "true");
   document.body.classList.add("places-open");
   // one sheet at a time above a phone's bar, and no card under it
-  if (contributeIsOpen()) setContributeOpen(false);
   if (IS_MOBILE && dockIsOpen()) setDockOpen(false);
   if (IS_MOBILE && activePlacePopup) activePlacePopup.remove();
   if (!wasOpen) placesOpener = opts.opener || placesOpener || placesToggle;
@@ -13793,7 +13844,6 @@ function startCompare(area, opener = null) {
   compareState = { a: area, b: null, level: censusState.level };
   writeHashParam("compare", compareAddressValue(area.code));
   foldCensusOnPhone();
-  if (placesIsOpen()) closePlacesPanel(false);
   renderCompare({ focus: true });
 }
 function setCompareSecond(area) {
@@ -13861,8 +13911,8 @@ function renderCompare(opts = {}) {
       `<div class="compare-actions"><button type="button" data-compare="change">Change second area</button><button type="button" data-compare="unpin">Unpin ${escText(compareState.a.name)}</button></div></div>`;
   }
   sheet.innerHTML = head + body;
-  // opening the comparison closes the summary: one dark panel at a time
-  if (!document.body.classList.contains("compare-open")) closeSummary();
+  // opening the comparison: the other dark panels give way
+  if (!document.body.classList.contains("compare-open")) claimPanelSide("compare");
   sheet.hidden = false;
   document.body.classList.add("compare-open");
   if (!compareState.b) {
@@ -13884,8 +13934,9 @@ function renderCompare(opts = {}) {
     if (!IS_MOBILE) startAreaPick("compare", `Click an area to compare with ${compareState.a.name}`);
   }
   if (opts.focus) {
-    // a phone's keyboard would cover the sheet, so its focus goes to the heading
-    const target = sheet.querySelector(compareState.b || IS_MOBILE ? "#compare-heading" : "#compare-input");
+    // focus goes to the heading, as for every dark panel; the area finder
+    // is the next stop
+    const target = sheet.querySelector("#compare-heading");
     if (target) target.focus({ preventScroll: true });
   }
 }

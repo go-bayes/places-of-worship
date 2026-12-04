@@ -1966,8 +1966,14 @@ body.dock-open .time-control { display: none; }
   top: calc(var(--safe-top) + 60px);
   max-height: calc(100vh - var(--safe-top) - 60px - var(--bar-clear, 64px) - 8px);
   width: min(420px, calc(100vw - 24px));
-  background: var(--surface-read);
+  background: var(--surface);
+  container: pair / inline-size;
 }
+/* the title and close button are a fixed, opaque head; under it the body and
+   the actions, the body scrolling on its own where the screen has the
+   height, and body and actions scrolling as one where it is short */
+.pin-pair > .sheet-head { background: var(--surface); }
+.pair-scroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .pin-pair[hidden] { display: none; }
 /* on a wider screen with a country's census bar the sheet starts below the
    bar, clear of "Select an area", and the map's credits and zoom buttons move
@@ -1984,20 +1990,27 @@ body.dock-open .time-control { display: none; }
      comparison does, so nothing of the panel sits half-covered beneath it */
   body.pair-open.census-open #census-panel { visibility: hidden; }
 }
-#pair-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
+#pair-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
 #pair-heading:focus { outline: none; }
 #pair-heading:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
-.pair-sub { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
-.pair-body { flex: 1 1 auto; min-height: 0; padding: 10px 14px 12px; overflow-y: auto; overscroll-behavior: contain; }
+.pair-sub { margin: 0 0 6px; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.pair-body { flex: 1 1 auto; min-height: 0; padding: 8px 14px 12px; overflow-y: auto; overscroll-behavior: contain; }
 .pair-sentence { margin: 0 0 10px; font-weight: 600; line-height: 1.4; }
 .pair-heads, .pair-rows li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; align-items: center; }
 .pair-heads { font-size: 0.8125rem; color: var(--muted); margin-bottom: 4px; }
 /* each column's name, its count and, directly under them, what it counts */
-.pair-heads { position: sticky; top: -10px; z-index: 1; align-items: start; margin: 0 -14px; padding: 8px 14px 4px; border-top: 1px solid var(--chrome-line); background: var(--surface); }
+.pair-heads { align-items: start; margin: 0 -14px 6px; padding: 8px 14px 6px; border-top: 1px solid var(--chrome-line); border-bottom: 1px solid var(--chrome-line); background: var(--surface); }
+.pair-heads:has(+ .pair-rules) { margin-bottom: 0; border-bottom: 0; }
+/* the names and counts stay in view only where the screen has the height:
+   under about 480 px, and so at 200 per cent and above, they scroll */
+@media (min-height: 481px) {
+  .pair-heads { position: sticky; top: -8px; z-index: 1; }
+}
 .pair-rules { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; align-items: start; margin: 0 0 6px; padding: 0 0 6px; border-bottom: 1px solid var(--chrome-line); }
-.pair-rules span { overflow-wrap: anywhere; line-height: 1.3; }
+.pair-rules span, .pair-head span { line-height: 1.3; }
 .pair-head { display: grid; gap: 1px; min-width: 0; }
-.pair-head span { overflow-wrap: anywhere; line-height: 1.3; }
+/* a column's short name beside its count shows only when the rows stack */
+.pair-side-name { display: none; font-size: 0.75rem; color: var(--muted); }
 .pair-head-name { font-size: 0.875rem; font-weight: 600; color: #fff; }
 .pair-head-count { font-size: 0.8125rem; color: var(--ink); font-variant-numeric: tabular-nums; }
 .pair-head-rule { font-size: 0.75rem; color: var(--muted); }
@@ -2016,7 +2029,13 @@ body.dock-open .time-control { display: none; }
   font-weight: 600;
   cursor: pointer;
 }
-.pair-same + .pair-show { margin-left: 8px; }
+/* "Show these places" ends the sentence: a link-like button on a desktop,
+   a full button on its own line for a finger */
+.pair-sentence .pair-show { display: flex; margin: 8px 0 0; font-size: 0.875rem; }
+@media (pointer: fine) and (min-width: 641px) {
+  .pair-sentence .pair-show { display: inline; min-height: 0; margin: 0; padding: 0 2px; border: 0; border-radius: 2px; color: #93c5fd; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .pair-sentence .pair-show:hover { background: transparent; text-decoration-thickness: 2px; }
+}
 .pair-same:hover, .pair-show:hover { background: rgba(255, 255, 255, 0.08); }
 .pair-same:focus-visible, .pair-show:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 /* the row the sentence names comes first, marked at its edge and in words */
@@ -2043,14 +2062,14 @@ span.pair-side { padding: 4px 6px; }
   .pair-same, .pair-show { min-height: 44px; }
 }
 .pair-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.pair-word { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.pair-word { display: inline-flex; align-items: center; min-width: 0; }
 .pair-side { display: grid; gap: 3px; min-width: 0; }
 .pair-num { font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pair-track { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .pair-bar { display: block; height: 100%; border-radius: 2px; box-shadow: 0 0 0 1px rgba(248, 250, 252, 0.5); }
 .pair-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
 .pair-col { min-width: 0; }
-.pair-col h3 { margin: 0 0 2px; font-size: 0.875rem; color: #fff; overflow-wrap: anywhere; }
+.pair-col h3 { margin: 0 0 2px; font-size: 0.875rem; color: #fff; }
 .pair-total { margin: 0; font-weight: 600; }
 .pair-facts { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
 /* the snapshot and scope, once, beneath both columns */
@@ -2081,17 +2100,33 @@ span.pair-side { padding: 4px 6px; }
   cursor: pointer;
 }
 .pair-actions button:hover { background: rgba(255, 255, 255, 0.14); }
+/* a desktop's actions fit two rows, so more of the rows show above them */
+@media (pointer: fine) and (min-width: 641px) {
+  .pair-actions { gap: 6px; }
+  .pair-actions button { padding: 0 12px; }
+}
 .pair-actions button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 .pin-pair .counts-pin-status:empty { display: none; }
 .pin-pair .counts-pin-status { font-size: 0.8125rem; }
 @media (pointer: coarse), (max-width: 640px) {
   .pair-actions button { min-height: 44px; }
 }
-/* a short phone (320 by 568): the actions would take most of the sheet, so
-   the whole sheet scrolls, the actions after the columns' facts */
-@media (max-width: 640px) and (max-height: 600px) {
-  .pin-pair { overflow-y: auto; overscroll-behavior: contain; }
-  .pin-pair .pair-body { flex: none; overflow: visible; }
+/* a short screen (320 by 568, a phone on its side, a desktop at 200 per
+   cent): the actions would take most of the sheet, so they follow the rows
+   and the body and actions scroll as one under the fixed head */
+@media (max-width: 640px) and (max-height: 600px), (max-height: 480px) {
+  .pin-pair .pair-scroll { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .pin-pair .pair-body { overflow: visible; }
+}
+/* a narrow or enlarged sheet stacks each tradition: its name on a line of
+   its own, the two counts under it, each labelled with its view; no word is
+   split */
+@container pair (max-width: 340px) {
+  .pair-heads, .pair-rules { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+  .pair-heads-lead { display: none; }
+  .pair-rows li { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+  .pair-rows li > .pair-word { grid-column: 1 / -1; }
+  .pair-side-name { display: block; }
 }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .pin-pair {

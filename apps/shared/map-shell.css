@@ -786,14 +786,14 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* a phone on its side: a sheet scrolls as one, inside itself, its heading
    and close button held at the top while the rest moves under them */
 @media (pointer: coarse) and (max-height: 480px) {
-  .shell-sheet, .pin-pair, .census-compare { overflow-y: auto; overscroll-behavior: contain; }
+  .shell-sheet:not(.pin-pair), .census-compare { overflow-y: auto; overscroll-behavior: contain; }
   .shell-sheet > .sheet-head, .pin-pair > .sheet-head, .census-compare > .sheet-head {
     position: sticky;
     top: 0;
     z-index: 3;
-    background: var(--surface-read);
+    background: var(--surface);
   }
-  .shell-sheet > #places-list, .pin-pair > .pair-body, .census-compare > .compare-body { flex: none; overflow: visible; }
+  .shell-sheet > #places-list, .census-compare > .compare-body { flex: none; overflow: visible; }
   #places-panel { max-height: min(58vh, 380px); max-height: min(58dvh, 380px); }
 }
 #places-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
