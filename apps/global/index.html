@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-bhUArSy8a4uzk6Yl716TbxIUDubWwLyi9Ttfm/yQmKo='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-xxWjx48+C1Qy4vkBZ5uvW/Zfgj/cnpUTTARtGpZ3FwQ='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>World map · religionmap.org</title>
@@ -72,6 +72,65 @@
         { label: "Mauritius", coords: [57.5522, -20.3484], zoom: 10 },
         { label: "Singapore", coords: [103.8198, 1.3521], zoom: 11 },
         { label: "Tokyo", coords: [139.6917, 35.6895], zoom: 11 }
+      ],
+      // further cities that search answers at any zoom, on this device (not
+      // shown as starts); each opens at zoom 10
+      searchCities: [
+        { label: "Auckland", coords: [174.7633, -36.8485] },
+        { label: "Christchurch", coords: [172.6362, -43.5321] },
+        { label: "Hamilton", coords: [175.2793, -37.787] },
+        { label: "Dunedin", coords: [170.5028, -45.8788] },
+        { label: "Tauranga", coords: [176.1651, -37.6878] },
+        { label: "Sydney", coords: [151.2093, -33.8688] },
+        { label: "Melbourne", coords: [144.9631, -37.8136] },
+        { label: "Brisbane", coords: [153.0251, -27.4698] },
+        { label: "Perth", coords: [115.8605, -31.9505] },
+        { label: "Adelaide", coords: [138.6007, -34.9285] },
+        { label: "Suva", coords: [178.4419, -18.1416] },
+        { label: "Apia", coords: [-171.7514, -13.8333] },
+        { label: "Nukuʻalofa", coords: [-175.2049, -21.1394] },
+        { label: "Port Moresby", coords: [147.1803, -9.4438] },
+        { label: "Honolulu", coords: [-157.8583, 21.3069] },
+        { label: "Hong Kong", coords: [114.1694, 22.3193] },
+        { label: "Seoul", coords: [126.978, 37.5665] },
+        { label: "Beijing", coords: [116.4074, 39.9042] },
+        { label: "Shanghai", coords: [121.4737, 31.2304] },
+        { label: "Delhi", coords: [77.209, 28.6139] },
+        { label: "Mumbai", coords: [72.8777, 19.076] },
+        { label: "Jakarta", coords: [106.8456, -6.2088] },
+        { label: "Manila", coords: [120.9842, 14.5995] },
+        { label: "Bangkok", coords: [100.5018, 13.7563] },
+        { label: "Kuala Lumpur", coords: [101.6869, 3.139] },
+        { label: "Karachi", coords: [67.0011, 24.8607] },
+        { label: "Dhaka", coords: [90.4125, 23.8103] },
+        { label: "Dubai", coords: [55.2708, 25.2048] },
+        { label: "Istanbul", coords: [28.9784, 41.0082] },
+        { label: "Cairo", coords: [31.2357, 30.0444] },
+        { label: "Tehran", coords: [51.389, 35.6892] },
+        { label: "Riyadh", coords: [46.6753, 24.7136] },
+        { label: "Paris", coords: [2.3522, 48.8566] },
+        { label: "Berlin", coords: [13.405, 52.52] },
+        { label: "Rome", coords: [12.4964, 41.9028] },
+        { label: "Madrid", coords: [-3.7038, 40.4168] },
+        { label: "Moscow", coords: [37.6173, 55.7558] },
+        { label: "Amsterdam", coords: [4.9041, 52.3676] },
+        { label: "Dublin", coords: [-6.2603, 53.3498] },
+        { label: "Lagos", coords: [3.3792, 6.5244] },
+        { label: "Nairobi", coords: [36.8219, -1.2921] },
+        { label: "Johannesburg", coords: [28.0473, -26.2041] },
+        { label: "Cape Town", coords: [18.4241, -33.9249] },
+        { label: "Addis Ababa", coords: [38.7578, 8.9806] },
+        { label: "Kinshasa", coords: [15.2663, -4.4419] },
+        { label: "Toronto", coords: [-79.3832, 43.6532] },
+        { label: "Chicago", coords: [-87.6298, 41.8781] },
+        { label: "San Francisco", coords: [-122.4194, 37.7749] },
+        { label: "Mexico City", coords: [-99.1332, 19.4326] },
+        { label: "São Paulo", coords: [-46.6333, -23.5505] },
+        { label: "Rio de Janeiro", coords: [-43.1729, -22.9068] },
+        { label: "Lima", coords: [-77.0428, -12.0464] },
+        { label: "Bogotá", coords: [-74.0721, 4.711] },
+        { label: "Santiago", coords: [-70.6693, -33.4489] },
+        { label: "Havana", coords: [-82.3666, 23.1136] }
       ],
       onboarding: {
         title: "What am I looking at?",

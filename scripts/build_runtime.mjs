@@ -58,15 +58,19 @@ export function splitRuntime(source) {
   return { core, parts };
 }
 
-export function minify(text) {
-  // no target and no format: the syntax is kept as written, and top-level
-  // names stay global so the parts and the core can see each other
-  return `${BANNER}\n${transformSync(text, { minify: true, legalComments: "none", charset: "utf8" }).code}`;
+export function minify(text, { scoped = false } = {}) {
+  // no target: the syntax is kept as written. with parts, no format either:
+  // top-level names stay global so the parts and the core can see each
+  // other. a core with no parts is scoped (an iife), so its top-level names
+  // are shortened and those it never uses are dropped; what other scripts
+  // need it hands to window itself
+  const options = { minify: true, legalComments: "none", charset: "utf8", ...(scoped ? { format: "iife" } : {}) };
+  return `${BANNER}\n${transformSync(text, options).code}`;
 }
 
 export function outputs(source) {
   const { core, parts } = splitRuntime(source);
-  const files = { [`${DIR}/region-map.min.js`]: minify(core) };
+  const files = { [`${DIR}/region-map.min.js`]: minify(core, { scoped: !Object.keys(parts).length }) };
   for (const [name, body] of Object.entries(parts)) files[`${DIR}/region-map.${name}.min.js`] = minify(body);
   return files;
 }

@@ -85,7 +85,7 @@ checks += 5;
 // the source: off by default, the control from city zoom, no play by itself,
 // one button leaves it, labelled as recorded start dates, and the summary and
 // list follow the decade
-assert.match(source, /const timeState = \{ on: false, decade: null, playing: false, timer: null, decades: \[\], ended: null, only: null \};/);
+assert.match(source, /const timeState = \{ on: false, decade: null, playing: false, timer: null, decades: \[\], ended: null, only: null, onlySpan: 10 \};/);
 assert.match(source, /const TIME_MIN_ZOOM = 11;/);
 assert.match(source, /<button type="button" id="time-close" class="panel-close" aria-label="Leave recorded starts">/);
 assert.match(source, /Start dates as recorded in OpenStreetMap, not a history of the places/);

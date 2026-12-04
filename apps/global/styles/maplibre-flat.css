@@ -1038,6 +1038,10 @@
 /* the way to the definition guide's sentence on what the counts are */
 #counts .counts-about { margin: 2px 0 0; }
 #counts .counts-about .counts-link { margin-left: -10px; font-size: var(--fs-chrome-xs); }
+/* on a touch screen the link is a 44 px target */
+@media (pointer: coarse) {
+  #counts .counts-about .counts-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
 /* between a phone and a wide screen the centred summary would run under
    the links at top right, so it sits at the left edge instead */
 @media (min-width: 641px) and (max-width: 1000px) and (min-height: 481px), (min-width: 641px) and (max-width: 1000px) and (pointer: fine) {
@@ -1050,10 +1054,10 @@
   #bottom-actions { grid-auto-columns: auto; }
   #bottom-actions > .bar-cell { padding: 6px 4px; }
 }
-/* a phone's bar wears the sheets' face, so dots do not show through its
-   labels */
+/* a phone's bar wears the reading surface of the sheets' text, so no dot or
+   street name shows through its labels */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
-  #bottom-actions { background: var(--surface-sheet); }
+  #bottom-actions { background: var(--surface-read); }
 }
 /* below 360 px (a small phone, or a phone at 200 per cent) the bar takes
    two rows of three, so every label stays whole */
@@ -1718,9 +1722,12 @@ body #census-panel { background: var(--surface-read); }
    lists its places */
 .time-bars { display: flex; align-items: flex-end; gap: 2px; height: 2.25rem; margin: 0 0 4px 54px; }
 .time-bars[hidden] { display: none; }
-.time-bar { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; cursor: pointer; }
+/* a tap target holds one decade's bar, or two where a decade alone would be
+   narrower than 24 px */
+.time-bar-target { display: flex; align-items: flex-end; gap: 2px; flex: 1 1 0; min-width: 0; height: 100%; cursor: pointer; }
+.time-bar { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
 .time-bar > span { display: block; width: 100%; min-height: 0; border-radius: 2px 2px 0 0; background: rgba(147, 197, 253, 0.45); }
-.time-bar:hover > span { background: rgba(147, 197, 253, 0.7); }
+.time-bar-target:hover .time-bar > span { background: rgba(147, 197, 253, 0.7); }
 .time-bar-on > span { background: #93c5fd; }
 .time-bar-listed > span { background: #fff; }
 .time-panel .time-list { min-height: 44px; margin: 0 0 0 -10px; font-size: var(--fs-chrome-xs); text-align: left; }
@@ -1735,6 +1742,8 @@ body #census-panel { background: var(--surface-read); }
 .time-ended { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--chrome-line); }
 .time-ended p { margin: 0; font-weight: 600; line-height: 1.35; }
 .time-ended-actions { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: -10px; }
+/* one link per decade that ties, each its own item in the row */
+.time-ended-lists { display: contents; }
 .time-panel .time-ended-actions .counts-link { min-height: 44px; font-size: var(--fs-chrome-xs); text-align: left; }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .time-control { right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); pointer-events: none; }
@@ -1865,6 +1874,21 @@ body.dock-open .time-control { display: none; }
   background: var(--surface-read);
 }
 .pin-pair[hidden] { display: none; }
+/* on a wider screen with a country's census bar the sheet starts below the
+   bar, clear of "Select an area", and the map's credits and zoom buttons move
+   to its left while it is open */
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  html.census-bar-shown .pin-pair {
+    top: calc(var(--census-bottom, 56px) + 8px);
+    max-height: calc(100vh - var(--census-bottom, 56px) - 8px - var(--bar-clear, 64px) - 8px);
+  }
+  /* "body.pair-open.pair-open" outranks a country page's rule that moves the
+     controls left of its docked census panel */
+  body.pair-open.pair-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(420px, 100vw - 24px) + var(--safe-right, 12px) + 8px); }
+  /* the pair takes a docked census panel's place while it is open, as a
+     comparison does, so nothing of the panel sits half-covered beneath it */
+  body.pair-open.census-open #census-panel { visibility: hidden; }
+}
 #pair-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
 #pair-heading:focus { outline: none; }
 #pair-heading:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }

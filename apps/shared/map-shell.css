@@ -249,6 +249,8 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   color: var(--ink);
 }
 .maplibregl-popup-content .pin-card-sends { max-width: 34ch; }
+/* a pin's card held between the top controls and the bar scrolls inside */
+.pin-card-popup .maplibregl-popup-content { overflow-y: auto; overscroll-behavior: contain; }
 .maplibregl-popup-content .popup-actions a.pin-card-link {
   background: rgba(248, 250, 252, 0.92);
   border-color: rgba(248, 250, 252, 0.92);

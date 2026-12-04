@@ -440,7 +440,6 @@ if (!window.maplibregl) {
   throw new Error("MapLibre missing");
 }
 
-const showStatus = () => {};
 
 // landing camera. a page may open on the visitor's own country
 // (REGION_CONFIG.homeView === "auto", the global map): the device timezone
@@ -787,6 +786,10 @@ const map = new maplibregl.Map({
   maxZoom: 18,
   minZoom: IS_MOBILE ? CONFIG.mobileMinZoom : CONFIG.desktopMinZoom
 });
+// the map stays reachable by its name from outside the runtime (the
+// minified copy keeps its other names to itself), for measuring tools and the
+// browser's console
+window.map = map;
 map.setStyle(initialStyle, basemapStyleOptions());// the map region says which keys move it
 map.getCanvas().setAttribute("aria-describedby", "map-keys");
 
@@ -1302,13 +1305,13 @@ const OTHER_TRADITION_NAMES = {
   unitarian_universalist: "Unitarian Universalist", pagan: "Pagan", druze: "Druze", yazidi: "Yazidi",
   mandaean: "Mandaean", rastafarian: "Rastafari", tenrikyo: "Tenrikyo", caodaism: "Cao Đài",
   confucian: "Confucian", scientologist: "Scientology", chinese_folk: "Chinese folk religion",
-  multifaith: "Multifaith", animist: "Animist", voodoo: "Vodou", eckankar: "Eckankar",
+  multifaith: "Shared or multi-faith", animist: "Animist", voodoo: "Vodou", eckankar: "Eckankar",
   theosophy: "Theosophy", humanist: "Humanist", cheondoism: "Cheondoism", wicca: "Wicca"
 };
 const OTHER_TRADITION_SPELLINGS = {
   bahai_faith: "bahai", jainism: "jain", zoroastrianism: "zoroastrian", parsi: "zoroastrian", spiritualism: "spiritualist",
   paganism: "pagan", rastafari: "rastafarian", scientology: "scientologist", confucianism: "confucian",
-  animism: "animist", vodou: "voodoo", vodun: "voodoo", multi_faith: "multifaith", interfaith: "multifaith",
+  animism: "animist", vodou: "voodoo", vodun: "voodoo", multi_faith: "multifaith", interfaith: "multifaith", interreligious: "multifaith", all_faiths: "multifaith", multireligious: "multifaith", multi_religious: "multifaith", various: "multifaith",
   theosophical: "theosophy", theosophist: "theosophy", humanism: "humanist", wiccan: "wicca", maori_religion: "maori"
 };
 // the key a tag outside the palette is gathered and named under
@@ -2076,12 +2079,19 @@ function openPinCard() {
   if (activePlacePopup) activePlacePopup.remove();
   // no fixed anchor: maplibre turns the card below or beside the pin when
   // above it would leave the viewport; the offsets clear the marker's head
-  const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, offset: PIN_CARD_OFFSETS, maxWidth: "280px" })
+  const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, offset: PIN_CARD_OFFSETS, maxWidth: "280px", className: "pin-card-popup" })
     .setLngLat(pinMarker.getLngLat())
     .setDOMContent((pinCardContent = pinCardElement(pinMarker.getLngLat())))
     .addTo(map);
   pinCard = popup;
   setPinExpanded(true);
+  // the card's text is not covered by the pin's passing note, and the card
+  // keeps between the top controls and the bar (a phone on its side), its
+  // last action within reach as it scrolls inside
+  hideClickHint();
+  requestAnimationFrame(() => {
+    if (pinCard === popup) clampPopupToViewport(popup);
+  });
   popup.on("close", () => {
     if (pinCard === popup) {
       pinCard = null;
@@ -2178,21 +2188,71 @@ function pinMoveWords(from, to, nameWords = "") {
 }
 // the street or suburb the background map names at a point: "on Cuba
 // Street", "in Kilbirnie", or "" where it names none
+// the name of the nearest line in lines ([{ name, coords: [[lng, lat], …] }]
+// or a GeoJSON feature with a LineString or MultiLineString) within metres of
+// at ([lng, lat]), or ""; distances on a local flat projection, fine at street
+// scale
+function nearestLineName(lines, at, metres) {
+  const k = Math.cos((at[1] * Math.PI) / 180) * 111320;
+  const xy = (p) => [(p[0] - at[0]) * k, (p[1] - at[1]) * 110540];
+  const segment = (a, b) => {
+    const [ax, ay] = xy(a);
+    const [bx, by] = xy(b);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = dx || dy ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy))) : 0;
+    return Math.hypot(ax + t * dx, ay + t * dy);
+  };
+  let best = "";
+  let bestDistance = metres;
+  (lines || []).forEach((line) => {
+    const props = (line && line.properties) || {};
+    const name = (line && line.name) || props["name:en"] || props.name || "";
+    const geometry = line && line.geometry;
+    const paths = line && line.coords ? [line.coords]
+      : geometry && geometry.type === "LineString" ? [geometry.coordinates]
+        : geometry && geometry.type === "MultiLineString" ? geometry.coordinates : [];
+    if (!name) return;
+    paths.forEach((path) => {
+      for (let i = 1; i < path.length; i++) {
+        const d = segment(path[i - 1], path[i]);
+        if (d < bestDistance) {
+          bestDistance = d;
+          best = name;
+        }
+      }
+    });
+  });
+  return best;
+}
+// the street a point lies on, or failing that the suburb or town it lies in,
+// read from the background map's loaded tiles (not only the labels drawn
+// near it): "on Cuba Street", "in Te Aro", or ""
 function basemapNameAt(lngLat) {
   try {
-    const at = map.project(lngLat);
+    const at = Array.isArray(lngLat) ? lngLat : [lngLat.lng, lngLat.lat];
     const style = map.getStyle();
-    const named = (kind) => (style.layers || [])
-      .filter((layer) => layer.type === "symbol" && layer["source-layer"] === kind && map.getLayer(layer.id))
-      .map((layer) => layer.id);
-    const nearest = (layers, pad) => {
-      if (!layers.length) return null;
-      const found = map.queryRenderedFeatures([[at.x - pad, at.y - pad], [at.x + pad, at.y + pad]], { layers });
-      return found.map((f) => (f.properties && (f.properties["name:en"] || f.properties.name)) || "").find(Boolean) || null;
+    const read = (kind) => {
+      const sources = [...new Set(((style && style.layers) || []).filter((layer) => layer["source-layer"] === kind && layer.source).map((layer) => layer.source))];
+      const out = [];
+      sources.forEach((source) => {
+        if (map.getSource(source)) out.push(...map.querySourceFeatures(source, { sourceLayer: kind }));
+      });
+      return out;
     };
-    const street = nearest(named("transportation_name"), 24);
+    const street = nearestLineName(read("transportation_name"), at, 60);
     if (street) return `on ${street}`;
-    const place = nearest(named("place"), 80);
+    const places = read("place").filter((f) => f.geometry && f.geometry.type === "Point" && ["suburb", "quarter", "neighbourhood", "village", "town", "city", "hamlet"].includes((f.properties || {}).class));
+    let place = "";
+    let nearest = 3000;
+    places.forEach((f) => {
+      const d = haversineMetres(at, f.geometry.coordinates);
+      const name = (f.properties["name:en"] || f.properties.name || "");
+      if (name && d < nearest) {
+        nearest = d;
+        place = name;
+      }
+    });
     return place ? `in ${place}` : "";
   } catch (err) {
     return "";
@@ -2815,7 +2875,7 @@ async function handlePlaceFeatureClick(feature, fallbackLngLat, opts = {}) {
   foldCensusOnPhone();
   // a place opened while a decade's list is showing offers the way back to
   // recorded starts at that decade
-  const startsBack = timeState.on && timeState.only !== null ? { decade: timeState.decade, only: timeState.only } : null;
+  const startsBack = timeState.on && timeState.only !== null ? { decade: timeState.decade, only: timeState.only, span: timeState.onlySpan } : null;
   // one sheet at a time on a phone: a dot tapped while the list is open
   // takes the same path as a row, so the list steps aside, keeping its
   // place, and the card offers the way back to it
@@ -4292,43 +4352,6 @@ function hideClickHint() {
   }, 350);
 }
 
-function scheduleSearchHintClear(targetCoords) {
-  if (!clickHint || !targetCoords) {
-    hideClickHint();
-    return;
-  }
-  const start = Date.now();
-  const maxWaitMs = 2500;
-  const thresholdPx = 2;
-  const target = { lng: targetCoords[0], lat: targetCoords[1] };
-
-  const check = () => {
-    if (!map || !map.isStyleLoaded()) {
-      if (Date.now() - start < maxWaitMs) {
-        requestAnimationFrame(check);
-      } else {
-        hideClickHint();
-      }
-      return;
-    }
-    const center = map.getCenter();
-    const targetPx = map.project(target);
-    const centerPx = map.project(center);
-    const distance = Math.hypot(targetPx.x - centerPx.x, targetPx.y - centerPx.y);
-    if (distance <= thresholdPx) {
-      hideClickHint();
-      return;
-    }
-    if (Date.now() - start < maxWaitMs) {
-      requestAnimationFrame(check);
-    } else {
-      hideClickHint();
-    }
-  };
-
-  map.once("moveend", check);
-  requestAnimationFrame(check);
-}
 
 // one card at a time (ui suggestions item 1, accepted 2026-11-03): while
 // the onboarding card shows, the census panel stays folded to its bar, and
@@ -5358,7 +5381,8 @@ async function searchCandidates(query, opts = {}) {
   const local = {
     filter,
     places,
-    cities: opts.lookup ? [] : cityCandidates(query, cityPresets),
+    // the page's cities and the further cities it names answer at any zoom
+    cities: opts.lookup ? [] : cityCandidates(query, cityPresets.concat(RC.searchCities || [])),
     countries: opts.lookup ? [] : countryCandidates(query, registryCountries()),
     areas: opts.lookup ? [] : censusSearchCandidates(query).concat(HAS_CENSUS ? [] : cachedAreaCandidates(query, await cachedAreasSoon())),
     labels: []
@@ -5774,21 +5798,6 @@ async function runSearch() {
   if (searchSuggest) await searchSuggest.submit();
 }
 
-// one nudge per session: area searches often precede distance questions.
-// shown in place of the searching hint and self-expiring, so it neither
-// races the arrival hint-clear nor nags.
-function maybeShowPinTip() {
-  if (pinLocation) return false;
-  try {
-    if (sessionStorage.getItem("pow-pin-tip")) return false;
-    sessionStorage.setItem("pow-pin-tip", "1");
-  } catch (error) {
-    // private mode: once per page load is fine
-  }
-  const gesture = IS_MOBILE ? "press and hold the map" : "right-click the map";
-  showClickHint(`Tip: ${gesture} to drop a measuring pin`, { durationMs: 3600 });
-  return true;
-}
 
 searchButton.addEventListener("click", () => void runSearch());
 // the button says when pressing it sends the text to the address service
@@ -5850,22 +5859,11 @@ let compareState = { a: null, b: null, level: null };
 let areaPick = null;
 // "Recorded starts": off by default; on, a decade from the start dates of
 // the places drawn, whether it is playing, and the decades on offer
-const timeState = { on: false, decade: null, playing: false, timer: null, decades: [], ended: null, only: null };
+const timeState = { on: false, decade: null, playing: false, timer: null, decades: [], ended: null, only: null, onlySpan: 10 };
 // the chosen area's extent and the zoom the map arrives at: { extent:
 // [west, south, east, north], zoom }
 let summaryAreaView = null;
 let summaryAreaIsCity = false;
-const EMPTY_COUNTS = {
-  christian: 0,
-  muslim: 0,
-  hindu: 0,
-  buddhist: 0,
-  jewish: 0,
-  sikh: 0,
-  shinto: 0,
-  taoist: 0,
-  unknown: 0
-};
 
 // ---- search-panel filters ----------------------------------------------
 // one clause builder feeds the layer filters, the counts key (which reads
@@ -6421,7 +6419,8 @@ function absenceLine(summary, labels) {
 // taxonomy's religion aliases cover most spellings; this table covers the
 // ones it does not. keys are lower case with spaces as underscores
 const RELIGION_TAG_TABLE = { islamic: "muslim", moslem: "muslim", christianity: "christian", hinduism: "hindu", sikhism: "sikh", judaism: "jewish", buddhism: "buddhist", shintoism: "shinto", taoism: "taoist" };
-const NOT_A_TRADITION = ["none", "no", "yes", "other", "others", "place_of_worship", "religious", "religion", "unspecified", "undefined", "n/a"];
+const NOT_A_TRADITION = ["none", "no", "yes", "other", "others", "place_of_worship", "religious", "religion", "unspecified", "undefined", "n/a",
+  "neutral", "secular", "non_religious", "nonreligious", "not_applicable", "unknown_religion", "none_specified"];
 function religionTagKey(value) {
   return String(value === undefined || value === null ? "" : value).trim().toLowerCase().replace(/\s+/g, "_");
 }
@@ -6583,6 +6582,19 @@ function renderCountsToggle() {
     const text = countsToggle.querySelector(".key-text");
     const taller = countsToggle.getBoundingClientRect().height > plainHeight + 1;
     if (taller || (text && text.scrollWidth > text.clientWidth + 1)) draw(plain);
+    else return;
+  }
+  // a line the pill would clip is shortened by whole clauses, never by an
+  // ellipsis; its spoken name keeps the whole line
+  const clipped = () => {
+    const text = countsToggle.querySelector(".key-text");
+    return Boolean(text) && (text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1);
+  };
+  if (!clipped()) return;
+  for (const shorter of pillShortForms(plain)) {
+    draw(shorter);
+    countsToggle.setAttribute("aria-label", countsToggleName(plain));
+    if (!clipped()) return;
   }
 }
 function syncCountsToggleLabel() {
@@ -7087,6 +7099,29 @@ function setSummaryArea(name, extent = null, zoom = null, opts = {}) {
   if (heading) heading.textContent = summaryHeading(summaryArea, summaryAreaIsCity);
   if (countsToggle) renderCountsToggle();
 }
+// shorter forms of the pill's line, each ending on a whole word, tried in turn
+// until one fits: the trailing clauses go first (the other tags, then the
+// traditions), then the area's name, "(sample)", "mapped" and last the noun;
+// the part that holds the count, and the count itself, are never cut
+function pillShortForms(text) {
+  const out = [];
+  let parts = String(text || "").split(" · ");
+  const counted = Math.max(0, parts.findIndex((part) => /\d/.test(part)));
+  while (parts.length > counted + 1) {
+    parts = parts.slice(0, -1);
+    out.push(parts.join(" · "));
+  }
+  let head = parts[parts.length - 1];
+  const lead = parts.slice(0, -1);
+  [/ in view near .+$/, / \(sample\)$/, /(?<=^\d[\d,]*) mapped(?= places?\b)/, /(?<=^\d[\d,]*) places?$/].forEach((cut) => {
+    const next = head.replace(cut, "");
+    if (next !== head) {
+      head = next;
+      out.push([...lead, head].join(" · "));
+    }
+  });
+  return out;
+}
 // the pill's line with the chosen area's name after the count it qualifies:
 // "30 mapped places in view near Kilbirnie · 3 traditions", never a form that
 // reads as the area's own total
@@ -7309,30 +7344,41 @@ function pinSharedFacts(recA, recB, names, words = [null, null]) {
   if (own[0].length) out.push(`${cap(names[0])}: ${own[0].join("; ")}.`, `${cap(names[1])}: ${own[1].join("; ")}.`);
   return out.join(" ");
 }
-// the pair's views are too small to compare shares when either holds fewer
-// than PAIR_MIN_TOTAL places, or the leading difference rests on fewer than
-// PAIR_MIN_PLACES places in each view
+// how the pair is read, decided once for its sentence and its rows: by
+// counts alone when either view holds fewer than PAIR_MIN_TOTAL places (no
+// share or share bar anywhere); otherwise by shares, the sentence led by the
+// largest difference among the traditions with PAIR_MIN_EACH places in each
+// view or PAIR_MIN_ONE in one; alike when no tradition qualifies or none
+// differs. rows are pinCompareRows' rows, totals each view's count
 const PAIR_MIN_TOTAL = 20;
-const PAIR_MIN_PLACES = 3;
-function pinTooSmall(totalA, totalB) {
-  return (Number(totalA) || 0) < PAIR_MIN_TOTAL || (Number(totalB) || 0) < PAIR_MIN_TOTAL;
-}
-// the one sentence under the pair: the tradition whose share differs most
-// between the two views, with its counts written in; when the views are too
-// small, or the difference rests on a place or two, counts only. names are
-// the columns' names; totals each view's count; "" when nothing is counted
-function pinLargestDifference(rows, names, totals = [null, null]) {
-  const best = (rows || []).filter((r) => r.key !== "unrecorded")
+const PAIR_MIN_EACH = 3;
+const PAIR_MIN_ONE = 5;
+function pinPairReading(rows, totals = [null, null]) {
+  const [ta, tb] = totals.map((t) => Number(t) || 0);
+  if (ta < PAIR_MIN_TOTAL || tb < PAIR_MIN_TOTAL) return { mode: "counts", best: null };
+  const best = (rows || [])
+    .filter((r) => r.key !== "unrecorded" && ((r.a >= PAIR_MIN_EACH && r.b >= PAIR_MIN_EACH) || r.a >= PAIR_MIN_ONE || r.b >= PAIR_MIN_ONE))
     .reduce((top, r) => (!top || Math.abs(r.aShare - r.bShare) > Math.abs(top.aShare - top.bShare) ? r : top), null);
-  if (!best) return "";
+  return best && best.aShare !== best.bShare ? { mode: "shares", best } : { mode: "alike", best: null };
+}
+// the one sentence under the pair. names are the columns' names; totals
+// each view's count; "" when nothing is counted
+function pinLargestDifference(rows, names, totals = [null, null]) {
+  if (!(rows || []).length) return "";
   const [a, b] = names;
   const [ta, tb] = totals.map((t) => Number(t) || 0);
   const n = (v) => Number(v).toLocaleString("en-NZ");
   const of = (count, total) => (total ? `${n(count)} of ${n(total)}` : n(count));
-  if (pinTooSmall(ta, tb) || Math.max(best.a, best.b) < PAIR_MIN_PLACES) {
-    return `These views are too small to compare shares. ${best.word}: ${of(best.a, ta)} mapped places in ${a}, ${of(best.b, tb)} in ${b}.`;
+  const reading = pinPairReading(rows, totals);
+  if (reading.mode === "counts") {
+    const holds = [[a, ta], [b, tb]].filter(([, t]) => t < PAIR_MIN_TOTAL)
+      .map(([name, t]) => `${name} holds ${n(t)} mapped ${t === 1 ? "place" : "places"}`);
+    return `Counts only: ${holds.join(" and ")}, and a share means little under ${PAIR_MIN_TOTAL} places.`;
   }
-  if (best.aShare === best.bShare) return `The traditions hold the same shares in ${a} and ${b}.`;
+  if (reading.mode === "alike") {
+    return `The two views are alike in what can be compared: no tradition with ${PAIR_MIN_EACH} places in each view, or ${PAIR_MIN_ONE} in one, differs in share between ${a} and ${b}.`;
+  }
+  const best = reading.best;
   return `The largest difference is ${best.word}: ${of(best.a, ta)} mapped places in ${a} (${best.aShare}%), ${of(best.b, tb)} in ${b} (${best.bShare}%).`;
 }
 // the rows of the pair: every tradition counted in either view, largest first
@@ -7524,8 +7570,9 @@ function pairSheetHtml(s) {
   const pinnedTitle = pinColumnTitle(pinnedName, pinnedView.total);
   const currentTitle = pinColumnTitle(currentName, current.total);
   const rows = pinCompareRows(pinnedView, current, traditionWordFor);
-  // too few places for a share to mean much: the rows give counts alone
-  const small = pinTooSmall(pinnedView.total, current.total);
+  // too few places for a share to mean much: the rows give counts alone, as
+  // the sentence says
+  const small = pinPairReading(rows, [pinnedView.total, current.total]).mode === "counts";
   // a view Near me chose stays out of links: the link offers the pinned view alone
   const alone = viewCameFromNearMe();
   const linkButton = alone
@@ -7800,6 +7847,9 @@ function restorePinFromAddress() {
   const pinBy = yearOf("pinby");
   const pinLayer = parsePlacesLayer(readHashParam("pinplaces"));
   const back = { center: map.getCenter(), zoom: map.getZoom() };
+  // the live column's census year, as the link's d= set it before the pinned
+  // column's own year was applied
+  const nowYear = HAS_CENSUS ? censusState.year : null;
   map.jumpTo({ center: camera.center, zoom: camera.zoom });
   map.once("idle", () => {
     // the pinned column is measured with its own places layer and year
@@ -7811,6 +7861,10 @@ function restorePinFromAddress() {
       }
       map.jumpTo(back);
       applyPlacesLayer(nowLayer ? nowLayer.layer : "all", nowLayer ? nowLayer.year : null);
+      if (!nowLayer && Number.isFinite(nowYear) && censusState.year !== nowYear) {
+        setCensusYear(nowYear);
+        writeCensusHash();
+      }
       map.once("idle", () => {
         applyStartsCutoff(nowBy);
         ["pin", "pinby", "by", "places", "pinplaces"].forEach((name) => writeHashParam(name, null));
@@ -12100,7 +12154,7 @@ function placesNarrowing() {
   const parts = [];
   if (traditionFocus) parts.push(`${traditionWordFor(traditionFocus)} only`);
   else if (filtersOffCount()) parts.push("filters on");
-  if (timeState.on && timeState.only !== null) parts.push(`recorded start in the ${timeState.only}s`);
+  if (timeState.on && timeState.only !== null) parts.push(`recorded start in the ${decadeSpanWords(timeState.only, timeState.onlySpan)}`);
   else if (timeState.on && timeEndYear() !== null && !timeAtPresent(timeEndYear())) parts.push(`recorded start by ${timeEndYear()}`);
   return parts.join(" · ");
 }
@@ -12193,7 +12247,7 @@ function collectPlaceRows(origin, opts = {}) {
     // under "Recorded starts" the list holds the places started by the decade
     if (timeState.on && feature.layer && feature.layer.id === LAYERS.places && !timeAtPresent(timeEndYear()) && !startedBy(props, timeEndYear())) return;
     // the busiest decade's list, after play has ended
-    if (timeState.on && timeState.only !== null && !startedInDecade(props, timeState.only)) return;
+    if (timeState.on && timeState.only !== null && !startedInDecade(props, timeState.only, timeState.onlySpan)) return;
     const coords = feature.geometry && feature.geometry.type === "Point" ? feature.geometry.coordinates.slice(0, 2) : null;
     if (!coords) return;
     const key = placeListKey(props, coords);
@@ -12258,10 +12312,14 @@ function renderPlacesPanel() {
     }
     else {
       setPlacesCount("No mapped places in this view. An area without dots may be unmapped.");
-      // a searched address with nothing around it: one press looks wider
-      // around the pin, which stays the list's origin
-      if (where.kind === "search" && Array.isArray(where.origin) && map.getZoom() > LOOK_WIDER_MIN_ZOOM && !placesContext.message) {
-        setPlacesMessage("Nothing is mapped in this view.", { label: "Look wider around this pin", run: () => lookWiderAround(where.origin) });
+      // a searched address or a pin with nothing around it: each press looks
+      // wider around the pin, which stays the list's origin, saying how wide
+      // the view now is; at the widest step the list says nothing is mapped
+      // within that distance
+      if ((where.kind === "search" || where.kind === "pin") && Array.isArray(where.origin) && !placesContext.message) {
+        const b = map.getBounds();
+        const offer = lookWiderOffer(map.getZoom(), haversineMetres([b.getWest(), where.origin[1]], [b.getEast(), where.origin[1]]));
+        setPlacesMessage(offer.words, offer.next === null ? null : { label: "Look wider around this pin", run: () => lookWiderAround(where.origin) });
       }
     }
     return;
@@ -12287,11 +12345,25 @@ function renderPlacesPanel() {
     if (again) again.focus({ preventScroll: true });
   }
 }
-// "Look wider around this pin": the map steps out two zooms (not below city
-// zoom) centred on the pin, and the list keeps measuring from it
-const LOOK_WIDER_MIN_ZOOM = 10;
+// "Look wider around this pin": the map steps out two zooms at a time (to
+// zoom 8 at the widest, where the list still lists) centred on the pin, and
+// the list keeps measuring from it
+const LOOK_WIDER_MIN_ZOOM = 8;
 function lookWiderZoom(zoom) {
   return Math.max(LOOK_WIDER_MIN_ZOOM, Math.floor(zoom) - 2);
+}
+// what an empty list says around a pin: the view's width, and the next step
+// out, or, at the widest step, that nothing is mapped within half the view's
+// width. widthMetres is the view's width through the pin
+function lookWiderOffer(zoom, widthMetres) {
+  const km = (m) => {
+    const v = m / 1000;
+    return v < 10 ? Math.max(0.1, Math.round(v * 10) / 10).toLocaleString("en-NZ") : Math.round(v).toLocaleString("en-NZ");
+  };
+  if (!(zoom > LOOK_WIDER_MIN_ZOOM + 0.01)) {
+    return { next: null, words: `Nothing is mapped within about ${km(widthMetres / 2)} km of the pin.` };
+  }
+  return { next: lookWiderZoom(zoom), words: `Nothing is mapped in this view, about ${km(widthMetres)} km across.` };
 }
 function lookWiderAround(origin) {
   const zoom = lookWiderZoom(map.getZoom());
@@ -12417,24 +12489,6 @@ function prefersReducedMotion() {
 // the first fix after Near Me fits the view to the visitor and the five
 // nearest places (no closer than zoom 16, no wider than about 25 km), then
 // opens "Nearest to you"
-function settleMap(timeoutMs = 6000) {
-  return new Promise((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      resolve();
-    };
-    const timer = setTimeout(finish, timeoutMs);
-    if (map.loaded() && !map.isMoving()) {
-      // a frame lets a jump start its tile requests before the check
-      requestAnimationFrame(() => (map.loaded() && !map.isMoving() ? finish() : map.once("idle", finish)));
-    } else {
-      map.once("idle", finish);
-    }
-  });
-}
 const NEAR_ME_ZOOM = 14;
 // resolves once the place tiles for the view now have arrived and drawn, or
 // after timeoutMs; the background map need not have finished
@@ -13429,7 +13483,7 @@ function timeRoot() {
       '<p id="time-count" class="time-count"></p>' +
       '<button type="button" id="time-list" class="counts-link time-list" hidden></button>' +
       '<button type="button" id="time-next" class="counts-link time-next">Next decade with new places</button>' +
-      '<div id="time-ended" class="time-ended" hidden><p id="time-ended-line" role="status"></p><span class="time-ended-actions"><button type="button" id="time-ended-list" class="counts-link"></button><button type="button" id="time-ended-place" class="counts-link"></button></span></div>' +
+      '<div id="time-ended" class="time-ended" hidden><p id="time-ended-line" role="status"></p><span class="time-ended-actions"><span id="time-ended-list" class="time-ended-lists"></span><button type="button" id="time-ended-place" class="counts-link"></button></span></div>' +
       '<p class="time-note">Start dates as recorded in OpenStreetMap, not a history of the places: a place with no recorded start is muted, and one recorded later is an empty ring.</p>' +
       '</section>';
     (document.getElementById("region-root") || document.body).appendChild(root);
@@ -13453,16 +13507,19 @@ function timeRoot() {
     root.querySelector("#time-bars").addEventListener("click", (event) => {
       const bar = event.target instanceof Element ? event.target.closest("[data-decade]") : null;
       const decade = bar ? Number(bar.getAttribute("data-decade")) : NaN;
-      if (Number.isFinite(decade)) listStartsDecade(decade, root.querySelector("#time-list"));
+      if (Number.isFinite(decade)) listStartsDecade(decade, root.querySelector("#time-list"), Number(bar.getAttribute("data-span")) || 10);
     });
     root.querySelector("#time-list").addEventListener("click", () => {
       if (Number.isFinite(timeState.decade)) listStartsDecade(timeState.decade, root.querySelector("#time-list"));
     });
     // the busiest decade's places as a list, and one of them to open
-    root.querySelector("#time-ended-list").addEventListener("click", () => {
-      if (!timeState.ended) return;
-      timeState.only = timeState.ended.decade;
-      openPlacesPanel(null, { opener: root.querySelector("#time-ended-list"), focusHeading: true });
+    root.querySelector("#time-ended-list").addEventListener("click", (event) => {
+      const button = event.target instanceof Element ? event.target.closest("[data-decade]") : null;
+      const decade = button ? Number(button.getAttribute("data-decade")) : NaN;
+      if (!timeState.ended || !Number.isFinite(decade)) return;
+      timeState.only = decade;
+      timeState.onlySpan = 10;
+      openPlacesPanel(null, { opener: button, focusHeading: true });
       refreshPlacesPanel(true);
     });
     root.querySelector("#time-ended-place").addEventListener("click", () => {
@@ -13489,10 +13546,15 @@ function decadeTally(years, decades) {
 }
 // one decade's places as a list: the slider moves to the decade, so every
 // place started in it is drawn, and the list holds those places alone
-function listStartsDecade(decade, opener = null) {
+function listStartsDecade(decade, opener = null, span = 10) {
   if (timeState.playing) setTimePlaying(false);
-  if (timeState.decade !== decade) setTimeDecade(decade);
+  // decades listed together show the last of them on the slider, so all are
+  // drawn
+  const width = Math.max(10, Math.round((Number(span) || 10) / 10) * 10);
+  const shown = [...timeState.decades].reverse().find((d) => d >= decade && d < decade + width) || decade;
+  if (timeState.decade !== shown) setTimeDecade(shown);
   timeState.only = decade;
+  timeState.onlySpan = width;
   openPlacesPanel(null, { opener, focusHeading: true });
   refreshPlacesPanel(true);
   renderTimeControl();
@@ -13506,11 +13568,12 @@ function backToStartsDecade(back) {
   if (Number.isFinite(back.decade) && timeState.decades.includes(back.decade)) setTimeDecade(back.decade);
   if (Number.isFinite(back.only)) {
     timeState.only = back.only;
+    timeState.onlySpan = back.span || 10;
     openPlacesPanel(null, { restore: true, focusHeading: true });
     refreshPlacesPanel(true);
   }
   renderTimeControl();
-  announce(`Recorded starts: the ${back.only ?? back.decade}s.`);
+  announce(`Recorded starts: the ${Number.isFinite(back.only) ? decadeSpanWords(back.only, back.span) : `${back.decade}s`}.`);
 }
 // the decade chosen, with the map, the summary and the list following it
 function setTimeDecade(decade) {
@@ -13609,9 +13672,34 @@ function busiestDecadeSentence(best, dated = null, undated = null) {
   return lead + counts;
 }
 // whether a place's recorded start falls inside a decade
-function startedInDecade(props, decade) {
+function startedInDecade(props, decade, span = 10) {
   const year = tileStartYear((props || {}).start_date);
-  return year !== null && Number.isFinite(decade) && year >= decade && year <= decade + 9;
+  return year !== null && Number.isFinite(decade) && year >= decade && year <= decade + (span === 20 ? 19 : 9);
+}
+// "the 1840s", or "the 1840s and 1850s" for two decades listed together
+function decadeSpanWords(decade, span = 10) {
+  if (!(span > 10)) return `${decade}s`;
+  return span === 20 ? `${decade}s and ${decade + 10}s` : `${decade}s to ${decade + span - 10}s`;
+}
+// the decade bars' tap targets: one per decade, or, where a decade's share of
+// the row is narrower than minWidth px, one per two decades (the later one
+// alone at the end). tally is [{ decade, count }]; width the row's px
+function decadeBarTargets(tally, width, minWidth = 24, gap = 2) {
+  const list = tally || [];
+  const one = (t) => ({ decade: t.decade, span: 10, bars: [t] });
+  if (!list.length || !(width > 0)) return list.map(one);
+  // each decade's share of the row with its gap; neighbouring decades share a
+  // target until it is minWidth wide, and a short last group joins the one
+  // before it
+  const per = (width + gap) / list.length;
+  const size = Math.max(1, Math.ceil((minWidth + gap) / per));
+  const groups = [];
+  for (let i = 0; i < list.length; i += size) groups.push(list.slice(i, i + size));
+  if (groups.length > 1 && groups[groups.length - 1].length * per - gap < minWidth) {
+    const last = groups.pop();
+    groups[groups.length - 1] = groups[groups.length - 1].concat(last);
+  }
+  return groups.map((bars) => ({ decade: bars[0].decade, span: 10 * bars.length, bars }));
 }
 // "at present": the latest decade, where every place is listed and the
 // count says how many have no recorded start
@@ -13728,7 +13816,13 @@ function renderTimeControl() {
   const bars = root.querySelector("#time-bars");
   const tally = list.length ? decadeTally(timeDrawnYears(), list) : [];
   const most = Math.max(1, ...tally.map((t) => t.count));
-  const barsHtml = tally.map((t) => `<span class="time-bar${t.decade === timeState.decade ? " time-bar-on" : ""}${timeState.only === t.decade ? " time-bar-listed" : ""}" data-decade="${t.decade}" title="${t.decade}s: ${t.count.toLocaleString("en-NZ")} recorded ${t.count === 1 ? "start" : "starts"}"><span style="height:${t.count ? Math.max(8, Math.round((100 * t.count) / most)) : 0}%"></span></span>`).join("");
+  const listed = (d) => timeState.only !== null && d >= timeState.only && d < timeState.only + (timeState.onlySpan || 10);
+  const barHtml = (t) => `<span class="time-bar${t.decade === timeState.decade ? " time-bar-on" : ""}${listed(t.decade) ? " time-bar-listed" : ""}"><span style="height:${t.count ? Math.max(8, Math.round((100 * t.count) / most)) : 0}%"></span></span>`;
+  // each tap target at least 24 px wide, the bars it lists inside it
+  const barsHtml = decadeBarTargets(tally, bars.clientWidth).map((g) => {
+    const starts = g.bars.reduce((sum, t) => sum + t.count, 0);
+    return `<span class="time-bar-target" style="flex-grow:${g.bars.length}" data-decade="${g.decade}" data-span="${g.span}" title="${decadeSpanWords(g.decade, g.span)}: ${starts.toLocaleString("en-NZ")} recorded ${starts === 1 ? "start" : "starts"}">${g.bars.map(barHtml).join("")}</span>`;
+  }).join("");
   if (bars.innerHTML !== barsHtml) bars.innerHTML = barsHtml;
   bars.hidden = !tally.length;
   const listButton = root.querySelector("#time-list");
@@ -13747,7 +13841,10 @@ function renderTimeControl() {
     const line = busiestDecadeSentence(timeState.ended, sNow ? Math.max(0, (sNow.timeDrawn || 0) - (sNow.timeUndated || 0)) : null, sNow ? sNow.timeUndated || 0 : null);
     const lineEl = root.querySelector("#time-ended-line");
     if (lineEl.textContent !== line) lineEl.textContent = line;
-    root.querySelector("#time-ended-list").textContent = `List the ${timeState.ended.decade}s places`;
+    // a link for each decade that ties for the most
+    const endedHtml = (timeState.ended.tied || [timeState.ended.decade]).map((d) => `<button type="button" class="counts-link" data-decade="${d}">List the ${d}s places</button>`).join("");
+    const endedLists = root.querySelector("#time-ended-list");
+    if (endedLists.innerHTML !== endedHtml) endedLists.innerHTML = endedHtml;
     const placeButton = root.querySelector("#time-ended-place");
     placeButton.hidden = !endedPlace;
     if (endedPlace) placeButton.textContent = `Open ${placeDisplayName(endedPlace.props)}`;
@@ -13808,8 +13905,21 @@ map.once("idle", syncTimeAvailable);
   };
   if (parts.length) {
     measure();
-    if (typeof ResizeObserver === "function") parts.forEach((el) => new ResizeObserver(measure).observe(el));
-    if (typeof MutationObserver === "function") parts.forEach((el) => new MutationObserver(measure).observe(el, { attributes: true, attributeFilter: ["hidden", "class", "style"] }));
+    // the census row moves without changing size when the summary pill above
+    // it grows (a long line at 320 px): measured again a frame after the pill
+    // resizes, and whenever the map's banner shows, so the banner is placed by
+    // where the row is now
+    const later = () => requestAnimationFrame(measure);
+    const pill = document.getElementById("counts-toggle");
+    const banner = document.getElementById("map-banner");
+    if (typeof ResizeObserver === "function") {
+      parts.forEach((el) => new ResizeObserver(measure).observe(el));
+      if (pill) new ResizeObserver(later).observe(pill);
+    }
+    if (typeof MutationObserver === "function") {
+      parts.forEach((el) => new MutationObserver(measure).observe(el, { attributes: true, attributeFilter: ["hidden", "class", "style"] }));
+      if (banner) new MutationObserver(later).observe(banner, { attributes: true, attributeFilter: ["hidden"] });
+    }
     window.addEventListener("resize", measure);
   }
 }

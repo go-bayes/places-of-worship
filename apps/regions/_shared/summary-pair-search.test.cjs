@@ -25,9 +25,9 @@ const sandbox = {
   geocodeZoom: (kind) => ({ City: 12, Town: 12, Suburb: 14, Village: 14, Locality: 14 }[kind] || 15)
 };
 vm.createContext(sandbox);
-vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_PLACES", "LOOKUP_TIMEOUT_MS"].map(constant).join("") +
+vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "LOOKUP_TIMEOUT_MS"].map(constant).join("") +
   ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "haversineMetres", "summaryTotalLine", "summaryFooterLine", "summaryCoverageWords",
-    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinTooSmall", "pinLargestDifference", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
+    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinPairReading", "pinLargestDifference", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
     "pinCompareRows", "pinLinkHash", "shareableView", "roundNearFixes", "cameraHashValue", "readyPairCities",
     "localSearchCandidates", "basemapLabelCandidates", "withoutCityRepeats", "censusLevelsFromPage", "cachedAreaEntries", "cachedAreaCandidates",
     "plausibleAddresses", "searchButtonWords", "readyCompareLabel", "lookupStageWords", "noResultWords"].map(lift).join("\n") +
@@ -91,29 +91,70 @@ assert.equal(call("pinColumnTitle", "View near Wellington", 34), "View near Well
 assert.equal(call("pinColumnTitle", "View near Wellington", 1), "View near Wellington (1 place)");
 checks += 4;
 
-// one sentence names the largest difference, with its counts; a view under
-// PAIR_MIN_TOTAL places, or a difference resting on fewer than
-// PAIR_MIN_PLACES places, gives counts only
+// the pair is read once, for its sentence and its rows: a view under
+// PAIR_MIN_TOTAL places gives counts alone, with no share anywhere; else the
+// sentence leads with the largest difference among the traditions with
+// PAIR_MIN_EACH places in each view or PAIR_MIN_ONE in one; else the views
+// are alike in what can be compared
 const rows = [
   { key: "christian", word: "Christian", a: 32, b: 7, aShare: 88.9, bShare: 77.8 },
   { key: "muslim", word: "Muslim", a: 1, b: 1, aShare: 2.8, bShare: 11.1 },
   { key: "unrecorded", word: "Tradition not recorded", a: 0, b: 4, aShare: 0, bShare: 40 }
 ];
+assert.equal(call("pinPairReading", rows, [36, 9]).mode, "counts");
 assert.equal(call("pinLargestDifference", rows, ["the view near Wellington", "the view near Kilbirnie"], [36, 9]),
-  "These views are too small to compare shares. Christian: 32 of 36 mapped places in the view near Wellington, 7 of 9 in the view near Kilbirnie.");
-assert.equal(call("pinTooSmall", 36, 9), true);
-assert.equal(call("pinTooSmall", 36, 20), false);
-const big = [
-  { key: "christian", word: "Christian", a: 99, b: 30, aShare: 93.4, bShare: 96.8 },
-  { key: "muslim", word: "Muslim", a: 2, b: 1, aShare: 1.9, bShare: 3.2 }
+  "Counts only: the view near Kilbirnie holds 9 mapped places, and a share means little under 20 places.");
+assert.equal(call("pinLargestDifference", rows, ["A", "B"], [12, 9]),
+  "Counts only: A holds 12 mapped places and B holds 9 mapped places, and a share means little under 20 places.");
+assert.equal(call("pinPairReading", rows, [36, 20]).mode, "shares", "20 places in each view is enough");
+// the pairs a check found misread: Wellington (34) beside Auckland (165)
+const wellingtonAuckland = [
+  { key: "christian", word: "Christian", a: 29, b: 146, aShare: 85.3, bShare: 88.5 },
+  { key: "unrecorded", word: "Tradition not recorded", a: 0, b: 8, aShare: 0, bShare: 4.8 },
+  { key: "other", word: "Other traditions", a: 1, b: 4, aShare: 2.9, bShare: 2.4 },
+  { key: "muslim", word: "Muslim", a: 1, b: 3, aShare: 2.9, bShare: 1.8 },
+  { key: "buddhist", word: "Buddhist", a: 2, b: 0, aShare: 5.9, bShare: 0 },
+  { key: "hindu", word: "Hindu", a: 0, b: 2, aShare: 0, bShare: 1.2 },
+  { key: "jewish", word: "Jewish", a: 1, b: 2, aShare: 2.9, bShare: 1.2 }
 ];
-assert.equal(call("pinLargestDifference", big, ["the view near Wellington", "the view near Kilbirnie"], [106, 31]),
-  "The largest difference is Christian: 99 of 106 mapped places in the view near Wellington (93.4%), 30 of 31 in the view near Kilbirnie (96.8%).");
-const thin = [{ key: "muslim", word: "Muslim", a: 2, b: 0, aShare: 1.9, bShare: 0 }, { key: "christian", word: "Christian", a: 98, b: 30, aShare: 92.5, bShare: 93.75 }];
-assert.equal(call("pinLargestDifference", thin, ["A", "B"], [106, 32]), "These views are too small to compare shares. Muslim: 2 of 106 mapped places in A, 0 of 32 in B.", "a difference of two places is no share");
-assert.equal(call("pinLargestDifference", [{ key: "christian", word: "Christian", a: 25, b: 25, aShare: 50, bShare: 50 }], ["A", "B"], [50, 50]), "The traditions hold the same shares in A and B.");
+assert.equal(call("pinLargestDifference", wellingtonAuckland, ["the view near Wellington", "the view near Auckland"], [34, 165]),
+  "The largest difference is Christian: 29 of 34 mapped places in the view near Wellington (85.3%), 146 of 165 in the view near Auckland (88.5%).");
+// 42 beside 35
+const fortyTwoThirtyFive = [
+  { key: "christian", word: "Christian", a: 37, b: 32, aShare: 88.1, bShare: 91.4 },
+  { key: "buddhist", word: "Buddhist", a: 2, b: 0, aShare: 4.8, bShare: 0 },
+  { key: "jewish", word: "Jewish", a: 1, b: 1, aShare: 2.4, bShare: 2.9 },
+  { key: "muslim", word: "Muslim", a: 1, b: 1, aShare: 2.4, bShare: 2.9 },
+  { key: "other", word: "Other traditions", a: 1, b: 1, aShare: 2.4, bShare: 2.9 }
+];
+assert.equal(call("pinPairReading", fortyTwoThirtyFive, [42, 35]).best.key, "christian", "Buddhist's 2 places do not lead");
+// 29 beside 106
+const twentyNineHundredSix = [
+  { key: "christian", word: "Christian", a: 26, b: 95, aShare: 89.7, bShare: 89.6 },
+  { key: "buddhist", word: "Buddhist", a: 2, b: 1, aShare: 6.9, bShare: 0.9 },
+  { key: "muslim", word: "Muslim", a: 1, b: 4, aShare: 3.4, bShare: 3.8 },
+  { key: "jewish", word: "Jewish", a: 0, b: 3, aShare: 0, bShare: 2.8 }
+];
+assert.equal(call("pinPairReading", twentyNineHundredSix, [29, 106]).best.key, "christian");
+// the adequate desktop pair, 42 beside 295: a gap on 2 and 4 places never leads
+const fortyTwoTwoNinetyFive = [
+  { key: "christian", word: "Christian", a: 37, b: 251, aShare: 88.1, bShare: 85.1 },
+  { key: "buddhist", word: "Buddhist", a: 2, b: 4, aShare: 4.8, bShare: 1.4 }
+];
+assert.equal(call("pinLargestDifference", fortyTwoTwoNinetyFive, ["A", "B"], [42, 295]),
+  "The largest difference is Christian: 37 of 42 mapped places in A (88.1%), 251 of 295 in B (85.1%).");
+// 5 places in one view qualify on their own
+assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 5, b: 0, aShare: 10, bShare: 0 }, { key: "christian", word: "Christian", a: 45, b: 48, aShare: 90, bShare: 96 }], [50, 50]).best.key, "muslim");
+assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 4, b: 0, aShare: 8, bShare: 0 }, { key: "christian", word: "Christian", a: 46, b: 48, aShare: 92, bShare: 96 }], [50, 50]).best.key, "christian", "4 places in one view and none in the other do not lead");
+// alike: no tradition qualifies, or none differs
+assert.equal(call("pinLargestDifference", [{ key: "christian", word: "Christian", a: 25, b: 25, aShare: 50, bShare: 50 }, { key: "muslim", word: "Muslim", a: 2, b: 0, aShare: 4, bShare: 0 }], ["A", "B"], [50, 50]),
+  "The two views are alike in what can be compared: no tradition with 3 places in each view, or 5 in one, differs in share between A and B.");
+assert.equal(call("pinPairReading", [{ key: "unrecorded", word: "Tradition not recorded", a: 30, b: 10, aShare: 100, bShare: 100 }], [30, 20]).mode, "alike");
 assert.equal(call("pinLargestDifference", [], ["A", "B"]), "");
-checks += 7;
+// the rows follow the same reading: no share or bar in the counts reading
+assert.match(lift("pairSheetHtml"), /const small = pinPairReading\(rows, \[pinnedView\.total, current\.total\]\)\.mode === "counts";/);
+assert.match(lift("pairSheetHtml"), /\$\{small \? "" : bar\(r\.aShare, colour\)\}/);
+checks += 15;
 
 // the pair's link carries each view's recorded-start year beside its camera
 const pinned = { c: [174.7765, -41.2905], z: 14, by: 1959 };

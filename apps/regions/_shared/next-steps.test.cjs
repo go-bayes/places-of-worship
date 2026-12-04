@@ -22,8 +22,11 @@ function constant(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["LOOK_WIDER_MIN_ZOOM"].map(constant).join("") +
-  ["escText", "decadeTally", "nameWithPunctHtml", "wholeWordsPrefixes", "reportNextWords", "parseAreaAddress", "lookWiderZoom", "censusYearMovedWords"].map(lift).join("\n") +
+vm.runInContext(["LOOK_WIDER_MIN_ZOOM", "SEARCH_MIN_CHARS", "RELIGION_TAG_TABLE", "NOT_A_TRADITION", "OTHER_TRADITION_NAMES", "OTHER_TRADITION_SPELLINGS"].map(constant).join("") +
+  ["escText", "decadeTally", "nameWithPunctHtml", "wholeWordsPrefixes", "reportNextWords", "parseAreaAddress", "lookWiderZoom", "lookWiderOffer", "censusYearMovedWords",
+    "decadeBarTargets", "decadeSpanWords", "startedInDecade", "pillShortForms", "nearestLineName", "cityCandidates", "searchFold", "fuzzyFold", "editDistance", "nearMiss",
+    "religionTagKey", "religionTagMap", "religionReading", "focusKeyFor", "otherTraditionKey", "otherTraditionName"].map(lift).join("\n") +
+  "\nfunction tileStartYear(v) { const m = /^(\\d{4})/.exec(String(v || \"\")); return m ? Number(m[1]) : null; }" +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
 let checks = 0;
@@ -59,11 +62,16 @@ assert.equal(call("parseAreaAddress", "TA:047"), null);
 assert.equal(call("parseAreaAddress", ""), null);
 checks += 3;
 
-// "Look wider" steps out two whole zooms, never past a city's width
+// "Look wider" steps out two whole zooms at a time, to zoom 8 at the widest,
+// saying how wide the view is, and at the widest says nothing is mapped
+// within half its width
 assert.equal(call("lookWiderZoom", 14.6), 12);
-assert.equal(call("lookWiderZoom", 11), 10);
-assert.equal(call("lookWiderZoom", 8), 10);
-checks += 3;
+assert.equal(call("lookWiderZoom", 11), 9);
+assert.equal(call("lookWiderZoom", 9), 8);
+assert.deepEqual(call("lookWiderOffer", 12, 9400), { next: 10, words: "Nothing is mapped in this view, about 9.4 km across." });
+assert.deepEqual(call("lookWiderOffer", 10, 37600), { next: 8, words: "Nothing is mapped in this view, about 38 km across." });
+assert.deepEqual(call("lookWiderOffer", 8, 150000), { next: null, words: "Nothing is mapped within about 75 km of the pin." });
+checks += 6;
 
 // the first census has none before it: the note says why the year moved
 assert.equal(call("censusYearMovedWords", { year: 2023, from: 2018 }), "Showing 2023: 2018 is the first census here, with none before it to compare.");
@@ -79,5 +87,68 @@ checks += 2;
 const guide = fs.readFileSync(path.join(__dirname, "..", "..", "guides", "definition.html"), "utf8");
 assert.match(guide, /<p class="purpose" id="map-counts">The map's dots and counts are OpenStreetMap records that the project has not reviewed/);
 checks += 1;
+
+// the decade bars' tap targets are 24 px wide at least: one per decade, or
+// neighbouring decades together where a decade alone is narrower, a short
+// last group joining the one before; decades listed together
+const tally = [1840, 1850, 1860, 1870, 1880].map((decade) => ({ decade, count: 1 }));
+assert.deepEqual(call("decadeBarTargets", tally, 200).map((t) => [t.decade, t.span]), [[1840, 10], [1850, 10], [1860, 10], [1870, 10], [1880, 10]]);
+assert.deepEqual(call("decadeBarTargets", tally, 100).map((t) => [t.decade, t.span, t.bars.length]), [[1840, 20, 2], [1860, 30, 3]]);
+const nineteen = Array.from({ length: 19 }, (_, i) => ({ decade: 1840 + 10 * i, count: 1 }));
+for (const width of [214, 284]) {
+  const groups = call("decadeBarTargets", nineteen, width);
+  const realised = (len) => ((width - 2 * (groups.length - 1)) * len) / 19;
+  assert.ok(groups.every((g) => realised(g.bars.length) >= 24), `every target 24 px wide at ${width} px`);
+  assert.equal(groups.reduce((n, g) => n + g.bars.length, 0), 19);
+}
+assert.equal(call("decadeSpanWords", 1840, 30), "1840s to 1860s");
+assert.equal(call("decadeSpanWords", 1840, 20), "1840s and 1850s");
+assert.equal(call("decadeSpanWords", 1840), "1840s");
+assert.equal(call("startedInDecade", { start_date: "1859" }, 1840, 20), true);
+assert.equal(call("startedInDecade", { start_date: "1859" }, 1840), false);
+// when decades tie, the end of play links each one
+assert.match(lift("renderTimeControl"), /\(timeState\.ended\.tied \|\| \[timeState\.ended\.decade\]\)\.map\(\(d\) => `<button type="button" class="counts-link" data-decade="\$\{d\}">List the \$\{d\}s places<\/button>`\)/);
+checks += 12;
+
+// the pill is shortened by whole clauses, never cut by an ellipsis: the other
+// tags, then the traditions, then the area, "(sample)", "mapped" and the noun;
+// the count stays whole
+assert.deepEqual(call("pillShortForms", "3,425 places (sample) · 14 traditions · 3 other tags"),
+  ["3,425 places (sample) · 14 traditions", "3,425 places (sample)", "3,425 places", "3,425"]);
+assert.deepEqual(call("pillShortForms", "30 mapped places in view near Kilbirnie · 3 traditions"),
+  ["30 mapped places in view near Kilbirnie", "30 mapped places", "30 places", "30"]);
+assert.deepEqual(call("pillShortForms", "Partial coverage · 54 places loaded"), [], "the clause with the count is never dropped");
+assert.deepEqual(call("pillShortForms", "Showing Christian: 57 of 62"), []);
+checks += 4;
+
+// a keyboard pin move names the nearest street from the background map's
+// loaded lines, within 60 m
+const lines = [
+  { properties: { name: "Cuba Street" }, geometry: { type: "LineString", coordinates: [[174.7745, -41.2930], [174.7745, -41.2900]] } },
+  { properties: { name: "Dixon Street", "name:en": "Dixon Street" }, geometry: { type: "MultiLineString", coordinates: [[[174.7700, -41.2915], [174.7800, -41.2915]]] } }
+];
+assert.equal(call("nearestLineName", lines, [174.7748, -41.2925], 60), "Cuba Street", "about 25 m from Cuba Street");
+assert.equal(call("nearestLineName", lines, [174.7760, -41.2916], 60), "Dixon Street", "about 11 m from Dixon Street");
+assert.equal(call("nearestLineName", lines, [174.7900, -41.2800], 60), "", "nothing within 60 m");
+assert.match(lift("basemapNameAt"), /querySourceFeatures\(source, \{ sourceLayer: kind \}\)/, "read from the loaded tiles, not the drawn labels");
+checks += 4;
+
+// a city typed at any zoom: the page's cities and the further cities it names
+const presets = [{ label: "Wellington", coords: [174.78, -41.29], zoom: 10 }, { label: "Christchurch", coords: [172.64, -43.53] }, { label: "Auckland", coords: [174.76, -36.85] }];
+assert.equal(call("cityCandidates", "christchurch", presets)[0].label, "Christchurch");
+assert.equal(call("cityCandidates", "auckalnd", presets)[0].label, "Auckland", "a misspelt city");
+assert.match(source, /cities: opts\.lookup \? \[\] : cityCandidates\(query, cityPresets\.concat\(RC\.searchCities \|\| \[\]\)\),/);
+const globalPage = fs.readFileSync(path.join(__dirname, "..", "..", "global", "index.html"), "utf8");
+assert.match(globalPage, /searchCities: \[[\s\S]*\{ label: "Christchurch", coords: \[172\.6362, -43\.5321\] \}/);
+checks += 4;
+
+// a tag that names no faith is never shown as a tradition: "neutral" counts as
+// not recorded, and a shared room's tag is "Shared or multi-faith"
+const tags = vm.runInContext("religionTagMap(null, ['christian', 'muslim'])", sandbox);
+assert.equal(vm.runInContext("(t) => focusKeyFor('neutral', ['christian', 'muslim'], t)", sandbox)(tags), "unrecorded");
+assert.equal(vm.runInContext("(t) => focusKeyFor('Secular', ['christian', 'muslim'], t)", sandbox)(tags), "unrecorded");
+assert.equal(call("otherTraditionName", call("otherTraditionKey", "interfaith")), "Shared or multi-faith");
+assert.equal(call("otherTraditionName", call("otherTraditionKey", "multifaith")), "Shared or multi-faith");
+checks += 4;
 
 console.log(`next-steps.test.cjs ok (${checks} checks)`);

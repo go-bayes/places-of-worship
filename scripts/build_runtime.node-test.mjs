@@ -52,6 +52,19 @@ test("the minified core and part share top-level names, as two classic scripts w
   assert.equal(result.words, "kia ora Aroha");
 });
 
+test("a core with no parts keeps its names to itself and hands window what it sets there", () => {
+  const src = "const greeting = 'kia ora';\nfunction unused() { return 1; }\nwindow.words = greeting + ' koutou';\n";
+  const { core, parts } = splitRuntime(src);
+  assert.deepEqual(Object.keys(parts), []);
+  const out = outputs(src)["apps/regions/_shared/region-map.min.js"];
+  assert.doesNotMatch(out, /unused/);
+  const context = createContext({});
+  context.window = context;
+  runInContext(minify(core, { scoped: true }), context);
+  assert.equal(runInContext("typeof greeting", context), "undefined");
+  assert.equal(runInContext("words", context), "kia ora koutou");
+});
+
 test("the committed minified files are current", () => {
   const files = outputs(readFileSync(join(ROOT, "apps/regions/_shared/region-map.js"), "utf8"));
   for (const [path, text] of Object.entries(files)) {
