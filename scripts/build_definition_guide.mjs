@@ -131,6 +131,7 @@ const render = (markdown) => {
         <p>${inline(example)}</p>
         <p class="opening-criteria"><a href="#${criteria.id}">Read the criteria</a></p>
       </div>
+      <p class="purpose" id="map-counts">The map's dots and counts are OpenStreetMap records that the project has not reviewed: the criteria below say what a reviewed place of worship must meet, and a mapped place has not yet been checked against them.</p>
 ${intro.map((text) => `      <p class="purpose">${inline(text)}</p>
 `).join("")}      <nav class="site-nav" aria-label="Guide links">
         <a href="ra.html">RA field guide</a>
