@@ -2161,6 +2161,9 @@ span.pair-side { padding: 4px 6px; }
   .pair-rows li { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
   .pair-rows li > .pair-word { grid-column: 1 / -1; }
   .pair-side-name { display: block; }
+  /* each count is labelled with its view, so a short sheet drops the names
+     row above them */
+  .pair-compact .pair-heads:not(:has(+ .pair-rules)) { display: none; }
 }
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .pin-pair {
@@ -2326,3 +2329,14 @@ span.pair-side { padding: 4px 6px; }
 }
 #counts { scroll-padding-bottom: 56px; }
 #counts #countsAbout { padding-bottom: 8px; }
+
+/* a short or narrow pair: the columns headed by name alone, the totals
+   under the rows, and the title and rule line kept tight, so the first rows
+   show on opening */
+.pair-totals { display: grid; gap: 2px; margin: 6px 0 4px; font-size: 0.8125rem; line-height: 1.35; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pair-compact .pair-heads { padding-top: 4px; padding-bottom: 4px; }
+@media (max-height: 480px), (max-width: 360px) {
+  .pin-pair > .sheet-head { padding-top: 6px; padding-bottom: 6px; }
+  .pin-pair .pair-sub { margin-bottom: 4px; }
+  .pin-pair .pair-body.pair-compact { padding-top: 4px; }
+}

@@ -8221,8 +8221,12 @@ function pairSheetHtml(s) {
   // the names and counts stay in view as the rows scroll where the screen
   // has the height; what each column counts is said once when the two
   // agree, and under each name only when they differ
+  // a short or narrow screen heads each column by its name alone and gives
+  // the totals under the rows, so the rows show on opening
+  const compact = pairCompactScreen();
   const head = (name, rec) => `<div class="pair-head"><span class="pair-head-name" dir="auto">${escText(name)}</span>` +
-    `<span class="pair-head-count">${escText(pairViewTotalWords(rec.b, rec.total))}</span></div>`;
+    (compact ? "" : `<span class="pair-head-count">${escText(pairViewTotalWords(rec.b, rec.total))}</span>`) + `</div>`;
+  const totalsLine = `<p class="pair-totals">${[[pinnedName, pinnedView], [currentName, current]].map(([name, rec]) => `<span><span dir="auto">${escText(name)}</span>: ${escText(pairViewTotalWords(rec.b, rec.total))}</span>`).join("")}</p>`;
   const ruleLines = pairRuleLines([pinnedView, current], words);
   const rule = (line) => `<span class="pair-head-rule">${escText(line)}</span>`;
   const shortNames = pairShortNames([pinnedName, currentName]);
@@ -8273,16 +8277,16 @@ function pairSheetHtml(s) {
   const table = `<div class="pair-heads"><span class="pair-heads-lead" aria-hidden="true"></span>${head(pinnedName, pinnedView)}${head(currentName, current)}</div>` +
     (ruleLines.each ? `<div class="pair-rules"><span class="pair-heads-lead" aria-hidden="true"></span>${rule(ruleLines.each[0])}${rule(ruleLines.each[1])}</div>` : "") +
     `<ul class="pair-rows" aria-label="Traditions, ${small ? "by size" : "by the size of the difference"}">${ordered.map(rowHtml).join("")}</ul>`;
-  // a short screen (under 480 px high: a phone on its side, 200 and 400 per
-  // cent) reads the rule line, the counts and the rows first, then the
-  // sentence, so rows show on opening
-  const compact = pairCompactScreen();
+  // a short or narrow screen (under 480 px high: a phone on its side, 200
+  // and 400 per cent; or 360 px wide and under) reads the names and the rows
+  // first, then the rule line, the totals and the sentence, so rows show on
+  // opening
   // the title and close button are the sheet's fixed head; everything under
   // them scrolls as one where the screen is short
   return `<div class="sheet-head"><div class="sheet-titles"><h2 id="pair-heading" tabindex="-1" dir="auto">${escText(pinPairTitle([pinnedName, currentName]))}</h2></div>` +
     `<button type="button" class="panel-close" data-pin="close" aria-label="Close the pair"><span aria-hidden="true">×</span></button></div>` +
     `<div class="pair-scroll"><div class="pair-body${compact ? " pair-compact" : ""}">` +
-    sub + (compact ? table + finding : finding + table) +
+    (compact ? table + sub + totalsLine + finding : sub + finding + table) +
     `<p class="pair-note">Choose a number to list that view's places of the tradition.${ruleLines.each && ruleLines.shared ? ` Both views: ${escText(ruleLines.shared.charAt(0).toLowerCase() + ruleLines.shared.slice(1))}.` : ""} The pinned counts stay on this device.${pairHeldCurrent ? " The outlines show each view: solid and dark with a white dot for this view, dashed and amber with an amber dot for the pinned view." : ""}</p>` +
     linkNote + `</div>` +
     // the actions are the sheet's foot, outside the part that scrolls, so no
@@ -8292,7 +8296,7 @@ function pairSheetHtml(s) {
 }
 // a screen under 480 px high, where the pair reads its rows first
 function pairCompactScreen() {
-  return typeof window.matchMedia === "function" && window.matchMedia("(max-height: 480px)").matches;
+  return typeof window.matchMedia === "function" && window.matchMedia("(max-height: 480px), (max-width: 360px)").matches;
 }
 // the pair before its second view is chosen
 function pairChooseHtml(name) {
@@ -15437,7 +15441,13 @@ function measureBox(box) {
   const layers = summaryLayers(map.getZoom(), mode).filter((id) => map.getLayer(id));
   const a = map.project([box[0], box[3]]);
   const b = map.project([box[2], box[1]]);
-  const features = layers.length ? map.queryRenderedFeatures([[a.x, a.y], [b.x, b.y]], { layers }) : [];
+  // a dot counts when its point lies in the box, not when its drawn circle
+  // reaches into it, so the count is the same at every zoom
+  const inBox = (f) => {
+    const c = f.geometry && f.geometry.type === "Point" ? f.geometry.coordinates : null;
+    return !c || (c[0] >= box[0] && c[0] <= box[2] && c[1] >= box[1] && c[1] <= box[3]);
+  };
+  const features = layers.length ? map.queryRenderedFeatures([[a.x, a.y], [b.x, b.y]], { layers }).filter(inBox) : [];
   const tally = traditionTally(features, KNOWN_RELIGIONS, religionTags || (religionTags = religionTagMap(null, KNOWN_RELIGIONS)));
   return { state: "ready", ...tally, sampled: false, partial: false, coverage: null, period: mode === "period" };
 }
