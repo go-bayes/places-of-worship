@@ -444,7 +444,8 @@ if (!window.maplibregl) {
 // landing camera. a page may open on the visitor's own country
 // (REGION_CONFIG.homeView === "auto", the global map): the device timezone
 // names a country without any permission prompt, and the generated table
-// window.POW_TZ_HOME (apps/shared/data/tz-home.js, loaded by the page)
+// window.POW_TZ_HOME (apps/shared/data/tz-home.js, which the global map loads
+// inside apps/shared/map-boot-home.js)
 // gives that country's camera. a shared link's #map= camera still wins,
 // because maplibre applies the hash after the constructor camera; an
 // unknown zone, a missing table or a page without the key keeps the page's

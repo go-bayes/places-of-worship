@@ -12,6 +12,10 @@
 // runtimePartReady("<part>"), so the readable source, run whole, finds every
 // part already present.
 //
+// and, for the global map, apps/shared/map-boot-home.js: the time-zone table
+// (apps/shared/data/tz-home.js) and map-boot.js in one plain script, so the
+// page waits on one small script before the opening view's requests start.
+//
 //   node scripts/build_runtime.mjs           rewrite the minified files
 //   node scripts/build_runtime.mjs --check   exit 1 if any is stale or missing
 //
@@ -75,9 +79,17 @@ export function outputs(source) {
   return files;
 }
 
+// the global map's boot script: the time-zone table, then map-boot.js, each
+// as written
+export const BOOT_HOME = "apps/shared/map-boot-home.js";
+export function bootHome(table, boot) {
+  return `/* generated from shared/data/tz-home.js and shared/map-boot.js by scripts/build_runtime.mjs: edit those and rerun */\n${table.trimEnd()}\n${boot.trimEnd()}\n`;
+}
+
 function main() {
   const check = process.argv.includes("--check");
   const files = outputs(readFileSync(join(ROOT, SOURCE), "utf8"));
+  files[BOOT_HOME] = bootHome(readFileSync(join(ROOT, "apps/shared/data/tz-home.js"), "utf8"), readFileSync(join(ROOT, "apps/shared/map-boot.js"), "utf8"));
   const stale = [];
   for (const [path, text] of Object.entries(files)) {
     const full = join(ROOT, path);

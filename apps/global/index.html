@@ -8,6 +8,9 @@
   <title>World map · religionmap.org</title>
   <link rel="preconnect" href="https://api.maptiler.com" crossorigin>
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
+  <link rel="preload" href="../shared/map-boot-home.js?v=20261210a" as="script" fetchpriority="high">
+  <link rel="preload" href="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
+  <link rel="preload" href="../regions/_shared/region-map.min.js?v=20261209a" as="script" fetchpriority="high">
   <link href="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../shared/map-shell.min.css?v=20261209a" rel="stylesheet">
   <link href="styles/maplibre-flat.min.css?v=20261209a" rel="stylesheet">
@@ -41,9 +44,6 @@
   </div>
   <script src="config.public.js"></script>
   <script defer src="../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
-  <!-- timezone -> landing camera table, so the map can open on the visitor's
-       own country without a permission prompt (homeView below) -->
-  <script src="../shared/data/tz-home.js?v=20261013a"></script>
   <script>
     // global world map: homeless config — no countryCode, no census, no
     // geocode bias. path bases point one level shallower than country pages.
@@ -149,7 +149,8 @@
       ]
     };
   </script>
-  <script src="../shared/map-boot.js?v=20261205a"></script>
+  <!-- the time-zone table and the opening view's requests in one script, so the map can open on the visitor's own country without a permission prompt (homeView above) -->
+  <script src="../shared/map-boot-home.js?v=20261210a"></script>
   <script defer src="../shared/region-resolve.js?v=20260904a"></script>
   <script defer src="../shared/data/country-registry.js?v=20260903a"></script>
   <script defer src="../regions/_shared/region-map.min.js?v=20261209a"></script>

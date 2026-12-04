@@ -11,11 +11,12 @@ window.POW_TZ_HOME = {zones, cameras}:
            index.html, REGION_CONFIG.center and initialZoom), otherwise
            the registry camera (apps/shared/data/country-registry.json)
 
-The global map (apps/global/index.html) loads the table synchronously and
-opens on the visitor's own country, named by the device timezone without
-any permission prompt; an unknown zone leaves the page's default camera.
-Rerun when a country page launches or changes its camera, or after a
-registry rebuild. The zone table is the IANA tz database's zone.tab
+The global map (apps/global/index.html) loads the table synchronously, as
+part of apps/shared/map-boot-home.js, and opens on the visitor's own
+country, named by the device timezone without any permission prompt; an
+unknown zone leaves the page's default camera. Rerun when a country page
+launches or changes its camera, or after a registry rebuild, then run
+node scripts/build_runtime.mjs to rebuild map-boot-home.js. The zone table is the IANA tz database's zone.tab
 (public domain); the first readable path below is used.
 """
 from __future__ import annotations

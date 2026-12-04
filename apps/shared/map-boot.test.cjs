@@ -75,7 +75,7 @@ for (const page of pages) {
   const at = (re) => html.search(re);
   const config = at(/<script src="[^"]*config\.public\.js"><\/script>/);
   const rcAt = html.indexOf("window.REGION_CONFIG");
-  const bootAt = at(/<script src="[^"]*shared\/map-boot\.js\?v=\w+"><\/script>/);
+  const bootAt = at(/<script src="[^"]*shared\/map-boot(?:-home)?\.js\?v=\w+"><\/script>/);
   const runtimeAt = at(/<script defer src="[^"]*_shared\/region-map\.min\.js\?v=\w+"><\/script>/);
   const rel = path.relative(apps, page);
   assert.ok(config >= 0 && config < bootAt, `${rel}: config.public.js runs before map-boot.js`);
@@ -84,7 +84,30 @@ for (const page of pages) {
   assert.ok(html.includes('<link rel="preconnect" href="https://api.maptiler.com" crossorigin>'), `${rel}: preconnect to the basemap host`);
   assert.ok(html.includes('<link rel="preconnect" href="https://tiles.placemap.org" crossorigin>'), `${rel}: preconnect to the place-tile host`);
   assert.doesNotMatch(html, /_shared\/region-map\.js\?v=/, `${rel}: loads the minified runtime, not the source`);
+  // the map library, the runtime and the boot script are asked for from the
+  // head, at high priority, by the same addresses the scripts load
+  for (const re of [/<script defer src="([^"]*maplibre-gl\.js)"><\/script>/, /<script defer src="([^"]*_shared\/region-map\.min\.js\?v=\w+)"><\/script>/, /<script src="([^"]*shared\/map-boot(?:-home)?\.js\?v=\w+)"><\/script>/]) {
+    const src = html.match(re)[1];
+    const preload = html.indexOf(`<link rel="preload" href="${src}" as="script" fetchpriority="high">`);
+    assert.ok(preload > 0 && preload < html.indexOf("</head>"), `${rel}: ${src} preloaded from the head`);
+    checks += 1;
+  }
   checks += 6;
+}
+
+// the global map takes its time-zone table and the boot script as one file,
+// built from the two (scripts/build_runtime.mjs keeps it current)
+{
+  const global = fs.readFileSync(path.join(apps, "global", "index.html"), "utf8");
+  assert.doesNotMatch(global, /<script src="[^"]*tz-home\.js/, "no separate time-zone script");
+  assert.match(global, /<script src="\.\.\/shared\/map-boot-home\.js\?v=\w+"><\/script>/);
+  const home = fs.readFileSync(path.join(__dirname, "map-boot-home.js"), "utf8");
+  const table = fs.readFileSync(path.join(__dirname, "data", "tz-home.js"), "utf8");
+  assert.ok(home.indexOf(table.trimEnd()) > 0 && home.indexOf(table.trimEnd()) < home.indexOf(bootSource.trimEnd()), "the table, then the boot script");
+  const hctx = vm.createContext({ window: {} });
+  vm.runInContext(home, hctx);
+  assert.ok(hctx.window.POW_TZ_HOME && hctx.window.POW_TZ_HOME.zones && hctx.window.PowBoot, "both run from the one file");
+  checks += 4;
 }
 
 // the runtime's style transform
