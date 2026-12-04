@@ -225,6 +225,10 @@
       prefetched.add(href);
       prefetchBytes += estimatedBytes;
       prefetchQueue.push(() => {
+        // a page the map's service worker keeps for this visit is not
+        // fetched a second time
+        const kept = window.__powWorkerPages;
+        if (kept && kept.has(url.pathname.replace(/index\.html$/, ""))) return;
         const link = document.createElement("link");
         link.rel = "prefetch";
         link.href = href;

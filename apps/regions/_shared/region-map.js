@@ -15473,10 +15473,26 @@ async function startMapWorker(workerUrl) {
   // visit the worker already answered, so a first visit downloads little
   // beyond its own view
   const warmNow = MAP_SW_CONTROLLED_AT_LOAD ? pages : firstVisitWarmPages(pages);
+  // the country switcher does not fetch ahead a page the worker keeps, and
+  // the worker does not keep again a page the switcher has already fetched
+  // ahead, so a first visit fetches each page once
+  if (worker) window.__powWorkerPages = new Set(warmNow.map(pagePathKey));
   // they wait until the map has drawn its view and the page has fetched
   // nothing for a few seconds, then for an idle moment, so the guide never
   // shares the connection with the opening view
-  if (worker && warmNow.length) whenPageQuiet(() => worker.postMessage({ type: "warm-pages", urls: warmNow }));
+  if (worker && warmNow.length) whenPageQuiet(() => {
+    const ahead = new Set(Array.from(document.querySelectorAll('link[rel="prefetch"]'), (link) => pagePathKey(link.href)));
+    const urls = warmNow.filter((href) => !ahead.has(pagePathKey(href)));
+    if (urls.length) worker.postMessage({ type: "warm-pages", urls });
+  });
+}
+// a page's address as one key, with or without its index.html
+function pagePathKey(href) {
+  try {
+    return new URL(href, location.href).pathname.replace(/index\.html$/, "");
+  } catch (err) {
+    return "";
+  }
 }
 // run once the map is idle and the page has started no fetch for QUIET_TICKS
 // checks QUIET_TICK_MS apart, then at the browser's next idle moment

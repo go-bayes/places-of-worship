@@ -333,13 +333,17 @@ self.addEventListener("install", (event) => {
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
+    // a first install was registered by a page that has just read the
+    // switch, so the switch is read again only when an earlier worker's
+    // caches show this is an update
+    const update = (await caches.keys()).some((name) => name.startsWith(CACHE_PREFIX));
     // anything the old worker kept since this one installed comes across too
     await carryShell().catch(() => {});
     const current = new Set(Object.values(CACHES));
     const names = await caches.keys();
     await Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX) && !current.has(name)).map((name) => caches.delete(name)));
     await self.clients.claim();
-    await checkSwitch();
+    if (update) await checkSwitch();
   })());
 });
 self.addEventListener("fetch", (event) => {

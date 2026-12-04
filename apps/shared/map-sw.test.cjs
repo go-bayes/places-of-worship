@@ -180,6 +180,22 @@ const entries = async (t, kind) => {
     assert.deepEqual(await t.caches.keys(), [], "and keeps nothing");
     checks += 4;
   }
+  // 5b. a first install reads no switch of its own: the page that
+  // registered it has just read it. an update reads it on activation
+  {
+    const reads = (t) => t.calls.filter((u) => u.endsWith("/apps/sw-switch.json")).length;
+    const first = load({ network: async (url) => (url.endsWith("/apps/sw-switch.json") ? ok(JSON.stringify({ enabled: true }), "application/json") : ok("x")) });
+    await first.lifecycle("install");
+    await first.lifecycle("activate");
+    assert.equal(reads(first), 0, "a first install does not read the switch again");
+    const update = load({ network: async (url) => (url.endsWith("/apps/sw-switch.json") ? ok(JSON.stringify({ enabled: false }), "application/json") : ok("x")) });
+    await (await update.caches.open("pow-map-shell-19990101a")).put(page, ok("old"));
+    await update.lifecycle("install");
+    await update.lifecycle("activate");
+    assert.equal(reads(update), 1, "an update reads it once");
+    assert.equal(update.registration.unregistered, true, "and withdraws when it says so");
+    checks += 3;
+  }
   // 6. never the portal, a sign-in or credentials
   {
     const t = load({ network: async () => ok("x"), clientUrls: { portal: `${ORIGIN}/apps/regions/nz/verification.html`, c: page } });

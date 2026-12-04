@@ -39,8 +39,12 @@ assert.deepEqual(J(ctx.firstVisitWarmPages([
   "https://religionmap.org/apps/guides/ra.html"
 ])), ["https://religionmap.org/apps/regions/nz/", "https://religionmap.org/apps/guides/definition.html"]);
 assert.match(runtime, /const warmNow = MAP_SW_CONTROLLED_AT_LOAD \? pages : firstVisitWarmPages\(pages\);/);
-assert.match(runtime, /worker\.postMessage\(\{ type: "warm-pages", urls: warmNow \}\)/);
-checks += 3;
+assert.match(runtime, /const urls = warmNow\.filter\(\(href\) => !ahead\.has\(pagePathKey\(href\)\)\);\n    if \(urls\.length\) worker\.postMessage\(\{ type: "warm-pages", urls \}\);/);
+// each page fetched once on a first visit: the switcher leaves to the worker
+// the pages it keeps
+assert.match(runtime, /window\.__powWorkerPages = new Set\(warmNow\.map\(pagePathKey\)\);/);
+assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "shared", "datamaps-switcher.js"), "utf8"), /const kept = window\.__powWorkerPages;\n        if \(kept && kept\.has\(url\.pathname\.replace\(\/index\\\.html\$\/, ""\)\)\) return;/);
+checks += 5;
 
 // every outline file holds its manifest entry, and every country page has one
 const manifest = JSON.parse(fs.readFileSync(path.join(apps, "regions", "_shared", "data", "region-bboxes.json"), "utf8"));
