@@ -65,7 +65,7 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
     maplibregl: { Popup: function () { return popup; } },
   };
   context.compareState = { a: null, b: null, level: null };
-  vm.runInNewContext(["escText", "shareText", "compareButtonHtml", "censusPlaceTotalHtml", "largestCensusChange", "censusChangeFactWords", "openCensusPopup"].map(lift).join("\n"), context);
+  vm.runInNewContext(["escText", "shareText", "compareButtonHtml", "censusPlaceTotalHtml", "compareYearNote", "censusBasisKey", "largestCensusChange", "censusChangeFactWords", "openCensusPopup"].map(lift).join("\n"), context);
   const render = (rows) => {
     context.censusActive = () => ({
       years: rows.map((row) => row.year),
@@ -76,21 +76,23 @@ const { expandSummaryColumns, fetchCensusSummary } = sandbox;
   };
   const auckland = ta.rows.filter((row) => row.area_code === "076");
   const aucklandPopup = render(auckland);
-  const snapshotNote = "OpenStreetMap objects tagged amenity=place_of_worship as at 1 September 2026";
+  const snapshotNote = "mapped in OpenStreetMap on 1 September 2026";
   eq((aucklandPopup.match(/<td>1018<\/td>/g) || []).length, 0, "the place count is not repeated in each census year's row");
-  eq((aucklandPopup.match(/1,018 mapped places of worship/g) || []).length, 1, "the Auckland count, from the September area summary, is given once below the census years");
-  ok(aucklandPopup.indexOf("1,018 mapped places of worship") > aucklandPopup.indexOf("</table>"), "the count sits below the table");
+  eq((aucklandPopup.match(/1,018 places of worship mapped in OpenStreetMap/g) || []).length, 1, "the Auckland count, from the September area summary, is given once below the census years");
+  ok(aucklandPopup.indexOf("1,018 places of worship mapped in OpenStreetMap") > aucklandPopup.indexOf("</table>"), "the count sits below the table");
   ok(!/<th>Places<\/th>|<th>Per 10k<\/th>/.test(aucklandPopup), "no place columns in the table");
   ok(aucklandPopup.includes(snapshotNote), "Auckland's footnote names its own snapshot");
   ok(!aucklandPopup.includes("2026-09-01"), "the popup shows the snapshot date once in display format");
   const firstSa2 = sa2.rows.filter((row) => row.area_code === sa2.rows[0].area_code);
   ok(render(firstSa2).includes(snapshotNote), "the columnar SA2 product supplies the same snapshot");
   const suppressedSa2 = sa2.rows.filter((row) => row.area_name === "Botany Central");
-  ok(render(suppressedSa2).includes(snapshotNote), "the SA2 count has a snapshot footnote even when census denominators are suppressed");
+  ok(render(suppressedSa2).includes("as at 1 September 2026"), "the SA2 count has a snapshot footnote even when census denominators are suppressed");
   const datedRows = auckland.map((row) => ({
     ...row, place_count_basis: "OpenStreetMap snapshot", site_snapshot_date: "2026-06-01",
   }));
-  ok(render(datedRows).includes("snapshot as at 1 June 2026"), "the displayed date follows the supplied date field");
+  ok(render(datedRows).includes("mapped in OpenStreetMap on 1 June 2026"), "the displayed date follows the supplied date field");
+  ok(aucklandPopup.includes("today&#39;s map, the same for every census year."), "the count says it is today's map for every census year");
+  ok(!aucklandPopup.includes("amenity=place_of_worship"), "the count line names no tag");
   ok(fs.readFileSync(path.join(data, "..", "index.html"), "utf8").includes("popupPlaceSnapshotNote: true"), "the New Zealand page enables the footnote");
 }
 

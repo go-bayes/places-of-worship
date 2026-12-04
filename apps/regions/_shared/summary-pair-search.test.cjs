@@ -25,10 +25,10 @@ const sandbox = {
   geocodeZoom: (kind) => ({ City: 12, Town: 12, Suburb: 14, Village: 14, Locality: 14 }[kind] || 15)
 };
 vm.createContext(sandbox);
-vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "LOOKUP_TIMEOUT_MS"].map(constant).join("") +
+vm.runInContext(["SEARCH_MIN_CHARS", "SEARCH_LIMIT", "LABEL_KIND_WORD", "PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "PAIR_MIN_GAP", "LOOKUP_TIMEOUT_MS", "MIXED_CITIES"].map(constant).join("") +
   ["searchFold", "fuzzyFold", "editDistance", "nearMiss", "haversineMetres", "summaryTotalLine", "summaryFooterLine", "summaryCoverageWords",
-    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinRuleWhat", "pinGapReason", "pinPairReading", "pinLargestDifference", "nameWithoutRepeats", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
-    "pinCompareRows", "pinLinkHash", "shareableView", "roundNearFixes", "cameraHashValue", "readyPairCities",
+    "pinnedViewRecord", "pinCoverageWords", "pinColumnFacts", "pinSharedFacts", "pinRuleWhat", "pinGapReason", "pairRowCanLead", "pinPairReading", "pinLargestDifference", "nameWithoutRepeats", "pinViewName", "pinColumnTitle", "parsePlacesLayer",
+    "pinCompareRows", "pinLinkHash", "shareableView", "roundNearFixes", "cameraHashValue", "readyPairCities", "mixedCity", "cityInBox",
     "localSearchCandidates", "basemapLabelCandidates", "withoutCityRepeats", "censusLevelsFromPage", "cachedAreaEntries", "cachedAreaCandidates",
     "plausibleAddresses", "searchButtonWords", "readyCompareLabel", "lookupStageWords", "noResultWords"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
@@ -143,12 +143,13 @@ const fortyTwoTwoNinetyFive = [
 ];
 assert.equal(call("pinLargestDifference", fortyTwoTwoNinetyFive, ["A", "B"], [42, 295]),
   "The largest difference is Christian: 37 of 42 mapped places in A (88.1%), 251 of 295 in B (85.1%).");
-// 5 places in one view qualify on their own
-assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 5, b: 0, aShare: 10, bShare: 0 }, { key: "christian", word: "Christian", a: 45, b: 48, aShare: 90, bShare: 96 }], [50, 50]).best.key, "muslim");
-assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 4, b: 0, aShare: 8, bShare: 0 }, { key: "christian", word: "Christian", a: 46, b: 48, aShare: 92, bShare: 96 }], [50, 50]).best.key, "christian", "4 places in one view and none in the other do not lead");
+// 10 places in one view lead only with shares 10 points apart
+assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 10, b: 0, aShare: 20, bShare: 0 }, { key: "christian", word: "Christian", a: 40, b: 48, aShare: 80, bShare: 96 }], [50, 50]).best.key, "muslim");
+assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 5, b: 0, aShare: 10, bShare: 0 }, { key: "christian", word: "Christian", a: 45, b: 48, aShare: 90, bShare: 96 }], [50, 50]).best.key, "christian", "5 places in one view and none in the other do not lead");
+assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 12, b: 3, aShare: 6, bShare: 1.5 }, { key: "christian", word: "Christian", a: 188, b: 197, aShare: 94, bShare: 98.5 }], [200, 200]).best.key, "christian", "12 places in one view 4.5 points apart do not lead");
 // alike: no tradition qualifies, or none differs
 assert.equal(call("pinLargestDifference", [{ key: "christian", word: "Christian", a: 25, b: 25, aShare: 50, bShare: 50 }, { key: "muslim", word: "Muslim", a: 2, b: 0, aShare: 4, bShare: 0 }], ["A", "B"], [50, 50]),
-  "The two views are alike in what can be compared: no tradition with 3 places in each view, or 5 in one, differs in share between A and B.");
+  "The two views are alike in what can be compared: no tradition with 10 places in each view, or 10 in one and shares 10 points apart, differs in share between A and B.");
 assert.equal(call("pinPairReading", [{ key: "unrecorded", word: "Tradition not recorded", a: 30, b: 10, aShare: 100, bShare: 100 }], [30, 20]).mode, "alike");
 assert.equal(call("pinLargestDifference", [], ["A", "B"]), "");
 // the rows follow the same reading: no share or bar in the counts reading

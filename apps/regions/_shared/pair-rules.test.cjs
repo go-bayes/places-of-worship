@@ -21,8 +21,8 @@ function constant(name) {
 }
 const sandbox = {};
 vm.createContext(sandbox);
-vm.runInContext(["PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "SUBURB_NAME_ZOOM", "SUBURB_CLASSES", "TOWN_CLASSES", "REGION_NAME_ZOOM", "WORLD_NAME_ZOOM"].map(constant).join("") +
-  ["haversineMetres", "pinRuleWhat", "pinColumnRuleLine", "pairRuleLines", "pairLeadLine", "pairShortNames", "pinRuleGaps", "pinGapReason", "pinPairReading", "pinLargestDifference", "pinOrderedRows",
+vm.runInContext(["PAIR_MIN_TOTAL", "PAIR_MIN_EACH", "PAIR_MIN_ONE", "PAIR_MIN_GAP", "SUBURB_NAME_ZOOM", "SUBURB_CLASSES", "TOWN_CLASSES", "REGION_NAME_ZOOM", "WORLD_NAME_ZOOM"].map(constant).join("") +
+  ["haversineMetres", "pinRuleWhat", "pinColumnRuleLine", "pairRuleLines", "pairLeadLine", "pairShortNames", "pinRuleGaps", "pinGapReason", "pairRowCanLead", "pinPairReading", "pinLargestDifference", "pinOrderedRows",
     "nameWithoutRepeats", "wideViewName", "samePairView", "pinViewName", "pinViewPhrase", "pinColumnLabels", "pinPairTitle", "suburbCityName", "unionAcrossWorld", "viewBoundsAround"].map(lift).join("\n") +
   "\nthis.json = (fn, ...args) => JSON.stringify(this[fn](...args));", sandbox);
 const call = (fn, ...args) => JSON.parse(vm.runInContext(`json(${JSON.stringify(fn)}, ...${JSON.stringify(args)})`, sandbox));
@@ -151,8 +151,8 @@ checks += 8;
   assert.deepEqual(call("pairShortNames", ["Te Aro, Wellington", "Te Aro, Wellington (now)"]), ["Te Aro, Wellington", "Te Aro, Wellington (now)"]);
   const sheetSrc = lift("pairSheetHtml");
   assert.match(sheetSrc, /ruleLines\.each \? `<div class="pair-rules">/);
-  assert.match(sheetSrc, /<div class="pair-scroll"><div class="pair-body">/);
-  assert.doesNotMatch(sheetSrc.split('<div class="pair-scroll">')[0], /pair-sub/, "the fixed head holds the title and close only");
+  assert.match(sheetSrc, /<div class="pair-scroll"><div class="pair-body/);
+  assert.doesNotMatch(sheetSrc.slice(sheetSrc.indexOf('<div class="sheet-head">')).split('<div class="pair-scroll">')[0], /pair-sub/, "the fixed head holds the title and close only");
   checks += 13;
 }
 // names: a repeated part said once; a national view named by its country,
