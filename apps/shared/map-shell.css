@@ -690,6 +690,11 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* the report banner keeps one place, above the bottom bar, before the pin
    drops and after, clear of the pin's card (which opens above the pin) */
 #report-banner { top: auto; bottom: calc(var(--bar-clear, 80px) + 10px); }
+/* after the drop a phone's banner is one or two lines: the card under the
+   pin carries the sign-in and the way to ask to join */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #report-banner.is-follow-up #report-join { display: none; }
+}
 /* a notice rather than a fault: the plainer background map is showing */
 #map-banner.is-notice { border-color: var(--chrome-line); }
 .shell-banner .shell-banner-quiet { background: transparent; color: var(--ink); border-color: var(--chrome-line); }

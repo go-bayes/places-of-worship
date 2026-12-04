@@ -53,8 +53,15 @@ checks += 2;
 // after the report pin drops, the banner says the next step, by keys too
 assert.match(call("reportNextWords", false), /arrow keys/);
 assert.doesNotMatch(call("reportNextWords", true), /arrow keys/, "no keys on a touch screen");
-assert.match(call("reportNextWords", true), /Sign in to report a place here/);
-checks += 3;
+// a phone's line is short, so the banner keeps to two lines above the card
+assert.match(call("reportNextWords", true), /sign in on its card/);
+assert.ok(call("reportNextWords", true).length <= 60);
+// the pin moves to just above the banner before its card opens, the card
+// keeps above the banner, and a phone's report card leaves out directions
+assert.ok(lift("dropReportPin").indexOf("map.panBy(") < lift("dropReportPin").indexOf("openPinCard();"));
+assert.match(lift("chromeSafeRect"), /getElementById\("report-banner"\)[^]*rect\.bottom = Math\.min\(rect\.bottom, r\.top - 8\)/);
+assert.match(lift("pinCardElement"), /if \(target && origin && !reporting\)/);
+checks += 7;
 
 // a census area from a link: "#area=<level>:<code>"
 assert.deepEqual(call("parseAreaAddress", "ta:047"), { level: "ta", code: "047" });

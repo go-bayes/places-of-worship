@@ -2136,7 +2136,9 @@ function pinCardElement(lngLat, doc = document) {
   const target = typeof map !== "undefined" && map && map.getSource ? pinDirectionsTarget(pin, lastCardPlace, loadedPlaceItems()) : null;
   const origin = directionsOrigin(pin, fixes);
   let goGroup = null;
-  if (target && origin) {
+  // a phone's card for a missing place being reported keeps to that step
+  const reporting = typeof reportFollowUp !== "undefined" && reportFollowUp && IS_MOBILE;
+  if (target && origin && !reporting) {
     // the directions and what they send, together: the note sits directly
     // under the link it describes
     goGroup = doc.createElement("div");
@@ -2914,6 +2916,13 @@ function chromeSafeRect(padding = 12) {
   if (!IS_MOBILE && shown(panel)) {
     const r = panel.getBoundingClientRect();
     if (r.left > window.innerWidth / 2) rect.right = Math.min(rect.right, r.left - 8);
+  }
+  // on a phone a card keeps above the report banner, which stands above
+  // the bar while a missing place is reported
+  const banner = document.getElementById("report-banner");
+  if (IS_MOBILE && shown(banner)) {
+    const r = banner.getBoundingClientRect();
+    if (r.height && r.top > window.innerHeight / 2) rect.bottom = Math.min(rect.bottom, r.top - 8);
   }
   return rect;
 }
@@ -13425,7 +13434,10 @@ function startReportMode() {
 }
 function endReportMode() {
   reportMode = false;
+  const wasFollowUp = reportFollowUp;
   reportFollowUp = false;
+  // the pin stays a pin: its card takes back its directions
+  if (wasFollowUp && IS_MOBILE && typeof refreshPinCard === "function") refreshPinCard();
   if (reportBanner) {
     reportBanner.hidden = true;
     reportBanner.classList.remove("is-follow-up");
@@ -13439,7 +13451,7 @@ function endReportMode() {
 let reportFollowUp = false;
 function reportNextWords(coarse) {
   return coarse
-    ? "Pin dropped. Drag it to the exact spot if needed, then choose “Sign in to report a place here” on its card."
+    ? "Pin dropped. Drag to adjust, then sign in on its card."
     : "Pin dropped. Drag it, or move it with the arrow keys, to the exact spot; then choose “Sign in to report a place here” on its card.";
 }
 function endReportFollowUp() {
@@ -13451,8 +13463,9 @@ function dropReportPin(lngLat, how) {
   reportMode = false;
   map.getCanvas().style.cursor = "";
   setPin(lngLat, { quiet: true });
-  openPinCard();
   if (reportBanner) {
+    // the card is built knowing it is a report's, so a phone's card leaves
+    // out the directions
     reportFollowUp = true;
     // the next step sits low, clear of the pin's card above the pin
     reportBanner.classList.add("is-follow-up");
@@ -13461,6 +13474,16 @@ function dropReportPin(lngLat, how) {
     if (cancel) cancel.textContent = "Done";
     reportBanner.hidden = false;
   }
+  // on a phone the map moves the pin to just above the banner, so its card
+  // opens above the pin with every control clear of the banner, and the pin
+  // stays in sight to drag
+  if (IS_MOBILE) {
+    const safe = chromeSafeRect();
+    const at = map.project(lngLat);
+    const target = Math.max(safe.top + 60, safe.bottom - 24);
+    if (Math.abs(at.y - target) > 4) map.panBy([0, at.y - target], { duration: 0 });
+  }
+  openPinCard();
   announce(how === "keys" ? "Pin dropped at the centre of the map. Its card is open; the next step is to sign in." : "Pin dropped. Its card is open; the next step is to sign in.");
 }
 {
