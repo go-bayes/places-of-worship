@@ -2340,3 +2340,9 @@ span.pair-side { padding: 4px 6px; }
   .pin-pair .pair-sub { margin-bottom: 4px; }
   .pin-pair .pair-body.pair-compact { padding-top: 4px; }
 }
+
+/* on the narrowest phones the empty field's words keep whole beside its
+   close button: the placeholder alone is a little smaller */
+@media (max-width: 360px) {
+  .dock-search-row .search-field input::placeholder { font-size: 15px; }
+}

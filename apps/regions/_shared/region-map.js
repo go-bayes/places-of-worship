@@ -8443,6 +8443,7 @@ function unionAcrossWorld(a, b) {
 // "Show both views": each view's extent outlined on the map (solid for this
 // view, dashed for the pinned one) and the map stepped out to show both; the
 // current column keeps the view it was reading until "Back to this view"
+const PAIR_OUTLINED_WORDS = "Both views outlined: solid with a white dot for this view, dashed amber for the pinned view. The counts are the ones you compared.";
 const PAIR_EXTENTS = { source: "pair-extents", line: "pair-extents-line", pinnedLine: "pair-extents-pinned", dot: "pair-extents-dot" };
 function togglePairExtents() {
   if (pairHeldCurrent) {
@@ -8480,10 +8481,18 @@ function togglePairExtents() {
   }
   renderPairSheet(summaryState);
   const sheet = document.getElementById("pin-pair");
+  // the sheet is measured holding the line it will say once both views show,
+  // so the fit leaves room for it; the line is put back in the same task, so
+  // nothing is announced early
+  const statusEl = document.getElementById("pair-status");
+  const before = statusEl ? statusEl.textContent : "";
+  if (statusEl) statusEl.textContent = PAIR_OUTLINED_WORDS;
   const box = sheet && !sheet.hidden ? sheet.getBoundingClientRect() : null;
+  const chrome = pairChromeRects();
+  if (statusEl) statusEl.textContent = before;
   // the ringed dots stand 11 px out from each view's centre, clear of the
   // sheet, the pill, the bar and the map's buttons
-  const pad = pairFitPadding(pairChromeRects(), window.innerWidth, window.innerHeight, IS_MOBILE && box ? box : null);
+  const pad = pairFitPadding(chrome, window.innerWidth, window.innerHeight, IS_MOBILE && box ? box : null);
   const bounds = [[union[0], union[1]], [union[2], union[3]]];
   let camera = null;
   try {
@@ -8513,7 +8522,7 @@ function togglePairExtents() {
       pairTooFar(true);
       return;
     }
-    pairStatus("Both views outlined: solid with a white dot for this view, dashed amber for the pinned view. The counts are the ones you compared.");
+    pairStatus(PAIR_OUTLINED_WORDS);
   };
   map.once("moveend", () => setTimeout(check, 0));
   setTimeout(check, prefersReducedMotion() ? 300 : 1200);
