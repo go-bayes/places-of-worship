@@ -3501,6 +3501,7 @@ function syncDotMarkZoom(summary) {
 function dotRingColour() {
   return activeBasemapId === "satellite" ? "#ffffff" : "#0b0c10";
 }
+let dotSymbolsWait = true;
 function addPlacesLayer() {
   map.addSource(SOURCES.places, {
     type: "vector",
@@ -3524,8 +3525,23 @@ function addPlacesLayer() {
     }
   });
 
-  addDotMarksLayer();
-  addDotShapesLayer();
+  // the marks and shapes over the dots are drawn from images built on a
+  // canvas: at page start they wait for an idle moment after the dots have
+  // first drawn; a basemap switch adds them at once
+  if (dotSymbolsWait) {
+    dotSymbolsWait = false;
+    buildLater("dot-symbols", () => {
+      if (!map.getSource(SOURCES.places)) return;
+      addDotMarksLayer();
+      addDotShapesLayer();
+      applyFilters();
+      syncPlaceDotEra();
+      syncDotShapes();
+    });
+  } else {
+    addDotMarksLayer();
+    addDotShapesLayer();
+  }
 
   // a touch screen has no hover: a label there would only catch the tap
   // meant for the dot, so the card opens instead
