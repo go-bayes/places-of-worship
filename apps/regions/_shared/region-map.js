@@ -7994,9 +7994,11 @@ function pairSheetHtml(s) {
     ? `<p class="counts-pin-note">This view came from Near me, so no link carries it.</p>`
     : `<p class="counts-pin-note">A link opens the same map views; their totals depend on how much of the map is on screen, so another screen may count more or fewer places.</p>`;
   const n = (v) => Number(v).toLocaleString("en-NZ");
-  const head = (name, rec, word) => `<div class="pair-head"><span class="pair-head-name" dir="auto">${escText(name)}</span>` +
-    `<span class="pair-head-count">${n(rec.total)} ${rec.total === 1 ? "place" : "places"}</span>` +
-    `<span class="pair-head-rule">${escText(pinColumnRuleLine(rec, word))}</span></div>`;
+  // the names and counts stay in view as the rows scroll; each column's
+  // counting rule sits directly under them
+  const head = (name, rec) => `<div class="pair-head"><span class="pair-head-name" dir="auto">${escText(name)}</span>` +
+    `<span class="pair-head-count">${n(rec.total)} ${rec.total === 1 ? "place" : "places"}</span></div>`;
+  const rule = (rec, word) => `<span class="pair-head-rule">${escText(pinColumnRuleLine(rec, word))}</span>`;
   const bar = (pct, colour) => `<span class="pair-track" aria-hidden="true"><span class="pair-bar" style="width:${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%;background:${colour}"></span></span>`;
   const named = reading.best ? reading.best.key : null;
   const side = (which, r, count, share, name, colour) => {
@@ -8025,7 +8027,8 @@ function pairSheetHtml(s) {
     `<p class="pair-sentence">${escText(sentence)}</p>${sameRule}` +
     // the places the sentence names, listed and framed in this view
     (reading.best && reading.best.b > 0 ? `<button type="button" class="pair-show" data-pair-side="b" data-key="${escText(reading.best.key)}" data-frame>Show these places</button>` : "") +
-    `<div class="pair-heads"><span class="pair-heads-lead" aria-hidden="true"></span>${head(pinnedName, pinnedView, words[0])}${head(currentName, current, words[1])}</div>` +
+    `<div class="pair-heads"><span class="pair-heads-lead" aria-hidden="true"></span>${head(pinnedName, pinnedView)}${head(currentName, current)}</div>` +
+    `<div class="pair-rules"><span class="pair-heads-lead" aria-hidden="true"></span>${rule(pinnedView, words[0])}${rule(current, words[1])}</div>` +
     `<ul class="pair-rows" aria-label="Traditions, ${small ? "by size" : "by the size of the difference"}">${ordered.map(rowHtml).join("")}</ul>` +
     `<p class="pair-note">Choose a number to list that view's places of the tradition.${pairHeldCurrent ? " The outlines show each view: solid and dark with a white dot for this view, dashed and amber with an amber dot for the pinned view." : ""}</p>` +
     linkNote + `</div>` +

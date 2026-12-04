@@ -1993,7 +1993,9 @@ body.dock-open .time-control { display: none; }
 .pair-heads, .pair-rows li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; align-items: center; }
 .pair-heads { font-size: 0.8125rem; color: var(--muted); margin-bottom: 4px; }
 /* each column's name, its count and, directly under them, what it counts */
-.pair-heads { align-items: start; margin: 0 0 6px; padding: 8px 0 6px; border-top: 1px solid var(--chrome-line); border-bottom: 1px solid var(--chrome-line); }
+.pair-heads { position: sticky; top: -10px; z-index: 1; align-items: start; margin: 0 -14px; padding: 8px 14px 4px; border-top: 1px solid var(--chrome-line); background: var(--surface); }
+.pair-rules { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; align-items: start; margin: 0 0 6px; padding: 0 0 6px; border-bottom: 1px solid var(--chrome-line); }
+.pair-rules span { overflow-wrap: anywhere; line-height: 1.3; }
 .pair-head { display: grid; gap: 1px; min-width: 0; }
 .pair-head span { overflow-wrap: anywhere; line-height: 1.3; }
 .pair-head-name { font-size: 0.875rem; font-weight: 600; color: #fff; }
