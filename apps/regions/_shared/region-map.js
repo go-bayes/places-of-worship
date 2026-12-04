@@ -13064,6 +13064,8 @@ const SEARCH_INSTEAD = {
     if (searchInput) searchInput.focus();
   }
 };
+// the widest Look wider step's way on
+const SEARCH_FOR_PLACE = { ...SEARCH_INSTEAD, label: "Search for a place" };
 // the rows for the list's origin, from the dots drawn now
 // a point inside a [west, south, east, north] box
 function lngLatInBox(coords, box) {
@@ -13154,7 +13156,7 @@ function renderPlacesPanel() {
       if (wider) {
         const b = map.getBounds();
         const offer = lookWiderOffer(map.getZoom(), haversineMetres([b.getWest(), where.origin[1]], [b.getEast(), where.origin[1]]));
-        setPlacesMessage(offer.words, offer.next === null ? null : { label: lookWiderLabel(where.kind), run: () => lookWiderAround(where.origin, where.kind) });
+        setPlacesMessage(offer.words, offer.next === null ? SEARCH_FOR_PLACE : { label: lookWiderLabel(where.kind), run: () => lookWiderAround(where.origin, where.kind) });
       }
     }
     return;
@@ -13196,8 +13198,11 @@ function lookWiderOffer(zoom, widthMetres) {
     const v = m / 1000;
     return v < 10 ? Math.max(0.1, Math.round(v * 10) / 10).toLocaleString("en-NZ") : Math.round(v).toLocaleString("en-NZ");
   };
-  const words = `No mapped places in this view, about ${km(widthMetres)} km across.`;
-  return { next: zoom > LOOK_WIDER_MIN_ZOOM + 0.01 ? lookWiderZoom(zoom) : null, words };
+  const next = zoom > LOOK_WIDER_MIN_ZOOM + 0.01 ? lookWiderZoom(zoom) : null;
+  // the widest step says plainly that the list looks no wider, and offers
+  // a search instead
+  const words = `No mapped places in this view, about ${km(widthMetres)} km across.${next === null ? " The list looks no wider than this." : ""}`;
+  return { next, words };
 }
 // the button's words for the point the list measures from
 function lookWiderLabel(kind) {

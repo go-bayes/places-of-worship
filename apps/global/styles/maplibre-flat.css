@@ -1802,12 +1802,13 @@ body #census-panel { background: var(--surface-read); }
 .time-bar-target { position: relative; display: flex; align-items: flex-end; gap: 2px; flex: 1 1 0; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .time-bar-target:focus-visible { outline: 3px solid var(--action); outline-offset: 1px; }
 .time-bar-target:focus-visible .time-bar > span { background: rgba(147, 197, 253, 0.7); }
-/* a bar's decades and count, above it on hover and focus */
+/* a bar's decades and count, below it on hover and focus, over the slider
+   the pointer has left rather than the heading that says which year shows */
 .time-bar-target:hover::after,
 .time-bar-target:focus-visible::after {
   content: attr(data-tip);
   position: absolute;
-  bottom: calc(100% + 6px);
+  top: calc(100% + 4px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;

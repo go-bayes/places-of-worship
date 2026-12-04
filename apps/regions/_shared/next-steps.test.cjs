@@ -76,9 +76,14 @@ assert.equal(call("lookWiderZoom", 11), 9);
 assert.equal(call("lookWiderZoom", 9), 8);
 assert.deepEqual(call("lookWiderOffer", 12, 9400), { next: 10, words: "No mapped places in this view, about 9.4 km across." });
 assert.deepEqual(call("lookWiderOffer", 10, 37600), { next: 8, words: "No mapped places in this view, about 38 km across." });
-assert.deepEqual(call("lookWiderOffer", 8, 150000), { next: null, words: "No mapped places in this view, about 150 km across." }, "the last step names the view's width, never a radius");
+assert.deepEqual(call("lookWiderOffer", 8, 150000), { next: null, words: "No mapped places in this view, about 150 km across. The list looks no wider than this." }, "the last step names the view's width, never a radius, and says it is the last");
+// and its way on is a search
+assert.match(source, /offer\.next === null \? SEARCH_FOR_PLACE : \{/);
+assert.match(source, /const SEARCH_FOR_PLACE = \{ \.\.\.SEARCH_INSTEAD, label: "Search for a place" \};/);
+// the decade bars' tip sits below them, clear of the heading above
+assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8"), /\.time-bar-target:focus-visible::after \{\n  content: attr\(data-tip\);\n  position: absolute;\n  top: calc\(100% \+ 4px\);/);
 assert.match(source, /\["search", "pin", "user", "near"\]\.includes\(where\.kind\)/, "Near me looks wider too");
-checks += 6;
+checks += 9;
 
 // the first census has none before it: the note says why the year moved
 assert.equal(call("censusYearMovedWords", { year: 2023, from: 2018 }), "Showing 2023: 2018 is the first census here, with none before it to compare.");
