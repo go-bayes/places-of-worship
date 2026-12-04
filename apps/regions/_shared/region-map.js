@@ -910,7 +910,8 @@ map.addControl(new maplibregl.AttributionControl({
 // disc a few seconds after the map draws, once it has been seen
 // a very short screen (a desktop at 400 per cent) folds it at once: open,
 // it would cover the pill and the bar
-if (window.innerHeight <= 340) {
+// (a media query, which reads the window's height without a layout)
+if (window.matchMedia("(max-height: 340px)").matches) {
   const foldNow = () => {
     const attrib = document.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
     if (attrib) attrib.classList.remove("maplibregl-compact-show");
@@ -14742,7 +14743,9 @@ buildLater("starts", syncTimeAvailable);
     if (!rect.height) return;
     root.style.setProperty("--bar-clear", `${Math.max(0, Math.round(window.innerHeight - rect.top))}px`);
   };
-  measure();
+  // a resize observer measures once as it starts, after the first layout,
+  // so the opening script forces no layout of its own
+  if (typeof ResizeObserver !== "function") measure();
   if (bar && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(bar);
   window.addEventListener("resize", measure);
 }
@@ -14758,7 +14761,9 @@ buildLater("starts", syncTimeAvailable);
     if (!rect.width) return;
     root.style.setProperty("--wordmark-w", `${Math.round(window.innerWidth - rect.left - (parseFloat(getComputedStyle(root).getPropertyValue("--safe-right")) || 12))}px`);
   };
-  measure();
+  // a resize observer measures once as it starts, after the first layout,
+  // so the opening script forces no layout of its own
+  if (typeof ResizeObserver !== "function") measure();
   if (wordmark && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(wordmark);
   window.addEventListener("resize", measure);
 }
@@ -14775,7 +14780,7 @@ buildLater("starts", syncTimeAvailable);
     root.classList.toggle("census-bar-shown", bottom > 0);
   };
   if (parts.length) {
-    measure();
+    if (typeof ResizeObserver !== "function") measure();
     // the census row moves without changing size when the summary pill above
     // it grows (a long line at 320 px): measured again a frame after the pill
     // resizes, and whenever the map's banner shows, so the banner is placed by
@@ -14806,7 +14811,9 @@ buildLater("starts", syncTimeAvailable);
     if (!rect.height) return;
     root.style.setProperty("--pill-bottom", `${Math.round(rect.bottom)}px`);
   };
-  measure();
+  // a resize observer measures once as it starts, after the first layout,
+  // so the opening script forces no layout of its own
+  if (typeof ResizeObserver !== "function") measure();
   if (pill && typeof ResizeObserver === "function") new ResizeObserver(measure).observe(pill);
   window.addEventListener("resize", measure);
 }
@@ -14828,7 +14835,7 @@ buildLater("starts", syncTimeAvailable);
     if (room > 80) root.style.setProperty("--counts-room", `${room}px`);
   };
   if (panel && bar) {
-    measure();
+    if (typeof ResizeObserver !== "function") measure();
     if (typeof ResizeObserver === "function") [bar, chip].filter(Boolean).forEach((el) => new ResizeObserver(measure).observe(el));
     if (chip && typeof MutationObserver === "function") new MutationObserver(measure).observe(chip, { attributes: true, attributeFilter: ["hidden", "class"] });
     if (typeof MutationObserver === "function") new MutationObserver(measure).observe(panel, { attributes: true, attributeFilter: ["hidden", "class", "style"] });

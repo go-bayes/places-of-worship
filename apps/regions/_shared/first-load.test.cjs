@@ -45,6 +45,12 @@ assert.match(runtime, /const urls = warmNow\.filter\(\(href\) => !ahead\.has\(pa
 assert.match(runtime, /window\.__powWorkerPages = new Set\(warmNow\.map\(pagePathKey\)\);/);
 assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "shared", "datamaps-switcher.js"), "utf8"), /const kept = window\.__powWorkerPages;\n        if \(kept && kept\.has\(url\.pathname\.replace\(\/index\\\.html\$\/, ""\)\)\) return;/);
 checks += 5;
+// the opening script forces no layout to place the chrome: its measures wait
+// for each resize observer's first call, and the short-screen check is a
+// media query rather than a read of the window's height
+assert.equal((runtime.match(/if \(typeof ResizeObserver !== "function"\) measure\(\);/g) || []).length, 5);
+assert.match(runtime, /if \(window\.matchMedia\("\(max-height: 340px\)"\)\.matches\) \{/);
+checks += 2;
 
 // every outline file holds its manifest entry, and every country page has one
 const manifest = JSON.parse(fs.readFileSync(path.join(apps, "regions", "_shared", "data", "region-bboxes.json"), "utf8"));
