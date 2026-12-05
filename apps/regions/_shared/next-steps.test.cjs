@@ -350,4 +350,59 @@ checks += 1;
   assert.ok(flat.includes("@media (max-height: 700px) {\n  .counts-footer { position: static; margin-bottom: -4px; }\n}"));
   checks += 1;
 }
+// a location error by its code: only a refusal ends a pending Near Me; no
+// position or a timeout keeps the request while the watch runs on, says it
+// is still looking and asks once for a coarse position, whose answer goes
+// through the control as a fix does
+{
+  const make = (state) => {
+    const log = [];
+    const box = {
+      nearMeIntent: true, nearMeRefused: false, coarseLocationAsked: false, COARSE_LOCATION: { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 },
+      geolocate: { _watchState: state, _onSuccess: (p) => log.push(["fix", p.coords.latitude]) },
+      navigator: { geolocation: { getCurrentPosition: (ok, fail, opts) => { log.push(["coarse", opts]); box.__ok = ok; box.__fail = fail; } } },
+      clearLocationWait: () => {}, syncNearMe: () => {}, locationActions: () => ["Try again"],
+      locationErrorWords: (code) => (code === 1 ? "Location is off" : code === "waiting" ? "Still looking" : `words ${code}`),
+      openPlacesPanel: (ctx) => log.push(["panel", ctx.message && ctx.message.text])
+    };
+    box.locateWatching = () => Boolean(box.geolocate._watchState && box.geolocate._watchState !== "OFF");
+    vm.createContext(box);
+    vm.runInContext(lift("onLocationError") + lift("askCoarseLocation"), box);
+    return { box, log };
+  };
+  for (const code of [2, 3]) {
+    const { box, log } = make("ACTIVE_ERROR");
+    box.onLocationError({ code });
+    assert.equal(box.nearMeIntent, true, `code ${code}: the request stands`);
+    assert.deepEqual(log[0], ["panel", "Still looking"]);
+    assert.equal(log[1][0], "coarse", "a coarse position is asked for");
+    assert.equal(log[1][1].enableHighAccuracy, false);
+    box.onLocationError({ code });
+    assert.equal(log.filter((e) => e[0] === "coarse").length, 1, "once for each request");
+    box.__ok({ coords: { latitude: -41.29, longitude: 174.77 } });
+    assert.deepEqual(log[log.length - 1], ["fix", -41.29], "its answer goes through the control as a fix");
+    checks += 6;
+  }
+  {
+    const { box, log } = make("OFF");
+    box.onLocationError({ code: 1 });
+    assert.equal(box.nearMeIntent, false, "a refusal ends the request");
+    assert.equal(box.nearMeRefused, true);
+    assert.deepEqual(log, [["panel", "Location is off"]], "and only a refusal says location is off");
+    checks += 3;
+  }
+  {
+    // the coarse request fails too: its own words, Try again, and the
+    // request still stands for the watch
+    const { box, log } = make("ACTIVE_ERROR");
+    box.onLocationError({ code: 3 });
+    box.__fail({ code: 3 });
+    assert.deepEqual(log[log.length - 1], ["panel", "words 3"]);
+    assert.equal(box.nearMeIntent, true);
+    checks += 2;
+  }
+  const options = /new maplibregl\.GeolocateControl\(\{\n\s*positionOptions: \{ enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 \}/;
+  assert.match(source, options, "a precise fix may take 20 s, and a position from the last minute answers at once");
+  checks += 1;
+}
 console.log(`next-steps.test.cjs ok (${checks} checks)`);

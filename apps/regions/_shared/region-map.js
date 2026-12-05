@@ -1043,8 +1043,11 @@ if (!IS_MOBILE) {
 // blue-dot location for all devices: permission-gated by the browser and
 // computed client-side, so coordinates never leave the page. tracking
 // keeps the dot following the user, the main mobile use case.
+// a phone indoors can take well over the library's own 6 s for a precise
+// fix: the request waits 20 s, and a position from the last minute answers
+// at once
 const geolocate = new maplibregl.GeolocateControl({
-  positionOptions: { enableHighAccuracy: true },
+  positionOptions: { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
   // the control's own move on the first fix is Near Me's one camera move:
   // straight to the visitor, no closer than a town's worth of places
   fitBoundsOptions: { maxZoom: 14, duration: 0 },
@@ -1082,6 +1085,8 @@ const LOCATION_WAIT_MS = 10000;
 let locationWaitTimer = 0;
 // the wait passed with no fix and no error: the request may never answer
 let locationWaitPassed = false;
+// a coarse position has been asked for this request (see askCoarseLocation)
+let coarseLocationAsked = false;
 function clearLocationWait() {
   if (locationWaitTimer) clearTimeout(locationWaitTimer);
   locationWaitTimer = 0;
@@ -1089,6 +1094,8 @@ function clearLocationWait() {
 function armLocationWait() {
   clearLocationWait();
   locationWaitPassed = false;
+  // each new request may ask once for a coarse position
+  coarseLocationAsked = false;
   locationWaitTimer = setTimeout(() => {
     locationWaitTimer = 0;
     locationWaitPassed = true;
@@ -14130,17 +14137,51 @@ const TRY_LOCATION_AGAIN = {
 function locationActions() {
   return [TRY_LOCATION_AGAIN, SEARCH_INSTEAD, CHOOSE_POINT];
 }
-// a refused or failed fix: a standing message in the sheet with ways on
+// a refused or failed fix: a standing message in the sheet with ways on.
+// only a refusal (1) ends a pending Near Me: after no position (2) or a
+// timeout (3) the control's watch runs on, so the request stands, the sheet
+// says it is still looking, and the next fix completes Near Me as a first
+// fix does. a coarser position is also asked for once, and its answer goes
+// the same way as a fix
 function onLocationError(err) {
   clearLocationWait();
-  nearMeIntent = false;
   const code = err && err.code;
+  if (code !== 1 && nearMeIntent && locateWatching()) {
+    syncNearMe();
+    openPlacesPanel({ kind: "user", waiting: true, message: { text: locationErrorWords("waiting"), action: locationActions() } });
+    askCoarseLocation();
+    return;
+  }
+  nearMeIntent = false;
   if (code === 1) nearMeRefused = true;
   syncNearMe();
   openPlacesPanel({
     kind: "view",
     message: { text: locationErrorWords(code), action: locationActions() }
   });
+}
+// one coarse request for each Near Me request: a network position answers
+// where a precise one is slow to come indoors. like any fix it stays on this
+// device and passes through the control, so the same rules apply to it
+const COARSE_LOCATION = { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 };
+function askCoarseLocation() {
+  if (coarseLocationAsked || !(navigator && navigator.geolocation)) return;
+  coarseLocationAsked = true;
+  navigator.geolocation.getCurrentPosition((position) => {
+    // a fix from the watch answered first, or the request has ended
+    if (!nearMeIntent || !locateWatching()) return;
+    if (typeof geolocate._onSuccess === "function") geolocate._onSuccess(position);
+  }, (error) => {
+    if (!nearMeIntent) return;
+    const code = error && error.code;
+    if (code === 1) {
+      nearMeIntent = false;
+      nearMeRefused = true;
+      syncNearMe();
+    }
+    // the watch may still answer: a fix then completes Near Me as before
+    openPlacesPanel({ kind: code === 1 ? "view" : "user", waiting: code !== 1, message: { text: locationErrorWords(code), action: locationActions() } });
+  }, COARSE_LOCATION);
 }
 
 // ---- reporting a missing place ---------------------------------------------
