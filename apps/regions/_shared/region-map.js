@@ -905,8 +905,6 @@ function setOpeningStyle() {
     // a style set meanwhile (the fallback) stands
     if (map.style) return;
     if (!asHeld()) map.setStyle(initialStyle, basemapStyleOptions());
-    // the style just set has the whole wait before the fallback
-    if (typeof watchBasemapStyle === "function") watchBasemapStyle();
   };
   boot.ready.then(go, go);
   setTimeout(go, BOOT_STYLE_WAIT_MS);
@@ -1016,20 +1014,16 @@ function fallBackToPlainBasemap() {
 }
 // a keyed style that neither loads nor fails within the wait takes the
 // fallback too, so a hung request never leaves a blank map
-// the wait runs from the moment a style is set: while the map has no style
-// yet (the opening style waits for the boot script, at most
-// BOOT_STYLE_WAIT_MS, then is asked for by address) the watch waits too, and
-// the opening style's setting starts it afresh
+// the wait runs from the opening (or from a style chosen later): a map
+// with no style yet at its end (the opening style still held by the boot
+// script) takes the fallback as a style set but not loaded does, and the
+// opening style, if it comes later, leaves the fallback standing
 function watchBasemapStyle() {
   if (basemapWatch) clearTimeout(basemapWatch);
   if (activeBasemapId === cartoStyle.id) return;
   basemapWatch = setTimeout(() => {
     basemapWatch = null;
-    if (!map.style) {
-      watchBasemapStyle();
-      return;
-    }
-    if (!map.style._loaded) fallBackToPlainBasemap();
+    if (!map.style || !map.style._loaded) fallBackToPlainBasemap();
   }, BASEMAP_STYLE_WAIT_MS);
 }
 watchBasemapStyle();

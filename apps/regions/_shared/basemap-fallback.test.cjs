@@ -42,7 +42,7 @@ checks += 4;
 // the fallback, the wait and the words
 assert.match(source, /const BASEMAP_STYLE_WAIT_MS = 4000;/);
 const watch = lift("watchBasemapStyle");
-assert.match(watch, /if \(!map\.style\._loaded\) fallBackToPlainBasemap\(\);/, "a hung style takes the fallback");
+assert.match(watch, /if \(!map\.style \|\| !map\.style\._loaded\) fallBackToPlainBasemap\(\);/, "a hung style, or none at all, takes the fallback");
 // behaviour: the watch over each state of the map's style
 {
   const timers = [];
@@ -52,18 +52,18 @@ assert.match(watch, /if \(!map\.style\._loaded\) fallBackToPlainBasemap\(\);/, "
   vm.createContext(box);
   vm.runInContext(watch + "\nwatchBasemapStyle();", box);
   timers.shift()();
-  assert.equal(box.fellBack, 0, "no style yet: the watch waits on, never acting on a missing style");
-  assert.equal(timers.length, 1, "and is armed again");
+  assert.equal(box.fellBack, 1, "no style at all by the end of the wait takes the fallback");
   box.map.style = { _loaded: false };
+  vm.runInContext("watchBasemapStyle();", box);
   timers.shift()();
-  assert.equal(box.fellBack, 1, "a style set but not loaded within the wait takes the fallback");
+  assert.equal(box.fellBack, 2, "a style set but not loaded within the wait takes the fallback");
   box.map.style = { _loaded: true };
   vm.runInContext("watchBasemapStyle();", box);
   timers.shift()();
-  assert.equal(box.fellBack, 1, "a loaded style stands");
+  assert.equal(box.fellBack, 2, "a loaded style stands");
 }
-// the opening style, set late, starts the watch afresh
-assert.match(lift("setOpeningStyle"), /if \(!asHeld\(\)\) map\.setStyle\(initialStyle, basemapStyleOptions\(\)\);\n    \/\/ the style just set has the whole wait before the fallback\n    if \(typeof watchBasemapStyle === "function"\) watchBasemapStyle\(\);/);
+// the opening style, set late, leaves a fallback already taken standing
+assert.match(lift("setOpeningStyle"), /\/\/ a style set meanwhile \(the fallback\) stands\n    if \(map\.style\) return;/);
 // one fallback path: no other handler swaps the style on a maptiler error
 assert.doesNotMatch(source, /map\.setStyle\(cartoStyle\.style\);/, "no leftover handler bypasses the fallback");
 assert.match(source, /watchBasemapStyle\(\);\nmap\.on\("error", \(e\) => \{/, "the opening style is watched from the start");
