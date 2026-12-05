@@ -1033,3 +1033,10 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   /* at the head of the open panel, clear of its close button */
   #census-panel > #census-switch { margin: 0 52px 10px 0; }
 }
+/* a very short screen (a phone at 400 per cent): the switch and the folded
+   bar share one line, so the row stays clear of the bottom bar */
+@media (max-width: 640px) and (max-height: 260px) {
+  #census-fold-row { flex-wrap: nowrap; width: 100%; box-sizing: border-box; }
+  #census-fold { flex: 1 1 0; min-width: 0; }
+  #census-switch { padding: 0 10px; gap: 6px; font-size: 0.875rem; }
+}
