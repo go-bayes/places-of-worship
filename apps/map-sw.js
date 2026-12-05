@@ -21,7 +21,7 @@
 // docs/development/map-service-worker.md gives the steps.
 "use strict";
 
-const SW_VERSION = "20261207b";
+const SW_VERSION = "20261207c";
 const CACHE_PREFIX = "pow-map-";
 // the page cache follows the worker's version; the tile and data caches
 // outlive a version, since a tile's address names its own edition
@@ -56,7 +56,9 @@ function isMapPage(url) {
 // the two guides a card links to (the definition and the evidence guide),
 // kept so they open without a connection after a visit to the map. a host
 // may serve a guide at its address without ".html" (some redirect the
-// ".html" address there), so both forms are the same guide
+// ".html" address there), so both forms are answered for. each form is kept
+// under its own address; a redirect from one form that ends at the other
+// keeps the page under both (see keepPage)
 function isGuidePage(url) {
   if (url.origin !== self.location.origin || !url.pathname.startsWith(BASE_PATH)) return false;
   return /^guides\/(definition|ra)(\.html)?$/.test(url.pathname.slice(BASE_PATH.length));
@@ -76,10 +78,9 @@ function isServedPage(url) {
   return isMapPage(url) || isGuidePage(url);
 }
 // the key a page is kept under: its path, with a bare directory read as its
-// index, a guide always under its ".html" address, and no query
+// index, and no query
 function pageKey(url) {
-  let path = url.pathname.endsWith("/") ? `${url.pathname}index.html` : url.pathname;
-  if (isGuidePage(url) && !path.endsWith(".html")) path = `${path}.html`;
+  const path = url.pathname.endsWith("/") ? `${url.pathname}index.html` : url.pathname;
   return `${url.origin}${path}`;
 }
 // which cache a request belongs to and how it is read, or null to leave it to
@@ -152,21 +153,64 @@ function withdrawsCopy(response) {
   if (!response || response.type === "opaque" || response.type === "opaqueredirect") return false;
   return response.status === 404 || response.status === 410 || noStore(response);
 }
-// a page fetched with its redirects followed, as a copy that can answer a
-// navigation: the response itself when no redirect was followed; a new
-// response with the same body, status and headers when the redirect ended at
-// the same page (a guide's ".html" address sent to its address without it, a
-// directory's index.html sent to the directory); otherwise null
-function pageCopy(response, key) {
-  if (!response || !response.redirected) return response;
-  let final;
+// whether a redirect from the page kept under key ended at the same page:
+// the same key (a directory's index.html sent to the directory), or the same
+// guide under its other address (a guide's ".html" address sent to its
+// address without it)
+function samePage(final, key) {
+  if (!isServedPage(final)) return false;
+  if (pageKey(final) === key) return true;
+  let asked;
   try {
-    final = new URL(response.url);
+    asked = new URL(key);
+  } catch (err) {
+    return false;
+  }
+  return isGuidePage(final) && isGuidePage(asked) && final.pathname.replace(/\.html$/, "") === asked.pathname.replace(/\.html$/, "");
+}
+function finalUrl(response) {
+  try {
+    return new URL(response.url);
   } catch (err) {
     return null;
   }
-  if (response.status !== 200 || !isServedPage(final) || pageKey(final) !== key) return null;
+}
+// a page fetched with its redirects followed, as a copy that can answer a
+// navigation: the response itself when no redirect was followed; a new
+// response with the same body, status and headers when the redirect ended at
+// the same page; otherwise null
+function pageCopy(response, key) {
+  if (!response || !response.redirected) return response;
+  const final = finalUrl(response);
+  if (!final || response.status !== 200 || !samePage(final, key)) return null;
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+// the other address a redirect from key established for the same page (the
+// guide's address without ".html"), or null
+function aliasKey(response, key) {
+  if (!response || !response.redirected || response.status !== 200) return null;
+  const final = finalUrl(response);
+  if (!final || !samePage(final, key)) return null;
+  const other = pageKey(final);
+  return other === key ? null : other;
+}
+// a cache to read or write, or null once the worker is withdrawn. a cache
+// opened (and so made) while the switch deleted every cache is deleted again
+async function openCache(name) {
+  if (withdrawn) return null;
+  const cache = await caches.open(name);
+  if (withdrawn) {
+    await caches.delete(name);
+    return null;
+  }
+  return cache;
+}
+// after a write that may have ended once the worker was withdrawn: the cache
+// the write made again is deleted too. true while the worker stands
+async function stillStanding(name) {
+  if (!withdrawn) return true;
+  await caches.delete(name);
+  return false;
 }
 // a kept entry that followed a redirect (kept by an earlier version) is never
 // answered: a page that ended at the same page is kept again as a clean
@@ -174,12 +218,15 @@ function pageCopy(response, key) {
 async function usable(name, key, hit) {
   if (!hit || !hit.redirected) return hit;
   const copy = pageCopy(hit, key);
-  const cache = await caches.open(CACHES[name]);
+  const cache = await openCache(CACHES[name]);
+  if (!cache) return copy || undefined;
   await cache.delete(key);
-  if (!copy || withdrawn) return copy || undefined;
+  if (!copy) {
+    await stillStanding(CACHES[name]);
+    return undefined;
+  }
   await cache.put(key, copy.clone());
-  // withdrawn while writing: nothing stays behind
-  if (withdrawn) await caches.delete(CACHES[name]);
+  await stillStanding(CACHES[name]);
   return copy;
 }
 // the entries to clear past a cap: the oldest first, passing over those a
@@ -197,28 +244,43 @@ function evictable(keys, cap, held) {
 // (from the page's own load, say) is not fetched again to refresh it
 const keptAt = new Map();
 const FRESH_FOR_MS = 10 * 60 * 1000;
-// keep a response, then let the oldest entries go past the cap
+// keep a response, then let the oldest entries go past the cap. resolves
+// true once kept
 async function keep(name, key, response) {
-  if (withdrawn || !cacheable(response)) return;
-  const cache = await caches.open(CACHES[name]);
+  if (withdrawn || !cacheable(response)) return false;
+  const cache = await openCache(CACHES[name]);
+  if (!cache) return false;
   await cache.put(key, response);
   // withdrawn while writing: the switch deleted every cache before this put
   // ended, so the cache the put made again goes too
-  if (withdrawn) {
-    await caches.delete(CACHES[name]);
-    return;
-  }
+  if (!(await stillStanding(CACHES[name]))) return false;
   keptAt.set(key, Date.now());
   const keys = await cache.keys();
-  if (keys.length <= CAPS[name]) return;
+  if (keys.length <= CAPS[name]) return true;
   const held = heldKeys(await readRecent());
   for (const url of evictable(keys.map((request) => request.url), CAPS[name], held)) await cache.delete(url);
+  return stillStanding(CACHES[name]);
+}
+// keep a page fetched with its redirects followed: under the address asked
+// for and, when the redirect ended at the same page under another address,
+// under that address too. resolves true once kept
+async function keepPage(name, key, response) {
+  const copy = pageCopy(response, key);
+  const alias = aliasKey(response, key);
+  const second = copy && alias ? copy.clone() : null;
+  const kept = await keep(name, key, copy);
+  if (kept && second) await keep(name, alias, second);
+  return kept;
 }
 // the origin has withdrawn a kept page or file: the copy is deleted, and
-// the recent-page list lets it go
+// the recent-page list lets it go. only that address: a guide's other
+// address keeps its own copy
 async function forget(name, key) {
   keptAt.delete(key);
-  await (await caches.open(CACHES[name])).delete(key);
+  const cache = await openCache(CACHES[name]);
+  if (!cache) return;
+  await cache.delete(key);
+  if (!(await stillStanding(CACHES[name]))) return;
   await changeRecent((pages) => withoutRecent(pages, key));
 }
 // the network's answer for a route: kept, or, when it withdraws the copy,
@@ -228,11 +290,12 @@ async function settle(route, response) {
   return keep(route.cache, route.key, response);
 }
 async function readFirst(route, request) {
-  const cache = await caches.open(CACHES[route.cache]);
-  let hit = await usable(route.cache, route.key, await cache.match(route.key));
+  const cache = await openCache(CACHES[route.cache]);
+  let hit = cache ? await usable(route.cache, route.key, await cache.match(route.key)) : undefined;
   // a glyph range an earlier version kept among the basemap tiles
   if (!hit && route.cache === "glyphs") {
-    hit = await (await caches.open(CACHES.basemap)).match(route.key);
+    const basemap = await openCache(CACHES.basemap);
+    hit = basemap ? await basemap.match(route.key) : undefined;
     if (hit && hit.redirected) hit = undefined;
   }
   if (hit) return hit;
@@ -244,14 +307,18 @@ async function readFirst(route, request) {
 // a no-store answer deletes the kept copy, so a withdrawn page or file is
 // answered from the cache at most once more
 async function readFresh(route, request, event) {
-  const cache = await caches.open(CACHES[route.cache]);
-  const hit = await usable(route.cache, route.key, await cache.match(route.key));
+  const cache = await openCache(CACHES[route.cache]);
+  const hit = cache ? await usable(route.cache, route.key, await cache.match(route.key)) : undefined;
   if (hit && keptLately(route.key)) return hit;
   const network = fetch(request).then(async (response) => {
-    // a navigation does not follow a redirect (the browser does that); behind
-    // a kept page, the worker follows it itself to refresh the copy
-    if (hit && route.page && response.type === "opaqueredirect") {
-      await refreshPage(route, request.url).catch(() => {});
+    // a navigation does not follow a redirect: the redirect goes to the
+    // browser, which follows it. the worker follows it too, so the address
+    // asked for is kept, or its kept copy refreshed, as the page the redirect
+    // ends at
+    if (route.page && response.type === "opaqueredirect") {
+      const follow = refreshPage(route, request.url).catch(() => {});
+      if (hit) await follow;
+      else event.waitUntil(follow);
     } else {
       await settle(route, response.clone()).catch(() => {});
     }
@@ -266,7 +333,7 @@ async function readFresh(route, request, event) {
 async function refreshPage(route, href) {
   const response = await fetch(href, { credentials: "same-origin" });
   if (withdrawsCopy(response)) return forget(route.cache, route.key);
-  return keep(route.cache, route.key, pageCopy(response, route.key));
+  return keepPage(route.cache, route.key, response);
 }
 // a copy kept in the last few minutes is answered as it is, with no refresh
 // behind it, so a first visit's files are not downloaded a second time
@@ -330,7 +397,8 @@ async function readRecent() {
   if (recentPages) return recentPages;
   let pages = [];
   try {
-    const hit = await (await caches.open(CACHES.recent)).match(RECENT_KEY);
+    const cache = await openCache(CACHES.recent);
+    const hit = cache ? await cache.match(RECENT_KEY) : null;
     const doc = hit ? await hit.json() : null;
     if (doc && Array.isArray(doc.pages)) {
       pages = doc.pages.filter((p) => p && typeof p.page === "string" && Array.isArray(p.files));
@@ -348,10 +416,11 @@ function changeRecent(change) {
     const after = change(before);
     if (after === before) return;
     recentPages = after;
-    const cache = await caches.open(CACHES.recent);
+    const cache = await openCache(CACHES.recent);
+    if (!cache) return;
     await cache.put(RECENT_KEY, new Response(JSON.stringify({ pages: after }), { headers: { "Content-Type": "application/json" } }));
     // withdrawn while writing: nothing stays behind
-    if (withdrawn) await caches.delete(CACHES.recent);
+    await stillStanding(CACHES.recent);
   }).catch(() => {});
   return recentQueue;
 }
@@ -409,21 +478,24 @@ async function checkSwitch() {
 async function carryShell() {
   const names = (await caches.keys()).filter((name) => name.startsWith(`${CACHE_PREFIX}shell-`) && name !== CACHES.shell);
   if (!names.length) return;
-  const shell = await caches.open(CACHES.shell);
+  const shell = await openCache(CACHES.shell);
+  if (!shell) return;
   for (const name of names) {
-    const old = await caches.open(name);
+    const old = await openCache(name);
+    if (!old) return;
     for (const request of await old.keys()) {
       if (await shell.match(request)) continue;
       const response = pageCopy(await old.match(request), request.url);
       if (response) await shell.put(request, response);
     }
   }
-  if (withdrawn) await caches.delete(CACHES.shell);
+  await stillStanding(CACHES.shell);
 }
 // entries this version's page cache kept after a redirect: a clean copy of
 // the page, or deleted
 async function cleanShell() {
-  const shell = await caches.open(CACHES.shell);
+  const shell = await openCache(CACHES.shell);
+  if (!shell) return;
   for (const request of await shell.keys()) await usable("shell", request.url, await shell.match(request));
 }
 self.addEventListener("install", (event) => {
@@ -480,20 +552,20 @@ function pageAssets(html, base) {
 // once however many lists name it: a page and the next page name the same
 // scripts, and the map library is the largest file of all
 // resolves true once the file is kept (or was kept already), false when it
-// could not be had
+// could not be had or the worker has been withdrawn
 const warming = new Map();
 function warmKeep(name, key, href, init = {}) {
   let pending = warming.get(key);
   if (!pending) {
     pending = (async () => {
-      const cache = await caches.open(CACHES[name]);
-      if (await usable(name, key, await cache.match(key))) return true;
+      const cache = await openCache(CACHES[name]);
+      if (!cache) return false;
+      if (await usable(name, key, await cache.match(key))) return !withdrawn;
       try {
         // a page the host redirects (a guide's ".html" address, say) is
-        // kept as a clean copy under its own key
-        const response = pageCopy(await fetch(href, { ...init, cache: "force-cache" }), key);
-        await keep(name, key, response);
-        return cacheable(response);
+        // kept as a clean copy under its own key, and under the address the
+        // redirect ended at
+        return await keepPage(name, key, await fetch(href, { ...init, cache: "force-cache" }));
       } catch (err) {
         // offline already, or refused: left for the next visit
         return false;
@@ -528,6 +600,7 @@ function openingFiles(urls) {
 // and kept, so the opening view draws without a connection on the next visit
 async function warmOpening(urls) {
   for (const item of openingFiles(urls)) {
+    if (withdrawn) return;
     await warmKeep(item.cache, item.key, item.href, { mode: "cors", credentials: "omit" });
   }
 }
@@ -551,14 +624,18 @@ function heldFiles(held) {
   return out;
 }
 async function keepHeld(held, empty) {
+  const basemap = await openCache(CACHES.basemap);
+  if (!basemap) return;
   for (const item of heldFiles(held)) {
-    if (await (await caches.open(CACHES.basemap)).match(item.key)) continue;
+    if (await basemap.match(item.key)) continue;
     await keep("basemap", item.key, new Response(item.body, { status: 200, headers: { "Content-Type": "application/json" } }));
   }
   // the place tiles that came back empty (204, no body) are kept as that
   // answer, which the browser's own cache does not hold to be read again
+  const places = await openCache(CACHES.places);
+  if (!places) return;
   for (const item of openingFiles(empty).filter((r) => r.cache === "places")) {
-    if (await (await caches.open(CACHES.places)).match(item.key)) continue;
+    if (await places.match(item.key)) continue;
     await keep("places", item.key, new Response(null, { status: 204 }));
   }
 }
@@ -616,8 +693,10 @@ async function warmFrom(source, urls, loaded) {
   if (key) await changeRecent((pages) => withRecentPage(pages, key, RECENT.pages));
   const kept = await warmUrls(urls);
   if (!key) return;
-  const page = await (await caches.open(CACHES.shell)).match(key);
-  const data = await caches.open(CACHES.data);
+  const shell = await openCache(CACHES.shell);
+  const data = await openCache(CACHES.data);
+  if (!shell || !data) return;
+  const page = await shell.match(key);
   for (const href of page ? loadedDataFiles(pageDataFiles(await page.text(), key), loaded).slice(0, RECENT.files) : []) {
     if (await data.match(href)) {
       kept.push(href);
@@ -646,7 +725,9 @@ async function warmPages(urls) {
     }
     if (!isServedPage(url)) continue;
     if (!(await warmKeep("shell", pageKey(url), url.href))) continue;
-    const response = await (await caches.open(CACHES.shell)).match(pageKey(url));
+    const shell = await openCache(CACHES.shell);
+    if (!shell) return;
+    const response = await shell.match(pageKey(url));
     if (!response || !response.ok) continue;
     await warmUrls(pageAssets(await response.text(), url.href));
   }
@@ -663,4 +744,4 @@ self.addEventListener("message", (event) => {
 });
 
 // for the worker's tests
-self.__powMapSw = { CACHES, CAPS, RECENT, keptAt, routeFor, cacheable, withdrawsCopy, pageCopy, withoutRecent, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, warmUrls, isGlyphRequest, countryPageKey, pageDataFiles, loadedDataFiles, heldFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles, keptLately };
+self.__powMapSw = { CACHES, CAPS, RECENT, keptAt, routeFor, cacheable, withdrawsCopy, pageCopy, aliasKey, withoutRecent, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, warmUrls, isGlyphRequest, countryPageKey, pageDataFiles, loadedDataFiles, heldFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles, keptLately };

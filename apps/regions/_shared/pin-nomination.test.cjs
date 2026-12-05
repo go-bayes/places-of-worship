@@ -48,6 +48,7 @@ function load({ portal = null, rc = {}, region = null } = {}) {
     normaliseLng,
     // no location fix and no place card: the pin's card offers no directions
     sessionFixes: [], userLocation: null, lastCardPlace: null, loadedPlaceItems: () => [],
+    allSessionFixes: () => [...sandbox.sessionFixes, ...(sandbox.userLocation ? [sandbox.userLocation] : [])],
     directionsOrigin: () => "", pinDirectionsTarget: () => null,
     escText: (value) => String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")
   };

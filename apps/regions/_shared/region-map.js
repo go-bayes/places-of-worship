@@ -1320,6 +1320,13 @@ document.querySelectorAll("#onboard .onboard-fix").forEach((button) => {
 // (ported in a later step), otherwise the blue dot.
 let userLocation = null;   // [lng, lat] from the last geolocate fix
 const sessionFixes = [];   // every distinct fix this session, kept on this device only
+// every fix this session, the current one included: the 2 km rule for any
+// view that leaves this device (pins, links, the address, the resume record)
+// is judged against all of them
+function allSessionFixes() {
+  const here = typeof userLocation !== "undefined" && userLocation ? [userLocation] : [];
+  return [...sessionFixes, ...here];
+}
 let pinLocation = null;    // [lng, lat] of the planning pin, once ported
 // the name of the place a search put the pin on, until the pin is moved by
 // hand; cards then measure "From <place>" rather than "From pin"
@@ -2280,7 +2287,7 @@ function pinCardElement(lngLat, doc = document) {
   // directions from the pin, named with what goes to google: the pin's
   // position and the place
   const pin = [lngLat.lng, lngLat.lat];
-  const fixes = [...sessionFixes, ...(userLocation ? [userLocation] : [])];
+  const fixes = allSessionFixes();
   const target = typeof map !== "undefined" && map && map.getSource ? pinDirectionsTarget(pin, lastCardPlace, loadedPlaceItems()) : null;
   const origin = directionsOrigin(pin, fixes);
   let goGroup = null;
@@ -4245,18 +4252,21 @@ function handleMapPlaceClick(e) {
 
   // choosing an area: the press picks the area under it, whatever else is there
   if (areaPick) {
+    markTapTaken(e);
     pickAreaAt(e);
     return;
   }
   // a comparison waiting for its second area: the press chooses the area
   // under it, over a dot too, and never opens a place's card
   if (choosingSecondArea()) {
+    markTapTaken(e);
     chooseSecondAreaAt(e);
     return;
   }
 
   // reporting a missing place: the press places the pin and opens its card
   if (reportMode) {
+    markTapTaken(e);
     dropReportPin(e.lngLat, "press");
     return;
   }
@@ -4902,8 +4912,10 @@ function setDockOpen(open) {
   // one sheet at a time above a phone's bar: the dock replaces the list of
   // places or the correct-or-add panel
   if (open && IS_MOBILE) {
-    if (placesIsOpen()) closePlacesPanel(false);
-    if (contributeIsOpen()) setContributeOpen(false);
+    // the summary, the pair, a comparison, the list, the correct-or-add
+    // panel and the country list give way, by the one rule the panels share
+    claimPanelSide("dock");
+    if (timeState.on) setTimeOn(false, null, { quiet: true });
   }
   dock.style.display = open ? "flex" : "none";
   document.body.classList.toggle("dock-open", Boolean(open));
@@ -7216,6 +7228,8 @@ function darkPanels() {
     { name: "places", isOpen: () => placesIsOpen(), close: () => closePlacesPanel(false) },
     { name: "contribute", isOpen: () => contributeIsOpen(), close: () => setContributeOpen(false) },
     { name: "countries", isOpen: () => Boolean(document.body && document.body.classList.contains("countries-open")), close: () => closeCountriesList() },
+    // on a phone the search dock is a sheet of its own
+    { name: "dock", isOpen: () => IS_MOBILE && dockIsOpen(), close: () => setDockOpen(false) },
   ];
 }
 // the names of the panels that gave way; a panel whose state is not yet set
@@ -8107,7 +8121,11 @@ function pinLargestDifference(rows, names, totals = [null, null], gaps = null, r
     return `The two views are alike in what can be compared: no tradition with ${PAIR_MIN_EACH} places in each view, or ${PAIR_MIN_ONE} in one and shares ${PAIR_MIN_GAP} points apart, differs in share between ${a} and ${b}.`;
   }
   const best = reading.best;
-  return `The largest difference is ${best.word}: ${of(best.a, ta)} mapped places in ${a} (${best.aShare}%), ${of(best.b, tb)} in ${b} (${best.bShare}%).`;
+  // a row outside the rule for leading may show a wider gap: the sentence
+  // then says it speaks of the traditions with enough places
+  const wider = (rows || []).some((r) => r.key !== best.key && Math.abs(r.aShare - r.bShare) > Math.abs(best.aShare - best.bShare) + 1e-9);
+  const lead = wider ? "Among traditions with enough places to compare, the largest difference is" : "The largest difference is";
+  return `${lead} ${best.word}: ${of(best.a, ta)} mapped places in ${a} (${best.aShare}%), ${of(best.b, tb)} in ${b} (${best.bShare}%).`;
 }
 // the rows in the order they are read: by the size of the difference in
 // share, the row the sentence names first; by size alone when the columns
@@ -8151,10 +8169,17 @@ function shareableView(view, fromLocation, fixes) {
 // a pinned record as this device keeps it: its centre under the same rule,
 // and near a fix no extent of its own either (an extent gives back its
 // centre), so "Show both views" draws the box round the rounded centre
-function pinStoredRecord(rec, fixes) {
+function pinStoredRecord(rec, fixes, rawCentre = null) {
   if (!rec || !Array.isArray(rec.c)) return rec;
   const view = roundNearFixes({ center: rec.c, zoom: rec.z }, fixes || []);
-  const near = view.center[0] !== rec.c[0] || view.center[1] !== rec.c[1] || (fixes || []).some((fix) => haversineMetres(rec.c, fix) < 2000);
+  // nearness is judged once, from the camera as it was (a centre already
+  // rounded can land beyond 2 km of the fix it was rounded for), from the
+  // kept centre and from the middle of the kept box
+  const points = [rec.c];
+  if (Array.isArray(rawCentre) && rawCentre.every(Number.isFinite)) points.push(rawCentre);
+  if (Array.isArray(rec.b) && rec.b.length === 4) points.push([(rec.b[0] + rec.b[2]) / 2, (rec.b[1] + rec.b[3]) / 2]);
+  const near = view.center[0] !== rec.c[0] || view.center[1] !== rec.c[1] ||
+    (fixes || []).some((fix) => points.some((p) => haversineMetres(p, fix) < 2000));
   const kept = { ...rec, c: [Number(Number(view.center[0]).toFixed(4)), Number(Number(view.center[1]).toFixed(4))] };
   if (near) kept.b = null;
   return kept;
@@ -8316,7 +8341,7 @@ try {
   pinnedView = null;
 }
 function pinFixes() {
-  return [...sessionFixes, ...(userLocation ? [userLocation] : [])];
+  return allSessionFixes();
 }
 // true while the view on screen is one Near me chose
 function viewCameFromNearMe() {
@@ -8326,8 +8351,8 @@ function viewCameFromNearMe() {
     return false;
   }
 }
-function keepPinnedView(rec) {
-  rec = pinStoredRecord(rec, pinFixes());
+function keepPinnedView(rec, rawCentre = null) {
+  rec = pinStoredRecord(rec, pinFixes(), rawCentre);
   pinnedView = rec;
   try {
     if (rec) localStorage.setItem(PIN_KEY, JSON.stringify(rec));
@@ -9020,7 +9045,7 @@ document.addEventListener("click", (event) => {
       status = "This view came from Near me, so it is not pinned. Move the map by hand, then pin.";
     } else {
       const label = pinLabelNow();
-      keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null, viewBoundsNow()));
+      keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null, viewBoundsNow()), [c.lng, c.lat]);
       renamePinnedWhenNamed(pinnedView, [c.lng, c.lat], map.getZoom());
       status = `Pinned ${pinViewPhrase(pinViewName(label, "This view"))}. Move the map to read another view beside it.`;
     }
@@ -9046,7 +9071,7 @@ document.addEventListener("click", (event) => {
       status = "This view came from Near me, so it cannot be pinned. Move the map by hand first.";
     } else {
       const old = pinnedView;
-      keepPinnedView(pinnedViewRecord(summaryState, pinLabelNow(), view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null, viewBoundsNow()));
+      keepPinnedView(pinnedViewRecord(summaryState, pinLabelNow(), view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null, viewBoundsNow()), [c.lng, c.lat]);
       map.jumpTo({ center: old.c, zoom: old.z });
       applyPlacesLayer(old.layer, old.year);
       applyStartsCutoff(old.by);
@@ -9113,7 +9138,9 @@ function applyPlacesLayer(layer, year) {
 function measureWhenReady(done, tries = 8) {
   map.once("idle", () => {
     const s = measureSummary();
-    if ((s.state === "ready" && !s.partial) || tries <= 0) done(s);
+    // a ready count is read again once a failed tile has had time to raise
+    // the coverage flag
+    if ((s.state === "ready" && !s.partial) || tries <= 0) setTimeout(() => done(measureSummary()), TILE_ERROR_SETTLE_MS);
     else setTimeout(() => measureWhenReady(done, tries - 1), 300);
   });
   map.triggerRepaint();
@@ -10472,7 +10499,21 @@ function censusBeforeId() {
 }
 
 let censusHandlersAttached = false;
+let censusLayersQueued = false;
 function addCensusLayers() {
+  // before the opening style there is nowhere to add them: once it loads,
+  // the layers are built for the level chosen by then, not the one asked for
+  // first
+  if (!map.style) {
+    if (!censusLayersQueued) {
+      censusLayersQueued = true;
+      map.once("style.load", () => {
+        censusLayersQueued = false;
+        addCensusLayers();
+      });
+    }
+    return;
+  }
   const store = censusActive();
   if (!censusState.enabled || !store || !store.geojson) return;
   if (map.getLayer(CENSUS.fill)) return;
@@ -11207,7 +11248,7 @@ function addDatedPlacesLayer() {
   if (!datedHandlersAttached) {
     datedHandlersAttached = true;
     const openDatedPopup = (e) => {
-      if (mapTapChoosesArea()) return;
+      if (mapTapTaken(e)) return;
       const f = e.features && e.features[0];
       if (f) openDatedPlaceCard(f);
     };
@@ -11219,7 +11260,7 @@ function addDatedPlacesLayer() {
     // a press inside an area opens its card unless it lands on a dot; of
     // overlapping areas, the smallest
     map.on("click", DATED.areaLayer, (e) => {
-      if (mapTapChoosesArea()) return;
+      if (mapTapTaken(e)) return;
       const dots = [DATED.layer, DATED.futureLayer, DATED.windowLayer, LAYERS.places].filter((id) => map.getLayer(id));
       if (dots.length && map.queryRenderedFeatures(e.point, { layers: dots }).length) return;
       const areas = (e.features || []).slice().sort((a, b) => Number(a.properties.radius_m) - Number(b.properties.radius_m));
@@ -11498,7 +11539,7 @@ async function addPulotuLayer() {
   if (!pulotuHandlersAttached) {
     pulotuHandlersAttached = true;
     map.on("click", PULOTU.layer, (e) => {
-      if (mapTapChoosesArea()) return;
+      if (mapTapTaken(e)) return;
       const f = e.features && e.features[0];
       if (!f) return;
       const pr = f.properties || {};
@@ -12947,7 +12988,7 @@ function handoffHref(target) {
   // follow: a located view leaves with the last view chosen by hand, a view
   // within 2 km of any fix this session goes rounded, and with no view chosen
   // by hand the country page opens on its own view
-  const view = shareableView(viewFromLocation ? lastHandView : currentView(), false, sessionFixes);
+  const view = shareableView(viewFromLocation ? lastHandView : currentView(), false, allSessionFixes());
   const parts = [];
   if (view) parts.push(`map=${cameraHashValue({ center: [normaliseLng(view.center[0]), view.center[1]], zoom: view.zoom, bearing: 0, pitch: 0 })}`);
   const carry = handoffCarrySegment().replace(/^&/, "");
@@ -13514,7 +13555,7 @@ function sameView(a, b) {
     Math.abs(a.bearing - b.bearing) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01;
 }
 function writeCameraHash(view) {
-  writeHashParam("map", cameraHashValue(roundNearFixes(view, sessionFixes)));
+  writeHashParam("map", cameraHashValue(roundNearFixes(view, allSessionFixes())));
 }
 // the centre a lookup or a link may carry: the view now, or the last view
 // chosen by hand while a located view is showing; null when there is none
@@ -13529,7 +13570,7 @@ function handChosenCentre() {
 // the view as links to other sites carry it: whole zoom, five decimals; a
 // located view gives the last view chosen by hand instead
 function viewForLinks() {
-  const view = roundNearFixes(viewFromLocation ? (lastHandView || { center: CONFIG.center, zoom: CONFIG.initialZoom }) : currentView(), sessionFixes);
+  const view = roundNearFixes(viewFromLocation ? (lastHandView || { center: CONFIG.center, zoom: CONFIG.initialZoom }) : currentView(), allSessionFixes());
   return {
     zoom: Math.max(1, Math.round(view.zoom)),
     lat: view.center[1].toFixed(5),
@@ -14663,6 +14704,15 @@ function choosingSecondArea() {
 // a press on the map while the map chooses an area, not a place
 function mapTapChoosesArea() {
   return Boolean(areaPick || reportMode || choosingSecondArea());
+}
+// one press does one thing: the press that chose an area (or dropped a pin)
+// is marked, so the layers' own handlers, which run after the choosing has
+// ended, open no card for it
+function markTapTaken(e) {
+  if (e && e.originalEvent) e.originalEvent.powTapTaken = true;
+}
+function mapTapTaken(e) {
+  return mapTapChoosesArea() || Boolean(e && e.originalEvent && e.originalEvent.powTapTaken);
 }
 function chooseSecondAreaAt(e) {
   const area = featuresAt(e.point, [CENSUS.fill])[0];
@@ -15886,10 +15936,15 @@ function measureBox(box) {
   const partial = Boolean(placesLoadProblem) || (layers.length > 0 && !sourceSettled(sourceId));
   return { state: "ready", ...tally, sampled: Boolean(sampled), partial, coverage, period: mode === "period" };
 }
+// maplibre counts a tile that failed as settled, and the failure reaches the
+// coverage flag only after the error timer (300 ms): a settled source is
+// read once that time has passed, so a failed tile is never counted as full
+// coverage
+const TILE_ERROR_SETTLE_MS = 350;
 function measureBoxWhenReady(box, done, tries = 12) {
   map.once("idle", () => {
     const sourceId = effectiveDotMode() === "period" ? DATED.source : SOURCES.places;
-    if (sourceSettled(sourceId) || tries <= 0) done(measureBox(box));
+    if (sourceSettled(sourceId) || tries <= 0) setTimeout(() => done(measureBox(box)), TILE_ERROR_SETTLE_MS);
     else setTimeout(() => measureBoxWhenReady(box, done, tries - 1), 300);
   });
   map.triggerRepaint();
@@ -16084,7 +16139,7 @@ function keepResumeView() {
   const c = map.getCenter();
   const centre = [c.lng, c.lat];
   const nearMeView = placesIsOpen() && placesContext && placesContext.kind === "user";
-  if (!resumeAllowed(centre, [...sessionFixes, ...(userLocation ? [userLocation] : [])], nearMeView)) {
+  if (!resumeAllowed(centre, allSessionFixes(), nearMeView)) {
     forgetResumeView(false);
     return;
   }

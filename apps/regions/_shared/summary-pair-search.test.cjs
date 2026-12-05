@@ -117,7 +117,12 @@ const wellingtonAuckland = [
   { key: "hindu", word: "Hindu", a: 0, b: 2, aShare: 0, bShare: 1.2 },
   { key: "jewish", word: "Jewish", a: 1, b: 2, aShare: 2.9, bShare: 1.2 }
 ];
+// Buddhist shows the wider gap (5.9 points) but has too few places to lead:
+// the sentence says it speaks of the traditions with enough places
 assert.equal(call("pinLargestDifference", wellingtonAuckland, ["the view near Wellington", "the view near Auckland"], [34, 165]),
+  "Among traditions with enough places to compare, the largest difference is Christian: 29 of 34 mapped places in the view near Wellington (85.3%), 146 of 165 in the view near Auckland (88.5%).");
+// when the named row shows the widest gap of all, the sentence is as before
+assert.equal(call("pinLargestDifference", wellingtonAuckland.filter((r) => r.key === "christian" || r.key === "muslim"), ["the view near Wellington", "the view near Auckland"], [34, 165]),
   "The largest difference is Christian: 29 of 34 mapped places in the view near Wellington (85.3%), 146 of 165 in the view near Auckland (88.5%).");
 // 42 beside 35
 const fortyTwoThirtyFive = [
@@ -169,8 +174,10 @@ const fortyTwoTwoNinetyFive = [
   { key: "christian", word: "Christian", a: 37, b: 251, aShare: 88.1, bShare: 85.1 },
   { key: "buddhist", word: "Buddhist", a: 2, b: 4, aShare: 4.8, bShare: 1.4 }
 ];
+// Buddhist's gap (3.4 points) is wider than the one named, so the sentence
+// says it speaks of the traditions with enough places
 assert.equal(call("pinLargestDifference", fortyTwoTwoNinetyFive, ["A", "B"], [42, 295]),
-  "The largest difference is Christian: 37 of 42 mapped places in A (88.1%), 251 of 295 in B (85.1%).");
+  "Among traditions with enough places to compare, the largest difference is Christian: 37 of 42 mapped places in A (88.1%), 251 of 295 in B (85.1%).");
 // 10 places in one view lead only with shares 10 points apart
 assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 10, b: 0, aShare: 20, bShare: 0 }, { key: "christian", word: "Christian", a: 40, b: 48, aShare: 80, bShare: 96 }], [50, 50]).best.key, "muslim");
 assert.equal(call("pinPairReading", [{ key: "muslim", word: "Muslim", a: 5, b: 0, aShare: 10, bShare: 0 }, { key: "christian", word: "Christian", a: 45, b: 48, aShare: 90, bShare: 96 }], [50, 50]).best.key, "christian", "5 places in one view and none in the other do not lead");

@@ -137,7 +137,7 @@ function context(map, extra = {}) {
   }
   const ctx = vm.createContext({
     map, LAYERS, SOURCES, DATED, PULOTU, CENSUS, POSSIBLE_LAYER: "places_possible", IS_MOBILE: false,
-    choosingSecondArea: () => false, mapTapChoosesArea: () => false,
+    choosingSecondArea: () => false, mapTapChoosesArea: () => false, mapTapTaken: () => false,
     CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}", possible: "https://tiles.placemap.org/places-v2-20260901-possible/{z}/{x}/{y}" } },
     currentFilterClauses: () => ["==", ["get", "religion"], "muslim"],
     pinLocation: null, userLocation: null, sessionFixes: [],

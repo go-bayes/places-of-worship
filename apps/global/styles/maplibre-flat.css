@@ -1220,6 +1220,12 @@
 @media (max-height: 480px) {
   .counts-footer { position: static; margin-bottom: -4px; }
 }
+/* a phone held upright up to 700 px tall: the footer scrolls with the
+   summary too, so it never lies over the centre of a control as the summary
+   opens or scrolls */
+@media (max-height: 700px) {
+  .counts-footer { position: static; margin-bottom: -4px; }
+}
 #counts .counts-about-fold > summary {
   display: inline-flex;
   align-items: center;
@@ -2366,7 +2372,7 @@ span.pair-side { padding: 4px 6px; }
 /* a phone on its side: the recorded-starts panel keeps to the left half of
    the screen and below the summary pill, and scrolls inside itself, so the
    map stays in sight and in reach beside it */
-@media (pointer: coarse) and (max-height: 480px) and (min-height: 341px) and (orientation: landscape) {
+@media (pointer: coarse) and (max-height: 480px) and (orientation: landscape) {
   .time-control { right: auto; width: min(50vw, 420px); }
   .time-panel {
     width: 100%;
@@ -2375,4 +2381,9 @@ span.pair-side { padding: 4px 6px; }
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+}
+/* a phone on its side 340 px tall or less: recorded starts, which takes the
+   whole screen there, keeps to half its width as on taller phones */
+@media (pointer: coarse) and (max-height: 340px) and (orientation: landscape) {
+  .time-panel { right: auto; width: min(50vw, 420px); }
 }

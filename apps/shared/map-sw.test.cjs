@@ -603,8 +603,9 @@ const entries = async (t, kind) => {
   // without it, and a host that serves the ".html" address itself. a
   // response that followed a redirect is never kept as it is, and never
   // answers a navigation: a guide fetched ahead through a redirect is kept
-  // as a clean copy under its own key, and opens with and without a
-  // connection from either address
+  // as a clean copy under the address asked for and, since the redirect
+  // ended at the same guide, under its address without .html too. each form
+  // is its own entry, so a 404 for one never deletes the other
   {
     // a response as a fetch that followed a redirect returns it; the cache
     // keeps the mark, as a browser's cache does
@@ -616,7 +617,8 @@ const entries = async (t, kind) => {
     // what a navigation's own fetch gets from a redirect: the browser follows it
     const opaqueRedirect = () => ({ type: "opaqueredirect", status: 0, ok: false, redirected: false, url: "", headers: new Headers(), clone() { return this; } });
     const guidesAt = `${ORIGIN}/apps/guides/`;
-    const host = ({ redirects }) => {
+    // bare404: the host serves the .html address and answers 404 without it
+    const host = ({ redirects, bare404 = false }) => {
       const state = { online: true, edition: 1, navigations: 0 };
       state.network = async (url, init, request) => {
         if (!state.online) throw new TypeError("offline");
@@ -624,6 +626,7 @@ const entries = async (t, kind) => {
         const m = u.pathname.match(/^\/apps\/guides\/(definition|ra)(\.html)?$/);
         if (!m) return u.pathname.endsWith("/apps/sw-switch.json") ? ok(JSON.stringify({ enabled: true }), "application/json") : ok("asset");
         const body = () => ok(`<!doctype html><link rel="stylesheet" href="guide.css"><title>${m[1]} ${state.edition}</title>`, "text/html");
+        if (!m[2] && bare404) return new Response("not found", { status: 404 });
         if (!m[2] || !redirects) return body();
         if (request && request.mode === "navigate") return opaqueRedirect();
         return redirected(body(), `${guidesAt}${m[1]}`);
@@ -647,7 +650,11 @@ const entries = async (t, kind) => {
     assert.equal(api.cacheable(redirected(ok("x"), `${guidesAt}ra`)), false, "a redirected response is not kept as it is");
     assert.equal(api.isGuidePage(new URL(`${guidesAt}definition`)), true, "a guide's address without .html is the guide");
     assert.equal(api.isGuidePage(new URL(`${guidesAt}definitions`)), false);
-    assert.equal(api.pageKey(new URL(`${guidesAt}ra`)), `${guidesAt}ra.html`, "and is kept under its .html address");
+    assert.equal(api.pageKey(new URL(`${guidesAt}ra`)), `${guidesAt}ra`, "each form of a guide is kept under its own address");
+    assert.equal(api.aliasKey(redirected(ok("guide"), `${guidesAt}ra`), `${guidesAt}ra.html`), `${guidesAt}ra`, "a redirect from .html to the same guide without it makes that address an alias");
+    assert.equal(api.aliasKey(ok("guide"), `${guidesAt}ra.html`), null, "no redirect, no alias");
+    assert.equal(api.aliasKey(redirected(ok("x"), `${guidesAt}definition`), `${guidesAt}ra.html`), null, "nor a redirect to another guide");
+    assert.equal(api.aliasKey(redirected(ok("map"), `${ORIGIN}/apps/global/`), `${ORIGIN}/apps/global/index.html`), null, "a directory and its index.html are one key already");
     const clean = api.pageCopy(redirected(ok("guide"), `${guidesAt}ra`), `${guidesAt}ra.html`);
     assert.ok(clean && clean.redirected === false && clean.status === 200, "a redirect that ends at the same guide gives a clean copy");
     assert.equal(await clean.text(), "guide", "with the same body");
@@ -655,23 +662,41 @@ const entries = async (t, kind) => {
     assert.equal(api.pageCopy(redirected(ok("x"), "https://elsewhere.test/apps/guides/ra"), `${guidesAt}ra.html`), null, "nor one to another site");
     const index = api.pageCopy(redirected(ok("map"), `${ORIGIN}/apps/global/`), `${ORIGIN}/apps/global/index.html`);
     assert.ok(index && index.redirected === false, "a map page's index.html sent to its directory gives a clean copy");
-    checks += 9;
+    checks += 13;
 
     for (const redirects of [true, false]) {
       const label = redirects ? "redirecting host" : "host serving .html";
-      const h = host({ redirects });
+      const h = host({ redirects, bare404: !redirects });
       const t = load({ network: h.network });
       // the map warms the two guides while it is idle
       await t.lifecycle("message", { type: "warm-pages", urls: [`${guidesAt}definition.html`, `${guidesAt}ra.html`] });
       for (const g of ["definition", "ra"]) assert.ok(await keptClean(t, `${guidesAt}${g}.html`), `${label}: ${g} is kept, not as a redirected response`);
       assert.ok((await entries(t, "shell")).includes(`${guidesAt}guide.css`), `${label}: with its style`);
-      assert.deepEqual((await entries(t, "shell")).filter((k) => /\/guides\/(definition|ra)$/.test(k)), [], `${label}: one entry per guide`);
-      checks += 4;
-      // the card's links, then the addresses without .html, without a connection
+      const bare = (await entries(t, "shell")).filter((k) => /\/guides\/(definition|ra)$/.test(k)).sort();
+      if (redirects) {
+        assert.deepEqual(bare, [`${guidesAt}definition`, `${guidesAt}ra`], `${label}: the address each redirect ended at is kept too`);
+        for (const g of ["definition", "ra"]) assert.ok(await keptClean(t, `${guidesAt}${g}`), `${label}: ${g} without .html is kept clean`);
+      } else {
+        assert.deepEqual(bare, [], `${label}: nothing is kept without .html`);
+        // the host answers 404 without .html: that answer deletes nothing kept
+        // under the .html address
+        const missing = await t.run(`${guidesAt}ra`, { navigate: true });
+        assert.equal(missing.response.status, 404, `${label}: the address without .html is 404`);
+        assert.ok(await keptClean(t, `${guidesAt}ra.html`), `${label}: and the kept .html copy stays`);
+        // nor does a 404 for a form that was kept: only that form goes
+        await (await t.caches.open(t.api.CACHES.shell)).put(`${guidesAt}definition`, ok("<title>definition bare</title>", "text/html"));
+        t.api.keptAt.clear();
+        await t.run(`${guidesAt}definition`, { navigate: true });
+        assert.ok(!(await entries(t, "shell")).includes(`${guidesAt}definition`), `${label}: a kept form the origin answers 404 is deleted`);
+        assert.ok(await keptClean(t, `${guidesAt}definition.html`), `${label}: and the other form stays`);
+      }
+      checks += redirects ? 6 : 8;
+      // the card's links, then (where kept) the addresses without .html,
+      // without a connection
       h.online = false;
       await opens(t, `${guidesAt}definition.html`, /definition 1/);
       await opens(t, `${guidesAt}ra.html`, /ra 1/);
-      await opens(t, `${guidesAt}definition`, /definition 1/);
+      if (redirects) await opens(t, `${guidesAt}definition`, /definition 1/);
       // online with a new edition: the kept copy answers at once, and the
       // refresh behind it replaces the copy with a clean one
       h.online = true;
@@ -681,22 +706,23 @@ const entries = async (t, kind) => {
       assert.ok(await keptClean(t, `${guidesAt}ra.html`), `${label}: the refreshed copy is clean`);
       h.online = false;
       await opens(t, `${guidesAt}ra.html`, /ra 2/);
+      if (redirects) await opens(t, `${guidesAt}ra`, /ra 2/);
       checks += 1;
     }
 
     // a first navigation online with nothing kept: the redirect goes to the
-    // browser, which follows it to the address without .html, kept there
+    // browser, which follows it to the address without .html; the worker
+    // follows it too and keeps the guide under both addresses
     {
       const h = host({ redirects: true });
       const t = load({ network: h.network });
       const first = await t.run(`${guidesAt}ra.html`, { navigate: true });
       assert.equal(first.response.type, "opaqueredirect", "the redirect is passed to the browser");
-      assert.deepEqual(await entries(t, "shell"), [], "and nothing is kept from it");
+      assert.ok(await keptClean(t, `${guidesAt}ra.html`) && await keptClean(t, `${guidesAt}ra`), "the worker keeps the page the redirect ends at under both addresses");
       await opens(t, `${guidesAt}ra`, /ra 1/);
-      assert.ok(await keptClean(t, `${guidesAt}ra.html`), "the address the browser followed is kept under the guide's key");
       h.online = false;
       await opens(t, `${guidesAt}ra.html`, /ra 1/);
-      checks += 3;
+      checks += 2;
     }
 
     // entries an earlier version kept after a redirect: on activation, a
@@ -727,8 +753,9 @@ const entries = async (t, kind) => {
     }
   }
 
-  // 13. a write in flight when the switch withdraws the worker: the cache
-  // the write makes again after the withdrawal deleted every cache goes too
+  // 13. work in flight when the switch withdraws the worker: a write that
+  // ends after the withdrawal deleted every cache, a fetch ahead that
+  // arrives after it, and a 410 that arrives after it leave no cache
   {
     const slowSwitch = async (url) => {
       if (url.endsWith("/apps/sw-switch.json")) {
@@ -752,6 +779,47 @@ const entries = async (t, kind) => {
     ]);
     await new Promise((r) => setTimeout(r, 200));
     assert.deepEqual((await w.caches.keys()).filter((n) => n.startsWith("pow-map-")), [], "nor does a page fetched ahead");
+    checks += 3;
+
+    // a fetch ahead whose response arrives after the withdrawal: nothing is
+    // kept, no cache is opened again, and the warm-up reports nothing kept
+    const slowGuide = async (url) => {
+      if (url.endsWith("/apps/sw-switch.json")) {
+        await new Promise((r) => setTimeout(r, 20));
+        return ok(JSON.stringify({ enabled: false }), "application/json");
+      }
+      if (url.includes("/apps/guides/")) await new Promise((r) => setTimeout(r, 50));
+      return ok("<!doctype html><title>page</title>", "text/html");
+    };
+    const a = load({ network: slowGuide });
+    const [warmed] = await Promise.all([a.api.warmUrls([`${ORIGIN}/apps/guides/ra.html`]), a.run(page, { navigate: true })]);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.deepEqual(Array.from(warmed), [], "a warm-up that ends after the withdrawal keeps nothing");
+    assert.deepEqual((await a.caches.keys()).filter((n) => n.startsWith("pow-map-")), [], "and leaves no cache");
+    checks += 2;
+
+    // a 410 that arrives after the withdrawal deletes no entry in a cache
+    // that is no longer there, and so makes no empty cache
+    let enabled = true;
+    const b = load({ network: async (url) => {
+      if (url.endsWith("/apps/sw-switch.json")) {
+        await new Promise((r) => setTimeout(r, 20));
+        return ok(JSON.stringify({ enabled }), "application/json");
+      }
+      if (!enabled) {
+        await new Promise((r) => setTimeout(r, 50));
+        return new Response("gone", { status: 410 });
+      }
+      return ok("<!doctype html><title>page</title>", "text/html");
+    } });
+    await b.run(page, { navigate: true });
+    assert.ok((await entries(b, "shell")).includes(page), "the page is kept");
+    enabled = false;
+    b.api.keptAt.clear();
+    await b.run(page, { navigate: true });
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(b.registration.unregistered, true, "the switch withdraws the worker");
+    assert.deepEqual((await b.caches.keys()).filter((n) => n.startsWith("pow-map-")), [], "and the late 410 leaves no cache");
     checks += 3;
   }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);

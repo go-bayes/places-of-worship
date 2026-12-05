@@ -101,7 +101,24 @@ checks += 5;
 // has a visible Cancel, the pair goes in the address and a level change ends it
 {
   assert.match(source, /compareButtonHtml\(code, name\) \+/);
-  assert.match(lift("handleMapPlaceClick"), /if \(areaPick\) \{\n\s*pickAreaAt\(e\);\n\s*return;\n\s*\}\n[\s\S]*?if \(choosingSecondArea\(\)\) \{\n\s*chooseSecondAreaAt\(e\);\n\s*return;\n\s*\}\n\n\s*\/\/ reporting a missing place/);
+  assert.match(lift("handleMapPlaceClick"), /if \(areaPick\) \{\n\s*markTapTaken\(e\);\n\s*pickAreaAt\(e\);\n\s*return;\n\s*\}\n[\s\S]*?if \(choosingSecondArea\(\)\) \{\n\s*markTapTaken\(e\);\n\s*chooseSecondAreaAt\(e\);\n\s*return;\n\s*\}\n\n\s*\/\/ reporting a missing place/);
+  // one press does one thing: the press that chose the second area is marked,
+  // and the layers' own handlers, which run after the choosing has ended,
+  // open no card for it
+  {
+    const box = { areaPick: null, reportMode: false, choosingSecondArea: () => false };
+    vm.createContext(box);
+    vm.runInContext(["mapTapChoosesArea", "markTapTaken", "mapTapTaken"].map(lift).join("\n"), box);
+    const press = { originalEvent: {} };
+    box.choosingSecondArea = () => true;
+    assert.equal(box.mapTapTaken({ originalEvent: {} }), true, "while choosing, a press opens no card");
+    box.markTapTaken(press);
+    box.choosingSecondArea = () => false;
+    assert.equal(box.mapTapTaken(press), true, "the press that chose the area opens no card after the choosing ends");
+    assert.equal(box.mapTapTaken({ originalEvent: {} }), false, "a later press opens cards again");
+    ["openDatedPopup = (e) => {\n      if (mapTapTaken(e)) return;", "map.on(\"click\", DATED.areaLayer, (e) => {\n      if (mapTapTaken(e)) return;", "map.on(\"click\", PULOTU.layer, (e) => {\n      if (mapTapTaken(e)) return;"]
+      .forEach((text) => assert.ok(source.includes(text), "a layer's own click handler checks the mark"));
+  }
   assert.match(source, /<button type="button" id="census-area-pick" class="census-area-pick">Choose on map<\/button>/);
   assert.match(source, /censusPanelOpen = false;\n\s*syncCensusPanel\(\);\n\s*\}\n\s*startAreaPick\("open", "Tap an area to open its card"\);/);
   assert.match(lift("areaPickBar"), /<button type="button" class="area-pick-cancel">Cancel<\/button>/);
@@ -128,5 +145,45 @@ checks += 5;
   // without a pair the area finder opens with focus in it
   assert.match(lift("openReadyCompare"), /openCensusStart\(\);[\s\S]*census-area-input[\s\S]*focus/);
   checks += 4;
+}
+// census layers asked for before the opening style are built, once it
+// loads, for the level chosen by then: queue A, choose B, the style loads
+{
+  const added = [];
+  const loads = [];
+  const layers = new Set();
+  const map = {
+    style: null,
+    once: (event, fn) => { if (event === "style.load") loads.push(fn); },
+    getLayer: (id) => (map.style && layers.has(id) ? {} : undefined),
+    getSource: () => undefined,
+    addSource: (id, spec) => { added.push(spec.data.level); },
+    addLayer: (spec) => { layers.add(spec.id); },
+    removeLayer: (id) => { layers.delete(id); },
+    removeSource: () => {}
+  };
+  const stores = { A: { geojson: { level: "A" } }, B: { geojson: { level: "B" } } };
+  const box = {
+    map, RC: {}, censusState: { enabled: true, level: "A" },
+    CENSUS: { source: "census", fill: "census-fill", hatch: "census-hatch", firstHatch: "census-first", line: "census-line", hover: "census-hover" },
+    censusActive: () => stores[box.censusState.level], censusLevelDef: () => ({ codeProp: "code" }), censusBeforeId: () => undefined,
+    censusFillExpression: () => "#000", censusHatchOpacityExpression: () => 0, censusFirstHatchOpacity: () => 0,
+    ensureHatchImage: () => {}, attachCensusHandlers: () => {}, setCensusFillForSource: () => {}
+  };
+  vm.createContext(box);
+  const start = source.indexOf("let censusLayersQueued = false;");
+  assert.ok(start > 0, "the queued flag exists");
+  const body = source.slice(start, source.indexOf("\n}\n", source.indexOf("function addCensusLayers(", start)) + 3);
+  vm.runInContext(body + "\n" + lift("removeCensusLayers") + "\nthis.add = addCensusLayers; this.remove = removeCensusLayers;", box);
+  box.add();
+  box.censusState.level = "B";
+  box.remove();
+  box.add();
+  assert.equal(loads.length, 1, "one build waits for the style, however often it is asked for");
+  map.style = {};
+  loads.forEach((fn) => fn());
+  assert.deepEqual(added, ["B"], "the layers are built for the level chosen by the time the style loads");
+  assert.ok(layers.has("census-fill"));
+  checks += 3;
 }
 console.log(`census-compare.test.cjs ok (${checks} checks)`);

@@ -277,4 +277,72 @@ checks += 4;
 assert.match(source, /mapped \$\{Number\(row\.place_count\) === 1 \? "place" : "places"\} of worship/);
 checks += 1;
 
+// a failed tile counts as settled before its error raises the coverage flag
+// (the error timer waits 300 ms): a ready count is read only after that
+{
+  const settle = Number(/const TILE_ERROR_SETTLE_MS = (\d+);/.exec(source)[1]);
+  const errorWait = Number(/problemTimer = setTimeout\(\(\) => setMapProblem\([^)]*\), (\d+)\);/.exec(source)[1]);
+  assert.ok(settle > errorWait, "the count waits longer than the error timer");
+  const timers = [];
+  let problem = null;
+  const box = {
+    TILE_ERROR_SETTLE_MS: settle,
+    map: { once: (event, fn) => fn(), triggerRepaint: () => {} },
+    effectiveDotMode: () => "points", DATED: { source: "dated" }, SOURCES: { places: "places" },
+    sourceSettled: () => true,
+    measureBox: () => ({ state: "ready", partial: Boolean(problem) }),
+    measureSummary: () => ({ state: "ready", partial: Boolean(problem) }),
+    setTimeout: (fn, ms) => timers.push({ fn, ms })
+  };
+  vm.createContext(box);
+  vm.runInContext(lift("measureBoxWhenReady") + lift("measureWhenReady"), box);
+  for (const name of ["measureBoxWhenReady", "measureWhenReady"]) {
+    const read = [];
+    problem = null;
+    timers.length = 0;
+    if (name === "measureBoxWhenReady") box.measureBoxWhenReady({}, (s) => read.push(s));
+    else box.measureWhenReady((s) => read.push(s));
+    assert.equal(read.length, 0, `${name}: nothing is read before the error timer has run`);
+    // the tile's error is reported, then its timer raises the flag
+    problem = "tiles";
+    timers.filter((t) => t.ms >= settle).forEach((t) => t.fn());
+    assert.equal(read.length, 1);
+    assert.equal(read[0].partial, true, `${name}: the failed tile reads as partial coverage`);
+  }
+  checks += 7;
+}
+
+// on a phone the search dock is one of the sheets: opening it closes the
+// summary and the others by the rule the panels share
+{
+  const dock = lift("setDockOpen");
+  assert.match(dock, /if \(open && IS_MOBILE\) \{[\s\S]*?claimPanelSide\("dock"\);/);
+  assert.match(lift("darkPanels"), /\{ name: "dock", isOpen: \(\) => IS_MOBILE && dockIsOpen\(\), close: \(\) => setDockOpen\(false\) \}/);
+  const box = {};
+  vm.createContext(box);
+  vm.runInContext(lift("claimPanelSide"), box);
+  const closed = [];
+  const panel = (name, open) => ({ name, isOpen: () => open, close: () => closed.push(name) });
+  const gave = box.claimPanelSide("dock", [panel("summary", true), panel("pair", false), panel("dock", true), panel("countries", true)]);
+  assert.deepEqual([...gave], ["summary", "countries"], "every other open sheet gives way, and the dock stays");
+  checks += 3;
+}
+
+// recorded starts keeps to half the width on every phone held on its side up
+// to 480 px tall, 320 px tall as well
+{
+  const flat = fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8");
+  assert.ok(flat.includes("@media (pointer: coarse) and (max-height: 480px) and (orientation: landscape) {\n  .time-control { right: auto; width: min(50vw, 420px); }"), "the half-width rule has no lower height");
+  assert.doesNotMatch(flat, /min-height: 341px/);
+  assert.match(flat, /@media \(pointer: coarse\) and \(max-height: 340px\) and \(orientation: landscape\) \{\n  \.time-panel \{ right: auto; width: min\(50vw, 420px\); \}/, "below 341 px the full-screen panel keeps to half the width too");
+  checks += 3;
+}
+
+// on a phone held upright up to 700 px tall the summary's footer scrolls with
+// it, so it never lies over a control as the summary opens or scrolls
+{
+  const flat = fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8");
+  assert.ok(flat.includes("@media (max-height: 700px) {\n  .counts-footer { position: static; margin-bottom: -4px; }\n}"));
+  checks += 1;
+}
 console.log(`next-steps.test.cjs ok (${checks} checks)`);

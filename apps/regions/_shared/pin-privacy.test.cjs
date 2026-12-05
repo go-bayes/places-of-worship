@@ -70,7 +70,7 @@ checks += 3;
 
 // the pin handler, the link and the stored record go through the rule
 assert.match(lift("pinPairUrl"), /pinLinkHash\(pinnedView, current, viewCameFromNearMe\(\), pinFixes\(\)/);
-assert.match(lift("keepPinnedView"), /rec = pinStoredRecord\(rec, pinFixes\(\)\);/);
+assert.match(lift("keepPinnedView"), /rec = pinStoredRecord\(rec, pinFixes\(\), rawCentre\);/);
 assert.match(source, /const view = shareableView\(\{ center: \[normaliseLng\(c\.lng\), c\.lat\], zoom: map\.getZoom\(\) \}, viewCameFromNearMe\(\), pinFixes\(\)\);/);
 assert.doesNotMatch(source, /pinAddressValue/, "the unrounded camera writer is gone");
 checks += 4;
@@ -125,7 +125,7 @@ checks += 6;
 {
   const box = { REGIONS_BASE: "../regions/", HAS_CENSUS: false, pulotuState: { active: false }, censusState: {}, normaliseLng: (v) => v };
   vm.createContext(box);
-  vm.runInContext(["haversineMetres", "roundNearFixes", "cameraHashValue", "shareableView", "handoffCarrySegment", "handoffHref"].map(lift).join("\n") +
+  vm.runInContext(["haversineMetres", "roundNearFixes", "cameraHashValue", "shareableView", "allSessionFixes", "handoffCarrySegment", "handoffHref"].map(lift).join("\n") +
     "\nthis.go = (state) => { Object.assign(this, state); return handoffHref({ code: 'nz' }); };", box);
   const go = (state) => vm.runInContext(`go(${JSON.stringify(state)})`, box);
   const here = (center, zoom = 14) => ({ center, zoom, bearing: 0, pitch: 0 });
@@ -138,6 +138,54 @@ checks += 6;
   checks += 4;
 }
 
+// every fix this session, the current one included: the visitor's present
+// fix can be missing from the session's list (it lies within 200 m of an
+// earlier one), and the address, the links and the hand-over still judge
+// the 2 km rule against it. a centre 1,957 m from the visitor goes rounded
+{
+  const box = { REGIONS_BASE: "../regions/", HAS_CENSUS: false, pulotuState: { active: false }, censusState: {}, normaliseLng: (v) => v,
+    sessionFixes: [], userLocation: null };
+  vm.createContext(box);
+  vm.runInContext(["haversineMetres", "roundNearFixes", "cameraHashValue", "shareableView", "allSessionFixes", "handoffCarrySegment", "handoffHref"].map(lift).join("\n"), box);
+  const visitor = [174.7772, -41.2889];
+  const centre = [174.7772, -41.2713];
+  const metres = vm.runInContext(`haversineMetres(${JSON.stringify(centre)}, ${JSON.stringify(visitor)})`, box);
+  assert.ok(metres > 1950 && metres < 1965, `the centre is about 1,957 m from the visitor (${Math.round(metres)} m)`);
+  box.userLocation = visitor;
+  box.currentView = () => ({ center: centre, zoom: 14, bearing: 0, pitch: 0 });
+  Object.assign(box, { viewFromLocation: false, lastHandView: null });
+  assert.equal(vm.runInContext("handoffHref({ code: 'nz' })", box), "../regions/nz/#map=14/-41.27/174.78", "the hand-over rounds against the current fix");
+  assert.deepEqual(JSON.parse(vm.runInContext("JSON.stringify(allSessionFixes())", box)), [visitor]);
+  // no place that applies the rule reads the session's list alone
+  assert.doesNotMatch(source, /(roundNearFixes|shareableView)\([^;\n]*,\s*sessionFixes\)/, "no rule is judged against the session's list alone");
+  assert.match(lift("writeCameraHash"), /roundNearFixes\(view, allSessionFixes\(\)\)/);
+  assert.match(lift("viewForLinks"), /allSessionFixes\(\)/);
+  assert.match(lift("pinFixes"), /return allSessionFixes\(\);/);
+  checks += 7;
+}
+
+// nearness is judged once, from the camera as it was: a fix at
+// [174.77, -41.28] and a view centred at [174.77, -41.2625] lie 1,946 m
+// apart, but the centre rounded for sharing, [174.77, -41.26], lies 2,224 m
+// away. the stored record still keeps no extent, judged from the camera's
+// own centre or from the middle of the extent
+{
+  const fixB = [174.77, -41.28];
+  const camera = [174.77, -41.2625];
+  const shared = call("shareableView", { center: camera, zoom: 14 }, false, [fixB]);
+  assert.deepEqual(shared.center, [174.77, -41.26], "the shared centre is rounded");
+  const rec = { label: "Thorndon", c: shared.center, z: 14, b: [174.755, -41.272, 174.785, -41.253], total: 30, counts: { christian: 20 } };
+  assert.equal(call("pinStoredRecord", rec, [fixB], camera).b, null, "judged from the camera, the record keeps no extent");
+  assert.equal(call("pinStoredRecord", rec, [fixB]).b, null, "the middle of the extent lies within 2 km too");
+  assert.deepEqual(call("pinStoredRecord", { ...rec, b: null }, [fixB], camera).c, [174.77, -41.26]);
+  assert.ok(Array.isArray(call("pinStoredRecord", { ...rec, b: null, c: [174.77, -41.25] }, [fixB]).c));
+  const keptFar = call("pinStoredRecord", { ...rec, c: [174.77, -41.25], b: [174.755, -41.26, 174.785, -41.24] }, [fixB], [174.77, -41.25]);
+  assert.ok(keptFar.b, "beyond 2 km by every measure the extent stays");
+  // Pin and Swap pass the camera's own centre
+  assert.equal((source.match(/viewBoundsNow\(\)\), \[c\.lng, c\.lat\]\);/g) || []).length, 2, "Pin and Swap pass the unrounded centre");
+  checks += 7;
+}
+
 // wired: the record this device keeps passes through the rule, and a fix
 // that arrives later rewrites it
 {
@@ -145,7 +193,7 @@ checks += 6;
   const box = { PIN_KEY: "pow-pin", sessionFixes: [], userLocation: null, pinnedView: null,
     localStorage: { setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } } };
   vm.createContext(box);
-  vm.runInContext(["haversineMetres", "roundNearFixes", "pinStoredRecord", "pinFixes", "keepPinnedView"].map(lift).join("\n"), box);
+  vm.runInContext(["haversineMetres", "roundNearFixes", "pinStoredRecord", "allSessionFixes", "pinFixes", "keepPinnedView"].map(lift).join("\n"), box);
   vm.runInContext(`keepPinnedView(${JSON.stringify(pinnedNearFix)})`, box);
   assert.ok(JSON.parse(kept["pow-pin"]).b, "before any fix the extent is kept");
   box.userLocation = fix;
