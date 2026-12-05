@@ -1076,7 +1076,7 @@ function syncNearMe() {
   nearMe.setAttribute("aria-pressed", watching ? "true" : "false");
   nearMe.classList.toggle("active", watching);
   nearMe.classList.toggle("nm-refused", nearMeRefused && !watching);
-  if (nearMeRefused && !watching) nearMe.setAttribute("aria-description", "Location is off for this site");
+  if (nearMeRefused && !watching) nearMe.setAttribute("aria-description", "Location is off");
   else nearMe.removeAttribute("aria-description");
 }
 // Near Me never goes quiet: a press that brings neither a fix nor an error
@@ -14215,16 +14215,27 @@ function chromePadding() {
     right: side
   };
 }
+// an iPhone or iPad gives location to the browser app as a whole, in the
+// Settings app, before any site can ask; elsewhere the browser decides site
+// by site. an iPad may call itself a Mac, so a Mac with a touch screen counts
+function onAppleTouchDevice() {
+  const nav = typeof navigator === "undefined" ? null : navigator;
+  const agent = (nav && nav.userAgent) || "";
+  return /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && Number(nav && nav.maxTouchPoints) > 1);
+}
 // the words for each way a location request can end without a fix: refused
-// (1), no position to be had (2), too slow (3), and no answer yet ("waiting")
+// (1, with its own words on an iPhone or iPad), no position to be had (2),
+// too slow (3), and no answer yet ("waiting")
 const LOCATION_WORDS = {
-  1: "Location is off for this site. To use Near Me, allow location for this site in your browser, or on an iPhone in Settings › Privacy & Security › Location Services › your browser. Then press Try again.",
+  1: "Location is off for this site. To use Near Me, allow location for this site in your browser's site settings, then press Try again.",
+  apple: "Location is off for this browser or this site. On an iPhone or iPad, open the Settings app, find your browser (Chrome or Safari, under Apps on recent versions), tap Location and choose While Using the App. Then come back, press Try again and allow location when asked.",
   2: "Your device could not tell where you are just now. Check that location is on and that you have a signal, then press Try again, or search an address or choose a point on the map.",
   3: "Finding your location took too long. Press Try again, or search an address or choose a point on the map.",
   waiting: "Still looking for your location… Press Try again, or search an address or choose a point on the map.",
   other: "Your location could not be found. Press Try again, or search an address or choose a point on the map."
 };
-function locationErrorWords(code) {
+function locationErrorWords(code, apple = onAppleTouchDevice()) {
+  if (code === 1) return apple ? LOCATION_WORDS.apple : LOCATION_WORDS[1];
   return LOCATION_WORDS[code] || LOCATION_WORDS.other;
 }
 // Try again leads the row, then the two routes that need no location

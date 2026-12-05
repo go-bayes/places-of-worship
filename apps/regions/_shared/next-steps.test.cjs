@@ -180,11 +180,28 @@ checks += 4;
 // Near Me's words for each way a request ends without a fix, and the row
 // of ways on: Try again first, then the two routes that need no location
 {
-  const words = new vm.Script(constant("LOCATION_WORDS") + lift("locationErrorWords") + "\nthis.words = locationErrorWords;");
-  const box = {};
+  const words = new vm.Script(lift("onAppleTouchDevice") + constant("LOCATION_WORDS") + lift("locationErrorWords") + "\nthis.words = locationErrorWords; this.apple = onAppleTouchDevice;");
+  // the test's own device is neither an iPhone nor an iPad
+  const box = { navigator: { userAgent: "Mozilla/5.0 (Linux; Android 16) Chrome/153 Mobile", maxTouchPoints: 5 } };
   vm.createContext(box);
   words.runInContext(box);
-  assert.equal(box.words(1), "Location is off for this site. To use Near Me, allow location for this site in your browser, or on an iPhone in Settings › Privacy & Security › Location Services › your browser. Then press Try again.");
+  assert.equal(box.words(1), "Location is off for this site. To use Near Me, allow location for this site in your browser's site settings, then press Try again.");
+  // on an iPhone or iPad the browser app itself needs location, in Settings
+  assert.equal(box.words(1, true), "Location is off for this browser or this site. On an iPhone or iPad, open the Settings app, find your browser (Chrome or Safari, under Apps on recent versions), tap Location and choose While Using the App. Then come back, press Try again and allow location when asked.");
+  assert.equal(box.apple(), false);
+  for (const [agent, touch, want] of [
+    ["Mozilla/5.0 (iPhone; CPU iPhone OS 20_1 like Mac OS X) AppleWebKit/605.1.15 CriOS/153.0 Mobile/15E148 Safari/604.1", 5, true],
+    ["Mozilla/5.0 (iPad; CPU OS 20_1 like Mac OS X) AppleWebKit/605.1.15 Version/20.1 Mobile/15E148 Safari/604.1", 5, true],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/20.1 Safari/605.1.15", 5, true],
+    ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/20.1 Safari/605.1.15", 0, false],
+    ["Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/153.0 Safari/537.36", 10, false]
+  ]) {
+    box.navigator = { userAgent: agent, maxTouchPoints: touch };
+    assert.equal(box.apple(), want, agent);
+    assert.equal(box.words(1), want ? "Location is off for this browser or this site. On an iPhone or iPad, open the Settings app, find your browser (Chrome or Safari, under Apps on recent versions), tap Location and choose While Using the App. Then come back, press Try again and allow location when asked." : "Location is off for this site. To use Near Me, allow location for this site in your browser's site settings, then press Try again.");
+  }
+  box.navigator = { userAgent: "", maxTouchPoints: 0 };
+  assert.doesNotMatch(box.words(1, true), /Privacy & Security|Location Services ›/, "no settings path that lacks the browser's own entry");
   assert.match(box.words(2), /^Your device could not tell where you are just now\./);
   assert.match(box.words(3), /^Finding your location took too long\./);
   assert.match(box.words("waiting"), /^Still looking for your location… Press Try again/);
