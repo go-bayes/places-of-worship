@@ -210,13 +210,14 @@ checks += 4;
   assert.equal(box.step("OFF"), "ask");
   assert.equal(box.step(undefined), "ask");
   assert.equal(box.step("WAITING_ACTIVE"), "wait");
+  assert.equal(box.step("WAITING_ACTIVE", true), "restart", "a request that has gone unanswered past the wait is asked afresh");
   assert.equal(box.step("BACKGROUND"), "lock");
   assert.equal(box.step("BACKGROUND_ERROR"), "lock");
   assert.equal(box.step("ACTIVE_LOCK"), "restart");
   assert.equal(box.step("ACTIVE_ERROR"), "restart");
   checks += 7;
   // wired: retryLocation against a control that steps as maplibre's does
-  const run = (start, located) => {
+  const run = (start, located, waitPassed = false) => {
     const log = [];
     const control = {
       _watchState: start,
@@ -228,7 +229,7 @@ checks += 4;
         log.push(`${s}>${this._watchState}`);
       }
     };
-    const wired = { geolocate: control, nearMeIntent: false, nearMeRefused: true, userLocation: located ? [174.77, -41.29] : null,
+    const wired = { geolocate: control, locationWaitPassed: waitPassed, nearMeIntent: false, nearMeRefused: true, userLocation: located ? [174.77, -41.29] : null,
       setSummaryArea() {}, openPlacesPanel: (ctx) => log.push(ctx.message ? "panel:still" : "panel"), armLocationWait: () => log.push("wait-armed"),
       nearMeFit: () => { log.push("fit"); return Promise.resolve(); }, setTimeout() {}, syncNearMe() {},
       locationErrorWords: () => "Still looking", locationActions: () => [] };
@@ -250,7 +251,11 @@ checks += 4;
   const waiting = run("WAITING_ACTIVE", false);
   assert.equal(waiting.state, "WAITING_ACTIVE", "a request under way is left to finish");
   assert.ok(waiting.log.includes("panel:still"), "and the Still looking line stays");
-  checks += 10;
+  const unanswered = run("WAITING_ACTIVE", false, true);
+  assert.ok(unanswered.log.includes("end"), "past the wait the unanswered request ends");
+  assert.equal(unanswered.state, "WAITING_ACTIVE", "and a fresh one is asked");
+  assert.equal(unanswered.intent, true);
+  checks += 14;
 }
 
 // Forget on the resume offer: what it says it forgot, and one removal that

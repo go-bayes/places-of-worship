@@ -1080,14 +1080,18 @@ function syncNearMe() {
 // within about 10 seconds says it is still looking, with the ways on
 const LOCATION_WAIT_MS = 10000;
 let locationWaitTimer = 0;
+// the wait passed with no fix and no error: the request may never answer
+let locationWaitPassed = false;
 function clearLocationWait() {
   if (locationWaitTimer) clearTimeout(locationWaitTimer);
   locationWaitTimer = 0;
 }
 function armLocationWait() {
   clearLocationWait();
+  locationWaitPassed = false;
   locationWaitTimer = setTimeout(() => {
     locationWaitTimer = 0;
+    locationWaitPassed = true;
     if (!nearMeIntent || !locateWatching()) return;
     const words = locationErrorWords("waiting");
     openPlacesPanel({ kind: "user", waiting: true, message: { text: words, action: locationActions() } });
@@ -1096,17 +1100,18 @@ function armLocationWait() {
 // what Try again does from each state of the location control (maplibre's
 // trigger() steps through them, and a second call from the background state
 // would turn location off): OFF asks once; WAITING_ACTIVE is asking already,
-// and the "Still looking" line stays; BACKGROUND and BACKGROUND_ERROR lock
+// and the "Still looking" line stays, until that wait has passed with no
+// answer, when the request ends and is asked afresh; BACKGROUND and BACKGROUND_ERROR lock
 // on to the watch that is running and recentre, without turning it off;
 // ACTIVE_LOCK and ACTIVE_ERROR end the watch and ask afresh
-function locationRetryStep(state) {
+function locationRetryStep(state, waitPassed = false) {
   if (!state || state === "OFF") return "ask";
-  if (state === "WAITING_ACTIVE") return "wait";
+  if (state === "WAITING_ACTIVE") return waitPassed ? "restart" : "wait";
   if (state === "BACKGROUND" || state === "BACKGROUND_ERROR") return "lock";
   return "restart";
 }
 function retryLocation() {
-  const step = locationRetryStep(geolocate._watchState);
+  const step = locationRetryStep(geolocate._watchState, locationWaitPassed);
   // a watch to restart ends first: its end clears the intent, which the new
   // request then sets
   if (step === "restart") geolocate.trigger();
