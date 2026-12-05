@@ -12,7 +12,7 @@
     }
     .dock-panel {
       background: var(--chrome-face); border: 1px solid var(--chrome-line);
-      border-radius: var(--r-md); padding: 6px 8px; backdrop-filter: blur(10px);
+      border-radius: var(--r-md); padding: 6px 8px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
       box-shadow: var(--shadow-2);
       width: 100%;
     }
@@ -201,12 +201,14 @@
        the select hides on phones (map-shell.css), which fixes the theme to
        backdrop there (the credit fallback still guards it). select chrome
        comes from .shell-pill-select in the shared sheet. */
-    #basemapSelect { max-width: 120px; }
+    #basemapSelect { max-width: 11rem; }
+    /* above the bar, out of the map's centre; it shows only while loading
+       outlasts a short wait and goes when the map settles */
     #tile-status {
       position: fixed;
       left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
+      bottom: calc(var(--bar-clear, 64px) + 10px);
+      transform: translateX(-50%);
       background: var(--chrome-face);
       border: 1px solid var(--chrome-line);
       color: var(--ink);
@@ -218,7 +220,7 @@
       transition: opacity 200ms ease;
       z-index: 11;
     }
-    #tile-status.visible { opacity: 0.5; }
+    #tile-status.visible { opacity: 0.92; }
     /* one card at a time (ui suggestions item 1, accepted 2026-11-03): the
        card sits under the top row, so the key stays in sight, and only its
        body scrolls: the action row is pinned, so Got it is always on
@@ -261,7 +263,7 @@
       font-weight: 600;
     }
     #onboard .onboard-notes p { margin-top: 2px; }
-    #onboard h3 {
+    #onboard h2 {
       margin: 0 0 6px;
       font-size: var(--fs-chrome-lg);
       font-weight: 600;
@@ -319,6 +321,7 @@
        primary controls, and the phone contribute pill beside them */
     #dock-toggle,
     #near-me,
+    #places-toggle,
     #contribute-go {
       padding: 12px 22px;
       font-size: var(--fs-chrome-xl);
@@ -387,14 +390,10 @@
        from amber (caution) and the blue data ramp, and separable from
        both without colour vision. the face matches the chrome alpha and
        the pale mint ink clears AA over the light basemap */
-    #datamaps-pill.offering {
-      --pill-opacity: 1;
-      background: rgba(6, 78, 59, 0.85);
-      border-color: rgba(52, 211, 153, 0.55);
-      color: #d1fae5;
-    }
-    #datamaps-pill.offering:hover { background: rgba(6, 95, 70, 0.9); }
-    #datamaps-pill.offering #datamaps-caret { border-left-color: rgba(52, 211, 153, 0.45); }
+    /* the pill rests in the chrome's own face, as the phone's Data cell
+       does, its arrow in the same ink */
+    #datamaps-pill.offering { --pill-opacity: 1; }
+    #datamaps-pill.offering .dm-offer-arrow { color: inherit; }
     /* the census toggle dot (country pages, over home): filled blue —
        the data ramp's colour — while the choropleth is on, hollow when
        off; mirrors the near-me pill's dot idiom */
@@ -430,7 +429,7 @@
        button joins the right-hand stack with the credits disc, which
        empties the bottom-left corner and keeps the credit off the bar.
        desktop keeps its row of pills */
-    @media (max-width: 640px) {
+    @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
       #bottom-actions {
         left: var(--safe-left);
         right: var(--safe-right);
@@ -483,8 +482,8 @@
       /* the filters chip floats above the bar's first cell instead of
          adding a cell */
       #bottom-actions > #filters-clear {
-        --pill-bg: rgba(59, 130, 246, 0.22);
-        --pill-border: rgba(59, 130, 246, 0.5);
+        --pill-bg: var(--chrome-face);
+        --pill-border: rgba(96, 165, 250, 0.85);
         --pill-shadow: var(--shadow-1);
         position: absolute;
         left: 0;
@@ -673,7 +672,7 @@
       width: min(260px, 30vw);
       min-width: 236px;
     }
-    #counts h3 {
+    #counts h2 {
       margin: 0 0 12px;
       font-size: var(--fs-chrome-lg);
       font-weight: 600;
@@ -739,7 +738,7 @@
       font-size: var(--fs-chrome-xs);
     }
     #counts .count-total {
-      margin-top: 12px;
+      margin: -4px 0 10px;
       font-weight: 600;
       color: var(--ink);
     }
@@ -756,7 +755,7 @@
       height: 26px;
       display: block;
     }
-    @media (max-width: 640px) {
+    @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
       #dock {
         left: 50%;
         right: auto;
@@ -765,7 +764,7 @@
         max-width: 86dvw;
         /* sit above the one-row bar (60 px cells and its border) so the
            open panel hides no control, and over the right-hand stack */
-        bottom: calc(var(--safe-bottom) + 70px);
+        bottom: calc(var(--bar-clear, 80px) + 8px);
         z-index: 14;
       }
       /* reset joins the right-hand stack above the bar (ui suggestions
@@ -775,10 +774,10 @@
         right: var(--safe-right);
         width: 44px;
         height: 44px;
-        bottom: calc(var(--safe-bottom) + 70px);
+        bottom: calc(var(--bar-clear, 80px) + 8px);
       }
       #corner-refresh svg { width: 22px; height: 22px; }
-      .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--safe-bottom) + 122px); }
+      .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--bar-clear, 80px) + 60px); }
       .map-chrome .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin-bottom: 0; }
       /* the onboarding card is a bottom sheet on phones (ui suggestions
          item 1): capped at 46% of the screen, its body scrolls and its
@@ -812,10 +811,9 @@
         padding: 12px 16px;
         font-size: var(--fs-chrome-lg);
       }
-      #counts h3 { font-size: var(--fs-chrome-lg); }
-      #counts ul { gap: 6px; }
-      #counts li { font-size: var(--fs-chrome-lg); }
-      #counts .dot { width: 12px; height: 12px; }
+      #counts h2 { font-size: 1rem; }
+      #counts ul { gap: 2px; }
+      #counts li { font-size: 1rem; }
       #counts .count-possible-note { padding-left: 24px; }
       #cityChips { display: none; }
       .dock-row { gap: 4px; }
@@ -824,9 +822,9 @@
       .dock-cities { gap: 6px; }
       .dock-chip { font-size: var(--fs-chrome-xs); padding: 3px 6px; }
       #counts-toggle {
-        gap: 9px;
-        padding: 6px 20px;
-        min-width: max-content;
+        gap: 8px;
+        padding: 6px 16px;
+        max-width: calc(100vw - 24px);
       }
       #corner-reset {
         width: 54px;
@@ -841,7 +839,7 @@
     }
 
 /* larger blue dot on phones: easier to spot under a thumb */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .maplibregl-user-location-dot,
   .maplibregl-user-location-dot::before {
     width: 22px;
@@ -970,7 +968,7 @@
   min-height: 36px;
 }
 #filters-toggle:hover { color: #fff; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #filters-toggle {
     font-size: var(--fs-chrome);
     padding: 11px 6px;
@@ -1003,18 +1001,1389 @@
 
 /* closed-panel filter indicator: count plus one-tap clear */
 #filters-clear {
-  --pill-bg: rgba(59, 130, 246, 0.22);
-  --pill-border: rgba(59, 130, 246, 0.5);
+  --pill-bg: var(--chrome-face);
+  --pill-border: rgba(96, 165, 250, 0.85);
   padding: 12px 14px;
   font-size: var(--fs-chrome);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
-#filters-clear:hover { background: rgba(59,130,246,0.32); }
+#filters-clear:hover { background: rgba(30, 58, 138, 0.95); }
 
 /* the phone-only contribute pill: the bottom-row group above sets inline-flex, so re-hide it here and let only the phone breakpoint show it (r-d2) */
 #contribute-go { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #contribute-go { display: inline-flex; }
+}
+
+/* the bar's Places pill: icon over label on phones, like its neighbours */
+#places-toggle[aria-expanded="true"],
+#contribute-go[aria-expanded="true"],
+#dock-toggle[aria-expanded="true"] { color: #fff; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #bottom-actions > [aria-expanded="true"] { background: var(--chrome-line); }
+}
+/* the open summary stops above the bar and scrolls within itself, above
+   the round map buttons */
+#counts-wrap:has(#counts-toggle[aria-expanded="true"]) { z-index: 15; }
+#counts { max-height: calc(100dvh - var(--bar-clear, 80px) - 84px); overflow-y: auto; overscroll-behavior: contain; }
+/* the room measured between the summary's top and the bar (a tradition's
+   chip above the summary moves it down), so its foot always ends above
+   the bar */
+#counts { max-height: min(calc(100dvh - var(--bar-clear, 80px) - 84px), var(--counts-room, 100dvh)); }
+/* the count's scope and coverage, beside the total */
+#counts .count-total-figure { display: block; }
+#counts .count-scope { display: block; margin-top: 2px; font-size: var(--fs-chrome-xs); font-weight: 400; line-height: 1.35; color: var(--muted); }
+/* the way to the definition guide's sentence on what the counts are */
+#counts .counts-about { margin: 2px 0 0; }
+#counts .counts-about .counts-link { margin-left: -10px; font-size: var(--fs-chrome-xs); }
+/* on a touch screen the link is a 44 px target */
+@media (pointer: coarse) {
+  #counts .counts-about .counts-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* between a phone and a wide screen the centred summary would run under
+   the links at top right, so it sits at the left edge instead */
+@media (min-width: 641px) and (max-width: 1000px) and (min-height: 481px), (min-width: 641px) and (max-width: 1000px) and (pointer: fine) {
+  #counts-wrap { align-items: flex-start; padding-left: var(--safe-left, 12px); }
+  #counts-wrap > #key-wrap { align-items: flex-start; }
+}
+/* the bar's cells take their labels' width, the rest shared out, so
+   "Countries" and "Contribute" stay whole beside the Places cell */
+@media (min-width: 360px) and (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #bottom-actions { grid-auto-columns: auto; }
+  #bottom-actions > .bar-cell { padding: 6px 4px; }
+}
+/* a phone's bar wears the reading surface of the sheets' text, so no dot or
+   street name shows through its labels */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #bottom-actions { background: var(--surface-read); }
+}
+/* below 360 px (a small phone, or a phone at 200 per cent) the bar takes
+   two rows of three, so every label stays whole */
+@media (max-width: 359px) {
+  #bottom-actions {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: hidden;
+  }
+  #bottom-actions > .shell-pill { min-height: 52px; }
+  #bottom-actions > .bar-cell { font-size: 0.6875rem; }
+  #bottom-actions > :first-child,
+  #bottom-actions > :last-child { border-radius: 0; }
+  #datamaps-pill,
+  #contribute-go { border-top: 1px solid var(--chrome-line); }
+  #datamaps-pill { border-left: 0 !important; }
+}
+/* below 300 px (a phone at 200 per cent) the cells lose their side padding
+   so "Contribute" and "Countries" stay whole */
+@media (max-width: 299px) {
+  #bottom-actions > .bar-cell { padding-left: 1px; padding-right: 1px; letter-spacing: -0.01em; }
+  #bottom-actions .bar-label { overflow: visible; text-overflow: clip; }
+}
+
+/* filter chips: 44 px under a finger */
+@media (pointer: coarse), (max-width: 640px) {
+  .filter-chip { min-height: 44px; padding: 0 12px; box-sizing: border-box; }
+}
+#filters-show-all {
+  flex: none;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* a search message that stays until it is dismissed */
+.search-status-row { align-items: flex-start; }
+.search-lookup-cancel {
+  flex: none;
+  align-self: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-pill);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-chrome);
+  font-weight: 600;
+  cursor: pointer;
+}
+.search-lookup-cancel[hidden] { display: none; }
+.search-lookup-cancel:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+#search-status { flex: 1; margin: 0; padding: 10px 4px 6px; font-size: 0.875rem; line-height: 1.35; color: var(--ink); }
+#search-status-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+/* the summary of traditions in view */
+#counts-toggle .key-marks { display: inline-flex; align-items: center; gap: 2px; }
+#counts-toggle .key-marks .trad-mark { width: 0.8125rem; height: 0.8125rem; margin-right: 0; }
+#counts-toggle .key-text { font-weight: 600; font-variant-numeric: tabular-nums; white-space: normal; text-align: left; }
+/* under 300 px (a phone at 200 per cent) the pill wraps to several lines:
+   its corners round less, so no line runs under a curve */
+@media (max-width: 299px) {
+  #counts-toggle { border-radius: var(--r-lg); }
+}
+/* at 200 per cent a phone is under 240 px wide: the summary keeps inside it */
+#counts { width: min(300px, calc(100vw - 24px)); min-width: 0; box-sizing: border-box; }
+/* a control scrolled or focused into view stops above the sticky footer */
+#counts { scroll-padding-bottom: 3rem; }
+#counts h2 { margin-bottom: 10px; }
+.counts-share {
+  display: flex;
+  gap: 1px;
+  height: 10px;
+  margin: 0 0 10px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: var(--chrome-wash);
+}
+.counts-share span { min-width: 3px; }
+/* the bar and the swatches take the map's own fill colours; a thin light
+   ring sets the bar off the dark card */
+.counts-share { box-shadow: 0 0 0 1px rgba(248, 250, 252, 0.7); }
+.trad-mark { width: 0.875rem; height: 0.875rem; }
+#counts .count-caret { margin-left: 6px; color: var(--muted); font-size: 0.75em; }
+#counts ul { gap: 2px; }
+#counts li { display: block; }
+#counts .count-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* a row under the pointer, and the pressed row, take a lighter step than the
+   chrome wash, so the row in hand stands out (palette.test.cjs checks each
+   tradition's mark against both) */
+#counts .count-row:hover { background: rgba(255, 255, 255, 0.12); }
+#counts .count-row:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+#counts .count-row[aria-pressed="true"] { border-color: rgba(147, 197, 253, 0.95); background: rgba(96, 165, 250, 0.28); }
+#counts .count-row.dimmed { color: var(--muted); }
+#counts .count-row .legend { gap: 0; }
+#counts .count-value { font-variant-numeric: tabular-nums; }
+#counts li.count-possible { display: flex; }
+/* the possible or former places' checkbox row answers across 44 px to a finger */
+@media (pointer: coarse) {
+  #counts li.count-possible { align-items: center; min-height: 44px; }
+  #counts li.count-possible .legend { display: inline-flex; align-items: center; min-height: 44px; }
+  #counts li.count-possible input[type="checkbox"] { width: 24px; height: 24px; margin: 10px; }
+}
+.counts-note { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+/* the provenance line: always at the foot of the summary, which scrolls
+   above it */
+.counts-footer {
+  position: sticky;
+  bottom: -12px;
+  margin: 8px -16px -12px;
+  padding: 6px 16px 8px;
+  border-top: 1px solid var(--chrome-line);
+  background: var(--surface);
+  font-size: var(--fs-chrome-xs);
+  line-height: 1.35;
+  color: var(--muted);
+  /* wraps to a second line where it does not fit: the date and the caveat
+     stay whole */
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+/* the provenance line paints above the lines that scroll under it */
+.counts-footer { z-index: 2; }
+/* a short screen (a phone on its side, a desktop at 200 per cent and more):
+   the footer scrolls with the summary, and the coverage sentence waits under
+   "About these counts", so the first traditions show when it opens */
+@media (max-height: 480px) {
+  .counts-footer { position: static; margin-bottom: -4px; }
+}
+/* a phone held upright up to 700 px tall: the footer scrolls with the
+   summary too, so it never lies over the centre of a control as the summary
+   opens or scrolls */
+@media (max-height: 700px) {
+  .counts-footer { position: static; margin-bottom: -4px; }
+}
+#counts .counts-about-fold > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-left: -10px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  color: #93c5fd;
+  font-size: var(--fs-chrome-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+#counts .counts-about-fold > summary:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+#counts .counts-about-fold[open] > summary { margin-bottom: 2px; }
+#counts .counts-about-fold .counts-link { display: inline-flex; align-items: center; min-height: 32px; margin-top: 2px; }
+@media (pointer: coarse) {
+  #counts .counts-about-fold > summary { min-height: 44px; }
+}
+/* a city's way on sits close under the disclosure, aligned with it */
+#counts .counts-city { margin: 2px 0 0; }
+#counts .counts-city .counts-link { margin-left: -8px; padding-left: 8px; padding-right: 8px; }
+#counts .counts-city { display: flex; flex-wrap: wrap; column-gap: 8px; }
+#counts .counts-city[hidden] { display: none; }
+#counts .counts-city .counts-link + .counts-link { margin-left: 0; }
+.pair-cities .pair-mixed { margin: 0 0 8px; }
+@media (pointer: coarse) {
+  .pair-cities .pair-mixed { min-height: 44px; padding-inline: 16px; }
+}
+/* a short phone (320 x 568) keeps "Compare and more" above the footer
+   with four traditions in view: the spacing between parts tightens */
+@media (max-width: 640px) and (max-height: 700px) {
+  #counts h2 { margin-bottom: 6px; }
+  #counts .count-total { margin-bottom: 6px; }
+  #counts .counts-share { margin-bottom: 6px; }
+  #counts .counts-more { margin-top: 4px; }
+  #counts .counts-more > summary { margin-top: 0; }
+}
+/* "Compare and more": the possible or former places, the traditions with
+   none mapped, recorded starts and pinning, under one disclosure */
+.counts-more { margin: 8px 0 0; border-top: 1px solid var(--chrome-line); }
+.counts-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 8px;
+  margin: 4px -8px 0;
+  border-radius: var(--r-md);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.counts-more > summary::-webkit-details-marker { display: none; }
+.counts-more > summary::after { content: "▸"; margin-left: 8px; color: var(--muted); font-size: 0.75em; }
+.counts-more[open] > summary::after { content: "▾"; }
+.counts-more > summary:hover { background: rgba(255, 255, 255, 0.08); }
+.counts-more > summary:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+@media (pointer: coarse), (max-width: 640px) {
+  .counts-more > summary { min-height: 44px; }
+}
+@media (pointer: coarse), (max-width: 640px) {
+  #counts .count-row { min-height: 44px; }
+}
+/* a desktop at 400 per cent: a pointer's rows need not be a finger's
+   height, so two show on opening */
+@media (pointer: fine) and (max-height: 340px) {
+  #counts .count-row { min-height: 32px; }
+}
+@media (max-width: 400px) {
+  #counts-toggle .key-marks { display: none; }
+}
+/* one tradition shown alone: the chip says which, and clears it */
+#focus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  --pill-border: rgba(96, 165, 250, 0.85);
+}
+#focus-chip .chip-x { margin-left: 8px; font-size: 1rem; }
+/* the one-time note on the shapes, under the summary pill: it opens the
+   summary, or closes */
+#shapes-key { display: inline-flex; align-items: stretch; padding: 0; overflow: hidden; --pill-border: rgba(96, 165, 250, 0.85); }
+#shapes-key[hidden] { display: none; }
+#shapes-key button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 12px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+#shapes-key .shapes-key-open { text-decoration: underline; }
+#shapes-key .shapes-key-close { padding: 0 14px; border-left: 1px solid var(--chrome-line); font-size: 1rem; }
+#shapes-key button:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+#shapes-key .shapes-key-marks { display: inline-flex; gap: 2px; }
+/* a phone: the note takes its own line under the pill, so its words keep to
+   one or two lines */
+@media (max-width: 640px) {
+  #counts-bar:has(#shapes-key:not([hidden])) { flex-wrap: wrap; }
+  #shapes-key { flex: 0 1 100%; max-width: 100%; }
+  #shapes-key .shapes-key-open { flex: 1 1 auto; }
+}
+
+/* the first-visit card's "How to fix data" opens the correct-or-add panel;
+   it wears the card's secondary face, not the primary of Got it */
+#onboard .onboard-actions button.onboard-fix {
+  background: var(--chrome-wash);
+  color: var(--ink);
+  border-color: var(--chrome-line);
+  font-weight: 400;
+}
+
+/* a country page on a phone keeps a visible way back to the global map
+   once the first-visit card is gone (the wordmark that carries it hides) */
+#global-back { display: none; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #global-back {
+    position: fixed;
+    z-index: 12;
+    top: var(--safe-top);
+    right: var(--safe-right);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+}
+
+/* one row of five cells on phones: Search, Near Me, Places, the country data
+   and Contribute. the data pill's two zones fold into one cell that opens
+   the country list, whose first row carries the pill's own action (the
+   census switch or the offer of another country); labels stay at 12 px */
+#datamaps-caret .dm-cell-label { display: none; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #datamaps-pill {
+    grid-column: auto;
+    display: flex;
+  }
+  #datamaps-go { display: none; }
+  #datamaps-caret {
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    border-left: 0;
+    font-size: 0.75rem;
+  }
+  #datamaps-caret .bar-icon { display: block; }
+  #datamaps-caret .dm-cell-label { display: block; }
+  #datamaps-caret .dm-caret-word,
+  #datamaps-caret .dm-caret-glyph { display: none; }
+  #bottom-actions > .bar-cell { font-size: 0.75rem; }
+  /* the Data cell rests as its neighbours do (the bar is the face); the
+     accent, an emerald line along its top and an emerald icon, shows only
+     while its list is open, as an open cell's lighter face does */
+  #bottom-actions > #datamaps-pill,
+  #bottom-actions > #datamaps-pill.offering {
+    background: transparent;
+    color: var(--ink);
+    box-shadow: none;
+  }
+  #bottom-actions > #datamaps-pill:hover { background: rgba(255, 255, 255, 0.06); }
+  #datamaps-pill #datamaps-caret,
+  #datamaps-pill.offering #datamaps-caret { color: var(--ink); }
+  #datamaps-pill #datamaps-caret .bar-icon { color: inherit; }
+  #bottom-actions > #datamaps-pill:has(#datamaps-caret[aria-expanded="true"]) {
+    background: var(--chrome-line);
+    box-shadow: inset 0 3px 0 #34d399;
+  }
+  #datamaps-pill #datamaps-caret[aria-expanded="true"] .bar-icon { color: #6ee7b7; }
+}
+@media (max-width: 359px) {
+  /* each cell takes its label's width and shares what is left, so the
+     longest label (Contribute) stays whole at 12 px */
+  #bottom-actions {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: auto;
+  }
+  #bottom-actions .bar-label { overflow: visible; text-overflow: clip; letter-spacing: -0.01em; }
+  #bottom-actions > .shell-pill { min-height: 60px; }
+  #bottom-actions > .bar-cell { font-size: 0.75rem; }
+  #bottom-actions > :first-child { border-radius: var(--r-lg) 0 0 var(--r-lg); }
+  #bottom-actions > :last-child { border-radius: 0 var(--r-lg) var(--r-lg) 0; }
+  #datamaps-pill,
+  #contribute-go { border-top: 0; }
+  #datamaps-pill { border-left: 1px solid var(--chrome-line) !important; }
+  #bottom-actions > .bar-cell,
+  #datamaps-caret { padding-left: 1px; padding-right: 1px; }
+}
+/* below 300 px (a phone at 200 per cent) the five cells take two rows, so
+   every label stays whole at 12 px */
+@media (max-width: 299px) {
+  #bottom-actions {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #bottom-actions > .shell-pill { min-height: 52px; }
+  #bottom-actions > :first-child,
+  #bottom-actions > :last-child { border-radius: 0; }
+  #datamaps-pill,
+  #contribute-go { border-top: 1px solid var(--chrome-line); }
+  #datamaps-pill { border-left: 0 !important; }
+}
+
+/* while suggestions show on a phone, the lookup row among them is the one way
+   to send the text: the field's own button steps aside, so a city found on
+   this device sits directly under the field */
+@media (max-width: 640px) {
+  .dock-panel:has(#search-suggest:not([hidden])) #searchButton { display: none; }
+  /* and an empty field has nothing to send, so its words have the row */
+  .dock-panel:has(#searchInput:placeholder-shown) #searchButton { display: none; }
+}
+/* the search field keeps its width whatever the text size: the row wraps
+   its buttons under it rather than squeezing it */
+.dock-search-row { flex-wrap: wrap; }
+.dock-search-row .search-field { flex: 1 1 12rem; min-width: min(12rem, 100%); }
+.dock-search-row .search-field input { width: 100%; }
+
+/* the summary's other traditions open to name each with its count */
+#counts li.count-other { display: block; }
+/* a group of one named tradition is that tradition's row, its place under it */
+#counts li.count-other-single .count-other-place { padding-left: 1.75rem; }
+#counts .count-others { margin: 2px 0 4px 1.5rem; }
+#counts .count-others ul { display: grid; gap: 0; margin: 0 0 4px; padding: 0; list-style: none; }
+#counts .count-others li { display: block; font-size: var(--fs-chrome-xs); color: var(--muted); }
+/* a named other tradition is a row like the summary's own, a tag value a
+   plain line with its count apart */
+#counts .count-others .count-other-row { min-height: 36px; font-size: var(--fs-chrome-xs); }
+#counts .count-others li.count-other-tag { display: block; min-height: 32px; padding: 2px 9px; }
+#counts .count-others .count-other-tag-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 28px; }
+/* one named place of the tradition in view, to open */
+#counts :is(.count-others, .count-other-single) .count-other-place {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  margin: 0 0 2px;
+  padding: 0 9px 0 1.25rem;
+  border: 0;
+  background: none;
+  color: #93c5fd;
+  font: inherit;
+  font-size: var(--fs-chrome-xs);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#counts .count-others li.count-other-tag .count-other-place { padding-left: 0.75rem; }
+#counts :is(.count-others, .count-other-single) .count-other-place:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+#counts :is(.count-others, .count-other-single) .count-other-place-lead { margin-right: 0.25em; color: var(--muted); text-decoration: none; }
+@media (pointer: coarse), (max-width: 640px) {
+  #counts .count-others .count-other-row { min-height: 44px; }
+  #counts .count-others li.count-other-tag { min-height: 36px; }
+  #counts :is(.count-others, .count-other-single) .count-other-place { min-height: 44px; }
+}
+#counts .counts-focus { display: grid; gap: 6px; margin: 8px 0 2px; }
+#counts .counts-focus[hidden] { display: none; }
+#counts .counts-link,
+.time-panel .time-next,
+.time-panel .time-list,
+.time-panel .time-ended-actions .counts-link {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: #93c5fd;
+  font: inherit;
+  font-size: var(--fs-chrome);
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* a phone's bar never cuts a label short: each cell is at least as wide as
+   its label, and when the five no longer fit in one row (a larger text
+   setting, or a phone at 200 per cent) the bar takes a second row */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #bottom-actions { display: flex; flex-wrap: wrap; }
+  #bottom-actions > .shell-pill,
+  #bottom-actions > #datamaps-pill { flex: 1 1 auto; min-width: max-content; }
+  #bottom-actions > #filters-clear { flex: none; min-width: 0; }
+  #bottom-actions .bar-label,
+  #datamaps-go > span:not(.dm-dot):not(.dm-offer-arrow) { overflow: visible; text-overflow: clip; }
+  #bottom-actions > .bar-cell,
+  #datamaps-go,
+  #datamaps-caret { font-size: 0.75rem; }
+  /* the open search keeps between the summary pill and the bar and scrolls,
+     so its field stays in view however long the list of suggestions, and
+     the pill's count stays in sight and in reach as filters change */
+  #dock {
+    max-height: calc(100vh - var(--bar-clear, 80px) - max(var(--safe-top), var(--pill-bottom, 76px)) - 16px);
+    max-height: calc(100dvh - var(--bar-clear, 80px) - max(var(--safe-top), var(--pill-bottom, 76px)) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #dock .suggest-list { max-height: max(96px, min(50vh, 18rem, calc(100dvh - var(--bar-clear, 80px) - 280px))); }
+}
+
+/* a phone: the chip beside the pill is the way back to all traditions, a
+   single × (the pill names the tradition shown) */
+#focus-chip.focus-chip-compact { padding: 0; width: 44px; justify-content: center; }
+#focus-chip.focus-chip-compact > span:not(.chip-x),
+#focus-chip.focus-chip-compact > svg { display: none; }
+#focus-chip.focus-chip-compact .chip-x { margin: 0; font-size: 1.25rem; }
+/* some places could not load: the pill offers Retry beside itself */
+#counts-retry {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+/* city starts on a phone: one scrolling row in the search dock */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .dock-cities-row.dock-cities-phone { display: flex; }
+  .dock-cities-row.dock-cities-phone #cityChips { display: flex; }
+  .dock-cities-phone .dock-chip { min-height: 44px; padding: 0 14px; font-size: var(--fs-chrome); white-space: nowrap; flex: none; }
+}
+/* desktop: with the list of places open at the right, the search dock keeps
+   to the room left of it, so its button, its close and its note stay in
+   reach */
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  body.places-open #dock {
+    left: calc(var(--safe-left) + 12px);
+    transform: none;
+    width: min(1120px, calc(100dvw - min(360px, 42vw) - var(--safe-left) - var(--safe-right) - 24px));
+    max-width: none;
+  }
+}
+/* the list's city starts, when the view is too wide to list places */
+.places-cities { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 8px; scrollbar-width: thin; }
+.places-cities .dock-chip { flex: none; min-height: 44px; padding: 0 14px; white-space: nowrap; }
+/* a phone on its side: a card keeps its last action on screen */
+@media (pointer: coarse) and (max-height: 480px) {
+  .place-card-popup .maplibregl-popup-content,
+  .census-card-popup .maplibregl-popup-content {
+    max-height: calc(100vh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
+    max-height: calc(100dvh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
+  }
+}
+/* what is read is not seen through: a place or area card, the summary, the
+   census panel and the correct-or-add panel take the chrome's colour on
+   every screen. the reading surface keeps a trace of transparency: with a
+   fully opaque scrolling panel, chromium left a pale band where the map
+   should show below the panel's foot */
+.maplibregl-popup .maplibregl-popup-content,
+body #counts,
+body #contribute-panel,
+body #census-panel { background: var(--surface-read); }
+/* the first stop for a keyboard: off screen until it has focus */
+.skip-link {
+  position: fixed;
+  z-index: 30;
+  top: var(--safe-top, 12px);
+  left: var(--safe-left, 12px);
+  padding: 10px 16px;
+  min-height: 44px;
+  box-sizing: border-box;
+  border-radius: var(--r-pill);
+  background: rgb(15, 23, 42);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  transform: translateY(calc(-100% - 40px));
+}
+.skip-link:focus { transform: none; outline: 3px solid var(--action); outline-offset: 2px; }
+/* the first-visit card: a title row that links "About this map", one
+   sentence, then the starts and Got it two to a row (one row on a phone on
+   its side) */
+#onboard .onboard-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+#onboard .onboard-head h2 { margin: 0; }
+#onboard .onboard-about {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--link, #93c5fd);
+  font-size: var(--fs-chrome-xs);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#onboard .onboard-about:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
+@media (pointer: coarse) {
+  #onboard .onboard-about { min-height: 44px; margin: -12px 0; }
+}
+#onboard .onboard-body p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+}
+#onboard .onboard-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Got it is a row of its own at every size */
+#onboard .onboard-actions #onboard-dismiss { grid-column: 1 / -1; }
+#onboard .onboard-actions a,
+#onboard .onboard-actions button { min-width: 0; padding: 0 10px; white-space: normal; line-height: 1.2; text-align: center; }
+@media (pointer: coarse) and (max-height: 480px) and (min-width: 641px) {
+  #onboard .onboard-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* the first-visit card's starts, beside Got it */
+#onboard .onboard-starts { display: contents; }
+#onboard .onboard-starts .onboard-start {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+#onboard .onboard-starts .onboard-start:hover { background: var(--chrome-line); }
+/* the offer to go back to the last view chosen by hand */
+#resume-offer {
+  position: fixed;
+  z-index: 13;
+  left: 50%;
+  transform: translateX(-50%);
+  /* above the open credits (--offer-above, set by the page) */
+  bottom: max(calc(var(--bar-clear, 64px) + 10px), var(--offer-above, 0px));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 0 6px 0 4px;
+  background: rgb(15, 23, 42);
+}
+#resume-offer button {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+#resume-offer .resume-go,
+#resume-offer .resume-pair { text-decoration: underline; }
+/* Forget is a button, outlined as one */
+#resume-offer .resume-forget {
+  flex: none;
+  min-height: 36px;
+  margin: 4px 0;
+  padding: 0 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-pill);
+  background: var(--chrome-wash);
+  font-weight: 600;
+}
+#resume-offer .resume-forget:hover { background: var(--chrome-line); }
+@media (pointer: coarse) {
+  #resume-offer .resume-forget { min-height: 44px; margin: 0; }
+}
+#resume-offer .resume-note { font-size: var(--fs-chrome-xs); color: var(--muted); }
+#resume-offer.shell-pill { border-radius: 14px; }
+@media (max-width: 600px) {
+  /* a phone: the offer spans the screen in one row, the way back and
+     Forget; Forget's name carries the note */
+  #resume-offer {
+    width: calc(100vw - 24px);
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+  #resume-offer .resume-go,
+  #resume-offer .resume-pair { flex: 1 1 auto; min-width: 0; text-align: left; line-height: 1.25; }
+  #resume-offer .resume-note { display: none; }
+}
+/* the summary's changing line */
+#counts .count-fact { margin: 8px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
+#counts .count-fact .fact-source { color: var(--muted); }
+#counts .count-fact-line { display: block; }
+#counts .count-fact-steps { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 2px 0 0 -10px; }
+#counts .count-fact-steps .counts-link { min-height: 36px; font-size: var(--fs-chrome-xs); }
+@media (pointer: coarse) {
+  #counts .count-fact-steps .counts-link { min-height: 44px; }
+}
+/* the place the line names opens its card: a link-like button, 44 px tall
+   to a finger */
+#counts .count-fact-name {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+/* the comma after the name, inside the button but not underlined */
+#counts .count-fact-punct { display: inline-block; text-decoration: none; }
+#counts .count-fact-name .nowrap { white-space: nowrap; }
+#counts .count-fact-name:hover { color: #fff; }
+#counts .count-fact-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
+/* under a finger the name gets a 44 px target from its padding, and an
+   equal negative margin keeps its line as tall as the others (a button
+   sits in the line as a box, so its padding would otherwise push the lines
+   apart); the focus ring keeps to the words */
+@media (pointer: coarse) {
+  #counts .count-fact-name { padding: 13px 0; margin: -13px 0; }
+  #counts .count-fact-name:focus-visible { outline-offset: -10px; }
+}
+#counts .counts-starts { margin: 6px 0 0 -10px; }
+#counts .counts-starts[hidden] { display: none; }
+/* the list's city starts sit in a row of their own */
+.places-cities-item { list-style: none; }
+
+/* search: the switch that brings address suggestions back while typing, and
+   the lookup row at the foot of the suggestions */
+.search-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-size: var(--fs-chrome-xs);
+  line-height: 1.3;
+  cursor: pointer;
+}
+.search-switch[hidden] { display: none; }
+.search-switch input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--action); }
+.search-switch input:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+/* the lookup row is the other way, set apart below the suggestions found on
+   this device: a rule above it, quieter words, and what it sends beneath */
+.suggest-list .suggest-lookup { margin-top: 4px; border-top: 1px solid var(--chrome-line); }
+.suggest-list .suggest-lookup .suggest-label { font-weight: 400; font-size: 0.875rem; color: var(--muted); }
+
+/* "Recorded starts": a panel at the lower left above the bar, shown only
+   while in use (it opens from the summary or a country's places menu) */
+.time-control { position: fixed; z-index: 13; left: var(--safe-left); bottom: calc(var(--bar-clear, 64px) + 64px); }
+.time-open { min-height: 44px; padding: 0 16px; font-size: var(--fs-chrome); font-weight: 600; cursor: pointer; }
+.time-open[hidden], .time-panel[hidden] { display: none; }
+.time-open:focus-visible, .time-play:focus-visible, .time-panel input[type="range"]:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.time-panel {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 2 * var(--safe-left)));
+  padding: 8px 12px 10px 14px;
+  background: var(--surface-sheet);
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+.time-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.time-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
+.time-value { margin: 2px 0 6px; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.time-row { display: flex; align-items: center; gap: 10px; }
+.time-play {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--chrome-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.time-play:disabled { opacity: 0.45; cursor: default; }
+.time-panel input[type="range"] { flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; accent-color: var(--action); }
+/* recorded starts by decade: a bar each, the decade shown marked, a tap
+   lists its places */
+.time-bars { display: flex; align-items: flex-end; gap: 2px; height: 2.25rem; margin: 0 0 4px 54px; }
+.time-bars[hidden] { display: none; }
+/* a finger's target is 44 px tall */
+@media (pointer: coarse) {
+  .time-bars { height: 44px; }
+}
+/* a tap target holds one decade's bar, or two where a decade alone would be
+   narrower than 24 px */
+.time-bar-target { position: relative; display: flex; align-items: flex-end; gap: 2px; flex: 1 1 0; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.time-bar-target:focus-visible { outline: 3px solid var(--action); outline-offset: 1px; }
+.time-bar-target:focus-visible .time-bar > span { background: rgba(147, 197, 253, 0.7); }
+/* a bar's decades and count, above it on hover and focus, clear of the
+   slider's track below */
+.time-bar-target:hover::after,
+.time-bar-target:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 3px 8px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-md, 6px);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.time-bar-target.tip-start:hover::after,
+.time-bar-target.tip-start:focus-visible::after { left: 0; transform: none; }
+.time-bar-target.tip-end:hover::after,
+.time-bar-target.tip-end:focus-visible::after { left: auto; right: 0; transform: none; }
+.time-bar { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; }
+.time-bar > span { display: block; width: 100%; min-height: 0; border-radius: 2px 2px 0 0; background: rgba(147, 197, 253, 0.45); }
+.time-bar-target:hover .time-bar > span { background: rgba(147, 197, 253, 0.7); }
+.time-bar-on > span { background: #93c5fd; }
+.time-bar-listed > span { background: #fff; }
+.time-panel .time-list { min-height: 44px; margin: 0 0 0 -10px; font-size: var(--fs-chrome-xs); text-align: left; }
+.time-panel .time-list[hidden] { display: none; }
+.time-ends { display: flex; justify-content: space-between; margin: 0 0 4px 54px; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.time-count { margin: 4px 0 0; font-weight: 600; line-height: 1.35; }
+.time-panel .time-next { min-height: 44px; margin: 2px 0 0 -10px; font-size: var(--fs-chrome-xs); }
+.time-panel .time-next[hidden] { display: none; }
+.time-note { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+/* when play ends: the decade with the most recorded starts, its list and
+   one of them to open */
+.time-ended { margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--chrome-line); }
+.time-ended p { margin: 0; font-weight: 600; line-height: 1.35; }
+.time-ended-actions { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: -10px; }
+/* one link per decade that ties, each its own item in the row */
+.time-ended-lists { display: contents; }
+.time-panel .time-ended-actions .counts-link { min-height: 44px; font-size: var(--fs-chrome-xs); text-align: left; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .time-control { right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); pointer-events: none; }
+  .time-control > * { pointer-events: auto; }
+  .time-panel { width: 100%; }
+  /* the list of places takes the screen's foot: "Recorded starts" waits
+     behind it, and the list's heading names the decade */
+  body.places-open .time-control { display: none; }
+}
+
+/* the english name under a name in another script, in the list and the
+   suggestions */
+.place-row-en, .suggest-en { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.suggest-list .suggest-en { margin-top: 1px; }
+/* the correction route's guidance */
+.maplibregl-popup-content .popup-actions .invited-tag a {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.maplibregl-popup-content .popup-actions .invited-tag a:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .maplibregl-popup-content .popup-actions .invited-tag a { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* the open search sheet takes the lower left, and a phone's card the whole
+   screen: "Recorded starts" waits */
+body.dock-open .time-control { display: none; }
+/* "Ask to join" and the evidence guide share one line under "Correct this
+   record" */
+.maplibregl-popup-content .popup-actions .revise-links { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+/* a phone's clear-filters chip sits above the bar at the left: "Recorded
+   starts" steps up a row while it shows */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body:has(#filters-clear:not([hidden])) .time-control { bottom: calc(var(--bar-clear, 64px) + 60px); }
+}
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body.card-open .time-control { display: none; }
+}
+
+/* a page laid out in very few css pixels (a phone at 200% zoom): the
+   summary's pill keeps its count and noun on one line, the census bar steps
+   aside while the credits are open, and the first-visit card gives
+   its whole sentence, scrolling if it must */
+@media (max-width: 260px) {
+  #counts-toggle { padding-left: 10px; padding-right: 8px; gap: 4px; }
+  body:has(.maplibregl-ctrl-attrib.maplibregl-compact-show) #census-fold-row { visibility: hidden; }
+  /* the open credits become a dark panel of their own between the summary
+     and the Reset map button, scrolling within it, so neither covers the
+     other */
+  .map-chrome .maplibregl-ctrl-attrib.maplibregl-compact-show {
+    position: fixed;
+    z-index: 15;
+    left: var(--safe-left);
+    right: var(--safe-right);
+    top: calc(var(--pill-bottom, 120px) + 8px);
+    bottom: calc(var(--bar-clear, 80px) + 60px);
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    background: var(--surface-read);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  #onboard { max-height: 72vh; max-height: 72dvh; overflow-y: auto; }
+  #onboard .onboard-body p { display: block; -webkit-line-clamp: none; overflow: visible; }
+}
+
+/* "Pin this view": the pinned view's counts beside this view's, in the
+   summary */
+#counts .counts-pin { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+#counts .counts-pin[hidden] { display: none; }
+#counts .counts-pin > .counts-link { margin-left: -10px; }
+#counts .counts-pin-note { display: block; margin: -6px 0 0; font-size: var(--fs-chrome-xs); color: var(--muted); }
+#counts .counts-pin-title { margin: 0 0 6px; font-size: var(--fs-chrome); font-weight: 600; color: #fff; }
+#counts .counts-pin-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--fs-chrome-xs); font-variant-numeric: tabular-nums; }
+#counts .counts-pin-table th, #counts .counts-pin-table td { padding: 4px 4px 4px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+#counts .counts-pin-table thead th { color: #fff; font-weight: 600; }
+#counts .counts-pin-table tbody th { font-weight: 400; color: var(--ink); }
+#counts .counts-pin-table tbody tr + tr { border-top: 1px solid var(--chrome-line); }
+#counts .counts-pin-table .pin-share { color: var(--muted); }
+#counts .counts-pin-table .pin-total th, #counts .counts-pin-table .pin-total td { font-weight: 600; }
+#counts .counts-pin-actions { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 4px 0 0 -10px; }
+#counts .counts-pin-actions .counts-pin-note { flex-basis: 100%; margin: -6px 0 4px 10px; }
+/* the pin's own messages, inside the summary */
+#counts .counts-pin-status { margin: 4px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
+#counts .counts-pin-status:empty { display: none; }
+
+/* a phone's sheets, one at a time: the first-visit card sits above the bar
+   as a sheet of its own, and while it, recorded starts, the census panel, the
+   country list or a pinned pair is open, nothing that can be pressed lies
+   under it (Reset map, the credits and the map's own controls step aside)
+   and nothing shows through it */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #onboard {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    bottom: calc(var(--bar-clear, 80px) + 8px);
+    max-height: calc(100vh - var(--bar-clear, 80px) - var(--pill-bottom, 76px) - 16px);
+    max-height: calc(100dvh - var(--bar-clear, 80px) - var(--pill-bottom, 76px) - 16px);
+    border-radius: var(--r-lg);
+    border-bottom: 1px solid var(--chrome-line);
+    background: var(--surface-read);
+    padding: 14px 16px 12px;
+  }
+  .time-panel { background: var(--surface-read); }
+  body:is(.time-on, .census-open, .countries-open, .pair-open) #corner-refresh,
+  body:is(.time-on, .census-open, .countries-open, .pair-open) .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
+  /* the country list starts below the summary pill; the census row and
+     recorded starts, which it would cover, wait */
+  body.countries-open #top-center-controls,
+  body.countries-open .time-control { visibility: hidden; }
+}
+
+/* a pinned view beside this one, in its own sheet: at the right under the
+   top row on a desktop, above the bar on a phone */
+.pin-pair {
+  right: var(--safe-right);
+  top: calc(var(--safe-top) + 60px);
+  max-height: calc(100vh - var(--safe-top) - 60px - var(--bar-clear, 64px) - 8px);
+  width: min(420px, calc(100vw - 24px));
+  background: var(--surface-read);
+  container: pair / inline-size;
+}
+/* the title and close button are a fixed, opaque head; under it the body and
+   the actions, the body scrolling on its own where the screen has the
+   height, and body and actions scrolling as one where it is short */
+.pin-pair > .sheet-head { background: var(--surface); }
+.pair-scroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.pin-pair[hidden] { display: none; }
+/* on a wider screen with a country's census bar the sheet starts below the
+   bar, clear of "Select an area", and the map's credits and zoom buttons move
+   to its left while it is open */
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  html.census-bar-shown .pin-pair {
+    top: calc(var(--census-bottom, 56px) + 8px);
+    max-height: calc(100vh - var(--census-bottom, 56px) - 8px - var(--bar-clear, 64px) - 8px);
+  }
+  /* "body.pair-open.pair-open" outranks a country page's rule that moves the
+     controls left of its docked census panel */
+  body.pair-open.pair-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(420px, 100vw - 24px) + var(--safe-right, 12px) + 8px); }
+  /* the pair takes a docked census panel's place while it is open, as a
+     comparison does, so nothing of the panel sits half-covered beneath it */
+  body.pair-open.census-open #census-panel { visibility: hidden; }
+}
+#pair-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
+#pair-heading:focus { outline: none; }
+#pair-heading:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.pair-sub { margin: 0 0 6px; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.pair-body { flex: 1 1 auto; min-height: 0; padding: 8px 14px 12px; overflow-y: auto; overscroll-behavior: contain; }
+.pair-sentence { margin: 0 0 10px; font-weight: 600; line-height: 1.4; }
+.pair-heads, .pair-rows li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; align-items: center; }
+.pair-heads { font-size: 0.8125rem; color: var(--muted); margin-bottom: 4px; }
+/* each column's name, its count and, directly under them, what it counts */
+.pair-heads { align-items: start; margin: 0 -14px 6px; padding: 8px 14px 6px; border-top: 1px solid var(--chrome-line); border-bottom: 1px solid var(--chrome-line); background: var(--surface); }
+.pair-heads:has(+ .pair-rules) { margin-bottom: 0; border-bottom: 0; }
+/* the names and counts stay in view only where the screen has the height:
+   under about 480 px, and so at 200 per cent and above, they scroll */
+@media (min-height: 481px) {
+  .pair-heads { position: sticky; top: -8px; z-index: 1; }
+}
+.pair-rules { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 10px; align-items: start; margin: 0 0 6px; padding: 0 0 6px; border-bottom: 1px solid var(--chrome-line); }
+.pair-rules span, .pair-head span { line-height: 1.3; }
+.pair-head { display: grid; gap: 1px; min-width: 0; }
+/* a column's short name beside its count shows only when the rows stack */
+.pair-side-name { display: none; font-size: 0.75rem; color: var(--muted); }
+.pair-head-name { font-size: 0.875rem; font-weight: 600; color: #fff; }
+.pair-head-count { font-size: 0.8125rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pair-head-rule { font-size: 0.75rem; color: var(--muted); }
+/* "Use the same rule for both" and "Show these places", under the sentence */
+.pair-same, .pair-show {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 0 0 10px;
+  padding: 0 14px;
+  border: 1px solid var(--action);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* "Show these places" ends the sentence: a link-like button on a desktop,
+   a full button on its own line for a finger */
+.pair-sentence .pair-show { display: flex; margin: 8px 0 0; font-size: 0.875rem; }
+@media (pointer: fine) and (min-width: 641px) {
+  .pair-sentence .pair-show { display: inline; min-height: 0; margin: 0; padding: 0 2px; border: 0; border-radius: 2px; color: #93c5fd; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .pair-sentence .pair-show:hover { background: transparent; text-decoration-thickness: 2px; }
+}
+.pair-same:hover, .pair-show:hover { background: rgba(255, 255, 255, 0.08); }
+.pair-same:focus-visible, .pair-show:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+/* the row the sentence names comes first, marked at its edge and in words */
+.pair-rows li.pair-named { margin: 0 -8px; padding: 4px 8px; border-left: 3px solid var(--action); border-radius: 4px; background: rgba(255, 255, 255, 0.05); }
+/* a tradition's mark stays on the first line of its name, however the
+   name wraps; "largest difference" takes a line of its own */
+.pair-word { display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 6px; min-width: 0; }
+.pair-word > .trad-mark { flex: none; margin-top: 0.2em; }
+.pair-word-text { flex: 1 1 0; min-width: 0; }
+.pair-flag { flex: 1 0 100%; margin-left: 0; font-size: 0.75rem; color: var(--muted); }
+/* a column's number opens that view's places of the tradition */
+button.pair-side {
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.pair-side:hover { border-color: var(--chrome-line); background: rgba(255, 255, 255, 0.06); }
+button.pair-side:focus-visible { outline: 3px solid var(--action); outline-offset: 1px; }
+span.pair-side { padding: 4px 6px; }
+@media (pointer: coarse), (max-width: 640px) {
+  button.pair-side, span.pair-side { min-height: 44px; align-content: center; }
+  .pair-same, .pair-show { min-height: 44px; }
+}
+.pair-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.pair-side { display: grid; gap: 3px; min-width: 0; }
+.pair-num { font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pair-track { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.pair-bar { display: block; height: 100%; border-radius: 2px; box-shadow: 0 0 0 1px rgba(248, 250, 252, 0.5); }
+.pair-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
+.pair-col { min-width: 0; }
+.pair-col h3 { margin: 0 0 2px; font-size: 0.875rem; color: #fff; }
+.pair-total { margin: 0; font-weight: 600; }
+.pair-facts { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+/* the snapshot and scope, once, beneath both columns */
+.pair-body > .pair-facts { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+.pair-note { margin: 8px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+/* "Try another pair": the city starts, two chosen in turn */
+.pair-cities { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--chrome-line); }
+.pair-cities .counts-pin-note { margin: 0 0 6px; }
+/* before the second view is chosen the sentence asks for it, so the cities
+   need no lead of their own */
+.pair-choosing .pair-cities { margin-top: 0; padding-top: 0; border-top: 0; }
+.pair-choosing #pair-cities-lead { display: none; }
+.pair-actions {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px 12px;
+  background: var(--surface-read);
+  border-top: 1px solid var(--chrome-line);
+}
+.pair-actions .counts-pin-status { flex: 1 0 100%; margin: 0; }
+.pair-actions button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pair-actions button:hover { background: rgba(255, 255, 255, 0.14); }
+/* a desktop's actions fit two rows, so more of the rows show above them */
+@media (pointer: fine) and (min-width: 641px) {
+  .pair-actions { gap: 6px; }
+  .pair-actions button { padding: 0 12px; }
+}
+.pair-actions button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+/* a phone's folded actions open under More, below the two kept in sight */
+.pair-more { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.pair-more[hidden] { display: none; }
+.pair-actions .pair-more-toggle[aria-expanded="true"] { background: rgba(255, 255, 255, 0.16); }
+/* two views too far apart to outline together: the words, then each view */
+.pair-far { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.pair-far p { flex: 1 0 100%; margin: 0; font-size: 0.875rem; line-height: 1.4; color: var(--ink); }
+.pin-pair .counts-pin-status:empty { display: none; }
+.pin-pair .counts-pin-status { font-size: 0.8125rem; }
+@media (pointer: coarse), (max-width: 640px) {
+  .pair-actions button { min-height: 44px; }
+}
+/* a short screen (320 by 568, a phone on its side, a desktop at 200 per
+   cent): the actions would take most of the sheet, so they follow the rows
+   and the body and actions scroll as one under the fixed head */
+@media (max-width: 640px) and (max-height: 600px), (max-height: 480px) {
+  .pin-pair .pair-scroll { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .pin-pair .pair-body { overflow: visible; }
+}
+/* a narrow or enlarged sheet stacks each tradition: its name on a line of
+   its own, the two counts under it, each labelled with its view; no word is
+   split */
+@container pair (max-width: 340px) {
+  .pair-heads, .pair-rules { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+  .pair-heads-lead { display: none; }
+  .pair-rows li { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); }
+  .pair-rows li > .pair-word { grid-column: 1 / -1; }
+  .pair-side-name { display: block; }
+  /* each count is labelled with its view, so a short sheet drops the names
+     row above them */
+  .pair-compact .pair-heads:not(:has(+ .pair-rules)) { display: none; }
+}
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .pin-pair {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    top: auto;
+    bottom: calc(var(--bar-clear, 64px) + 8px);
+    width: auto;
+    max-height: calc(100vh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
+    max-height: calc(100dvh - var(--bar-clear, 64px) - var(--safe-top) - 24px);
+  }
+  body.pair-open #top-center-controls,
+  body.pair-open #counts-bar,
+  body.pair-open #global-back,
+  body.pair-open #focus-chip { visibility: hidden; }
+  /* both views outlined: the sheet keeps its title, actions and status, so
+     the outlines show on the map above it */
+  .pin-pair.pair-outlined .pair-body,
+  .pin-pair.pair-outlined .pair-sub { display: none; }
+  /* and of its actions, "Back to this view" alone, so the map above the
+     sheet keeps the room to show both outlines */
+  .pin-pair.pair-outlined .pair-actions button:not([data-pin="extent"]) { display: none; }
+  /* recorded starts stays on under the pair, its panel out of the way */
+  body.pair-open #time-panel { display: none; }
+}
+
+/* stepping through dated places on a phone: the summary keeps its fact line
+   only, so the ringed place shows on the map above it */
+#counts.counts-stepping > :not(#countsFact):not(#counts-heading) { display: none !important; }
+#counts.counts-stepping #counts-heading { margin-bottom: 4px; font-size: var(--fs-chrome); }
+/* a phone's summary takes the width it has, so its last line stays whole */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #counts { width: min(420px, calc(100vw - 24px)); }
+}
+
+/* placeholders in the area finders read at 4.5:1 on the dark panel */
+#census-area-input::placeholder,
+#compare-input::placeholder { color: #b8c2d0; opacity: 1; }
+
+/* a pointer's small targets are at least 24 px: a card's close, the census
+   year slider, a card's links and the credits' links */
+.maplibregl-popup-close-button { min-width: 24px; min-height: 24px; }
+.census-slider { min-height: 24px; }
+.maplibregl-popup-content .popup-actions a { display: inline-flex; align-items: center; }
+/* a finger keeps 44 px for every action on a card, its links under
+   "Correct this record" and under More included */
+@media (pointer: coarse), (max-width: 640px) {
+  .maplibregl-popup-content .popup-actions a,
+  .maplibregl-popup-content .popup-actions button,
+  .maplibregl-popup-content .popup-actions .revise-links a,
+  .maplibregl-popup-content .card-more > summary { min-height: 44px; }
+  .maplibregl-popup-content .popup-actions .revise-links a { display: inline-flex; align-items: center; }
+}
+.map-chrome .maplibregl-ctrl-attrib a { display: inline-block; padding: 4px 0; }
+
+/* at a very short screen (a phone on its side at a large text size, or a
+   desktop at 400 per cent) one sheet takes the screen while it is open:
+   the bar, the pill and the other controls wait behind it, and the sheet
+   scrolls on its own */
+@media (max-height: 340px) {
+  body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .countries-open, .card-open) #bottom-actions,
+  body:is(.places-open, .compare-open, .pair-open, .time-on, .census-open, .card-open) #counts-bar,
+  body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .card-open) #top-center-controls,
+  body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .countries-open, .card-open) #corner-refresh,
+  body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .countries-open, .card-open) #global-back,
+  body:is(.places-open, .summary-open, .compare-open, .pair-open, .time-on, .census-open, .countries-open, .card-open) .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
+  #places-panel, .pin-pair, .census-compare {
+    top: calc(var(--safe-top) + 4px) !important;
+    bottom: 4px !important;
+    left: var(--safe-left) !important;
+    right: var(--safe-right) !important;
+    width: auto !important;
+    max-height: none !important;
+    z-index: 30;
+  }
+  /* at 400 per cent the summary keeps two tradition rows in view on
+     opening: its share bar, a picture of the rows below, gives way */
+  body.summary-open #counts { padding-top: 6px; padding-bottom: 6px; }
+  body.summary-open #counts h2 { margin-bottom: 2px; }
+  body.summary-open #counts #countsList { gap: 2px; }
+  body.summary-open #counts #countsShare { display: none; }
+  body.summary-open #counts {
+    position: fixed;
+    top: calc(var(--safe-top) + 52px);
+    bottom: 4px;
+    left: var(--safe-left);
+    right: var(--safe-right);
+    width: auto;
+    max-height: none;
+    z-index: 30;
+  }
+  /* the panel's own box neither hides it nor holds it: a transformed box
+     would contain the fixed panel at its own (empty) width */
+  body.census-open #top-center-controls { transform: none !important; left: 0 !important; right: 0 !important; top: 0 !important; z-index: 30; }
+  body.census-open #census-fold-row { display: none; }
+  body.census-open #census-panel {
+    position: fixed !important;
+    top: calc(var(--safe-top) + 4px) !important;
+    bottom: 4px !important;
+    left: var(--safe-left) !important;
+    right: var(--safe-right) !important;
+    width: auto !important;
+    max-height: none !important;
+    transform: none !important;
+    overflow-y: auto;
+    z-index: 30;
+  }
+  .time-panel { position: fixed; top: 4px; bottom: 4px; left: var(--safe-left); right: var(--safe-right); max-height: none; overflow-y: auto; z-index: 30; }
+  .maplibregl-popup.place-card-popup,
+  .maplibregl-popup.census-card-popup {
+    position: fixed !important;
+    top: 4px !important;
+    left: var(--safe-left) !important;
+    right: var(--safe-right) !important;
+    bottom: 4px !important;
+    transform: none !important;
+    max-width: none !important;
+    z-index: 30;
+  }
+  .maplibregl-popup.place-card-popup .maplibregl-popup-content,
+  .maplibregl-popup.census-card-popup .maplibregl-popup-content { max-height: 100% !important; height: 100%; box-sizing: border-box; overflow-y: auto; }
+}
+/* at rest on a very short screen, one row at the top and one at the foot:
+   the pill keeps to one line beside the way back, the bar drops its icons,
+   and the folded credit's disc sits between them */
+@media (max-height: 340px) {
+  #counts-toggle .key-text,
+  #counts-toggle .key-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #counts-toggle .key-marks { display: none; }
+  #bottom-actions > .shell-pill { min-height: 44px; }
+  #bottom-actions > .bar-cell { padding-top: 2px; padding-bottom: 2px; }
+  /* reset sits left of the credit's disc in one row above the bar */
+  #corner-refresh { right: calc(var(--safe-right) + 52px); bottom: calc(var(--bar-clear, 48px) + 6px); }
+  .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--bar-clear, 48px) + 6px); }
+  #bottom-actions .bar-icon,
+  #near-me .nm-dot { display: none; }
+}
+
+/* the first-visit card on the smallest screens (200 and 400 per cent): the
+   whole card scrolls, heading first, so every start can be reached; at
+   200 per cent each start has a row of its own, and at 400 per cent the
+   card rises over the summary pill, which it would otherwise leave no room
+   under */
+@media (max-width: 640px) and (max-height: 480px), (max-width: 300px) {
+  #onboard { overflow-y: auto; overscroll-behavior: contain; background: rgb(15, 23, 42); }
+  #onboard .onboard-head { flex-wrap: wrap; }
+  #onboard .onboard-body { flex: none; overflow: visible; }
+  #onboard .onboard-actions { flex: none; }
+}
+@media (max-width: 300px) {
+  #onboard .onboard-actions { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) and (max-height: 480px) {
+  #onboard { top: calc(var(--safe-top) + 8px); max-height: none; z-index: 16; }
+}
+
+/* at 400 per cent the summary's heading and its total each keep their own
+   line height, so neither runs into the other; and its last rows keep clear
+   of the sticky footer line under them */
+@media (max-height: 340px) {
+  #counts #counts-heading { margin-bottom: 4px; line-height: 1.3; }
+  #counts .count-total { line-height: 1.3; }
+}
+#counts { scroll-padding-bottom: 56px; }
+#counts #countsAbout { padding-bottom: 8px; }
+
+/* a short or narrow pair: the columns headed by name alone, the totals
+   under the rows, and the title and rule line kept tight, so the first rows
+   show on opening */
+.pair-totals { display: grid; gap: 2px; margin: 6px 0 4px; font-size: 0.8125rem; line-height: 1.35; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pair-compact .pair-heads { padding-top: 4px; padding-bottom: 4px; }
+@media (max-height: 480px), (max-width: 360px) {
+  .pin-pair > .sheet-head { padding-top: 6px; padding-bottom: 6px; }
+  .pin-pair .pair-sub { margin-bottom: 4px; }
+  .pin-pair .pair-body.pair-compact { padding-top: 4px; }
+}
+
+/* on the narrowest phones the empty field's words keep whole beside its
+   close button: the placeholder alone is a little smaller */
+@media (max-width: 360px) {
+  .dock-search-row .search-field input::placeholder { font-size: 15px; }
+}
+
+/* Near Me after location was refused: the ring is struck through and the
+   label says off, so the cell plainly reads as off; a press asks again */
+#near-me.nm-refused .nm-dot {
+  border-color: var(--muted);
+  background: linear-gradient(135deg, transparent 42%, var(--muted) 42%, var(--muted) 58%, transparent 58%);
+}
+#near-me.nm-refused .bar-label::after { content: " off"; font-weight: 400; }
+
+/* while the resume offer shows on a phone, Reset map and the credits disc
+   rise above it, so the offer never lies over a button */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body:has(#resume-offer) #corner-refresh { bottom: calc(var(--bar-clear, 80px) + 66px); }
+  body:has(#resume-offer) .map-chrome .maplibregl-ctrl-bottom-right { bottom: calc(var(--bar-clear, 80px) + 118px); }
+}
+
+/* a phone on its side: the recorded-starts panel keeps to the left half of
+   the screen and below the summary pill, and scrolls inside itself, so the
+   map stays in sight and in reach beside it */
+@media (pointer: coarse) and (max-height: 480px) and (orientation: landscape) {
+  .time-control { right: auto; width: min(50vw, 420px); }
+  .time-panel {
+    width: 100%;
+    max-height: calc(100vh - var(--bar-clear, 64px) - var(--pill-bottom, 56px) - 16px);
+    max-height: calc(100dvh - var(--bar-clear, 64px) - var(--pill-bottom, 56px) - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+/* a phone on its side 340 px tall or less: recorded starts, which takes the
+   whole screen there, keeps to half its width as on taller phones */
+@media (pointer: coarse) and (max-height: 340px) and (orientation: landscape) {
+  .time-panel { right: auto; width: min(50vw, 420px); }
 }

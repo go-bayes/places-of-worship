@@ -32,7 +32,13 @@ for (const entry of fs.readdirSync(path.join(appsDir, "regions"), { withFileType
 assert.deepEqual(pagesWithTileset, ["nz"], "only the NZ country page names the polygon tileset");
 checks += 1;
 ok(/polygonsTileset: "nz-polygons"/.test(read("regions", "nz", "index.html")), "NZ page names its tileset");
-ok(/polygonsTileset: "nz-polygons"/.test(read("global", "index.html")), "the world map keeps the NZ outlines it always drew");
+// the world map draws neither: the outlines' tiles are empty at the zooms
+// their layers draw, and the footprints cover one country
+ok(!/polygonsTileset|buildingsTileset/.test(read("global", "index.html")), "the world map requests no polygon or building tiles");
+ok(/buildings: RC\.buildingsTileset\s*\n?\s*\? `https:\/\/tiles\.placemap\.org\/\$\{RC\.buildingsTileset\}\/\{z\}\/\{x\}\/\{y\}`\s*\n?\s*: null/.test(runtime),
+  "the building tile url derives from the config key");
+ok(/function addBuildingsLayer\(\) \{\n\s*if \(!CONFIG\.tiles\.buildings\) return;/.test(runtime), "addBuildingsLayer adds nothing without the key");
+ok(/buildingsTileset: "buildings"/.test(read("regions", "nz", "index.html")), "the NZ page names the footprints");
 
 // every layer lookup that could meet an absent polygon layer is presence-guarded
 ok(/CENSUS_POINT_ANCHORS\.includes\(layers\[i\]\.id\)/.test(runtime), "the census anchor scan matches ids present in the style");
@@ -47,10 +53,35 @@ ok(/fetch\(`\$\{REGIONS_BASE\}_shared\/data\/region-bboxes\.json`, HANDOFF_HOME 
 ok(/if \(!regionManifestRead\) \{\n\s*regionManifestRead = fetch\(/.test(manifestRead), "the read is made once and shared");
 ok(/requestIdleCallback\(arm, \{ timeout: 5000 \}\)/.test(arm) && /setTimeout\(arm, 1\)/.test(arm), "idle callback with a timeout fallback");
 ok(/map\.once\("load", armWhenIdle\)/.test(arm), "arming waits for map load");
-ok(/afterLoadWhenIdle\(armOffers\);/.test(runtime), "the handoff arms after load and idle");
-ok(/if \(HANDOFF_HOME\) afterLoadWhenIdle\(\(\) => readRegionManifest\(\)\.then\(applyHomeShade\)\.catch\(\(\) => \{\}\)\);/.test(runtime),
-  "the home shade reads the manifest after load and idle, on country pages only");
-ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 2, "the handoff and the home shade are the manifest's only readers");
+ok(/afterManifestNeeded\(armOffers\);/.test(runtime), "the handoff arms when the manifest is needed");
+ok(/const afterManifestNeeded = HANDOFF_HOME \? afterFirstInteraction : afterLoadWhenIdle;/.test(runtime),
+  "a country page waits for the first interaction; the global map for load and idle");
+ok(/if \(HANDOFF_HOME\) afterLoadWhenIdle\(\(\) => readHomeOutline\(\)\.then\(applyHomeShade\)\.catch\(\(\) => \{\}\)\);/.test(runtime),
+  "the home shade reads the country's own outline file on country pages only, once the map is idle");
+ok(/fetch\(`\$\{REGIONS_BASE\}_shared\/data\/outlines\/\$\{encodeURIComponent\(HANDOFF_HOME\)\}\.json`\)/.test(runtime), "the outline file is read with the browser's ordinary caching");
+{
+  // each page country's outline file holds the manifest's own entry
+  const manifest = JSON.parse(read("regions", "_shared", "data", "region-bboxes.json"));
+  const nzOutline = JSON.parse(read("regions", "_shared", "data", "outlines", "nz.json"));
+  ok(JSON.stringify(nzOutline.regions) === JSON.stringify(manifest.regions.filter((r) => r.code === "nz")), "nz.json is the manifest's new zealand entry");
+}
+ok(!/applyRegistryHomeShade|registryShadeRegion/.test(runtime), "no box is drawn round the country before its outline");
+{
+  const first = runtime.slice(runtime.indexOf("function afterFirstInteraction(run) {"), runtime.indexOf("const afterManifestNeeded"));
+  ok(/\["pointerdown", "keydown", "wheel"\]/.test(first) && /geolocate\.on\("geolocate", start\)/.test(first) && /afterLoadWhenIdle\(run\)/.test(first),
+    "a press, a key, the wheel or a location fix starts it, still after load and idle");
+}
+ok((runtime.match(/(?<!function )readRegionManifest\(\)/g) || []).length === 2, "the handoff and the exact names the global map loads on demand are the manifest's only readers");
+// the global map's first screen fetches neither the manifest nor the outlines:
+// it names countries from the registry it already holds, and loads the exact
+// shapes only when a pin, a report or the contribute panel needs them
+{
+  const exact = runtime.slice(runtime.indexOf("function loadExactRegions() {"), runtime.indexOf("let handoffArmed = false;"));
+  ok(/if \(HANDOFF_HOME \|\| RC\.disableBorderHandoff\) return Promise\.resolve\(\);/.test(exact), "only the global map loads the exact shapes");
+  ok(/exactRegionsRead = readRegionManifest\(\)/.test(exact) && /world-outlines\.json/.test(exact), "the manifest, then the outlines, once");
+  ok((runtime.match(/void loadExactRegions\(\);/g) || []).length >= 3, "a pin, a report and the contribute panel each ask for them");
+  ok(/minzoom: POLYGONS_MIN_ZOOM/.test(runtime), "the census polygons wait for a zoom that can show them");
+}
 ok(!/^\s*armOffers\(\);/m.test(runtime) && !/addEventListener\("load", armOffers/.test(runtime), "no direct or window-load arming remains");
 // late arrival: each consumer of the manifest copes with null
 ok(/if \(!handoffRegions\) return null;/.test(runtime), "neighbour lookup tolerates a missing manifest");
@@ -61,7 +92,7 @@ ok(/if \(handoffRegions\) setOffer\(/.test(runtime), "reset tolerates a missing 
 ok(/\n\s+updateBorderHandoff\(\);\n\s+\}\)\n\s+\.catch/.test(runtime), "arrival re-derives the pill");
 
 // late arrival keeps the latest fix and judges it when the manifest lands
-ok(/handoffRegions = doc\.regions;\n[^\n]*\n\s*judgeFix\(\);/.test(runtime), "arrival judges a fix received earlier");
+ok(/if \(!handoffRegions\) handoffRegions = doc\.regions;\n\s*handoffArmed = true;\n[^\n]*\n\s*judgeFix\(\);/.test(runtime), "arrival judges a fix received earlier");
 ok(/if \(lastFixWasAbroad\) foldCensusForAbroad\(\);/.test(runtime), "the default census enable respects a foreign fix");
 {
   // behavioural: run the real fix handler and judge function against stubs
@@ -160,6 +191,7 @@ const pending = [];
       ensureCustomLayers: () => {}, nudgeMap: () => {}, refreshMapLayers: () => {},
       setCensusEnabled: (on) => { log.push(`census:${on}`); return new Promise((r) => { resolveEnable = r; }); },
       foldCensusForAbroad: () => log.push("fold"),
+      restoreCompareFromAddress: () => {}, restoreAreaFromAddress: async () => {}, nameReadyCompare: () => {},
       CustomEvent: class { constructor(type) { this.type = type; } },
       window: {},
       document: { dispatchEvent: (event) => log.push(event.type) }
@@ -222,7 +254,7 @@ const pending = [];
     const sandbox = {
       RC: { datedPlaces: "data/dated_places.geojson" },
       DATED: { source: "s", layer: "l", futureLayer: "f", windowLayer: "w", areaLayer: "a", transitionLayer: "t", ringImage: "r" },
-      DATED_AMBER: "#d68910", religionColors: "#000", censusState: { year: 2000, enabled: true },
+      DATED_AMBER: "#d68910", dotColourExpression: () => "#000", censusState: { year: 2000, enabled: true }, datedAreaFeature: (f) => f,
       map: {
         getSource: (id) => sources[id], getLayer: (id) => layers[id],
         addSource: (id, def) => { sources[id] = def; log.push(`source:${typeof def.data}`); },

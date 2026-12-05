@@ -8,10 +8,10 @@ const PAGE = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <link href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
+  <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
 </head>
 <body>
-  <script src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
+  <script defer src="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>
   <script>
     window.REGION_CONFIG = { countryCode: "NZ" };
   </script>
@@ -52,10 +52,11 @@ test("an edited config script gets a new hash", () => {
   assert.notEqual(stamp(edited, "test.html"), edited);
 });
 
-test("the unpkg maplibre tags carry integrity and crossorigin", () => {
+test("the map library comes from the site itself: no unpkg host in the policy", () => {
+  const policy = policyFor(PAGE);
+  assert.ok(!policy.includes("unpkg.com"));
   const out = stamp(PAGE, "test.html");
-  assert.match(out, /maplibre-gl\.js" integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous"><\/script>/);
-  assert.match(out, /maplibre-gl\.css" rel="stylesheet" integrity="sha384-[A-Za-z0-9+/=]+" crossorigin="anonymous">/);
+  assert.ok(!/integrity=/.test(out), "a same-origin library tag carries no integrity pin");
 });
 
 test("a page without a charset line is refused", () => {
@@ -104,16 +105,6 @@ test("a resource before the charset line is refused", () => {
   assert.throws(() => stamp(html, "early.html"), /precedes <meta charset>/);
 });
 
-test("pinning ignores attribute order and keeps other attributes", () => {
-  const out = stamp(pageWith(
-    '<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.css">\n' +
-    '<script defer src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>'
-  ), "order.html");
-  assert.match(out, /<link rel="stylesheet" href="[^"]+maplibre-gl\.css" integrity="sha384-[^"]+" crossorigin="anonymous">/);
-  assert.match(out, /<script defer src="[^"]+maplibre-gl\.js" integrity="sha384-[^"]+" crossorigin="anonymous"><\/script>/);
-  assert.equal(stamp(out, "order.html"), out);
-});
-
 test("a bracket inside a selector string does not end the rules expression", () => {
   const source = 'rules.textContent = JSON.stringify({ where: { selector_matches: "a:not(.x))" } }); // )\n';
   const text = JSON.stringify({ where: { selector_matches: "a:not(.x))" } });
@@ -139,12 +130,6 @@ test("a commented-out charset line is not the anchor", () => {
   assert.equal(stamp(out, "commented.html"), out);
 });
 
-test("pinning reads attribute boundaries, not text inside values", () => {
-  const out = stamp(pageWith(
-    '<script data-note=" src=other.js integrity=keep" src="https://unpkg.com/maplibre-gl@3.6.1/dist/maplibre-gl.js"></script>'
-  ), "boundaries.html");
-  assert.match(out, /<script data-note=" src=other\.js integrity=keep" src="[^"]+maplibre-gl\.js" integrity="sha384-[^"]+" crossorigin="anonymous"><\/script>/);
-});
 
 test("a charset inside a template is not the anchor", () => {
   const html = '<html>\n<head>\n<template><meta charset="UTF-8"></template>\n  <meta charset="UTF-8">\n</head>\n</html>\n';

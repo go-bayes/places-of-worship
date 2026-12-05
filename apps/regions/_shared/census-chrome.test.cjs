@@ -24,11 +24,12 @@ const enableBody = slice("function syncCensusChrome() {", "// switching geograph
 const clickBody = slice("if (censusToggle) {\n  syncCensusPanel();", "if (censusLevelSelect && HAS_CENSUS) {");
 const foldBody = slice("function foldCensusForAbroad() {", "function judgeFix() {");
 const dotsBody = slice("function syncPlaceDotEra() {", "function applyCensusPaint() {");
+const focusBody = slice("function traditionCondition(", "function syncPlaceDotEra() {");
 const settle = () => new Promise((r) => setImmediate(r));
 // the credit is the compact disc on every screen (jb 2026-11-03), and an
 // opened credit keeps the old width on a wide map
 assert.match(runtime, /new maplibregl\.AttributionControl\(\{\s*compact: true,/, "the credit is compact on every screen");
-assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "shared", "map-shell.css"), "utf8"), /@media \(min-width: 641px\) \{\s*\.map-chrome \.maplibregl-ctrl-attrib\.maplibregl-compact-show \{\s*max-width: min\(560px, 44vw\);/, "an opened credit keeps its width on a wide map");
+assert.match(fs.readFileSync(path.join(__dirname, "..", "..", "shared", "map-shell.css"), "utf8"), /@media \(min-width: 641px\) and \(min-height: 481px\), \(min-width: 641px\) and \(pointer: fine\) \{\s*\.map-chrome \.maplibregl-ctrl-attrib\.maplibregl-compact-show \{\s*max-width: min\(560px, 44vw\);/, "an opened credit keeps its width on a wide map");
 let checks = 0;
 const focusLog = [];
 
@@ -72,6 +73,12 @@ function make({ mobile = false, loads = true } = {}) {
   const sandbox = {
     IS_MOBILE: mobile,
     HAS_CENSUS: true,
+    countsUserEnabled: false,
+    closeSummary() {},
+    foldCredits() {},
+    // the shared one-sheet rule, checked in next-steps.test.cjs
+    claimPanelSide: () => [], darkPanels: () => [], activePlacePopup: null,
+    timeOpacityFactorNow: () => null,
     RC: { dataNoun: "Census", datedPlaces: "x" },
     censusState: { enabled: false, level: "sa2", year: 2018, metric: "x" },
     censusToggle: toggle,
@@ -97,7 +104,14 @@ function make({ mobile = false, loads = true } = {}) {
     syncPossiblePlaces: (show) => { layers.possible = show ? "visible" : "none"; },
     // the key sync is in the slice; with no key element it returns at once
     keyWrap: null, countsToggle: null,
-    LAYERS: { overview: "overview", places: "places" },
+    // no tradition is shown alone, so the dot opacities are the plain ramps
+    traditionFocus: null, KNOWN_RELIGIONS: ["christian", "muslim"], religionTags: null,
+    LAYERS: { overview: "overview", places: "places", marks: "marks" }, DOT_MARK_MIN_ZOOM: 13,
+    // no shapes at city zoom here (shapes.test.cjs checks them)
+    dotShapesOn: false, dotMarkZoom: 13, SHAPE_MIN_ZOOM: 11, withShapeGap: (expr) => expr, shapedCondition: () => true,
+    // the hollow ring and the neutral census dots are checked in palette.test.cjs
+    hollowUnrecorded: (expr) => expr, timeState: { on: false }, unrecordedExpression: () => false, censusDotColour: () => "#f1f5f9",
+    dotRingColour: () => "#0a0b0e", dotColourExpression: () => "#c8143a", dotRingWidthExpression: () => 1.1, timeLaterCondition: () => false, timeEndYear: () => null,
     map: {
       getLayer: () => true,
       setLayoutProperty: (id, key, value) => { layers[id] = value; },
@@ -108,7 +122,7 @@ function make({ mobile = false, loads = true } = {}) {
   vm.createContext(sandbox);
   vm.runInContext(
     `${panelBody}\n${onboardFoldBody}\n${enableBody}\n${clickBody}\n${foldBody}\n` +
-    `this.realSyncPlaceDotEra = (function () {\n${dotsBody}\nreturn syncPlaceDotEra;\n})();\n` +
+    `this.realSyncPlaceDotEra = (function () {\n${focusBody}\n${dotsBody}\nreturn syncPlaceDotEra;\n})();\n` +
     "this.state = () => ({ censusPanelOpen, censusLayerSettled, censusFoldedForOnboard });",
     sandbox
   );

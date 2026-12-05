@@ -126,6 +126,27 @@ h2 {
   background: var(--action-active-bg);
 }
 
+/* the worked example and the criteria link under the definition */
+.opening-example {
+  max-width: 720px;
+  margin: 0 0 18px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--action);
+  border-radius: 0 5px 5px 0;
+  background: var(--surface);
+  color: #34495e;
+}
+.opening-example p { margin: 0 0 8px; }
+.opening-example p:last-child { margin-bottom: 0; }
+.opening-criteria a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--action);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
 .storage-note {
   margin: 0;
   color: var(--muted);
@@ -571,4 +592,16 @@ footer p {
   a {
     color: #000000;
   }
+}
+
+/* contents links answer a finger at 44 px */
+@media (pointer: coarse) {
+  .toc a,
+  .guide-main > .toc a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .guide-main > .toc a { display: flex; }
+  .site-nav a { min-height: 44px; }
 }

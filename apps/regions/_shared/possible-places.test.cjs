@@ -27,6 +27,13 @@ const POSSIBLE_CONSTANTS = [
   "POSSIBLE_HALO_WIDTH", "POSSIBLE_RING_RADII", "POSSIBLE_KIND_LABEL", "POSSIBLE_KIND_NOTE",
   "POSSIBLE_ZOOM_QUALIFIER", "POSSIBLE_COUNT_QUALIFIER", "UNNAMED_PLACE"
 ].map(constant).join("\n");
+// the card builders share the place record block and the tradition palette
+const RECORD_BLOCK = runtime.slice(runtime.indexOf("// @place-record-begin"), runtime.indexOf("// @place-record-end"));
+const paletteStart = runtime.indexOf("const countLabels = [");
+const PALETTE = runtime.slice(paletteStart, runtime.indexOf("];\n", paletteStart) + 3) +
+  'const KNOWN_RELIGIONS = countLabels.filter((c) => c.key !== "unknown").map((c) => c.key);';
+const palette = vm.createContext({});
+vm.runInContext(`${PALETTE}\nthis.countLabels = countLabels; this.KNOWN_RELIGIONS = KNOWN_RELIGIONS;`, palette);
 const LAYERS = {
   overview: "pow-overview-points",
   places: "pow-places-points",
@@ -39,7 +46,7 @@ const DATED = {
   areaLayer: "dated-area", transitionLayer: "dated-transition"
 };
 const PULOTU = { source: "pulotu", layer: "pulotu-point" };
-const CENSUS = { source: "census", fill: "census-fill", line: "census-line", hover: "census-hover" };
+const CENSUS = { source: "census", fill: "census-fill", line: "census-line", hover: "census-hover", firstHatch: "census-first-hatch", hatch: "census-hatch" };
 let checks = 0;
 
 // a stand-in maplibre map: sources, ordered layers, layout and paint
@@ -130,8 +137,14 @@ function context(map, extra = {}) {
   }
   const ctx = vm.createContext({
     map, LAYERS, SOURCES, DATED, PULOTU, CENSUS, POSSIBLE_LAYER: "places_possible", IS_MOBILE: false,
-    CONFIG: { tiles: { possible: "https://tiles.placemap.org/places-v2-20260901-possible/{z}/{x}/{y}" } },
+    choosingSecondArea: () => false, mapTapChoosesArea: () => false, mapTapTaken: () => false,
+    CONFIG: { tiles: { places: "https://tiles.placemap.org/places-v2-20260901-grid/{z}/{x}/{y}", possible: "https://tiles.placemap.org/places-v2-20260901-possible/{z}/{x}/{y}" } },
     currentFilterClauses: () => ["==", ["get", "religion"], "muslim"],
+    pinLocation: null, userLocation: null, sessionFixes: [],
+    // no shapes at city zoom here (shapes.test.cjs checks them)
+    dotShapesOn: false, dotMarkZoom: 13, SHAPE_MIN_ZOOM: 11, withShapeGap: (expr) => expr, shapedCondition: () => true,
+    timeState: { on: false, only: null, decade: null }, lastCardPlace: null,
+    countLabels: palette.countLabels, KNOWN_RELIGIONS: palette.KNOWN_RELIGIONS,
     maplibregl: { Popup },
     placesDotState: { mode: null, future: false, possible: false },
     countsList: { style: {} },
@@ -149,6 +162,8 @@ function context(map, extra = {}) {
     lift("function placeLabelHtml("),
     lift("function possibleRadiusExpression("),
     lift("function possibleLayerSpecs("),
+    lift("function directionsUrl("), lift("function directionsOrigin("), lift("function haversineMetres("),
+    RECORD_BLOCK,
     lift("function possiblePlacePopupHtml("),
     lift("function featuresAt("),
     lift("function historicalPointLayers("),
@@ -167,6 +182,8 @@ function context(map, extra = {}) {
   ].join("\n"), ctx);
   return ctx;
 }
+// the place dot's radius, lifted, for each zoom its marks can start from
+const dotRadius = (markZoom) => JSON.parse(JSON.stringify(vm.runInNewContext(`const DOT_MARK_MIN_ZOOM = 13;\n${lift("function dotRadiusExpression(")}\ndotRadiusExpression(${markZoom});`)));
 // evaluate a maplibre ["interpolate", ["linear"], ["zoom"], z0, v0, ...] at z
 function interpolate(expr, z) {
   const stops = expr.slice(3);
@@ -202,14 +219,19 @@ function interpolate(expr, z) {
     const ringInner = interpolate(ring.paint["circle-radius"], z);
     const haloInner = interpolate(halo.paint["circle-radius"], z);
     assert.ok(Math.abs(haloInner + consts.POSSIBLE_HALO_WIDTH - ringInner) < 1e-9, `the rings meet at zoom ${z}`);
-    // the place dot's paint: radius 6 2.1, 10 3.85, 16 5.95, with a 0.8 stroke
-    const placeOuter = interpolate(["interpolate", ["linear"], ["zoom"], 6, 2.1, 10, 3.85, 16, 5.95], z) + 0.8;
+    // the place dot's paint, with its marks from street zoom (13) or, in a
+    // sparse view, from zoom 11, and a 1.1 ring
     const ringOuter = ringInner + consts.POSSIBLE_RING_WIDTH;
-    assert.ok(ringOuter < placeOuter, `a ring is smaller than a place dot at zoom ${z} (${ringOuter} < ${placeOuter})`);
+    for (const markZoom of [13, 11]) {
+      const placeOuter = interpolate(dotRadius(markZoom), z) + 1.1;
+      assert.ok(ringOuter < placeOuter, `a ring is smaller than a place dot at zoom ${z} (${ringOuter} < ${placeOuter})`);
+    }
     checks += 2;
   }
   // the place dot paint the comparison assumes is the runtime's own
-  assert.match(runtime, /"circle-radius": \[\s*"interpolate",\s*\["linear"\],\s*\["zoom"\],\s*6, 2\.1,\s*10, 3\.85,\s*16, 5\.95\s*\],\s*"circle-color": religionColors,\s*"circle-stroke-width": 0\.8,/);
+  assert.match(runtime, /"circle-radius": dotRadiusExpression\(dotMarkZoom\),\s*"circle-color": dotColourExpression\(\),\s*"circle-stroke-width": dotRingWidthExpression\(1\.1, 1\.8\),/);
+  assert.deepEqual(dotRadius(13), ["interpolate", ["linear"], ["zoom"], 6, 2.1, 10, 3.85, 12.5, 5.2, 13, 7.5, 16, 8.5]);
+  assert.match(runtime, /const DOT_MARK_MIN_ZOOM = 13;/);
   checks += 6;
 }
 
@@ -253,23 +275,24 @@ function interpolate(expr, z) {
     { id: "w42", osm_id: 42, osm_type: "way", name: "St <Jude>", religion: "unknown", denomination: "" },
     [174.75, -41.28]
   );
-  assert.match(html, /<span class="popup-title">St &lt;Jude&gt;<\/span>/, "the name, escaped");
+  assert.match(html, /<h2 class="popup-title" dir="auto">St &lt;Jude&gt;<\/h2>/, "the name, escaped");
   assert.match(html, /<div class="place-note"><strong>Possible or former place of worship<\/strong><\/div>/);
   assert.match(html, /OpenStreetMap maps a church, mosque, temple, synagogue or chapel building here without tagging it as a place of worship, so it may be a former, converted or unconfirmed place, and it is not counted in the totals\./);
   assert.equal((consts.POSSIBLE_KIND_NOTE.match(/\. |\.$/g) || []).length, 1, "one sentence");
-  assert.match(html, /href="https:\/\/www\.openstreetmap\.org\/way\/42"[^>]*>Open OSM</, "the osm record itself");
+  assert.match(html, /href="https:\/\/www\.openstreetmap\.org\/way\/42"[^>]*>Open in OpenStreetMap</, "the osm record itself");
   assert.match(html, /href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=42"[^>]*>Edit in OSM</, "and the editor at that record");
   assert.doesNotMatch(html, /Revise this place|popup-revise/);
   assert.match(html, />Street View</);
-  assert.doesNotMatch(html, /Directions|From you|From pin/, "nothing that assumes a place in use");
-  assert.doesNotMatch(html, /Religion/, "an unknown religion is not shown");
+  assert.doesNotMatch(html, /From you|From pin/, "no distance that assumes a place in use");
+  assert.match(html, /Tradition<\/dt><dd class="place-attr-val">[^]*Not recorded/, "an unknown religion reads as not recorded");
+  assert.match(html, /From OpenStreetMap, snapshot 1 September 2026\. Not reviewed by the project\./, "the status line");
   // the title precedes the kind, which precedes the sentence
   assert.ok(html.indexOf("popup-title") < html.indexOf(consts.POSSIBLE_KIND_LABEL));
   assert.ok(html.indexOf(consts.POSSIBLE_KIND_LABEL) < html.indexOf("OpenStreetMap maps"));
   const unnamed = api.possiblePlacePopupHtml({ name: "", osm_id: 7, osm_type: "node", religion: "christian", denomination: "anglican" }, [0, 0]);
-  assert.match(unnamed, /<span class="popup-title">Unnamed place<\/span>/, "never an empty title");
-  assert.match(unnamed, /Religion<\/span><span class="place-attr-val">christian/);
-  assert.match(unnamed, /Denomination<\/span><span class="place-attr-val">anglican/);
+  assert.match(unnamed, /<h2 class="popup-title" dir="auto">Unnamed place<\/h2>/, "never an empty title");
+  assert.match(unnamed, /Tradition<\/dt><dd class="place-attr-val">[^]*Christian/);
+  assert.match(unnamed, /Denomination<\/dt><dd class="place-attr-val">Anglican/);
   assert.match(unnamed, /openstreetmap\.org\/node\/7/);
   const keyless = api.possiblePlacePopupHtml({}, [174.5, -41.5]);
   assert.match(keyless, /openstreetmap\.org\/\?mlat=-41\.500000&amp;mlon=174\.500000/, "no key: the map at the point");
@@ -282,8 +305,9 @@ function interpolate(expr, z) {
   assert.equal(api.placeDisplayName({ name: "" }), "Unnamed place");
   assert.equal(api.placeDisplayName({}), "Unnamed place");
   assert.equal(api.placeDisplayName(null), "Unnamed place");
-  assert.equal(api.placeDisplayName({ name: "Kirche", name_en: "Church" }), "Church");
-  assert.equal(api.placeDisplayName({ name: "Kirche", "name:en": "Church" }), "Church");
+  // the name its community writes comes first; the english name is the fallback
+  assert.equal(api.placeDisplayName({ name: "Kirche", name_en: "Church" }), "Kirche");
+  assert.equal(api.placeDisplayName({ name: "", "name:en": "Church" }), "Church");
   assert.doesNotMatch(runtime, /"Loading place…"/, "no title waits on a name that never comes");
   assert.doesNotMatch(runtime, /props\.name \|\| "Unnamed"/);
   checks += 7;
@@ -294,7 +318,7 @@ function interpolate(expr, z) {
 // unchecked by default; checked below zoom 8 its qualifier says where the
 // rings appear, otherwise that they are not counted
 {
-  const panel = runtime.slice(runtime.indexOf('<ul id="countsList"></ul>'), runtime.indexOf('<div class="count-total" id="countsTotal">'));
+  const panel = runtime.slice(runtime.indexOf('<ul id="countsList"></ul>'), runtime.indexOf('<p id="countsFooter"'));
   assert.match(panel, /<ul id="countsPossible">\s*<li class="count-possible">\s*<label class="legend" for="countsPossibleToggle"><span class="dot dot-possible" aria-hidden="true"><\/span>Possible or former places<\/label>\s*<input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">\s*<span class="count-possible-note" id="countsPossibleNote">not counted<\/span>/);
   assert.doesNotMatch(panel, /checked/, "unchecked in the markup");
   const chrome = runtime.slice(runtime.indexOf("root.innerHTML = `"), runtime.indexOf("`;\n})();"));
@@ -330,16 +354,20 @@ function interpolate(expr, z) {
   // or hides the rings and updates the qualifier; no toast
   const block = runtime.slice(runtime.indexOf("{\n  const possibleToggle"), runtime.indexOf("\n}\n", runtime.indexOf("{\n  const possibleToggle")) + 2);
   const listeners = {};
-  const toggle = { checked: true, addEventListener: (type, fn) => { listeners[type] = fn; } };
+  const toggle = { checked: true, addEventListener: (type, fn) => { listeners[type] = fn; }, focus: () => {} };
   const calls = [];
   const wired = vm.createContext({
-    document: { getElementById: (id) => (id === "countsPossibleToggle" ? toggle : null) },
+    document: { getElementById: (id) => (id === "countsPossibleToggle" ? toggle : null), activeElement: toggle },
     placesDotState: { mode: null, future: false, possible: false },
     possibleRingsWanted: () => wired.placesDotState.possible && wired.mode === "all",
     placeSnapshotStale: () => false,
     syncPossiblePlaces: (show) => calls.push(["rings", show]),
     syncPossibleQualifier: () => calls.push(["qualifier"]),
     showClickHint: () => calls.push(["toast"]),
+    // a screen reader hears the change in one polite line
+    announce: (text) => calls.push(["said", text]),
+    possibleQualifier: () => "not counted",
+    map: { getZoom: () => 12 },
     mode: "all"
   });
   vm.runInContext(block, wired);
@@ -347,20 +375,20 @@ function interpolate(expr, z) {
   toggle.checked = true;
   listeners.change();
   assert.equal(wired.placesDotState.possible, true);
-  assert.deepEqual(calls, [["rings", true], ["qualifier"]]);
+  assert.deepEqual(calls, [["rings", true], ["qualifier"], ["said", "Possible or former places shown as rings, not counted."]]);
   wired.mode = "off";
   listeners.change();
-  assert.deepEqual(calls.slice(2), [["rings", false], ["qualifier"]], "points off: no rings even with the switch on");
+  assert.deepEqual(calls.slice(3, 5), [["rings", false], ["qualifier"]], "points off: no rings even with the switch on");
   toggle.checked = false;
   wired.mode = "all";
   listeners.change();
-  assert.deepEqual(calls.slice(4), [["rings", false], ["qualifier"]]);
+  assert.deepEqual(calls.slice(6), [["rings", false], ["qualifier"], ["said", "Possible or former places hidden."]]);
   assert.ok(!calls.some(([c]) => c === "toast"), "no toast");
   assert.doesNotMatch(runtime, /POSSIBLE_ZOOM_NOTE|showClickHint\([^)]*zoom in/, "the centre toast is gone");
   checks += 25;
 }
 
-// 7. never counted: the counts read one layer, the overview or the places,
+// 7. never counted: the summary reads one layer, the overview or the places,
 // so a ring under the camera adds nothing to any total, switch on or off
 {
   const map = fakeMap({
@@ -369,52 +397,46 @@ function interpolate(expr, z) {
     [LAYERS.possibleHalo]: [{ properties: { religion: "christian" } }]
   });
   map.zoom = 12;
+  map.isSourceLoaded = () => true;
   map.addLayer({ id: LAYERS.places });
   map.addLayer({ id: LAYERS.possible });
-  const listItems = [];
-  const note = { textContent: "" };
   const totals = [];
   for (const possible of [false, true]) {
     const sandbox = context(map, {
-      countsScheduled: false, countsLastUpdate: 0, COUNTS_MIN_INTERVAL_MS: 0,
-      performance: { now: () => 1e9 },
-      requestAnimationFrame: (fn) => fn(),
-      keyDotsOff: false, keyStripLive: false, keyStripWanted: () => false,
-      countsToggle: null, countsUserEnabled: true,
-      countsPanel: { style: {} }, countsHint: null,
-      countsList: { style: {}, set innerHTML(v) { listItems.length = 0; }, appendChild(el) { listItems.push(el); } },
-      countsTotal: { style: {}, textContent: "" },
-      document: { createElement: () => ({ className: "", innerHTML: "" }), getElementById: (id) => (id === "countsPossibleNote" ? note : null) },
-      EMPTY_COUNTS: { christian: 0, muslim: 0, hindu: 0, buddhist: 0, jewish: 0, sikh: 0, shinto: 0, taoist: 0, unknown: 0 },
-      countLabels: ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist", "unknown"].map((key) => ({ key, label: key, color: "#000" })),
+      effectiveDotMode: () => "all", placesLoadProblem: null,
+      KNOWN_RELIGIONS: ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist"],
       placesCountsSampled: () => false, drawnPlacesTileZooms: () => [12],
-      syncCountsToggleLabel: () => {}, countsTopThree: null, countsSampled: false
+      religionTags: new Map()
     });
     sandbox.placesDotState.possible = possible;
-    vm.runInContext(`${lift("function renderCounts(")}\n${lift("function updateCounts(")}\nthis.updateCounts = updateCounts;`, sandbox);
-    sandbox.updateCounts();
-    totals.push(sandbox.countsTotal.textContent);
-    assert.equal(listItems.length, 9, "the nine religion rows; the ring row is not a count");
-    assert.equal(note.textContent, "not counted");
+    // the tally's helpers for traditions outside the palette, and plain
+    // stand-ins for the summary's changing line
+    const others = runtime.slice(runtime.indexOf("const OTHER_TRADITION_NAMES"), runtime.indexOf("let religionTags = null;"));
+    vm.runInContext(`this.measureSummary = (function () {\n${others}\nconst otherTagSpellings = new Map();\nfunction religionTagMap() { return new Map(); }\nfunction traditionKey(r) { return r; }\nfunction traditionWords(k) { return k; }\nconst countLabels = [];\nfunction timeSummaryPart() { return null; }\n${lift("function summaryFact(")}\n${lift("function traditionTally(")}\n${lift("function summaryLayers(")}\n${lift("function sourceSettled(")}\n${lift("function measureSummary(")}\nreturn measureSummary;\n})();`, sandbox);
+    const summary = sandbox.measureSummary();
+    totals.push(summary.total);
+    assert.equal(summary.counts.christian, 1, "one christian place");
+    assert.equal(summary.counts.muslim, 3, "a dot standing for three muslim places");
+    assert.equal(summary.traditions, 2, "two traditions; the rings add none");
   }
-  assert.deepEqual(totals, ["Total: 4", "Total: 4"], "one christian and a dot of three muslims, switch off or on; the rings add nothing");
+  assert.deepEqual(totals, [4, 4], "one christian and a dot of three muslims, switch off or on; the rings add nothing");
   // the source holds the line: nothing that sums places names the rings
-  const countsBody = lift("function updateCounts(");
-  assert.doesNotMatch(countsBody.replace(/syncPossibleQualifier\(\);/g, ""), /possible/i);
-  const nReads = [...runtime.matchAll(/properties\?\.n\b|\["get", "n"\]|props\.n\b/g)].map((m) => m.index);
-  const countsStart = runtime.indexOf("function updateCounts(");
-  assert.ok(nReads.length >= 1 && nReads.every((i) => i > countsStart && i < countsStart + countsBody.length), "n is summed only in updateCounts");
+  const tallyBody = lift("function traditionTally(");
+  assert.doesNotMatch(lift("function measureSummary(") + tallyBody, /possible/i);
+  const nReads = [...runtime.matchAll(/properties\?\.n\b|\["get", "n"\]|props\.n\b|\bp\.n\b/g)].map((m) => m.index);
+  const tallyStart = runtime.indexOf("function traditionTally(");
+  assert.ok(nReads.length >= 1 && nReads.every((i) => i > tallyStart && i < tallyStart + tallyBody.length), "n is summed only in traditionTally");
   // the representative-dot logic reads only the place tiers
   assert.doesNotMatch(lift("function isRepresentativeDot("), /possible/i);
-  checks += 9;
+  checks += 13;
 }
 
 // 8. the points select keeps exactly its modes, the global map gains no
 // pill, the switch state is the session's only, and a basemap switch brings
 // the rings back only while they are wanted
 {
-  assert.match(runtime, /const modes = RC\.datedPlaces\n\s*\? \[\["period", "Points: period"\], \["all", "Points: all"\], \["off", "Points: off"\]\]\n\s*: \[\["all", "Points: all"\], \["off", "Points: off"\]\];/);
-  assert.doesNotMatch(runtime, /"possible", "Points|points-pill|fitSelectToValue/);
+  assert.match(runtime, /const modes = RC\.datedPlaces\n\s*\? \[\["all", "Places: all mapped"\], \["period", "Places: recorded starts by this year"\], \["starts", "Places: recorded starts by decade"\], \["off", "Places: hidden"\]\]\n\s*: \[\["all", "Places: all mapped"\], \["starts", "Places: recorded starts by decade"\], \["off", "Places: hidden"\]\];/);
+  assert.doesNotMatch(runtime, /"possible", "(Points|Places)|points-pill|fitSelectToValue/);
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "..", "global", "styles", "maplibre-flat.css"), "utf8"), /points-pill/);
   assert.match(runtime, /const placesDotState = \{ mode: null, future: false, possible: false \};/, "off by default, carried in no link or storage");
   assert.match(lift("function addCustomLayers("), /if \(possibleRingsWanted\(\)\) addPossibleLayers\(true\);\n\s*addPlacesLayer\(\);/);
@@ -459,15 +481,20 @@ function interactiveMap(rendered, isMobile) {
     },
     PORTAL_BASE: "../nz/", CONTRIBUTE_ROUTES: {}, SHARED_BASE: "../../shared/",
     CONFIG: { streetViewMinZoom: 13, tiles: { possible: "possible/tiles" } },
-    GOOGLE_MAPS_KEY: "", pinLocation: null, userLocation: null, focusPlace() {}, distanceRowsHtml: () => "",
+    GOOGLE_MAPS_KEY: "", pinLocation: null, userLocation: null, sessionFixes: [], focusPlace() {}, distanceRowsHtml: () => "",
+    reportMode: false, areaPick: null, timeOpacityFactorNow: () => null, labelCard() {}, COARSE_POINTER: false, traditionFocus: null, markSelectedPlace() {}, selectedPlaceCoords: null, openPlacesPanel() {}, foldCensusOnPhone() {},
     makePopupDraggable() {}, clampPopupToViewport() {}, showClickHint() {}, closePinCard() {},
     openCensusPopup(feature) { controls.census = feature; },
     requestAnimationFrame: (fn) => fn(),
     setTimeout: (fn) => queued.push(fn),
     basemapSelect: select, basemapOptions: [{ id: "light" }, { id: "satellite", style: {} }],
     defaultBasemapId: "light", activeBasemapId: "light", setTerrainStateFromBasemap() {},
+    watchBasemapStyle() {}, maptilerFallbackDone: false,
     updateTerrainToggleAvailability() {}, filtersBootstrapped: false,
-    censusState: { enabled: true, year: 2000 }, activeDomainId: "religion",
+    censusState: { enabled: true, year: 2000 }, activeDomainId: "religion", censusPanelOpen: false, censusLayerOff: () => false,
+    placesIsOpen: () => false, stepAsideFromList() {}, collectPlaceRows: () => ({ rows: [] }), setTraditionFocus() {},
+    placeListKey: (props) => `${props.osm_type}/${props.osm_id}`, focusKeyFor: (r) => r || "unrecorded",
+    onwardPlaces: () => ({ next: null, same: [] }), onwardHtml: () => "",
     countLabels: ["christian", "muslim", "unknown"].map((key) => ({ key })),
     KNOWN_RELIGIONS: ["christian", "muslim"],
     religionFilterState: { christian: true, muslim: false, unknown: true },
@@ -481,8 +508,9 @@ function interactiveMap(rendered, isMobile) {
     addPlacesLayer() { map.addLayer({ id: LAYERS.places }); },
     syncDatedPlaces() {}, syncPulotuCultures() {}, syncPointsControl() {}, syncKeyToDots() {},
     datedGeojson: {}, datedHandlersAttached: false, ensureDashedRingImage() {}, DATED_AMBER: "#d68910",
-    religionColors: {},
-    datedPlacePopupHtml: (props) => props.name,
+    dotColourExpression: () => "#000", notePlaceInAddress() {}, DOT_MARK_MIN_ZOOM: 13, areaRadiusExpression: () => 1,
+    isApproximatePlace: (p) => Boolean(p && p.radius_m),
+    datedPlacePopupHtml: (props) => props.name, religionTags: null,
     loadPulotuData: async () => ({ data: {} }), pulotuColourExpression: () => "#fff",
     PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false
   });
@@ -499,20 +527,26 @@ function interactiveMap(rendered, isMobile) {
     lift("function popupOpenAt("), lift("function trackPlacePopup("), lift("function coordsFromFeature("),
     constant("PROJECT_CODE_FOR_ISO"),
     lift("function projectCountryCode("), lift("function countryForPlace("), lift("function portalReviseHref("),
-    lift("function reviseLinkHtml("), lift("function directionsUrl("),
-    lift("function isRepresentativeDot("), lift("function handlePlaceFeatureClick("),
-    lift("function showMobileStreetViewPopup("), lift("function openPossiblePopup("),
+    lift("function reviseLinkHtml("), lift("function directionsUrl("), lift("function directionsOrigin("), lift("function haversineMetres("),
+    lift("function isRepresentativeDot("), lift("function handlePlaceFeatureClick("), lift("function wireCardWays("),
+    lift("function openPossiblePopup("),
     lift("function handleMapPlaceClick("), 'map.on("click", handleMapPlaceClick);',
-    lift("function initBasemapSelect("), lift("function rebuildCustomLayers("), lift("function addCustomLayers("),
+    lift("function initBasemapSelect("), lift("function spriteUsers("), lift("function preparedBasemapStyle("), lift("function basemapStyleOptions("), constant("TILEJSON_FIELDS"), lift("function rebuildCustomLayers("), lift("function addCustomLayers("), lift("function removeCensusLayers("),
     lift("function ensureCustomLayers("), lift("function refreshMapLayers("), lift("function nudgeMap("),
     mapListener("zoom"),
     lift("function christianTotals("), lift("function allFiltersOn("), lift("function denominationMatch("),
     lift("function placeFilterSelection("), lift("function currentFilterClauses("),
+    runtime.slice(runtime.indexOf("const RELIGION_TAG_TABLE = "), runtime.indexOf("\n}\n", runtime.indexOf("function religionTagMap(")) + 2),
+    lift("function religionKeyExpression("),
+    lift("function unrecordedExpression("), lift("function hollowUnrecorded("),
+    constant("CENSUS_NEUTRAL_DOT"), constant("CENSUS_DOT_COLOUR_ZOOM"), lift("function censusDotColour("),
     lift("function placePassesFilters("), lift("function applyFilters("), mapListener("style.load"),
     constant("PLACE_SNAPSHOT_HORIZON"), lift("function placeSnapshotStale("),
     lift("function effectivePointsMode("), lift("function effectiveDotMode("),
-    lift("function possibleRingsWanted("), lift("function syncPlaceDotEra("),
-    lift("{\n  const possibleToggle"), lift("function addDatedPlacesLayer("), lift("async function addPulotuLayer("),
+    lift("function possibleRingsWanted("), lift("function traditionCondition("),
+    lift("function focusOpacityExpression("), lift("function focusStrokeExpression("), lift("function syncPlaceDotEra("),
+    "function announce() {}", "function addCensusAreaAction() {}",
+    lift("{\n  const possibleToggle"), lift("function addDatedPlacesLayer("), lift("function openDatedPlaceCard("), lift("async function addPulotuLayer("),
     "const SAMPLED_BELOW_ZOOM = 8;",
     "initBasemapSelect();"
   ].join("\n"), ctx);
@@ -596,9 +630,9 @@ function interactiveMap(rendered, isMobile) {
       checks += 1;
     }
     click(25, 25);
-    assert.match(lastPopup().html, /popup-title">Unnamed place</);
+    assert.match(lastPopup().html, /popup-title" dir="auto">Unnamed place</);
     assert.match(lastPopup().html, /class="popup-revise" href="[^"]*osm_type=way&amp;osm_id=269736970"/);
-    assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/way\/269736970"[^>]*>Open OSM</);
+    assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/way\/269736970"[^>]*>(Open in|View on) OpenStreetMap</);
     if (isMobile) assert.doesNotMatch(lastPopup().html, /Edit in OSM/, "the phone card is built without an editor link");
     else assert.match(lastPopup().html, /<a href="https:\/\/www\.openstreetmap\.org\/edit\?editor=id&amp;way=269736970"[^>]*>Edit in OSM</, "the desktop popup opens the editor at the record");
     click(90, 100);
@@ -655,7 +689,9 @@ function interactiveMap(rendered, isMobile) {
     assert.equal(live.map.layers[layer].paint["circle-stroke-opacity"], 0.45);
     checks += 1;
   }
-  assert.equal(live.map.layers[LAYERS.places].paint["circle-opacity"][6], 0.45);
+  // each stop is the faded value, or 0 for a hollow dot (no recorded tradition)
+  assert.equal(live.map.layers[LAYERS.places].paint["circle-opacity"][6][3], 0.45);
+  assert.equal(live.map.layers[LAYERS.places].paint["circle-opacity"][6][2], 0);
   assert.equal(live.map.handlers.filter(([type, layer]) => type === "mousemove" && layer === LAYERS.possible).length, 1);
   checks += 3;
 

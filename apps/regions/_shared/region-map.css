@@ -23,15 +23,16 @@
   box-shadow: var(--shadow-2);
 }
 #census-panel[hidden] { display: none; }
-/* phone-only dismiss chip: hangs off the panel's top-right corner so it
-   overlaps no content; a 44px hit box (style-guide touch floor) around a
-   28px visual disc in the dock-close idiom. desktop keeps the settled
-   chrome — the census button's caret is enough beside a pointer */
+/* phone-only dismiss chip: sits in the panel's top-right corner, inside
+   the panel so a scrolling panel never cuts it or its focus ring; a 44px
+   hit box (style-guide touch floor) around a 28px visual disc in the
+   dock-close idiom, the ring drawn round the disc. desktop keeps the
+   settled chrome — the census button's caret is enough beside a pointer */
 #census-close {
   display: none;
   position: absolute;
-  top: -10px;
-  right: -10px;
+  top: 0;
+  right: 0;
   width: 44px;
   height: 44px;
   align-items: center;
@@ -41,6 +42,8 @@
   padding: 0;
   cursor: pointer;
 }
+#census-close:focus { outline: none; }
+#census-close:focus-visible > span { outline: 3px solid var(--action); outline-offset: 2px; }
 #census-close > span {
   display: flex;
   align-items: center;
@@ -54,8 +57,11 @@
   font-size: var(--fs-chrome-lg);
   line-height: 1;
 }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #census-close { display: flex; }
+  /* the close disc sits in the panel's top-right corner; the passport
+     keeps its text clear of it at any text size */
+  #census-passport { padding-right: 2.5rem; }
   /* phones drop the panel's reference prose — the colour sentence and
      the construct note — to give the map back its screen; the wash and
      caveat disclosures stay, they change what the paint means. both
@@ -101,7 +107,8 @@
 .evidence-reuse { list-style: none; margin-left: -16px; font-style: italic; }
 .evidence-note { margin: 4px 0 0; color: var(--muted); }
 .census-colour-note { color: var(--ink); }
-#census-options { display: flex; gap: 6px; margin-bottom: 8px; }
+/* each census menu takes a line of its own, so its choice reads whole */
+#census-options { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 #census-options select {
   flex: 1;
   min-width: 0;
@@ -188,7 +195,7 @@
    as many years as the strip holds; unlabelled spans are empty and shrink
    to nothing), so any residue clips at the panel edge instead of riding
    over the map */
-.census-ticks { display: flex; margin-top: 2px; color: var(--muted); font-size: var(--fs-chrome-xs); overflow: hidden; }
+.census-ticks { display: flex; margin-top: 2px; color: var(--muted); font-size: 0.8125rem; overflow: hidden; }
 .census-ticks span { flex: 1; text-align: center; }
 .census-ticks span:first-child { text-align: left; }
 .census-ticks span:last-child { text-align: right; }
@@ -246,12 +253,16 @@
 #top-left-controls #counts,
 #top-center-controls #data-pill,
 #top-center-controls #census-fold,
+#top-center-controls #census-select-area,
+#top-center-controls #census-switch,
 #top-center-controls #census-panel { pointer-events: auto; }
 /* the folded panel (ui suggestions item 1, accepted 2026-11-03): one bar
    under the data pill that names the overlay's metric, year and geography,
    with Change at its end; the whole bar opens the panel. phones drop the
    geography and ellipsise the metric, so the year always shows */
-#census-fold {
+/* the row under the data pill: the folded bar and, beside it, "Select an
+   area", which opens the panel at its area finder */
+#census-fold-row {
   position: absolute;
   top: 100%;
   /* desktop: from the pill's left edge, rightwards, so the bar never runs
@@ -260,9 +271,26 @@
   z-index: 12;
   margin-top: 6px;
   display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - var(--safe-left) - var(--safe-right)));
+}
+#census-select-area {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: var(--fs-chrome);
+  white-space: nowrap;
+  cursor: pointer;
+}
+#census-fold {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
   align-items: center;
   gap: 8px;
-  width: max-content;
   max-width: min(420px, calc(100vw - var(--safe-left) - var(--safe-right)));
   min-height: 44px;
   padding: 0 6px 0 14px;
@@ -299,9 +327,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* wide screens have room for the whole sentence beside the pill */
-@media (min-width: 901px) {
-  #census-fold { max-width: 560px; }
+/* wide screens have room for the whole sentence beside the pill: the bar
+   shows it whole rather than cutting its own label short */
+@media (min-width: 901px) and (min-height: 481px), (min-width: 901px) and (pointer: fine) {
+  #census-fold-row { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px); }
+  #census-fold { max-width: none; }
+  .census-fold-metric { flex: none; min-width: 0; overflow: visible; }
+  .census-fold-level { flex: none; overflow: visible; }
 }
 .census-fold-change {
   flex: none;
@@ -313,12 +345,14 @@
   white-space: nowrap;
 }
 #census-fold:hover .census-fold-change { background: var(--chrome-wash); }
-@media (max-width: 640px) {
-  #census-fold {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #census-fold-row {
     left: 50%;
     transform: translateX(-50%);
     width: calc(100vw - var(--safe-left) - var(--safe-right));
+    max-width: none;
   }
+  #census-fold { flex: 1 1 auto; max-width: none; }
   .census-fold-level { display: none; }
 }
 /* desktop: on a page with census chrome the onboarding card starts below
@@ -326,7 +360,7 @@
 /* each top offset takes the same amount off the card's maximum height, so
    the pinned buttons stay on screen (maplibre-flat.css keeps 76px below a
    card that starts at 52px) */
-@media (min-width: 641px) {
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
   .map-chrome.has-census #onboard {
     top: calc(var(--safe-top) + 112px);
     max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 188px);
@@ -335,7 +369,7 @@
 }
 /* below 1150px the census row drops 52px (see #top-center-controls), so the
    card drops with it */
-@media (min-width: 641px) and (max-width: 1150px) {
+@media (min-width: 641px) and (max-width: 1150px) and (min-height: 481px), (min-width: 641px) and (max-width: 1150px) and (pointer: fine) {
   .map-chrome.has-census #onboard {
     top: calc(var(--safe-top) + 164px);
     max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 240px);
@@ -367,6 +401,10 @@
 /* panels drop below the button row, taken out of flow so opening one never
    widens the row or shoves its neighbour sideways */
 #counts { position: absolute; top: 100%; left: 0; margin-top: 4px; }
+/* an open summary rides above the census controls beside it, not under
+   them */
+#top-left-controls:has(#counts-toggle[aria-expanded="true"]) { z-index: 15; }
+#top-left-controls #focus-chip { pointer-events: auto; }
 /* the census panel centres under its button; translateX keeps the wide
    census-long variant on-screen because the button itself is centred */
 #census-panel {
@@ -405,15 +443,24 @@
 #data-pill { padding-top: 0; padding-bottom: 0; }
 #data-pill .shell-pill-select,
 #data-pill #census-toggle { align-self: stretch; }
-#data-pill .shell-pill-select { height: 42px; }
+#data-pill .shell-pill-select { height: 44px; }
+/* the census button answers across a full 44 px, inside the pill's border,
+   offline as online */
+#data-pill #census-toggle { min-height: 44px; box-sizing: border-box; }
 .census-label-short { display: none; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   /* the top row is tight on phones: the key shrinks to its colour dots and
      the census button drops to its short label */
   #counts-toggle .key-label { display: none; }
   .census-label-long { display: none; }
   .census-label-short { display: inline; }
-  #census-panel { width: min(300px, 76vw); }
+  #census-panel { width: min(360px, calc(100vw - 24px)); background: rgba(15, 23, 42, 0.98); }
+  /* the summary pill leaves room for the way back to the global map */
+  .map-chrome:has(#global-back) #counts-toggle { max-width: calc(100vw - 172px); }
+  /* and for the × that clears a tradition shown alone, beside it */
+  .map-chrome:has(#global-back) #counts-bar:has(#focus-chip:not([hidden])) #counts-toggle { max-width: calc(100vw - 224px); }
+  /* the area card's table fits a phone's width */
+  .census-card-popup .census-table { font-size: 0.8125rem; }
 }
 
 /* long census series: the module thins tick labels to a strip-width
@@ -424,7 +471,7 @@
 /* long timelines (six or more year stops) earn a wider panel so the
    slider has room to be dragged precisely; the module adds the class */
 #census-panel.census-long { width: min(560px, 92vw); }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #census-panel.census-long { width: min(360px, 92vw); }
 }
 
@@ -488,7 +535,512 @@
 /* native controls keep their own touch handling (select pickers, the time
    slider, the later-foundations checkbox); drags never start from them */
 #census-panel select, #census-panel input, #data-pill select { touch-action: auto; }
+/* the panel scrolls when a short screen cuts it (fitCensusPanel sets its
+   height), so a vertical drag inside it scrolls instead of doing nothing */
+#census-panel { overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 
 /* border handoff (the travel pill): styled in the shared sheet
    (../../global/styles/maplibre-flat.css) since the global map seats the
    same control */
+
+/* desktop: the census controls sit at the right of the top row, just left
+   of the wordmark (its width measured into --wordmark-w), so the summary
+   pill at the left never runs under them; below 1150 px they take the
+   second row at the right edge. the folded bar and the panel hang from the
+   pill's right edge */
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  #top-center-controls {
+    left: auto;
+    right: calc(var(--safe-right) + var(--wordmark-w, 440px) + 12px);
+    transform: none;
+  }
+  #census-fold-row { left: auto; right: 0; }
+  #census-panel { left: auto; right: 0; transform: none; }
+}
+@media (min-width: 641px) and (max-width: 1150px) and (min-height: 481px), (min-width: 641px) and (max-width: 1150px) and (pointer: fine) {
+  #top-center-controls {
+    top: calc(var(--safe-top) + 52px);
+    right: var(--safe-right);
+    left: auto;
+  }
+}
+/* a short wide screen (a phone on its side) keeps the map's own controls at
+   the right, so the census controls centre on the second row there, and the
+   first-visit card, narrower, keeps to the left of them below the top row */
+@media (min-width: 641px) and (max-width: 1150px) and (max-height: 500px) and (pointer: fine), (min-width: 641px) and (max-width: 1150px) and (min-height: 481px) and (max-height: 500px) {
+  #top-center-controls { left: 50%; right: auto; transform: translateX(-50%); }
+  #census-fold-row, #census-panel { left: 50%; right: auto; transform: translateX(-50%); }
+  .map-chrome.has-census #onboard {
+    top: calc(var(--safe-top) + 52px);
+    max-width: min(260px, calc(50vw - 160px));
+    max-height: calc(100vh - var(--safe-top) - var(--bar-clear, 76px) - 60px);
+    max-height: calc(100dvh - var(--safe-top) - var(--bar-clear, 76px) - 60px);
+  }
+  .map-chrome:has(#onboard.visible) #census-fold-row { visibility: hidden; }
+}
+/* the fold bar's action names what it changes, on every screen; on a
+   phone the metric wraps beside it rather than being cut short */
+.census-fold-change-short { display: none; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .census-fold-text { display: block; white-space: normal; }
+  .census-fold-metric { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
+  #census-fold { padding-top: 4px; padding-bottom: 4px; line-height: 1.25; }
+}
+/* census menus and the slider answer a finger at 44 px */
+@media (pointer: coarse) {
+  #census-options select,
+  #census-points-row select { min-height: 44px; }
+  .census-slider { min-height: 44px; }
+  #data-pill .shell-pill-select { min-height: 44px; }
+}
+/* an area by name, inside the panel */
+#census-area-row { position: relative; margin-bottom: 8px; }
+.census-area-label { display: block; margin-bottom: 4px; font-weight: 600; color: var(--ink); }
+#census-area-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-chrome);
+  touch-action: auto;
+  -webkit-user-select: text;
+  user-select: text;
+}
+#census-area-input:focus { outline: none; }
+#census-area-input:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+@media (pointer: coarse) {
+  #census-area-input { min-height: 44px; font-size: 1rem; }
+}
+#census-area-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 3; }
+.census-area-hint { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-chrome-xs); }
+/* the area card's "Another fact" and the line it opens */
+.census-fact { margin: 6px 0 0; }
+.census-fact .counts-link { min-height: 32px; margin-left: -10px; padding: 0 10px; border: 0; background: none; color: #93c5fd; font: inherit; font-size: var(--fs-chrome-xs); text-decoration: underline; cursor: pointer; }
+.census-fact .counts-link:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.census-fact-line { margin: 2px 0 0; font-size: var(--fs-chrome-xs); line-height: 1.4; color: var(--ink); }
+@media (pointer: coarse) {
+  .census-fact .counts-link { min-height: 44px; }
+}
+/* a phone's census panel covers the map it would ask to be tapped, so the
+   hint waits for a wider screen */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .census-area-hint { display: none; }
+}
+/* the area card: one line for the mapped places, under the census years,
+   and a table wider than a phone scrolls inside its own strip */
+.census-table-wrap { overflow-x: auto; max-width: 100%; }
+.maplibregl-popup-content .census-place-total {
+  margin: 4px 0 6px;
+  font-size: var(--fs-chrome-xs);
+  line-height: 1.35;
+  color: var(--ink);
+}
+.census-card-popup .maplibregl-popup-content { overflow-y: hidden; }
+/* a phone's census row keeps below the summary pill however its text wraps
+   (--pill-bottom is measured in region-map.js) */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #top-center-controls { top: max(calc(var(--safe-top) + 52px), calc(var(--pill-bottom, 0px) + 8px)); }
+}
+/* below 300 px (a phone at 200 per cent) the top row keeps whole: the way
+   back to the global map shows its arrow alone (its name stays for screen
+   readers), the census button and the points menu share one row, and an
+   open card takes the census controls' room until it closes */
+@media (max-width: 299px) {
+  #global-back .global-back-word { display: none; }
+  .map-chrome:has(#global-back) #counts-toggle { max-width: calc(100vw - 76px); }
+  .map-chrome:has(#global-back) #counts-bar:has(#focus-chip:not([hidden])) #counts-toggle { max-width: calc(100vw - 128px); }
+  #top-center-controls { left: var(--safe-left); right: var(--safe-right); transform: none; }
+  #data-pill { display: flex; flex-wrap: nowrap; gap: 0; padding: 0 6px; }
+  #data-pill > #census-toggle { flex: none; min-height: 44px; }
+  #data-pill > .shell-pill-select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+  body:has(.maplibregl-popup.census-card-popup, .maplibregl-popup.place-card-popup) #top-center-controls { display: none; }
+  #census-fold-row, #census-panel { left: 0; right: 0; transform: none; width: auto; }
+}
+
+/* a phone at 200 per cent: while the census panel is open it takes the top
+   of the screen (the summary pill and the way back step aside until it
+   closes), and it sits above the map's corner buttons */
+@media (max-width: 299px) {
+  body:has(#census-panel:not([hidden])) #counts-bar,
+  body:has(#census-panel:not([hidden])) #global-back { display: none; }
+  body:has(#census-panel:not([hidden])) #top-center-controls { top: calc(var(--safe-top) + 8px); z-index: 20; }
+  body:has(#census-panel:not([hidden])) #corner-refresh { visibility: hidden; }
+}
+
+/* desktop: the open census panel docks to the right edge under the top row,
+   so the middle of the country stays in view beside it */
+@media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
+  #census-panel {
+    position: fixed;
+    top: calc(var(--safe-top) + 60px);
+    right: var(--safe-right);
+    left: auto;
+    transform: none;
+    max-height: calc(100dvh - var(--safe-top) - var(--bar-clear, 80px) - 72px);
+  }
+}
+/* a phone's country page keeps two rows at the top: the summary pill and
+   the way back to the global map, then the census row. with the census on,
+   the folded bar is that row and the data pill steps aside; the places menu
+   sits inside the panel */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body.census-on #data-pill { display: none; }
+  #census-points-moved { margin: 0 0 8px; }
+  #census-points-moved select {
+    width: 100%;
+    min-height: 44px;
+    background: var(--chrome-wash);
+    border: 1px solid var(--chrome-line);
+    color: var(--ink);
+    border-radius: var(--r-sm);
+    padding: 6px 8px;
+    font: inherit;
+    font-size: var(--fs-chrome);
+    cursor: pointer;
+  }
+  #census-points-moved select:focus { outline: none; }
+  #census-points-moved select:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+  #census-select-area { padding: 0 10px; }
+}
+/* "About these data" answers a finger at 44 px */
+@media (pointer: coarse) {
+  #census-evidence > summary { display: flex; align-items: center; min-height: 44px; }
+}
+/* the area card's change for the chosen measure, one line per pair of years */
+.census-change { margin: 6px 0 4px; padding: 0; list-style: none; font-size: var(--fs-chrome-xs); }
+.census-change li { display: block; margin: 4px 0; }
+.census-change-bar { display: block; height: 6px; margin-top: 2px; border-radius: 2px; background: var(--chrome-wash); position: relative; }
+.census-change-bar > span { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.census-change-bar > span.up { left: 50%; background: #60a5fa; }
+.census-change-bar > span.down { right: 50%; background: #f59e0b; }
+.census-change-bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+.census-change-words { display: block; color: var(--ink); }
+/* the first census has no earlier one: its areas are hatched, and the
+   legend says so */
+.census-legend-none { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: var(--fs-chrome-xs); color: var(--ink); }
+.census-hatch { flex: none; width: 22px; height: 12px; border: 1px solid var(--chrome-line); background: repeating-linear-gradient(45deg, rgba(148, 163, 184, 0.55) 0 2px, transparent 2px 5px); }
+/* the area card's table: each year a block of its own at narrow widths or
+   at 200 per cent */
+@media (max-width: 420px) {
+  .census-card-popup .census-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .census-card-popup .census-table,
+  .census-card-popup .census-table tbody,
+  .census-card-popup .census-table tr,
+  .census-card-popup .census-table td,
+  .census-card-popup .census-table th { display: block; width: auto; text-align: left; }
+  .census-card-popup .census-table tr { padding: 4px 0; border-bottom: 1px solid var(--chrome-line); }
+  .census-card-popup .census-table td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); }
+  .census-table-wrap { overflow-x: visible; }
+}
+.census-table tbody th { color: var(--ink); font-weight: 600; text-align: left; }
+/* a phone's census row: the folded bar takes the room, its action says
+   "Change", and "Select an area" keeps beside it on two short lines */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #census-fold { flex: 1 1 0; min-width: 0; }
+  #census-fold .census-fold-change-long { display: none; }
+  #census-fold .census-fold-change-short { display: inline; }
+  #census-select-area { flex: 0 0 auto; max-width: 6.5rem; white-space: normal; line-height: 1.2; text-align: center; }
+}
+/* a narrow phone (360 px or less): the bar's action keeps its arrow and
+   its word goes to screen readers only, so the measure is not broken mid-word */
+@media (max-width: 360px) {
+  #census-fold .census-fold-change { padding: 6px 4px; border: 0; }
+  #census-fold .census-fold-change-short { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .census-fold-metric { overflow-wrap: normal; }
+}
+/* a phone at 200 per cent (under 300 px): the folded bar takes the whole
+   row, so its words wrap at word breaks rather than a letter to a line;
+   "Select an area" steps aside, and the panel the bar opens keeps its own
+   area finder */
+@media (max-width: 299px) {
+  #census-select-area { display: none; }
+  #census-fold { flex: 1 1 auto; flex-wrap: wrap; row-gap: 4px; padding: 6px 8px 6px 12px; }
+  .census-fold-text { flex: 1 1 calc(100% - 18px); }
+  .census-fold-change { margin-left: 18px; }
+  .census-fold-metric { overflow-wrap: normal; }
+}
+
+/* a census menu's caption: shown only where the menu is too narrow to show
+   its chosen label whole, so the label wraps; the menu above it is still the
+   control a tap or a key opens */
+.select-wrap { position: relative; display: block; }
+.select-wrap[hidden] { display: none; }
+.select-shown { display: none; }
+@media (max-width: 299px) {
+  #census-options .select-shown {
+    display: block;
+    min-height: 44px;
+    padding: 10px 30px 10px 10px;
+    border: 1px solid var(--chrome-line);
+    border-radius: var(--r-sm);
+    background: var(--chrome-wash);
+    color: var(--ink);
+    font-size: var(--fs-chrome);
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  #census-options .select-wrap { margin-bottom: 8px; }
+  #census-options .select-wrap::after { content: "▾"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--ink); pointer-events: none; }
+  #census-options .select-wrap select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+  #census-options .select-wrap:focus-within .select-shown { outline: 3px solid var(--action); outline-offset: 2px; }
+  /* the credits take the lower left, clear of the census row and the round
+     reset button */
+  .map-chrome .maplibregl-ctrl-bottom-right { right: auto; left: 0; bottom: calc(var(--bar-clear, 80px) + 8px); }
+  .map-chrome .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 0 0 calc(var(--safe-left) + 8px); }
+}
+
+/* two areas side by side: a sheet at the right on a desktop, above the bar on
+   a phone, with the two columns stacked */
+/* on a wider screen it starts below the census row, so "Select an area" and
+   the measure stay in sight */
+.census-compare {
+  right: var(--safe-right);
+  top: calc(var(--safe-top) + 112px);
+  max-height: calc(100vh - var(--safe-top) - 112px - var(--bar-clear, 64px) - 8px);
+  width: min(460px, calc(100vw - 2 * var(--safe-right)));
+}
+.census-compare[hidden] { display: none; }
+/* the comparison is opaque, and never sits over the census panel: on a wide
+   screen it docks left of the panel, and narrower screens fold the panel
+   away while the two areas are compared */
+.census-compare { background: var(--surface-read); }
+/* the comparison takes the census panel's place while it is open, on every
+   screen; the panel comes back when the comparison closes */
+body.compare-open #census-panel { visibility: hidden; }
+@media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
+  /* below the census row, so "Select an area" stays in reach */
+  body.compare-open .census-compare { top: calc(var(--safe-top) + 116px); max-height: calc(100vh - var(--safe-top) - 116px - var(--bar-clear, 64px) - 8px); width: min(460px, calc(100vw - 2 * var(--safe-right))); }
+  /* the map's controls step left of the open census panel */
+  body.census-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(var(--safe-right) + 312px); }
+}
+#compare-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
+#compare-heading:focus { outline: none; }
+#compare-heading:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.compare-sub { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.compare-choose, .compare-body { padding: 10px 14px 12px; overflow-y: auto; overscroll-behavior: contain; }
+.compare-choose p { margin: 0 0 8px; line-height: 1.4; }
+.compare-choose input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-sm);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font: inherit;
+}
+.compare-choose input:focus-visible { outline: 3px solid var(--action); outline-offset: 1px; }
+.compare-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.compare-col { min-width: 0; }
+.compare-col h3 { margin: 0 0 6px; font-size: 0.9375rem; line-height: 1.3; color: #fff; overflow-wrap: anywhere; }
+.compare-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.compare-rows li { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "year value" "track track"; gap: 2px 8px; align-items: baseline; }
+.compare-year { grid-area: year; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.compare-value { grid-area: value; justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+.compare-missing { font-weight: 400; color: var(--muted); font-style: italic; }
+.compare-track { grid-area: track; display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.compare-bar { display: block; height: 100%; border-radius: 3px; background: #60a5fa; }
+.compare-bar.down { background: #fb923c; }
+.compare-places { margin: 8px 0 0; font-size: 0.8125rem; color: var(--ink); }
+.compare-note { margin: 10px 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+.compare-note a { color: inherit; }
+.compare-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* the actions stay in reach at the foot of the scrolling sheet, never cut */
+.compare-body .compare-actions {
+  position: sticky;
+  bottom: -12px;
+  margin: 12px -14px -12px;
+  padding: 8px 14px 12px;
+  background: var(--surface-read);
+  border-top: 1px solid var(--chrome-line);
+}
+.compare-actions button { max-width: 100%; white-space: normal; text-align: left; }
+.compare-year-note { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--chrome-line); border-radius: var(--r-pill); font-size: 0.75rem; color: var(--caution); }
+/* a phone's comparison: one row per census year, both areas across */
+.compare-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.compare-table th, .compare-table td { padding: 6px 4px; text-align: left; vertical-align: top; }
+.compare-table thead th { font-size: 0.875rem; color: #fff; overflow-wrap: anywhere; }
+.compare-table thead th:first-child { width: 28%; }
+.compare-table tbody tr + tr { border-top: 1px solid var(--chrome-line); }
+.compare-table tbody th { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+.compare-table tbody th .compare-year-note { display: block; width: fit-content; margin: 2px 0 0; }
+.compare-table .compare-value { display: block; justify-self: auto; }
+.compare-table .compare-track { margin-top: 4px; }
+.compare-actions button, .census-card-actions button, .census-area-pick, .area-pick-cancel {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.compare-actions button:hover, .census-card-actions button:hover, .census-area-pick:hover, .area-pick-cancel:hover { background: rgba(255, 255, 255, 0.14); }
+.compare-actions button:focus-visible, .census-card-actions button:focus-visible, .census-area-pick:focus-visible, .area-pick-cancel:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.census-card-actions { margin: 8px 0 4px; }
+/* a desktop's map stays beside the open panel, so only a phone needs it */
+.census-area-pick { display: none; margin-top: 6px; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .census-area-pick { display: inline-flex; align-items: center; }
+}
+.cell-missing { color: var(--muted); font-style: italic; }
+@media (pointer: coarse), (max-width: 640px) {
+  .compare-actions button, .census-card-actions button, .census-area-pick, .area-pick-cancel { min-height: 44px; }
+}
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .census-compare {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    top: auto;
+    bottom: calc(var(--bar-clear, 64px) + 8px);
+    width: auto;
+    max-height: min(60vh, 520px);
+    max-height: min(60dvh, 520px);
+  }
+  .compare-cols { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  body.compare-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(460px, calc(100vw - 24px)) + var(--safe-right)); }
+}
+/* beside the docked census panel the sheet sits further in, and the map's
+   controls keep to its left, clear of it */
+/* choosing an area on the map: one line and a way out, above the bar */
+.area-pick-bar {
+  position: fixed;
+  z-index: 16;
+  left: var(--safe-left);
+  right: var(--safe-right);
+  bottom: calc(var(--bar-clear, 64px) + 12px);
+  width: fit-content;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 6px 6px 6px 16px;
+  background: var(--surface-sheet);
+  border: 1px solid var(--action);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.area-pick-bar[hidden] { display: none; }
+/* a phone keeps the bar left of the round info and reset buttons */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .area-pick-bar { right: calc(var(--safe-right) + 64px); margin: 0; }
+}
+body.area-picking .maplibregl-canvas { cursor: crosshair; }
+.census-change-note { margin: 4px 0 8px; font-size: 0.8125rem; line-height: 1.4; color: var(--caution); }
+
+/* after a search for a town or district: an offer to compare the census area
+   it falls in, under the census bar; the next move by hand answers it */
+.compare-offer {
+  position: fixed;
+  z-index: 14;
+  left: 50%;
+  top: calc(var(--census-bottom, 104px) + 8px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right));
+  padding: 2px 2px 2px 4px;
+}
+.compare-offer button {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.compare-offer .compare-offer-go { padding: 0 12px; text-decoration: underline; text-underline-offset: 2px; text-align: left; }
+.compare-offer .compare-offer-close { width: 44px; border-radius: 50%; font-size: 1.25rem; }
+.compare-offer button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .compare-offer { top: calc(var(--pill-bottom, 120px) + 64px); }
+}
+
+/* on a wide screen the summary pill keeps clear of the census row: a long
+   line (an area's name) ends in an ellipsis, and its whole text is the
+   pill's name */
+@media (min-width: 1001px) {
+  #top-left-controls #counts-toggle { max-width: calc(50vw - 230px); }
+  #top-left-controls #counts-toggle .key-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* a very short screen (a desktop at 400 per cent): the folded census bar
+   keeps to one line under the pill, "Select an area" waits in the panel
+   (its area finder), and the open panel takes the screen (maplibre-flat.css) */
+@media (max-height: 340px) {
+  /* Reset and the credit's disc sit in the row below, at the right */
+  #top-center-controls { left: var(--safe-left); right: var(--safe-right); transform: none; }
+  #census-fold-row { left: 12px; right: auto; transform: none; width: calc(100vw - var(--safe-left) - var(--safe-right) - 104px); max-width: none; margin-left: -12px; }
+  #census-fold-row .census-fold-text { display: flex; gap: 0; white-space: nowrap; min-width: 0; }
+  #census-fold-row .census-fold-metric { white-space: nowrap; overflow: hidden; text-overflow: clip; }
+  #census-fold-row .census-fold-change-short { display: none; }
+  #census-select-area { display: none; }
+}
+
+/* the phone's census switch: one tap hides the census layer and one tap
+   brings it back, from the census row at the top in either state. the row
+   puts the switch and "Select an area" on its first line and the folded
+   bar, full width, under them; the data pill steps aside, as the switch
+   now does its work. desktop keeps the data pill's own switch */
+#census-switch { display: none; }
+#census-switch[hidden], #census-select-area[hidden] { display: none !important; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #data-pill { display: none; }
+  #census-fold-row { flex-wrap: wrap; }
+  #census-switch {
+    order: -2;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 1 auto;
+    min-height: 44px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #census-select-area { order: -1; }
+  #census-fold { flex: 1 1 100%; }
+  .census-switch-dot {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #3b82f6;
+    border: 2px solid #3b82f6;
+  }
+  #census-switch.census-switch-off .census-switch-dot { background: transparent; border-color: currentColor; }
+  /* at the head of the open panel, clear of its close button */
+  #census-panel > #census-switch { margin: 0 52px 10px 0; }
+}
+/* a very short screen (a phone at 400 per cent): the switch and the folded
+   bar share one line, so the row stays clear of the bottom bar, and the line
+   ends clear of Reset map and the credits beside it: the switch in the row
+   keeps its dot, its words kept for screen readers */
+@media (max-width: 640px) and (max-height: 260px) {
+  #census-fold-row { flex-wrap: nowrap; width: 100%; max-width: calc(100vw - var(--safe-left, 12px) - 116px); box-sizing: border-box; }
+  #census-fold { flex: 1 1 0; min-width: 0; }
+  #census-switch { padding: 0 10px; gap: 6px; font-size: 0.875rem; }
+  #census-fold-row > #census-switch { flex: 0 0 44px; min-width: 44px; justify-content: center; padding: 0; }
+  #census-fold-row > #census-switch .census-switch-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

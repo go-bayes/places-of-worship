@@ -17,13 +17,13 @@ import {
 
 test("tradition colours keep the live map's ruled hues", () => {
   const byKey = Object.fromEntries(TRADITIONS.map((t) => [t.key, t.color]));
-  assert.equal(byKey.christian, "#e11d48");
-  assert.equal(byKey.muslim, "#16a34a");
-  assert.equal(byKey.hindu, "#f97316");
-  assert.equal(byKey.buddhist, "#facc15");
-  assert.equal(byKey.jewish, "#2563eb");
-  assert.equal(byKey.sikh, "#7c3aed");
-  assert.equal(byKey.other, "#9ca3af");
+  assert.equal(byKey.christian, "#c8143a");
+  assert.equal(byKey.muslim, "#12a361");
+  assert.equal(byKey.hindu, "#f0900a");
+  assert.equal(byKey.buddhist, "#fbe36a");
+  assert.equal(byKey.jewish, "#1f3fef");
+  assert.equal(byKey.sikh, "#8f7df7");
+  assert.equal(byKey.other, "#a4a6aa");
 });
 
 test("mixing returns the end colours at the ends", () => {

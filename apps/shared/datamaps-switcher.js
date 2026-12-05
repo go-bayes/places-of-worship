@@ -41,7 +41,7 @@
         width: min(340px, calc(100vw - 24px));
         display: flex;
         flex-direction: column;
-        background: rgba(15, 23, 42, 0.94);
+        background: rgba(15, 23, 42, 0.99);
         border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 16px;
         box-shadow: 0 18px 32px rgba(0, 0, 0, 0.32);
@@ -59,13 +59,20 @@
         font: inherit;
         font-size: 13px;
       }
-      #dm-filter::placeholder { color: #94a3b8; }
+      #dm-filter::placeholder { color: #b8c2d0; }
       #dm-filter:focus { outline: none; border-color: rgba(148, 163, 184, 0.6); }
+      /* the site's focus ring: the panel sits outside the map chrome, so it
+         carries its own copy */
+      #dm-filter:focus-visible { outline: 3px solid #2b6fe6; outline-offset: 2px; }
+      a.dm-item:focus-visible { outline: 3px solid #2b6fe6; outline-offset: -3px; }
+      #dm-panel:has(#dm-filter:focus) a.dm-item.dm-active { outline: 3px solid #2b6fe6; outline-offset: -3px; }
+      #dm-foot a:focus-visible { outline: 3px solid #2b6fe6; outline-offset: 2px; border-radius: 2px; }
       /* ios auto-zooms the page when a focused input's type is under
          16px, throwing the panel off its top pin (jb 2026-07-17); full
          16px type on touch screens stops that zoom at the source */
       @media (pointer: coarse) {
-        #dm-filter { font-size: 16px; }
+        #dm-filter { font-size: 16px; min-height: 44px; box-sizing: border-box; }
+        #dm-foot a { display: flex; align-items: center; min-height: 44px; }
       }
       #dm-list { overflow-y: auto; overscroll-behavior: contain; flex: 1 1 auto; padding: 6px; }
       #dm-list .dm-empty { padding: 12px; color: #94a3b8; font-size: 13px; }
@@ -78,7 +85,7 @@
       }
       a.dm-item:hover, a.dm-item.dm-active { background: rgba(255, 255, 255, 0.09); }
       a.dm-item .dm-name { font-size: 13.5px; font-weight: 600; }
-      a.dm-item .dm-meta { font-size: 11.5px; color: #94a3b8; margin-top: 1px; }
+      a.dm-item .dm-meta { font-size: 13px; color: #94a3b8; margin-top: 1px; }
       a.dm-item[aria-current="page"] { border: 1px solid rgba(148, 163, 184, 0.45); }
       a.dm-item.dm-previous { border-bottom: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px 10px 0 0; margin-bottom: 4px; }
       a.dm-item.dm-previous .dm-name { color: #6ee7b7; }
@@ -86,9 +93,32 @@
       #dm-foot { padding: 8px 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
       #dm-foot a { color: #cbd5f5; font-size: 12.5px; text-decoration: none; }
       #dm-foot a:hover { color: #fff; text-decoration: underline; }
-      @media (max-width: 640px) {
+      @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
         a.dm-item { padding: 12px 10px; }
       }
+      /* a phone's bar folds the pill into one cell; the panel's first row
+         then carries the pill's own action */
+      #dm-lead {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: calc(100% - 20px);
+        margin: 10px 10px 0;
+        min-height: 44px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(110, 231, 183, 0.45);
+        background: rgba(16, 185, 129, 0.14);
+        color: #d1fae5;
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+      #dm-lead[hidden] { display: none; }
+      #dm-lead:focus-visible { outline: 3px solid #2b6fe6; outline-offset: 2px; }
       .dm-sr {
         position: absolute;
         width: 1px;
@@ -108,6 +138,7 @@
     let listEl = null;
     let filterEl = null;
     let statusEl = null;
+    let leadEl = null;
     let activeIndex = -1;
     let loading = false;
     let wasKeyboard = false;
@@ -194,6 +225,10 @@
       prefetched.add(href);
       prefetchBytes += estimatedBytes;
       prefetchQueue.push(() => {
+        // a page the map's service worker keeps for this visit is not
+        // fetched a second time
+        const kept = window.__powWorkerPages;
+        if (kept && kept.has(url.pathname.replace(/index\.html$/, ""))) return;
         const link = document.createElement("link");
         link.rel = "prefetch";
         link.href = href;
@@ -353,8 +388,28 @@
       }
       prefetchReady = true;
       flushPrefetchQueue();
-      warmHome();
+      afterEngagement(warmHome);
       void warmNeighbours();
+    }
+
+    // the global map's home warm (a country page, its summary and its
+    // boundaries, half a megabyte for new zealand) waits for the visitor's
+    // first press, key or wheel, or a quiet quarter-minute, so a first visit
+    // on a slow connection spends its bandwidth on the map in view
+    function afterEngagement(callback) {
+      if (currentCode) { callback(); return; }
+      const events = ["pointerdown", "keydown", "wheel"];
+      let done = false;
+      let timer = null;
+      const go = () => {
+        if (done) return;
+        done = true;
+        events.forEach((type) => window.removeEventListener(type, go, true));
+        if (timer) window.clearTimeout(timer);
+        runWhenIdle(callback);
+      };
+      events.forEach((type) => window.addEventListener(type, go, { capture: true, passive: true }));
+      timer = window.setTimeout(go, 15000);
     }
 
     document.addEventListener("datamap:first-idle", markPrefetchReady, { once: true });
@@ -363,7 +418,9 @@
     // border handoff uses the same network guard, idle gate, and page
     // budget; an offer on screen is strong intent, so the summary and
     // boundary warm alongside the page shell (budget-capped as ever)
-    window.datamapsPrefetchCountry = (code) => { void prefetchCountry(code, true, true); };
+    // on the global map the first offer appears with the opening view, before
+    // any intent, so its warm waits like the home warm
+    window.datamapsPrefetchCountry = (code) => { afterEngagement(() => { void prefetchCountry(code, true, true); }); };
 
     async function loadHubCountries() {
       const res = await fetch(hubUrl.href, { credentials: "same-origin" });
@@ -416,6 +473,7 @@
       panel.setAttribute("aria-label", "Country data maps");
       panel.hidden = true;
       panel.innerHTML = `
+        <button type="button" id="dm-lead" hidden></button>
         <div class="dm-search-row">
           <input id="dm-filter" type="search" placeholder="Filter countries…" aria-label="Filter countries" autocomplete="off"
             role="combobox" aria-expanded="true" aria-controls="dm-list" aria-autocomplete="list">
@@ -430,7 +488,34 @@
       statusEl = panel.querySelector("#dm-status");
       filterEl.addEventListener("input", () => renderList(filterEl.value));
       filterEl.addEventListener("keydown", onFilterKeys);
+      leadEl = panel.querySelector("#dm-lead");
+      leadEl.addEventListener("click", () => {
+        closePanel();
+        goTrigger.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }));
+      });
       addRowPrerenderRule();
+    }
+
+    // when the pill's main zone is hidden (a phone's bar folds the pill
+    // into one cell), its working state (the census switch, the offer of
+    // another country or the zoom hint) leads the panel as a row of its own
+    function renderLead() {
+      if (!leadEl) return;
+      const hidden = goTrigger.getClientRects().length === 0;
+      const working = shell.classList.contains("offering") || shell.classList.contains("hinting") ||
+        goTrigger.getAttribute("role") === "button";
+      if (!hidden || !working) {
+        leadEl.hidden = true;
+        return;
+      }
+      const long = goTrigger.querySelector(".dm-label-long");
+      const text = goTrigger.getAttribute("aria-label") || (long ? long.textContent : goTrigger.textContent);
+      leadEl.textContent = String(text || "").replace(/\s+/g, " ").trim();
+      const arrow = document.createElement("span");
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.textContent = shell.classList.contains("offering") ? "→" : "";
+      leadEl.appendChild(arrow);
+      leadEl.hidden = !leadEl.textContent.trim();
     }
 
     // a country row the pointer rests on (about 200 ms) or presses is
@@ -525,6 +610,7 @@
         back.id = "dm-opt-prev";
         back.setAttribute("role", "option");
         back.setAttribute("aria-selected", "false");
+        back.tabIndex = -1;
         back.href = new URL(`${previousRegion.code}/`, hubUrl).href;
         const name = document.createElement("div");
         name.className = "dm-name";
@@ -545,6 +631,9 @@
         a.id = "dm-opt-" + i;
         a.setAttribute("role", "option");
         a.setAttribute("aria-selected", "false");
+        // the filter walks the options by arrow keys (listbox pattern), so
+        // the options themselves are not tab stops
+        a.tabIndex = -1;
         a.href = c.href;
         const here = c.dir === herePath;
         if (here) a.setAttribute("aria-current", "page");
@@ -606,9 +695,20 @@
         panel.style.width = fit + "px";
         panel.style.left = (vx + Math.max(12, (vw - fit) / 2)) + "px";
         panel.style.right = "auto";
-        panel.style.top = (vy + 12) + "px";
+        // the sheet starts below the summary pill and ends above the bar, so
+        // it covers neither; with too little room between them it takes the
+        // screen from the top
+        const pill = document.getElementById("counts-bar");
+        const pillRect = pill && pill.getClientRects().length ? pill.getBoundingClientRect() : null;
+        const barRect = shell.getClientRects().length ? (shell.closest("#bottom-actions") || shell).getBoundingClientRect() : null;
+        let top = 12;
+        if (pillRect && pillRect.bottom > 0 && pillRect.bottom < vh / 3) top = Math.round(pillRect.bottom + 8);
+        let bottom = vh - 12;
+        if (barRect && barRect.top > vh / 2) bottom = Math.round(barRect.top - 8);
+        if (bottom - top < 200) top = 12;
+        panel.style.top = (vy + top) + "px";
         panel.style.bottom = "auto";
-        panel.style.maxHeight = Math.max(160, Math.min(vh - 24, Math.round(vh * 0.72))) + "px";
+        panel.style.maxHeight = Math.max(160, Math.min(bottom - top, vh - 24)) + "px";
         return;
       }
       // centre on the pill, clamped inside the viewport margins (width set
@@ -635,11 +735,20 @@
       }
     }
 
+    // the page hears when the list opens and closes, so a phone's other
+    // sheets can step aside
+    function announceOpen(open) {
+      document.body.classList.toggle("countries-open", open);
+      document.dispatchEvent(new CustomEvent("pow:countries", { detail: { open } }));
+    }
+
     function openPanel() {
       panel.hidden = false;
+      announceOpen(true);
       if (caretTrigger) caretTrigger.setAttribute("aria-expanded", "true");
       placePanel();
       filterEl.value = "";
+      renderLead();
       renderList("");
       // focusing the filter on touch devices pops the keyboard over the
       // list, so autofocus needs a keyboard activation or a fine pointer
@@ -660,6 +769,7 @@
     function closePanel() {
       if (!panel || panel.hidden) return;
       panel.hidden = true;
+      announceOpen(false);
       if (caretTrigger) caretTrigger.setAttribute("aria-expanded", "false");
       document.removeEventListener("pointerdown", onOutside, true);
       document.removeEventListener("keydown", onEscape, true);
@@ -696,6 +806,9 @@
       closePanel();
       activeTrigger.focus();
     }
+
+    // the page closes the list when a phone opens another sheet
+    document.addEventListener("pow:countries-close", () => closePanel());
 
     // the hub escape below opens only after a real wait, so an ordinary
     // double-click cannot yank the user away mid-fetch

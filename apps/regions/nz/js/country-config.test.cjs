@@ -147,7 +147,8 @@ check(gb.COUNTRY_CONFIG.countryCode === "UK", `The iso code gb must open the uk 
 // both entry points. also exercise a caller's explicit hk parameter.
 const shared = path.join(__dirname, "../../../shared");
 const globalPage = fs.readFileSync(path.join(__dirname, "../../../global/index.html"), "utf8");
-check(/<script src="[^"]+country-registry\.js\?v=\w+"><\/script>\s*<script src="[^"]+region-map\.js/.test(globalPage), "The global map must load the shared registry before the map runtime.");
+// both are deferred, so they still run in document order
+check(/<script defer src="[^"]+country-registry\.js\?v=\w+"><\/script>\s*<script defer src="[^"]+region-map\.min\.js/.test(globalPage), "The global map must load the shared registry before the map runtime.");
 const runtime = fs.readFileSync(path.join(__dirname, "../../_shared/region-map.js"), "utf8");
 const placesUrl = runtime.match(/places: "(https:\/\/[^"]+)"/)[1];
 const publicMap = vm.createContext({

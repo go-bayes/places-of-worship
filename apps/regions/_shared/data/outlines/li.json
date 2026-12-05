@@ -1,0 +1,1 @@
+{"note":"one entry of region-bboxes.json, written by scripts/build_country_outlines.mjs","regions":[{"code":"li","name":"Liechtenstein","boxes":[[9.42100000000005,46.998,9.685999999999922,47.321]],"rings":[[[9.61,47.06],[9.47,47.06],[9.52,47.1],[9.49,47.18],[9.53,47.27],[9.58,47.21],[9.56,47.17],[9.63,47.13],[9.61,47.06]]]}]}

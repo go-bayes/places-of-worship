@@ -1,0 +1,1 @@
+{"note":"one entry of region-bboxes.json, written by scripts/build_country_outlines.mjs","regions":[{"code":"bb","name":"Barbados","boxes":[[-59.70100000000002,12.995,-59.370000000000005,13.385]],"rings":[[[-59.61,13.08],[-59.65,13.31],[-59.61,13.33],[-59.42,13.15],[-59.52,13.05],[-59.61,13.08]]]}]}

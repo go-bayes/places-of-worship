@@ -21,3 +21,9 @@
 # versioned vendor directory: library versions are in the path
 /apps/vendor/*
   Cache-Control: public, max-age=31536000, immutable
+# the map's service worker and its withdrawal switch are always revalidated,
+# so a new worker or a withdrawal reaches the next visit
+/apps/map-sw.js
+  Cache-Control: no-cache
+/apps/sw-switch.json
+  Cache-Control: no-store

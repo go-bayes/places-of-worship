@@ -31,12 +31,21 @@
    maplibre popups, so the light working tools that also link this sheet
    keep their own --ink and --muted */
 .map-chrome, .maplibregl-popup-content {
+  /* the surface and text colours, named once: the opaque surface the sheets
+     and cards sit on, the sheet face over the map, the hairline, the inner
+     wash, the ink and its muted form, the action and focus blue, and the
+     caution yellow. ink, muted and caution hold 4.5:1 on the surface; the
+     action holds 3:1 on the surface and on the default basemap's land
+     (palette.test.cjs) */
+  --surface: #0f172a;
+  --surface-sheet: rgba(15, 23, 42, 0.96);
+  --surface-read: rgba(15, 23, 42, 0.99);
   --chrome-face: rgba(15, 23, 42, 0.85);
   --chrome-line: rgba(255, 255, 255, 0.16);
   --chrome-wash: rgba(255, 255, 255, 0.08);
   --ink: #f1f5f9;
   --muted: #b8c2d0;
-  --action: #3b82f6;
+  --action: #2b6fe6;
   --caution: #fcd34d;
   --fs-chrome-xs: 13px;
   --fs-chrome: 14px;
@@ -151,7 +160,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   white-space: nowrap;
 }
 .shell-toast.visible { opacity: 1; }
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .shell-toast {
     font-size: var(--fs-chrome);
     padding: 8px 14px;
@@ -163,7 +172,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 }
 
 /* touch floor: thumb-sized targets on phones (style-guide rule) */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   .shell-touch { min-height: 44px; min-width: 44px; }
 }
 
@@ -178,7 +187,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
    see the contribute block below). the class qualifier outranks the
    surface sheets' unqualified #wordmark display rules, which load after
    this sheet and would otherwise win the cascade tie */
-@media (max-width: 640px) {
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #wordmark.shell-pill { display: none; }
 }
 
@@ -194,6 +203,8 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   overflow: hidden;
 }
 .maplibregl-popup-tip { display: none; }
+/* an open card sits above the map's zoom and compass buttons */
+.maplibregl-popup { z-index: 3; }
 .maplibregl-popup-close-button {
   width: 28px;
   height: 28px;
@@ -237,6 +248,15 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
+.maplibregl-popup-content .pin-card-sends { max-width: 34ch; }
+/* the heading names the street and suburb; the coordinates sit under it */
+.maplibregl-popup-content .pin-card-heading { margin: 0 0 2px; padding-right: 28px; font-size: 1rem; font-weight: 600; line-height: 1.3; color: #fff; overflow-wrap: anywhere; }
+.maplibregl-popup-content .pin-card-coords { margin-bottom: 4px; font-size: var(--fs-chrome-xs); color: var(--muted); }
+/* the directions and the note on what they send, one group */
+.maplibregl-popup-content .pin-card-go { flex-direction: column; align-items: flex-start; gap: 4px; }
+.maplibregl-popup-content .pin-card-go .pin-card-sends { margin: 0; }
+/* a pin's card held between the top controls and the bar scrolls inside */
+.pin-card-popup .maplibregl-popup-content { overflow-y: auto; overscroll-behavior: contain; }
 .maplibregl-popup-content .popup-actions a.pin-card-link {
   background: rgba(248, 250, 252, 0.92);
   border-color: rgba(248, 250, 252, 0.92);
@@ -260,6 +280,102 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   margin: 4px 0 2px;
   font-size: var(--fs-chrome-xs);
   color: var(--ink);
+}
+/* the place card as a record: the local name, its english name beneath,
+   three facts in words, the status line, then the actions. the body scrolls
+   when a short screen cannot hold it; the title row stays put */
+.maplibregl-popup-content .popup-subtitle {
+  margin: -2px 0 6px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.place-card-popup .maplibregl-popup-content,
+.census-card-popup .maplibregl-popup-content {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--bar-clear, 80px) - 76px);
+  max-height: calc(100dvh - var(--bar-clear, 80px) - 76px);
+}
+.maplibregl-popup-content .card-scroll {
+  min-height: 0;
+  overflow-anchor: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.census-card-popup .maplibregl-popup-content { overflow-y: auto; touch-action: pan-y; }
+.place-card-popup .popup-header { padding-right: 32px; }
+/* a card never runs past the edge of a phone's screen */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .place-card-popup, .census-card-popup { max-width: calc(100vw - 24px) !important; }
+}
+/* below 300 px (a phone at 200 per cent) each fact takes its own lines */
+@media (max-width: 299px) {
+  .maplibregl-popup .maplibregl-popup-content .place-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .maplibregl-popup .maplibregl-popup-content .place-facts .place-attr-key { margin-top: 6px; }
+}
+.maplibregl-popup-content .place-facts { grid-template-columns: max-content 1fr; gap: 4px 14px; }
+.maplibregl-popup-content .place-facts .place-attr-val { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+.maplibregl-popup-content .fact-missing { color: var(--muted); }
+.maplibregl-popup-content .fact-source { color: var(--muted); font-size: 0.75rem; }
+.maplibregl-popup-content .place-status {
+  margin: 8px 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.maplibregl-popup-content .popup-actions .link-dest {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.maplibregl-popup-content .card-back,
+.maplibregl-popup-content .pin-card-note {
+  margin: 8px 0 0;
+}
+.maplibregl-popup-content .card-back {
+  width: 100%;
+  min-height: 44px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.maplibregl-popup-content .pin-card-note {
+  max-width: 30ch;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+/* each tradition's mark beside its colour: a shape of its own, so no
+   tradition is told by colour alone */
+.trad-mark {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-right: 6px;
+  vertical-align: -1px;
+  overflow: visible;
+}
+/* the ring round the place whose card is open */
+.selected-place-ring {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid #f8fafc;
+  box-shadow: 0 0 0 2px #0f172a, 0 0 0 5px rgba(59, 130, 246, 0.9);
+  pointer-events: none;
+}
+/* a finger gets 44 px actions on the card */
+@media (pointer: coarse), (max-width: 640px) {
+  .maplibregl-popup-content .popup-actions a,
+  .maplibregl-popup-content .popup-actions button { min-height: 44px; }
+  .maplibregl-popup-close-button { width: 44px; height: 44px; line-height: 42px; }
+  .place-card-popup .popup-header { padding-right: 40px; }
 }
 
 /* stock controls: attribution at the true corner, credits always
@@ -394,7 +510,7 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* opened on a wide map, a long census credit wraps beside the control
    stack and scrolls past six lines, rather than running across the
    action row */
-@media (min-width: 641px) {
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
   .map-chrome .maplibregl-ctrl-attrib.maplibregl-compact-show {
     max-width: min(560px, 44vw);
     max-height: calc(6 * 1.4em + 26px);
@@ -467,6 +583,10 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .shell-panel a span { color: var(--muted); line-height: 1.35; }
 .shell-panel a.shell-panel-minor { padding: 6px 10px; color: var(--ink); text-decoration: underline; }
 .shell-panel .shell-panel-note { display: block; padding: 8px 10px; color: var(--muted); line-height: 1.35; }
+/* the panel's minor links answer a finger at 44 px */
+@media (pointer: coarse) {
+  .shell-panel a.shell-panel-minor { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; }
+}
 /* the wordmark's panel hangs under the pill's right edge */
 #contribute-panel {
   right: var(--safe-right);
@@ -478,25 +598,602 @@ body, html { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   border-color: rgba(248, 250, 252, 0.92);
   color: #0f172a;
 }
-@media (max-width: 640px) {
-  #contribute-panel { display: none; }
+/* correct or add a place: one panel on every layout. it hangs under the
+   wordmark on a desktop; on a phone, where the wordmark hides (jb ruling
+   r-d2, 2026-09-04), the bar's contribute pill opens it as a sheet above
+   the bar, and its openstreetmap route opens the map page, not the editor */
+#contribute-panel {
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100vh - var(--bar-clear, 80px) - 76px);
+  max-height: calc(100dvh - var(--bar-clear, 80px) - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 6px;
+  padding: 6px 8px 10px;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 10px;
+}
+.panel-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
+/* the correct-or-add panel's title and close button stay at its top, on an
+   opaque band, while the rest scrolls under them (a phone on its side, a
+   large text size) */
+#contribute-panel > .panel-head {
+  position: sticky;
+  top: -6px;
+  z-index: 2;
+  margin: -6px -8px 0;
+  padding: 6px 8px 6px 18px;
+  background: var(--surface);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+.panel-head h2:focus { outline: none; }
+.panel-head h2:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.panel-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.panel-close:hover { background: var(--chrome-wash); }
+.panel-action {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.panel-action:hover { background: var(--chrome-line); }
+.panel-note { margin: 2px 10px 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+#contribute-minor { display: flex; flex-wrap: wrap; gap: 2px; }
+#contribute-go { display: none; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #contribute-go { display: inline-flex; }
+  #contribute-panel {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    top: auto;
+    bottom: calc(var(--bar-clear, 80px) + 8px);
+    width: auto;
+    max-height: min(70vh, calc(100vh - var(--bar-clear, 80px) - 24px));
+    max-height: min(70dvh, calc(100dvh - var(--bar-clear, 80px) - 24px));
+  }
 }
 
-/* contribute on phones (jb ruling r-d2, 2026-09-04): the wordmark hides
-   under 640px, so the action row seats its own contribute pill there;
-   the sheet it opens rises above the row and carries the portal route
-   alone, never the OSM editor (iD does not work on phones). both are
-   absent on desktop, where the wordmark's panel serves. the sheet's
-   display rule is guarded by :not([hidden]) so the hidden attribute
-   keeps its authority */
-#contribute-go { display: none; }
-#contribute-sheet {
-  display: none;
+/* a standing message across the top: places that could not load, with
+   Retry, and the pin placement for a missing place, with Cancel */
+.shell-banner {
+  position: fixed;
+  z-index: 16;
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 100px);
+  top: calc(var(--safe-top) + 56px);
   transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--r-md);
+  background: rgba(15, 23, 42, 0.97);
+  border: 1px solid var(--caution);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+  font-size: 0.875rem;
 }
+#report-banner { border-color: var(--action); }
+/* the report banner keeps one place, above the bottom bar, before the pin
+   drops and after, clear of the pin's card (which opens above the pin) */
+#report-banner { top: auto; bottom: calc(var(--bar-clear, 80px) + 10px); }
+/* after the drop a phone's banner is one or two lines: the card under the
+   pin carries the sign-in and the way to ask to join */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #report-banner.is-follow-up #report-join { display: none; }
+}
+/* a notice rather than a fault: the plainer background map is showing */
+#map-banner.is-notice { border-color: var(--chrome-line); }
+.shell-banner .shell-banner-quiet { background: transparent; color: var(--ink); border-color: var(--chrome-line); }
+/* on a phone the notice reads across the banner, its two buttons under it */
 @media (max-width: 640px) {
-  #contribute-go { display: inline-flex; }
-  #contribute-sheet:not([hidden]) { display: grid; }
+  #map-banner.is-notice { flex-wrap: wrap; row-gap: 6px; }
+  #map-banner.is-notice p { flex: 1 1 100%; }
 }
+.shell-banner .shell-banner-quiet:focus-visible, .shell-banner button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.shell-banner p { flex: 1; margin: 0; line-height: 1.35; }
+.shell-banner button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(248, 250, 252, 0.92);
+  background: rgba(248, 250, 252, 0.92);
+  color: #0f172a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* the map library could not load: the page says so, with Reload */
+#library-failed {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  background: #0f172a;
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: center;
+}
+#library-failed p { margin: 0; max-width: 34ch; line-height: 1.4; }
+#library-failed button {
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: var(--r-pill);
+  border: 0;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* the list of places: a sheet above the bar on a phone, a panel at the
+   right on a desktop, under the top row and above the bar */
+.shell-sheet {
+  position: fixed;
+  z-index: 14;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-read);
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+#places-panel {
+  right: var(--safe-right);
+  top: calc(var(--safe-top) + 60px);
+  bottom: calc(var(--bar-clear, 64px) + 8px);
+  width: min(360px, 42vw);
+}
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  #places-panel {
+    left: var(--safe-left);
+    right: var(--safe-right);
+    top: auto;
+    width: auto;
+    max-height: min(42vh, 380px);
+    max-height: min(42dvh, 380px);
+  }
+}
+.sheet-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 4px 8px 14px;
+  border-bottom: 1px solid var(--chrome-line);
+}
+.sheet-titles { min-width: 0; padding-top: 4px; }
+/* a phone on its side: a sheet scrolls as one, inside itself, its heading
+   and close button held at the top while the rest moves under them */
+@media (pointer: coarse) and (max-height: 480px) {
+  .shell-sheet:not(.pin-pair), .census-compare { overflow-y: auto; overscroll-behavior: contain; }
+  .shell-sheet > .sheet-head, .pin-pair > .sheet-head, .census-compare > .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface);
+  }
+  .shell-sheet > #places-list, .census-compare > .compare-body { flex: none; overflow: visible; }
+  #places-panel { max-height: min(58vh, 380px); max-height: min(58dvh, 380px); }
+}
+#places-heading { margin: 0; font-size: 1rem; font-weight: 600; color: #fff; overflow-wrap: anywhere; }
+#places-heading:focus { outline: none; }
+#places-heading:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+#places-count { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.35; color: var(--muted); }
+.sheet-note { flex: none; margin: 0; padding: 6px 14px; font-size: 0.8125rem; color: var(--muted); border-bottom: 1px solid var(--chrome-line); }
+.sheet-message {
+  flex: none;
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--chrome-line);
+}
+.sheet-message p { margin: 0; font-weight: 600; line-height: 1.35; }
+#places-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.place-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name distance" "meta distance";
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--chrome-line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+#places-list li:last-child .place-row { border-bottom: 0; }
+.place-row:hover { background: rgba(255, 255, 255, 0.12); }
+.place-row:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+.place-row-name { grid-area: name; font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.place-row-meta { grid-area: meta; display: flex; align-items: baseline; font-size: 0.8125rem; color: var(--muted); }
+.place-row-distance { grid-area: distance; align-self: center; font-size: 0.8125rem; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+/* on a very narrow screen (a phone at 200 per cent) the distance goes under
+   the name, so names wrap at word breaks */
+@media (max-width: 299px) {
+  .place-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "meta" "distance"; }
+  .place-row-name { overflow-wrap: break-word; }
+  .place-row-distance { align-self: start; }
+}
+/* the map's controls step left of an open side panel */
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  body.places-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(360px, 42vw) + var(--safe-right)); }
+}
+
+/* type in rem inside the card, the list, the summary, the panels and the
+   top pills, so a visitor's larger text setting scales them */
+.maplibregl-popup-content, #counts, .shell-sheet, .shell-panel, #census-panel,
+#census-fold, #dock, #onboard, .suggest-list, #counts-bar, #data-pill, #global-back {
+  --fs-chrome-xs: 0.8125rem;
+  --fs-chrome: 0.875rem;
+  --fs-chrome-lg: 1rem;
+  --fs-chrome-xl: 1.125rem;
+  --fs-chrome-2xl: 1.375rem;
+}
+
+/* the card's title is a heading and its facts a description list */
+.maplibregl-popup-content h2.popup-title { margin: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.maplibregl-popup-content dl.place-attrs dt,
+.maplibregl-popup-content dl.place-attrs dd { margin: 0; }
+
+/* the card's ways on: the next nearest place, and the others of its
+   tradition nearby */
+.maplibregl-popup-content .card-onward {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--chrome-line);
+}
+.maplibregl-popup-content .card-onward button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label label" "name meta";
+  gap: 1px 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-chrome);
+  text-align: left;
+  cursor: pointer;
+}
+.maplibregl-popup-content .card-onward button:hover { background: var(--chrome-line); }
+.maplibregl-popup-content .card-onward button:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.maplibregl-popup-content .onward-label { grid-area: label; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.maplibregl-popup-content .onward-name { grid-area: name; font-weight: 600; overflow-wrap: anywhere; }
+.maplibregl-popup-content .onward-meta { grid-area: meta; align-self: end; color: var(--muted); font-size: var(--fs-chrome-xs); white-space: nowrap; }
+
+/* a phone's card: Directions beside "Next nearest" in the first row, the
+   correction route on its own row, then one "More" row that opens the other
+   outside services and Share */
+.maplibregl-popup-content .card-first-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--chrome-line);
+}
+.maplibregl-popup-content .card-first-row .card-onward { flex: 1 1 10rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.maplibregl-popup-content .card-first-row .card-directions { flex: 1 0 auto; }
+.maplibregl-popup-content .card-first-row .card-onward + .card-directions { flex: 0 1 auto; }
+/* from 300 px (a 320 px phone) the two stay side by side: the next place's
+   label, name and distance stack within its button, and Directions keeps to
+   its two short lines */
+@media (min-width: 300px) {
+  .maplibregl-popup-content .card-first-row { flex-wrap: nowrap; }
+  .maplibregl-popup-content .card-first-row .card-onward { flex: 1 1 0; }
+  .maplibregl-popup-content .card-first-row .card-onward + .card-directions { flex: none; padding: 4px 10px; }
+  .maplibregl-popup-content .card-first-row .card-onward button { grid-template-columns: minmax(0, 1fr); grid-template-areas: "label" "name" "meta"; }
+  .maplibregl-popup-content .card-first-row .onward-meta { align-self: start; }
+}
+.maplibregl-popup-content a.card-directions {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font-size: var(--fs-chrome);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.maplibregl-popup-content a.card-directions .link-dest { margin: 0; font-weight: 400; font-size: var(--fs-chrome-xs); color: var(--muted); }
+.maplibregl-popup-content a.card-directions:hover { background: var(--chrome-line); }
+.maplibregl-popup-content a.card-directions:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.maplibregl-popup-content .card-revise { margin-top: 10px; }
+.maplibregl-popup-content .card-back + .card-revise,
+.maplibregl-popup-content .card-onward + .card-revise,
+.maplibregl-popup-content .card-first-row + .card-revise { padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+.maplibregl-popup-content .card-more { margin-top: 8px; }
+.maplibregl-popup-content .card-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-md);
+  background: var(--chrome-wash);
+  color: var(--ink);
+  font-size: var(--fs-chrome);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.maplibregl-popup-content .card-more > summary::-webkit-details-marker { display: none; }
+.maplibregl-popup-content .card-more > summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
+.maplibregl-popup-content .card-more[open] > summary::after { content: "▴"; }
+.maplibregl-popup-content .card-more > summary:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.maplibregl-popup-content .card-more-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-chrome-xs); font-weight: 400; color: var(--muted); }
+.maplibregl-popup-content .card-more .popup-actions { margin-top: 6px; }
+
+/* "Correct this record" carries who it is for beside it */
+.maplibregl-popup-content .revise-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.maplibregl-popup-content .invited-tag,
+.invited-note { font-size: var(--fs-chrome-xs); color: var(--muted); line-height: 1.35; }
+
+/* a hover label is read, never pressed: a click passes to the dot under it */
+.maplibregl-popup.hover-label,
+.maplibregl-popup.pinned-label { pointer-events: none; }
+.maplibregl-popup.hover-label *,
+.maplibregl-popup.pinned-label * { pointer-events: none; }
+
+/* the correct-or-add panel's two routes read as rows to press */
+.shell-panel a.panel-route {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-wash);
+}
+.shell-panel a.panel-route .route-text { display: grid; gap: 2px; }
+.shell-panel a.panel-route .route-text > span { color: var(--muted); }
+.shell-panel a.panel-route .route-go { color: var(--ink); font-size: 1.25rem; line-height: 1; }
+.shell-panel a.panel-route:hover { background: var(--chrome-line); }
+#contribute-report { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--chrome-line); }
+#contribute-report .panel-sub { margin: 0 10px; font-size: var(--fs-chrome); font-weight: 600; color: var(--ink); }
+/* "Ask to join" first, "Try placing a pin" second, on one row where both fit */
+#contribute-report .invited-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 0 10px; }
+#contribute-report .invited-actions #report-missing { flex: 1 1 10rem; }
+#contribute-report #report-missing-join a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  background: var(--action);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+#contribute-report #report-missing-join a:hover { background: #2563eb; }
+#contribute-report #report-missing-join a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--action); }
+#contribute-report #report-missing-join:empty { display: none; }
+#contribute-report .invited-note { margin: 0 10px; }
+#contribute-report .invited-note a { display: inline; padding: 0; color: #93c5fd; text-decoration: underline; }
+.shell-banner .shell-banner-link {
+  flex: none;
+  color: #93c5fd;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 10px 4px;
+}
+
+/* a standing message never sits over the opened summary: it moves above
+   the bar while the summary is open */
+body.summary-open .shell-banner {
+  top: auto;
+  bottom: calc(var(--bar-clear, 80px) + 8px);
+}
+/* on a country page the census bar holds the top centre (a phone's census
+   row sits under the pill): a banner sits below it */
+html.census-bar-shown body:not(.summary-open) .shell-banner { top: calc(var(--census-bottom, 56px) + 8px); }
+
+/* suggestions under a field: the search field and the census area chooser */
+.suggest-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 4px;
+  max-height: min(50vh, 18rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-md);
+  border: 1px solid var(--chrome-line);
+  background: rgba(15, 23, 42, 0.97);
+  color: var(--ink);
+  font-size: var(--fs-chrome);
+}
+.suggest-option {
+  display: grid;
+  gap: 1px;
+  min-height: 44px;
+  align-content: center;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.suggest-option:hover,
+.suggest-option[aria-selected="true"] { background: rgba(59, 130, 246, 0.22); }
+.suggest-option[aria-selected="true"] { outline: 2px solid var(--action); outline-offset: -2px; }
+.suggest-label { font-weight: 600; overflow-wrap: anywhere; }
+.suggest-detail { font-size: var(--fs-chrome-xs); color: var(--muted); overflow-wrap: anywhere; }
+.search-note { margin: 4px 2px 0; font-size: var(--fs-chrome-xs); color: var(--muted); line-height: 1.35; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the first screen the page itself paints before the map library arrives:
+   the summary pill reading "Loading map…", the first-visit card (hidden by
+   the head script once dismissed) and the bar, all inert until the map's own
+   controls replace them */
+.boot-map { position: fixed; inset: 0; background: var(--bg, #0b1020); }
+.boot-pill { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; }
+.onboard-seen .boot-onboard { display: none !important; }
+.boot-bar .shell-pill { cursor: progress; }
+
+/* on a phone one sheet shows at a time: the open summary hides the census
+   controls behind it, and while any sheet is open (the summary, the list,
+   search, a card, the comparison, Contribute or the first-visit card) the
+   round Reset map and credits buttons step aside, so nothing that can be
+   pressed lies under a sheet */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body.summary-open #top-center-controls { visibility: hidden; }
+  body:has(.maplibregl-popup.place-card-popup, .maplibregl-popup.census-card-popup) #corner-refresh { visibility: hidden; }
+  body:is(.summary-open, .places-open, .dock-open, .card-open, .compare-open) #corner-refresh,
+  body:is(.summary-open, .places-open, .dock-open, .card-open, .compare-open) .map-chrome .maplibregl-ctrl-bottom-right,
+  body:has(#onboard.visible, #contribute-panel:not([hidden]), #report-banner:not([hidden])) #corner-refresh,
+  body:has(#onboard.visible, #contribute-panel:not([hidden]), #report-banner:not([hidden])) .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
+  .maplibregl-popup.place-card-popup, .maplibregl-popup.census-card-popup { z-index: 4; }
+}
+
+/* the first screen's bar names the search cell as the map's own bar does:
+   "Search & Filters" on a wide screen, "Search" on a phone */
+.boot-bar .bar-label-short { display: none; }
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .boot-bar .bar-label-long { display: none; }
+  .boot-bar .bar-label-short { display: inline; }
+}
+/* below 300 px (a phone at 200 per cent) the first-visit card scrolls as a
+   whole and offers Got it first, so it is always within reach */
+@media (max-width: 299px) {
+  body #onboard.visible { max-height: 80vh; max-height: 80dvh; overflow-y: auto; }
+  body #onboard .onboard-body { flex: none; overflow: visible; }
+  body #onboard #onboard-dismiss { order: -1; }
+}
+/* a larger text setting: a fact's label gives way to its value, and a long
+   value wraps inside its column instead of running past the card */
+@media (min-width: 300px) {
+  .maplibregl-popup .maplibregl-popup-content .place-facts { grid-template-columns: minmax(min-content, max-content) minmax(0, 1fr); }
+}
+.maplibregl-popup .maplibregl-popup-content .place-facts .place-attr-val { min-width: 0; overflow-wrap: break-word; }
+
+
+/* small links answer a finger at 44 px: "Ask to join" beside the report
+   route and in the report banner */
+@media (pointer: coarse) {
+  #contribute-report .invited-note a,
+  .shell-banner .shell-banner-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 6px; }
+}
+/* a card's close button keeps its whole focus ring inside the card */
+.maplibregl-popup-close-button:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+
+.maplibregl-popup .maplibregl-popup-content .place-facts.place-facts-stacked { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.maplibregl-popup .maplibregl-popup-content .place-facts.place-facts-stacked .place-attr-key { margin-top: 6px; }
+/* the map's own 12px/20px font fixes the line height in pixels; a card's
+   lines grow with its text instead, so a larger text setting never overlaps
+   them */
+.maplibregl-map .maplibregl-popup-content { line-height: 1.43; }
+/* on a phone a card covers the map's corner buttons outright: nothing shows
+   through its text */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  .maplibregl-popup.place-card-popup .maplibregl-popup-content,
+  .maplibregl-popup.census-card-popup .maplibregl-popup-content { background: rgba(15, 23, 42, 0.98); }
+}
+
+/* a page zoomed by pinch always has a way back: the reset button stays in
+   sight above every sheet and card in the visible corner, labelled "Reset
+   zoom", at least 44 px on the screen (the script scales it back by the
+   zoom), and one tap returns the page to its own scale */
+#corner-refresh .reset-zoom-label { display: none; }
+html.page-zoomed #corner-refresh {
+  visibility: visible !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  position: fixed;
+  z-index: 1000;
+  width: auto !important;
+  height: auto !important;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px 0 10px !important;
+  transform-origin: left bottom;
+  font-size: 1rem;
+  font-weight: 600;
+}
+html.page-zoomed #corner-refresh .reset-zoom-label { display: inline; }
+/* controls take a tap at once: a double tap on a button or link does not
+   zoom the page, which still zooms by pinch */
+:where(button, a, summary, select, input, label, [role="button"]) { touch-action: manipulation; }
+/* a pinch over a card, a sheet or a pill zooms the page, as it does
+   anywhere off the map: the surfaces that take a one-finger drag or scroll
+   for themselves leave the two-finger pinch to the browser */
+html .maplibregl-popup-content,
+html #counts-bar,
+html #wordmark,
+html #dock,
+html #data-pill { touch-action: pinch-zoom; }
+html .maplibregl-popup-content .card-scroll,
+html .census-card-popup .maplibregl-popup-content,
+html #counts,
+html #census-panel,
+html #census-evidence-body { touch-action: pan-y pinch-zoom; }

@@ -1,11 +1,11 @@
-// behavioural checks of two shared-runtime functions, lifted from the source
-// (PR #181 review round 2). 1. the counts label says "Total" only when every
-// tile the places source is drawing is unsampled (z8 or above): at camera zoom
-// 8 or more, a sampled z6 or z7 parent retained while the z8 tile loads or
-// fails must still read "Places shown". 2. a malformed #f= (%ZZ) is an absent
-// parameter and does not throw. 3. the key's accessible name lists its
-// categories, and 4. the onboarding copy keeps two sentences and up to three
-// bullets on the card (ui suggestions items 1 and 3, 2026-11-03).
+// behavioural checks of shared-runtime functions, lifted from the source
+// (PR #181 review round 2). 1. the counts are a total only when every tile
+// the places source is drawing is unsampled (z8 or above): at camera zoom 8 or
+// more, a sampled z6 or z7 parent retained while the z8 tile loads or fails
+// must still read "shown at this zoom". 2. a malformed #f= (%ZZ) is an absent
+// parameter and does not throw. 3. the summary of traditions in view says
+// every state in words, and 4. the onboarding copy keeps two sentences and up
+// to three bullets on the card (ui suggestions items 1 and 3, 2026-11-03).
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -17,6 +17,10 @@ function lift(startMarker) {
   assert.ok(start > 0, `${startMarker} exists`);
   return runtime.slice(start, runtime.indexOf("\n}\n", start) + 2);
 }
+
+// the names and spellings of traditions outside the palette, lifted whole
+const otherTraditionBlock = runtime.slice(runtime.indexOf("const OTHER_TRADITION_NAMES"), runtime.indexOf("let religionTags = null;"));
+assert.ok(otherTraditionBlock.includes("function otherTraditionKey("), "the other-tradition helpers sit together");
 
 // counts label
 {
@@ -48,7 +52,7 @@ function lift(startMarker) {
 }
 // updateCounts uses the drawn tiles, and a settling map refreshes the counts
 assert.match(runtime, /placesCountsSampled\(zoom, drawnPlacesTileZooms\(\)\)/);
-assert.match(runtime, /event\.sourceId === SOURCES\.places && event\.tile\) scheduleCountsRefresh\(\)/);
+assert.match(runtime, /event\.sourceId === SOURCES\.places \|\| event\.sourceId === SOURCES\.overview \|\| event\.sourceId === DATED\.source\) scheduleCountsRefresh\(\)/);
 assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
 
 // malformed fragment
@@ -66,47 +70,124 @@ assert.match(runtime, /map\.on\("idle", scheduleCountsRefresh\);/);
   assert.equal(run("#f=%ZZ&d=x"), null);
 }
 
-// the key's accessible name lists the categories its dots show (ui
-// suggestions item 3), with their counts when the strip shows counts
+// the summary of traditions in view: the collapsed line, the traditions
+// with none mapped, the tally of rendered places and the pill's name
 {
-  const context = vm.createContext({ countsUserEnabled: false, countsSampled: false });
-  vm.runInContext(`${lift("function countsToggleName(")}\nthis.name = countsToggleName;`, context);
-  const top = [
-    { label: "Christian", count: 3159 },
-    { label: "Muslim", count: 72 },
-    { label: "Hindu", count: 9 }
-  ];
-  assert.equal(context.name(top, "dots"), "Show denomination key: Christian, Muslim, Hindu");
-  assert.equal(context.name(top, "names"), "Show denomination key: Christian, Muslim, Hindu");
-  assert.match(context.name(top, "counts"), /^Show denomination key: Christian 3.?159, Muslim 72, Hindu 9$/);
-  // below zoom 8 the counts are sampled, and the name says so
-  context.countsSampled = true;
-  assert.match(context.name(top, "counts"), /^Show denomination key: Christian about 3.?159, Muslim about 72, Hindu about 9$/);
-  assert.equal(context.name(top, "names"), "Show denomination key: Christian, Muslim, Hindu");
-  context.countsUserEnabled = true;
-  assert.match(context.name(top, "dots"), /^Hide denomination key: /);
-}
-
-// the onboarding card leads with two sentences of its intro and up to
-// three bullets; the rest folds into Source notes (ui suggestions item 1)
-{
-  const context = vm.createContext({});
+  const context = vm.createContext({ countsUserEnabled: false });
   vm.runInContext(
-    `const ONBOARD_LEAD_SENTENCES = 2;\nconst ONBOARD_OPEN_BULLETS = 3;\n${lift("function onboardCopy(")}\nthis.copy = onboardCopy;`,
+    `${otherTraditionBlock}\n${lift("function summaryCollapsedText(")}\n${lift("function summaryLeadText(")}\n${lift("function noneMappedLine(")}\n${lift("function traditionTally(")}\n${lift("function countsToggleName(")}\n${lift("function summaryRows(")}\n${lift("function tagWords(")}\n` +
+    "this.text = summaryCollapsedText; this.lead = summaryLeadText; this.none = noneMappedLine; this.tally = traditionTally; this.name = countsToggleName; this.rows = summaryRows;",
     context
   );
-  const short = context.copy({ intro: "One. Two.", bullets: ["a", "b", "c"] });
-  assert.equal(short.lead, "One. Two.");
-  assert.equal(short.notesIntro, "");
-  assert.deepEqual([...short.openBullets], ["a", "b", "c"]);
-  assert.equal(short.notesBullets.length, 0, "three bullets stay on the card");
-  const long = context.copy({ intro: "Church of Sweden data, 1972–2025. It is a register. See <strong>notes</strong>.", bullets: ["1", "2", "3", "4"] });
-  assert.equal(long.lead, "Church of Sweden data, 1972–2025. It is a register.");
-  assert.equal(long.notesIntro, "See <strong>notes</strong>.");
-  assert.equal(long.openBullets.length, 0, "a fourth bullet moves the list into the notes");
-  assert.deepEqual([...long.notesBullets], ["1", "2", "3", "4"]);
+  // every state in words, never a zero that stands for "not loaded"
+  assert.equal(context.text({ state: "loading" }), "Loading…");
+  assert.equal(context.text({ state: "unavailable" }), "Counts unavailable");
+  assert.equal(context.text({ state: "zoom" }), "Zoom in to count places");
+  assert.equal(context.text({ state: "off" }), "Place dots are off");
+  assert.equal(context.text({ state: "ready", total: 0, traditions: 0 }), "No mapped places in view");
+  assert.equal(context.text({ state: "ready", total: 212, traditions: 6 }), "212 mapped places · 6 traditions");
+  assert.equal(context.text({ state: "ready", total: 1, traditions: 1 }), "1 mapped place · 1 tradition");
+  assert.equal(context.text({ state: "ready", total: 3159, traditions: 2, sampled: true }), "3,159 places (sample) · 2 traditions", "a sample says so beside the number");
+  assert.equal(context.text({ state: "ready", total: 40, traditions: 2, partial: true }), "40 places so far, still loading", "a count while tiles arrive is partial");
+  assert.equal(context.text({ state: "ready", total: 0, partial: true }), "Counting places…");
+  assert.equal(context.text({ state: "ready", total: 212, traditions: 6, focus: { word: "Muslim", count: 6 } }), "Showing Muslim: 6 of 212", "the pill reflects one tradition shown alone");
+  // a phone's pill names the leading traditions
+  const leadLabels = [{ key: "christian", label: "Christian" }, { key: "muslim", label: "Muslim" }, { key: "hindu", label: "Hindu" }, { key: "unknown", label: "Other" }];
+  const mostly = { state: "ready", total: 212, traditions: 3, counts: { christian: 200, muslim: 6, hindu: 2, unknown: 4 }, labels: leadLabels };
+  assert.equal(context.text(mostly, { lead: true }), "212 places · mostly Christian, 6 Muslim");
+  assert.equal(context.lead({ total: 71, counts: { christian: 40, hindu: 31 }, labels: leadLabels }), "40 Christian, 31 Hindu", "under two thirds: the two largest with counts");
+  assert.equal(context.lead({ total: 0, counts: {}, labels: leadLabels }), "");
+  assert.equal(context.lead({ total: 1, counts: { christian: 1 }, labels: leadLabels }), "1 Christian", "one place is not 'mostly'");
+  assert.equal(context.text({ state: "ready", total: 4, traditions: 0 }), "4 mapped places", "places of no recorded tradition count no tradition");
+  const labels = ["christian", "muslim", "sikh", "unknown"].map((key) => ({ key, label: key[0].toUpperCase() + key.slice(1) }));
+  assert.equal(context.none({ christian: 3, muslim: 0, sikh: 0, unknown: 2 }, labels), "None mapped in view: Muslim, Sikh");
+  assert.equal(context.none({ christian: 3, muslim: 1, sikh: 1, unknown: 0 }, labels), "", "every tradition present: no line");
+  // one count per openstreetmap object, n for a thinned dot, others gathered
+  const known = ["christian", "muslim"];
+  const t = context.tally([
+    { properties: { osm_type: "way", osm_id: 1, religion: "christian" } },
+    { properties: { osm_type: "way", osm_id: 1, religion: "christian" } },
+    { properties: { religion: "muslim", n: 3 } },
+    { properties: { osm_type: "node", osm_id: 2, religion: "bahai" } },
+    { properties: { osm_type: "node", osm_id: 3, religion: "Bahai" } },
+    { properties: { osm_type: "node", osm_id: 4 } }
+  ], known);
+  assert.equal(t.total, 7, "a repeated object counts once; a dot of three counts three");
+  assert.equal(t.counts.christian, 1);
+  assert.equal(t.counts.muslim, 3);
+  assert.equal(t.counts.unknown, 3, "other religions and none recorded share the dots' grey");
+  assert.equal(t.traditions, 3, "christian, muslim and bahai; no recorded religion is no tradition");
+  assert.deepEqual([...t.others], ["bahai"]);
+  assert.equal(t.otherCounts.bahai, 2, "each other tradition keeps its own count");
+  assert.equal(t.unrecorded, 1, "places with no tradition recorded are counted apart");
+  // the panel's rows: named traditions, then "Other traditions (n)" naming
+  // each, then "Tradition not recorded"; the pill's count matches the names
+  const rowLabels = [{ key: "christian", label: "Christian", color: "#e11d48" }, { key: "muslim", label: "Muslim", color: "#16a34a" }, { key: "unknown", label: "Other", color: "#9ca3af" }];
+  const rows = context.rows(t, rowLabels);
+  assert.deepEqual([...rows.map((r) => r.word)], ["Muslim", "Christian", "Other traditions (1)", "Tradition not recorded"]);
+  assert.deepEqual([...rows[2].names.map((o) => `${o.word} ${o.count}`)], ["Bahá'í 2"], "a tradition with a name of its own reads by that name");
+  const named = rows.filter((r) => r.key !== "unrecorded").reduce((n, r) => n + (r.names ? r.names.length : 1), 0);
+  assert.equal(named, t.traditions, "the pill counts the traditions the panel names");
+  // a tag that names no tradition of its own is counted as an other tag, and
+  // the pill counts named traditions only
+  const tagged = context.tally([
+    { properties: { osm_type: "node", osm_id: 1, religion: "christian" } },
+    { properties: { osm_type: "node", osm_id: 2, religion: "maori" } },
+    { properties: { osm_type: "node", osm_id: 3, religion: "mystery_rite" } },
+    { properties: { osm_type: "node", osm_id: 4, religion: "Baha'i" } }
+  ], known);
+  assert.equal(tagged.traditions, 3, "christian, Māori and Bahá'í are named traditions");
+  assert.equal(tagged.otherTags, 1, "an unnamed tag is an other tag");
+  assert.equal(tagged.otherCounts.bahai, 1, "Baha'i folds into bahai");
+  const taggedRows = context.rows(tagged, rowLabels);
+  assert.deepEqual([...taggedRows.find((r) => r.key === "other").names.map((o) => `${o.word}|${o.named}`)], ["Bahá'í|true", "Māori|true", "Mystery rite|false"]);
+  assert.equal(context.text({ state: "ready", total: 17, traditions: 6, otherTags: 11 }), "17 mapped places · 6 traditions · 11 other tags");
+  assert.equal(context.text({ state: "ready", total: 40, traditions: 2, coverage: "partial" }), "Partial coverage · 40 places loaded", "some tiles failed: the pill says so");
+  assert.equal(context.name("212 mapped places · 6 traditions"), "Show the summary of mapped places: 212 mapped places · 6 traditions");
+  context.countsUserEnabled = true;
+  assert.match(context.name("Loading…"), /^Hide the summary/);
+}
+
+// the first-visit card keeps one sentence of the intro and links its
+// "About this map"; everything else stays on that page
+{
+  const context = vm.createContext({});
+  vm.runInContext(`${lift("function onboardCopy(")}\nthis.copy = (o) => JSON.stringify(onboardCopy(o));`, context);
+  const copy = (o) => JSON.parse(context.copy(o));
+  const nz = copy({ intro: "Places of worship across Aotearoa New Zealand, with census overlays. Second.", bullets: ["a", "b"], links: [{ label: "About this map", href: "overview.html" }, { label: "Global map", href: "../../global/" }] });
+  assert.equal(nz.lead, "Places of worship across Aotearoa New Zealand, with census overlays.", "one sentence");
+  assert.deepEqual(nz.about, { label: "About this map", href: "overview.html" });
+  assert.equal(copy({ intro: "Global places." }).about, null, "no about page, no link");
   // abbreviations followed by a lower-case word do not end a sentence
-  assert.equal(context.copy({ intro: "Data from e.g. the census. Second. Third." }).lead, "Data from e.g. the census. Second.");
-  assert.equal(context.copy(null).lead, "");
+  assert.equal(copy({ intro: "Data from e.g. the census. Second. Third." }).lead, "Data from e.g. the census.");
+  assert.equal(copy(null).lead, "");
+}
+// tag values that name no tradition go under "Tradition not recorded", and
+// another spelling of a listed tradition folds into it, from the taxonomy's
+// religion aliases and the runtime's own table
+{
+  const context = vm.createContext({});
+  const tableStart = runtime.indexOf("const RELIGION_TAG_TABLE = ");
+  const tables = runtime.slice(tableStart, runtime.indexOf("\n}\n", runtime.indexOf("function religionTagMap(")) + 2);
+  vm.runInContext(`${otherTraditionBlock}\n${tables}\n${lift("function traditionTally(")}\n${lift("function summaryRows(")}\n${lift("function tagWords(")}\nthis.map = religionTagMap; this.tally = traditionTally; this.rows = summaryRows;`, context);
+  const taxonomy = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "schemas", "denomination-taxonomy.json"), "utf8"));
+  const known = ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist"];
+  const tags = context.map(taxonomy, known);
+  assert.equal(tags.get("islam"), "muslim", "a taxonomy alias");
+  assert.equal(tags.get("islamic"), "muslim", "the table covers a spelling the taxonomy lacks");
+  assert.equal(tags.get("place_of_worship"), "", "a value that names no tradition");
+  assert.equal(tags.has("bahai"), false, "a tradition outside the palette stays itself");
+  const feature = (id, religion) => ({ properties: { osm_type: "node", osm_id: id, religion } });
+  const t = context.tally([
+    feature(1, "muslim"), feature(2, "Islamic"), feature(3, "None"), feature(4, "Other"),
+    feature(5, "place_of_worship"), feature(6, "Place of worship"), feature(7, "religious"), feature(8, "bahai"), feature(9, "")
+  ], known, tags);
+  assert.equal(t.counts.muslim, 2, "Islamic counts as Muslim");
+  assert.equal(t.unrecorded, 6, "none, other, place of worship and religious are not recorded");
+  assert.deepEqual([...t.others], ["bahai"], "only a named tradition is another tradition");
+  assert.equal(t.traditions, 2);
+  const rows = context.rows(t, known.map((key) => ({ key, label: key, color: "#000" })).concat([{ key: "unknown", label: "Other", color: "#999" }]));
+  assert.deepEqual(rows.map((r) => r.word), ["muslim", "Other traditions (1)", "Tradition not recorded"]);
+  assert.deepEqual(context.tally([feature(1, "islamic")], known).others.length, 1, "without the map the tally leaves a tag as it is");
 }
 console.log("counts-label.test.cjs ok");
