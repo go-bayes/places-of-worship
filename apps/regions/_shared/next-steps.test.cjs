@@ -192,7 +192,7 @@ checks += 4;
   for (const code of [1, 2, 3, "waiting", 9]) assert.match(box.words(code), /Try again/, `code ${code} names Try again`);
   assert.notEqual(box.words(1), box.words(2));
   assert.notEqual(box.words(2), box.words(3));
-  assert.match(lift("locationActions"), /return \[TRY_LOCATION_AGAIN, SEARCH_INSTEAD, CHOOSE_POINT\];/);
+  assert.match(lift("locationActions"), /return nearMeIntent \? \[TRY_LOCATION_AGAIN, STOP_LOOKING, SEARCH_INSTEAD, CHOOSE_POINT\] : \[TRY_LOCATION_AGAIN, SEARCH_INSTEAD, CHOOSE_POINT\];/);
   assert.match(source, /const LOCATION_WAIT_MS = 10000;/);
   assert.match(source, /navigator\.permissions\.query\(\{ name: "geolocation" \}\)/);
   assert.match(source, /status\.state === "granted" && nearMeRefused\) retryLocation\(\)/);
@@ -229,7 +229,7 @@ checks += 4;
         log.push(`${s}>${this._watchState}`);
       }
     };
-    const wired = { geolocate: control, locationWaitPassed: waitPassed, nearMeIntent: false, nearMeRefused: true, userLocation: located ? [174.77, -41.29] : null,
+    const wired = { geolocate: control, nearMeToken: 0, locationWaitPassed: waitPassed, nearMeIntent: false, nearMeRefused: true, userLocation: located ? [174.77, -41.29] : null,
       setSummaryArea() {}, openPlacesPanel: (ctx) => log.push(ctx.message ? "panel:still" : "panel"), armLocationWait: () => log.push("wait-armed"),
       nearMeFit: () => { log.push("fit"); return Promise.resolve(); }, setTimeout() {}, syncNearMe() {},
       locationErrorWords: () => "Still looking", locationActions: () => [] };
@@ -292,7 +292,8 @@ checks += 1;
   let problem = null;
   const box = {
     TILE_ERROR_SETTLE_MS: settle,
-    map: { once: (event, fn) => fn(), triggerRepaint: () => {} },
+    map: { once: (event, fn) => fn(), triggerRepaint: () => {}, getCenter: () => ({ lng: 174.77, lat: -41.29 }), getZoom: () => 13 },
+    mapMoveCount: 0,
     effectiveDotMode: () => "points", DATED: { source: "dated" }, SOURCES: { places: "places" },
     sourceSettled: () => true,
     measureBox: () => ({ state: "ready", partial: Boolean(problem) }),
@@ -300,7 +301,7 @@ checks += 1;
     setTimeout: (fn, ms) => timers.push({ fn, ms })
   };
   vm.createContext(box);
-  vm.runInContext(lift("measureBoxWhenReady") + lift("measureWhenReady"), box);
+  vm.runInContext(lift("measureBoxWhenReady") + lift("measureWhenReady") + lift("cameraMark") + lift("movedSince"), box);
   for (const name of ["measureBoxWhenReady", "measureWhenReady"]) {
     const read = [];
     problem = null;
@@ -315,6 +316,28 @@ checks += 1;
     assert.equal(read[0].partial, true, `${name}: the failed tile reads as partial coverage`);
   }
   checks += 7;
+  // a move during the wait: what is drawn is another view, so nothing is
+  // read until the map is idle again, and then the view it shows
+  for (const name of ["measureBoxWhenReady", "measureWhenReady"]) {
+    const read = [];
+    problem = null;
+    timers.length = 0;
+    box.mapMoveCount = 0;
+    box.map.getCenter = () => ({ lng: 174.77, lat: -41.29 });
+    if (name === "measureBoxWhenReady") box.measureBoxWhenReady({}, (s) => read.push(s));
+    else box.measureWhenReady((s) => read.push(s));
+    // the visitor pans during the wait
+    box.mapMoveCount += 1;
+    box.map.getCenter = () => ({ lng: 174.9, lat: -41.2 });
+    const first = timers.filter((t) => t.ms >= settle);
+    first.forEach((t) => t.fn());
+    assert.equal(read.length, 0, `${name}: a move during the wait reads nothing`);
+    const next = timers.filter((t) => t.ms >= settle && !first.includes(t));
+    assert.equal(next.length, 1, `${name}: it waits for the next idle`);
+    next[0].fn();
+    assert.equal(read.length, 1, `${name}: the still map is read`);
+    checks += 3;
+  }
 }
 
 // on a phone the search dock is one of the sheets: opening it closes the
@@ -330,6 +353,12 @@ checks += 1;
   const panel = (name, open) => ({ name, isOpen: () => open, close: () => closed.push(name) });
   const gave = box.claimPanelSide("dock", [panel("summary", true), panel("pair", false), panel("dock", true), panel("countries", true)]);
   assert.deepEqual([...gave], ["summary", "countries"], "every other open sheet gives way, and the dock stays");
+  checks += 3;
+  // the census sheet is one of them on a phone: Search and Contribute fold
+  // it, and it closes Search (and an open card) as it opens
+  assert.match(lift("darkPanels"), /\{ name: "census", isOpen: \(\) => IS_MOBILE && censusPanelOpen && Boolean\(censusPanel && !censusPanel\.hidden\), close: \(\) => foldCensusOnPhone\(\) \}/);
+  assert.match(lift("syncCensusPanel"), /if \(opening\) \{\n\s*claimPanelSide\("census", darkPanels\(\)\.filter\(\(panel\) => panel\.name !== "compare"\)\);\n\s*\/\/[^\n]*\n\s*if \(activePlacePopup\) activePlacePopup\.remove\(\);/);
+  assert.match(dock, /claimPanelSide\("dock"\);\n\s*if \(timeState\.on\) setTimeOn\(false, null, \{ quiet: true \}\);\n\s*if \(activePlacePopup\) activePlacePopup\.remove\(\);/, "Search closes an open card on a phone");
   checks += 3;
 }
 
@@ -358,8 +387,10 @@ checks += 1;
   const make = (state) => {
     const log = [];
     const box = {
+      nearMeToken: 0, endingNearMe: false, placesIsOpen: () => false, placesContext: null, closePlacesPanel: () => log.push(["closed"]),
+      armLocationWait: () => {},
       nearMeIntent: true, nearMeRefused: false, coarseLocationAsked: false, COARSE_LOCATION: { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 },
-      geolocate: { _watchState: state, _onSuccess: (p) => log.push(["fix", p.coords.latitude]) },
+      geolocate: { _watchState: state, _onSuccess: (p) => log.push(["fix", p.coords.latitude]), trigger() { log.push(["trigger", this._watchState]); this._watchState = "OFF"; } },
       navigator: { geolocation: { getCurrentPosition: (ok, fail, opts) => { log.push(["coarse", opts]); box.__ok = ok; box.__fail = fail; } } },
       clearLocationWait: () => {}, syncNearMe: () => {}, locationActions: () => ["Try again"],
       locationErrorWords: (code) => (code === 1 ? "Location is off" : code === "waiting" ? "Still looking" : `words ${code}`),
@@ -367,9 +398,80 @@ checks += 1;
     };
     box.locateWatching = () => Boolean(box.geolocate._watchState && box.geolocate._watchState !== "OFF");
     vm.createContext(box);
-    vm.runInContext(lift("onLocationError") + lift("askCoarseLocation"), box);
+    vm.runInContext(lift("onLocationError") + lift("askCoarseLocation") + lift("endNearMeRequest") + lift("startNearMeRequest"), box);
     return { box, log };
   };
+  // one request at a time: an answer for an ended request does nothing
+  {
+    // an old coarse answer arriving during a new request
+    const { box, log } = make("ACTIVE_ERROR");
+    box.onLocationError({ code: 3 });
+    const oldOk = box.__ok;
+    const oldFail = box.__fail;
+    box.endNearMeRequest();
+    assert.deepEqual(log.find((e) => e[0] === "trigger"), ["trigger", "ACTIVE_ERROR"], "a request no fix answered turns location off");
+    assert.equal(box.nearMeIntent, false);
+    assert.equal(box.coarseLocationAsked, false, "the next request may ask for a coarse position again");
+    box.startNearMeRequest();
+    box.geolocate._watchState = "WAITING_ACTIVE";
+    oldOk({ coords: { latitude: -41.3, longitude: 174.7 } });
+    assert.ok(!log.some((e) => e[0] === "fix"), "the old coarse answer is not taken by the new request");
+    oldFail({ code: 1 });
+    assert.equal(box.nearMeRefused, false, "nor is its old refusal");
+    assert.equal(box.nearMeIntent, true, "the new request stands");
+    checks += 6;
+  }
+  {
+    // a coarse refusal ends the precise watch too
+    const { box, log } = make("ACTIVE_ERROR");
+    box.onLocationError({ code: 2 });
+    box.__fail({ code: 1 });
+    assert.ok(log.some((e) => e[0] === "trigger"), "the watch is switched off");
+    assert.equal(box.nearMeIntent, false);
+    assert.equal(box.nearMeRefused, true);
+    assert.deepEqual(log[log.length - 1], ["panel", "Location is off"]);
+    checks += 4;
+  }
+  {
+    // a request a fix answered keeps location on as it ends; the waiting
+    // sheet closes with the request
+    const { box, log } = make("ACTIVE_LOCK");
+    box.placesIsOpen = () => true;
+    box.placesContext = { kind: "user", waiting: true };
+    box.endNearMeRequest();
+    assert.ok(!log.some((e) => e[0] === "trigger"), "location stays on after a fix");
+    assert.ok(log.some((e) => e[0] === "closed"), "the waiting sheet closes");
+    checks += 2;
+  }
+  {
+    // the wait's line and the list after the places draw act only for their
+    // own request
+    const timers = [];
+    const shown = [];
+    const box = { nearMeToken: 0, nearMeIntent: false, locationWaitTimer: 0, locationWaitPassed: false, coarseLocationAsked: false, LOCATION_WAIT_MS: 10000,
+      setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: () => {}, locateWatching: () => true,
+      locationErrorWords: () => "Still looking", locationActions: () => [], openPlacesPanel: (ctx) => shown.push(ctx) };
+    vm.createContext(box);
+    vm.runInContext(lift("clearLocationWait") + lift("armLocationWait") + lift("startNearMeRequest"), box);
+    box.startNearMeRequest();
+    box.nearMeToken += 1;
+    box.nearMeIntent = true;
+    timers[0]();
+    assert.equal(shown.length, 0, "an old wait says nothing in a new request");
+    checks += 1;
+    let release;
+    const fit = { nearMeToken: 5, nearMeBusy: false, placesContext: null, PLACES_LIST_MIN_ZOOM: 12, NEAR_ME_ZOOM: 15,
+      map: { getCenter: () => ({ lng: 174.7745, lat: -41.2925 }), getZoom: () => 15, jumpTo: () => {} },
+      haversineMetres: () => 0, renderPlacesWaiting: () => {}, placesIsOpen: () => false,
+      whenPlacesDrawn: () => new Promise((resolve) => { release = resolve; }), openPlacesPanel: (ctx) => shown.push(ctx) };
+    vm.createContext(fit);
+    vm.runInContext("async " + lift("nearMeFit"), fit);
+    const done = fit.nearMeFit([174.7745, -41.2925]);
+    fit.nearMeToken += 1;
+    release();
+    done.then(() => assert.equal(shown.length, 0, "location turned off while the places drew: the list does not reopen"));
+    checks += 1;
+  }
   for (const code of [2, 3]) {
     const { box, log } = make("ACTIVE_ERROR");
     box.onLocationError({ code });

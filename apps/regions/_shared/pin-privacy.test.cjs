@@ -139,8 +139,8 @@ checks += 6;
 }
 
 // every fix this session, the current one included: the visitor's present
-// fix can be missing from the session's list (it lies within 200 m of an
-// earlier one), and the address, the links and the hand-over still judge
+// fix can be missing from the session's list (until the handler has kept
+// it), and the address, the links and the hand-over still judge
 // the 2 km rule against it. a centre 1,957 m from the visitor goes rounded
 {
   const box = { REGIONS_BASE: "../regions/", HAS_CENSUS: false, pulotuState: { active: false }, censusState: {}, normaliseLng: (v) => v,
@@ -203,6 +203,53 @@ checks += 6;
   assert.deepEqual(after.c, [174.78, -41.29]);
   assert.match(source, /if \(pinnedView\) keepPinnedView\(pinnedView\);/, "the fix handler rewrites the pinned record");
   checks += 4;
+}
+
+// every fix at a new place is kept, to four decimals: two fixes 150 m apart
+// are both kept, so the rule is measured from where the visitor was even
+// after location is off
+{
+  const box = {};
+  vm.createContext(box);
+  vm.runInContext(lift("sessionFixKey") + lift("haversineMetres"), box);
+  const a = [174.7772, -41.2889];
+  const b = [174.7790, -41.2889];
+  assert.ok(box.haversineMetres(a, b) < 200);
+  assert.notEqual(box.sessionFixKey(a), box.sessionFixKey(b), "fixes 150 m apart are both kept");
+  assert.equal(box.sessionFixKey([174.77721, -41.28889]), box.sessionFixKey(a), "the same place to four decimals is kept once");
+  assert.match(source, /const fixKey = sessionFixKey\(userLocation\);\n\s*if \(!sessionFixKeys\.has\(fixKey\)\) \{\n\s*sessionFixKeys\.add\(fixKey\);\n\s*sessionFixes\.push\(userLocation\);/);
+  assert.doesNotMatch(source, /haversineMetres\(fix, userLocation\) < 200/);
+  checks += 5;
+}
+
+// a fix accepted after a view was written: the address and the Data cell's
+// link written from a hand view 1.5 km away are written again, rounded
+{
+  const box = {
+    REGIONS_BASE: "../regions/", HAS_CENSUS: false, pulotuState: { active: false }, censusState: {}, normaliseLng: (v) => v,
+    sessionFixes: [], userLocation: null, viewFromLocation: false, lastHandView: null,
+    location: { hash: "" }, history: { replaceState: (a, b, next) => { box.location.hash = next; } },
+    offerMode: "offer", offerRegion: { code: "nz" },
+    offerGo: { href: null, setAttribute(k, v) { this[k] = v; } }
+  };
+  vm.createContext(box);
+  vm.runInContext(["haversineMetres", "roundNearFixes", "cameraHashValue", "parseCameraHash", "readHashParam", "writeHashParam", "allSessionFixes", "writeCameraHash",
+    "shareableView", "handoffCarrySegment", "handoffHref", "rewriteViewsForFix"].map(lift).join("\n"), box);
+  const hand = { center: [174.7762, -41.2865], zoom: 15, bearing: 0, pitch: 0 };
+  box.currentView = () => hand;
+  vm.runInContext(`writeCameraHash(${JSON.stringify(hand)}); offerGo.setAttribute("href", handoffHref(offerRegion));`, box);
+  assert.equal(box.location.hash, "#map=15/-41.2865/174.7762", "before any fix the hand view is written as it is");
+  assert.match(box.offerGo.href, /map=15\/-41\.2865\/174\.7762/);
+  // a fix 1.5 km south of the view
+  const fix = [174.7762, -41.3000];
+  assert.ok(box.haversineMetres(hand.center, fix) > 1400 && box.haversineMetres(hand.center, fix) < 1600);
+  box.sessionFixes.push(fix);
+  box.userLocation = fix;
+  box.rewriteViewsForFix();
+  assert.equal(box.location.hash, "#map=15/-41.29/174.78", "the address is written again, rounded");
+  assert.match(box.offerGo.href, /map=15\/-41\.29\/174\.78$/, "and so is the Data cell's link");
+  assert.match(source, /geolocate\.on\("geolocate", rewriteViewsForFix\);/);
+  checks += 6;
 }
 
 console.log(`pin-privacy.test.cjs ok (${checks} checks)`);

@@ -1087,6 +1087,38 @@ let locationWaitTimer = 0;
 let locationWaitPassed = false;
 // a coarse position has been asked for this request (see askCoarseLocation)
 let coarseLocationAsked = false;
+// one Near Me request at a time: the token changes whenever a request starts
+// or ends, and an answer that comes later (the coarse position, the wait,
+// the list once the places draw) acts only for the request it was made for
+let nearMeToken = 0;
+function startNearMeRequest() {
+  nearMeToken += 1;
+  nearMeIntent = true;
+  armLocationWait();
+  return nearMeToken;
+}
+// every way out of a pending request ends it here: the cell, Stop looking,
+// Search an address, Choose a point, closing the sheet while it waits, a
+// refusal, Reset map and turning location off. a request no fix has
+// answered (the control waiting, or in error) turns location fully off, so
+// the cell reads off and no late fix moves the map
+let endingNearMe = false;
+function endNearMeRequest({ off = true } = {}) {
+  if (endingNearMe) return;
+  endingNearMe = true;
+  try {
+    nearMeToken += 1;
+    nearMeIntent = false;
+    clearLocationWait();
+    coarseLocationAsked = false;
+    const state = geolocate._watchState;
+    if (off && (state === "WAITING_ACTIVE" || state === "ACTIVE_ERROR" || state === "BACKGROUND_ERROR")) geolocate.trigger();
+    if (placesIsOpen() && placesContext && placesContext.kind === "user" && placesContext.waiting) closePlacesPanel(false);
+    syncNearMe();
+  } finally {
+    endingNearMe = false;
+  }
+}
 function clearLocationWait() {
   if (locationWaitTimer) clearTimeout(locationWaitTimer);
   locationWaitTimer = 0;
@@ -1096,10 +1128,11 @@ function armLocationWait() {
   locationWaitPassed = false;
   // each new request may ask once for a coarse position
   coarseLocationAsked = false;
+  const token = nearMeToken;
   locationWaitTimer = setTimeout(() => {
     locationWaitTimer = 0;
     locationWaitPassed = true;
-    if (!nearMeIntent || !locateWatching()) return;
+    if (token !== nearMeToken || !nearMeIntent || !locateWatching()) return;
     const words = locationErrorWords("waiting");
     openPlacesPanel({ kind: "user", waiting: true, message: { text: words, action: locationActions() } });
   }, LOCATION_WAIT_MS);
@@ -1122,6 +1155,7 @@ function retryLocation() {
   // a watch to restart ends first: its end clears the intent, which the new
   // request then sets
   if (step === "restart") geolocate.trigger();
+  nearMeToken += 1;
   nearMeIntent = true;
   nearMeRefused = false;
   setSummaryArea(null);
@@ -1151,6 +1185,13 @@ if (nearMe) {
     nearMe.style.display = "none";
   } else {
     nearMe.addEventListener("click", () => {
+      // a pending request (finding the location, or still looking after a
+      // slow or failed fix): the press ends it
+      if (nearMeIntent) {
+        endNearMeRequest();
+        setTimeout(syncNearMe, 60);
+        return;
+      }
       // after a refusal or a failed fix, a press is a fresh request
       const state = geolocate._watchState;
       if (nearMeRefused || state === "ACTIVE_ERROR" || state === "BACKGROUND_ERROR") {
@@ -1159,11 +1200,11 @@ if (nearMe) {
       }
       // turning location on opens the list of nearest places once the
       // first fix lands; turning it off ends that wait
-      nearMeIntent = !locateWatching();
-      if (nearMeIntent) armLocationWait();
-      else clearLocationWait();
+      const turningOn = !locateWatching();
+      if (turningOn) startNearMeRequest();
+      else endNearMeRequest({ off: false });
       setSummaryArea(null);
-      if (nearMeIntent) openPlacesPanel({ kind: "user", waiting: true });
+      if (turningOn) openPlacesPanel({ kind: "user", waiting: true });
       // strict toggle: when watching in any state, a tap turns location
       // fully off. stock trigger() would recentre from the background
       // state instead, which on phones reads as the pill being stuck —
@@ -1332,6 +1373,10 @@ document.querySelectorAll("#onboard .onboard-fix").forEach((button) => {
 // (ported in a later step), otherwise the blue dot.
 let userLocation = null;   // [lng, lat] from the last geolocate fix
 const sessionFixes = [];   // every distinct fix this session, kept on this device only
+const sessionFixKeys = new Set();
+function sessionFixKey(fix) {
+  return `${Number(fix[0]).toFixed(4)},${Number(fix[1]).toFixed(4)}`;
+}
 // every fix this session, the current one included: the 2 km rule for any
 // view that leaves this device (pins, links, the address, the resume record)
 // is judged against all of them
@@ -1366,7 +1411,13 @@ function haversineMetres(a, b) {
 geolocate.on("geolocate", (event) => {
   const firstFix = !userLocation;
   userLocation = [event.coords.longitude, event.coords.latitude];
-  if (!sessionFixes.some((fix) => haversineMetres(fix, userLocation) < 200)) sessionFixes.push(userLocation);
+  // every fix at a new place (to four decimals) is kept, so the 2 km rule
+  // is measured from where the visitor was
+  const fixKey = sessionFixKey(userLocation);
+  if (!sessionFixKeys.has(fixKey)) {
+    sessionFixKeys.add(fixKey);
+    sessionFixes.push(userLocation);
+  }
   // a pinned view kept on this device near the new fix is rounded as well
   try {
     if (pinnedView) keepPinnedView(pinnedView);
@@ -1375,7 +1426,9 @@ geolocate.on("geolocate", (event) => {
   }
   // a held guide line tracks the moving dot
   ensureNearestLine();
+  // the fix answers the pending request, from whichever source it came
   if (nearMeIntent) {
+    nearMeToken += 1;
     nearMeIntent = false;
     void nearMeFit(userLocation);
   }
@@ -1391,7 +1444,7 @@ geolocate.on("trackuserlocationend", () => {
   // api change degrades to keeping the line rather than crashing.
   if (geolocate._watchState && geolocate._watchState !== "OFF") return;
   userLocation = null;
-  nearMeIntent = false;
+  endNearMeRequest({ off: false });
   // the pin, if down, remains the measuring point; otherwise the line
   // loses its start and clears
   ensureNearestLine();
@@ -4482,6 +4535,7 @@ syncCompassVisibility();
 // would. the blue dot survives; location is the user's own toggle.
 const cornerRefresh = document.getElementById("corner-refresh");
 function resetSite() {
+  endNearMeRequest();
   setSummaryArea(null);
   clearPin();
   if (activePlacePopup) activePlacePopup.remove();
@@ -4928,6 +4982,7 @@ function setDockOpen(open) {
     // panel and the country list give way, by the one rule the panels share
     claimPanelSide("dock");
     if (timeState.on) setTimeOn(false, null, { quiet: true });
+    if (activePlacePopup) activePlacePopup.remove();
   }
   dock.style.display = open ? "flex" : "none";
   document.body.classList.toggle("dock-open", Boolean(open));
@@ -7242,6 +7297,8 @@ function darkPanels() {
     { name: "countries", isOpen: () => Boolean(document.body && document.body.classList.contains("countries-open")), close: () => closeCountriesList() },
     // on a phone the search dock is a sheet of its own
     { name: "dock", isOpen: () => IS_MOBILE && dockIsOpen(), close: () => setDockOpen(false) },
+    // and so is the census panel, which folds
+    { name: "census", isOpen: () => IS_MOBILE && censusPanelOpen && Boolean(censusPanel && !censusPanel.hidden), close: () => foldCensusOnPhone() },
   ];
 }
 // the names of the panels that gave way; a panel whose state is not yet set
@@ -9147,13 +9204,27 @@ function applyPlacesLayer(layer, year) {
 }
 // the summary measured once the map has drawn what it was asked: a dated
 // layer may still be loading at the first idle
+// the camera at the idle that starts a settle wait: a move since then means
+// another view is drawn, which is not counted under this one's name
+let mapMoveCount = 0;
+map.on("movestart", () => { mapMoveCount += 1; });
+function cameraMark() {
+  const c = map.getCenter();
+  return { lng: c.lng, lat: c.lat, zoom: map.getZoom(), moves: mapMoveCount };
+}
+function movedSince(mark) {
+  const now = cameraMark();
+  return now.moves !== mark.moves || now.zoom !== mark.zoom || now.lng !== mark.lng || now.lat !== mark.lat;
+}
 function measureWhenReady(done, tries = 8) {
   map.once("idle", () => {
     const s = measureSummary();
     // a ready count is read again once a failed tile has had time to raise
-    // the coverage flag
-    if ((s.state === "ready" && !s.partial) || tries <= 0) setTimeout(() => done(measureSummary()), TILE_ERROR_SETTLE_MS);
-    else setTimeout(() => measureWhenReady(done, tries - 1), 300);
+    // the coverage flag; a map moved meanwhile waits for its next idle
+    if ((s.state === "ready" && !s.partial) || tries <= 0) {
+      const mark = cameraMark();
+      setTimeout(() => (movedSince(mark) ? measureWhenReady(done, Math.max(0, tries - 1)) : done(measureSummary())), TILE_ERROR_SETTLE_MS);
+    } else setTimeout(() => measureWhenReady(done, tries - 1), 300);
   });
   map.triggerRepaint();
 }
@@ -9658,10 +9729,20 @@ function fitCensusPanel() {
 }
 if (typeof window !== "undefined") window.addEventListener("resize", fitCensusPanel);
 
+// on a phone the census panel, opening, takes the screen by the rule the
+// other sheets share (a comparison stays: it reads the census areas)
+let censusSheetShown = false;
 function syncCensusPanel() {
   const off = censusLayerOff();
   if (censusPanel) censusPanel.hidden = off || !censusPanelOpen;
-  if (censusPanel && !censusPanel.hidden) fitCensusPanel();
+  const sheetShown = Boolean(IS_MOBILE && censusPanel && !censusPanel.hidden);
+  const opening = sheetShown && !censusSheetShown;
+  censusSheetShown = sheetShown;
+  if (opening) {
+    claimPanelSide("census", darkPanels().filter((panel) => panel.name !== "compare"));
+    // and an open card closes, as it does for the other sheets
+    if (activePlacePopup) activePlacePopup.remove();
+  }  if (censusPanel && !censusPanel.hidden) fitCensusPanel();
   if (censusPanel && !censusPanel.hidden && IS_MOBILE) foldCredits();
   // the open summary takes the bar's place, so the bar folds away
   if (censusFold) censusFold.hidden = off || censusPanelOpen || countsUserEnabled;
@@ -13569,6 +13650,15 @@ function sameView(a, b) {
 function writeCameraHash(view) {
   writeHashParam("map", cameraHashValue(roundNearFixes(view, allSessionFixes())));
 }
+// a fix accepted after a view was written: the address and the Data cell's
+// link are written again by the functions that build them, so the 2 km rule
+// applies to what is already on the page
+function rewriteViewsForFix() {
+  const camera = parseCameraHash(readHashParam("map"));
+  if (camera) writeCameraHash(camera);
+  if (offerGo && offerMode === "offer" && offerRegion) offerGo.setAttribute("href", handoffHref(offerRegion));
+}
+geolocate.on("geolocate", rewriteViewsForFix);
 // the centre a lookup or a link may carry: the view now, or the last view
 // chosen by hand while a located view is showing; null when there is none
 function handChosenCentre() {
@@ -13761,6 +13851,7 @@ const RETRY_PLACES = {
 const SEARCH_INSTEAD = {
   label: "Search an address",
   run: () => {
+    endNearMeRequest();
     closePlacesPanel(false);
     setDockOpen(true);
     if (searchInput) searchInput.focus();
@@ -13773,6 +13864,7 @@ const SEARCH_FOR_PLACE = { ...SEARCH_INSTEAD, label: "Search for a place" };
 const CHOOSE_POINT = {
   label: "Choose a point on the map",
   run: () => {
+    endNearMeRequest();
     closePlacesPanel(false);
     startReportMode("point");
   }
@@ -14000,6 +14092,9 @@ function closePlacesPanel(returnFocus) {
   const back = placesOpener;
   placesOpener = null;
   if (returnFocus && back && back.focus) back.focus();
+  // closing the sheet while it waits for a fix, or for the places round
+  // it, ends that Near Me request
+  if (placesContext && placesContext.kind === "user" && placesContext.waiting) endNearMeRequest();
 }
 if (placesPanel) {
   if (placesToggle) placesToggle.addEventListener("click", () => {
@@ -14081,6 +14176,7 @@ function whenPlacesDrawn(timeoutMs = 8000) {
 // the first fix: one camera move to the visitor, at a zoom where a town's
 // places show, then the list fills as soon as the place tiles there are in
 async function nearMeFit(user) {
+  const token = nearMeToken;
   nearMeBusy = true;
   placesContext = { kind: "user", waiting: true, located: true };
   renderPlacesWaiting();
@@ -14096,6 +14192,8 @@ async function nearMeFit(user) {
   } finally {
     nearMeBusy = false;
   }
+  // location turned off, the sheet closed or another request begun meanwhile
+  if (token !== nearMeToken) return;
   openPlacesPanel({ kind: "user" }, { keepFocus: placesIsOpen() });
 }
 // the list's line while Near Me waits: first for the fix, then for places
@@ -14134,8 +14232,17 @@ const TRY_LOCATION_AGAIN = {
   label: "Try again",
   run: () => retryLocation()
 };
+// while a request is pending, Stop looking ends it
+const STOP_LOOKING = {
+  label: "Stop looking",
+  run: () => {
+    endNearMeRequest();
+    closePlacesPanel(false);
+    if (nearMe) nearMe.focus();
+  }
+};
 function locationActions() {
-  return [TRY_LOCATION_AGAIN, SEARCH_INSTEAD, CHOOSE_POINT];
+  return nearMeIntent ? [TRY_LOCATION_AGAIN, STOP_LOOKING, SEARCH_INSTEAD, CHOOSE_POINT] : [TRY_LOCATION_AGAIN, SEARCH_INSTEAD, CHOOSE_POINT];
 }
 // a refused or failed fix: a standing message in the sheet with ways on.
 // only a refusal (1) ends a pending Near Me: after no position (2) or a
@@ -14152,8 +14259,11 @@ function onLocationError(err) {
     askCoarseLocation();
     return;
   }
+  if (code === 1) {
+    nearMeRefused = true;
+    endNearMeRequest();
+  }
   nearMeIntent = false;
-  if (code === 1) nearMeRefused = true;
   syncNearMe();
   openPlacesPanel({
     kind: "view",
@@ -14167,17 +14277,18 @@ const COARSE_LOCATION = { enableHighAccuracy: false, timeout: 15000, maximumAge:
 function askCoarseLocation() {
   if (coarseLocationAsked || !(navigator && navigator.geolocation)) return;
   coarseLocationAsked = true;
+  const token = nearMeToken;
   navigator.geolocation.getCurrentPosition((position) => {
     // a fix from the watch answered first, or the request has ended
-    if (!nearMeIntent || !locateWatching()) return;
+    if (token !== nearMeToken || !nearMeIntent || !locateWatching()) return;
     if (typeof geolocate._onSuccess === "function") geolocate._onSuccess(position);
   }, (error) => {
-    if (!nearMeIntent) return;
+    if (token !== nearMeToken || !nearMeIntent) return;
     const code = error && error.code;
     if (code === 1) {
-      nearMeIntent = false;
+      // a refusal ends the request and the precise watch with it
       nearMeRefused = true;
-      syncNearMe();
+      endNearMeRequest();
     }
     // the watch may still answer: a fix then completes Near Me as before
     openPlacesPanel({ kind: code === 1 ? "view" : "user", waiting: code !== 1, message: { text: locationErrorWords(code), action: locationActions() } });
@@ -15990,8 +16101,10 @@ const TILE_ERROR_SETTLE_MS = 350;
 function measureBoxWhenReady(box, done, tries = 12) {
   map.once("idle", () => {
     const sourceId = effectiveDotMode() === "period" ? DATED.source : SOURCES.places;
-    if (sourceSettled(sourceId) || tries <= 0) setTimeout(() => done(measureBox(box)), TILE_ERROR_SETTLE_MS);
-    else setTimeout(() => measureBoxWhenReady(box, done, tries - 1), 300);
+    if (sourceSettled(sourceId) || tries <= 0) {
+      const mark = cameraMark();
+      setTimeout(() => (movedSince(mark) ? measureBoxWhenReady(box, done, Math.max(0, tries - 1)) : done(measureBox(box))), TILE_ERROR_SETTLE_MS);
+    } else setTimeout(() => measureBoxWhenReady(box, done, tries - 1), 300);
   });
   map.triggerRepaint();
 }
