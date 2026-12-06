@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-12-07 (stamps checked, and the lane-3 screen)
+
+- Stamps. The runtime's stamp is `20261213b` on every map page, `maplibre-flat.min.css` is at `20261213b` and the service worker's version is `20261207e`. A stamp record (`tools/portal-kit/runtime-stamps.json`, written by `tools/portal-kit/lib/stamps.mjs`) fails the kit's unit tests when a stamped file changes under its old stamp or the worker's version stays put. The runtime loads the signed-in panel under its own stamp, and the worker revalidates the panel's files with the host and never keeps them.
+- Signed-in panel. On a branch preview host the panel keeps the preview's session key whatever the runtime hands it, and it never starts against the production backend. A lane-3 change holding a personal detail, or with no location, offers the lead Withhold only, with the reason and what the author can do. The queue names a place by its name, or "Unnamed place" with its tradition, never by its key; the lead's sample rows are compact and take R and W; fieldsets are drawn in the map's tokens; the arrow keys move through a list such as Tradition in every browser; on a phone the session note sits at the foot of the screen, clear of the card's title, and the credits' "Sources and credits" link is a 44 px target. The research-assistant guide says so.
+
 ### 2026-12-06 (a local kit and contracts for the signed-in map panels)
 
 - Portal kit (`tools/portal-kit/`). One command, `node tools/portal-kit/run.mjs`, starts an anonymous Convex backend on loopback ports from an ignored copy of `convex/`, seeds 30 synthetic places and three test users, serves the site on `localhost:8000` with first-party files gzip-compressed and byte ranges supported, and runs the kit's tests, a sign-in check against the local backend, Chromium browser tests at laptop and phone sizes and a timing table (median and 90th centile, unthrottled and throttled). The served copy of each page names only the loopback backend, its Content-Security-Policy included; the committed pages and `convex-config.js` are unchanged, and a test fails if any backend call names another host. A test issuer, made on first use and accepted only by the local copy, signs tokens for the test users. A new CI job runs the kit on synthetic data and uploads nothing.

@@ -12,9 +12,15 @@
 //              service worker's script included at its compressed size
 // profiles: unthrottled, and throttled (9 Mbps down, 1.5 Mbps up, 60 ms
 // round trip, cpu 4x slower) through the page's devtools session; the
-// throttle does not reach the map's workers or the service worker.
+// throttle does not reach the map's workers or the service worker. the
+// queue's figure is throttled from the moment its first item shows: the
+// figure timed is the key to the next item, and the queue's first read under
+// the throttle outlasted the wait in earlier runs, which lost the figure
+// without timing it. a run whose other figures fail still takes the
+// queue's, and a run without it names why. the backend's scale timings
+// (out/scale-timings.txt, written by the integration step) follow the table.
 // options: POW_KIT_RUNS, POW_KIT_PROFILES (unthrottled,throttled), POW_KIT_OUT
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { KEYS_PATH, KIT_DIR } from "./lib/backend.mjs";
@@ -146,20 +152,19 @@ async function queueNextRun(browser, profile, token) {
   const { context, record } = await guardedContext(browser, LAPTOP);
   await signInStored(context, token);
   const page = await context.newPage();
-  await throttle(context, page, profile);
   await openMainMap(page);
   const note = page.locator("#onboard-dismiss");
   if (await note.isVisible().catch(() => false)) await note.click();
-  // the queue's first read is the slowest step under the throttle: it is
-  // waited for up to two minutes, since the figure timed is the next item
-  // after the key, not this load
-  const wait = profile === "throttled" ? 120000 : 30000;
+  // the queue opens unthrottled; the throttle starts once its first item
+  // shows, before the key that is timed
+  const wait = 60000;
   await page.click("#contribute-toggle");
   await page.locator("#pow-queue-open").click({ timeout: wait });
   await page.locator('.pow-queue [data-lane="1"]').click({ timeout: wait });
   const first = page.locator('.pow-queue-item .pow-change:has([data-act="accept"])');
   await first.waitFor({ timeout: wait });
   const old = await first.getAttribute("data-serial");
+  await throttle(context, page, profile);
   await page.evaluate((was) => {
     window.__q = {};
     document.addEventListener("keydown", (e) => { if (!window.__q.key) window.__q.key = e.timeStamp; }, { capture: true });
@@ -195,9 +200,15 @@ for (const profile of PROFILES) {
   for (let run = 1; run <= RUNS; run += 1) {
     const browser = await launch();
     version = browser.version();
+    /** @type {Record<string, any>} */
+    let out = {};
     try {
-      const out = await signedOutRun(browser, profile);
-      if (token) Object.assign(out, await signedInRun(browser, profile, token));
+      try {
+        out = await signedOutRun(browser, profile);
+        if (token) Object.assign(out, await signedInRun(browser, profile, token));
+      } catch (error) {
+        out.failed = String(error).replace(/\x1b\[[0-9;]*m/g, "").slice(0, 300);
+      }
       // a failed queue run loses its own figure only, not the run's others;
       // it is tried twice, and a run still without the figure says why
       if (reviewerToken) {
@@ -215,8 +226,6 @@ for (const profile of PROFILES) {
         }
       }
       results[profile].push(out);
-    } catch (error) {
-      results[profile].push({ failed: String(error).slice(0, 300) });
     } finally {
       await browser.close();
     }
@@ -243,7 +252,7 @@ for (const [profile, rows] of Object.entries(results)) {
     table[profile][key] = { n: xs.length, median: centile(xs, 50), p90: centile(xs, 90), min: xs.length ? Math.min(...xs) : null, max: xs.length ? Math.max(...xs) : null };
   }
 }
-const meta = { measured_at: new Date().toISOString(), site: SITE, root: process.env.POW_KIT_ROOT || null, browser: `chromium ${version}`, viewport: "1280x800 dpr 1, signed out except ready and form", runs_per_profile: RUNS, profiles: { unthrottled: "none", throttled: THROTTLE }, quiet_window_ms: QUIET_MS, service_worker_script_gzip_bytes: swBytes, centile: "nearest rank" };
+const meta = { queue_figure: "throttle applied once the queue's first item shows; the key to the next item is timed", measured_at: new Date().toISOString(), site: SITE, root: process.env.POW_KIT_ROOT || null, browser: `chromium ${version}`, viewport: "1280x800 dpr 1, signed out except ready and form", runs_per_profile: RUNS, profiles: { unthrottled: "none", throttled: THROTTLE }, quiet_window_ms: QUIET_MS, service_worker_script_gzip_bytes: swBytes, centile: "nearest rank" };
 const issues = Object.values(results).flat().flatMap((r) => [...(r.liveAttempts || []), ...(r.foreign || [])]);
 const failures = Object.values(results).flat().filter((r) => r.failed).map((r) => r.failed);
 mkdirSync(OUT, { recursive: true });
@@ -263,6 +272,9 @@ for (const profile of PROFILES) {
     if (reviewerToken && typeof r.next !== "number") lines.push(`queue figure missing: ${profile} run ${i + 1}: ${(r.nextFailed || r.failed || "no figure").split("\n")[0]}`);
   });
 }
+// the backend's scale timings, when the integration step wrote them
+const scale = join(OUT, "scale-timings.txt");
+if (existsSync(scale)) lines.push("", "backend at scale (integration step)", ...readFileSync(scale, "utf8").trimEnd().split("\n").map((l) => `  ${l}`));
 writeFileSync(join(OUT, "timings.txt"), lines.join("\n") + "\n");
 console.log(lines.join("\n"));
 process.exit(issues.length ? 1 : 0);
