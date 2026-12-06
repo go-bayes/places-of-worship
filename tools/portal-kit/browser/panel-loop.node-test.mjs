@@ -13,6 +13,10 @@ import { homedir } from "node:os";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { KEYS_PATH } from "../lib/backend.mjs";
+import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
+import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
+import { assertLocalBackend } from "../lib/local-switch.mjs";
 
 const SITE = process.env.POW_KIT_SITE || "http://localhost:8000";
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
@@ -188,6 +192,15 @@ test("the loop on a place: sign in, suggest, checks, accept, release, history (l
   await card.locator(".popup-title", { hasText: CATHEDRAL.name }).waitFor({ timeout: 30000 });
   await card.locator(`.pow-change[data-serial="${serial}"] button[data-act="release"]`).click();
   await card.locator(`.pow-change[data-serial="${serial}"]`).waitFor({ state: "detached" });
+  // the release ends in a frozen bundle, which pow export verify passes
+  const bundleId = await card.locator(`.pow-saved[data-released="${serial}"]`).getAttribute("data-bundle");
+  const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD);
+  const res = await fetch(`${cloud}/api/query`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${mintToken(loadOrCreateKeys(KEYS_PATH), "kit-lead")}` }, body: JSON.stringify({ path: "placeChanges:releaseBundle", args: { bundleId }, format: "json" }) });
+  const bundle = (await res.json()).value;
+  const { dir, manifest } = materialiseBundle(bundle);
+  assert.deepEqual(manifest.included_place_change_serials, [Number(serial)]);
+  const report = powExportVerify(dir);
+  assert.equal(report.valid, true, JSON.stringify(report.errors));
   await card.locator('button[data-act="history"]').click();
   await card.locator(`.pow-history li[data-serial="${serial}"]`).waitFor();
   const line = await card.locator(`.pow-history li[data-serial="${serial}"]`).innerText();

@@ -23,6 +23,12 @@ const BUNDLE_CONTRACT: &str = "pow-export-bundle.v1";
 // definition 0.1.7: v2 adds the place-level files and the counting unit
 // (docs/development/frozen-exports.md, "Counting unit")
 const BUNDLE_CONTRACT_V2: &str = "pow-export-bundle.v2";
+// released place changes (the change record, docs/development/change-record.md):
+// an optional member of either contract. when present, the manifest names
+// its serials in included_place_change_serials, and every row is a released
+// change whose acceptance and release are recorded, with no failed check and
+// outside lane 3
+const PLACE_CHANGES_FILE: &str = "place_changes.jsonl";
 const V2_PLACE_FILES: [&str; 4] = [
     "community_use_links.jsonl",
     "place_links.jsonl",
@@ -411,7 +417,10 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
             }
         }
         for name in &listed {
-            if name != "export_manifest.json" && !required.contains(name.as_str()) {
+            if name != "export_manifest.json"
+                && name != PLACE_CHANGES_FILE
+                && !required.contains(name.as_str())
+            {
                 push_error(
                     &mut errors,
                     "files",
@@ -995,6 +1004,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
     if is_v2 {
         verify_place_files(&file_bytes, &task_private, &mut errors);
     }
+    verify_place_changes(manifest_object, &listed, &file_bytes, &mut errors);
 
     let valid = errors.is_empty();
     Ok(ExportVerifyReport {
@@ -1338,6 +1348,159 @@ fn verify_place_files(
                 ),
             );
         }
+    }
+}
+
+/// The optional place_changes.jsonl member: the manifest's serials equal the
+/// file's, and each row is a released change, accepted, outside lane 3,
+/// with no failed check and with its opening, acceptance and release events.
+fn verify_place_changes(
+    manifest: &Map<String, Value>,
+    listed: &BTreeSet<String>,
+    file_bytes: &BTreeMap<String, Vec<u8>>,
+    errors: &mut Vec<CheckError>,
+) {
+    let declared = manifest.get("included_place_change_serials");
+    match (declared, listed.contains(PLACE_CHANGES_FILE)) {
+        (None, false) => return,
+        (None, true) => {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                "the manifest lists place_changes.jsonl but names no included_place_change_serials",
+            );
+            return;
+        }
+        (Some(_), false) => {
+            push_error(
+                errors,
+                "place_changes",
+                Some("export_manifest.json"),
+                "included_place_change_serials is named but place_changes.jsonl is not listed",
+            );
+            return;
+        }
+        (Some(_), true) => {}
+    }
+    let Some(items) = declared.and_then(Value::as_array) else {
+        push_error(
+            errors,
+            "place_changes",
+            Some("export_manifest.json"),
+            "included_place_change_serials must be an array of integers",
+        );
+        return;
+    };
+    let declared: BTreeSet<i64> = items.iter().filter_map(Value::as_i64).collect();
+    let rows = read_jsonl_objects(
+        PLACE_CHANGES_FILE,
+        file_bytes.get(PLACE_CHANGES_FILE),
+        errors,
+    );
+    let mut serials = BTreeSet::new();
+    for row in &rows {
+        let Some(serial) = row.get("change_serial").and_then(Value::as_i64) else {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                "a row carries no integer change_serial",
+            );
+            continue;
+        };
+        if !serials.insert(serial) {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} appears more than once"),
+            );
+        }
+        let state = row.get("state").and_then(Value::as_str);
+        if state != Some("released") {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} is {state:?}, not released"),
+            );
+        }
+        let outcome = row
+            .get("decision")
+            .and_then(|decision| decision.get("outcome"))
+            .and_then(Value::as_str);
+        if outcome != Some("accepted") {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} carries no accepted decision"),
+            );
+        }
+        if row.get("release").and_then(Value::as_object).is_none() {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} carries no release"),
+            );
+        }
+        if row.get("lane").and_then(Value::as_i64) == Some(3) {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} is in lane 3, which is never released in a bundle"),
+            );
+        }
+        let failed = row
+            .get("checklist")
+            .and_then(Value::as_array)
+            .map(|checks| {
+                checks.is_empty()
+                    || checks
+                        .iter()
+                        .any(|entry| entry.get("result").and_then(Value::as_str) == Some("fail"))
+            })
+            .unwrap_or(true);
+        if failed {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} has a failed check or no checklist"),
+            );
+        }
+        let kinds: BTreeSet<&str> = row
+            .get("events")
+            .and_then(Value::as_array)
+            .map(|events| {
+                events
+                    .iter()
+                    .filter_map(|event| event.get("kind").and_then(Value::as_str))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for kind in ["opened", "accepted", "released"] {
+            if !kinds.contains(kind) {
+                push_error(
+                    errors,
+                    "place_changes",
+                    Some(PLACE_CHANGES_FILE),
+                    format!("change {serial} has no {kind} event"),
+                );
+            }
+        }
+    }
+    if serials != declared {
+        push_error(
+            errors,
+            "membership",
+            Some(PLACE_CHANGES_FILE),
+            "the set of change_serial in place_changes.jsonl does not equal \
+             included_place_change_serials",
+        );
     }
 }
 
@@ -1755,6 +1918,72 @@ mod tests {
         let manifest_text =
             serde_json::to_string_pretty(manifest).expect("serialise manifest") + "\n";
         fs::write(dir.join("export_manifest.json"), manifest_text).expect("write manifest");
+    }
+
+    /// A bundle of released place changes only: every v1 member empty, and
+    /// place_changes.jsonl holding `changes`.
+    fn place_change_bundle(dir: &Path, changes: &[Value], serials: &[i64]) {
+        let rows = BundleRows {
+            tasks: vec![],
+            review_decisions: vec![],
+            task_acceptances: vec![],
+            evidence_drafts: vec![],
+            evidence_versions: vec![],
+            review_snapshots: vec![],
+        };
+        let (mut files_field, mut disk) = default_files_field_and_disk(&rows, &DEFAULT_ORDER);
+        let bytes = jsonl_bytes(changes);
+        files_field.push(json!({
+            "filename": PLACE_CHANGES_FILE,
+            "content_type": "application/x-ndjson",
+            "record_count": split_nonempty_lines(&bytes).len(),
+            "sha256": sha256_hex(&bytes),
+            "byte_length": bytes.len(),
+        }));
+        files_field.sort_by(|a, b| a["filename"].as_str().cmp(&b["filename"].as_str()));
+        disk.insert(PLACE_CHANGES_FILE.to_owned(), bytes);
+        let mut fields = manifest_fields(&rows, files_field);
+        fields.insert("included_place_change_serials".to_owned(), json!(serials));
+        write_bundle(dir, &seal_manifest(fields), &disk);
+    }
+
+    fn released_change(serial: i64) -> Value {
+        json!({
+            "change_serial": serial,
+            "state": "released",
+            "lane": 1,
+            "checklist": [{"check": "C1", "result": "pass"}, {"check": "C2", "result": "pass"}],
+            "decision": {"outcome": "accepted"},
+            "release": {"place_version": format!("v{serial}")},
+            "events": [{"kind": "opened"}, {"kind": "accepted"}, {"kind": "released"}],
+        })
+    }
+
+    #[test]
+    fn a_bundle_of_released_place_changes_verifies() {
+        let dir = unique_temp_dir("place-changes");
+        place_change_bundle(&dir, &[released_change(10001)], &[10001]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            report.valid,
+            "expected valid, got errors: {:?}",
+            report.errors
+        );
+    }
+
+    #[test]
+    fn an_open_or_unlisted_place_change_is_refused() {
+        let dir = unique_temp_dir("place-changes-bad");
+        let mut open = released_change(10002);
+        open["state"] = json!("open");
+        open["checklist"] = json!([{"check": "C1", "result": "fail"}]);
+        place_change_bundle(&dir, &[released_change(10001), open], &[10001]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        let text = format!("{:?}", report.errors);
+        assert!(text.contains("not released"), "{text}");
+        assert!(text.contains("failed check"), "{text}");
+        assert!(text.contains("included_place_change_serials"), "{text}");
     }
 
     #[test]

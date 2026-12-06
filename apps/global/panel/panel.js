@@ -239,7 +239,10 @@ export async function start(host) {
         errorEl.hidden = true;
         try {
           if (act === "accept" || act === "decline") await call("mutation", "placeChanges:decide", { serial, outcome: act === "accept" ? "accepted" : "declined", note });
-          if (act === "release") await call("mutation", "placeChanges:release", { serial, note: "" });
+          if (act === "release") {
+            const res = await call("mutation", "placeChanges:release", { serial, note: "" });
+            body.innerHTML = `<p class="pow-saved" role="status" data-released="${serial}" data-bundle="${esc(res.bundle_id)}">Released change ${serial}. Frozen as export bundle ${esc(res.bundle_id)}.</p>`;
+          }
           await refresh();
         } catch (err) {
           errorEl.textContent = err instanceof Error ? err.message : String(err);

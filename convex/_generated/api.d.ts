@@ -54,6 +54,7 @@ import type * as lib_occupancyImport from "../lib/occupancyImport.js";
 import type * as lib_partialDates from "../lib/partialDates.js";
 import type * as lib_placeExport from "../lib/placeExport.js";
 import type * as lib_placeRefs from "../lib/placeRefs.js";
+import type * as lib_placeChangeBundle from "../lib/placeChangeBundle.js";
 import type * as lib_placeChangeChecks from "../lib/placeChangeChecks.js";
 import type * as lib_placeRegistry from "../lib/placeRegistry.js";
 import type * as lib_portalContracts from "../lib/portalContracts.js";
@@ -141,6 +142,7 @@ declare const fullApi: ApiFromModules<{
   "lib/partialDates": typeof lib_partialDates;
   "lib/placeExport": typeof lib_placeExport;
   "lib/placeRefs": typeof lib_placeRefs;
+  "lib/placeChangeBundle": typeof lib_placeChangeBundle;
   "lib/placeChangeChecks": typeof lib_placeChangeChecks;
   "lib/placeRegistry": typeof lib_placeRegistry;
   "lib/portalContracts": typeof lib_portalContracts;

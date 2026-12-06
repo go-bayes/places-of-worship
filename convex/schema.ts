@@ -1338,6 +1338,18 @@ export default defineSchema({
     event_hash: v.string(),
   }).index("by_change", ["change_serial"]),
 
+  // the frozen export bundle each release by the lead ends in
+  // (convex/lib/placeChangeBundle.ts): the exact text of every file, kept
+  // unchanged once written
+  place_change_bundles: defineTable({
+    bundle_id: v.string(),
+    change_serials: v.array(v.number()),
+    released_by: v.id("users"),
+    frozen_at: v.number(),
+    manifest_hash: v.string(),
+    files: v.array(v.object({ filename: v.string(), content_type: v.string(), text: v.string() })),
+  }).index("by_bundle_id", ["bundle_id"]),
+
 
   // shared source register: one row per reusable source (a phonebook pdf, a
   // directory), cited from many drafts by source_id while the drafts keep

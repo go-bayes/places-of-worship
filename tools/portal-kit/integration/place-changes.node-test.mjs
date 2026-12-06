@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { KEYS_PATH } from "../lib/backend.mjs";
+import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
 
@@ -51,6 +52,25 @@ test("every write checks the role on the backend", { skip }, async () => {
   await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:release", { serial, note: "" }), /role does not permit/);
   const released = await call("kit-lead", "mutation", "placeChanges:release", { serial, note: "" });
   assert.equal(released.state, "released");
+});
+
+test("a release by the lead ends in a frozen bundle that pow export verify passes", { skip }, async () => {
+  const key = placeKey();
+  const { serial } = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "visited the site", proposal: tradition("christian") });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial, outcome: "accepted", note: "" });
+  const released = await call("kit-lead", "mutation", "placeChanges:release", { serial, note: "" });
+  assert.match(released.bundle_id, /^place-change-release-/);
+  await assert.rejects(call("kit-reviewer", "query", "placeChanges:releaseBundle", { bundleId: released.bundle_id }), /role does not permit/);
+  const bundle = await call("kit-lead", "query", "placeChanges:releaseBundle", { bundleId: released.bundle_id });
+  assert.equal(bundle.manifest_hash, released.manifest_hash);
+  const { dir, manifest } = materialiseBundle(bundle);
+  assert.deepEqual(manifest.included_place_change_serials, [serial]);
+  const rows = bundle.files.find((f) => f.filename === "place_changes.jsonl").text.trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(rows[0].state, "released");
+  assert.equal(JSON.stringify(rows).includes("kit-"), false, "no account subject or user id in the bundle");
+  const report = powExportVerify(dir);
+  assert.equal(report.valid, true, JSON.stringify(report.errors));
+  assert.equal(report.manifest_hash, released.manifest_hash);
 });
 
 test("a repeated proposal returns the first change", { skip }, async () => {

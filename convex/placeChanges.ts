@@ -17,6 +17,7 @@ import { mutation, query } from "./_generated/server";
 import { canReview, requireUser, type ProjectRole } from "./lib/auth";
 import { hasFailure, laneOf, runChecks, type ChecklistEntry, type ProposalEntry } from "./lib/placeChangeChecks";
 import { canonicalJson, sha256 } from "./lib/sha256";
+import { composePlaceChangeBundle, type ReleasedChangeRow } from "./lib/placeChangeBundle";
 
 const SIGNED_IN: readonly ProjectRole[] = ["ra", "reviewer", "pi", "curator", "admin"];
 const PROPOSERS: readonly ProjectRole[] = ["ra", "reviewer", "pi"];
@@ -202,7 +203,49 @@ export const release = mutation({
     const releaseHash = sha256(canonicalJson({ change_serial: row.change_serial, decision_hash: row.decision.decision_hash, by: String(user._id), at: now, place_version: placeVersionAfter }));
     await ctx.db.patch(row._id, { state: "released", release: { by: user._id, at: now, note: args.note.trim(), release_hash: releaseHash, place_version: placeVersionAfter }, updated_at: now });
     await appendEvent(ctx, row.change_serial, "released", user, "pi", now, args.note.trim() || undefined);
-    return { serial: row.change_serial, state: "released" as const, place_version: placeVersionAfter };
+    // the release ends in a frozen export bundle, written in the same transaction
+    const released = await changeOrThrow(ctx, row.change_serial);
+    const bundleId = `place-change-release-${row.change_serial}-${now}`;
+    const built = composePlaceChangeBundle({ bundleId, countryCode: released.country_code ?? "ZZ", createdAt: now, frozenAt: now, rows: [await bundleRow(ctx, released)] });
+    await ctx.db.insert("place_change_bundles", { bundle_id: bundleId, change_serials: [row.change_serial], released_by: user._id, frozen_at: now, manifest_hash: built.manifestHash, files: built.files });
+    return { serial: row.change_serial, state: "released" as const, place_version: placeVersionAfter, bundle_id: bundleId, manifest_hash: built.manifestHash };
+  },
+});
+
+// a released change as its bundle row: pseudonyms for every person, hashes
+// for every decision, and no note
+async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<ReleasedChangeRow> {
+  const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", row.change_serial)).collect();
+  return {
+    change_serial: row.change_serial,
+    place_key: row.place_key,
+    place_label: row.place_label ?? null,
+    country_code: row.country_code ?? null,
+    location: row.location ?? null,
+    base_version: row.base_version,
+    content_hash: row.content_hash,
+    author: pseudonymOf(row.author_user_id),
+    author_kind: row.author_kind,
+    basis: row.basis ?? null,
+    proposal: row.proposal,
+    checklist: row.checklist,
+    lane: row.lane,
+    state: row.state,
+    decision: row.decision ? { outcome: row.decision.outcome, by: pseudonymOf(row.decision.by), at: row.decision.at, decision_hash: row.decision.decision_hash } : null,
+    release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, release_hash: row.release.release_hash } : null,
+    events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.at, event_hash: e.event_hash })),
+    created_at: row.created_at,
+  };
+}
+
+// the lead reads a frozen release bundle back, file by file, to materialise it
+export const releaseBundle = query({
+  args: { bundleId: v.string() },
+  handler: async (ctx, args) => {
+    await requireUser(ctx, RELEASERS);
+    const bundle = await ctx.db.query("place_change_bundles").withIndex("by_bundle_id", (q) => q.eq("bundle_id", args.bundleId)).unique();
+    if (!bundle) throw new Error(`Bundle ${args.bundleId} does not exist.`);
+    return { bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, frozen_at: bundle.frozen_at, change_serials: bundle.change_serials, files: bundle.files };
   },
 });
 
