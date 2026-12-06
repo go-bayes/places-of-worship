@@ -84,7 +84,7 @@ for (const engine of ENGINES) {
       let { card, placeKey } = await openCathedral(t.page);
       await as("kit-reviewer", "mutation", "judgements:setJudging", { placeKey, on: false });
       const { version } = await as("kit-reviewer", "query", "placeChanges:forPlace", { placeKey });
-      const change = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `m-${randomUUID().replace(/-/g, "")}`, placeKey, placeLabel: CATHEDRAL.name, baseVersion: version, basis: "https://example.org/m", proposal: [{ facet: "denomination", value: `Anglican ${Date.now()}`, reason: "parish notice [stub:flag-C4]" }] });
+      const change = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `m-${randomUUID().replace(/-/g, "")}`, placeKey, placeLabel: CATHEDRAL.name, baseVersion: version, basis: "https://example.org/m", proposal: [{ facet: "denomination", value: ["Methodist", "Presbyterian", "Baptist", "Lutheran", "Brethren"][Date.now() % 5], reason: "parish notice [stub:flag-C4]" }] });
       await t.page.keyboard.press("Escape");
       ({ card } = await openCathedral(t.page));
       const section = card.locator(".pow-judging");

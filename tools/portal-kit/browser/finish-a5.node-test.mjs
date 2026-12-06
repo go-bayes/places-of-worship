@@ -145,7 +145,8 @@ for (const engine of ENGINES) {
       const look = await items.first().locator("fieldset").evaluate((el) => {
         const probe = document.createElement("div");
         probe.style.cssText = "border:1px solid var(--chrome-line);border-radius:var(--r-md)";
-        document.body.appendChild(probe);
+        // beside the fieldset, so the probe reads the tokens of the same scope
+        el.parentElement.appendChild(probe);
         const want = getComputedStyle(probe);
         const got = getComputedStyle(el);
         const out = { got: [got.borderTopColor, got.borderTopLeftRadius, got.borderTopStyle], want: [want.borderTopColor, want.borderTopLeftRadius, "solid"] };

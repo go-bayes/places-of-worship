@@ -314,7 +314,7 @@ const PERSONAL_DETAIL = {
 };
 const NO_LOCATION = {
   reason: "It has no location, so there is nothing to release at a generalised location.",
-  remedy: "Withhold it. Its author can propose it again with a location.",
+  remedy: "Withhold it, or its author can withdraw it; either way its author can propose it again with a location.",
 };
 // lane 3 offers the lead only "withhold" when the change holds a personal
 // detail or has no location to generalise; null when release is open too
