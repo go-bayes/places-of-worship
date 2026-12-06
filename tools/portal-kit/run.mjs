@@ -13,17 +13,24 @@
 //   --skip-existing                        skip the repository's own node checks
 //   --no-timings                           skip the timing table (always skipped when CI is set)
 //   --no-backend      POW_KIT_NO_BACKEND=1 serve and test signed-out surfaces only (continuous integration)
+//   --preview         POW_KIT_PREVIEW=1    add the preview sign-in route to the loopback backend, with a
+//                                          throwaway passphrase and key, for the preview's browser tests
+//                                          (the hosted preview is deployed by preview/deploy.mjs)
+//   each engine in --engines runs every browser test file; an engine other than
+//   chromium runs them through lib/engine.mjs, and the summary names each
+//   failing test by engine (out/browser-<engine>.tap)
 //   POW_KIT_PORT_LOCK a directory taken with mkdir for the port while the site is up;
 //                     the kit waits for it (POW_KIT_LOCK_WAIT_S, default 900)
 //
 // every backend command runs without CONVEX_DEPLOYMENT and CONVEX_DEPLOY_KEY
 // against the loopback backend; the site is served through the local switch.
 import { spawn } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { KEYS_PATH, KIT_DIR, REPO, prepareOverlay, readFixture, seed, startBackend } from "./lib/backend.mjs";
+import { KEYS_PATH, KIT_DIR, OVERLAY as OVERLAY_DIR, REPO, prepareOverlay, readFixture, seed, startBackend } from "./lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "./lib/issuer.mjs";
 import { localTargets } from "./lib/local-switch.mjs";
+import { KIT_PREVIEW_ORIGIN, addPreviewToOverlay, enableLocalPreview, makePassphrase, makeSigningKey } from "./lib/preview.mjs";
 import { startServer } from "./lib/serve.mjs";
 
 const argv = process.argv.slice(2);
@@ -38,6 +45,8 @@ const cloudPort = Number(flag("--cloud-port") || process.env.POW_KIT_CLOUD_PORT 
 const engines = flag("--engines") || process.env.POW_KIT_ENGINES || "chromium";
 const runs = flag("--runs") || process.env.POW_KIT_RUNS || "20";
 const noBackend = argv.includes("--no-backend") || process.env.POW_KIT_NO_BACKEND === "1";
+const preview = !noBackend && (argv.includes("--preview") || process.env.POW_KIT_PREVIEW === "1");
+const previewEnv = {};
 const lock = process.env.POW_KIT_PORT_LOCK;
 const OUT = join(KIT_DIR, "out");
 
@@ -69,10 +78,20 @@ const targets = localTargets({ cloudPort, sitePort: cloudPort + 1 });
 let backend = null;
 if (!noBackend) {
   prepareOverlay();
+  const previewKey = preview ? makeSigningKey() : null;
+  if (previewKey) addPreviewToOverlay(OVERLAY_DIR, previewKey.jwks);
   backend = await startBackend({ cloudPort, sitePort: cloudPort + 1 });
   cleanups.push(() => backend.stop());
   const seeded = seed(readFixture());
   console.log(`portal kit: local backend ${targets.cloud}, fixture seeded ${seeded.replace(/\s+/g, " ")}`);
+  if (previewKey) {
+    // a throwaway passphrase for the loopback backend only; the hosted
+    // preview's passphrase never passes through the kit's runs
+    const passphrase = makePassphrase();
+    const accounts = enableLocalPreview(readFixture(), previewKey, passphrase);
+    Object.assign(previewEnv, { POW_KIT_PREVIEW_PASSPHRASE: passphrase, POW_KIT_PREVIEW_ORIGIN: KIT_PREVIEW_ORIGIN });
+    console.log(`portal kit: preview route on the local backend, accounts seeded ${accounts.replace(/\s+/g, " ")}`);
+  }
 }
 if (lock) {
   // wait for the port's lock: another run holds it only while it runs
@@ -124,22 +143,41 @@ const testFiles = (dir) => readdirSync(join(KIT_DIR, dir)).filter((f) => f.endsW
 // and nothing else (a lane's quick run; the full run takes every step)
 const only = (process.env.POW_KIT_ONLY || "").split(",").map((s) => s.trim()).filter(Boolean);
 const browserFiles = () => testFiles("browser").filter((f) => !only.length || only.some((w) => f.includes(w)));
-const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "" };
+const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "", POW_KIT_PORT: String(port), ...previewEnv };
 if (!only.length) await step("kit unit tests", process.execPath, ["--test", ...testFiles("tests")]);
 if (!only.length && !argv.includes("--skip-existing")) {
   await step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
   await step("csp stamp check", process.execPath, ["scripts/stamp_csp.mjs", "--check"]);
 }
 if (!noBackend && !only.length) await step("sign-in against the local backend", process.execPath, ["--test", ...testFiles("integration")], env);
-await step("browser tests", process.execPath, ["--test", "--test-concurrency=1", ...browserFiles()], env);
+// every browser test file in each engine; the tap file of each pass names
+// the failures, and a pass in which the guard recorded a live attempt fails
+const failures = {};
+mkdirSync(OUT, { recursive: true });
+for (const engine of engines.split(",").map((s) => s.trim()).filter(Boolean)) {
+  const tap = join(OUT, `browser-${engine}.tap`);
+  const liveLog = join(OUT, `live-attempts-${engine}.txt`);
+  rmSync(liveLog, { force: true });
+  const preload = engine === "chromium" ? [] : ["--import", join(KIT_DIR, "lib", "engine.mjs")];
+  const reporters = ["--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=tap", `--test-reporter-destination=${tap}`];
+  const label = engine === "chromium" ? "browser tests" : `browser tests (${engine})`;
+  await step(label, process.execPath, [...preload, "--test", "--test-concurrency=1", ...reporters, ...browserFiles()], { ...env, POW_KIT_ENGINES: engine, POW_KIT_BROWSER: engine, POW_KIT_LIVE_LOG: liveLog });
+  failures[engine] = existsSync(tap) ? readFileSync(tap, "utf8").split("\n").filter((l) => /^\s*not ok \d+ - /.test(l)).map((l) => l.replace(/^\s*not ok \d+ - /, "").replace(/\s+#.*$/, "")) : [];
+  const live = existsSync(liveLog) ? readFileSync(liveLog, "utf8").trim() : "";
+  if (live) {
+    steps.push({ name: `${label}: attempts on a hosted backend were recorded and blocked`, ok: false, ms: 0 });
+    failures[engine].push(`hosted backend attempts: ${live.split("\n").length}`);
+  }
+}
 // timings are taken locally only: shared runners are too uneven to time on
 if (!only.length && !argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);
 
 mkdirSync(OUT, { recursive: true });
-const summary = { finished_at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000), root, site, steps };
+const summary = { finished_at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000), root, site, steps, browser_failures: failures };
 writeFileSync(join(OUT, "run-summary.json"), JSON.stringify(summary, null, 2));
 console.log("\nportal kit summary");
 for (const s of steps) console.log(`  ${s.ok ? "pass" : "FAIL"}  ${s.name}  ${(s.ms / 1000).toFixed(1)} s`);
+for (const [engine, names] of Object.entries(failures)) for (const name of names) console.log(`  failed in ${engine}: ${name}`);
 console.log(`  total ${summary.seconds} s; timing table in ${join("tools/portal-kit/out", "timings.txt")}`);
 cleanup();
 process.exit(steps.every((s) => s.ok) ? 0 : 1);
