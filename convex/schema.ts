@@ -1336,6 +1336,7 @@ export default defineSchema({
     .index("by_place_key", ["place_key"])
     .index("by_state", ["state"])
     .index("by_state_lane", ["state", "lane"])
+    .index("by_author", ["author_user_id"])
     .index("by_grid_cell", ["grid_cell"])
     .index("by_import_batch", ["import_batch_id"]),
 

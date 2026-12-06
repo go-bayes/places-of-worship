@@ -339,6 +339,24 @@ test("lane c's contract: the import proposes open changes only, as the service r
   assert.equal((await call("kit-service", "query", "placeChanges:importStatus", { importBatchId: batch })).by_state.withdrawn, 2);
 });
 
+test("lane c's counts: each contributor's proposed, accepted and declined, from the change records; a contributor reads only their own row", { skip }, async () => {
+  const before = (await call("kit-ra", "query", "placeChanges:contributorCounts", {})).contributors;
+  assert.equal(before.length, 1);
+  const raKey = await key("kit-ra");
+  assert.equal(before[0].pseudonym, raKey);
+  const acc = await accepted();
+  const dec = await propose("kit-ra", { placeKey: osmKey(), proposal: [entry("tradition", "taoist")] });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: dec.serial, outcome: "declined", note: "the sign reads otherwise" });
+  const after = (await call("kit-ra", "query", "placeChanges:contributorCounts", {})).contributors[0];
+  assert.equal(after.proposed, before[0].proposed + 2);
+  assert.equal(after.accepted, before[0].accepted + 1);
+  assert.equal(after.declined, before[0].declined + 1);
+  const all = (await call("kit-reviewer", "query", "placeChanges:contributorCounts", {})).contributors;
+  assert.ok(all.length >= 2);
+  assert.ok(all.every((c) => /^contributor-[0-9a-f]{6}$/.test(c.pseudonym)), "pseudonyms only");
+  void acc;
+});
+
 test("b3: the candidate layer gives a contributor no restricted task, and a reviewer sees it marked", { skip }, async () => {
   const ra = await call("kit-ra", "query", "placeChanges:candidates", {});
   const rv = await call("kit-reviewer", "query", "placeChanges:candidates", {});

@@ -842,3 +842,37 @@ export const withdrawImport = mutation({
     return { withdrawn };
   },
 });
+
+// each contributor's counts, from the change records alone: proposed,
+// accepted (now accepted or released), declined, accepted after revision,
+// open and withdrawn. a reviewer or the lead reads every contributor; anyone
+// else reads their own row. read through the author index
+export const contributorCounts = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx, SIGNED_IN);
+    const authors: Id<"users">[] = canReview(user.roles) ? (await ctx.db.query("users").take(2000)).map((u) => u._id) : [user._id];
+    const contributors = [];
+    for (const author of authors) {
+      const rows = await ctx.db.query("place_changes").withIndex("by_author", (q) => q.eq("author_user_id", author)).collect();
+      if (!rows.length) continue;
+      let acceptedAfterRevision = 0;
+      for (const r of rows) {
+        if (r.decision?.outcome !== "accepted") continue;
+        const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", r.change_serial)).collect();
+        if (events.some((e) => (e.kind as string) === "revised" && e.at < r.decision!.at)) acceptedAfterRevision += 1;
+      }
+      contributors.push({
+        pseudonym: pseudonymOf(author),
+        author_kind: rows[0].author_kind,
+        proposed: rows.length,
+        accepted: rows.filter((r) => r.decision?.outcome === "accepted").length,
+        declined: rows.filter((r) => r.decision?.outcome === "declined").length,
+        accepted_after_revision: acceptedAfterRevision,
+        open: rows.filter((r) => r.state === "open").length,
+        withdrawn: rows.filter((r) => r.state === "withdrawn").length,
+      });
+    }
+    return { contributors };
+  },
+});
