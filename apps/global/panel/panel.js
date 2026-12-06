@@ -600,7 +600,8 @@ export async function start(host) {
           }
           try { localStorage.removeItem(key); if (d.basis.trim()) localStorage.setItem(basisKey, d.basis.trim()); } catch {}
           const n = proposal.length;
-          const el = say(`Saved: ${count(1, "change", "changes")} (change ${res.serial}${res.repeated ? ", already saved" : ""}) with ${count(n, "value", "values")}${replaced}.`);
+          // the count is what was written: a repeat writes nothing new
+          const el = say(res.repeated ? `Already saved as change ${res.serial}: nothing new was written.` : `Saved: ${count(1, "change", "changes")} (change ${res.serial}) with ${count(n, "value", "values")}${replaced}.`);
           el.dataset.serial = String(res.serial);
           if (isReviewer || revising || place.nomination) body.innerHTML = ""; else openEditor();
           await refresh();

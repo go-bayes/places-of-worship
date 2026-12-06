@@ -160,3 +160,219 @@ test("two tabs: a save from a tab the account left is refused in the browser bef
   await t.page.locator(".pow-session-note").waitFor({ timeout: 8000 });
   await t.ctx.close();
 });
+
+// ---- regression rows 16 to 20 and the panel's acceptance points -----------
+const savedSerial = async (card) => card.locator(".pow-saved[data-serial]").getAttribute("data-serial");
+
+for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
+  test(`row 19 (${label}): each claim is corrected singly, with its current value, a labelled value and its own reason; the save counts changes (row 18)`, { skip }, async () => {
+    const t = await open(size);
+    await signInAs(t.page, "kit-ra");
+    const card = await openPlaceByName(t, CATHEDRAL.name);
+    await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+    await editor(card);
+    for (const facet of ["name", "tradition", "denomination", "worship_use", "start_year", "end_year"]) {
+      const claim = card.locator(`.pow-claim[data-facet="${facet}"]`);
+      assert.equal(await claim.count(), 1, `a line for ${facet}`);
+      assert.match(await claim.locator(".pow-now").innerText(), /^now: /);
+      assert.equal(await claim.locator(`[name="${facet}"]`).count(), 1);
+    }
+    await card.locator('select[name="tradition"]').selectOption("christian");
+    await card.locator('[name="reason:tradition"]').fill(`Cathedral of the Anglican diocese (${label}, ${Date.now()})`);
+    await card.locator('select[name="worship_use"]').selectOption("in_use");
+    await card.locator('[name="reason:worship_use"]').fill("Service times on the door");
+    await card.locator('input[name="basis"]').fill("visited on 6 December 2026");
+    await card.locator('button[type="submit"]').click();
+    const saved = card.locator(".pow-saved[data-serial]");
+    await saved.waitFor();
+    const text = await saved.innerText();
+    assert.match(text, /^Saved: 1 change \(change \d+\) with 2 values\.$/);
+    assert.doesNotMatch(text, /row/i);
+    const serial = await saved.getAttribute("data-serial");
+    const change = card.locator(`.pow-change[data-serial="${serial}"]`);
+    await change.waitFor();
+    const rows = await change.locator(".pow-proposal li").allInnerTexts();
+    assert.equal(rows.length, 2);
+    assert.match(rows.join(" | "), /Tradition: christian because Cathedral/);
+    assert.match(rows.join(" | "), /Worship use: in_use because Service times/);
+    if (t.phone) assert.ok((await card.boundingBox()).width <= 375);
+    await t.page.screenshot({ path: join(ROOT, `tools/portal-kit/out/a-claims-${t.phone ? "phone" : "laptop"}.png`) });
+    assert.deepEqual(quietErrors(t.errors), []);
+    await t.ctx.close();
+  });
+}
+
+test("row 16: a change that cannot be accepted shows its reason and remedy instead of Accept; the author revises it and Accept appears", { skip }, async () => {
+  const t = await open(LAPTOP);
+  await signInAs(t.page, "kit-ra");
+  let card = await openPlaceByName(t, CATHEDRAL.name);
+  await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+  await editor(card);
+  await card.locator('select[name="tradition"]').selectOption("christian");
+  await card.locator('[name="reason:tradition"]').fill(`The sign names the diocese (${Date.now()})`);
+  await card.locator('button[type="submit"]').click();
+  const first = await savedSerial(card);
+  const mine = card.locator(`.pow-change[data-serial="${first}"]`);
+  await mine.waitFor();
+  assert.match(await mine.locator('[data-why="author"]').innerText(), /cannot be accepted yet: C1 Source failed\. To fix it, choose Revise and say what was seen or read/);
+  // the reviewer sees why Accept is missing and what can be done
+  const r = await open(LAPTOP);
+  await signInAs(r.page, "kit-reviewer");
+  card = await openPlaceByName(r, CATHEDRAL.name);
+  const theirs = card.locator(`.pow-change[data-serial="${first}"]`);
+  await theirs.waitFor({ timeout: 30000 });
+  assert.equal(await theirs.locator('[data-act="accept"]').count(), 0);
+  assert.match(await theirs.locator('[data-why="accept"]').innerText(), /Accept is not offered: C1 Source failed\. The author can revise it/);
+  assert.equal(await theirs.locator('[data-act="decline"]').count(), 1);
+  // the author revises: a new change, the first withdrawn
+  card = t.page.locator(".place-card-popup");
+  await mine.locator('[data-act="revise"]').click();
+  assert.equal(await card.locator('select[name="tradition"]').inputValue(), "christian");
+  await card.locator('input[name="basis"]').fill("https://example.org/cathedral");
+  await card.locator('button[type="submit"]').click();
+  await card.locator(".pow-saved", { hasText: `replacing change ${first}, which is withdrawn` }).waitFor();
+  const second = await savedSerial(card);
+  await card.locator(`.pow-change[data-serial="${first}"][data-state="withdrawn"]`).waitFor({ state: "attached" });
+  // released, declined and withdrawn changes are folded below the open ones
+  assert.equal(await card.locator(`details.pow-closed .pow-change[data-serial="${first}"]`).count(), 1);
+  await r.page.reload();
+  await r.page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+  card = await openPlaceByName(r, CATHEDRAL.name);
+  await card.locator(`.pow-change[data-serial="${second}"] [data-act="accept"]`).waitFor({ timeout: 30000 });
+  assert.deepEqual(quietErrors(t.errors), []);
+  await t.ctx.close();
+  await r.ctx.close();
+});
+
+test("row 20: a key typed in the note goes into the note, the hint says how to leave it, and the decision key works once out of it", { skip }, async () => {
+  const t = await open(LAPTOP);
+  await signInAs(t.page, "kit-ra");
+  let card = await openPlaceByName(t, CATHEDRAL.name);
+  await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+  await editor(card);
+  await card.locator('select[name="worship_use"]').selectOption("unknown");
+  await card.locator('[name="reason:worship_use"]').fill(`No sign of services from the street (${Date.now()})`);
+  await card.locator('input[name="basis"]').fill("street view, 2025 imagery");
+  await card.locator('button[type="submit"]').click();
+  const serial = await savedSerial(card);
+  await t.ctx.close();
+  const r = await open(LAPTOP);
+  await signInAs(r.page, "kit-reviewer");
+  card = await openPlaceByName(r, CATHEDRAL.name);
+  const change = card.locator(`.pow-change[data-serial="${serial}"]`);
+  await change.waitFor({ timeout: 30000 });
+  const note = change.locator(".pow-note");
+  await note.click();
+  await r.page.keyboard.type("duplicate of a draft");
+  assert.equal(await note.inputValue(), "duplicate of a draft");
+  assert.equal(await change.getAttribute("data-state"), "open", "letters in the note decide nothing");
+  const hintId = await note.getAttribute("aria-describedby");
+  assert.match(await r.page.locator(`#${hintId}`).innerText(), /letters are typed into the note; press Esc to leave it/);
+  assert.ok(await r.page.locator(`#${hintId}`).isVisible());
+  await r.page.keyboard.press("Escape");
+  assert.equal(await r.page.evaluate(() => document.activeElement?.classList.contains("pow-change")), true, "Esc leaves the note for the change");
+  assert.equal(await r.page.locator(".place-card-popup").count(), 1, "Esc in the note does not close the card");
+  await r.page.keyboard.press("d");
+  await card.locator(".pow-saved", { hasText: `Declined: 1 change (change ${serial})` }).waitFor();
+  assert.deepEqual(quietErrors(r.errors), []);
+  await r.ctx.close();
+});
+
+test("the commonest edit takes four actions: click the place, choose the tradition, a reason with its link, Save", { skip }, async () => {
+  const t = await open(LAPTOP);
+  await signInAs(t.page, "kit-ra");
+  let actions = 0;
+  const card = await openPlaceByName(t, CATHEDRAL.name); actions += 1;
+  await card.locator('select[name="tradition"]').waitFor({ timeout: 30000 });
+  await card.locator('select[name="tradition"]').selectOption("christian"); actions += 1;
+  await card.locator('[name="reason:tradition"]').fill(`Diocese website lists it https://example.org/diocese/cathedral?at=${Date.now()}`); actions += 1;
+  await card.locator('button[type="submit"]').click(); actions += 1;
+  const serial = await savedSerial(card);
+  const change = card.locator(`.pow-change[data-serial="${serial}"]`);
+  await change.waitFor();
+  const notPassed = await change.locator(".pow-check:not(.pow-check-pass)").allInnerTexts();
+  assert.ok(!notPassed.some((s) => /^C1 /.test(s)), `the link in the reason is the source: ${notPassed.join(", ")}`);
+  assert.deepEqual(notPassed.filter((s) => !/^C4 /.test(s)), [], "only a duplicate flag (other open changes on the test place) may remain");
+  assert.ok(actions <= 4, `${actions} actions`);
+  console.log(`commonest edit: ${actions} actions from the click to a saved change`);
+  await t.ctx.close();
+});
+
+for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
+  test(`row 17 (${label}): a candidate's card has the map, Directions and Street View; the "Move Closer" hint does not cover it`, { skip }, async () => {
+    const t = await open(size);
+    await signInAs(t.page, "kit-ra", `#map=17/${CANDIDATE.lat}/${CANDIDATE.lon}`);
+    await t.page.waitForFunction(() => typeof map !== "undefined" && map.getLayer("pow-candidates-shape") && map.queryRenderedFeatures({ layers: ["pow-candidates-shape"] }).length > 0, null, { timeout: 30000 });
+    const pt = await t.page.evaluate((c) => { const p = map.project([c.lon, c.lat]); const r = map.getCanvas().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; }, CANDIDATE);
+    await tapAt(t, t.page, pt.x, pt.y);
+    const card = t.page.locator(".pow-candidate-popup");
+    await card.locator(".pow-mark-candidate").waitFor();
+    const sv = await card.locator('a[data-link="streetview"]').getAttribute("href");
+    assert.match(sv, /map_action=pano&viewpoint=33\.770200,-84\.365500/);
+    assert.match(await card.locator('a[data-link="directions"]').getAttribute("href"), /destination=33\.770200,-84\.365500/);
+    assert.match(await card.locator('a[data-link="osm"]').getAttribute("href"), /openstreetmap\.org/);
+    await t.page.waitForTimeout(300);
+    const hint = await t.page.evaluate(() => { const h = document.getElementById("click-hint"); if (!h) return { shown: false }; const s = getComputedStyle(h); return { shown: s.visibility !== "hidden" && s.display !== "none" && h.classList.contains("visible") && h.textContent.length > 0 }; });
+    assert.equal(hint.shown, false, "the Move Closer hint is not over the card");
+    await t.page.keyboard.press("Escape");
+    // a case with no location says why it has no map and how to give it one;
+    // on the phone the contribute sheet gives way so the card is above it
+    await t.page.click(t.phone ? "#contribute-go" : "#contribute-toggle");
+    await t.page.locator("#pow-no-location button", { hasText: "Fixture Lost Chapel" }).click();
+    const lost = t.page.locator(".pow-candidate-popup", { hasText: "Fixture Lost Chapel" });
+    await lost.locator('[data-why="no-location"]').waitFor();
+    assert.match(await lost.locator('[data-why="no-location"]').innerText(), /No location yet.*Nominate missing PoW/);
+    assert.equal(await t.page.locator("#contribute-panel").isVisible(), false, "the contribute sheet gave way");
+    await t.page.screenshot({ path: join(ROOT, `tools/portal-kit/out/a-candidate-${t.phone ? "phone" : "laptop"}.png`) });
+    assert.deepEqual(quietErrors(t.errors), []);
+    await t.ctx.close();
+  });
+}
+
+test("nominate missing PoW by keyboard alone: the arrow keys move the pin, Enter places it, the nomination saves as a candidate", { skip }, async () => {
+  const t = await open(LAPTOP);
+  await signInAs(t.page, "kit-ra", "#map=16/-41.2900/174.7700");
+  await t.page.click("#contribute-toggle");
+  await t.page.locator("#pow-nominate").focus();
+  await t.page.keyboard.press("Enter");
+  await t.page.locator(".pow-pin-bar").waitFor();
+  assert.equal(await t.page.evaluate(() => document.activeElement?.dataset.act), "pin-here");
+  const start = await t.page.evaluate(() => map.getCenter());
+  for (let i = 0; i < 4; i += 1) await t.page.keyboard.press("ArrowRight");
+  await t.page.keyboard.press("Enter");
+  const card = t.page.locator(".pow-nomination-popup");
+  await card.locator('input[name="name"]').waitFor();
+  await card.locator('input[name="name"]').focus();
+  const chapel = `Fixture Keyboard Chapel ${Date.now() % 100000}`;
+  await t.page.keyboard.type(chapel);
+  await card.locator('textarea[name="reason:name"]').focus();
+  await t.page.keyboard.type("Name on the gate");
+  await card.locator('select[name="tradition"]').focus();
+  await t.page.keyboard.press("ArrowDown"); // christian
+  await card.locator('textarea[name="reason:tradition"]').focus();
+  await t.page.keyboard.type("Cross on the roof");
+  await card.locator('input[name="basis"]').focus();
+  await t.page.keyboard.type("visited on 6 December 2026");
+  await card.locator('button[type="submit"]').focus();
+  await t.page.keyboard.press("Enter");
+  const saved = card.locator(".pow-saved[data-serial]");
+  await saved.waitFor();
+  assert.match(await saved.innerText(), /^Saved: 1 change \(change \d+\) with 2 values\.$/);
+  const placed = await t.page.evaluate((name) => (map.getSource("pow-candidates").serialize().data.features || []).find((f) => f.properties.label === name)?.geometry.coordinates, chapel);
+  assert.ok(placed, "the nomination is drawn as a candidate");
+  assert.ok(placed[0] > start.lng, "the pin moved east with the arrow key");
+  assert.deepEqual(quietErrors(t.errors), []);
+  await t.ctx.close();
+});
+
+test("a refused or expired session says so and gives a way back to sign-in", { skip }, async () => {
+  const t = await open(LAPTOP);
+  await t.ctx.addInitScript(() => { try { localStorage.setItem("powConvexAuth:v1", JSON.stringify({ token: "expired.token.value", saved_at: 1 })); } catch {} });
+  await t.page.goto(`${SITE}/apps/global/${CATHEDRAL.hash}`);
+  const note = t.page.locator(".pow-session-note");
+  await note.waitFor({ timeout: 30000 });
+  assert.match(await note.innerText(), /sign-in was refused or has expired/);
+  const href = await note.locator('a[data-act="sign-in-again"]').getAttribute("href");
+  assert.match(href, /sign-in\.html\?return=/);
+  await t.ctx.close();
+});
