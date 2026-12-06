@@ -1308,7 +1308,8 @@ function renderContributeRoutes() {
     const about = CONTRIBUTE_ROUTES.repo
       ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
       : "";
-    minorHost.innerHTML = review + about;
+    const signIn = powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in</a>`;
+    minorHost.innerHTML = signIn + review + about;
   }
 }
 function setContributeOpen(open, opener = null) {
@@ -2877,6 +2878,37 @@ function coordsFromFeature(feature, fallbackLngLat) {
   return null;
 }
 
+// signed-in panels (one interface, roles as panels): a session saved on this
+// origin, by the contributor portal or the map's own sign-in page, loads the
+// panel module once the map is idle. signed out, nothing more loads and no
+// request is made; the card and its links stay as they are
+const POW_SESSION_KEY = "powConvexAuth:v1";
+function powSessionSaved() {
+  try { return Boolean(localStorage.getItem(POW_SESSION_KEY)); } catch { return false; }
+}
+let powPanelLoad = null;
+let powLastPlace = null;
+function powPanel() {
+  if (!powPanelLoad && powSessionSaved()) {
+    powPanelLoad = import(new URL("../global/panel/panel.js", new URL(SHARED_BASE, location.href)).href)
+      .then((m) => m.start({ map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
+      .catch((err) => { console.warn("signed-in panel did not load", err); return null; });
+  }
+  return powPanelLoad;
+}
+function powSignInHref() {
+  return `${new URL("../global/sign-in.html", new URL(SHARED_BASE, location.href)).href}?return=${encodeURIComponent(location.href)}`;
+}
+// the open place rides through sign-in, so the person returns to it
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("#contribute-sign-in")) return;
+  const args = activePlaceReviseArgs || powLastPlace;
+  const props = args && args[3];
+  try {
+    if (props && props.id) sessionStorage.setItem("pow:return-place", JSON.stringify({ id: props.id, lat: Number(args[1]), lng: Number(args[2]), zoom: map.getZoom() }));
+  } catch {}
+});
+
 // only one place popup at a time: repeated opens were stacking
 // translucent copies on the same spot, each needing its own close
 let activePlacePopup = null;
@@ -2932,6 +2964,12 @@ function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   activePossiblePopup = possibleProps ? { popup, props: possibleProps } : null;
   labelCard(popup);
   makePopupDraggable(popup);
+  // the signed-in panel, when loaded, fills its slot in the card (a test
+  // that lifts this function out of the module has neither binding)
+  if (typeof powPanelLoad !== "undefined") {
+    if (reviseArgs) powLastPlace = reviseArgs;
+    if (powPanelLoad) powPanelLoad.then((panel) => panel && panel.onCard(popup, reviseArgs));
+  }
   // a card opens whole on screen: the camera move that follows its opening
   // (a search, a list row brought into view) and a window resize keep it
   // there; a move by hand afterwards carries it with the map as before
@@ -4383,6 +4421,7 @@ function handleMapPlaceClick(e) {
 }
 
 map.on("click", handleMapPlaceClick);
+if (powSessionSaved()) map.once("idle", () => powPanel());
 
 const cityChips = document.getElementById("cityChips");
 const searchInput = document.getElementById("searchInput");

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Sign in · religionmap.org</title>
+  <link href="../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
+  <link href="panel/panel.css" rel="stylesheet">
+</head>
+<body class="pow-sign-in">
+  <main class="pow-sign-in-main">
+    <h1>Sign in</h1>
+    <p>For invited contributors. Signing in returns you to the map where you were.</p>
+    <p id="sign-in-state" role="status"></p>
+    <p><a id="sign-in-portal" class="pow-btn" href="../regions/nz/verification.html">Sign in through the contributor portal</a></p>
+    <section id="sign-in-test" hidden aria-labelledby="sign-in-test-heading">
+      <h2 id="sign-in-test-heading">Local test accounts</h2>
+      <p>This copy of the site runs against a local test backend. Choose a synthetic account.</p>
+      <div id="sign-in-test-users"></div>
+    </section>
+    <p><a id="sign-in-return" href="./">Back to the map</a></p>
+  </main>
+  <script src="../regions/nz/js/convex-config.js"></script>
+  <script src="panel/sign-in.js"></script>
+</body>
+</html>
