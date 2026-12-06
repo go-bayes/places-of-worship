@@ -2887,13 +2887,21 @@ const POW_SESSION_KEY = "powConvexAuth:v1";
 // call stay inert unless the configured backend is the evidence kit's
 // loopback backend (the kit's server rewrites this address in the copy it
 // serves) or a backend named in POW_PANEL_BACKENDS. the committed list is
-// empty, and the live backend is refused even when listed
+// empty, and the live backend is refused even when listed. on cloudflare's
+// branch preview hosts alone (one label under places-of-worship.pages.dev)
+// the panel uses the preview backend, which holds synthetic places only;
+// every other host, religionmap.org included, keeps the committed backend
 const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
 const POW_PANEL_BACKENDS = [];
+const POW_PANEL_PREVIEW = { backend: "https://bold-fly-61.convex.cloud", host: /^[a-z0-9-]+\.places-of-worship\.pages\.dev$/ };
+function powPanelBackend() {
+  const host = typeof location === "undefined" ? "" : location.hostname;
+  return POW_PANEL_PREVIEW.host.test(host) ? POW_PANEL_PREVIEW.backend : POW_PANEL_BACKEND;
+}
 function powPanelOn() {
-  const url = POW_PANEL_BACKEND;
+  const url = powPanelBackend();
   if (/pastel-goshawk-398\./.test(url)) return false;
-  return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url) || POW_PANEL_BACKENDS.includes(url);
+  return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url) || POW_PANEL_BACKENDS.includes(url) || url === POW_PANEL_PREVIEW.backend;
 }
 function powSessionSaved() {
   if (!powPanelOn()) return false;
@@ -2904,7 +2912,7 @@ let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
     powPanelLoad = import(new URL("../global/panel/panel.js", new URL(SHARED_BASE, location.href)).href)
-      .then((m) => m.start({ backend: POW_PANEL_BACKEND, map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
+      .then((m) => m.start({ backend: powPanelBackend(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
       .then((panel) => { if (panel && activePlacePopup && activePlaceReviseArgs) panel.onCard(activePlacePopup, activePlaceReviseArgs); return panel; })
