@@ -227,6 +227,17 @@ test("the loop at 375 px: sign in from the bar's Contribute, suggest, see the ch
   await card.locator(`.pow-change[data-serial="${serial}"] .pow-check`).first().waitFor();
   const box = await card.boundingBox();
   assert.ok(box.width <= 375, "the card fits the phone's width");
+  // o3: the map's attribution neither shows through the card nor sits over it
+  const attribution = await t.page.evaluate(() => {
+    const el = document.querySelector(".maplibregl-ctrl-attrib");
+    const content = document.querySelector(".place-card-popup .maplibregl-popup-content");
+    if (!el || !content) return { visible: false, opaque: true };
+    const style = getComputedStyle(el);
+    const bg = getComputedStyle(content).backgroundColor;
+    const alpha = /rgba?\(([^)]+)\)/.exec(bg)?.[1].split(",").map((s) => s.trim())[3];
+    return { visible: style.visibility !== "hidden" && style.display !== "none" && el.getBoundingClientRect().height > 0, opaque: alpha === undefined || Number(alpha) === 1 };
+  });
+  assert.deepEqual(attribution, { visible: false, opaque: true });
   await t.page.screenshot({ path: join(ROOT, "tools/portal-kit/out/panel-loop-phone.png") });
   assert.deepEqual(quietErrors(t.errors), []);
   await t.ctx.close();
@@ -255,16 +266,46 @@ test("drafts (#261, #262): the last keystroke survives an immediate reload and t
   await t.ctx.close();
 });
 
-// known defect: after a reload, a card opened by a direct click does not get
-// the panel, so the restored draft is not shown in it (the device copy is
-// kept, as the test above shows)
-test("drafts (#262): a restored draft reopens in the place's card after a reload", { skip, todo: "the panel does not attach to a card opened after a reload" }, async () => {
+// o2: after a reload, a card opened by a direct click shows the restored draft
+test("drafts (#262): a restored draft reopens in the place's card after a reload", { skip }, async () => {
   const { t, card } = await raWithDraft("draft reason");
   await t.page.reload();
   await signedInIdle(t.page);
   await openPlaceByName(t, CATHEDRAL.name);
   await card.locator('textarea[name="reason"]').waitFor({ timeout: 10000 });
   assert.equal(await card.locator('textarea[name="reason"]').inputValue(), "draft reason");
+  await t.ctx.close();
+});
+
+// o1: c1 and c2 are told beside their fields before saving; a change with a
+// failed check is never labelled lane 1. entry stays at openstreetmap's bar
+test("o1: an ra is told before saving that a change without a reason or a source cannot be accepted", { skip }, async () => {
+  const t = await open(LAPTOP);
+  await loadMap(t.page, CATHEDRAL.hash);
+  await openPlaceByName(t, CATHEDRAL.name);
+  await signInFromMap(t, "kit-ra");
+  const card = t.page.locator(".place-card-popup");
+  await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+  await card.locator('button[data-act="suggest"]').click();
+  await card.locator('select[name="tradition"]').selectOption("unknown");
+  const reasonHint = card.locator('.pow-hint[data-for="reason"]');
+  const basisHint = card.locator('.pow-hint[data-for="basis"]');
+  assert.match(await reasonHint.innerText(), /cannot be accepted until a reason is given/);
+  assert.match(await basisHint.innerText(), /cannot be accepted until a source is given/);
+  assert.equal(await card.locator('textarea[name="reason"]').getAttribute("aria-describedby"), await reasonHint.getAttribute("id"));
+  await card.locator('textarea[name="reason"]').fill("Worship use not clear from the street");
+  assert.equal(await reasonHint.isVisible(), false);
+  assert.equal(await basisHint.isVisible(), true);
+  // saving is still open, with no date and worship use unknown
+  await card.locator('button[type="submit"]').click();
+  const serial = await card.locator(".pow-saved").getAttribute("data-serial");
+  const change = card.locator(`.pow-change[data-serial="${serial}"]`);
+  await change.waitFor();
+  assert.equal(await change.locator(".pow-check-fail").count(), 1);
+  const lane = await change.locator(".pow-lane").innerText();
+  assert.doesNotMatch(lane, /lane 1/);
+  assert.match(lane, /cannot be accepted: C1 Source/);
+  assert.deepEqual(quietErrors(t.errors), []);
   await t.ctx.close();
 });
 

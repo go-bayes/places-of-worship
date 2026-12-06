@@ -18,5 +18,13 @@
 .pow-account { margin-bottom: 8px; }
 .pow-link { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; min-height: 32px; }
 .pow-candidate-line { font-weight: 600; }
+.pow-hint { margin: 0 0 6px; font-size: .85em; color: #f2a900; }
+/* on the phone a signed-in card fills the screen: the map's attribution is
+   hidden while it is open (the card's own licence line stays), and the card
+   is opaque so nothing on the map shows through it */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body.pow-signed-in.card-open .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
+  body.pow-signed-in .place-card-popup .maplibregl-popup-content { background: #0f172a; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
 .pow-sign-in-main { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; }
 .pow-sign-in-main .pow-btn { margin: 4px 8px 4px 0; }
