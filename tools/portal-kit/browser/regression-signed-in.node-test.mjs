@@ -241,7 +241,8 @@ async function as29(who, kind, path, args) {
   return api29(who, kind, path, kind === "mutation" ? { expectedUserKey: keys29.get(who), ...args } : args);
 }
 async function proposeNew29(who) {
-  const location = { lat: Number((-44.5 + Math.random() * 2).toFixed(6)), lon: Number((169.5 + Math.random() * 2).toFixed(6)) };
+  // inland canterbury and otago, on land for c3's outline check
+  const location = { lat: Number((-44.5 + Math.random() * 0.8).toFixed(6)), lon: Number((170.0 + Math.random() * 1.0).toFixed(6)) };
   const id = `r29${Date.now()}${Math.random().toString(16).slice(2, 10)}`;
   return as29(who, "mutation", "placeChanges:propose", { clientSubmissionId: id, placeKey: "new", placeLabel: `Fixture Regress Chapel ${id.slice(-6)}`, location, baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: "Signboard and parish notice read so" }], nearbyKnown: [] });
 }
