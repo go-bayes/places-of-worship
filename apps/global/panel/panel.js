@@ -17,7 +17,7 @@ const RETURN_KEY = "pow:return-place";
 const TRADITIONS = ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist", "other", "unknown"];
 const CHECK_NAMES = { C1: "Source", C2: "Reasons", C3: "Location", C4: "Duplicates", C5: "Worship use", C6: "Vocabulary", C7: "Dates", C8: "Personal details", C9: "Sensitivity" };
 
-/** @typedef {{ map: any, maplibregl: any, trackPlacePopup: Function, openPlace: Function, placesLayer: string, renderContributeRoutes: Function }} Host */
+/** @typedef {{ backend: string, map: any, maplibregl: any, trackPlacePopup: Function, openPlace: Function, placesLayer: string, renderContributeRoutes: Function }} Host */
 
 /** @param {unknown} s */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
@@ -31,18 +31,12 @@ function savedToken() {
   }
 }
 
+// the backend the map's development switch let through (region-map.js,
+// powPanelOn); start() sets it, and nothing is called before
+let BACKEND = "";
 /** @returns {Promise<string>} */
 function backendUrl() {
-  // @ts-ignore set by convex-config.js
-  const have = () => window.POW_CONVEX_CONFIG && window.POW_CONVEX_CONFIG.url;
-  if (have()) return Promise.resolve(have());
-  return new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = new URL("../../regions/nz/js/convex-config.js", import.meta.url).href;
-    s.onload = () => (have() ? resolve(have()) : reject(new Error("no backend configured")));
-    s.onerror = () => reject(new Error("backend config did not load"));
-    document.head.appendChild(s);
-  });
+  return BACKEND ? Promise.resolve(BACKEND) : Promise.reject(new Error("no backend configured"));
 }
 
 /** @param {"query"|"mutation"} kind @param {string} path @param {object} args */
@@ -118,6 +112,7 @@ function changeHtml(change, session) {
 
 /** @param {Host} host */
 export async function start(host) {
+  BACKEND = host.backend;
   const token = savedToken();
   if (!token) return null;
   /** @type {{ user_key: string, roles: string[] }} */

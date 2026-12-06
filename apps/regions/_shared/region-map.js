@@ -1308,7 +1308,7 @@ function renderContributeRoutes() {
     const about = CONTRIBUTE_ROUTES.repo
       ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
       : "";
-    const signIn = powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in</a>`;
+    const signIn = !powPanelOn() || powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in</a>`;
     minorHost.innerHTML = signIn + review + about;
   }
 }
@@ -2883,7 +2883,20 @@ function coordsFromFeature(feature, fallbackLngLat) {
 // panel module once the map is idle. signed out, nothing more loads and no
 // request is made; the card and its links stay as they are
 const POW_SESSION_KEY = "powConvexAuth:v1";
+// development switch: the panels, the map's sign-in control and every backend
+// call stay inert unless the configured backend is the evidence kit's
+// loopback backend (the kit's server rewrites this address in the copy it
+// serves) or a backend named in POW_PANEL_BACKENDS. the committed list is
+// empty, and the live backend is refused even when listed
+const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
+const POW_PANEL_BACKENDS = [];
+function powPanelOn() {
+  const url = POW_PANEL_BACKEND;
+  if (/pastel-goshawk-398\./.test(url)) return false;
+  return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url) || POW_PANEL_BACKENDS.includes(url);
+}
 function powSessionSaved() {
+  if (!powPanelOn()) return false;
   try { return Boolean(localStorage.getItem(POW_SESSION_KEY)); } catch { return false; }
 }
 let powPanelLoad = null;
@@ -2891,7 +2904,7 @@ let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
     powPanelLoad = import(new URL("../global/panel/panel.js", new URL(SHARED_BASE, location.href)).href)
-      .then((m) => m.start({ map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
+      .then((m) => m.start({ backend: POW_PANEL_BACKEND, map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       .catch((err) => { console.warn("signed-in panel did not load", err); return null; });
   }
   return powPanelLoad;
