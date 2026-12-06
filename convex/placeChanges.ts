@@ -23,6 +23,7 @@ import { objectHash } from "./lib/canonicalJson";
 import { reviewerOrganisationRefusal, type OrgIdentity } from "./lib/reviewerOrganisation";
 import { drawSample, generalise, mintPlaceId, PRECISIONS, registrationCountry, type Precision } from "./lib/placeChangeRelease";
 import { checkPlaceId } from "./lib/placeIdentifier";
+import { judgeIfToggled, ranByOf } from "./lib/judgements";
 
 const SIGNED_IN: readonly ProjectRole[] = ["ra", "reviewer", "pi", "curator", "admin"];
 const PROPOSERS: readonly ProjectRole[] = ["ra", "reviewer", "pi"];
@@ -51,7 +52,7 @@ const PLACE_ID = /^[A-Z]{2}-\d{2}-\d{2}-\d{5}$/;
 // the key a caller's place key names: a minted identifier is read as the key
 // of the place it was minted for; "change:<serial>" must name a released new
 // place (an open candidate is changed by its author, or decided)
-async function resolvePlaceKey(ctx: QueryCtx | MutationCtx, placeKey: string, forWrite: boolean): Promise<string> {
+export async function resolvePlaceKey(ctx: QueryCtx | MutationCtx, placeKey: string, forWrite: boolean): Promise<string> {
   if (PLACE_ID.test(placeKey)) {
     if (!checkPlaceId(placeKey).ok) throw new Error(`${placeKey} is not a valid place identifier (its check digit does not match).`);
     const row = await ctx.db.query("place_identifiers").withIndex("by_place_id", (q) => q.eq("place_id", placeKey)).unique();
@@ -91,7 +92,7 @@ async function readCount(ctx: QueryCtx | MutationCtx, key: string): Promise<numb
 // every patch of a change's state, lane or checklist goes through here, so
 // the counters move in the same transaction
 type ChangePatch = Partial<Omit<Doc<"place_changes">, "_id" | "_creationTime">>;
-async function patchChange(ctx: MutationCtx, row: Doc<"place_changes">, patch: ChangePatch): Promise<Doc<"place_changes">> {
+export async function patchChange(ctx: MutationCtx, row: Doc<"place_changes">, patch: ChangePatch): Promise<Doc<"place_changes">> {
   const next = { ...row, ...patch } as Doc<"place_changes">;
   await ctx.db.patch(row._id, patch);
   const before = countKey(row);
@@ -471,6 +472,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, 
   });
   await appendEvent(ctx, serial, "opened", user, authorKind, now);
   await bumpRow(ctx, { state: "open", lane, checklist, author_user_id: user._id }, 1);
+  await judgeIfToggled(ctx, placeKey);
   return { serial, repeated: false, place_key: placeKey };
 }
 
@@ -1077,7 +1079,7 @@ export function toChangeRecord(row: Doc<"place_changes">, events: Doc<"place_cha
     author: { kind: row.author_kind, contributor_id: pseudonymOf(row.author_user_id) },
     proposal,
     ...(claim ? { source_claim: { verbatim: claim.verbatim, source_record: { record_ref: claim.record_ref, release: claim.release, licence: claim.licence, attribution: claim.attribution } } } : {}),
-    checklist: checklist.map((c) => ({ check: c.check, result: c.result, ran_by: { kind: "rule" as const, name: c.by }, at: iso(c.at) })),
+    checklist: checklist.map((c) => ({ check: c.check, result: c.result, ran_by: ranByOf(c), at: iso(c.at) })),
     overrides: checklist.filter((c) => c.override).map((c) => ({ check: c.check, reason: c.override!.reason, by: pseudonymOf(c.override!.by), at: iso(c.override!.at) })),
     ...(row.corrects !== undefined ? { supersedes: row.corrects } : {}),
     ...(row.release?.bundle_id ? { links: { export_batch_id: row.release.bundle_id } } : {}),

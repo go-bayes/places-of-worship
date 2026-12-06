@@ -108,6 +108,7 @@ import {
   judgmentSubjectKind,
 } from "./lib/agentJudgments";
 import { objectStorage } from "./lib/objectReceipts";
+import { judgementTables, modelJudgementField } from "./lib/judgements";
 
 // the gzip codec record carried beside every stored export file (pr l1,
 // ruling 3; convex/lib/bundleCodec.ts)
@@ -1315,6 +1316,8 @@ export default defineSchema({
       at: v.number(),
       note: v.optional(v.string()),
       override: v.optional(v.object({ reason: v.string(), by: v.string(), at: v.number() })),
+      // a model's judgement of this check, read only with the place's toggle on (convex/judgements.ts)
+      model: modelJudgementField,
     })),
     // a correction after release names the released change it corrects
     corrects: v.optional(v.number()),
@@ -1440,6 +1443,9 @@ export default defineSchema({
     seq: v.number(),
     text: v.string(),
   }).index("by_bundle", ["bundle_id", "filename", "seq"]),
+
+  // the model toggle of each place and each model reading (convex/lib/judgements.ts)
+  ...judgementTables,
 
 
   // shared source register: one row per reusable source (a phonebook pdf, a
