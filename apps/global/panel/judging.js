@@ -75,11 +75,12 @@ export async function mountJudging(list, call, placeKey, refresh) {
     <p class="pow-muted" data-judging-state>${esc(stateText)}</p>
     ${j.configured ? "" : `<p class="pow-why-not" data-why="no-model">${esc(j.message)}</p>`}
     <div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="judging" aria-pressed="${j.on ? "true" : "false"}">${j.on ? "Turn model judging off" : "Turn model judging on"}</button></div>
-    <p class="pow-saved" role="status" hidden></p>
+    <p class="pow-muted" data-judging-status role="status" hidden></p>
     <p class="pow-error" role="alert" hidden></p>`;
   list.appendChild(section);
   const button = /** @type {HTMLButtonElement} */ (section.querySelector('[data-act="judging"]'));
-  const status = /** @type {HTMLElement} */ (section.querySelector(".pow-saved"));
+  // not .pow-saved: the panel writes its own save messages into the first .pow-saved it finds
+  const status = /** @type {HTMLElement} */ (section.querySelector("[data-judging-status]"));
   const error = /** @type {HTMLElement} */ (section.querySelector(".pow-error"));
   if (refocus === placeKey) { refocus = null; button.focus(); }
   button.addEventListener("click", async () => {
