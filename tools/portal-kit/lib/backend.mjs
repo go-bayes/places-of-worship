@@ -64,6 +64,13 @@ function convexCli(args, opts = {}) {
 // functions are ready. the first push on a fresh backend fails on the unset
 // WORKOS_CLIENT_ID the committed auth config reads; a placeholder is set on
 // the local backend and the push repeated
+// sets one variable on the local backend's environment (or removes it with
+// value null); the kit's stub model is configured this way and nothing else
+export function setBackendEnv(name, value) {
+  const run = convexCli(value === null ? ["env", "remove", name] : ["env", "set", name, value]);
+  if (run.status !== 0) throw new Error(`portal kit: could not set ${name} on the local backend\n${run.stdout}${run.stderr}`);
+}
+
 export async function startBackend({ cloudPort = 3260, sitePort = 3261, log = () => {}, timeoutMs = 240000 } = {}) {
   const targets = localTargets({ cloudPort, sitePort });
   const args = ["dev", "--local-cloud-port", String(cloudPort), "--local-site-port", String(sitePort), "--typecheck", "disable", "--tail-logs", "disable"];

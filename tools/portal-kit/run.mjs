@@ -27,7 +27,8 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { KEYS_PATH, KIT_DIR, OVERLAY as OVERLAY_DIR, REPO, prepareOverlay, readFixture, seed, startBackend } from "./lib/backend.mjs";
+import { KEYS_PATH, KIT_DIR, OVERLAY as OVERLAY_DIR, REPO, prepareOverlay, readFixture, seed, setBackendEnv, startBackend } from "./lib/backend.mjs";
+import { STUB_MODEL, startModelStub } from "./lib/model-stub.mjs";
 import { loadOrCreateKeys, mintToken } from "./lib/issuer.mjs";
 import { localTargets } from "./lib/local-switch.mjs";
 import { KIT_PREVIEW_ORIGIN, addPreviewToOverlay, enableLocalPreview, makePassphrase, makeSigningKey } from "./lib/preview.mjs";
@@ -47,6 +48,7 @@ const runs = flag("--runs") || process.env.POW_KIT_RUNS || "20";
 const noBackend = argv.includes("--no-backend") || process.env.POW_KIT_NO_BACKEND === "1";
 const preview = !noBackend && (argv.includes("--preview") || process.env.POW_KIT_PREVIEW === "1");
 const previewEnv = {};
+const modelEnv = {};
 const lock = process.env.POW_KIT_PORT_LOCK;
 const OUT = join(KIT_DIR, "out");
 
@@ -84,6 +86,13 @@ if (!noBackend) {
   cleanups.push(() => backend.stop());
   const seeded = seed(readFixture());
   console.log(`portal kit: local backend ${targets.cloud}, fixture seeded ${seeded.replace(/\s+/g, " ")}`);
+  // the model toggle reads through a stub on loopback: no outside call
+  const stub = await startModelStub();
+  cleanups.push(() => stub.close());
+  setBackendEnv("POW_MODEL_ENDPOINT", `${stub.url}/judge`);
+  setBackendEnv("POW_MODEL_NAME", STUB_MODEL);
+  modelEnv.POW_KIT_MODEL_STUB = stub.url;
+  console.log(`portal kit: stub model ${STUB_MODEL} at ${stub.url}`);
   if (previewKey) {
     // a throwaway passphrase for the loopback backend only; the hosted
     // preview's passphrase never passes through the kit's runs
@@ -143,7 +152,7 @@ const testFiles = (dir) => readdirSync(join(KIT_DIR, dir)).filter((f) => f.endsW
 // and nothing else (a lane's quick run; the full run takes every step)
 const only = (process.env.POW_KIT_ONLY || "").split(",").map((s) => s.trim()).filter(Boolean);
 const browserFiles = () => testFiles("browser").filter((f) => !only.length || only.some((w) => f.includes(w)));
-const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "", POW_KIT_PORT: String(port), ...previewEnv };
+const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "", POW_KIT_PORT: String(port), ...previewEnv, ...modelEnv };
 if (!only.length) await step("kit unit tests", process.execPath, ["--test", ...testFiles("tests")]);
 if (!only.length && !argv.includes("--skip-existing")) {
   await step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
