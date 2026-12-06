@@ -4,7 +4,7 @@
 // CONVEX_DEPLOY_KEY, from the overlay directory, whose .env.local the
 // anonymous cli writes and this module checks names a local deployment.
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadOrCreateKeys, overlayAuthConfig, tokenIdentifier } from "./issuer.mjs";
@@ -90,9 +90,14 @@ export async function startBackend({ cloudPort = 3260, sitePort = 3261, log = ()
         placeholderSet = true;
         const set = convexCli(["env", "set", "WORKOS_CLIENT_ID", "client_local_placeholder"]);
         log(set.stdout + set.stderr);
-        // touching a module makes the watcher push again
+        // touching a module makes the watcher push again. the file is
+        // replaced whole by a rename, never truncated and rewritten, so a
+        // push can never read it empty (on a fresh runner one did, and the
+        // seed function was missing from the pushed functions)
         const touched = join(OVERLAY, "convex", "kitSeed.ts");
-        writeFileSync(touched, readFileSync(touched, "utf8"));
+        const temp = join(OVERLAY, ".kitSeed.ts.tmp");
+        writeFileSync(temp, readFileSync(touched, "utf8"));
+        renameSync(temp, touched);
       }
       if (/✘ \[ERROR\]|error: /i.test(text) && placeholderSet === false && !/WORKOS_CLIENT_ID/.test(text)) {
         clearTimeout(timer);
@@ -145,7 +150,23 @@ export function seedPayload(fixture) {
   };
 }
 
+// waits until the pushed functions include the seed: "functions ready" can
+// name a push that the watcher's next push (after the placeholder is set)
+// replaces, so the seed is run only once the backend reports it
+export function waitForSeedFunction({ timeoutMs = 120000 } = {}) {
+  const until = Date.now() + timeoutMs;
+  let last = "";
+  for (;;) {
+    const spec = convexCli(["function-spec"], { maxBuffer: 64 * 1024 * 1024 });
+    last = `${spec.stdout || ""}${spec.stderr || ""}`;
+    if (spec.status === 0 && /"identifier":\s*"kitSeed\.(js|ts):seed"|kitSeed[.:][^"]*seed/.test(last)) return;
+    if (Date.now() > until) throw new Error(`portal kit: the seed function was not pushed within ${timeoutMs} ms\n${last.slice(-1500)}`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+  }
+}
+
 export function seed(fixture) {
+  waitForSeedFunction();
   const run = convexCli(["run", "kitSeed:seed", JSON.stringify(seedPayload(fixture))]);
   if (run.status !== 0) throw new Error(`portal kit: seed failed\n${run.stdout}${run.stderr}`);
   return run.stdout.trim();

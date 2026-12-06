@@ -36,6 +36,16 @@ function webkitPath() {
   return dir && existsSync(join(cache, dir, "pw_run.sh")) ? join(cache, dir, "pw_run.sh") : undefined;
 }
 
+// whether this machine holds a build of the engine the kit can launch:
+// playwright's own build, or the newest cached one (no build number is
+// written here)
+export function engineInstalled(engine) {
+  if (engine === "chromium") return true;
+  if (engine === "webkit") return existsSync(webkit.executablePath()) || Boolean(webkitPath());
+  if (engine === "firefox") return existsSync(firefox.executablePath());
+  return false;
+}
+
 export async function launch(engine = "chromium") {
   if (engine === "chromium") return chromium.launch({ args: [RESOLVER], executablePath: chromiumPath() });
   if (engine === "webkit") return webkit.launch({ executablePath: webkitPath() });

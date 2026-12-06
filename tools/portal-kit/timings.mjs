@@ -150,11 +150,15 @@ async function queueNextRun(browser, profile, token) {
   await openMainMap(page);
   const note = page.locator("#onboard-dismiss");
   if (await note.isVisible().catch(() => false)) await note.click();
+  // the queue's first read is the slowest step under the throttle: it is
+  // waited for up to two minutes, since the figure timed is the next item
+  // after the key, not this load
+  const wait = profile === "throttled" ? 120000 : 30000;
   await page.click("#contribute-toggle");
-  await page.locator("#pow-queue-open").click({ timeout: 15000 });
-  await page.locator('.pow-queue [data-lane="1"]').click({ timeout: 30000 });
+  await page.locator("#pow-queue-open").click({ timeout: wait });
+  await page.locator('.pow-queue [data-lane="1"]').click({ timeout: wait });
   const first = page.locator('.pow-queue-item .pow-change:has([data-act="accept"])');
-  await first.waitFor({ timeout: 30000 });
+  await first.waitFor({ timeout: wait });
   const old = await first.getAttribute("data-serial");
   await page.evaluate((was) => {
     window.__q = {};
@@ -194,15 +198,20 @@ for (const profile of PROFILES) {
     try {
       const out = await signedOutRun(browser, profile);
       if (token) Object.assign(out, await signedInRun(browser, profile, token));
-      // a failed queue run loses its own figure only, not the run's others
+      // a failed queue run loses its own figure only, not the run's others;
+      // it is tried twice, and a run still without the figure says why
       if (reviewerToken) {
-        try {
-          const q = await queueNextRun(browser, profile, reviewerToken);
-          out.next = q.next;
-          out.liveAttempts = [...(out.liveAttempts || []), ...q.liveAttempts];
-          out.foreign = [...(out.foreign || []), ...q.foreign];
-        } catch (error) {
-          out.nextFailed = String(error).slice(0, 300);
+        for (let attempt = 1; attempt <= 2 && out.next === undefined; attempt += 1) {
+          try {
+            const q = await queueNextRun(browser, profile, reviewerToken);
+            out.next = q.next;
+            out.nextAttempts = attempt;
+            out.liveAttempts = [...(out.liveAttempts || []), ...q.liveAttempts];
+            out.foreign = [...(out.foreign || []), ...q.foreign];
+            delete out.nextFailed;
+          } catch (error) {
+            out.nextFailed = String(error).replace(/\x1b\[[0-9;]*m/g, "").slice(0, 300);
+          }
         }
       }
       results[profile].push(out);
@@ -248,6 +257,12 @@ for (const [key, label] of figures) {
   }
 }
 lines.push("", `live or foreign backend attempts: ${issues.length}`, `failed runs: ${failures.length}`);
+// a run without the queue figure is named with its reason, never dropped silently
+for (const profile of PROFILES) {
+  results[profile].forEach((r, i) => {
+    if (reviewerToken && typeof r.next !== "number") lines.push(`queue figure missing: ${profile} run ${i + 1}: ${(r.nextFailed || r.failed || "no figure").split("\n")[0]}`);
+  });
+}
 writeFileSync(join(OUT, "timings.txt"), lines.join("\n") + "\n");
 console.log(lines.join("\n"));
 process.exit(issues.length ? 1 : 0);

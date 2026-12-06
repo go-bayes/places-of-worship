@@ -10,10 +10,9 @@
 import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
-import { firefox, webkit } from "playwright";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, launch } from "../lib/browser.mjs";
+import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from "../lib/browser.mjs";
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
@@ -28,7 +27,7 @@ const liveAttempts = [];
 const browsers = {};
 // an engine this machine does not hold is skipped by name, not failed with
 // the others (chromium runs from the kit's own path)
-const absent = (engine) => (engine === "webkit" && !existsSync(webkit.executablePath())) || (engine === "firefox" && !existsSync(firefox.executablePath())) ? `${engine} is not installed on this machine` : false;
+const absent = (engine) => (engineInstalled(engine) ? false : `${engine} is not installed on this machine`);
 
 before(async () => { for (const e of ENGINES) if (!absent(e)) browsers[e] = await launch(e); });
 after(async () => {
@@ -57,7 +56,8 @@ async function open(engine, size = LAPTOP) {
   ctx.on("page", watch);
   return { ctx, page, requests, errors, phone: size === PHONE, engine };
 }
-const quietErrors = (errors) => errors.filter((e) => !/Failed to load resource|ERR_ABORTED|net::|blocked/i.test(e));
+// webkit reports a load cancelled by leaving the page as "due to access control checks"
+const quietErrors = (errors) => errors.filter((e) => !/Failed to load resource|ERR_ABORTED|net::|blocked|due to access control checks/i.test(e));
 
 async function dismissNote(page) {
   const got = page.locator("#onboard-dismiss");
@@ -176,8 +176,9 @@ for (const engine of ENGINES) {
       await saved.waitFor({ timeout: 15000 });
       assert.match(await saved.innerText(), /^Saved: 1 change \(change \d+\) with 1 value\.$/);
       const serial = Number(await saved.getAttribute("data-serial"));
-      const rec = await as("kit-reviewer", "query", "placeChanges:queue", { state: "open" });
-      const mine = rec.items.find((c) => c.serial === serial);
+      // read by the candidate's own key: the queue's first page may not reach it
+      const rec = await as("kit-reviewer", "query", "placeChanges:forPlace", { placeKey: `change:${serial}` });
+      const mine = rec.changes.find((c) => c.serial === serial && c.state === "open");
       assert.ok(mine, "the nomination waits in the reviewer's queue");
       assert.equal(mine.checklist.find((c) => c.check === "C1").result, "pass", "the link in the reason names the source");
       assert.equal(mine.checklist.find((c) => c.check === "C2").result, "pass");
@@ -199,9 +200,19 @@ for (const engine of ENGINES) {
         await t.page.goto(`${SITE}/apps/global/${CATHEDRAL.hash}`);
         await t.page.locator("#onboard .onboard-about").click({ timeout: 30000 });
         await t.page.waitForURL(/acknowledgements\.html/);
+        // and once that card is dismissed, the map's credits link it: the
+        // credit's disc opens them, then "Sources and credits"
+        await t.page.goto(`${SITE}/apps/global/${CATHEDRAL.hash}`);
+        await t.page.locator("#onboard-dismiss").click({ timeout: 30000 });
+        const link = t.page.locator("#credits-sources");
+        if (!(await link.isVisible().catch(() => false))) await t.page.locator(".maplibregl-ctrl-attrib-button").click({ timeout: 10000 });
+        await link.click({ timeout: 10000 });
+        await t.page.waitForURL(/acknowledgements\.html/);
       }
       const text = await t.page.locator("main").innerText();
       assert.match(text, /Mission station data compiled by Robert D\. Woodberry/);
+      assert.match(text, /used with the compiler's permission/);
+      assert.doesNotMatch(text, /being agreed/);
       assert.match(text, /OpenStreetMap contributors/);
       assert.match(text, /Open Database Licence/);
       assert.match(text, /CC BY-NC-SA 4\.0/);
