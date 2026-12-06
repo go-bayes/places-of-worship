@@ -15,7 +15,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { canReview, requireUser, type ProjectRole } from "./lib/auth";
-import { countryAtPoint, failedChecks, hasFailure, holdsPersonalDetail, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
+import { countryAtPoint, failedChecks, hasFailure, holdsPersonalDetail, registrationWords, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { composePlaceChangeBundle, type ReleasedChangeRow } from "./lib/placeChangeBundle";
 import { WORLD_INTAKE_BOUNDS } from "./lib/countryRegistry.generated";
@@ -386,6 +386,9 @@ function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale |
     review_state: reviewStateOf(row),
     on_rules: row.decision?.on_rules ? { batch_id: row.decision.on_rules.batch_id, source: row.decision.on_rules.source } : null,
     blocked: blockedFor(row, viewer, stale),
+    // a new place not yet released: the country its identifier will take, said
+    // before the release (ZZ where no outline lies within 2 km)
+    registers_as: isNewOrigin(row) && !row.place_id && row.location ? registrationWords(row.location) : null,
     // lane 3: why the lead may only withhold this change, with what its author can do
     withhold_only: row.lane === 3 && (row.state === "open" || row.state === "accepted") ? withholdOnly(row) : null,
     created_at: row.created_at,

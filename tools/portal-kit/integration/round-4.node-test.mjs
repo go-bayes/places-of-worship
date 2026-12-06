@@ -220,6 +220,20 @@ test("b1: a reviewer's override reason holding a personal detail is refused, sin
   assert.equal(ok.lane ?? 2, 2);
 });
 
+test("g3 with b: a new place's card says before release which country its identifier takes, ZZ at sea", { skip }, async () => {
+  const land = await propose("kit-ra", { placeKey: "new", placeLabel: "Synthetic g3 Chapel", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian")] });
+  const sea = await propose("kit-ra", { placeKey: "new", placeLabel: "Synthetic g3 Ship Chapel", location: { lat: -30.5 - Math.random() * 0.01, lon: -140.5 }, nearbyKnown: [], proposal: [entry("tradition", "christian")] });
+  const card = async (p) => (await call("kit-lead", "query", "placeChanges:forPlace", { placeKey: p.place_key })).changes.find((c) => c.serial === p.serial);
+  const a = await card(land);
+  assert.equal(a.registers_as.country, "NZ");
+  assert.match(a.registers_as.words, /registered as NZ/);
+  const b = await card(sea);
+  assert.equal(b.registers_as.country, "ZZ");
+  assert.match(b.registers_as.words, /registered as ZZ/);
+  const edit = (await call("kit-lead", "query", "placeChanges:forPlace", { placeKey: osmKey() })).changes;
+  assert.deepEqual(edit, []);
+});
+
 // ---- b3: the first batch's scale -------------------------------------------
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor((s.length - 1) / 2)]; };
 const p90 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(0.9 * s.length) - 1)]; };
