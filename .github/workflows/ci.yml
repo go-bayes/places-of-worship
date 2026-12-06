@@ -118,6 +118,9 @@ jobs:
           npm ci --no-audit --no-fund
           npm ci --no-audit --no-fund --prefix tools/portal-kit
           npx --prefix tools/portal-kit playwright install --with-deps chromium
+      - name: fetch the climb's base for the signed-out budget
+        # the shallow checkout lacks it; the 2 KB test compares against it
+        run: git fetch --no-tags --depth=1 origin 45b037421e437cadbc0acada47b817c072694f75
       - name: kit unit tests, sign-in on the local backend and browser tests
         # the kit unsets the convex deployment variables for every command and
         # refuses any backend that is not on loopback

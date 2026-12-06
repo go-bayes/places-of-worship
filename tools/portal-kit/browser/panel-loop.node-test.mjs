@@ -130,16 +130,20 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
   });
 }
 
-test("signed out: the first load gains at most 2 KB compressed against origin/main", () => {
+// the climb's base on the public main branch (regression row 1); a shallow
+// checkout must fetch it first (the portal-kit job does)
+const BUDGET_BASE = process.env.POW_KIT_BUDGET_BASE || "45b037421e437cadbc0acada47b817c072694f75";
+
+test("signed out: the first load gains at most 2 KB compressed against the climb's base", () => {
   const files = ["apps/global/index.html", "apps/regions/_shared/region-map.min.js", "apps/shared/map-boot-home.js", "apps/shared/map-shell.min.css", "apps/global/styles/maplibre-flat.min.css"];
   let delta = 0;
   for (const f of files) {
     const now = readFileSync(join(ROOT, f));
-    const base = execFileSync("git", ["show", `origin/main:${f}`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
+    const base = execFileSync("git", ["show", `${BUDGET_BASE}:${f}`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
     delta += gzipSync(now, { level: 9 }).length - gzipSync(base, { level: 9 }).length;
   }
   assert.ok(delta <= 2048, `first load grew by ${delta} compressed bytes`);
-  console.log(`signed-out first load: +${delta} bytes gzip -9 against origin/main`);
+  console.log(`signed-out first load: +${delta} bytes gzip -9 against ${BUDGET_BASE.slice(0, 8)}`);
 });
 
 test("the loop on a place: sign in, suggest, checks, accept, release, history (laptop)", { skip }, async () => {
