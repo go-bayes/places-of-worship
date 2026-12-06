@@ -153,7 +153,7 @@ for (const engine of ENGINES) {
         probe.remove();
         return out;
       });
-      assert.deepEqual(look.got, look.want, "the fieldset is drawn in the map's tokens");
+      assert.deepEqual(look.got, look.want, `the fieldset is drawn in the map's tokens (${JSON.stringify(look)})`);
       const heights = await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
       const most = size === PHONE ? 300 : 230;
       assert.ok(heights.every((h) => h <= most), `each sample row at most ${most} px tall (${heights.map(Math.round).join(", ")})`);
