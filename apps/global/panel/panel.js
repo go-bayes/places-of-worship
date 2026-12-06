@@ -660,7 +660,8 @@ export async function start(host) {
       })();
       return p.loading;
     }
-    const laneOfItem = (/** @type {any} */ c) => (c.lane == null || failedChecks(c).length || c.blocked ? "blocked" : String(c.lane));
+    // a lane-3 change stays in lane 3, where the lead decides it on its own
+    const laneOfItem = (/** @type {any} */ c) => (c.lane === 3 ? "3" : c.lane == null || failedChecks(c).length || c.blocked ? "blocked" : String(c.lane));
     function renderLanes() {
       lanesEl.innerHTML = Object.keys(LANE_NAMES).map((k) => `<button type="button" class="pow-btn ${k === lane ? "" : "pow-btn-quiet"}${k === "blocked" ? " pow-filter" : ""}" data-lane="${k}" aria-pressed="${k === lane}"${k === "blocked" ? ' title="A filter, not a lane: changes with a failed check, in no lane until revised or overridden"' : ""}>${esc(LANE_NAMES[k])} (${total(k)})</button>`).join("");
       lanesEl.querySelectorAll("button[data-lane]").forEach((b) => b.addEventListener("click", () => { lane = /** @type {HTMLElement} */ (b).dataset.lane || "1"; index = 0; renderLanes(); renderItem(); }));

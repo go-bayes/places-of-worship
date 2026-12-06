@@ -394,7 +394,7 @@ for (const engine of ENGINES) {
       if (t.phone) await t.page.touchscreen.tap(pt.x, pt.y); else await t.page.mouse.click(pt.x, pt.y);
       const card = t.page.locator(".pow-released-popup");
       await card.waitFor({ timeout: 15000 });
-      assert.match(await card.locator(".pow-candidate-line").innerText(), /Released [A-Z]{2}-\d{2}-\d{2}-\d{5}/);
+      assert.match(await card.locator(".pow-candidate-line").textContent(), /Released [A-Z]{2}-\d{2}-\d{2}-\d{5}/);
       assert.match(await card.innerText(), /Buddhist/);
       await t.page.screenshot({ path: join(OUT, `a3-released-${engine}-${t.phone ? "phone" : "laptop"}.png`) });
       assert.deepEqual(quietErrors(t.errors), []);
