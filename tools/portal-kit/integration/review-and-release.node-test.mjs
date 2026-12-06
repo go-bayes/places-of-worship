@@ -30,7 +30,19 @@ const keys = loadOrCreateKeys(KEYS_PATH);
 const tokens = Object.fromEntries(["kit-ra", "kit-reviewer", "kit-lead", "kit-service"].map((s) => [s, mintToken(keys, s)]));
 const userKeys = {};
 
+// the local backend refuses writes beyond its rate for a moment after a large
+// release; such a refusal wrote nothing, so the call is made again, up to five times
 async function raw(who, kind, path, args) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await rawOnce(who, kind, path, args);
+    } catch (error) {
+      if (attempt >= 5 || !/Too many writes per second/.test(String(error?.message))) throw error;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+}
+async function rawOnce(who, kind, path, args) {
   assertLocalBackend(cloud);
   const res = await fetch(`${cloud}/api/${kind}`, {
     method: "POST",

@@ -1329,6 +1329,9 @@ export default defineSchema({
     place_id: v.optional(v.string()),
     // an open change a later release on its place overtook (counted as blocked)
     stale: v.optional(v.boolean()),
+    // the queue counter the change is counted under ("<state>:<lane>" or
+    // "open:blocked"), kept with the counters so "cannot be accepted yet" pages by index
+    count_key: v.optional(v.string()),
     lane: v.number(),
     state: v.union(v.literal("open"), v.literal("accepted"), v.literal("released"), v.literal("declined"), v.literal("withdrawn")),
     // on_rules: accepted by the lead's batch release on the rules alone (an import
@@ -1350,7 +1353,10 @@ export default defineSchema({
     .index("by_state_lane", ["state", "lane"])
     .index("by_author", ["author_user_id"])
     .index("by_grid_cell", ["grid_cell"])
-    .index("by_import_batch", ["import_batch_id"]),
+    .index("by_import_batch", ["import_batch_id"])
+    .index("by_state_place_key", ["state", "place_key"])
+    .index("by_author_state", ["author_user_id", "state"])
+    .index("by_count_key", ["count_key"]),
 
   // exact queue counts at any size: one row for each "<state>:<lane>" (and
   // "open:blocked"), moved in the same transaction as the change it counts

@@ -72,13 +72,40 @@ async function resolvePlaceKey(ctx: QueryCtx | MutationCtx, placeKey: string, fo
 function countKey(row: { state: string; lane: number; checklist: unknown; stale?: boolean }): string {
   return row.state === "open" && (hasFailure(row.checklist as ChecklistEntry[]) || row.stale === true) ? "open:blocked" : `${row.state}:${row.lane}`;
 }
-// each change is counted twice: under its key, and under its key for its
-// author, so a reviewer's queue can leave out the changes they proposed
+// each change is counted under its key, and under its key for its author, so
+// a reviewer's queue can leave out the changes they proposed; under its
+// author's tallies (the contributor counts); and, while an import is open,
+// under its source (the lead's sources list). every count is read from these
+// rows, never by reading the changes, so each stays exact at any size
 const authorKey = (key: string, author: unknown) => `${key}@${String(author)}`;
-async function bumpRow(ctx: MutationCtx, row: { state: string; lane: number; checklist: unknown; stale?: boolean; author_user_id: unknown }, by: number): Promise<void> {
+type Countable = { state: string; lane: number; checklist: unknown; stale?: boolean; author_user_id: unknown; author_kind?: string; source_claim?: unknown; decision?: { outcome: string; withheld?: boolean } | null; revises?: number };
+export const AUTHOR_TALLIES = ["proposed", "accepted", "declined", "withheld", "accepted_after_revision", "open", "withdrawn"] as const;
+const sourceGroupOf = (claim: unknown): string | null => {
+  const source = sourceOf(claim);
+  const c = claim as { licence?: unknown; attribution?: unknown } | null | undefined;
+  return source && c ? canonicalJson([source, String(c.licence ?? ""), String(c.attribution ?? "")]) : null;
+};
+function keysOf(row: Countable): string[] {
   const key = countKey(row);
-  await bump(ctx, key, by);
-  await bump(ctx, authorKey(key, row.author_user_id), by);
+  const keys = [key, authorKey(key, row.author_user_id)];
+  const a = `author:${String(row.author_user_id)}:`;
+  keys.push(`${a}proposed`);
+  if (row.decision?.outcome === "accepted") {
+    keys.push(`${a}accepted`);
+    if (row.revises !== undefined) keys.push(`${a}accepted_after_revision`);
+  }
+  if (row.decision?.outcome === "declined") keys.push(row.decision.withheld ? `${a}withheld` : `${a}declined`);
+  if (row.state === "open") keys.push(`${a}open`);
+  if (row.state === "withdrawn") keys.push(`${a}withdrawn`);
+  const group = row.author_kind === "import" && row.state === "open" ? sourceGroupOf(row.source_claim) : null;
+  if (group) {
+    keys.push(`source:open:${group}`);
+    if (row.lane === 1 && (row.checklist as ChecklistEntry[]).every((x) => x.result === "pass")) keys.push(`source:clean:${group}`);
+  }
+  return keys;
+}
+async function bumpRow(ctx: MutationCtx, row: Countable, by: number): Promise<void> {
+  for (const key of keysOf(row)) await bump(ctx, key, by);
 }
 async function bump(ctx: MutationCtx, key: string, by: number): Promise<void> {
   const row = await ctx.db.query("place_change_counts").withIndex("by_key", (q) => q.eq("key", key)).unique();
@@ -92,14 +119,14 @@ async function readCount(ctx: QueryCtx | MutationCtx, key: string): Promise<numb
 // the counters move in the same transaction
 type ChangePatch = Partial<Omit<Doc<"place_changes">, "_id" | "_creationTime">>;
 async function patchChange(ctx: MutationCtx, row: Doc<"place_changes">, patch: ChangePatch): Promise<Doc<"place_changes">> {
-  const next = { ...row, ...patch } as Doc<"place_changes">;
-  await ctx.db.patch(row._id, patch);
-  const before = countKey(row);
-  const after = countKey(next);
-  if (before !== after) {
-    await bumpRow(ctx, row, -1);
-    await bumpRow(ctx, next, 1);
-  }
+  const merged = { ...row, ...patch } as Doc<"place_changes">;
+  const key = countKey(merged);
+  const next = (merged.count_key === key ? merged : { ...merged, count_key: key }) as Doc<"place_changes">;
+  await ctx.db.patch(row._id, next.count_key === row.count_key ? patch : { ...patch, count_key: key });
+  const before = new Set(keysOf(row));
+  const after = new Set(keysOf(next));
+  for (const k of before) if (!after.has(k)) await bump(ctx, k, -1);
+  for (const k of after) if (!before.has(k)) await bump(ctx, k, 1);
   return next;
 }
 
@@ -490,11 +517,12 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, 
     ...(c.importBatchId ? { import_batch_id: c.importBatchId } : {}),
     ...(c.clientRowId ? { client_row_id: c.clientRowId } : {}),
     ...(c.revises !== undefined ? { revises: c.revises } : {}),
+    count_key: countKey({ state: "open", lane, checklist }),
     created_at: now,
     updated_at: now,
   });
   await appendEvent(ctx, serial, "opened", user, authorKind, now);
-  await bumpRow(ctx, { state: "open", lane, checklist, author_user_id: user._id }, 1);
+  await bumpRow(ctx, { state: "open", lane, checklist, author_user_id: user._id, author_kind: authorKind, source_claim: c.sourceClaim, ...(c.revises !== undefined ? { revises: c.revises } : {}) }, 1);
   return { serial, repeated: false, place_key: placeKey };
 }
 
@@ -631,9 +659,14 @@ export const queue = query({
     // with lane and state named
     cursor: v.optional(v.union(v.string(), v.null())),
     pageSize: v.optional(v.number()),
+    // "cannot be accepted yet": the viewer's blocked changes, a page at a time
+    // (a failed check or a later release, through the counter index, then the
+    // viewer's own open changes); name no lane or state with it
+    blocked: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, DECIDERS);
+    if (args.blocked) return blockedPage(ctx, user, args.cursor ?? null, args.pageSize, !!(args.lane || args.state));
     const states = args.state ? [args.state] : (["open", "accepted"] as const);
     const lanes = args.lane ? [args.lane] : [1, 2, 3];
     const size = Math.max(1, Math.min(MAX_PAGE, Math.round(args.pageSize ?? PAGE_SIZE)));
@@ -683,6 +716,46 @@ export const queue = query({
     return { items, counts: { ...counts, batch: { waiting: batch.length, accepted: batch.length - onRules, on_rules: onRules } }, pages };
   },
 });
+
+async function queueCounts(ctx: QueryCtx, user: Doc<"users">) {
+  const counts = { open: { 1: 0, 2: 0, 3: 0, blocked: 0 }, accepted: { 1: 0, 2: 0, 3: 0 } };
+  counts.open.blocked = await readCount(ctx, "open:blocked");
+  for (const lane of [1, 2, 3] as const) {
+    const own = await readCount(ctx, authorKey(`open:${lane}`, user._id));
+    counts.open[lane] = (await readCount(ctx, `open:${lane}`)) - own;
+    counts.open.blocked += own;
+    counts.accepted[lane] = await readCount(ctx, `accepted:${lane}`);
+  }
+  return counts;
+}
+
+async function blockedPage(ctx: QueryCtx, user: Doc<"users">, cursor: string | null, pageSize: number | undefined, named: boolean) {
+  if (named) throw new Error("The blocked list pages on its own: name no lane or state with it.");
+  const size = Math.max(1, Math.min(MAX_PAGE, Math.round(pageSize ?? PAGE_SIZE)));
+  let at: { phase: "blocked" | "own"; after: number | null };
+  try {
+    at = cursor ? JSON.parse(cursor) : { phase: "blocked", after: null };
+  } catch {
+    throw new Error("The cursor is malformed.");
+  }
+  if (at.phase !== "blocked" && at.phase !== "own") throw new Error("The cursor is malformed.");
+  const items = [];
+  const reads = newReads();
+  let next: string | null = null;
+  if (at.phase === "blocked") {
+    const rows = await ctx.db.query("place_changes").withIndex("by_count_key", (q) => (at.after !== null ? q.eq("count_key", "open:blocked").gt("_creationTime", at.after) : q.eq("count_key", "open:blocked"))).take(size + 1);
+    const page = rows.slice(0, size);
+    for (const r of page) items.push(summary(r, user, await staleFor(ctx, r, reads)));
+    next = JSON.stringify(rows.length > size ? { phase: "blocked", after: page[page.length - 1]!._creationTime } : { phase: "own", after: null });
+  } else {
+    // the viewer's own open changes in a lane: blocked for them alone
+    const rows = await ctx.db.query("place_changes").withIndex("by_author_state", (q) => (at.after !== null ? q.eq("author_user_id", user._id).eq("state", "open").gt("_creationTime", at.after) : q.eq("author_user_id", user._id).eq("state", "open"))).take(size + 1);
+    const page = rows.slice(0, size);
+    for (const r of page) if (r.count_key !== "open:blocked") items.push(summary(r, user, await staleFor(ctx, r, reads)));
+    next = rows.length > size ? JSON.stringify({ phase: "own", after: page[page.length - 1]!._creationTime }) : null;
+  }
+  return { items, counts: await queueCounts(ctx, user), pages: { blocked: { continue_cursor: next, is_done: next === null } } };
+}
 
 // only the lead (pi) releases one change; lane 3 is withheld
 export const release = mutation({
@@ -1050,13 +1123,25 @@ function restrictedTask(t: Doc<"tasks">): boolean {
 // no openstreetmap identity (through the by_osm index), and open changes that
 // propose a new place. a contributor never receives a restricted task or
 // another person's lane-3 change
+// with a cursor (null for the first page) the layer pages: tasks first, then
+// new-place changes, each read through its index from where the last page
+// stopped; without one it reads every row through the same indexes (no cap)
+const CANDIDATE_PAGE = 200;
+const MAX_CANDIDATE_PAGE = 500;
 export const candidates = query({
-  args: {},
-  handler: async (ctx) => {
+  args: { cursor: v.optional(v.union(v.string(), v.null())), pageSize: v.optional(v.number()) },
+  handler: async (ctx, args) => {
     const user = await requireUser(ctx, SIGNED_IN);
     const reviewer = canReview(user.roles);
-    const tasks = await ctx.db.query("tasks").withIndex("by_osm", (q) => q.eq("matched_osm_id", undefined)).take(2000);
-    const fromTasks = tasks
+    const paged = args.cursor !== undefined;
+    const size = Math.max(1, Math.min(MAX_CANDIDATE_PAGE, Math.round(args.pageSize ?? CANDIDATE_PAGE)));
+    let at: { phase: "task" | "change"; after: number | null; key?: string };
+    try {
+      at = args.cursor ? JSON.parse(args.cursor) : { phase: "task", after: null };
+    } catch {
+      throw new Error("The cursor is malformed.");
+    }
+    const taskRows = (rows: Doc<"tasks">[]) => rows
       .filter((t) => !TERMINAL_TASK.includes(String(t.status)))
       .filter((t) => reviewer || !restrictedTask(t))
       .map((t) => {
@@ -1073,8 +1158,13 @@ export const candidates = query({
           source_claim: null,
         };
       });
-    const open = await ctx.db.query("place_changes").withIndex("by_state", (q) => q.eq("state", "open")).take(2000);
-    const fromChanges = open
+    // new places open for review: by state and key ("change:<serial>") for a
+    // reviewer, by author and state for anyone else (their own only)
+    const changeQuery = (after: number | null, key?: string) =>
+      reviewer
+        ? ctx.db.query("place_changes").withIndex("by_state_place_key", (q) => (key ? q.eq("state", "open").gt("place_key", key).lt("place_key", "change;") : q.eq("state", "open").gte("place_key", "change:").lt("place_key", "change;")))
+        : ctx.db.query("place_changes").withIndex("by_author_state", (q) => (after !== null ? q.eq("author_user_id", user._id).eq("state", "open").gt("_creationTime", after) : q.eq("author_user_id", user._id).eq("state", "open")));
+    const changeRows = (rows: Doc<"place_changes">[]) => rows
       .filter((r) => isNewOrigin(r) && (reviewer || r.author_user_id === user._id))
       .map((r) => ({
         place_key: `change:${r.change_serial}`,
@@ -1087,7 +1177,21 @@ export const candidates = query({
         // the source's record, licence and attribution, for the provenance badge
         source_claim: r.source_claim ? (({ record_ref, licence, attribution }) => ({ record_ref, licence, attribution }))(r.source_claim as { record_ref: string; licence: string; attribution: string }) : null,
       }));
-    return [...fromTasks, ...fromChanges];
+    if (!paged) {
+      const tasks = await ctx.db.query("tasks").withIndex("by_osm", (q) => q.eq("matched_osm_id", undefined)).collect();
+      return [...taskRows(tasks), ...changeRows(await changeQuery(null).collect())];
+    }
+    if (at.phase === "task") {
+      const rows = await ctx.db.query("tasks").withIndex("by_osm", (q) => (at.after !== null ? q.eq("matched_osm_id", undefined).gt("_creationTime", at.after) : q.eq("matched_osm_id", undefined))).take(size + 1);
+      const page = rows.slice(0, size);
+      const more = rows.length > size;
+      return { items: taskRows(page), continue_cursor: JSON.stringify(more ? { phase: "task", after: page[page.length - 1]!._creationTime } : { phase: "change", after: null }), is_done: false };
+    }
+    const rows = await changeQuery(at.after, at.key).take(size + 1);
+    const page = rows.slice(0, size);
+    const last = page[page.length - 1];
+    const more = rows.length > size;
+    return { items: changeRows(page), continue_cursor: more && last ? JSON.stringify({ phase: "change", after: last._creationTime, key: reviewer ? last.place_key : undefined }) : null, is_done: !more };
   },
 });
 
@@ -1229,34 +1333,37 @@ export const contributorCounts = query({
   args: { mine: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, SIGNED_IN);
-    const authors: Id<"users">[] = canReview(user.roles) && !args.mine ? (await ctx.db.query("users").collect()).map((u) => u._id) : [user._id];
+    // read from each author's counter rows ("author:<id>:<measure>"), moved with
+    // every change, so the counts cost the same at any number of changes
+    const prefix = canReview(user.roles) && !args.mine ? "author:" : `author:${String(user._id)}:`;
+    const rows = await ctx.db.query("place_change_counts").withIndex("by_key", (q) => q.gte("key", prefix).lt("key", `${prefix.slice(0, -1)};`)).collect();
+    const tallies = new Map<string, Record<string, number>>();
+    for (const r of rows) {
+      const m = /^author:([^:]+):([a-z_]+)$/.exec(r.key);
+      if (!m) continue;
+      const t = tallies.get(m[1]!) ?? {};
+      t[m[2]!] = r.n;
+      tallies.set(m[1]!, t);
+    }
     const contributors = [];
-    for (const author of authors) {
-      const rows = await ctx.db.query("place_changes").withIndex("by_author", (q) => q.eq("author_user_id", author)).collect();
-      if (!rows.length) continue;
-      let acceptedAfterRevision = 0;
-      for (const r of rows) {
-        if (r.decision?.outcome !== "accepted") continue;
-        // a revision names the change it replaces
-        if (r.revises !== undefined) { acceptedAfterRevision += 1; continue; }
-        const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", r.change_serial)).collect();
-        if (events.some((e) => (e.kind as string) === "revised" && e.at < r.decision!.at)) acceptedAfterRevision += 1;
-      }
-      const acceptedCount = rows.filter((r) => r.decision?.outcome === "accepted").length;
+    for (const [author, t] of tallies) {
+      if (!t.proposed) continue;
+      const first = await ctx.db.query("place_changes").withIndex("by_author", (q) => q.eq("author_user_id", author as Id<"users">)).first();
+      const accepted = t.accepted ?? 0;
       // a lane-3 change the lead withheld was not judged wrong: counted in neither
-      const declinedCount = rows.filter((r) => r.decision?.outcome === "declined" && !r.decision.withheld).length;
+      const declined = t.declined ?? 0;
       contributors.push({
         pseudonym: pseudonymOf(author),
-        author_kind: rows[0].author_kind,
-        proposed: rows.length,
-        accepted: acceptedCount,
-        declined: declinedCount,
+        author_kind: first?.author_kind ?? "ra",
+        proposed: t.proposed,
+        accepted,
+        declined,
         // the denominator of accepted over decided
-        decided: acceptedCount + declinedCount,
-        withheld: rows.filter((r) => r.decision?.withheld).length,
-        accepted_after_revision: acceptedAfterRevision,
-        open: rows.filter((r) => r.state === "open").length,
-        withdrawn: rows.filter((r) => r.state === "withdrawn").length,
+        decided: accepted + declined,
+        withheld: t.withheld ?? 0,
+        accepted_after_revision: t.accepted_after_revision ?? 0,
+        open: t.open ?? 0,
+        withdrawn: t.withdrawn ?? 0,
       });
     }
     return { contributors };
@@ -1299,24 +1406,22 @@ export const importSources = query({
   args: {},
   handler: async (ctx) => {
     await requireUser(ctx, DECIDERS);
-    const open = (await ctx.db.query("place_changes").withIndex("by_state", (q) => q.eq("state", "open")).take(2000)).filter((r) => r.author_kind === "import" && r.source_claim);
-    const groups = new Map<string, { source: string; licence: string; attribution: string; open: number; clean: number; signed_off: { by: string; at: number } | null }>();
-    const reads = newReads();
-    for (const r of open) {
-      const c = r.source_claim as { licence: string; attribution: string };
-      const source = sourceOf(c);
-      if (!source) continue;
-      const k = canonicalJson([source, c.licence, c.attribution]);
-      let g = groups.get(k);
-      if (!g) {
-        const s = await signoffFor(ctx, r, reads);
-        g = { source, licence: c.licence, attribution: c.attribution, open: 0, clean: 0, signed_off: s ? { by: pseudonymOf(s.by), at: s.at } : null };
-        groups.set(k, g);
-      }
-      g.open += 1;
-      if (r.lane === 1 && (r.checklist as ChecklistEntry[]).every((x) => x.result === "pass")) g.clean += 1;
+    // read from the counter rows (one per source group and measure), not the changes
+    const counted = async (measure: "open" | "clean") => {
+      const prefix = `source:${measure}:`;
+      const rows = await ctx.db.query("place_change_counts").withIndex("by_key", (q) => q.gte("key", prefix).lt("key", `source:${measure};`)).collect();
+      return new Map(rows.filter((r) => r.n > 0).map((r) => [r.key.slice(prefix.length), r.n]));
+    };
+    const open = await counted("open");
+    const clean = await counted("clean");
+    const sources = [];
+    for (const [k, n] of open) {
+      const [source, licence, attribution] = JSON.parse(k) as [string, string, string];
+      const signoffs = await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect();
+      const s = signoffs.find((x) => x.licence === licence && x.attribution === attribution) ?? null;
+      sources.push({ source, licence, attribution, open: n, clean: clean.get(k) ?? 0, signed_off: s ? { by: pseudonymOf(s.by), at: s.at } : null });
     }
-    return { sources: [...groups.values()].sort((a, b) => a.source.localeCompare(b.source)) };
+    return { sources: sources.sort((a, b) => a.source.localeCompare(b.source)) };
   },
 });
 
@@ -1372,10 +1477,17 @@ export const decideLane3 = mutation({
 // the released new places, with their current released values, for the
 // signed-in overlay. a lane-3 place carries only its generalised location
 export const releasedPlaces = query({
-  args: {},
-  handler: async (ctx) => {
+  // with a cursor (null for the first page) the registry is read a page at a
+  // time in the order identifiers were minted; without one, all of it
+  args: { cursor: v.optional(v.union(v.string(), v.null())), pageSize: v.optional(v.number()) },
+  handler: async (ctx, args) => {
     await requireUser(ctx, SIGNED_IN);
-    const registry = await ctx.db.query("place_identifiers").collect();
+    const paged = args.cursor !== undefined;
+    const size = Math.max(1, Math.min(MAX_CANDIDATE_PAGE, Math.round(args.pageSize ?? CANDIDATE_PAGE)));
+    const after = args.cursor ? Number(args.cursor) : null;
+    if (after !== null && !Number.isFinite(after)) throw new Error("The cursor is malformed.");
+    const read = paged ? await ctx.db.query("place_identifiers").withIndex("by_creation_time", (q) => (after !== null ? q.gt("_creationTime", after) : q)).take(size + 1) : await ctx.db.query("place_identifiers").collect();
+    const registry = paged ? read.slice(0, size) : read;
     const places = [];
     for (const id of registry) {
       const rows = (await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", id.place_key)).collect())
@@ -1401,6 +1513,8 @@ export const releasedPlaces = query({
         sources,
       });
     }
-    return { places };
+    if (!paged) return { places };
+    const more = read.length > size;
+    return { places, continue_cursor: more ? String(registry[registry.length - 1]!._creationTime) : null, is_done: !more };
   },
 });

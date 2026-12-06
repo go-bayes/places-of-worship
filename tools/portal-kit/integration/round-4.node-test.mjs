@@ -3,7 +3,7 @@
 // against the local backend. each test names the brief item it proves. needs
 // the kit's backend (POW_KIT_CLOUD, loopback only).
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
@@ -30,7 +30,19 @@ const keys = loadOrCreateKeys(KEYS_PATH);
 const tokens = Object.fromEntries(["kit-ra", "kit-reviewer", "kit-lead", "kit-service"].map((s) => [s, mintToken(keys, s)]));
 const userKeys = {};
 
+// the local backend refuses writes beyond its rate for a moment after a large
+// release; such a refusal wrote nothing, so the call is made again, up to five times
 async function raw(who, kind, path, args) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await rawOnce(who, kind, path, args);
+    } catch (error) {
+      if (attempt >= 5 || !/Too many writes per second/.test(String(error?.message))) throw error;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
+}
+async function rawOnce(who, kind, path, args) {
   assertLocalBackend(cloud);
   const res = await fetch(`${cloud}/api/${kind}`, {
     method: "POST",
@@ -199,4 +211,136 @@ test("b1: pow export verify refuses a lane-3 row carrying typed text, and any ro
     assert.equal(report.valid, false, `${what} was accepted`);
     assert.match(JSON.stringify(report.errors), words, what);
   }
+});
+
+// ---- b3: the first batch's scale -------------------------------------------
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor((s.length - 1) / 2)]; };
+const p90 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(0.9 * s.length) - 1)]; };
+async function timed(n, fn) {
+  const ms = [];
+  let last;
+  for (let i = 0; i < n; i += 1) {
+    const t0 = performance.now();
+    last = await fn(i);
+    ms.push(performance.now() - t0);
+  }
+  return { median: Math.round(median(ms)), p90: Math.round(p90(ms)), runs: n, last };
+}
+async function allPages(fn) {
+  const items = [];
+  let cursor = null;
+  let pages = 0;
+  do {
+    const page = await fn(cursor);
+    items.push(...(page.items ?? page.places));
+    cursor = page.continue_cursor ?? page.pages?.blocked?.continue_cursor ?? null;
+    pages += 1;
+    if (pages > 1000) throw new Error("more than 1000 pages");
+  } while (cursor);
+  return { items, pages };
+}
+
+const SCALE = Number(process.env.POW_KIT_SCALE || 5000);
+test(`b3: about ${SCALE} open changes across lanes and 3 sources read by index or page, with no fixed cap, each timed`, { skip, timeout: 900000 }, async () => {
+  const tag = randomUUID().slice(0, 6);
+  const sources = [`kit-b3a-${tag}`, `kit-b3b-${tag}`, `kit-b3c-${tag}`];
+  const claims = [];
+  for (const [i, source] of sources.entries()) {
+    const licence = "CC BY 4.0";
+    const attribution = `Synthetic source ${source}`;
+    // the first two sources are signed off, so their clean rows ride the rules into lane 1's batch
+    if (i < 2) await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic scale source" });
+    claims.push((row) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name: `Synthetic b3 chapel ${row}` } }));
+  }
+  const perSource = Math.ceil(SCALE / 3);
+  const lanes = { 1: 0, 2: 0, 3: 0 };
+  const batches = [];
+  const t0 = Date.now();
+  for (const [s, claim] of claims.entries()) {
+    for (let i = 0; i < perSource; i += 100) {
+      const rows = [];
+      for (let j = i; j < Math.min(perSource, i + 100); j += 1) {
+        // one in ten flagged for a duplicate (lane 2), one in ten sensitive (lane 3)
+        const kind = j % 10 === 3 ? 2 : j % 10 === 7 ? 3 : 1;
+        rows.push({ clientRowId: `r-${j}`, placeKey: "new", placeLabel: `Synthetic b3 chapel ${s}-${j}`, countryCode: "NZ", location: here(), nearbyKnown: kind === 2 ? [`osm:n${900000000 + j}`] : [], proposal: [entry("tradition", "christian", kind === 3 ? "the source says do not publish" : "the source lists a chapel")], sourceClaim: claim(`r-${j}`) });
+        lanes[kind] += 1;
+      }
+      const batch = `${sources[s]}-${i}`;
+      batches.push(batch);
+      await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
+    }
+  }
+  const total = perSource * 3;
+  const proposeMs = Date.now() - t0;
+  const timings = {};
+  try {
+    // the candidate layer pages through every open new place with no cap
+    timings.candidates = await timed(5, () => allPages((cursor) => call("kit-reviewer", "query", "placeChanges:candidates", { cursor, pageSize: 500 })));
+    const mine = timings.candidates.last.items.filter((c) => c.kind === "change" && /^Synthetic b3 chapel /.test(c.label) && c.label.includes(``));
+    assert.ok(mine.length >= total, `the candidate layer lists ${mine.length} of ${total}`);
+    timings.candidates_first_page = await timed(10, () => call("kit-reviewer", "query", "placeChanges:candidates", { cursor: null, pageSize: 200 }));
+    // the sources list: each source's open count exact, from the counter rows
+    timings.importSources = await timed(10, () => call("kit-lead", "query", "placeChanges:importSources", {}));
+    const listed = timings.importSources.last.sources.filter((x) => sources.includes(x.source));
+    assert.equal(listed.length, 3);
+    for (const x of listed) assert.equal(x.open, perSource, x.source);
+    assert.equal(listed.filter((x) => x.signed_off).length, 2);
+    // the queue and its counts, and the "cannot be accepted yet" list
+    timings.queue = await timed(10, () => call("kit-lead", "query", "placeChanges:queue", { pageSize: 50 }));
+    const counts = timings.queue.last.counts;
+    assert.ok(counts.open[1] >= lanes[1] && counts.open[2] >= lanes[2] && counts.open[3] >= lanes[3], JSON.stringify({ counts, lanes }));
+    timings.queue_lane1_page = await timed(10, () => call("kit-lead", "query", "placeChanges:queue", { lane: 1, state: "open", pageSize: 50 }));
+    timings.queue_blocked_page = await timed(10, () => call("kit-lead", "query", "placeChanges:queue", { blocked: true, pageSize: 50 }));
+    timings.releasedPlaces = await timed(10, () => allPages((cursor) => call("kit-ra", "query", "placeChanges:releasedPlaces", { cursor, pageSize: 500 })));
+    timings.contributorCounts = await timed(10, () => call("kit-reviewer", "query", "placeChanges:contributorCounts", {}));
+    const service = timings.contributorCounts.last.contributors.find((c) => c.author_kind === "import");
+    assert.ok(service.proposed >= total && service.open >= total, JSON.stringify(service));
+    // the lead's batch pins every rule-clean import of the signed-off sources
+    timings.prepareBatch = await timed(5, () => call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 }));
+    const pinnedMine = timings.prepareBatch.last.pinned.filter((p) => p.on_rules).length;
+    const expected = Math.round((perSource * 2 * 8) / 10);
+    assert.ok(pinnedMine >= expected - 2, `pinned ${pinnedMine} on the rules, expected about ${expected}`);
+  } finally {
+    // withdraw the scale rows so the later tests' batches stay small
+    for (const batch of batches) await call("kit-service", "mutation", "placeChanges:withdrawImport", { importBatchId: batch });
+    const table = Object.entries(timings).map(([k, v]) => `${k.padEnd(24)} median ${String(v.median).padStart(6)} ms   p90 ${String(v.p90).padStart(6)} ms   (${v.runs} runs)`);
+    const header = `backend at scale: ${total} open changes (lane 1 ${lanes[1]}, lane 2 ${lanes[2]}, lane 3 ${lanes[3]}) from 3 sources, proposed in ${proposeMs} ms`;
+    mkdirSync(new URL("../out/", import.meta.url), { recursive: true });
+    writeFileSync(new URL("../out/scale-timings.txt", import.meta.url), [header, ...table, ""].join("\n"));
+    writeFileSync(new URL("../out/scale-timings.json", import.meta.url), JSON.stringify({ total, lanes, propose_ms: proposeMs, timings: Object.fromEntries(Object.entries(timings).map(([k, v]) => [k, { median_ms: v.median, p90_ms: v.p90, runs: v.runs }])) }, null, 2));
+    console.log([header, ...table].join("\n"));
+  }
+});
+
+test("b3: releasedPlaces pages its registry to the same places as the unpaged read", { skip }, async () => {
+  const whole = await call("kit-ra", "query", "placeChanges:releasedPlaces", {});
+  const { items, pages } = await allPages((cursor) => call("kit-ra", "query", "placeChanges:releasedPlaces", { cursor, pageSize: 2 }));
+  assert.deepEqual(items.map((p) => p.place_id).sort(), whole.places.map((p) => p.place_id).sort());
+  if (whole.places.length > 2) assert.ok(pages > 1);
+});
+
+test("b3: the candidate layer pages a contributor's own new places and no one else's", { skip }, async () => {
+  const p = await propose("kit-ra", { placeKey: "new", placeLabel: `Synthetic b3 own ${randomUUID().slice(0, 6)}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian")] });
+  const other = await propose("kit-reviewer", { placeKey: "new", placeLabel: `Synthetic b3 other ${randomUUID().slice(0, 6)}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian")] });
+  const { items } = await allPages((cursor) => call("kit-ra", "query", "placeChanges:candidates", { cursor, pageSize: 3 }));
+  assert.ok(items.some((c) => c.place_key === p.place_key));
+  assert.equal(items.some((c) => c.place_key === other.place_key), false);
+  const whole = await call("kit-ra", "query", "placeChanges:candidates", {});
+  assert.deepEqual(items.map((c) => c.place_key).sort(), whole.map((c) => c.place_key).sort());
+});
+
+// ---- b5: "cannot be accepted yet" pages like the queue --------------------
+test("b5: the cannot-be-accepted-yet list pages to exactly its count, each item with its reason", { skip }, async () => {
+  // a failed check (no reason, no evidence) and a reviewer's own change
+  for (let i = 0; i < 3; i += 1) await propose("kit-ra", { placeKey: osmKey(), basis: "", proposal: [{ facet: "tradition", value: "christian", reason: "" }] });
+  await propose("kit-reviewer", { placeKey: osmKey(), proposal: [entry("tradition", "hindu")] });
+  for (const who of ["kit-lead", "kit-reviewer"]) {
+    const { items, pages } = await allPages((cursor) => call(who, "query", "placeChanges:queue", { blocked: true, cursor, pageSize: 2 }));
+    const head = await call(who, "query", "placeChanges:queue", { blocked: true, pageSize: 2 });
+    assert.equal(items.length, head.counts.open.blocked, `${who}: listed ${items.length}, counted ${head.counts.open.blocked}`);
+    assert.equal(new Set(items.map((x) => x.serial)).size, items.length, "no change listed twice");
+    assert.ok(pages > 1);
+    for (const x of items) assert.ok(x.blocked && x.blocked.reason && x.blocked.remedy, `change ${x.serial} has no reason`);
+  }
+  await assert.rejects(call("kit-lead", "query", "placeChanges:queue", { blocked: true, lane: 1 }), /name no lane or state/);
 });
