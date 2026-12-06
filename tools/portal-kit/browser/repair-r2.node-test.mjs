@@ -12,6 +12,11 @@ import { chromium } from "playwright";
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+// a denomination from the project's list (c6 checks it), a different one at each
+// call so a value never repeats the place's current one
+const DENOMINATIONS = ["Methodist", "Presbyterian", "Baptist", "Lutheran", "Salvation Army", "Brethren", "Congregational", "Reformed", "Evangelical", "Quaker"];
+let denominationTurn = Math.floor(Math.random() * DENOMINATIONS.length);
+const nextDenomination = () => DENOMINATIONS[(denominationTurn += 1) % DENOMINATIONS.length];
 
 const SITE = process.env.POW_KIT_SITE || "http://localhost:8000";
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
@@ -113,7 +118,7 @@ async function proposeClean(t, text) {
   const card = await openPlaceByName(t, CATHEDRAL.name);
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
   await editor(card);
-  await card.locator('select[name="denomination"], input[name="denomination"]').fill(`Anglican ${text}`);
+  await card.locator('select[name="denomination"], input[name="denomination"]').fill(nextDenomination());
   await card.locator('[name="reason:denomination"]').fill(`Diocese list ${text}`);
   await card.locator('input[name="basis"]').fill("https://example.org/diocese");
   await card.locator('button[type="submit"]').click();

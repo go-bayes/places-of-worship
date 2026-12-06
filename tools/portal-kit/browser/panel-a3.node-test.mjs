@@ -16,6 +16,11 @@ import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from ".
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+// a denomination from the project's list (c6 checks it), a different one at each
+// call so a value never repeats the place's current one
+const DENOMINATIONS = ["Methodist", "Presbyterian", "Baptist", "Lutheran", "Salvation Army", "Brethren", "Congregational", "Reformed", "Evangelical", "Quaker"];
+let denominationTurn = Math.floor(Math.random() * DENOMINATIONS.length);
+const nextDenomination = () => DENOMINATIONS[(denominationTurn += 1) % DENOMINATIONS.length];
 
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
 const OUT = join(ROOT, "tools/portal-kit/out");
@@ -257,7 +262,7 @@ for (const engine of ENGINES) {
     });
     assert.ok(placeKey);
     const { version } = await as("kit-reviewer", "query", "placeChanges:forPlace", { placeKey });
-    const one = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `a3-${randomUUID().replace(/-/g, "")}`, placeKey, placeLabel: CATHEDRAL.name, baseVersion: version, basis: "https://example.org/a", proposal: [entry("denomination", `Anglican ${Date.now()}`)] });
+    const one = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `a3-${randomUUID().replace(/-/g, "")}`, placeKey, placeLabel: CATHEDRAL.name, baseVersion: version, basis: "https://example.org/a", proposal: [entry("denomination", nextDenomination())] });
     await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `a3-${randomUUID().replace(/-/g, "")}`, placeKey, placeLabel: CATHEDRAL.name, baseVersion: version, basis: "https://example.org/b", proposal: [entry("name", `Cathedral ${Date.now()}`)] });
     await as("kit-reviewer", "mutation", "placeChanges:decide", { serial: one.serial, outcome: "accepted", note: "" });
     const after = await as("kit-reviewer", "query", "placeChanges:forPlace", { placeKey });

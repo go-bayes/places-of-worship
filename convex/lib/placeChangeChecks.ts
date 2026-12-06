@@ -45,6 +45,12 @@ export interface CheckInput {
 }
 
 import { WORLD_INTAKE_BOUNDS } from "./countryRegistry.generated";
+import { DENOMINATION_WORDS } from "./denominations.generated";
+
+// c6's denomination list: the taxonomy's codes, openstreetmap words and labels,
+// and "unknown" (entry stays at openstreetmap's bar: an unknown is allowed)
+const DENOMINATION_SET: ReadonlySet<string> = new Set([...DENOMINATION_WORDS, "unknown"]);
+export const isKnownDenomination = (value: string): boolean => DENOMINATION_SET.has(value.trim().toLowerCase());
 
 export type CountryBounds = Record<string, { name: string; west: number; south: number; east: number; north: number }>;
 
@@ -171,10 +177,12 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
   // c5 worship use: in use, not in use or unknown
   const use = input.proposal.filter((p) => p.facet === "worship_use");
   add("C5", use.every((p) => (WORSHIP_USE as readonly string[]).includes(p.value)) ? "pass" : "fail");
-  // c6 vocabulary: traditions in the project's list
+  // c6 vocabulary: traditions and denominations in the project's lists
   const trad = input.proposal.filter((p) => p.facet === "tradition");
   const badFacet = input.proposal.find((p) => !(PROPOSABLE_FACETS as readonly string[]).includes(p.facet));
-  add("C6", !badFacet && trad.every((p) => (TRADITIONS as readonly string[]).includes(p.value)) ? "pass" : "fail", badFacet ? `unknown facet ${badFacet.facet}` : undefined);
+  const badDenomination = input.proposal.find((p) => p.facet === "denomination" && !isKnownDenomination(p.value));
+  const tradOk = trad.every((p) => (TRADITIONS as readonly string[]).includes(p.value));
+  add("C6", !badFacet && tradOk && !badDenomination ? "pass" : "fail", badFacet ? `unknown facet ${badFacet.facet}` : badDenomination ? `"${badDenomination.value}" is not in the project's denominations: choose a denomination from the list` : undefined);
   // c7 dates: none required; any given is a whole year no later than this one, start before end
   const year = new Date(at).getUTCFullYear();
   const years = input.proposal.filter((p) => p.facet === "start_year" || p.facet === "end_year");
