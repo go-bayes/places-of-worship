@@ -47,4 +47,12 @@ The projection maps the task layer's twelve statuses onto the five states:
 
 ## Relation to the existing contracts
 
-The record adds a layer; it changes none of these. Evidence submitted through the portals stays in `evidence_versions` (`evidence-version.v1`), and a change links to those hashes. Accepted changes become events in the [change-event envelope](../../schemas/change-event.schema.json) when released. A model's check result links to its `agent-judgment.v1.1` judgment. A release freezes a `pow-export-bundle.v1` bundle, which `pow export verify` checks, and the change records its batch.
+The record adds a layer; it changes none of these. Evidence submitted through the portals stays in `evidence_versions` (`evidence-version.v1`), and a change links to those hashes. Accepted changes become events in the [change-event envelope](../../schemas/change-event.schema.json) when released. A model's check result links to its `agent-judgment.v1.1` judgment. A release freezes a `pow-export-bundle.v1` bundle, which `pow export verify` checks, and the change records its batch. In the current build each release by the lead freezes one bundle holding that change in the optional member `place_changes.jsonl` ([frozen-exports.md](frozen-exports.md#released-place-changes-place_changesjsonl)).
+
+## What the panel tells a contributor
+
+Entry stays at OpenStreetMap's bar: no date is needed and worship use may be unknown. The panel says beside the reason and source fields, before saving, that a change without a reason (C2) or without a source (C1) cannot be accepted until one is given; saving stays open. A change with any failed check is shown as "cannot be accepted" with the failed checks named, never with a lane, and the backend reports no lane for it.
+
+## The development switch
+
+The map's runtime (`apps/regions/_shared/region-map.js`, `powPanelOn`) loads the signed-in panels, shows the map's sign-in control and calls a backend only when the configured backend is the evidence kit's loopback backend, which the kit's server writes into the copy it serves, or a backend named in `POW_PANEL_BACKENDS`. The committed list is empty and the live backend is refused even when listed, so a published build or a branch preview shows signed-out visitors and signed-in portal users the map as it was before the panels.
