@@ -157,7 +157,7 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
       const name = outlineName(stated) ?? stated;
       const at = countryAtOutline(p);
       const own = testOutline(p, stated);
-      if (at.how === "inside" && at.code !== stated) add("C3", "fail", `the point lies in ${outlineName(at.code!) ?? at.code}, not ${name}; move the pin or correct the country`);
+      if (at.how === "inside" && at.code !== stated) add("C3", "fail", `the point lies outside ${name}, in ${outlineName(at.code!) ?? at.code}; move the pin or correct the country`);
       else if (own?.result === "inside") add("C3", "pass", `inside ${name}'s outline`);
       else if (own?.result === "near") add("C3", "pass", `${own.km} km from ${name}'s outline, within ${NEAR_KM} km`);
       else add("C3", "fail", `the point lies more than ${NEAR_KM} km outside ${name}; move the pin or correct the country`);

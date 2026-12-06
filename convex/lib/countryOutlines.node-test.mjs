@@ -54,11 +54,11 @@ test("g2: each named point takes its own country from the outlines", () => {
 
 test("g2: each side of a border fails when stated as its neighbour", () => {
   const pairs = [
-    ["Strasbourg stated as Germany", { lat: 48.5819, lon: 7.751 }, "DE", /France, not Germany|more than 2 km outside Germany/],
-    ["Kehl stated as France", { lat: 48.5733, lon: 7.8155 }, "FR", /Germany, not France/],
+    ["Strasbourg stated as Germany", { lat: 48.5819, lon: 7.751 }, "DE", /outside Germany, in France|more than 2 km outside Germany/],
+    ["Kehl stated as France", { lat: 48.5733, lon: 7.8155 }, "FR", /outside France, in Germany/],
     ["Tijuana stated as the United States", { lat: 32.5149, lon: -117.0382 }, "US", /Mexico/],
     ["San Diego stated as Mexico", { lat: 32.7157, lon: -117.1611 }, "MX", /United States/],
-    ["Wellington stated as Australia", { lat: -41.2849, lon: 174.7787 }, "AU", /New Zealand, not Australia/],
+    ["Wellington stated as Australia", { lat: -41.2849, lon: 174.7787 }, "AU", /outside Australia, in New Zealand/],
   ];
   for (const [where, p, code, note] of pairs) {
     const r = c3(p, code);

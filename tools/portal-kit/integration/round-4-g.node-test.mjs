@@ -61,9 +61,12 @@ const at = (p) => ({ lat: p.lat + jitter(), lon: p.lon + jitter() });
 async function proposeNew(label, location, countryCode) {
   return call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: label, location, ...(countryCode ? { countryCode } : {}), nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [entry("tradition", "christian")] });
 }
+// the reviewer's view of the change, which carries each check's note
 async function c3Of(serial) {
-  const record = await call("kit-reviewer", "query", "placeChanges:record", { serial });
-  return record.checklist.find((c) => c.check === "C3");
+  const place = await call("kit-reviewer", "query", "placeChanges:forPlace", { placeKey: `change:${serial}` });
+  const change = place.changes.find((c) => c.serial === serial);
+  assert.ok(change, `change ${serial} is on its place`);
+  return change.checklist.find((c) => c.check === "C3");
 }
 async function acceptAndRelease(serial, overrides) {
   await call("kit-reviewer", "mutation", "placeChanges:decide", { serial, outcome: "accepted", note: "", ...(overrides ? { overrides } : {}) });
@@ -98,7 +101,7 @@ test("g2 and g3: a stated country across a border fails c3, and an overridden ch
   const kehl = await proposeNew("Synthetic Chapel in Kehl", at({ lat: 48.5733, lon: 7.8155 }), "FR");
   const c3 = await c3Of(kehl.serial);
   assert.equal(c3.result, "fail");
-  assert.match(c3.note, /Germany, not France/);
+  assert.match(c3.note, /outside France, in Germany/);
   await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: kehl.serial, outcome: "accepted", note: "" }), /C3/);
   const rel = await acceptAndRelease(kehl.serial, [{ check: "C3", reason: "the contributor chose the wrong country" }]);
   assert.match(rel.place_id, /^DE-/, "the browser's France is never the identifier's country");

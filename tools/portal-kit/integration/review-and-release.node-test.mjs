@@ -377,7 +377,7 @@ test("lane c's counts: each contributor's proposed, accepted and declined, from 
 });
 
 test("b2: c8 and c9 also screen the place label and the source's verbatim claim, imports included", { skip }, async () => {
-  const labelled = await propose("kit-ra", { placeKey: "new", placeLabel: "Hall, call +64 21 555 0199", location: { lat: -45.9 - Math.random() * 0.1, lon: 170.5 }, countryCode: "NZ", nearbyKnown: [], proposal: [entry("tradition", "christian")] });
+  const labelled = await propose("kit-ra", { placeKey: "new", placeLabel: "Hall, call +64 21 555 0199", location: { lat: -45.9 - Math.random() * 0.1, lon: 170.3 }, countryCode: "NZ", nearbyKnown: [], proposal: [entry("tradition", "christian")] });
   assert.equal(labelled.lane, 3);
   const batch = `kit-screen-${randomUUID().slice(0, 8)}`;
   const claim = { record_ref: `synthetic:${batch}`, release: "synthetic-2026-12", licence: "CC BY 4.0", attribution: "Synthetic source for tests", verbatim: { name: "Fixture Chapel", note: "a private residence now; do not publish" } };
