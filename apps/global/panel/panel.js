@@ -236,9 +236,9 @@ export async function start(host) {
         const note = /** @type {HTMLInputElement | null} */ (el.querySelector(".pow-note"))?.value || "";
         errorEl.hidden = true;
         try {
-          if (act === "accept" || act === "decline") await call("mutation", "placeChanges:decide", { serial, outcome: act === "accept" ? "accepted" : "declined", note });
+          if (act === "accept" || act === "decline") await call("mutation", "placeChanges:decide", { expectedUserKey: session.user_key, serial, outcome: act === "accept" ? "accepted" : "declined", note });
           if (act === "release") {
-            const res = await call("mutation", "placeChanges:release", { serial, note: "" });
+            const res = await call("mutation", "placeChanges:release", { expectedUserKey: session.user_key, serial, note: "" });
             body.innerHTML = `<p class="pow-saved" role="status" data-released="${serial}" data-bundle="${esc(res.bundle_id)}">Released change ${serial}. Frozen as export bundle ${esc(res.bundle_id)}.</p>`;
           }
           await refresh();
@@ -297,6 +297,7 @@ export async function start(host) {
         button.disabled = true;
         try {
           const res = await call("mutation", "placeChanges:propose", {
+            expectedUserKey: session.user_key,
             clientSubmissionId: d.submissionId,
             placeKey: place.placeKey,
             placeLabel: place.label || undefined,
@@ -318,9 +319,10 @@ export async function start(host) {
     async function showHistory() {
       body.innerHTML = '<p class="pow-muted">Loading history…</p>';
       try {
-        const rows = await call("query", "placeChanges:history", { placeKey: place.placeKey });
+        const { entries: rows } = await call("query", "placeChanges:history", { placeKey: place.placeKey });
         body.innerHTML = rows.length
           ? `<h3 class="pow-h">History</h3><ol class="pow-history">${rows.map((/** @type {any} */ r) => {
+            if (r.origin === "portal") return `<li data-task="${esc(r.task_id)}">${esc(r.summary)} · ${new Date(r.at).toISOString().slice(0, 10)}</li>`;
             const accepted = r.events.find((/** @type {any} */ e) => e.kind === "accepted");
             const fails = r.checklist.filter((/** @type {any} */ c) => c.result !== "pass").length;
             return `<li data-serial="${r.serial}">Change ${r.serial}: ${r.proposal.map((/** @type {any} */ p) => `${esc(p.facet)} ${esc(p.value)}`).join(", ")} · by ${esc(r.author)} · ${new Date(r.created_at).toISOString().slice(0, 10)} · checks ${fails ? `${fails} not passed` : "all passed"} · accepted by ${esc(accepted ? accepted.by : "?")} · released ${new Date(r.release.at).toISOString().slice(0, 10)}</li>`;
