@@ -102,7 +102,10 @@ async function visit(size, { unguarded = false } = {}) {
     // preview host's portal page would leave it; the earlier runtime loads
     // the panel because of it
     await page.evaluate((t) => localStorage.setItem("powConvexAuth:v1", JSON.stringify({ token: t, saved_at: Date.now() })), SENTINEL);
+    // a fresh load: the sign-in returned to the map already, and a change of
+    // the hash alone would not run the runtime again
     await page.goto(`${origin}/apps/global/#map=16/-41.2780/174.7790`);
+    await page.reload();
     if (unguarded) {
       // the panel without its rule reads the portals' key and sends its token
       await page.waitForFunction(() => window.__panelPortalKey.length > 0, null, { timeout: 45000 }).catch(() => {});

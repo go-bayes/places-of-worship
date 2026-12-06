@@ -145,14 +145,14 @@ for (const engine of ENGINES) {
       const look = await items.first().locator("fieldset").evaluate((el) => {
         const probe = document.createElement("div");
         probe.style.cssText = "border:1px solid var(--chrome-line);border-radius:var(--r-md)";
-        document.body.appendChild(probe);
+        el.parentElement.appendChild(probe);
         const want = getComputedStyle(probe);
         const got = getComputedStyle(el);
         const out = { got: [got.borderTopColor, got.borderTopLeftRadius, got.borderTopStyle], want: [want.borderTopColor, want.borderTopLeftRadius, "solid"] };
         probe.remove();
         return out;
       });
-      assert.deepEqual(look.got, look.want, "the fieldset is drawn in the map's tokens");
+      assert.deepEqual(look.got, look.want, `the fieldset is drawn in the map's tokens (${JSON.stringify(look)})`);
       const heights = await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
       const most = size === PHONE ? 300 : 230;
       assert.ok(heights.every((h) => h <= most), `each sample row at most ${most} px tall (${heights.map(Math.round).join(", ")})`);
