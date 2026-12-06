@@ -36,7 +36,8 @@ async function observe(which, signedIn) {
     const card = page.locator(".place-card-popup").first();
     await card.waitFor({ state: "visible", timeout: 10000 });
     await page.waitForTimeout(1500);
-    const cardHtml = await card.locator(".maplibregl-popup-content").innerHTML();
+    // the street view slot's id is made from the clock; nothing else may differ
+    const cardHtml = (await card.locator(".maplibregl-popup-content").innerHTML()).replace(/pano-\d+/g, "pano-N");
     await page.keyboard.press("Escape");
     await page.click("#contribute-toggle");
     await page.locator("#contribute-panel").waitFor({ state: "visible" });
