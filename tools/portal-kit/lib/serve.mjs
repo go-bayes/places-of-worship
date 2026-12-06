@@ -3,6 +3,7 @@
 // copy of each text file through the local switch. it binds loopback only.
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
+import { gzipSync } from "node:zlib";
 import { extname, join, normalize, sep } from "node:path";
 import { assertLocalBackend, hostedBackendsIn, rewriteServed } from "./local-switch.mjs";
 
@@ -24,6 +25,16 @@ const TYPES = {
   ".txt": "text/plain; charset=utf-8",
 };
 const REWRITE = new Set([".html", ".js", ".mjs", ".css"]);
+// first-party text goes gzip-compressed, as the hosted site sends it, so
+// byte budgets are read on compressed transfer
+const COMPRESS = new Set([".html", ".js", ".mjs", ".css", ".json", ".geojson", ".svg", ".txt"]);
+const gzipCache = new Map();
+
+function compressed(path, body) {
+  const key = `${path}:${statSync(path).mtimeMs}:${body.length}`;
+  if (!gzipCache.has(key)) gzipCache.set(key, gzipSync(body, { level: 6 }));
+  return gzipCache.get(key);
+}
 
 export function startServer({ root, port = 8000, targets, onRequest = () => {} }) {
   assertLocalBackend(targets.cloud);
@@ -50,15 +61,20 @@ export function startServer({ root, port = 8000, targets, onRequest = () => {} }
     const ext = extname(path).toLowerCase();
     const type = TYPES[ext] || "application/octet-stream";
     const headers = { "content-type": type, "cache-control": "no-store", "accept-ranges": "bytes" };
+    const gzipOk = /\bgzip\b/.test(req.headers["accept-encoding"] || "") && !req.headers.range;
+    const sendWhole = (body) => {
+      const out = gzipOk && COMPRESS.has(ext) ? compressed(path, body) : body;
+      const extra = out === body ? {} : { "content-encoding": "gzip", vary: "accept-encoding" };
+      res.writeHead(200, { ...headers, ...extra, "content-length": out.length }).end(req.method === "HEAD" ? undefined : out);
+      onRequest({ path: url.pathname, status: 200, bytes: out.length, encoding: extra["content-encoding"] || "identity" });
+    };
     if (REWRITE.has(ext)) {
       const text = rewriteServed(readFileSync(path, "utf8"), targets);
       if (hostedBackendsIn(text).length) {
         res.writeHead(500).end("portal kit: a hosted backend survived the rewrite");
         return;
       }
-      const body = Buffer.from(text);
-      res.writeHead(200, { ...headers, "content-length": body.length }).end(req.method === "HEAD" ? undefined : body);
-      onRequest({ path: url.pathname, status: 200, bytes: body.length });
+      sendWhole(Buffer.from(text));
       return;
     }
     const size = statSync(path).size;
@@ -74,6 +90,10 @@ export function startServer({ root, port = 8000, targets, onRequest = () => {} }
       if (req.method === "HEAD") return res.end();
       createReadStream(path, { start, end }).pipe(res);
       onRequest({ path: url.pathname, status: 206, bytes: end - start + 1 });
+      return;
+    }
+    if (COMPRESS.has(ext)) {
+      sendWhole(readFileSync(path));
       return;
     }
     res.writeHead(200, { ...headers, "content-length": size });
