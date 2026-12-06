@@ -42,6 +42,8 @@ export interface CheckInput {
   nearbyKnown?: readonly string[];
 }
 
+import { WORLD_INTAKE_BOUNDS } from "./countryRegistry.generated";
+
 export type CountryBounds = Record<string, { name: string; west: number; south: number; east: number; north: number }>;
 
 // whether a longitude lies within a box whose east edge may pass 180
@@ -78,7 +80,7 @@ function textOf(input: CheckInput): string {
   return [input.basis ?? "", ...input.proposal.flatMap((p) => [p.value, p.reason, ...(p.evidence ?? [])])].join(" \n ");
 }
 
-export function runChecks(input: CheckInput, at: number, bounds: CountryBounds = {}): ChecklistEntry[] {
+export function runChecks(input: CheckInput, at: number, bounds: CountryBounds = WORLD_INTAKE_BOUNDS): ChecklistEntry[] {
   const by = `rules:${RULES_VERSION}`;
   const out: ChecklistEntry[] = [];
   const add = (check: CheckId, result: CheckResult, note?: string) => out.push({ check, result, by, at, ...(note ? { note } : {}) });
@@ -102,7 +104,13 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
     if (!ok) add("C3", "fail", "the point is not on the earth");
     else if (inside === false) add("C3", "fail", `the point lies outside ${bounds[input.countryCode!.toUpperCase()]!.name}; move the pin or correct the country`);
     else if (inside === true) add("C3", "pass", `inside ${input.countryCode!.toUpperCase()} at the precision of its bounding box`);
-    else add("C3", "not_checked", input.countryCode ? `no outline held for ${input.countryCode}` : "no country stated");
+    else if (input.countryCode) add("C3", "not_checked", `no outline held for ${input.countryCode}`);
+    else {
+      // no country stated: the countries whose box holds the point
+      const within = Object.keys(bounds).filter((code) => pointInCountryBox(input.location!, code, bounds));
+      if (within.length) add("C3", "pass", `no country stated; inside the box of ${within.slice(0, 4).join(", ")}`);
+      else add("C3", "not_checked", "no country stated, and the point lies in no country's box");
+    }
   } else {
     add("C3", "pass", input.isNewPlace ? "no location yet" : "location of the existing place");
   }

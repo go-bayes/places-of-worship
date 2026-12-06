@@ -15,7 +15,8 @@ const read = (path) => readFileSync(new URL(path, repo), "utf8");
 // the backend's modules import each other without an extension
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+    // ("./countryRegistry.generated" has a dot but no extension of its own)
+    if (specifier.startsWith(".") && !/\.(ts|js|mjs|json)$/i.test(specifier)) {
       const candidate = new URL(`${specifier}.ts`, context.parentURL);
       if (existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
     }
@@ -52,7 +53,8 @@ test("row 6: five states, nine checks and three lanes in the change record and t
 // row 8: entry at openstreetmap's bar
 test("row 8: no date is required, worship use unknown is allowed, and a reason is required", () => {
   const at = Date.UTC(2026, 11, 6);
-  const base = { authorKind: "ra", basis: "visited on 6 December 2026", location: { lat: -41.278, lon: 174.779 }, isNewPlace: true, nearbyOpen: 0 };
+  // nearbyKnown: the caller compared the openstreetmap edition and found nothing within 50 m
+  const base = { authorKind: "ra", basis: "visited on 6 December 2026", location: { lat: -41.278, lon: 174.779 }, isNewPlace: true, nearbyOpen: 0, nearbyKnown: [] };
   const ok = checks.runChecks({ ...base, proposal: [{ facet: "worship_use", value: "unknown", reason: "the door was shut" }, { facet: "tradition", value: "unknown", reason: "no sign" }] }, at);
   assert.deepEqual(ok.filter((c) => c.result !== "pass").map((c) => c.check), [], JSON.stringify(ok));
   const noReason = checks.runChecks({ ...base, proposal: [{ facet: "tradition", value: "christian", reason: "" }] }, at);
