@@ -723,9 +723,10 @@ export async function start(host) {
         const [s = "", e = ""] = String(value || "").split("/");
         return `<div class="pow-claim pow-period" data-facet="period:${i}"><fieldset class="pow-field"><legend><span class="pow-claim-name">Period of use${i ? ` ${i + 1}` : ""}</span> <span class="pow-now">now: ${esc(i ? "none" : place.current.period || "not recorded")}</span></legend><div class="pow-row"><label class="pow-field">From (year)<input name="period:${i}:start" type="text" inputmode="numeric" maxlength="4" placeholder="e.g. 1924" value="${esc(s)}"></label><label class="pow-field">Until (year, empty if still in use or unknown)<input name="period:${i}:end" type="text" inputmode="numeric" maxlength="4" value="${esc(e)}"></label></div></fieldset><div class="pow-why"${s || e ? "" : " hidden"}><label class="pow-field">Reason for this period<textarea name="reason:period:${i}" rows="2" maxlength="2000" aria-describedby="pow-hint-period-${i}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-period-${i}-${uid}" data-for="reason:period:${i}" hidden>This period cannot be accepted until a reason is given.</p></div></div>`;
       };
+      /** @type {string[][]} */
       const periodValues = Object.keys(draft.values || {}).filter((k) => k.startsWith("period:")).length
-        ? Object.entries(draft.values).filter(([k]) => k.startsWith("period:")).map(([k, v]) => [v, draft.reasons?.[k] || ""])
-        : (revising ? revising.proposal.filter((/** @type {any} */ p) => p.facet === "period").map((/** @type {any} */ p) => [p.value, p.reason]) : []);
+        ? Object.entries(draft.values).filter(([k]) => k.startsWith("period:")).map(([k, v]) => [String(v), String(draft.reasons?.[k] || "")])
+        : (revising ? revising.proposal.filter((/** @type {any} */ p) => p.facet === "period").map((/** @type {any} */ p) => [String(p.value), String(p.reason)]) : []);
       if (!periodValues.length) periodValues.push(["", ""]);
       const claimHtml = CLAIMS.map((c) => {
         const now = place.current[c.facet];
@@ -741,7 +742,7 @@ export async function start(host) {
         <p class="pow-muted">Change only what you can support; leave the rest as "No change". No date is needed, and worship use may be unknown.</p>
         ${restored ? '<p class="pow-note-line">Your unsaved draft is restored. It stays on this device until you save or discard it.</p>' : ""}
         ${claimHtml}
-        <div class="pow-periods">${periodValues.map(([v, r], i) => periodHtml(i, String(v), String(r))).join("")}</div>
+        <div class="pow-periods">${periodValues.map(([v, r], i) => periodHtml(i, v, r)).join("")}</div>
         <div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="add-period">Add another period of use</button></div>
         <label class="pow-field">What you saw or read (a link, a document, a visit)<input name="basis" type="text" maxlength="2000" value="${esc(draft.basis)}" aria-describedby="pow-hint-basis-${uid}"></label>
         <p class="pow-hint" id="pow-hint-basis-${uid}" data-for="basis" hidden>This change cannot be accepted until a source is given: a link, a document or a visit.</p>
