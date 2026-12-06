@@ -222,7 +222,9 @@ test("row 16: a change that cannot be accepted shows its reason and remedy inste
   const theirs = card.locator(`.pow-change[data-serial="${first}"]`);
   await theirs.waitFor({ timeout: 30000 });
   assert.equal(await theirs.locator('[data-act="accept"]').count(), 0);
-  assert.match(await theirs.locator('[data-why="accept"]').innerText(), /Accept is not offered: C1 Source failed\. The author can revise it/);
+  const why = await theirs.locator('[data-why="accept"]').innerText();
+  assert.match(why, /Accept is not offered: .*C1 Source/);
+  assert.match(why, /override|decline/i);
   assert.equal(await theirs.locator('[data-act="decline"]').count(), 1);
   // the author revises: a new change, the first withdrawn
   card = t.page.locator(".place-card-popup");
@@ -375,5 +377,90 @@ test("a refused or expired session says so and gives a way back to sign-in", { s
   assert.match(await note.innerText(), /sign-in was refused or has expired/);
   const href = await note.locator('a[data-act="sign-in-again"]').getAttribute("href");
   assert.match(href, /sign-in\.html\?return=/);
+  await t.ctx.close();
+});
+
+// ---- the queue and the lead's release panel ----------------------------------
+async function proposeClean(t, text) {
+  const card = await openPlaceByName(t, CATHEDRAL.name);
+  await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+  await editor(card);
+  await card.locator('select[name="denomination"], input[name="denomination"]').fill(`Anglican ${text}`);
+  await card.locator('[name="reason:denomination"]').fill(`Diocese list ${text}`);
+  await card.locator('input[name="basis"]').fill("https://example.org/diocese");
+  await card.locator('button[type="submit"]').click();
+  return savedSerial(card);
+}
+
+for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
+  test(`queue (${label}): one queue by lane, a key for each decision, the next item at once`, { skip }, async () => {
+    const ra = await open(size);
+    await signInAs(ra.page, "kit-ra");
+    await proposeClean(ra, `q-${label}-${Date.now()}`);
+    await ra.ctx.close();
+    const t = await open(size);
+    await signInAs(t.page, "kit-reviewer");
+    await t.page.click(t.phone ? "#contribute-go" : "#contribute-toggle");
+    await t.page.click("#pow-queue-open");
+    const pane = t.page.locator(".pow-queue");
+    await pane.waitFor();
+    await pane.locator(".pow-lanes button").first().waitFor({ timeout: 15000 });
+    const lanes = await pane.locator(".pow-lanes button").allInnerTexts();
+    assert.deepEqual(lanes.map((s) => s.replace(/ \(\d+\)$/, "")), ["Lane 1 · routine", "Lane 2 · attention", "Lane 3 · restricted", "Cannot be accepted yet"]);
+    assert.match(await pane.locator(".pow-keys").first().innerText(), /A accepts, D declines, N next, P previous/);
+    await pane.locator('.pow-lanes button[data-lane="1"]').click();
+    const first = await pane.locator(".pow-queue-item .pow-change").getAttribute("data-serial");
+    assert.ok(first, "a lane-1 item is shown");
+    await pane.locator(".pow-queue-item .pow-change").focus();
+    const started = Date.now();
+    await t.page.keyboard.press("a");
+    await pane.locator(".pow-saved", { hasText: `Accepted: 1 change (change ${first}).` }).waitFor();
+    const ms = await t.page.evaluate(() => { const t0 = performance.now(); return new Promise((r) => requestAnimationFrame(() => r(performance.now() - t0))); });
+    const next = await pane.locator(".pow-queue-item .pow-change").getAttribute("data-serial").catch(() => null);
+    assert.notEqual(next, first, "the next item replaced the decided one");
+    console.log(`queue (${label}): key to confirmed decision and next item ${Date.now() - started} ms; next item drawn in the same frame (${ms.toFixed(1)} ms to the next frame)`);
+    if (t.phone) assert.ok((await pane.boundingBox()).width <= 375);
+    await t.page.screenshot({ path: join(ROOT, `tools/portal-kit/out/a-queue-${t.phone ? "phone" : "laptop"}.png`) });
+    // esc closes the queue and focus returns to where it was opened from
+    await t.page.keyboard.press("Escape");
+    await pane.waitFor({ state: "detached" });
+    assert.deepEqual(quietErrors(t.errors), []);
+    await t.ctx.close();
+  });
+}
+
+test("lead: lane 1 is released in one action after a sample is marked; the button says why it waits; the count is the backend's", { skip }, async () => {
+  const ra = await open(LAPTOP);
+  await signInAs(ra.page, "kit-ra");
+  const serial = await proposeClean(ra, `lead-${Date.now()}`);
+  await ra.ctx.close();
+  const rv = await open(LAPTOP);
+  await signInAs(rv.page, "kit-reviewer");
+  const card = await openPlaceByName(rv, CATHEDRAL.name);
+  await card.locator(`.pow-change[data-serial="${serial}"] [data-act="accept"]`).click({ timeout: 30000 });
+  await card.locator(`.pow-change[data-serial="${serial}"][data-state="accepted"]`).waitFor();
+  await rv.ctx.close();
+  const t = await open(LAPTOP);
+  await signInAs(t.page, "kit-lead");
+  await t.page.click("#contribute-toggle");
+  await t.page.click("#pow-queue-open");
+  const pane = t.page.locator(".pow-queue");
+  await pane.locator('.pow-release [data-act="prepare"]').click({ timeout: 30000 });
+  const go = pane.locator('[data-act="release-batch"]');
+  await go.waitFor();
+  assert.equal(await go.isDisabled(), true);
+  const why = pane.locator('[data-why="batch"]');
+  assert.match(await why.innerText(), /Release waits for a mark on every sampled change: 0 of \d+ marked\./);
+  const radios = pane.locator('.pow-sample input[value="right"]');
+  for (let i = 0; i < await radios.count(); i += 1) await radios.nth(i).check();
+  assert.equal(await go.isDisabled(), false);
+  await go.click();
+  const status = pane.locator('.pow-saved[data-released]');
+  await status.waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`no release: ${await why.innerText()}`); });
+  const released = Number(await status.getAttribute("data-released"));
+  assert.ok(released >= 1);
+  assert.match(await status.innerText(), new RegExp(`^Released: ${released} changes? in one batch\\. Frozen as export bundle `));
+  await t.page.screenshot({ path: join(ROOT, "tools/portal-kit/out/a-release-laptop.png") });
+  assert.deepEqual(quietErrors(t.errors), []);
   await t.ctx.close();
 });

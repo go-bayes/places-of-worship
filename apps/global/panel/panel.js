@@ -83,16 +83,8 @@ async function send(token, kind, path, args) {
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
     body: JSON.stringify({ path, args: a, format: "json" }),
   });
-  let res = await post(args);
-  let body = await res.json().catch(() => ({}));
-  // a backend older than the change record's v2 functions refuses the
-  // account key as an extra field: the call is repeated without it
-  if (body.status !== "success" && "expectedUserKey" in args && /extra field/i.test(String(body.errorMessage || ""))) {
-    const { expectedUserKey: _drop, nearbyKnown: _near, ...rest } = /** @type {any} */ (args);
-    if (Array.isArray(rest.proposal)) rest.proposal = rest.proposal.map((/** @type {any} */ { was: _was, ...p }) => p);
-    res = await post(rest);
-    body = await res.json().catch(() => ({}));
-  }
+  const res = await post(args);
+  const body = await res.json().catch(() => ({}));
   if (body.status === "success") return body.value;
   const message = String(body.errorMessage || `backend error ${res.status}`);
   // convex wraps a thrown error as "[Request ID: ...] Server Error\nUncaught Error: <message>\n at ..."
@@ -191,7 +183,7 @@ function changeHtml(change, session) {
     const noteId = `pow-keys-${change.serial}`;
     const overridable = failed.filter((/** @type {any} */ c) => /^C[1-7]$/.test(c.check));
     if (failed.length || change.blocked) {
-      const why = change.blocked ? `${change.blocked.reason}. ${change.blocked.remedy}` : `${failedNames.join(", ")} failed. The author can revise it (${remedy || "correct the failed check"}), or you can decline it with a note${overridable.length ? ", or accept it with an override and a reason, which sends it to lane 2" : ""}.`;
+      const why = change.blocked ? `${change.blocked.reason} ${change.blocked.remedy}` : `${failedNames.join(", ")} failed. The author can revise it (${remedy || "correct the failed check"}), or you can decline it with a note${overridable.length ? ", or accept it with an override and a reason, which sends it to lane 2" : ""}.`;
       parts.push(`<p class="pow-why-not" data-why="accept">Accept is not offered: ${esc(why)}</p>`);
       if (overridable.length && overridable.length === failed.length) {
         parts.push(`<details class="pow-override"><summary>Accept with an override (lane 2)</summary>${overridable.map((/** @type {any} */ c) => `<label class="pow-field">Reason to override ${esc(c.check)} ${esc(CHECK_NAMES[c.check] || "")}<input type="text" name="override:${esc(c.check)}" maxlength="2000"></label>`).join("")}<div class="pow-row"><button type="button" class="pow-btn" data-act="override">Accept with override</button></div></details>`);
@@ -200,7 +192,7 @@ function changeHtml(change, session) {
     parts.push(`<label class="pow-field">Note (needed to decline)<input class="pow-note" type="text" maxlength="2000" aria-describedby="${noteId}"></label><p class="pow-keys pow-muted" id="${noteId}">Keys: ${failed.length || change.blocked ? "" : "A accepts, "}D declines, when the change is selected. In the note, letters are typed into the note; press Esc to leave it.</p>`);
     parts.push(`<div class="pow-row">${failed.length || change.blocked ? "" : '<button type="button" class="pow-btn" data-act="accept">Accept</button>'}<button type="button" class="pow-btn pow-btn-quiet" data-act="decline">Decline</button></div>`);
   } else if (change.state === "accepted" && session.roles.includes("pi")) {
-    if (change.blocked) parts.push(`<p class="pow-why-not" data-why="release">Release is not offered: ${esc(change.blocked.reason)}. ${esc(change.blocked.remedy)}</p>`);
+    if (change.blocked) parts.push(`<p class="pow-why-not" data-why="release">Release is not offered: ${esc(change.blocked.reason)} ${esc(change.blocked.remedy)}</p>`);
     else if (change.lane === 3) parts.push('<p class="pow-why-not" data-why="release">Release is not offered: lane 3 is withheld until its review screen is built.</p>');
     else if (change.lane === 1) parts.push('<p class="pow-muted" data-why="release">Lane 1 is released in a batch from the review queue, after a sample check.</p><div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="release">Release this one now</button></div>');
     else parts.push('<div class="pow-row"><button type="button" class="pow-btn" data-act="release">Release</button></div>');
