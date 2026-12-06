@@ -49,6 +49,42 @@ The projection maps the task layer's twelve statuses onto the five states:
 
 The record adds a layer; it changes none of these. Evidence submitted through the portals stays in `evidence_versions` (`evidence-version.v1`), and a change links to those hashes. Accepted changes become events in the [change-event envelope](../../schemas/change-event.schema.json) when released. A model's check result links to its `agent-judgment.v1.1` judgment. A release freezes a `pow-export-bundle.v1` bundle, which `pow export verify` checks, and the change records its batch. In the current build each release by the lead freezes one bundle holding that change in the optional member `place_changes.jsonl` ([frozen-exports.md](frozen-exports.md#released-place-changes-place_changesjsonl)).
 
+## Functions the panels and the import tool call
+
+All are `placeChanges:*` on the project's backend. Every function checks the caller's role on the backend. `expectedUserKey` is the `user_key` that `session` returned when the surface opened (a panel, an editor, a queue, an import run); every proposal and every decision carries it, and the backend refuses the call when it is not the key of the account whose token made the call ("This was opened by another account…"), so a tab left open after the account changed cannot write under the new account.
+
+Shapes used below:
+
+- `ProposalEntry`: `{ facet, value, reason, evidence?: string[], was?: string }`. Facets: `tradition`, `denomination`, `worship_use` (`in_use`, `not_in_use`, `unknown`), `name`, `period` (a period of use, `"<start>/<end>"` in whole years, either side empty when unknown or ongoing; a place may carry several), and the older `start_year` and `end_year`. `was` is the value the surface showed before the edit, kept so that a correction can restore it.
+- `Summary`: what `forPlace`, `queue` and `history` return for one change: `serial`, `place_key`, `place_label`, `location`, `state`, `lane` (null while a check fails and is not overridden), `author` (pseudonym), `mine`, `basis`, `proposal`, `source_claim`, `checklist` (each entry may carry `override: { reason, by, at }`), `decision`, `release`, `corrects` (serial or null), and `blocked`: null when the caller's next action is open, otherwise `{ reason, remedy }` in plain words (why Accept or Release is not offered, and what would open it).
+
+| Function | Kind | Roles | Arguments | Returns |
+|---|---|---|---|---|
+| `session` | query | any signed-in | `{}` | `{ user_key, roles }` |
+| `propose` | mutation | ra, reviewer, pi | `{ expectedUserKey, clientSubmissionId, placeKey, placeLabel?, countryCode?, location?, baseVersion, basis?, proposal: ProposalEntry[], nearbyKnown?: string[], corrects?: number }` | `{ serial, repeated, lane, blocked }` |
+| `correct` | mutation | ra, reviewer, pi | `{ expectedUserKey, clientSubmissionId, serial, basis, proposal? }` (a released change; without `proposal` it restores each claim's `was`) | `{ serial, repeated, corrects }` |
+| `withdraw` | mutation | the author (ra, reviewer, pi, service) | `{ expectedUserKey, serial }` | `{ serial, state: "withdrawn" }` |
+| `decide` | mutation | reviewer, pi (not the author) | `{ expectedUserKey, serial, outcome: "accepted" \| "declined", note, overrides?: { check: "C1".."C7", reason }[] }` | `{ serial, state, lane }` |
+| `queue` | query | reviewer, pi | `{ lane?: 1 \| 2 \| 3, state?: "open" \| "accepted" }` | `{ items: Summary[], counts: { open: {1,2,3,blocked}, accepted: {1,2,3} } }`, oldest first within a lane |
+| `release` | mutation | pi | `{ expectedUserKey, serial, note }` (one accepted change in lane 1 or 2) | `{ serial, state, place_version, bundle_id, manifest_hash, released: 1 }` |
+| `prepareBatch` | mutation | pi | `{ expectedUserKey, lane: 1, sampleSize?: number }` (default 20) | `{ batch_id, lane, count, pinned: { serial, content_hash, base_version }[], sample: Summary[] }` |
+| `releaseBatch` | mutation | pi | `{ expectedUserKey, batchId, verdicts: { serial, verdict: "right" \| "wrong" }[], note }` | `{ batch_id, released, serials, bundle_id, manifest_hash, repeated }` |
+| `forPlace` | query | any signed-in | `{ placeKey }` | `{ version, changes: Summary[] }` |
+| `history` | query | any signed-in | `{ placeKey }` | `{ entries: ({ origin: "change", ...Summary, events } \| { origin: "portal", task_id, state, at, summary, events })[] }` in time order |
+| `record` | query | reviewer, pi, service, the author | `{ serial }` | the change as `change-record.v1` |
+| `candidates` | query | any signed-in | `{}` | candidates the caller's role may see (no lane-3 or sensitive item for an RA) |
+| `releaseBundle` | query | pi | `{ bundleId }` | the frozen bundle's files |
+| `proposeFromImport` | mutation | service | `{ expectedUserKey, importBatchId, rows: { clientRowId, placeKey, placeLabel?, countryCode, location?, proposal: ProposalEntry[], sourceClaim: { record_ref, release, licence, attribution, verbatim }, nearbyKnown?: string[] }[] }` (at most 100 rows a call) | `{ results: { clientRowId, serial, repeated }[] }`; a repeated content hash returns the first change whatever its state |
+| `importStatus` | query | service, reviewer, pi | `{ importBatchId }` | `{ import_batch_id, total, by_state, changes: { client_row_id, serial, state, lane }[] }` |
+| `withdrawImport` | mutation | service | `{ expectedUserKey, importBatchId }` | `{ withdrawn }` (open changes only) |
+
+Rules the functions hold:
+
+- **Overrides.** `decide` with `accepted` refuses a change with a failed check unless `overrides` names every failed check with a reason; only C1 to C7 can be overridden. An override sends the change to lane 2.
+- **Batch release.** `prepareBatch` pins every accepted lane-1 change (serial, content hash, base version) and draws a random sample of about 20 (all of them when fewer), which the lead reads. `releaseBatch` needs a verdict on every sampled change and refuses the batch when three or more are wrong, when any pinned change has moved (another state, another content hash, or a place version other than its base), or when a lane-3 change is in it. A repeated `releaseBatch` returns the first result. One bundle holds the batch. Lane 2 is released one by one with `release`; lane 3 is withheld.
+- **Counts.** Every save and release returns the number written, in changes (`released`, `results.length`), so a surface reports what was saved in the user's unit.
+- **Duplicates (C4).** A new place is compared with open changes, released new places and portal candidates within 50 m (through a grid index), and with the OpenStreetMap objects the caller found within 50 m (`nearbyKnown`); an edit of an existing place is compared only with other open changes on that place.
+
 ## What the panel tells a contributor
 
 Entry stays at OpenStreetMap's bar: no date is needed and worship use may be unknown. The panel says beside the reason and source fields, before saving, that a change without a reason (C2) or without a source (C1) cannot be accepted until one is given; saving stays open. A change with any failed check is shown as "cannot be accepted" with the failed checks named, never with a lane, and the backend reports no lane for it.
