@@ -1323,9 +1323,13 @@ export default defineSchema({
     // an import's batch and its own row reference
     import_batch_id: v.optional(v.string()),
     client_row_id: v.optional(v.string()),
+    // a revision names the author's open change it replaces (that one is withdrawn)
+    revises: v.optional(v.number()),
     lane: v.number(),
     state: v.union(v.literal("open"), v.literal("accepted"), v.literal("released"), v.literal("declined"), v.literal("withdrawn")),
-    decision: v.optional(v.object({ outcome: v.string(), by: v.id("users"), at: v.number(), note: v.string(), decision_hash: v.string() })),
+    // on_rules: accepted by the lead's batch release on the rules alone (an import
+    // from a signed-off source), so the change stays "not yet reviewed"
+    decision: v.optional(v.object({ outcome: v.string(), by: v.id("users"), at: v.number(), note: v.string(), decision_hash: v.string(), on_rules: v.optional(v.object({ batch_id: v.string(), source: v.string(), signoff_hash: v.string() })) })),
     release: v.optional(v.object({ by: v.id("users"), at: v.number(), note: v.string(), release_hash: v.string(), place_version: v.string(), batch_id: v.optional(v.string()), bundle_id: v.optional(v.string()) })),
     created_at: v.number(),
     updated_at: v.number(),
@@ -1348,7 +1352,8 @@ export default defineSchema({
     lane: v.number(),
     prepared_by: v.id("users"),
     prepared_at: v.number(),
-    pinned: v.array(v.object({ serial: v.number(), content_hash: v.string(), base_version: v.string() })),
+    // on_rules: an open import from a signed-off source, released on the rules alone
+    pinned: v.array(v.object({ serial: v.number(), content_hash: v.string(), base_version: v.string(), on_rules: v.optional(v.boolean()) })),
     sample: v.array(v.number()),
     released: v.optional(v.object({
       by: v.id("users"),
@@ -1359,6 +1364,20 @@ export default defineSchema({
       manifest_hash: v.string(),
     })),
   }).index("by_batch_id", ["batch_id"]),
+
+  // the lead's sign-off of an import source, once: appended and never edited.
+  // an open import from this source whose every check passes and whose claim
+  // names the same licence and attribution may enter the lead's lane-1 batch
+  // without a reviewer's acceptance, and is released as "not yet reviewed"
+  place_change_source_signoffs: defineTable({
+    source: v.string(),
+    licence: v.string(),
+    attribution: v.string(),
+    by: v.id("users"),
+    at: v.number(),
+    note: v.string(),
+    signoff_hash: v.string(),
+  }).index("by_source", ["source"]),
 
   place_change_events: defineTable({
     change_serial: v.number(),

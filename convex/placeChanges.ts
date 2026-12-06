@@ -93,6 +93,104 @@ export async function placeVersion(ctx: QueryCtx | MutationCtx, placeKey: string
   return released.length ? `v${released[released.length - 1].change_serial}` : "v0";
 }
 
+// facets that move together: a period of use and the older start and end years
+const facetGroup = (facet: string): string => (facet === "start_year" || facet === "end_year" ? "period" : facet);
+const FACET_WORDS: Record<string, string> = { name: "name", tradition: "tradition", denomination: "denomination", worship_use: "worship use", period: "period of use" };
+const facetWords = (facets: string[]): string => facets.map((f) => FACET_WORDS[f] ?? f).join(" and ");
+
+// what a later release changed on the place that this change also proposes.
+// a change drafted on an earlier version stays acceptable unless a release
+// since its base changed one of its facets; null when nothing it proposes moved
+export type Stale = { current: string; facets: string[] };
+// reads shared within one query or mutation: each place's released changes
+// and each source's sign-offs are read once, however many changes name them
+export type Reads = { released: Map<string, Doc<"place_changes">[]>; signoffs: Map<string, Doc<"place_change_source_signoffs">[]> };
+export const newReads = (): Reads => ({ released: new Map(), signoffs: new Map() });
+
+async function releasedOn(ctx: QueryCtx | MutationCtx, placeKey: string, reads?: Reads): Promise<Doc<"place_changes">[]> {
+  const hit = reads?.released.get(placeKey);
+  if (hit) return hit;
+  const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", placeKey)).collect();
+  const released = rows.filter((r) => r.state === "released" && r.release).sort((a, b) => a.release!.at - b.release!.at);
+  reads?.released.set(placeKey, released);
+  return released;
+}
+
+export async function staleFor(ctx: QueryCtx | MutationCtx, row: { place_key: string; base_version: string; proposal: { facet: string }[] }, reads?: Reads): Promise<Stale | null> {
+  if (row.place_key === "new") return null;
+  const released = await releasedOn(ctx, row.place_key, reads);
+  const current = released.length ? `v${released[released.length - 1].change_serial}` : "v0";
+  if (current === row.base_version) return null;
+  // the releases after the base; an unknown base counts every release as later
+  const baseIndex = row.base_version === "v0" ? -1 : released.findIndex((r) => `v${r.change_serial}` === row.base_version);
+  const later = released.slice(baseIndex + 1);
+  const mine = new Set(row.proposal.map((p) => facetGroup(p.facet)));
+  const facets = [...new Set(later.flatMap((r) => r.proposal.map((p) => facetGroup(p.facet))).filter((f) => mine.has(f)))];
+  return facets.length ? { current, facets } : null;
+}
+
+// review state, apart from provenance: "reviewed" when a named reviewer (or
+// the lead) accepted the change one by one; a change released on the rules
+// alone, or not yet decided, is "not yet reviewed"
+export function reviewStateOf(row: Doc<"place_changes">): "reviewed" | "not yet reviewed" {
+  return row.decision?.outcome === "accepted" && !row.decision.on_rules ? "reviewed" : "not yet reviewed";
+}
+
+// an import's source: the part of its record reference before the first colon
+// ("<source>:<release>:<record>")
+export function sourceOf(claim: unknown): string | null {
+  const ref = (claim as { record_ref?: unknown } | null | undefined)?.record_ref;
+  if (typeof ref !== "string" || !ref.trim()) return null;
+  return ref.includes(":") ? ref.slice(0, ref.indexOf(":")) : ref;
+}
+
+// the lead's sign-off that covers this change's source, licence and attribution
+async function signoffFor(ctx: QueryCtx | MutationCtx, row: Doc<"place_changes">, reads?: Reads): Promise<Doc<"place_change_source_signoffs"> | null> {
+  const claim = row.source_claim as { licence?: string; attribution?: string } | undefined;
+  const source = sourceOf(claim);
+  if (!claim || !source) return null;
+  let rows = reads?.signoffs.get(source);
+  if (!rows) {
+    rows = await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect();
+    reads?.signoffs.set(source, rows);
+  }
+  return rows.find((s) => s.licence === claim.licence && s.attribution === claim.attribution) ?? null;
+}
+
+// an open import the lead's lane-1 batch takes without a reviewer's
+// acceptance: from a signed-off source, in lane 1, every check passing and
+// nothing flagged. returns the sign-off, or null
+async function onRulesSignoff(ctx: QueryCtx | MutationCtx, row: Doc<"place_changes">, reads?: Reads): Promise<Doc<"place_change_source_signoffs"> | null> {
+  if (row.author_kind !== "import" || row.state !== "open" || row.lane !== 1) return null;
+  if (!(row.checklist as ChecklistEntry[]).every((c) => c.result === "pass")) return null;
+  return signoffFor(ctx, row, reads);
+}
+
+// what the lead's lane-1 batch would take now: accepted lane-1 changes, and
+// open imports from signed-off sources that pass every check; one per place
+// (the oldest), none with a failed check or a later release on its facets
+async function batchCandidates(ctx: QueryCtx | MutationCtx, reads: Reads = newReads()): Promise<{ row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[]> {
+  const acceptedRows = await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "accepted").eq("lane", 1)).take(2000);
+  const openImports = (await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "open").eq("lane", 1)).take(2000)).filter((r) => r.author_kind === "import");
+  const all: { row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[] = acceptedRows.map((row) => ({ row, signoff: null }));
+  for (const row of openImports) {
+    const signoff = await onRulesSignoff(ctx, row, reads);
+    if (signoff) all.push({ row, signoff });
+  }
+  all.sort((a, b) => a.row.change_serial - b.row.change_serial);
+  const seen = new Set<string>();
+  const out: typeof all = [];
+  for (const c of all) {
+    const r = c.row;
+    if (hasFailure(r.checklist as ChecklistEntry[])) continue;
+    if (r.place_key !== "new" && seen.has(r.place_key)) continue;
+    if (await staleFor(ctx, r, reads)) continue;
+    seen.add(r.place_key);
+    out.push(c);
+  }
+  return out;
+}
+
 async function changeOrThrow(ctx: QueryCtx | MutationCtx, serial: number): Promise<Doc<"place_changes">> {
   const row = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", serial)).unique();
   if (!row) throw new Error(`Change ${serial} does not exist.`);
@@ -109,10 +207,9 @@ const CHECK_NAMES: Record<string, string> = { C1: "Source", C2: "Reasons", C3: "
 // why the viewer's next action on this change is not open, and what would
 // open it; null when it is open (accept or decline for a reviewer, release
 // for the lead, nothing to do for anyone else)
-function blockedFor(row: Doc<"place_changes">, viewer: Doc<"users">, currentVersion: string | null): { reason: string; remedy: string } | null {
+function blockedFor(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale | null): { reason: string; remedy: string } | null {
   const failed = failedChecks(row.checklist as ChecklistEntry[]);
   const failedText = failed.map((c) => `${c.check} ${CHECK_NAMES[c.check]}${c.note ? ` (${c.note})` : ""}`).join("; ");
-  const stale = currentVersion !== null && currentVersion !== row.base_version;
   const mine = row.author_user_id === viewer._id;
   const decider = viewer.roles.includes("reviewer") || viewer.roles.includes("pi");
   if (row.state === "open") {
@@ -122,18 +219,18 @@ function blockedFor(row: Doc<"place_changes">, viewer: Doc<"users">, currentVers
       return null;
     }
     if (!decider) return null;
-    if (stale) return { reason: `It was drafted against ${row.base_version}, but the place is now at ${currentVersion}.`, remedy: "Decline it with a note; the author suggests it again on the current place." };
+    if (stale) return { reason: `It was drafted against ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes.`, remedy: "Decline it with a note; the author suggests it again on the current place." };
     if (failed.length) return { reason: `A failed check blocks acceptance: ${failedText}.`, remedy: failed.every((c) => (OVERRIDABLE as readonly string[]).includes(c.check)) ? "Override each failed check with a reason (the change then goes to lane 2), or decline it with a note." : "Decline it with a note." };
     return null;
   }
   if (row.state === "accepted" && viewer.roles.includes("pi")) {
     if (row.lane === 3) return { reason: "Lane 3 (restricted) is withheld until its screen is built.", remedy: "It stays withheld; nothing to do now." };
-    if (stale) return { reason: `It was accepted on ${row.base_version}, but the place is now at ${currentVersion}.`, remedy: "Decline it; its author suggests it again on the current place." };
+    if (stale) return { reason: `It was accepted on ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes.`, remedy: "Decline it; its author suggests it again on the current place." };
   }
   return null;
 }
 
-function summary(row: Doc<"place_changes">, viewer: Doc<"users">, currentVersion: string | null = null) {
+function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale | null = null) {
   const checklist = row.checklist as ChecklistEntry[];
   return {
     serial: row.change_serial,
@@ -155,7 +252,10 @@ function summary(row: Doc<"place_changes">, viewer: Doc<"users">, currentVersion
     decision: row.decision ? { outcome: row.decision.outcome, by: pseudonymOf(row.decision.by), at: row.decision.at, note: row.decision.note } : null,
     release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, batch_id: row.release.batch_id ?? null } : null,
     corrects: row.corrects ?? null,
-    blocked: blockedFor(row, viewer, currentVersion),
+    revises: row.revises ?? null,
+    review_state: reviewStateOf(row),
+    on_rules: row.decision?.on_rules ? { batch_id: row.decision.on_rules.batch_id, source: row.decision.on_rules.source } : null,
+    blocked: blockedFor(row, viewer, stale),
     created_at: row.created_at,
   };
 }
@@ -183,6 +283,7 @@ type NewChange = {
   sourceClaim?: { record_ref: string; release: string; licence: string; attribution: string; verbatim: unknown };
   importBatchId?: string;
   clientRowId?: string;
+  revises?: number;
 };
 
 function checkShape(c: NewChange): void {
@@ -193,6 +294,10 @@ function checkShape(c: NewChange): void {
     assertText("reason", p.reason);
     assertText("earlier value", p.was ?? "", 300);
     for (const e of p.evidence ?? []) assertText("evidence link", e, 500);
+    // a value the same as the one shown is no change: refused before it is saved
+    if (p.was !== undefined && p.facet !== "period" && p.was.trim().toLowerCase() === p.value.trim().toLowerCase()) {
+      throw new Error(`The proposed ${FACET_WORDS[facetGroup(p.facet)] ?? p.facet} is the same as the current value (${p.was.trim()}). Give a different value, or leave it as "No change".`);
+    }
   }
   assertText("basis", c.basis ?? "");
   assertText("place label", c.placeLabel ?? "", 300);
@@ -273,6 +378,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange):
     ...(c.corrects !== undefined ? { corrects: c.corrects } : {}),
     ...(c.importBatchId ? { import_batch_id: c.importBatchId } : {}),
     ...(c.clientRowId ? { client_row_id: c.clientRowId } : {}),
+    ...(c.revises !== undefined ? { revises: c.revises } : {}),
     created_at: now,
     updated_at: now,
   });
@@ -297,15 +403,26 @@ export const propose = mutation({
     proposal: v.array(proposalEntry),
     nearbyKnown: v.optional(v.array(v.string())),
     corrects: v.optional(v.number()),
+    // a revision: the author's open change this one replaces, withdrawn in the same step
+    revises: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const user = await requireCaller(ctx, PROPOSERS, args.expectedUserKey);
     assertSubmissionId(args.clientSubmissionId);
     if (args.corrects !== undefined && (await changeOrThrow(ctx, args.corrects)).state !== "released") throw new Error(`Change ${args.corrects} is not released, so it is not corrected; withdraw or decline it instead.`);
+    const replaced = args.revises !== undefined ? await changeOrThrow(ctx, args.revises) : null;
+    if (replaced && (replaced.author_user_id !== user._id || replaced.state !== "open")) throw new Error(`Change ${args.revises} is not your open change, so it cannot be revised. Suggest a new change instead.`);
     const { expectedUserKey: _k, clientSubmissionId, ...rest } = args;
     const out = await insertChange(ctx, user, { ...rest, submissionKey: `${user._id}:${clientSubmissionId}` });
+    let withdrew: number | null = null;
+    if (replaced && !out.repeated) {
+      const now = Date.now();
+      await ctx.db.patch(replaced._id, { state: "withdrawn", updated_at: now });
+      await appendEvent(ctx, replaced.change_serial, "withdrawn", user, "author", now, `revised as change ${out.serial}`);
+      withdrew = replaced.change_serial;
+    }
     const row = await changeOrThrow(ctx, out.serial);
-    return { ...out, lane: summary(row, user).lane, blocked: blockedFor(row, user, null) };
+    return { ...out, lane: summary(row, user).lane, blocked: blockedFor(row, user, null), revises: row.revises ?? null, withdrawn: withdrew };
   },
 });
 
@@ -372,8 +489,8 @@ export const decide = mutation({
       const named = new Set(overrides.map((o) => o.check));
       const left = [...failed].filter((c) => !named.has(c));
       if (left.length) throw new Error(`A failed check blocks acceptance: ${left.map((c) => `${c} ${CHECK_NAMES[c]}`).join(", ")}. Override it with a reason, or decline the change.`);
-      const current = await placeVersion(ctx, row.place_key);
-      if (current !== row.base_version) throw new Error(`Change ${args.serial} was drafted against ${row.base_version}, but the place is now at ${current}. It cannot be accepted; draft it again on the current place.`);
+      const stale = await staleFor(ctx, row);
+      if (stale) throw new Error(`Change ${args.serial} was drafted against ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes. It cannot be accepted; draft it again on the current place.`);
       checklist = checklist.map((c) => {
         const o = overrides.find((x) => x.check === c.check);
         return o ? { ...c, override: { reason: o.reason.trim(), by: String(user._id), at: now } } : c;
@@ -399,7 +516,7 @@ export const queue = query({
     const lanes = args.lane ? [args.lane] : [1, 2, 3];
     const counts = { open: { 1: 0, 2: 0, 3: 0, blocked: 0 }, accepted: { 1: 0, 2: 0, 3: 0 } };
     const items = [];
-    const versions = new Map<string, string>();
+    const reads = newReads();
     for (const state of states) {
       for (const lane of lanes) {
         const rows = await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", state).eq("lane", lane)).take(500);
@@ -410,15 +527,19 @@ export const queue = query({
           // a lane asked for by name lists only what is in it; blocked changes
           // are listed when the whole queue is read
           if (blocked && args.lane) continue;
-          if (!versions.has(r.place_key)) versions.set(r.place_key, await placeVersion(ctx, r.place_key));
-          items.push(summary(r, user, versions.get(r.place_key)!));
+          items.push(summary(r, user, await staleFor(ctx, r, reads)));
         }
       }
     }
     // lane 1 first, blocked last, oldest first within each
     const rank = (s: { lane: number | null }) => (s.lane === null ? 9 : s.lane);
     items.sort((a, b) => rank(a) - rank(b) || a.serial - b.serial);
-    return { items, counts };
+    // what the lead's lane-1 batch would take now, counted here so the lead's
+    // panel says the backend's number: accepted by a reviewer, and imports
+    // from signed-off sources released on the rules alone
+    const batch = await batchCandidates(ctx, reads);
+    const onRules = batch.filter((c) => c.signoff).length;
+    return { items, counts: { ...counts, batch: { waiting: batch.length, accepted: batch.length - onRules, on_rules: onRules } } };
   },
 });
 
@@ -440,8 +561,8 @@ async function releaseOne(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_
   if (row.state !== "accepted" || !row.decision) throw new Error(`Change ${row.change_serial} is ${row.state}; only an accepted change is released.`);
   if (row.lane === 3) throw new Error(`Lane 3 is withheld until its screen is built (change ${row.change_serial}).`);
   if (hasFailure(row.checklist as ChecklistEntry[])) throw new Error(`Change ${row.change_serial} has a failed check that was not overridden.`);
-  const current = await placeVersion(ctx, row.place_key);
-  if (current !== row.base_version) throw new Error(`Change ${row.change_serial} was accepted on ${row.base_version}, but the place is now at ${current}. It cannot be released.`);
+  const stale = await staleFor(ctx, row);
+  if (stale) throw new Error(`Change ${row.change_serial} was accepted on ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes. It cannot be released.`);
   const placeVersionAfter = `v${row.change_serial}`;
   const releaseHash = sha256(canonicalJson({ change_serial: row.change_serial, decision_hash: row.decision.decision_hash, by: String(user._id), at: now, place_version: placeVersionAfter, batch_id: batchId ?? null }));
   await ctx.db.patch(row._id, { state: "released", release: { by: user._id, at: now, note, release_hash: releaseHash, place_version: placeVersionAfter, ...(batchId ? { batch_id: batchId } : {}) }, updated_at: now });
@@ -473,17 +594,10 @@ export const prepareBatch = mutation({
   args: { expectedUserKey: v.string(), lane: v.literal(1), sampleSize: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const user = await requireDecider(ctx, RELEASERS, args.expectedUserKey);
-    const rows = (await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "accepted").eq("lane", 1)).take(2000)).sort((a, b) => a.change_serial - b.change_serial);
-    const seen = new Set<string>();
-    const pinned: Doc<"place_changes">[] = [];
-    for (const r of rows) {
-      if (hasFailure(r.checklist as ChecklistEntry[])) continue;
-      if (r.place_key !== "new" && seen.has(r.place_key)) continue;
-      if ((await placeVersion(ctx, r.place_key)) !== r.base_version) continue;
-      seen.add(r.place_key);
-      pinned.push(r);
-    }
-    if (!pinned.length) throw new Error("No accepted lane-1 change waits for release.");
+    const candidates = await batchCandidates(ctx);
+    const pinned = candidates.map((c) => c.row);
+    const onRules = new Set(candidates.filter((c) => c.signoff).map((c) => c.row.change_serial));
+    if (!pinned.length) throw new Error("No change waits for the lane-1 batch. Accept lane-1 changes in the queue, or sign off the source of an import whose checks all pass.");
     const size = Math.max(1, Math.min(pinned.length, Math.round(args.sampleSize ?? SAMPLE_SIZE)));
     const order = pinned.map((r) => r.change_serial);
     for (let i = order.length - 1; i > 0; i -= 1) {
@@ -498,14 +612,15 @@ export const prepareBatch = mutation({
       lane: 1,
       prepared_by: user._id,
       prepared_at: now,
-      pinned: pinned.map((r) => ({ serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version })),
+      pinned: pinned.map((r) => ({ serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, ...(onRules.has(r.change_serial) ? { on_rules: true } : {}) })),
       sample,
     });
     return {
       batch_id: batchId,
       lane: 1 as const,
       count: pinned.length,
-      pinned: pinned.map((r) => ({ serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version })),
+      on_rules: onRules.size,
+      pinned: pinned.map((r) => ({ serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, on_rules: onRules.has(r.change_serial) })),
       sample: pinned.filter((r) => sample.includes(r.change_serial)).map((r) => summary(r, user)),
     };
   },
@@ -530,20 +645,37 @@ export const releaseBatch = mutation({
     const wrong = batch.sample.filter((s) => given.get(s) === "wrong");
     if (wrong.length >= WRONG_LIMIT) throw new Error(`${wrong.length} of the ${batch.sample.length} sampled changes are wrong, so this batch is not released together. Release or decline its changes one by one, and prepare a new batch.`);
     const moved: number[] = [];
-    const rows: Doc<"place_changes">[] = [];
+    const rows: { row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[] = [];
     for (const p of batch.pinned) {
       const r = await changeOrThrow(ctx, p.serial);
-      if (r.state !== "accepted" || r.content_hash !== p.content_hash || r.base_version !== p.base_version || r.lane === 3 || (await placeVersion(ctx, r.place_key)) !== p.base_version) moved.push(p.serial);
-      rows.push(r);
+      // an import pinned on the rules is still open, still clean and still signed off
+      const signoff = p.on_rules ? await onRulesSignoff(ctx, r) : null;
+      const expected = p.on_rules ? "open" : "accepted";
+      if (r.state !== expected || (p.on_rules && !signoff) || r.content_hash !== p.content_hash || r.base_version !== p.base_version || r.lane === 3 || (await staleFor(ctx, r))) moved.push(p.serial);
+      rows.push({ row: r, signoff });
     }
     if (moved.length) throw new Error(`${moved.length} change(s) in this batch changed after it was shown (${moved.join(", ")}). Nothing was released; prepare the batch again.`);
     const now = Date.now();
-    for (const r of rows) await releaseOne(ctx, user, r, now, args.note.trim(), batch.batch_id);
-    const serials = rows.map((r) => r.change_serial);
+    for (const { row, signoff } of rows) {
+      let r = row;
+      if (signoff) {
+        // the lead's batch accepts an import on the rules alone: the decision
+        // says so, and the change stays "not yet reviewed"
+        const source = sourceOf(r.source_claim) ?? "";
+        const onRulesNote = `accepted on the rules in batch ${batch.batch_id}: source ${source} signed off by the lead`;
+        const onRules = { batch_id: batch.batch_id, source, signoff_hash: signoff.signoff_hash };
+        const decisionHash = sha256(canonicalJson({ change_serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, outcome: "accepted", by: String(user._id), at: now, note: onRulesNote, on_rules: onRules }));
+        await ctx.db.patch(r._id, { state: "accepted", decision: { outcome: "accepted", by: user._id, at: now, note: onRulesNote, decision_hash: decisionHash, on_rules: onRules }, updated_at: now });
+        await appendEvent(ctx, r.change_serial, "accepted", user, "pi", now, onRulesNote);
+        r = await changeOrThrow(ctx, r.change_serial);
+      }
+      await releaseOne(ctx, user, r, now, args.note.trim(), batch.batch_id);
+    }
+    const serials = rows.map((x) => x.row.change_serial);
     const bundle = await freezeBundle(ctx, user, serials, `place-change-batch-${batch.batch_id}`, now);
     const verdicts = batch.sample.map((s) => ({ serial: s, verdict: given.get(s)! }));
     await ctx.db.patch(batch._id, { released: { by: user._id, at: now, serials, verdicts, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash } });
-    return { batch_id: batch.batch_id, released: serials.length, serials, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, repeated: false };
+    return { batch_id: batch.batch_id, released: serials.length, on_rules: rows.filter((x) => x.signoff).length, serials, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, repeated: false };
   },
 });
 
@@ -567,6 +699,7 @@ async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<R
     checklist: (row.checklist as ChecklistEntry[]).map((c) => (c.override ? { ...c, override: { reason: c.override.reason, by: pseudonymOf(c.override.by), at: c.override.at } } : c)),
     lane: row.lane,
     state: row.state,
+    review_state: reviewStateOf(row),
     ...(row.corrects !== undefined ? { corrects: row.corrects } : {}),
     decision: row.decision ? { outcome: row.decision.outcome, by: pseudonymOf(row.decision.by), at: row.decision.at, decision_hash: row.decision.decision_hash } : null,
     release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, release_hash: row.release.release_hash, ...(row.release.batch_id ? { batch_id: row.release.batch_id } : {}) } : null,
@@ -611,7 +744,19 @@ export const forPlace = query({
     const reviewer = canReview(user.roles);
     const visible = rows.filter((r) => reviewer || r.author_user_id === user._id || r.state === "released");
     const version = await placeVersion(ctx, args.placeKey);
-    return { version, changes: visible.sort((a, b) => b.change_serial - a.change_serial).map((r) => summary(r, user, version)) };
+    const changes = [];
+    const reads = newReads();
+    for (const r of visible.sort((a, b) => b.change_serial - a.change_serial)) changes.push(summary(r, user, r.state === "open" || r.state === "accepted" ? await staleFor(ctx, r, reads) : null));
+    // the place's review state: reviewed once a released change on it was
+    // accepted one by one; otherwise not yet reviewed
+    const releasedRows = rows.filter((r) => r.state === "released");
+    const review_state = releasedRows.some((r) => reviewStateOf(r) === "reviewed") ? "reviewed" : "not yet reviewed";
+    // the sources of its released changes, for the provenance badges
+    const sources = [...new Map(releasedRows.filter((r) => r.source_claim).map((r) => {
+      const c = r.source_claim as { record_ref: string; licence: string; attribution: string };
+      return [sourceOf(c) ?? c.record_ref, { source: sourceOf(c) ?? c.record_ref, licence: c.licence, attribution: c.attribution }] as const;
+    })).values()];
+    return { version, review_state, sources, changes };
   },
 });
 
@@ -699,6 +844,7 @@ export const candidates = query({
           location: coords ? { lat: Number(coords[1]), lon: Number(coords[0]) } : null,
           kind: "task" as const,
           restricted: reviewer ? restrictedTask(t) : false,
+          source_claim: null,
         };
       });
     const open = await ctx.db.query("place_changes").withIndex("by_state", (q) => q.eq("state", "open")).take(2000);
@@ -712,6 +858,8 @@ export const candidates = query({
         location: r.location ?? null,
         kind: "change" as const,
         restricted: r.lane === 3,
+        // the source's record, licence and attribution, for the provenance badge
+        source_claim: r.source_claim ? (({ record_ref, licence, attribution }) => ({ record_ref, licence, attribution }))(r.source_claim as { record_ref: string; licence: string; attribution: string }) : null,
       }));
     return [...fromTasks, ...fromChanges];
   },
@@ -860,6 +1008,8 @@ export const contributorCounts = query({
       let acceptedAfterRevision = 0;
       for (const r of rows) {
         if (r.decision?.outcome !== "accepted") continue;
+        // a revision names the change it replaces
+        if (r.revises !== undefined) { acceptedAfterRevision += 1; continue; }
         const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", r.change_serial)).collect();
         if (events.some((e) => (e.kind as string) === "revised" && e.at < r.decision!.at)) acceptedAfterRevision += 1;
       }
@@ -875,5 +1025,62 @@ export const contributorCounts = query({
       });
     }
     return { contributors };
+  },
+});
+
+
+// the lead signs off an import source once: an appended decision naming the
+// source, its licence and its attribution. no state, lane or verb is added;
+// an open import from that source whose claim names the same licence and
+// attribution and whose every check passes may then enter the lead's lane-1
+// batch without a reviewer's acceptance (it is released "not yet reviewed").
+// a repeat returns the first sign-off
+export const signOffSource = mutation({
+  args: { expectedUserKey: v.string(), source: v.string(), licence: v.string(), attribution: v.string(), note: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireDecider(ctx, RELEASERS, args.expectedUserKey);
+    const source = args.source.trim();
+    const licence = args.licence;
+    const attribution = args.attribution;
+    if (!/^[A-Za-z0-9_.-]{1,120}$/.test(source)) throw new Error("The source is named by its identifier, the part of a record reference before the first colon.");
+    if (!licence.trim()) throw new Error("A source is signed off with its licence. Record the licence in the source's claim, then sign it off.");
+    if (!attribution.trim()) throw new Error("A source is signed off with its attribution. Record the attribution in the source's claim, then sign it off.");
+    assertText("licence", licence, 500);
+    assertText("attribution", attribution, 1000);
+    assertText("note", args.note);
+    const earlier = (await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect()).find((s) => s.licence === licence && s.attribution === attribution);
+    if (earlier) return { source, signoff_hash: earlier.signoff_hash, by: pseudonymOf(earlier.by), at: earlier.at, repeated: true };
+    const now = Date.now();
+    const signoffHash = sha256(canonicalJson({ source, licence, attribution, by: String(user._id), at: now, note: args.note.trim() }));
+    await ctx.db.insert("place_change_source_signoffs", { source, licence, attribution, by: user._id, at: now, note: args.note.trim(), signoff_hash: signoffHash });
+    return { source, signoff_hash: signoffHash, by: pseudonymOf(user._id), at: now, repeated: false };
+  },
+});
+
+// the sources of open imports, for the lead's panel: each source, licence and
+// attribution with its open changes, how many the batch may take on the
+// rules, and the lead's sign-off if there is one
+export const importSources = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireUser(ctx, DECIDERS);
+    const open = (await ctx.db.query("place_changes").withIndex("by_state", (q) => q.eq("state", "open")).take(2000)).filter((r) => r.author_kind === "import" && r.source_claim);
+    const groups = new Map<string, { source: string; licence: string; attribution: string; open: number; clean: number; signed_off: { by: string; at: number } | null }>();
+    const reads = newReads();
+    for (const r of open) {
+      const c = r.source_claim as { licence: string; attribution: string };
+      const source = sourceOf(c);
+      if (!source) continue;
+      const k = canonicalJson([source, c.licence, c.attribution]);
+      let g = groups.get(k);
+      if (!g) {
+        const s = await signoffFor(ctx, r, reads);
+        g = { source, licence: c.licence, attribution: c.attribution, open: 0, clean: 0, signed_off: s ? { by: pseudonymOf(s.by), at: s.at } : null };
+        groups.set(k, g);
+      }
+      g.open += 1;
+      if (r.lane === 1 && (r.checklist as ChecklistEntry[]).every((x) => x.result === "pass")) g.clean += 1;
+    }
+    return { sources: [...groups.values()].sort((a, b) => a.source.localeCompare(b.source)) };
   },
 });

@@ -100,7 +100,7 @@ test("a change drafted against an earlier version is refused at acceptance", { s
   const b = await call("kit-lead", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "read the parish site", proposal: tradition("hindu") });
   await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: a.serial, outcome: "accepted", note: "" });
   await call("kit-lead", "mutation", "placeChanges:release", { serial: a.serial, note: "" });
-  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: b.serial, outcome: "accepted", note: "" }), /drafted against v0, but the place is now at v/);
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: b.serial, outcome: "accepted", note: "" }), /drafted against v0, but a later release \(the place is now at v\d+\) changed the tradition it proposes/);
 });
 
 test("a failed check blocks acceptance and a lane-3 flag is never released", { skip }, async () => {

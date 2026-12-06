@@ -379,3 +379,124 @@ test("b3: the candidate layer gives a contributor no restricted task, and a revi
   assert.equal(seen.restricted, true);
   assert.ok(ra.some((c) => c.place_key === "task:kit-fx-us-004"));
 });
+
+
+// ---- round 2 repairs ---------------------------------------------------------
+
+test("p1: an import from a source the lead signed off, every check passing, enters the lead's lane-1 batch without a reviewer, through the sample, and is released as not yet reviewed; an ra change still needs a reviewer; a flagged import stays out", { skip }, async () => {
+  const source = `kit-signed-${randomUUID().slice(0, 8)}`;
+  const batch = `kit-import-${source}`;
+  const claim = (row) => ({ record_ref: `${source}:2026-12:${row}`, release: "synthetic-2026-12", licence: "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/", attribution: "Synthetic Survey (fixture)", verbatim: { name: `Fixture ${row}` } });
+  const here = () => ({ lat: -44.5 - Math.random() * 0.3, lon: 169.5 + Math.random() * 0.3 });
+  const rows = [
+    { clientRowId: "clean", placeKey: "new", placeLabel: "Fixture Signed Chapel", countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim("clean") },
+    // a plausible duplicate (an openstreetmap object within 50 m): flagged, so lane 2
+    { clientRowId: "flagged", placeKey: "new", placeLabel: "Fixture Signed Hall", countryCode: "NZ", location: here(), nearbyKnown: ["osm:n4242"], proposal: [entry("tradition", "christian", "the source lists a hall")], sourceClaim: claim("flagged") },
+    // c4 not checked (no edition compared): not every check passes, so not on the rules
+    { clientRowId: "unchecked", placeKey: "new", placeLabel: "Fixture Signed Room", countryCode: "NZ", location: here(), proposal: [entry("tradition", "christian", "the source lists a room")], sourceClaim: claim("unchecked") },
+  ];
+  const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
+  const serialOf = Object.fromEntries(results.map((r) => [r.clientRowId, r.serial]));
+  // before the sign-off the import waits for a reviewer, as every change does
+  let q = await call("kit-lead", "query", "placeChanges:queue", { state: "accepted" });
+  const before = q.counts.batch;
+  assert.equal(typeof before.waiting, "number");
+  const listed = (await call("kit-lead", "query", "placeChanges:importSources", {})).sources.find((s) => s.source === source);
+  assert.equal(listed.open, 3);
+  assert.equal(listed.clean, 1);
+  assert.equal(listed.signed_off, null);
+  // only the lead signs off, once, naming the licence and attribution
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:signOffSource", { source, licence: listed.licence, attribution: listed.attribution, note: "" }), /role does not permit/);
+  const signed = await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence: listed.licence, attribution: listed.attribution, note: "licence read" });
+  assert.equal(signed.repeated, false);
+  assert.equal((await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence: listed.licence, attribution: listed.attribution, note: "" })).repeated, true);
+  assert.ok((await call("kit-lead", "query", "placeChanges:importSources", {})).sources.find((s) => s.source === source).signed_off);
+  // an ra change in lane 1 is not taken until a reviewer accepts it
+  const ra = await propose("kit-ra", { placeKey: osmKey(), proposal: [entry("tradition", "sikh")] });
+  q = await call("kit-lead", "query", "placeChanges:queue", { state: "accepted" });
+  assert.ok(q.counts.batch.on_rules >= 1, "the clean import is counted for the batch");
+  // the batch takes the clean import on the rules; never the flagged or the unchecked one, nor the unaccepted ra change
+  let result;
+  let prepared;
+  for (let attempt = 0; attempt < 4 && !result; attempt += 1) {
+    prepared = await call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 });
+    const pinned = prepared.pinned.map((p) => p.serial);
+    if (!pinned.includes(serialOf.clean)) break;
+    assert.equal(prepared.pinned.find((p) => p.serial === serialOf.clean).on_rules, true);
+    assert.ok(!pinned.includes(serialOf.flagged) && !pinned.includes(serialOf.unchecked) && !pinned.includes(ra.serial));
+    assert.equal(prepared.sample.length, Math.min(20, prepared.count), "the same random sample of about twenty");
+    try {
+      result = await call("kit-lead", "mutation", "placeChanges:releaseBatch", { batchId: prepared.batch_id, verdicts: prepared.sample.map((s) => ({ serial: s.serial, verdict: "right" })), note: "" });
+    } catch (error) {
+      if (!/changed after it was shown/.test(String(error))) throw error;
+    }
+  }
+  // another test file's batch may release it first; either way it is released on the rules
+  const record = await call("kit-lead", "query", "placeChanges:record", { serial: serialOf.clean });
+  assert.equal(record.events.map((e) => e.action).join(" "), "opened accepted released");
+  assert.match(record.events[1].note, /accepted on the rules in batch .*signed off by the lead/);
+  assert.deepEqual(changeRecordRefusals(record), []);
+  assert.deepEqual(errors(record, schema), []);
+  const placed = (await call("kit-lead", "query", "placeChanges:queue", { state: "open" })).items;
+  assert.ok(placed.some((i) => i.serial === serialOf.flagged && i.lane === 2), "the flagged import stays in lane 2, open");
+  assert.ok(placed.some((i) => i.serial === serialOf.unchecked), "the unchecked import stays open for a reviewer");
+  if (result) {
+    assert.ok(result.on_rules >= 1);
+    const bundle = await call("kit-lead", "query", "placeChanges:releaseBundle", { bundleId: result.bundle_id });
+    const row = bundle.files.find((f) => f.filename === "place_changes.jsonl").text.trim().split("\n").map((l) => JSON.parse(l)).find((r) => r.change_serial === serialOf.clean);
+    assert.equal(row.review_state, "not yet reviewed");
+    const { dir } = materialiseBundle(bundle);
+    const report = powExportVerify(dir);
+    assert.equal(report.valid, true, JSON.stringify(report.errors));
+  }
+  // a change a reviewer accepted one by one is released as reviewed
+  const acc = await accepted();
+  await call("kit-lead", "mutation", "placeChanges:release", { serial: acc, note: "" });
+  const reviewed = (await call("kit-lead", "query", "placeChanges:history", { placeKey: (await call("kit-lead", "query", "placeChanges:record", { serial: acc })).place.site_id })).entries.find((e) => e.serial === acc);
+  assert.equal(reviewed.review_state, "reviewed");
+});
+
+test("p3: releasing one change leaves another open change on the same place acceptable when it proposes another facet; one on the same facet is not", { skip }, async () => {
+  const placeKey = osmKey();
+  const tradition = await propose("kit-ra", { placeKey, proposal: [entry("tradition", "buddhist")] });
+  const use = await propose("kit-lead", { placeKey, proposal: [entry("worship_use", "in_use", "services listed on the noticeboard")] });
+  const again = await propose("kit-reviewer", { placeKey, proposal: [entry("tradition", "hindu", "the sign reads mandir")] });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: tradition.serial, outcome: "accepted", note: "" });
+  await call("kit-lead", "mutation", "placeChanges:release", { serial: tradition.serial, note: "" });
+  // the worship-use change was drafted on v0, but the release changed only the tradition
+  const useNow = await changeOf(use.serial, placeKey);
+  assert.equal(useNow.blocked, null);
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: use.serial, outcome: "accepted", note: "" });
+  const done = await call("kit-lead", "mutation", "placeChanges:release", { serial: use.serial, note: "" });
+  assert.equal(done.released, 1);
+  // the second tradition change met a release of the same facet: not acceptable, and says why
+  const { changes } = await call("kit-lead", "query", "placeChanges:forPlace", { placeKey });
+  const stale = changes.find((c) => c.serial === again.serial);
+  assert.match(stale.blocked.reason, /later release .* changed the tradition it proposes/);
+  await assert.rejects(call("kit-lead", "mutation", "placeChanges:decide", { serial: again.serial, outcome: "accepted", note: "" }), /changed the tradition/);
+});
+
+test("p4: a proposed value identical to the current value is refused before it is saved, with the reason", { skip }, async () => {
+  const placeKey = osmKey();
+  await assert.rejects(propose("kit-ra", { placeKey, proposal: [{ ...entry("tradition", "christian"), was: "christian" }] }), /proposed tradition is the same as the current value \(christian\)/);
+  await assert.rejects(propose("kit-ra", { placeKey, proposal: [{ ...entry("name", "St Mary's "), was: "st mary's" }] }), /same as the current value/);
+  const fine = await propose("kit-ra", { placeKey, proposal: [{ ...entry("tradition", "muslim"), was: "christian" }] });
+  assert.equal(fine.lane, 1);
+});
+
+test("p7: a change accepted after its author revised it counts as accepted after revision; the revision links to the change it replaces", { skip }, async () => {
+  const before = (await call("kit-ra", "query", "placeChanges:contributorCounts", {})).contributors[0];
+  const placeKey = osmKey();
+  const first = await propose("kit-ra", { placeKey, basis: "", proposal: [entry("tradition", "jewish")] });
+  assert.equal(first.lane, null);
+  const revised = await propose("kit-ra", { placeKey, revises: first.serial, proposal: [entry("tradition", "jewish", "the synagogue's own page")] });
+  assert.equal(revised.revises, first.serial);
+  assert.equal(revised.withdrawn, first.serial);
+  const old = await call("kit-ra", "query", "placeChanges:record", { serial: first.serial });
+  assert.equal(old.events.at(-1).action, "withdrawn");
+  assert.match(old.events.at(-1).note, new RegExp(`revised as change ${revised.serial}`));
+  await assert.rejects(propose("kit-reviewer", { placeKey, revises: revised.serial, proposal: [entry("tradition", "jewish", "x y z")] }), /not your open change/);
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: revised.serial, outcome: "accepted", note: "" });
+  const after = (await call("kit-ra", "query", "placeChanges:contributorCounts", {})).contributors[0];
+  assert.ok(after.accepted_after_revision >= before.accepted_after_revision + 1);
+});
