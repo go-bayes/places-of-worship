@@ -71,7 +71,8 @@ function summary(row: Doc<"place_changes">, viewer: Doc<"users">) {
     place_label: row.place_label ?? null,
     location: row.location ?? null,
     state: row.state,
-    lane: row.lane,
+    // a change with a failed check is in no lane until it is fixed
+    lane: hasFailure(row.checklist as ChecklistEntry[]) ? null : row.lane,
     base_version: row.base_version,
     author: pseudonymOf(row.author_user_id),
     mine: row.author_user_id === viewer._id,

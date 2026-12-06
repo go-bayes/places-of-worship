@@ -96,13 +96,16 @@ function changeHtml(change, session) {
   const checks = change.checklist.map((c) => `<li class="pow-check pow-check-${esc(c.result)}" data-check="${esc(c.check)}" title="${esc(c.note || "")}">${esc(c.check)} ${esc(CHECK_NAMES[c.check] || "")}: ${esc(c.result.replace("_", " "))}</li>`).join("");
   const canDecide = change.state === "open" && !change.mine && (session.roles.includes("reviewer") || session.roles.includes("pi"));
   const canRelease = change.state === "accepted" && session.roles.includes("pi");
+  // a change with a failed check is in no lane: it cannot be accepted until fixed
+  const failed = change.checklist.filter((/** @type {any} */ c) => c.result === "fail").map((/** @type {any} */ c) => `${c.check} ${CHECK_NAMES[c.check] || ""}`.trim());
+  const laneText = failed.length || change.lane == null ? `cannot be accepted: ${failed.join(", ") || "a check failed"}` : `lane ${change.lane}`;
   const actions = canDecide
     ? `<label class="pow-field">Note<input class="pow-note" type="text" maxlength="2000"></label><div class="pow-row"><button type="button" class="pow-btn" data-act="accept">Accept</button><button type="button" class="pow-btn pow-btn-quiet" data-act="decline">Decline</button></div>`
     : canRelease
       ? `<div class="pow-row"><button type="button" class="pow-btn" data-act="release">Release</button></div>`
       : "";
   return `<article class="pow-change" data-serial="${change.serial}" data-state="${esc(change.state)}">
-    <h3>Change ${change.serial} <span class="pow-state">${esc(change.state)}</span> <span class="pow-muted">lane ${change.lane}${change.mine ? " · yours" : ""}</span></h3>
+    <h3>Change ${change.serial} <span class="pow-state">${esc(change.state)}</span> <span class="pow-muted pow-lane">${esc(laneText)}${change.mine ? " · yours" : ""}</span></h3>
     <ul class="pow-proposal">${rows}</ul>
     <ul class="pow-checks" aria-label="Checks">${checks}</ul>
     ${actions}
@@ -247,19 +250,31 @@ export async function start(host) {
     }
     const key = draftKey(session.user_key, place.placeKey);
     function openEditor() {
+      const uid = Math.random().toString(36).slice(2, 8);
       const restored = readDraft(key);
       const draft = restored || { submissionId: newSubmissionId(), tradition: "", reason: "", basis: "", startedAt: Date.now() };
       body.innerHTML = `<form class="pow-form" novalidate>
         ${restored ? '<p class="pow-note-line">Your unsaved draft is restored. It stays on this device until you save or discard it.</p>' : ""}
         <label class="pow-field">Tradition<select name="tradition"><option value="">Choose</option>${TRADITIONS.map((t) => `<option value="${t}"${draft.tradition === t ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-        <label class="pow-field">Reason<textarea name="reason" rows="3" maxlength="2000">${esc(draft.reason)}</textarea></label>
-        <label class="pow-field">What you saw or read (a link, a document, a visit)<input name="basis" type="text" maxlength="2000" value="${esc(draft.basis)}"></label>
+        <label class="pow-field">Reason<textarea name="reason" rows="3" maxlength="2000" aria-describedby="pow-hint-reason-${uid}">${esc(draft.reason)}</textarea></label>
+        <p class="pow-hint" id="pow-hint-reason-${uid}" data-for="reason" hidden>This change cannot be accepted until a reason is given. Say why in a few words.</p>
+        <label class="pow-field">What you saw or read (a link, a document, a visit)<input name="basis" type="text" maxlength="2000" value="${esc(draft.basis)}" aria-describedby="pow-hint-basis-${uid}"></label>
+        <p class="pow-hint" id="pow-hint-basis-${uid}" data-for="basis" hidden>This change cannot be accepted until a source is given: a link, a document or a visit.</p>
         <div class="pow-row"><button type="submit" class="pow-btn">Save</button><button type="button" class="pow-btn pow-btn-quiet" data-act="discard">Discard</button></div>
         <p class="pow-error" role="alert" hidden></p>
       </form>`;
       const form = /** @type {HTMLFormElement} */ (body.querySelector("form"));
       const errorEl = /** @type {HTMLElement} */ (form.querySelector(".pow-error"));
       const read = () => ({ ...draft, tradition: form.tradition.value, reason: form.reason.value, basis: form.basis.value });
+      // the rules' c2 and c1, told beside each field before saving; saving
+      // stays open (entry at openstreetmap's bar), but such a change waits
+      const hints = () => {
+        const d = read();
+        /** @type {HTMLElement} */ (form.querySelector('[data-for="reason"]')).hidden = d.reason.trim().length >= 3;
+        /** @type {HTMLElement} */ (form.querySelector('[data-for="basis"]')).hidden = d.basis.trim().length >= 3;
+      };
+      hints();
+      form.addEventListener("input", hints);
       let timer = 0;
       const flush = () => { clearTimeout(timer); timer = 0; writeDraft(key, read()); };
       form.addEventListener("input", () => { clearTimeout(timer); timer = window.setTimeout(flush, 150); });
