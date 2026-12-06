@@ -243,6 +243,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange):
     proposal,
     basis: c.basis,
     sourceClaim: c.sourceClaim ?? null,
+    placeLabel: c.placeLabel,
     location: c.location ?? null,
     countryCode: c.countryCode ?? null,
     isNewPlace: c.placeKey === "new",
