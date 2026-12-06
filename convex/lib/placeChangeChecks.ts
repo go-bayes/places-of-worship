@@ -76,12 +76,36 @@ export const RULES_VERSION = "place-change-rules.v1";
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const PHONE = /\+\d[\d\s-]{7,}\d|\b0\d{1,2}[\s-]\d{3}[\s-]\d{4}\b/;
 const PERSONAL_WORDS = /\b(home address|lives at|his house|her house|phone number|date of birth)\b/i;
-const SENSITIVE_WORDS = /\b(restricted|tapu|secret|private residence|house church in a home|do not publish|sacred site)\b/i;
+// "tapu" alone is not a hit: it is a word in many church names ("Te Hāhi o te
+// Wairua Tapu"); "wāhi tapu" (a sacred site) is
+const SENSITIVE_WORDS = /\b(restricted|w[aā]hi tapu|secret|private residence|house church in a home|do not publish|sacred site)\b/i;
 
 function textOf(input: CheckInput): string {
   const verbatim = input.sourceClaim?.verbatim;
   const claimText = verbatim === undefined || verbatim === null ? "" : typeof verbatim === "string" ? verbatim : JSON.stringify(verbatim);
   return [input.basis ?? "", input.placeLabel ?? "", claimText, ...input.proposal.flatMap((p) => [p.value, p.reason, ...(p.evidence ?? [])])].join(" \n ");
+}
+
+// the place's own names: its label, any proposed name and a source claim's name
+export function namesOf(input: CheckInput): string[] {
+  const verbatim = input.sourceClaim?.verbatim as { name?: unknown } | string | null | undefined;
+  const claimName = verbatim && typeof verbatim === "object" && typeof verbatim.name === "string" ? verbatim.name : "";
+  return [input.placeLabel ?? "", claimName, ...input.proposal.filter((p) => p.facet === "name").map((p) => p.value)]
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+// the text with every occurrence of the given names blanked, longest first
+export function withoutNames(text: string, names: readonly string[]): string {
+  let out = text;
+  for (const name of [...names].sort((a, b) => b.length - a.length)) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(escaped, "gi"), " ");
+    // the same name as JSON.stringify writes it inside a claim
+    const json = JSON.stringify(name).slice(1, -1);
+    if (json !== name) out = out.split(json).join(" ");
+  }
+  return out;
 }
 
 export function runChecks(input: CheckInput, at: number, bounds: CountryBounds = WORLD_INTAKE_BOUNDS): ChecklistEntry[] {
@@ -154,10 +178,12 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
     return (a !== null && (a < 1 || a > year)) || (b !== null && (b < 1 || b > year)) || (a !== null && b !== null && a > b);
   });
   add("C7", yearOk && ordered && !badPeriod ? "pass" : "fail", badPeriod ? `the period ${badPeriod.value} is not start/end in whole years, start before end` : !yearOk || !ordered ? "a year is impossible or the start follows the end" : undefined);
-  // c8 personal details and c9 sensitivity: a hit is a flag that sends the change to lane 3
+  // c8 personal details and c9 sensitivity: a hit is a flag that sends the change to lane 3.
+  // c9 does not read the place's own name: a word in a church's name is not a
+  // reason to restrict it; the reasons, the basis and the source's other words are read
   const text = textOf(input);
   add("C8", EMAIL.test(text) || PHONE.test(text) || PERSONAL_WORDS.test(text) ? "flag" : "pass");
-  add("C9", SENSITIVE_WORDS.test(text) ? "flag" : "pass");
+  add("C9", SENSITIVE_WORDS.test(withoutNames(text, namesOf(input))) ? "flag" : "pass");
   return out;
 }
 
