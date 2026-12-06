@@ -1459,9 +1459,20 @@ fn verify_place_changes(
             .and_then(Value::as_array)
             .map(|checks| {
                 checks.is_empty()
-                    || checks
-                        .iter()
-                        .any(|entry| entry.get("result").and_then(Value::as_str) == Some("fail"))
+                    || checks.iter().any(|entry| {
+                        // a failed check of c1 to c7 that a reviewer overrode
+                        // with a reason does not block the release
+                        let overridden = entry
+                            .get("override")
+                            .and_then(|o| o.get("reason"))
+                            .and_then(Value::as_str)
+                            .is_some_and(|reason| !reason.trim().is_empty())
+                            && entry
+                                .get("check")
+                                .and_then(Value::as_str)
+                                .is_some_and(|c| !matches!(c, "C8" | "C9"));
+                        entry.get("result").and_then(Value::as_str) == Some("fail") && !overridden
+                    })
             })
             .unwrap_or(true);
         if failed {
@@ -1969,6 +1980,29 @@ mod tests {
             "expected valid, got errors: {:?}",
             report.errors
         );
+    }
+
+    #[test]
+    fn an_overridden_failed_check_is_released_but_not_an_overridden_c8() {
+        let dir = unique_temp_dir("place-changes-override");
+        let mut overridden = released_change(10003);
+        overridden["lane"] = json!(2);
+        overridden["checklist"] = json!([{"check": "C1", "result": "fail", "override": {"reason": "the reviewer visited", "by": "contributor-aaaaaa", "at": 1}}]);
+        place_change_bundle(&dir, &[overridden], &[10003]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            report.valid,
+            "expected valid, got errors: {:?}",
+            report.errors
+        );
+
+        let dir = unique_temp_dir("place-changes-override-c8");
+        let mut restricted = released_change(10004);
+        restricted["checklist"] = json!([{"check": "C8", "result": "fail", "override": {"reason": "no", "by": "contributor-aaaaaa", "at": 1}}]);
+        place_change_bundle(&dir, &[restricted], &[10004]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(format!("{:?}", report.errors).contains("failed check"));
     }
 
     #[test]

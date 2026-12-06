@@ -54,6 +54,10 @@ and export bundles. Accepted changes become research data only after export,
 - `accepted_for_export` is a review state, not a master write. It only makes a
   decision eligible for export to the governed `pow` path.
 
+## `placeChanges.ts`
+
+The change record behind the signed-in map panels and the import tool: `session`, `propose`, `correct`, `withdraw`, `decide`, `queue`, `release`, `prepareBatch`, `releaseBatch`, `forPlace`, `history`, `record`, `candidates`, `releaseBundle`, `proposeFromImport`, `importStatus` and `withdrawImport`. Their arguments, roles and rules are in [the change record note](../development/change-record.md#functions-the-panels-and-the-import-tool-call).
+
 ## `users.ts`
 
 | Function | Kind | Roles | Purpose | Writes |

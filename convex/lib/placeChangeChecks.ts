@@ -12,6 +12,8 @@ export interface ProposalEntry {
   value: string;
   reason: string;
   evidence?: string[];
+  // the value the surface showed before the edit, kept so a correction can restore it
+  was?: string;
 }
 
 export interface ChecklistEntry {
@@ -20,6 +22,8 @@ export interface ChecklistEntry {
   by: string;
   at: number;
   note?: string;
+  // a reviewer's override of a failed c1 to c7, with its reason
+  override?: { reason: string; by: string; at: number };
 }
 
 export interface CheckInput {
@@ -28,16 +32,42 @@ export interface CheckInput {
   basis?: string;
   sourceClaim?: { release?: string; licence?: string; attribution?: string } | null;
   location?: { lat: number; lon: number } | null;
+  countryCode?: string | null;
   isNewPlace: boolean;
-  // open changes by other authors on the same place, or within 50 m of a new one
+  // open changes by other authors on the same place; for a new place, open
+  // changes, released new places and portal candidates within 50 m
   nearbyOpen: number;
+  // for a new place: the openstreetmap objects the caller found within 50 m
+  // in the september 2026 edition; undefined when the caller did not compare
+  nearbyKnown?: readonly string[];
 }
 
+export type CountryBounds = Record<string, { name: string; west: number; south: number; east: number; north: number }>;
+
+// whether a longitude lies within a box whose east edge may pass 180
+function lonWithin(lon: number, west: number, east: number): boolean {
+  const e = east < west ? east + 360 : east;
+  if (e - west >= 360) return true;
+  let x = lon;
+  while (x < west) x += 360;
+  while (x >= west + 360) x -= 360;
+  return x <= e;
+}
+
+export function pointInCountryBox(point: { lat: number; lon: number }, code: string, bounds: CountryBounds): boolean | null {
+  const box = bounds[code.toUpperCase()];
+  if (!box) return null;
+  return point.lat >= box.south && point.lat <= box.north && lonWithin(point.lon, box.west, box.east);
+}
+
+// a period of use: "<start>/<end>" in whole years, either side empty when unknown or ongoing
+export const PERIOD = /^(\d{1,4})?\/(\d{1,4})?$/;
+
 // the facets the in-map panel may propose in lane 0
-export const PROPOSABLE_FACETS = ["tradition", "denomination", "worship_use", "name", "start_year", "end_year"] as const;
+export const PROPOSABLE_FACETS = ["tradition", "denomination", "worship_use", "name", "period", "start_year", "end_year"] as const;
 export const TRADITIONS = ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist", "other", "unknown"] as const;
 export const WORSHIP_USE = ["in_use", "not_in_use", "unknown"] as const;
-export const RULES_VERSION = "place-change-rules.v0";
+export const RULES_VERSION = "place-change-rules.v1";
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const PHONE = /\+\d[\d\s-]{7,}\d|\b0\d{1,2}[\s-]\d{3}[\s-]\d{4}\b/;
@@ -48,7 +78,7 @@ function textOf(input: CheckInput): string {
   return [input.basis ?? "", ...input.proposal.flatMap((p) => [p.value, p.reason, ...(p.evidence ?? [])])].join(" \n ");
 }
 
-export function runChecks(input: CheckInput, at: number): ChecklistEntry[] {
+export function runChecks(input: CheckInput, at: number, bounds: CountryBounds = {}): ChecklistEntry[] {
   const by = `rules:${RULES_VERSION}`;
   const out: ChecklistEntry[] = [];
   const add = (check: CheckId, result: CheckResult, note?: string) => out.push({ check, result, by, at, ...(note ? { note } : {}) });
@@ -64,15 +94,32 @@ export function runChecks(input: CheckInput, at: number): ChecklistEntry[] {
   // c2 reasons: every proposed value has a reason or an evidence link
   const unreasoned = input.proposal.filter((p) => p.reason.trim().length < 3 && (p.evidence ?? []).length === 0);
   add("C2", input.proposal.length > 0 && unreasoned.length === 0 ? "pass" : "fail", unreasoned.length ? `no reason for ${unreasoned.map((p) => p.facet).join(", ")}` : undefined);
-  // c3 location: a valid point, or an existing place, or "no location yet" on a new one
+  // c3 location: a valid point inside the stated country's bounding box, or
+  // an existing place, or "no location yet" on a new one
   if (input.location) {
     const ok = Number.isFinite(input.location.lat) && Number.isFinite(input.location.lon) && Math.abs(input.location.lat) <= 90 && Math.abs(input.location.lon) <= 180;
-    add("C3", ok ? "pass" : "fail", ok ? "country outline not checked by the backend" : "the point is not on the earth");
+    const inside = ok && input.countryCode ? pointInCountryBox(input.location, input.countryCode, bounds) : null;
+    if (!ok) add("C3", "fail", "the point is not on the earth");
+    else if (inside === false) add("C3", "fail", `the point lies outside ${bounds[input.countryCode!.toUpperCase()]!.name}; move the pin or correct the country`);
+    else if (inside === true) add("C3", "pass", `inside ${input.countryCode!.toUpperCase()} at the precision of its bounding box`);
+    else add("C3", "not_checked", input.countryCode ? `no outline held for ${input.countryCode}` : "no country stated");
   } else {
     add("C3", "pass", input.isNewPlace ? "no location yet" : "location of the existing place");
   }
-  // c4 duplicates: another open change on the same place or within 50 m is a flag (lane 2)
-  add("C4", input.nearbyOpen > 0 ? "flag" : "pass", input.nearbyOpen > 0 ? `${input.nearbyOpen} other open change(s) nearby` : "compared with open changes; the tile edition is compared in the browser only");
+  // c4 duplicates: an edit is compared with other open changes on the same
+  // place; a new place with open changes, released new places and portal
+  // candidates within 50 m, and with the openstreetmap edition by the caller.
+  // a plausible match is a flag (lane 2)
+  if (!input.isNewPlace) {
+    add("C4", input.nearbyOpen > 0 ? "flag" : "pass", input.nearbyOpen > 0 ? `${input.nearbyOpen} other open change(s) on this place` : "compared with the other open changes on this place");
+  } else {
+    const known = input.nearbyKnown?.length ?? 0;
+    const hits = input.nearbyOpen + known;
+    const edition = input.nearbyKnown === undefined ? "the OpenStreetMap edition was not compared" : `${known} OpenStreetMap object(s) within 50 m`;
+    if (hits > 0) add("C4", "flag", `${input.nearbyOpen} project place(s) or open change(s) and ${edition}`);
+    else if (input.nearbyKnown === undefined) add("C4", "not_checked", `no project place within 50 m; ${edition}`);
+    else add("C4", "pass", "nothing within 50 m in the project or the OpenStreetMap edition");
+  }
   // c5 worship use: in use, not in use or unknown
   const use = input.proposal.filter((p) => p.facet === "worship_use");
   add("C5", use.every((p) => (WORSHIP_USE as readonly string[]).includes(p.value)) ? "pass" : "fail");
@@ -87,7 +134,14 @@ export function runChecks(input: CheckInput, at: number): ChecklistEntry[] {
   const start = years.find((p) => p.facet === "start_year");
   const end = years.find((p) => p.facet === "end_year");
   const ordered = !start || !end || Number(start.value) <= Number(end.value);
-  add("C7", yearOk && ordered ? "pass" : "fail");
+  const badPeriod = input.proposal.filter((p) => p.facet === "period").find((p) => {
+    const m = PERIOD.exec(p.value);
+    if (!m || (!m[1] && !m[2])) return true;
+    const a = m[1] ? Number(m[1]) : null;
+    const b = m[2] ? Number(m[2]) : null;
+    return (a !== null && (a < 1 || a > year)) || (b !== null && (b < 1 || b > year)) || (a !== null && b !== null && a > b);
+  });
+  add("C7", yearOk && ordered && !badPeriod ? "pass" : "fail", badPeriod ? `the period ${badPeriod.value} is not start/end in whole years, start before end` : !yearOk || !ordered ? "a year is impossible or the start follows the end" : undefined);
   // c8 personal details and c9 sensitivity: a hit is a flag that sends the change to lane 3
   const text = textOf(input);
   add("C8", EMAIL.test(text) || PHONE.test(text) || PERSONAL_WORDS.test(text) ? "flag" : "pass");
@@ -102,6 +156,21 @@ export function laneOf(checklist: readonly ChecklistEntry[]): 1 | 2 | 3 {
   return 1;
 }
 
+// a failed check that no reviewer has overridden
 export function hasFailure(checklist: readonly ChecklistEntry[]): boolean {
-  return checklist.some((c) => c.result === "fail");
+  return checklist.some((c) => c.result === "fail" && !c.override);
+}
+
+export function failedChecks(checklist: readonly ChecklistEntry[]): ChecklistEntry[] {
+  return checklist.filter((c) => c.result === "fail" && !c.override);
+}
+
+export const OVERRIDABLE: readonly CheckId[] = ["C1", "C2", "C3", "C4", "C5", "C6", "C7"];
+
+// lane after overrides: 3 for any hit on c8 or c9, 2 for a flag or any
+// override, otherwise 1
+export function laneAfter(checklist: readonly ChecklistEntry[]): 1 | 2 | 3 {
+  const lane = laneOf(checklist);
+  if (lane === 3) return 3;
+  return checklist.some((c) => c.override) ? 2 : lane;
 }

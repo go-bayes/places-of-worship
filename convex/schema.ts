@@ -1306,7 +1306,7 @@ export default defineSchema({
     author_user_id: v.id("users"),
     author_kind: v.union(v.literal("import"), v.literal("ra"), v.literal("reviewer")),
     basis: v.optional(v.string()),
-    proposal: v.array(v.object({ facet: v.string(), value: v.string(), reason: v.string(), evidence: v.optional(v.array(v.string())) })),
+    proposal: v.array(v.object({ facet: v.string(), value: v.string(), reason: v.string(), evidence: v.optional(v.array(v.string())), was: v.optional(v.string()) })),
     source_claim: v.optional(v.any()),
     checklist: v.array(v.object({
       check: v.string(),
@@ -1314,11 +1314,19 @@ export default defineSchema({
       by: v.string(),
       at: v.number(),
       note: v.optional(v.string()),
+      override: v.optional(v.object({ reason: v.string(), by: v.string(), at: v.number() })),
     })),
+    // a correction after release names the released change it corrects
+    corrects: v.optional(v.number()),
+    // a new place's 0.01-degree grid cell, for the duplicate check
+    grid_cell: v.optional(v.string()),
+    // an import's batch and its own row reference
+    import_batch_id: v.optional(v.string()),
+    client_row_id: v.optional(v.string()),
     lane: v.number(),
     state: v.union(v.literal("open"), v.literal("accepted"), v.literal("released"), v.literal("declined"), v.literal("withdrawn")),
     decision: v.optional(v.object({ outcome: v.string(), by: v.id("users"), at: v.number(), note: v.string(), decision_hash: v.string() })),
-    release: v.optional(v.object({ by: v.id("users"), at: v.number(), note: v.string(), release_hash: v.string(), place_version: v.string() })),
+    release: v.optional(v.object({ by: v.id("users"), at: v.number(), note: v.string(), release_hash: v.string(), place_version: v.string(), batch_id: v.optional(v.string()), bundle_id: v.optional(v.string()) })),
     created_at: v.number(),
     updated_at: v.number(),
   })
@@ -1326,7 +1334,30 @@ export default defineSchema({
     .index("by_submission_key", ["submission_key"])
     .index("by_content_hash", ["content_hash"])
     .index("by_place_key", ["place_key"])
-    .index("by_state", ["state"]),
+    .index("by_state", ["state"])
+    .index("by_state_lane", ["state", "lane"])
+    .index("by_grid_cell", ["grid_cell"])
+    .index("by_import_batch", ["import_batch_id"]),
+
+  // a batch release by the lead: the accepted lane-1 changes pinned with the
+  // versions shown, the random sample drawn for the spot check, and, once
+  // released, the verdicts and the bundle, so a retry returns the first result
+  place_change_releases: defineTable({
+    batch_id: v.string(),
+    lane: v.number(),
+    prepared_by: v.id("users"),
+    prepared_at: v.number(),
+    pinned: v.array(v.object({ serial: v.number(), content_hash: v.string(), base_version: v.string() })),
+    sample: v.array(v.number()),
+    released: v.optional(v.object({
+      by: v.id("users"),
+      at: v.number(),
+      serials: v.array(v.number()),
+      verdicts: v.array(v.object({ serial: v.number(), verdict: v.string() })),
+      bundle_id: v.string(),
+      manifest_hash: v.string(),
+    })),
+  }).index("by_batch_id", ["batch_id"]),
 
   place_change_events: defineTable({
     change_serial: v.number(),
