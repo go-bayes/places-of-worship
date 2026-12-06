@@ -10,7 +10,8 @@
 import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { firefox, webkit } from "playwright";
 import { join } from "node:path";
 import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, launch } from "../lib/browser.mjs";
 import { KEYS_PATH } from "../lib/backend.mjs";
@@ -25,8 +26,11 @@ const CATHEDRAL = { name: "Wellington Cathedral of Saint Paul", hash: "#map=16/-
 const CODE_ON_SCREEN = /\b(in_use|not_in_use|not_checked|christian\.[a-z_]+|[a-z]+_[a-z]+_[a-z]+)\b/;
 const liveAttempts = [];
 const browsers = {};
+// an engine this machine does not hold is skipped by name, not failed with
+// the others (chromium runs from the kit's own path)
+const absent = (engine) => (engine === "webkit" && !existsSync(webkit.executablePath())) || (engine === "firefox" && !existsSync(firefox.executablePath())) ? `${engine} is not installed on this machine` : false;
 
-before(async () => { for (const e of ENGINES) browsers[e] = await launch(e); });
+before(async () => { for (const e of ENGINES) if (!absent(e)) browsers[e] = await launch(e); });
 after(async () => {
   for (const b of Object.values(browsers)) await b.close();
   assert.deepEqual(liveAttempts, [], "no request or socket may reach the live backend");
@@ -105,7 +109,7 @@ async function proposeNew(who, proposal, label = `Fixture Round3 Chapel ${random
 for (const engine of ENGINES) {
   for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     // ---- a4: the hard gate's neighbour ---------------------------------------
-    test(`a4 (${engine}, ${label}): an account change in another tab clears the queue, its note, the sample's marks and the account box at once, before any lookup; nothing is sent`, { skip }, async () => {
+    test(`a4 (${engine}, ${label}): an account change in another tab clears the queue, its note, the sample's marks and the account box at once, before any lookup; nothing is sent`, { skip: skip || absent(engine) }, async () => {
       // a scene: one open change for the queue, one accepted for the sample
       await proposeNew("kit-ra", [entry("tradition", "christian")]);
       const acc = await proposeNew("kit-ra", [entry("tradition", "christian")]);
@@ -150,7 +154,7 @@ for (const engine of ENGINES) {
     });
 
     // ---- a8: nominate missing pow in six actions ----------------------------------
-    test(`a8 (${engine}, ${label}): "Nominate missing PoW" in six actions: Contribute, Nominate, the pin, the tradition, a reason with its link, Save`, { skip }, async () => {
+    test(`a8 (${engine}, ${label}): "Nominate missing PoW" in six actions: Contribute, Nominate, the pin, the tradition, a reason with its link, Save`, { skip: skip || absent(engine) }, async () => {
       const t = await open(engine, size);
       await signInAs(t.page, "kit-ra", "#map=16/-41.2950/174.7650");
       let actions = 0;
@@ -184,7 +188,7 @@ for (const engine of ENGINES) {
     });
 
     // ---- a9: sources and credits -----------------------------------------------
-    test(`a9 (${engine}, ${label}): the sources and credits page lists each source with its licence and attribution`, async () => {
+    test(`a9 (${engine}, ${label}): the sources and credits page lists each source with its licence and attribution`, { skip: absent(engine) }, async () => {
       const t = await open(engine, size);
       if (!t.phone) {
         await t.page.goto(`${SITE}/apps/global/${CATHEDRAL.hash}`);
@@ -213,7 +217,7 @@ for (const engine of ENGINES) {
   }
 
   // ---- a1 and a3: labels, and open counted apart from accepted -----------------
-  test(`a1 and a3 (${engine}, laptop): the queue and the card show labels, never codes; "Open changes" counts open changes only`, { skip }, async () => {
+  test(`a1 and a3 (${engine}, laptop): the queue and the card show labels, never codes; "Open changes" counts open changes only`, { skip: skip || absent(engine) }, async () => {
     const coded = await proposeNew("kit-ra", [entry("worship_use", "in_use"), entry("denomination", "christian.anglican"), entry("tradition", "christian")]);
     const t = await open(engine, LAPTOP);
     await signInAs(t.page, "kit-reviewer");
@@ -265,7 +269,7 @@ for (const engine of ENGINES) {
   });
 
   // ---- a2: the sample ------------------------------------------------------
-  test(`a2 (${engine}, laptop): sample items have the map, Directions and Street View; Right and Wrong are the panel's buttons; the release says what came back`, { skip }, async () => {
+  test(`a2 (${engine}, laptop): sample items have the map, Directions and Street View; Right and Wrong are the panel's buttons; the release says what came back`, { skip: skip || absent(engine) }, async () => {
     for (let i = 0; i < 2; i += 1) {
       const a = await proposeNew("kit-ra", [entry("tradition", "christian")]);
       await as("kit-reviewer", "mutation", "placeChanges:decide", { serial: a.serial, outcome: "accepted", note: "" });
@@ -307,7 +311,7 @@ for (const engine of ENGINES) {
   });
 
   // ---- a10: the keyboard-only loop at 375 px -----------------------------------
-  test(`a10 (${engine}, 375 px): the loop by keyboard alone: Contribute, a case from the list, suggest a change, save; the reviewer opens the queue and accepts by key`, { skip }, async () => {
+  test(`a10 (${engine}, 375 px): the loop by keyboard alone: Contribute, a case from the list, suggest a change, save; the reviewer opens the queue and accepts by key`, { skip: skip || absent(engine) }, async () => {
     const t = await open(engine, PHONE);
     await signInAs(t.page, "kit-ra");
     // every step is a key press on a focused control: Enter on Contribute,
@@ -368,7 +372,7 @@ for (const engine of ENGINES) {
 
   // ---- a5: new places on the map ------------------------------------------------
   for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
-    test(`a5 (${engine}, ${label}): a candidate's card opens its own change; once released, the new place is drawn for signed-in users with its tradition shape and its identifier`, { skip }, async () => {
+    test(`a5 (${engine}, ${label}): a candidate's card opens its own change; once released, the new place is drawn for signed-in users with its tradition shape and its identifier`, { skip: skip || absent(engine) }, async () => {
       const r = await proposeNew("kit-ra", [entry("tradition", "buddhist", "Prayer flags and a shrine room")]);
       assert.match(String(r.place_key || ""), /^change:\d+$/, "a new place has its own key from proposal on");
       const t = await open(engine, size);
@@ -402,7 +406,7 @@ for (const engine of ENGINES) {
     });
 
     // ---- a7: the contributor's own counts ---------------------------------------
-    test(`a7 (${engine}, ${label}): the Contribute panel shows the signed-in contributor's own counts with denominators, the backend's`, { skip }, async () => {
+    test(`a7 (${engine}, ${label}): the Contribute panel shows the signed-in contributor's own counts with denominators, the backend's`, { skip: skip || absent(engine) }, async () => {
       const t = await open(engine, size);
       await signInAs(t.page, "kit-ra");
       await openContribute(t);
@@ -422,7 +426,7 @@ for (const engine of ENGINES) {
   }
 
   // ---- a6: the lead's lane-3 screen ---------------------------------------------
-  test(`a6 (${engine}, laptop): lane 3 is decided one by one: a reviewer sees why and no controls; the lead sees the exact point, releases one at a generalised location and withholds another, each with a reason`, { skip }, async () => {
+  test(`a6 (${engine}, laptop): lane 3 is decided one by one: a reviewer sees why and no controls; the lead sees the exact point, releases one at a generalised location and withholds another, each with a reason`, { skip: skip || absent(engine) }, async () => {
     const one = await proposeNew("kit-ra", [entry("tradition", "christian", "Meets in a private residence on Sundays")]);
     const two = await proposeNew("kit-ra", [entry("tradition", "christian", "Home group in a private residence")]);
     const q = await as("kit-lead", "query", "placeChanges:queue", { state: "open" });
@@ -468,7 +472,7 @@ for (const engine of ENGINES) {
   });
 
   // ---- a3: the queue pages, with exact counts -----------------------------------
-  test(`a3 (${engine}, laptop): the queue's counts are the backend's exact counts and N reads past the first page`, { skip, timeout: 240000 }, async () => {
+  test(`a3 (${engine}, laptop): the queue's counts are the backend's exact counts and N reads past the first page`, { skip: skip || absent(engine), timeout: 240000 }, async () => {
     const before = await as("kit-reviewer", "query", "placeChanges:queue", { state: "open", lane: 1 });
     for (let i = Number(before.counts.open[1]); i < 60; i += 1) await proposeNew("kit-ra", [entry("tradition", "christian")]);
     const now = await as("kit-reviewer", "query", "placeChanges:queue", { state: "open", lane: 1 });
