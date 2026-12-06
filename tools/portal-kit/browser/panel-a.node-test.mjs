@@ -120,7 +120,7 @@ test("two tabs: another account signing in elsewhere closes this tab's editor, h
   const card = await openPlaceByName(t, CATHEDRAL.name);
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
   await editor(card);
-  await card.locator('select[name="tradition"]').selectOption("christian");
+  await card.locator('select[name="tradition"]').selectOption("other");
   await typeReason(card, "tradition", "first account private draft");
   await t.page.waitForTimeout(400);
   // the second tab signs in as the reviewer on the same browser
@@ -149,7 +149,7 @@ test("two tabs: a save from a tab the account left is refused in the browser bef
   const card = await openPlaceByName(t, CATHEDRAL.name);
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
   await editor(card);
-  await card.locator('select[name="tradition"]').selectOption("christian");
+  await card.locator('select[name="tradition"]').selectOption("other");
   await typeReason(card, "tradition", "typed before the account changed");
   // the saved session changes under the open editor with no storage event
   // reaching this tab (a write in the same tab fires none), as when a
@@ -183,7 +183,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
       assert.match(await claim.locator(".pow-now").innerText(), /^now: /);
       assert.equal(await claim.locator(facet.startsWith("period") ? `[name="${facet}:start"]` : `[name="${facet}"]`).count(), 1);
     }
-    await card.locator('select[name="tradition"]').selectOption("christian");
+    await card.locator('select[name="tradition"]').selectOption("other");
     await card.locator('[name="reason:tradition"]').fill(`Cathedral of the Anglican diocese (${label}, ${Date.now()})`);
     await card.locator('select[name="worship_use"]').selectOption("in_use");
     await card.locator('[name="reason:worship_use"]').fill("Service times on the door");
@@ -199,7 +199,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     await change.waitFor();
     const rows = await change.locator(".pow-proposal li").allInnerTexts();
     assert.equal(rows.length, 2);
-    assert.match(rows.join(" | "), /Tradition: christian because Cathedral/);
+    assert.match(rows.join(" | "), /Tradition: other because Cathedral/);
     assert.match(rows.join(" | "), /Worship use: in_use because Service times/);
     if (t.phone) assert.ok((await card.boundingBox()).width <= 375);
     // the correction route and More stay above the panel, in reach
@@ -226,7 +226,7 @@ test("row 16: a change that cannot be accepted shows its reason and remedy inste
   let card = await openPlaceByName(t, CATHEDRAL.name);
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
   await editor(card);
-  await card.locator('select[name="tradition"]').selectOption("christian");
+  await card.locator('select[name="tradition"]').selectOption("other");
   await card.locator('[name="reason:tradition"]').fill(`The sign names the diocese (${Date.now()})`);
   await card.locator('button[type="submit"]').click();
   const first = await savedSerial(card);
@@ -247,7 +247,7 @@ test("row 16: a change that cannot be accepted shows its reason and remedy inste
   // the author revises: a new change, the first withdrawn
   card = t.page.locator(".place-card-popup");
   await mine.locator('[data-act="revise"]').click();
-  assert.equal(await card.locator('select[name="tradition"]').inputValue(), "christian");
+  assert.equal(await card.locator('select[name="tradition"]').inputValue(), "other");
   await card.locator('input[name="basis"]').fill("https://example.org/cathedral");
   await card.locator('button[type="submit"]').click();
   await card.locator(".pow-saved", { hasText: `replacing change ${first}, which is withdrawn` }).waitFor();
@@ -304,7 +304,7 @@ test("the commonest edit takes four actions: click the place, choose the traditi
   let actions = 0;
   const card = await openPlaceByName(t, CATHEDRAL.name); actions += 1;
   await card.locator('select[name="tradition"]').waitFor({ timeout: 30000 });
-  await card.locator('select[name="tradition"]').selectOption("christian"); actions += 1;
+  await card.locator('select[name="tradition"]').selectOption("other"); actions += 1;
   await card.locator('[name="reason:tradition"]').fill(`Diocese website lists it https://example.org/diocese/cathedral?at=${Date.now()}`); actions += 1;
   await card.locator('button[type="submit"]').click(); actions += 1;
   const serial = await savedSerial(card);
@@ -427,7 +427,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     await pane.waitFor();
     await pane.locator(".pow-lanes button").first().waitFor({ timeout: 15000 });
     const lanes = await pane.locator(".pow-lanes button").allInnerTexts();
-    assert.deepEqual(lanes.map((s) => s.replace(/ \(\d+\)$/, "")), ["Lane 1 · routine", "Lane 2 · attention", "Lane 3 · restricted", "Cannot be accepted yet"]);
+    assert.deepEqual(lanes.map((s) => s.replace(/ \(\d+\)$/, "")), ["Lane 1 · routine", "Lane 2 · attention", "Lane 3 · restricted", "Filter: cannot be accepted yet"]);
     assert.match(await pane.locator(".pow-keys").first().innerText(), /A accepts, D declines, N next, P previous/);
     await pane.locator('.pow-lanes button[data-lane="1"]').click();
     const first = await pane.locator(".pow-queue-item .pow-change").getAttribute("data-serial");
@@ -480,7 +480,7 @@ test("lead: lane 1 is released in one action after a sample is marked; the butto
   await status.waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`no release: ${await why.innerText()}`); });
   const released = Number(await status.getAttribute("data-released"));
   assert.ok(released >= 1);
-  assert.match(await status.innerText(), new RegExp(`^Released: ${released} changes? in one batch\\. Frozen as export bundle `));
+  assert.match(await status.innerText(), new RegExp(`^Released: ${released} changes? in one batch(, \\d+ of them not yet reviewed)?\\. Frozen as export bundle `));
   await t.page.screenshot({ path: join(ROOT, "tools/portal-kit/out/a-release-laptop.png") });
   assert.deepEqual(quietErrors(t.errors), []);
   await t.ctx.close();
@@ -503,7 +503,7 @@ test("axe (wcag 2.1 aa): the contributor's card, the candidate card, the queue a
     await signInAs(t.page, "kit-ra");
     const card = await openPlaceByName(t, CATHEDRAL.name);
     await card.locator(".pow-panel select[name=tradition]").waitFor({ timeout: 30000 });
-    await card.locator('select[name="tradition"]').selectOption("christian");
+    await card.locator('select[name="tradition"]').selectOption("other");
     report.push({ surface: `contributor card, ${label}`, ...(await axeOn(t.page, [".pow-panel"])) });
     await t.ctx.close();
     const l = await open(size);
@@ -545,7 +545,7 @@ test("speed: panel ready warm, save acknowledged and confirmed, at median and 90
     await t.page.mouse.click(pt.x, pt.y);
     ready.push(await t.page.evaluate(() => window.__ready));
     const card = t.page.locator(".place-card-popup");
-    await card.locator('select[name="tradition"]').selectOption("christian");
+    await card.locator('select[name="tradition"]').selectOption("other");
     await card.locator('[name="reason:tradition"]').fill(`timing ${i} ${Date.now()} https://example.org/t`);
     const times = await t.page.evaluate(() => new Promise((res, rej) => {
       setTimeout(() => rej(new Error("the save was not confirmed within 5 s")), 5000);

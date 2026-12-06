@@ -166,7 +166,7 @@ test("the loop on a place: sign in, suggest, checks, accept, release, history (l
   await card.locator(".popup-title", { hasText: CATHEDRAL.name }).waitFor({ timeout: 30000 });
   await card.locator(".pow-panel").waitFor();
   await openEditor(card);
-  await card.locator('select[name="tradition"]').selectOption("christian");
+  await card.locator('select[name="tradition"]').selectOption("other");
   await card.locator('textarea[name="reason:tradition"]').fill(`The noticeboard names the Anglican diocese (${Date.now()})`);
   await card.locator('input[name="basis"]').fill("visited on 6 December 2026");
   await card.locator('button[type="submit"]').click();
@@ -210,7 +210,7 @@ test("the loop on a place: sign in, suggest, checks, accept, release, history (l
   await card.locator('button[data-act="history"]').click();
   await card.locator(`.pow-history li[data-serial="${serial}"]`).waitFor();
   const line = await card.locator(`.pow-history li[data-serial="${serial}"]`).innerText();
-  assert.match(line, /tradition christian/);
+  assert.match(line, /tradition other/);
   assert.match(line, /accepted by contributor-/);
   await t.page.screenshot({ path: join(ROOT, "tools/portal-kit/out/panel-loop-laptop.png") });
   assert.deepEqual(quietErrors(t.errors), []);
@@ -225,7 +225,7 @@ test("the loop at 375 px: sign in from the bar's Contribute, suggest, see the ch
   const card = t.page.locator(".place-card-popup");
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
   await openEditor(card);
-  await card.locator('select[name="tradition"]').selectOption("christian");
+  await card.locator('select[name="tradition"]').selectOption("other");
   await card.locator('textarea[name="reason:tradition"]').fill(`Parish website lists services (${Date.now()})`);
   await card.locator('input[name="basis"]').fill("https://example.org/parish");
   await card.locator('button[type="submit"]').click();
@@ -257,7 +257,7 @@ async function raWithDraft(text) {
   const card = t.page.locator(".place-card-popup");
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
   await openEditor(card);
-  await card.locator('select[name="tradition"]').selectOption("christian");
+  await card.locator('select[name="tradition"]').selectOption("other");
   await card.locator('textarea[name="reason:tradition"]').fill(text);
   return { t, card };
 }

@@ -129,16 +129,22 @@ test("b2: a failed c1 to c7 is accepted only with an override and its reason, wh
 });
 
 test("b3: one queue by lane for reviewers and the lead, with blocked changes apart and their remedy; contributors are refused", { skip }, async () => {
-  const blockedOne = await propose("kit-ra", { placeKey: osmKey(), basis: "", proposal: [entry("tradition", "hindu")] });
-  const clean = await propose("kit-ra", { placeKey: osmKey(), proposal: [entry("tradition", "sikh")] });
+  const blockedKey = osmKey();
+  const cleanKey = osmKey();
+  const blockedOne = { ...(await propose("kit-ra", { placeKey: blockedKey, basis: "", proposal: [entry("tradition", "hindu")] })), placeKey: blockedKey };
+  const clean = { ...(await propose("kit-ra", { placeKey: cleanKey, proposal: [entry("tradition", "sikh")] })), placeKey: cleanKey };
   await assert.rejects(call("kit-ra", "query", "placeChanges:queue", {}), /role does not permit/);
   const q = await call("kit-reviewer", "query", "placeChanges:queue", { state: "open" });
-  const a = q.items.find((i) => i.serial === clean.serial);
-  const b = q.items.find((i) => i.serial === blockedOne.serial);
+  // the queue lists the oldest 500 of each lane, which a long-lived kit state
+  // outgrows; the two changes are read through their places, and the order
+  // through what the queue returns
+  const a = (await call("kit-reviewer", "query", "placeChanges:forPlace", { placeKey: clean.placeKey })).changes.find((i) => i.serial === clean.serial);
+  const b = (await call("kit-reviewer", "query", "placeChanges:forPlace", { placeKey: blockedOne.placeKey })).changes.find((i) => i.serial === blockedOne.serial);
   assert.equal(a.lane, 1);
   assert.equal(b.lane, null);
   assert.ok(b.blocked.remedy.length > 10);
-  assert.ok(q.items.indexOf(a) < q.items.indexOf(b), "lane 1 before blocked");
+  const firstBlocked = q.items.findIndex((i) => i.lane === null);
+  assert.ok(firstBlocked === -1 || q.items.slice(firstBlocked).every((i) => i.lane === null), "lane 1 before blocked");
   assert.ok(q.counts.open[1] >= 1 && q.counts.open.blocked >= 1);
   const lane1 = await call("kit-lead", "query", "placeChanges:queue", { lane: 1, state: "open" });
   assert.ok(lane1.items.every((i) => i.lane === 1));
@@ -433,22 +439,25 @@ test("p1: an import from a source the lead signed off, every check passing, ente
   }
   // another test file's batch may release it first; either way it is released on the rules
   const record = await call("kit-lead", "query", "placeChanges:record", { serial: serialOf.clean });
-  assert.equal(record.events.map((e) => e.action).join(" "), "opened accepted released");
+  assert.equal(record.events.map((e) => e.action).join(" "), "opened accepted released", "released by the lead's batch with no reviewer's acceptance");
+  assert.ok(record.events.every((e) => e.actor_role !== "reviewer"));
   assert.match(record.events[1].note, /accepted on the rules in batch .*signed off by the lead/);
   assert.deepEqual(changeRecordRefusals(record), []);
   assert.deepEqual(errors(record, schema), []);
-  const placed = (await call("kit-lead", "query", "placeChanges:queue", { state: "open" })).items;
-  assert.ok(placed.some((i) => i.serial === serialOf.flagged && i.lane === 2), "the flagged import stays in lane 2, open");
-  assert.ok(placed.some((i) => i.serial === serialOf.unchecked), "the unchecked import stays open for a reviewer");
-  if (result) {
-    assert.ok(result.on_rules >= 1);
-    const bundle = await call("kit-lead", "query", "placeChanges:releaseBundle", { bundleId: result.bundle_id });
-    const row = bundle.files.find((f) => f.filename === "place_changes.jsonl").text.trim().split("\n").map((l) => JSON.parse(l)).find((r) => r.change_serial === serialOf.clean);
-    assert.equal(row.review_state, "not yet reviewed");
-    const { dir } = materialiseBundle(bundle);
-    const report = powExportVerify(dir);
-    assert.equal(report.valid, true, JSON.stringify(report.errors));
-  }
+  // read through the import's status, not the queue, which lists the oldest 500 of a lane
+  const status = (await call("kit-lead", "query", "placeChanges:importStatus", { importBatchId: batch })).changes;
+  const stateOf = (row) => status.find((c) => c.client_row_id === row);
+  assert.deepEqual([stateOf("flagged").state, stateOf("flagged").lane], ["open", 2], "the flagged import stays in lane 2, open");
+  assert.equal(stateOf("unchecked").state, "open", "the unchecked import stays open for a reviewer");
+  if (result) assert.ok(result.on_rules >= 1);
+  // whichever batch released it, its bundle carries it as not yet reviewed and pow export verify passes
+  const bundle = await call("kit-lead", "query", "placeChanges:releaseBundle", { bundleId: record.links.export_batch_id });
+  const row = bundle.files.find((f) => f.filename === "place_changes.jsonl").text.trim().split("\n").map((l) => JSON.parse(l)).find((r) => r.change_serial === serialOf.clean);
+  assert.equal(row.review_state, "not yet reviewed");
+  assert.equal(row.decision.outcome, "accepted");
+  const { dir } = materialiseBundle(bundle);
+  const report = powExportVerify(dir);
+  assert.equal(report.valid, true, JSON.stringify(report.errors));
   // a change a reviewer accepted one by one is released as reviewed
   const acc = await accepted();
   await call("kit-lead", "mutation", "placeChanges:release", { serial: acc, note: "" });
