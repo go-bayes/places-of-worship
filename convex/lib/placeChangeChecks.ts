@@ -45,6 +45,7 @@ export interface CheckInput {
 }
 
 import { WORLD_INTAKE_BOUNDS } from "./countryRegistry.generated";
+import { countryAtOutline, hasOutline, NEAR_KM, outlineName, testOutline } from "./countries/outlines";
 import { DENOMINATION_WORDS } from "./denominations.generated";
 
 // c6's denomination list: the taxonomy's codes, openstreetmap words and labels,
@@ -70,16 +71,21 @@ export function pointInCountryBox(point: { lat: number; lon: number }, code: str
   return point.lat >= box.south && point.lat <= box.north && lonWithin(point.lon, box.west, box.east);
 }
 
-// the country a point lies in, read from the same bounding boxes as c3: the
-// one country whose box holds the point; where boxes overlap, the stated
-// country only if the point lies in its box; otherwise null (no country can
-// be published, and the identifier takes ZZ)
-export function countryAtPoint(point: { lat: number; lon: number }, stated: string | null | undefined, bounds: CountryBounds = WORLD_INTAKE_BOUNDS): string | null {
-  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon) || Math.abs(point.lat) > 90 || Math.abs(point.lon) > 180) return null;
-  const within = Object.keys(bounds).filter((code) => pointInCountryBox(point, code, bounds));
-  if (within.length === 1) return within[0]!;
-  const s = (stated ?? "").toUpperCase();
-  return within.length > 1 && within.includes(s) ? s : null;
+// the country a point lies in, read from the country outlines alone (never
+// from the country a browser stated, which this ignores): the country whose
+// outline holds the point, else the nearest outline within NEAR_KM, else null
+// (no country can be published, and the identifier takes ZZ)
+export function countryAtPoint(point: { lat: number; lon: number }, _stated?: string | null): string | null {
+  return countryAtOutline(point).code;
+}
+
+// what c3 and the release say about the country a new place will be
+// registered under, before it is released
+export function registrationWords(point: { lat: number; lon: number }): { country: string; words: string } {
+  const at = countryAtOutline(point);
+  if (!at.code) return { country: "ZZ", words: `no country's outline lies within ${NEAR_KM} km of the point, so the place will be registered as ZZ (no country)` };
+  const name = outlineName(at.code) ?? at.code;
+  return { country: at.code, words: at.how === "inside" ? `inside ${name}; registered as ${at.code}` : `${at.km} km from ${name}'s outline (within ${NEAR_KM} km); registered as ${at.code}` };
 }
 
 // a period of use: "<start>/<end>" in whole years, either side empty when unknown or ongoing
@@ -148,20 +154,35 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
   // c2 reasons: every proposed value has a reason or an evidence link
   const unreasoned = input.proposal.filter((p) => p.reason.trim().length < 3 && (p.evidence ?? []).length === 0);
   add("C2", input.proposal.length > 0 && unreasoned.length === 0 ? "pass" : "fail", unreasoned.length ? `no reason for ${unreasoned.map((p) => p.facet).join(", ")}` : undefined);
-  // c3 location: a valid point inside the stated country's bounding box, or
-  // an existing place, or "no location yet" on a new one
+  // c3 location: the point tested against the outline of its stated country,
+  // or of the country derived from the point when none is stated (natural
+  // earth's admin-0 outlines, simplified; a point within NEAR_KM of an
+  // outline counts as on it). a code with no outline falls back to its
+  // bounding box. an existing place keeps its location; a new one may say
+  // "no location yet"
   if (input.location) {
-    const ok = Number.isFinite(input.location.lat) && Number.isFinite(input.location.lon) && Math.abs(input.location.lat) <= 90 && Math.abs(input.location.lon) <= 180;
-    const inside = ok && input.countryCode ? pointInCountryBox(input.location, input.countryCode, bounds) : null;
+    const p = input.location;
+    const ok = Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+    const stated = (input.countryCode ?? "").toUpperCase();
     if (!ok) add("C3", "fail", "the point is not on the earth");
-    else if (inside === false) add("C3", "fail", `the point lies outside ${bounds[input.countryCode!.toUpperCase()]!.name}; move the pin or correct the country`);
-    else if (inside === true) add("C3", "pass", `inside ${input.countryCode!.toUpperCase()} at the precision of its bounding box`);
-    else if (input.countryCode) add("C3", "not_checked", `no outline held for ${input.countryCode}`);
-    else {
-      // no country stated: the countries whose box holds the point
-      const within = Object.keys(bounds).filter((code) => pointInCountryBox(input.location!, code, bounds));
-      if (within.length) add("C3", "pass", `no country stated; inside the box of ${within.slice(0, 4).join(", ")}`);
-      else add("C3", "not_checked", "no country stated, and the point lies in no country's box");
+    else if (stated && hasOutline(stated)) {
+      const name = outlineName(stated) ?? stated;
+      const at = countryAtOutline(p);
+      const own = testOutline(p, stated);
+      if (at.how === "inside" && at.code !== stated) add("C3", "fail", `the point lies outside ${name}, in ${outlineName(at.code!) ?? at.code}; move the pin or correct the country`);
+      else if (own?.result === "inside") add("C3", "pass", `inside ${name}'s outline`);
+      else if (own?.result === "near") add("C3", "pass", `${own.km} km from ${name}'s outline, within ${NEAR_KM} km`);
+      else add("C3", "fail", `the point lies more than ${NEAR_KM} km outside ${name}; move the pin or correct the country`);
+    } else if (stated) {
+      const inside = pointInCountryBox(p, stated, bounds);
+      if (inside === false) add("C3", "fail", `the point lies outside ${bounds[stated]!.name}; move the pin or correct the country`);
+      else if (inside === true) add("C3", "pass", `inside ${stated} at the precision of its bounding box (no outline held)`);
+      else add("C3", "not_checked", `no outline held for ${input.countryCode}`);
+    } else {
+      // no country stated: the country the point lies in, from the outlines
+      const reg = registrationWords(p);
+      if (reg.country !== "ZZ") add("C3", "pass", `no country stated; ${reg.words}`);
+      else add("C3", "fail", `${reg.words}; move the pin, or a reviewer may override this check with a reason`);
     }
   } else {
     add("C3", "pass", input.isNewPlace ? "no location yet" : "location of the existing place");

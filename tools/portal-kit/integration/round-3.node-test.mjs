@@ -301,7 +301,7 @@ test("q2: a new place is minted with the country of its point, sent with no coun
   assert.match(overlay.place_id ?? done.place_id ?? "", /^NZ-\d{2}-\d{2}-\d{5}$/);
   // a point in no country's box gets ZZ, as the ruled form says
   const sea = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: "Synthetic Ship Chapel", location: { lat: -30.5 - jitter(), lon: -140.5 }, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [entry("tradition", "christian")] });
-  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: sea.serial, outcome: "accepted", note: "" });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: sea.serial, outcome: "accepted", note: "", overrides: [{ check: "C3", reason: "a chapel aboard a ship at sea" }] });
   const rel = await call("kit-lead", "mutation", "placeChanges:release", { serial: sea.serial, note: "" });
   assert.match(rel.place_id, /^ZZ-/);
 });

@@ -103,7 +103,8 @@ async function as(who, kind, path, args) {
 const entry = (facet, value, reason = "Signboard and parish notice read so") => ({ facet, value, reason });
 // a new place somewhere in rural new zealand, far from the fixture's places
 function somewhereNew() {
-  return { lat: Number((-44.5 + Math.random() * 2).toFixed(6)), lon: Number((169.5 + Math.random() * 2).toFixed(6)) };
+  // inland canterbury and otago, on land for c3's outline check
+  return { lat: Number((-44.5 + Math.random() * 0.8).toFixed(6)), lon: Number((170.0 + Math.random() * 1.0).toFixed(6)) };
 }
 async function proposeNew(who, proposal, label = `Fixture Round3 Chapel ${randomUUID().slice(0, 6)}`) {
   const location = somewhereNew();
