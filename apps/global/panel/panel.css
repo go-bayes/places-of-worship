@@ -48,3 +48,12 @@ body.pow-signed-in.card-open #click-hint { visibility: hidden; }
 }
 .pow-sign-in-main { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; font-family: var(--font); }
 .pow-sign-in-main .pow-btn { margin: 4px 8px 4px 0; }
+/* the review queue: a sheet at the side on a laptop, the whole screen on a phone */
+.pow-queue { position: fixed; top: var(--safe-top); right: var(--safe-right); bottom: var(--safe-bottom); width: min(420px, 92vw); overflow-y: auto; z-index: 40; background: var(--surface-read); color: var(--ink); border: 1px solid var(--chrome-line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); padding: 10px 12px; font-size: var(--fs-chrome); }
+.pow-queue-head { justify-content: space-between; align-items: center; }
+.pow-lanes .pow-btn { min-height: 36px; font-size: var(--fs-chrome-xs); }
+.pow-sample { padding-left: 18px; }
+.pow-sample legend { font-weight: 600; }
+@media (max-width: 640px) {
+  .pow-queue { top: 0; right: 0; bottom: 0; left: 0; width: auto; border-radius: 0; }
+}

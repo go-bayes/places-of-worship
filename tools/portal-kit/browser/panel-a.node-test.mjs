@@ -171,11 +171,11 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     const card = await openPlaceByName(t, CATHEDRAL.name);
     await card.locator(".pow-panel").waitFor({ timeout: 30000 });
     await editor(card);
-    for (const facet of ["name", "tradition", "denomination", "worship_use", "start_year", "end_year"]) {
+    for (const facet of ["name", "tradition", "denomination", "worship_use", "period:0"]) {
       const claim = card.locator(`.pow-claim[data-facet="${facet}"]`);
       assert.equal(await claim.count(), 1, `a line for ${facet}`);
       assert.match(await claim.locator(".pow-now").innerText(), /^now: /);
-      assert.equal(await claim.locator(`[name="${facet}"]`).count(), 1);
+      assert.equal(await claim.locator(facet.startsWith("period") ? `[name="${facet}:start"]` : `[name="${facet}"]`).count(), 1);
     }
     await card.locator('select[name="tradition"]').selectOption("christian");
     await card.locator('[name="reason:tradition"]').fill(`Cathedral of the Anglican diocese (${label}, ${Date.now()})`);
@@ -358,6 +358,7 @@ test("nominate missing PoW by keyboard alone: the arrow keys move the pin, Enter
   const saved = card.locator(".pow-saved[data-serial]");
   await saved.waitFor();
   assert.match(await saved.innerText(), /^Saved: 1 change \(change \d+\) with 2 values\.$/);
+  await t.page.waitForFunction((name) => (map.getSource("pow-candidates").serialize().data.features || []).some((f) => f.properties.label === name), chapel, { timeout: 10000 }).catch(() => {});
   const placed = await t.page.evaluate((name) => (map.getSource("pow-candidates").serialize().data.features || []).find((f) => f.properties.label === name)?.geometry.coordinates, chapel);
   assert.ok(placed, "the nomination is drawn as a candidate");
   assert.ok(placed[0] > start.lng, "the pin moved east with the arrow key");

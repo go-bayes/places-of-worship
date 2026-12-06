@@ -167,7 +167,7 @@ test("the loop on a place: sign in, suggest, checks, accept, release, history (l
   await card.locator(".pow-panel").waitFor();
   await openEditor(card);
   await card.locator('select[name="tradition"]').selectOption("christian");
-  await card.locator('textarea[name="reason:tradition"]').fill("The noticeboard names the Anglican diocese");
+  await card.locator('textarea[name="reason:tradition"]').fill(`The noticeboard names the Anglican diocese (${Date.now()})`);
   await card.locator('input[name="basis"]').fill("visited on 6 December 2026");
   await card.locator('button[type="submit"]').click();
   const saved = card.locator(".pow-saved[data-serial]");
@@ -226,7 +226,7 @@ test("the loop at 375 px: sign in from the bar's Contribute, suggest, see the ch
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
   await openEditor(card);
   await card.locator('select[name="tradition"]').selectOption("christian");
-  await card.locator('textarea[name="reason:tradition"]').fill("Parish website lists services");
+  await card.locator('textarea[name="reason:tradition"]').fill(`Parish website lists services (${Date.now()})`);
   await card.locator('input[name="basis"]').fill("https://example.org/parish");
   await card.locator('button[type="submit"]').click();
   const serial = await card.locator(".pow-saved[data-serial]").getAttribute("data-serial");
