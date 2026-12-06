@@ -20,6 +20,8 @@
 // map's worker revalidates every panel file with the host, so a stale copy
 // is not taken from the browser's cache
 import { labelOf, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
+// the model toggle's module, stamped so a cached copy is never kept after it changes
+const JUDGING_MODULE = "./judging.js?v=20261207a";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
@@ -1016,7 +1018,7 @@ export async function start(host) {
           + (waiting.length ? `<h3 class="pow-h" data-count="accepted">Accepted, waiting for release (${waiting.length})</h3>${waiting.map((/** @type {any} */ c) => changeHtml(c, session)).join("")}` : "")
           + (closed.length ? `<details class="pow-closed"><summary>Released, declined or withdrawn (${closed.length})</summary>${closed.map((/** @type {any} */ c) => changeHtml(c, session)).join("")}</details>` : "");
         list.querySelectorAll(".pow-change").forEach((el) => wireChange(/** @type {HTMLElement} */ (el)));
-        if (isReviewer) void import("./judging.js").then((m) => m.mountJudging(list, call, place.placeKey, refresh)).catch(() => {});
+        if (isReviewer) void import(JUDGING_MODULE).then((/** @type {any} */ m) => m.mountJudging(list, call, place.placeKey, refresh)).catch(() => {});
       } catch (err) {
         list.innerHTML = `<p class="pow-error" role="alert">${esc(err instanceof Error ? err.message : err)}</p>`;
       }
