@@ -32,6 +32,18 @@
 .pow-mark { display: inline-block; padding: 0 6px; border-radius: var(--r-pill); border: 1px solid var(--caution); color: var(--caution); font-size: var(--fs-chrome-xs); text-transform: uppercase; letter-spacing: .04em; }
 .pow-mark-draft { border-style: dashed; }
 .pow-hint { margin: 0 0 6px; font-size: var(--fs-chrome-xs); color: var(--caution); }
+/* provenance: one badge per source (name and licence, linking to its
+   attribution), and the review-state mark beside it, apart */
+.pow-prov-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; font-size: var(--fs-chrome-xs); }
+.pow-provenance { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.pow-prov { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 8px; border-radius: var(--r-pill); border: 1px solid var(--chrome-line); color: var(--ink); background: var(--chrome-wash); text-decoration: none; font-size: var(--fs-chrome-xs); }
+a.pow-prov:hover, a.pow-prov:focus-visible { border-color: var(--action); }
+a.pow-prov:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-prov-licence { color: var(--muted); }
+.pow-review { display: inline-block; padding: 0 6px; border-radius: var(--r-sm); border: 1px dashed var(--muted); color: var(--muted); font-size: var(--fs-chrome-xs); }
+.pow-review-done { border-style: solid; border-color: var(--action); color: var(--ink); }
+.pow-filter { border-style: dashed; }
+.pow-fold > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-chrome); font-weight: 600; }
 /* the session note and the nomination pin's bar sit in the map's chrome */
 .pow-session-note, .pow-pin-bar { position: fixed; left: 50%; transform: translateX(-50%); top: var(--safe-top); z-index: 50; max-width: min(92vw, 32rem); background: var(--surface-read); color: var(--ink); border: 1px solid var(--caution); border-radius: var(--r-md); padding: 8px 12px; box-shadow: var(--shadow-2); font-size: var(--fs-chrome); }
 .pow-pin-bar { border-color: var(--action); top: auto; bottom: calc(var(--safe-bottom) + 64px); }
@@ -56,4 +68,18 @@ body.pow-signed-in.card-open #click-hint { visibility: hidden; }
 .pow-sample legend { font-weight: 600; }
 @media (max-width: 640px) {
   .pow-queue { top: 0; right: 0; bottom: 0; left: 0; width: auto; border-radius: 0; }
+  /* the signed-in card on a phone: the decisions first, the checks after them;
+     an ra's editor before the list of their changes */
+  .pow-panel { display: flex; flex-direction: column; }
+  .pow-panel > .pow-saved { order: -1; }
+  .pow-panel-ra > .pow-body { order: 0; }
+  .pow-panel-ra > .pow-changes { order: 1; }
+  .pow-panel-ra > .pow-row { order: 2; }
+  .pow-change { display: flex; flex-direction: column; }
+  .pow-change > * { order: 3; }
+  .pow-change > h3, .pow-change > .pow-prov-line, .pow-change > .pow-proposal { order: 0; }
+  .pow-change > .pow-why-not { order: 1; }
+  .pow-change > .pow-decide { order: 2; }
+  .pow-change > .pow-checks { order: 4; }
+  .pow-change > .pow-error { order: 2; }
 }

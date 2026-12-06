@@ -159,6 +159,46 @@ function placeLinks(loc) {
   return `<div class="pow-row pow-links"><a class="pow-btn pow-btn-quiet" data-link="directions" href="https://www.google.com/maps/dir/?api=1&amp;destination=${lat},${lon}&amp;travelmode=walking" target="_blank" rel="noopener">Directions <span class="pow-muted">Google Maps ↗</span></a><a class="pow-btn pow-btn-quiet" data-link="streetview" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${lat},${lon}" target="_blank" rel="noopener">Street View <span class="pow-muted">Google Maps ↗</span></a><a class="pow-btn pow-btn-quiet" data-link="osm" href="https://www.openstreetmap.org/?mlat=${lat}&amp;mlon=${lon}#map=19/${lat}/${lon}" target="_blank" rel="noopener">Map <span class="pow-muted">OpenStreetMap ↗</span></a></div>`;
 }
 
+// ---- provenance and review state --------------------------------------------
+// one badge per source (its name and licence, linking to its attribution) in
+// the card's provenance slot, and the review-state mark beside it, apart. the
+// same two marks on place cards, candidate cards and queue items
+const OSM_SOURCE = { key: "osm", name: "OpenStreetMap", licence: "ODbL", href: "https://www.openstreetmap.org/copyright", title: "OpenStreetMap contributors, Open Database Licence" };
+const PROJECT_SOURCE = { key: "project", name: "Project contributors", licence: "CC BY-NC-SA 4.0", href: "https://creativecommons.org/licenses/by-nc-sa/4.0/", title: "Project compilation, CC BY-NC-SA 4.0" };
+/** @typedef {{ key: string, name: string, licence: string, href: string, title: string }} Source */
+/** @param {any} claim @returns {Source} */
+function claimSource(claim) {
+  const ref = String(claim.record_ref || claim.source || "");
+  const id = ref.includes(":") ? ref.slice(0, ref.indexOf(":")) : ref;
+  const licence = String(claim.licence || "");
+  const attribution = String(claim.attribution || "");
+  const href = (licence.match(/https?:\/\/[^\s<>"']+/) || attribution.match(/https?:\/\/[^\s<>"']+/) || [""])[0];
+  return { key: `source:${id}`, name: attribution && attribution.length <= 60 ? attribution : id || "Import", licence: licence.replace(/https?:\/\/[^\s<>"']+/g, "").trim() || "licence not stated", href, title: attribution || id };
+}
+/** @param {any} c @returns {Source[]} */
+function sourcesOfChange(c) {
+  /** @type {Source[]} */
+  const out = [];
+  if (String(c.place_key || "").startsWith("osm:")) out.push(OSM_SOURCE);
+  out.push(c.source_claim ? claimSource(c.source_claim) : PROJECT_SOURCE);
+  return out;
+}
+/** @param {Source[]} sources @param {string} reviewState */
+function provenanceHtml(sources, reviewState) {
+  const reviewed = reviewState === "reviewed";
+  return `${badgesHtml(sources)}<span class="pow-review${reviewed ? " pow-review-done" : ""}" data-review-state="${reviewed ? "reviewed" : "not yet reviewed"}">${reviewed ? "Reviewed" : "Not yet reviewed"}</span>`;
+}
+/** @param {Source[]} sources */
+function badgesHtml(sources) {
+  const seen = new Set();
+  const badges = sources.filter((s) => !seen.has(s.key) && seen.add(s.key)).map((s) => {
+    const inner = `${esc(s.name)} <span class="pow-prov-licence">${esc(s.licence)}</span>`;
+    const attrs = `class="pow-prov" data-source="${esc(s.key)}" title="${esc(s.title)}"`;
+    return s.href ? `<a ${attrs} href="${esc(s.href)}" target="_blank" rel="noopener">${inner}</a>` : `<span ${attrs}>${inner}</span>`;
+  }).join("");
+  return `<span class="pow-provenance" role="group" aria-label="Sources">${badges}</span>`;
+}
+
 // ---- one change ------------------------------------------------------------
 /** @param {any} change */
 function failedChecks(change) {
@@ -190,7 +230,7 @@ function changeHtml(change, session) {
       }
     }
     parts.push(`<label class="pow-field">Note (needed to decline)<input class="pow-note" type="text" maxlength="2000" aria-describedby="${noteId}"></label><p class="pow-keys pow-muted" id="${noteId}">Keys: ${failed.length || change.blocked ? "" : "A accepts, "}D declines, when the change is selected. In the note, letters are typed into the note; press Esc to leave it.</p>`);
-    parts.push(`<div class="pow-row">${failed.length || change.blocked ? "" : '<button type="button" class="pow-btn" data-act="accept">Accept</button>'}<button type="button" class="pow-btn pow-btn-quiet" data-act="decline">Decline</button></div>`);
+    parts.push(`<div class="pow-row pow-decide">${failed.length || change.blocked ? "" : '<button type="button" class="pow-btn" data-act="accept">Accept</button>'}<button type="button" class="pow-btn pow-btn-quiet" data-act="decline">Decline</button></div>`);
   } else if (change.state === "accepted" && session.roles.includes("pi")) {
     if (change.blocked) parts.push(`<p class="pow-why-not" data-why="release">Release is not offered: ${esc(change.blocked.reason)} ${esc(change.blocked.remedy)}</p>`);
     else if (change.lane === 3) parts.push('<p class="pow-why-not" data-why="release">Release is not offered: lane 3 is withheld until its review screen is built.</p>');
@@ -201,6 +241,7 @@ function changeHtml(change, session) {
   }
   return `<article class="pow-change" tabindex="0" data-serial="${change.serial}" data-state="${esc(change.state)}" aria-label="Change ${change.serial}, ${esc(change.state)}">
     <h3>Change ${change.serial} <span class="pow-state">${esc(change.state)}</span> <span class="pow-muted pow-lane">${esc(laneText)}${change.mine ? " · yours" : ""}</span></h3>
+    <p class="pow-prov-line">${provenanceHtml(sourcesOfChange(change), change.review_state)}</p>
     <ul class="pow-proposal">${rows}</ul>
     <ul class="pow-checks" aria-label="Checks">${checks}</ul>
     ${parts.join("")}
@@ -369,7 +410,7 @@ export async function start(host) {
   /** @param {any} c @param {any} lngLat */
   function openCandidateCard(c, lngLat) {
     const where = c.location ? placeLinks(c.location) : '<p class="pow-why-not" data-why="no-location">No location yet, so there is no map, Directions or Street View for this case. To give it one, a reviewer or the author drops a pin with "Nominate missing PoW".</p>';
-    const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${esc(c.label)}</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-candidate">Candidate</span> not on the public map${c.tradition ? ` · ${esc(c.tradition)}` : ""}${c.location ? "" : " · no location yet"}</p>${where}<div class="pow-slot"></div></div>`;
+    const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${esc(c.label)}</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-candidate">Candidate</span> not on the public map${c.tradition ? ` · ${esc(c.tradition)}` : ""}${c.location ? "" : " · no location yet"}</p><p class="pow-prov-line">${provenanceHtml(c.source_claim ? [claimSource(c.source_claim)] : [PROJECT_SOURCE], "not yet reviewed")}</p>${where}<div class="pow-slot"></div></div>`;
     const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
     ownPopups.push(popup);
     host.trackPlacePopup(popup, {});
@@ -446,7 +487,9 @@ export async function start(host) {
 
   // ---- the review queue: one queue by lane, one key for each decision; the
   // lead's release panel below it ------------------------------------------
-  const LANE_NAMES = /** @type {Record<string, string>} */ ({ 1: "Lane 1 · routine", 2: "Lane 2 · attention", 3: "Lane 3 · restricted", blocked: "Cannot be accepted yet" });
+  // three lanes, and one filter: changes with a failed check, which are in no
+  // lane until the author revises them or a reviewer overrides the check
+  const LANE_NAMES = /** @type {Record<string, string>} */ ({ 1: "Lane 1 · routine", 2: "Lane 2 · attention", 3: "Lane 3 · restricted", blocked: "Filter: cannot be accepted yet" });
   /** @param {HTMLElement | null} opener */
   async function openQueue(opener) {
     document.querySelector(".pow-queue")?.remove();
@@ -473,7 +516,7 @@ export async function start(host) {
     let index = 0;
     const laneOfItem = (/** @type {any} */ c) => (c.lane == null || failedChecks(c).length || c.blocked ? "blocked" : String(c.lane));
     function renderLanes() {
-      lanesEl.innerHTML = Object.keys(LANE_NAMES).map((k) => `<button type="button" class="pow-btn ${k === lane ? "" : "pow-btn-quiet"}" data-lane="${k}" aria-pressed="${k === lane}">${esc(LANE_NAMES[k])} (${byLane[k].length})</button>`).join("");
+      lanesEl.innerHTML = Object.keys(LANE_NAMES).map((k) => `<button type="button" class="pow-btn ${k === lane ? "" : "pow-btn-quiet"}${k === "blocked" ? " pow-filter" : ""}" data-lane="${k}" aria-pressed="${k === lane}"${k === "blocked" ? ' title="A filter, not a lane: changes with a failed check, in no lane until revised or overridden"' : ""}>${esc(LANE_NAMES[k])} (${byLane[k].length})</button>`).join("");
       lanesEl.querySelectorAll("button[data-lane]").forEach((b) => b.addEventListener("click", () => { lane = /** @type {HTMLElement} */ (b).dataset.lane || "1"; index = 0; renderLanes(); renderItem(); }));
     }
     function renderItem() {
@@ -481,7 +524,9 @@ export async function start(host) {
       if (!list.length) { itemEl.innerHTML = `<p class="pow-muted">Nothing open in ${esc(LANE_NAMES[lane].toLowerCase())}.</p>`; return; }
       index = Math.max(0, Math.min(index, list.length - 1));
       const c = list[index];
-      itemEl.innerHTML = `<p class="pow-muted">Item ${index + 1} of ${list.length} · ${esc(c.place_label || c.place_key)}${c.location ? ' · <button type="button" class="pow-link" data-act="show-on-map">Show on the map</button>' : " · no location yet"}</p>${changeHtml(c, session)}`;
+      // the queue item offers what the place card offers: its map, Directions and Street View
+      const where = c.location ? placeLinks(c.location) : '<p class="pow-why-not" data-why="no-location">No location yet, so there is no map, Directions or Street View for this change.</p>';
+      itemEl.innerHTML = `<p class="pow-muted">Item ${index + 1} of ${list.length} · ${esc(c.place_label || c.place_key)}${c.location ? ' · <button type="button" class="pow-link" data-act="show-on-map">Show on the map</button>' : ""}</p>${where}${changeHtml(c, session)}`;
       const art = /** @type {HTMLElement} */ (itemEl.querySelector(".pow-change"));
       itemEl.querySelector('[data-act="show-on-map"]')?.addEventListener("click", () => { map.flyTo({ center: [c.location.lon, c.location.lat], zoom: 17 }); if (window.matchMedia("(max-width: 640px)").matches) close(); });
       art.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => decide(c, /** @type {HTMLElement} */ (b).dataset.act || "", art)));
@@ -542,10 +587,16 @@ export async function start(host) {
       const rel = /** @type {HTMLElement | null} */ (pane.querySelector(".pow-release-body"));
       if (!rel) return;
       try {
-        const res = await call("query", "placeChanges:queue", { state: "accepted" });
+        const [res, srcs] = await Promise.all([call("query", "placeChanges:queue", { state: "accepted" }), call("query", "placeChanges:importSources", {})]);
         const acc = /** @type {Record<string, any[]>} */ ({ 1: [], 2: [], 3: [] });
         for (const c of res.items) (acc[String(c.lane)] || acc[2]).push(c);
-        rel.innerHTML = `<p>Lane 1: ${count(acc[1].length, "accepted change", "accepted changes")} waiting.</p>${acc[1].length ? '<div class="pow-row"><button type="button" class="pow-btn" data-act="prepare">Prepare a batch and draw a sample</button></div>' : ""}<div class="pow-batch"></div>
+        // the count is the backend's: what the lane-1 batch would take now,
+        // accepted changes and imports from signed-off sources
+        const waiting = res.counts.batch || { waiting: acc[1].length, accepted: acc[1].length, on_rules: 0 };
+        const sourcesHtml = (srcs.sources || []).length
+          ? `<h4 class="pow-h">Import sources</h4><ul class="pow-list pow-sources">${srcs.sources.map((/** @type {any} */ s) => `<li data-source="${esc(s.source)}">${badgesHtml([claimSource({ record_ref: `${s.source}:`, licence: s.licence, attribution: s.attribution })])} · ${count(s.open, "open change", "open changes")}, ${s.clean} with every check passing. ${s.signed_off ? `<span class="pow-muted" data-signed-off="true">Signed off by ${esc(s.signed_off.by)} on ${new Date(s.signed_off.at).toISOString().slice(0, 10)}: its clean imports enter the lane-1 batch without a reviewer and are released as not yet reviewed.</span>` : `<button type="button" class="pow-btn pow-btn-quiet" data-act="sign-off" data-source="${esc(s.source)}" data-licence="${esc(s.licence)}" data-attribution="${esc(s.attribution)}">Sign off this source, its licence and attribution</button>`}</li>`).join("")}</ul>`
+          : "";
+        rel.innerHTML = `<p data-batch-waiting="${waiting.waiting}">Lane 1: ${count(waiting.waiting, "change", "changes")} waiting (${waiting.accepted} accepted by a reviewer; ${waiting.on_rules} ${waiting.on_rules === 1 ? "import" : "imports"} from signed-off sources, released as not yet reviewed).</p>${waiting.waiting ? '<div class="pow-row"><button type="button" class="pow-btn" data-act="prepare">Prepare a batch and draw a sample</button></div>' : '<p class="pow-muted" data-why="prepare">Nothing to batch yet: accept lane-1 changes in the queue, or sign off an import source below.</p>'}<div class="pow-batch"></div>${sourcesHtml}
           <p>Lane 2, one by one: ${count(acc[2].length, "accepted change", "accepted changes")}.</p><ul class="pow-list">${acc[2].map((c) => `<li>Change ${c.serial} · ${esc(c.place_label || c.place_key)} <button type="button" class="pow-btn pow-btn-quiet" data-release="${c.serial}">Release</button></li>`).join("")}</ul>
           <p class="pow-muted">Lane 3: ${count(acc[3].length, "accepted change", "accepted changes")}, withheld until its review screen is built.</p>`;
         rel.querySelectorAll("button[data-release]").forEach((b) => b.addEventListener("click", async () => {
@@ -556,6 +607,15 @@ export async function start(host) {
           } catch (err) { status.textContent = err instanceof Error ? err.message : String(err); }
         }));
         rel.querySelector('[data-act="prepare"]')?.addEventListener("click", () => prepareBatch(/** @type {HTMLElement} */ (rel.querySelector(".pow-batch"))));
+        rel.querySelectorAll('button[data-act="sign-off"]').forEach((b) => b.addEventListener("click", async () => {
+          const d = /** @type {HTMLElement} */ (b).dataset;
+          try {
+            const r = await call("mutation", "placeChanges:signOffSource", { source: d.source || "", licence: d.licence || "", attribution: d.attribution || "", note: "" });
+            status.textContent = r.repeated ? `Source ${r.source} was already signed off: nothing new was written.` : `Signed off: 1 source (${r.source}), with its licence and attribution.`;
+            status.dataset.signedOff = r.source;
+            void loadRelease();
+          } catch (err) { status.textContent = err instanceof Error ? err.message : String(err); }
+        }));
       } catch (err) {
         rel.innerHTML = `<p class="pow-error" role="alert">Accepted changes did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
       }
@@ -567,8 +627,8 @@ export async function start(host) {
         const batch = await call("mutation", "placeChanges:prepareBatch", { lane: 1 });
         /** @type {Record<number, string>} */
         const verdicts = {};
-        box.innerHTML = `<p>The batch holds ${count(batch.count, "change", "changes")}. Check this sample of ${batch.sample.length}, drawn at random, and mark each one right or wrong. Three or more wrong and the batch is not released together.</p>
-          <ol class="pow-sample">${batch.sample.map((/** @type {any} */ c) => `<li data-serial="${c.serial}"><fieldset class="pow-field"><legend>Change ${c.serial} · ${esc(c.place_label || c.place_key)}</legend><p class="pow-muted">${c.proposal.map((/** @type {any} */ p) => `${esc(CLAIM_LABEL[p.facet] || p.facet)}: ${esc(p.value)}, because ${esc(p.reason)}`).join("; ")}</p><label><input type="radio" name="verdict-${c.serial}" value="right"> Right</label> <label><input type="radio" name="verdict-${c.serial}" value="wrong"> Wrong</label></fieldset></li>`).join("")}</ol>
+        box.innerHTML = `<p>The batch holds ${count(batch.count, "change", "changes")}${batch.on_rules ? `, ${batch.on_rules} of them ${batch.on_rules === 1 ? "an import" : "imports"} from signed-off sources that no reviewer has read` : ""}. Check this sample of ${batch.sample.length}, drawn at random, and mark each one right or wrong. Three or more wrong and the batch is not released together.</p>
+          <ol class="pow-sample">${batch.sample.map((/** @type {any} */ c) => `<li data-serial="${c.serial}"><fieldset class="pow-field"><legend>Change ${c.serial} · ${esc(c.place_label || c.place_key)}</legend><p class="pow-prov-line">${provenanceHtml(sourcesOfChange(c), c.review_state)}</p><p class="pow-muted">${c.proposal.map((/** @type {any} */ p) => `${esc(CLAIM_LABEL[p.facet] || p.facet)}: ${esc(p.value)}, because ${esc(p.reason)}`).join("; ")}</p><label><input type="radio" name="verdict-${c.serial}" value="right"> Right</label> <label><input type="radio" name="verdict-${c.serial}" value="wrong"> Wrong</label></fieldset></li>`).join("")}</ol>
           <div class="pow-row"><button type="button" class="pow-btn" data-act="release-batch" disabled>Release ${count(batch.count, "change", "changes")}</button></div><p class="pow-why-not" data-why="batch"></p>`;
         const go = /** @type {HTMLButtonElement} */ (box.querySelector('[data-act="release-batch"]'));
         const why = /** @type {HTMLElement} */ (box.querySelector('[data-why="batch"]'));
@@ -585,7 +645,7 @@ export async function start(host) {
           go.disabled = true;
           try {
             const res = await call("mutation", "placeChanges:releaseBatch", { batchId: batch.batch_id, verdicts: Object.entries(verdicts).map(([s, v]) => ({ serial: Number(s), verdict: v })), note: "" });
-            status.textContent = `Released: ${count(res.released, "change", "changes")} in one batch${res.repeated ? " (already released)" : ""}. Frozen as export bundle ${res.bundle_id}.`;
+            status.textContent = `Released: ${count(res.released, "change", "changes")} in one batch${res.repeated ? " (already released)" : ""}${res.on_rules ? `, ${res.on_rules} of them not yet reviewed` : ""}. Frozen as export bundle ${res.bundle_id}.`;
             status.dataset.released = String(res.released);
             status.dataset.bundle = res.bundle_id;
             void loadRelease();
@@ -603,9 +663,9 @@ export async function start(host) {
   }
 
   // ---- the place panel inside a card ----------------------------------------
-  /** @param {Element} slot @param {{ placeKey: string, label: string, location: { lat: number, lon: number } | null, current: Record<string, string>, nomination?: boolean }} place */
+  /** @param {Element} slot @param {{ placeKey: string, label: string, location: { lat: number, lon: number } | null, current: Record<string, string>, nomination?: boolean, statusEl?: HTMLElement | null }} place */
   async function renderPlacePanel(slot, place) {
-    slot.classList.add("pow-panel");
+    slot.classList.add("pow-panel", isReviewer ? "pow-panel-reviewer" : "pow-panel-ra");
     // an ra's card leads with the editor; a reviewer's and the lead's lead
     // with the open changes, the editor one press away
     slot.innerHTML = `${isReviewer && !place.nomination ? '<div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="suggest">Suggest a change</button><button type="button" class="pow-btn pow-btn-quiet" data-act="history">History</button></div>' : ""}<div class="pow-changes" aria-live="polite"></div><div class="pow-body"></div>${!isReviewer && !place.nomination ? '<div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="history">History</button></div>' : ""}`;
@@ -633,6 +693,11 @@ export async function start(host) {
         version = res.version;
         versionRead();
         shown = res.changes;
+        // the card's provenance slot: one badge per source, and the review state beside it
+        if (place.statusEl) {
+          place.statusEl.innerHTML = provenanceHtml([...(place.placeKey.startsWith("osm:") ? [OSM_SOURCE] : []), ...(res.sources || []).map((/** @type {any} */ s) => claimSource({ record_ref: `${s.source}:`, licence: s.licence, attribution: s.attribution }))], res.review_state);
+          place.statusEl.classList.add("pow-prov-line");
+        }
         const live = res.changes.filter((/** @type {any} */ c) => c.state === "open" || c.state === "accepted");
         const closed = res.changes.filter((/** @type {any} */ c) => c.state !== "open" && c.state !== "accepted");
         list.innerHTML = (live.length ? `<h3 class="pow-h">Open changes on this place (${live.length})</h3>${live.map((/** @type {any} */ c) => changeHtml(c, session)).join("")}` : "")
@@ -735,7 +800,7 @@ export async function start(host) {
           ? `<select name="${c.facet}"><option value="">No change</option>${(c.options || []).map(([v, l]) => `<option value="${esc(v)}"${value === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
           : `<input name="${c.facet}" type="text" ${c.kind === "year" ? 'inputmode="numeric" maxlength="4" placeholder="e.g. 1924"' : 'maxlength="300"'} value="${esc(value)}">`;
         const reason = draft.reasons?.[c.facet] ?? "";
-        return `<div class="pow-claim" data-facet="${c.facet}"><label class="pow-field"><span class="pow-claim-name">${esc(c.label)}</span> <span class="pow-now">now: ${esc(now || "not recorded")}</span>${control}</label><div class="pow-why"${value ? "" : " hidden"}><label class="pow-field">Reason for this ${esc(c.label.toLowerCase())}<textarea name="reason:${c.facet}" rows="2" maxlength="2000" aria-describedby="pow-hint-${c.facet}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-${c.facet}-${uid}" data-for="reason:${c.facet}" hidden>This value cannot be accepted until a reason is given. Say why in a few words; a link in the reason also counts as a source.</p></div></div>`;
+        return `<div class="pow-claim" data-facet="${c.facet}"><label class="pow-field"><span class="pow-claim-name">${esc(c.label)}</span> <span class="pow-now">now: ${esc(now || "not recorded")}</span>${control}</label><p class="pow-hint pow-same" id="pow-same-${c.facet}-${uid}" data-same="${c.facet}" role="alert" hidden></p><div class="pow-why"${value ? "" : " hidden"}><label class="pow-field">Reason for this ${esc(c.label.toLowerCase())}<textarea name="reason:${c.facet}" rows="2" maxlength="2000" aria-describedby="pow-hint-${c.facet}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-${c.facet}-${uid}" data-for="reason:${c.facet}" hidden>This value cannot be accepted until a reason is given. Say why in a few words; a link in the reason also counts as a source.</p></div></div>`;
       }).join("");
       body.innerHTML = `<form class="pow-form" novalidate aria-label="${place.nomination ? "Nominate missing PoW" : "Suggest a change"}">
         <h3 class="pow-h">${place.nomination ? "Nominate missing PoW" : revising ? `Revise change ${revising.serial}` : "Suggest a change"}</h3>
@@ -773,8 +838,24 @@ export async function start(host) {
       });
       // c2 and c1 told beside each field before saving; saving stays open
       // (entry at openstreetmap's bar), but such a change waits
+      // a value the same as the one shown is no change: said beside the field,
+      // and refused before anything is saved
+      const norm = (/** @type {unknown} */ s) => String(s ?? "").trim().toLowerCase();
+      const sameAsNow = (/** @type {any} */ d) => CLAIMS.map((c) => c.facet).filter((f) => d.values[f] && place.current[f] && norm(d.values[f]) === norm(place.current[f]));
+      const markSame = (/** @type {string[]} */ same) => {
+        for (const c of CLAIMS) {
+          const el = /** @type {HTMLElement} */ (form.querySelector(`[data-same="${c.facet}"]`));
+          const on = same.includes(c.facet);
+          el.hidden = !on;
+          el.textContent = on ? `${c.label} is already "${place.current[c.facet]}", so this is no change and is not saved. Choose a different value, or leave it as "No change".` : "";
+          const control = field(c.facet);
+          if (on) control.setAttribute("aria-describedby", el.id); else control.removeAttribute("aria-describedby");
+          control.setAttribute("aria-invalid", on ? "true" : "false");
+        }
+      };
       const hints = () => {
         const d = read();
+        markSame(sameAsNow(d));
         let linked = false;
         for (const facet of [...CLAIMS.map((c) => c.facet), ...periods()]) {
           const changed = Boolean(d.values[facet]);
@@ -815,6 +896,14 @@ export async function start(host) {
           return { facet, value: d.values[k], reason, ...(links.length ? { evidence: links.slice(0, 5) } : {}), ...(was && facet !== "period" ? { was } : {}) };
         });
         if (!proposal.length) { errorEl.textContent = "Nothing to save yet: choose or type a new value for at least one line."; errorEl.hidden = false; return; }
+        const same = sameAsNow(d);
+        if (same.length) {
+          markSame(same);
+          errorEl.textContent = `Nothing was saved: ${same.map((f) => CLAIM_LABEL[f] || f).join(" and ")} ${same.length === 1 ? "is" : "are"} the same as now. Change ${same.length === 1 ? "it" : "them"} or leave ${same.length === 1 ? "it" : "them"} as "No change".`;
+          errorEl.hidden = false;
+          field(same[0]).focus();
+          return;
+        }
         const button = /** @type {HTMLButtonElement} */ (form.querySelector('button[type="submit"]'));
         button.setAttribute("aria-busy", "true");
         button.disabled = true;
@@ -831,12 +920,10 @@ export async function start(host) {
             baseVersion: revising ? revising.base_version : version,
             basis: d.basis,
             proposal,
+            // a revision names the change it replaces, which the backend withdraws in the same step
+            ...(revising ? { revises: revising.serial } : {}),
           });
-          let replaced = "";
-          if (revising && !res.repeated) {
-            await call("mutation", "placeChanges:withdraw", { serial: revising.serial });
-            replaced = `, replacing change ${revising.serial}, which is withdrawn`;
-          }
+          const replaced = res.withdrawn ? `, replacing change ${res.withdrawn}, which is withdrawn` : "";
           try { localStorage.removeItem(key); if (d.basis.trim()) localStorage.setItem(basisKey, d.basis.trim()); } catch {}
           const n = proposal.length;
           // the count is what was written: a repeat writes nothing new
@@ -899,9 +986,29 @@ export async function start(host) {
     // the panel goes in at the end of the card, so the card's facts, its
     // correction route and More stay as they are, and in reach, above it
     const slot = document.createElement("div");
-    (el.querySelector(".card-scroll") || el.querySelector(".maplibregl-popup-content"))?.appendChild(slot);
+    const scroll = el.querySelector(".card-scroll") || el.querySelector(".maplibregl-popup-content");
+    scroll?.appendChild(slot);
+    // the card's provenance slot (its status line) takes the provenance
+    // badges and the review-state mark once the place's changes are read
+    const statusEl = /** @type {HTMLElement | null} */ (el.querySelector(".place-status"));
+    if (statusEl) statusEl.innerHTML = provenanceHtml([OSM_SOURCE], "not yet reviewed");
+    // on a phone the signed-in states replace sections of the card rather
+    // than lengthening it: the public facts fold under one line, so the
+    // panel's decisions and the editor open within the first screen; the
+    // correction route and More stay where they are
+    if (scroll && statusEl && window.matchMedia("(max-width: 640px)").matches && !scroll.querySelector(".pow-fold")) {
+      const fold = document.createElement("details");
+      fold.className = "pow-fold";
+      const facts = Array.from(scroll.children).filter((ch) => ch !== statusEl && ch !== slot && (ch.compareDocumentPosition(statusEl) & Node.DOCUMENT_POSITION_FOLLOWING || ch.matches(".card-first-row")));
+      if (facts.length) {
+        fold.innerHTML = '<summary>Place details <span class="pow-muted">tradition, dates, Directions</span></summary>';
+        scroll.insertBefore(statusEl, scroll.firstChild);
+        statusEl.after(fold);
+        for (const ch of facts) fold.appendChild(ch);
+      }
+    }
     const current = { name: name || "", tradition: String(props.religion ?? ""), denomination: String(props.denomination ?? ""), worship_use: String(props.worship_use ?? "") };
-    renderPlacePanel(slot, { placeKey: `osm:${props.id}`, label: name || "", location: { lat: Number(lat), lon: Number(lng) }, current });
+    renderPlacePanel(slot, { placeKey: `osm:${props.id}`, label: name || "", location: { lat: Number(lat), lon: Number(lng) }, current, statusEl });
   }
 
   // returned from sign-in: reopen the place the person was on
