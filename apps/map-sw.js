@@ -21,7 +21,7 @@
 // docs/development/map-service-worker.md gives the steps.
 "use strict";
 
-const SW_VERSION = "20261207c";
+const SW_VERSION = "20261207d";
 const CACHE_PREFIX = "pow-map-";
 // the page cache follows the worker's version; the tile and data caches
 // outlive a version, since a tile's address names its own edition
@@ -518,8 +518,25 @@ self.addEventListener("activate", (event) => {
     if (update) await checkSwitch();
   })());
 });
+// the signed-in panel's scripts and styles: never kept, and always
+// revalidated with the host, so a page of any age gets the current panel and
+// never a copy the browser's own cache still holds
+function isPanelFile(request) {
+  if (request.method !== "GET" || request.mode === "navigate") return false;
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch (err) {
+    return false;
+  }
+  return url.origin === self.location.origin && url.pathname.startsWith(`${BASE_PATH}global/panel/`) && /\.(js|css)$/.test(url.pathname);
+}
 self.addEventListener("fetch", (event) => {
   if (withdrawn) return;
+  if (isPanelFile(event.request)) {
+    event.respondWith(fetch(event.request, { cache: "no-cache" }));
+    return;
+  }
   const route = routeFor(event.request);
   if (!route) return;
   if (route.page) event.waitUntil(checkSwitch());

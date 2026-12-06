@@ -16,11 +16,19 @@
 // the new state; a request is never sent under an account other than the
 // one the panel was opened for.
 
-import { labelOf, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
+import { labelOf, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js?v=20261213a";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
 let SESSION_KEY = "powConvexAuth:v1";
+// a branch preview host, as sign-in.js and region-map.js name it. there the
+// panel keeps the preview's own session whatever key a runtime hands over (a
+// runtime from before the preview key passes none), so the portals' key is
+// never read or written on a preview host
+const PREVIEW_HOST = /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/;
+const PREVIEW_SESSION_KEY = "powConvexAuth:preview:v1";
+// the live backend: the panel never starts against it, on any host
+const LIVE_BACKEND = /(^|\.)pastel-goshawk-398\.convex\.(cloud|site)$/;
 const DRAFT_PREFIX = "powPanelDraft:v2:";
 const OLD_DRAFT_PREFIX = "powPanelDraft:v1:";
 const BASIS_PREFIX = "powPanelBasis:v1:";
@@ -308,14 +316,20 @@ async function lane3Decide(serial, act, art) {
 
 /** @param {Host} host */
 export async function start(host) {
+  let backendHost = "";
+  try { backendHost = new URL(host.backend).hostname; } catch {}
+  if (!backendHost || LIVE_BACKEND.test(backendHost)) {
+    console.warn("signed-in panel: not started against this backend");
+    return null;
+  }
   BACKEND = host.backend;
-  if (host.sessionKey) SESSION_KEY = host.sessionKey;
+  SESSION_KEY = PREVIEW_HOST.test(location.hostname) ? PREVIEW_SESSION_KEY : (host.sessionKey || SESSION_KEY);
   const token = savedToken();
   const map = host.map;
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./panel.css", import.meta.url).href;
+  css.href = new URL("./panel.css?v=20261213a", import.meta.url).href;
   document.head.appendChild(css);
 
   // a note at the top of the page: what happened to the session, and the way on

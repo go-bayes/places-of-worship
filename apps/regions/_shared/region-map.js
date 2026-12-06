@@ -2924,7 +2924,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213a", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
@@ -16630,6 +16630,9 @@ document.addEventListener("keydown", (event) => {
 // an unreadable switch (offline, say) registers nothing new and leaves a
 // worker already in place as it is
 const MAP_SW_SCRIPT = document.currentScript || document.querySelector('script[src*="_shared/region-map."]');
+// the stamp this runtime was loaded under, so the kit can tell which runtime
+// a page is running after an update (an older runtime leaves it unset)
+try { window.__POW_RUNTIME_V__ = new URL(MAP_SW_SCRIPT.src).searchParams.get("v"); } catch {}
 // whether the worker answered this page's own load (a repeat visit)
 const MAP_SW_CONTROLLED_AT_LOAD = typeof navigator !== "undefined" && Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
 async function withdrawMapWorker() {

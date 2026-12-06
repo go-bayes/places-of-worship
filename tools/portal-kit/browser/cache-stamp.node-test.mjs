@@ -1,0 +1,132 @@
+// a1 (browser): a phone that holds an earlier runtime in the map's service
+// worker runs the new runtime after a release. the test serves the
+// repository from its own loopback server in two phases: first an earlier
+// build (the page at an earlier runtime stamp, a runtime that does not mark
+// itself, and the worker at an earlier version), which the worker keeps;
+// then the current build. the worker reads a page from its cache and
+// refreshes it behind, and carries the earlier version's pages across an
+// update, so the earlier runtime may run once more; the new runtime must run
+// within three loads, and the earlier version's page cache must be gone. the
+// server sends no-cache, as the host does once a page's ten-minute max-age
+// has passed. every hosted backend is blocked (dns in chromium, route and
+// websocket route in every engine) and counted, and every outside host but
+// the basemap's is refused; the page is signed out
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, normalize, resolve } from "node:path";
+import test, { after, before } from "node:test";
+import { HOSTED, LAPTOP, PHONE, launch } from "../lib/browser.mjs";
+
+const engine = process.env.POW_KIT_BROWSER || "chromium";
+const ROOT = resolve(process.env.POW_KIT_ROOT || process.cwd());
+const INDEX = "apps/global/index.html";
+const RUNTIME = "apps/regions/_shared/region-map.min.js";
+const NEW = readFileSync(join(ROOT, INDEX), "utf8").match(/region-map\.min\.js\?v=([A-Za-z0-9]+)/)[1];
+const SW = readFileSync(join(ROOT, "apps/map-sw.js"), "utf8").match(/const SW_VERSION = "([^"]+)"/)[1];
+const OLD = `old${NEW}`;
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".geojson": "application/geo+json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".pbf": "application/x-protobuf" };
+let phase = "old";
+let server = null;
+let base = "";
+let browser = null;
+
+// the earlier build, made from the current files: the page at the earlier
+// stamp, a runtime that marks itself as the earlier one, and the worker at
+// the earlier version
+function serveText(path, text) {
+  if (phase !== "old") return text;
+  if (path === INDEX) return text.split(`region-map.min.js?v=${NEW}`).join(`region-map.min.js?v=${OLD}`);
+  if (path === RUNTIME) return text.split("__POW_RUNTIME_V__").join("__POW_OLD_RUNTIME__");
+  if (path === "apps/map-sw.js") return text.replace(`const SW_VERSION = "${SW}"`, `const SW_VERSION = "${SW}old"`);
+  return text;
+}
+
+before(async () => {
+  server = createServer((req, res) => {
+    const url = new URL(req.url, "http://127.0.0.1");
+    let rel = normalize(decodeURIComponent(url.pathname)).replace(/^\/+/, "");
+    if (rel.endsWith("/") || rel === "") rel += "index.html";
+    const file = join(ROOT, rel);
+    if (!file.startsWith(ROOT) || rel.split("/").some((p) => p.startsWith(".")) || !rel.startsWith("apps/") || !existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404).end();
+      return;
+    }
+    const type = TYPES[extname(file)] || "application/octet-stream";
+    const headers = { "content-type": type, "cache-control": "no-cache" };
+    if (/^(text|application\/javascript)/.test(type) || type.startsWith("text/javascript")) res.writeHead(200, headers).end(serveText(rel, readFileSync(file, "utf8")));
+    else res.writeHead(200, headers).end(readFileSync(file));
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  base = `http://127.0.0.1:${server.address().port}`;
+  browser = await launch(engine);
+});
+after(async () => {
+  if (browser) await browser.close();
+  if (server) server.close();
+});
+
+async function context(size) {
+  const ctx = await browser.newContext({ ...size, serviceWorkers: "allow" });
+  const attempts = [];
+  // nothing leaves the machine: hosted backends counted and refused, every
+  // other outside host refused (the page draws without a basemap)
+  await ctx.route((url) => /^https?:$/.test(url.protocol) && url.hostname !== "127.0.0.1", (route) => {
+    const host = new URL(route.request().url()).hostname;
+    // the basemap draws (the worker registers once the map has loaded); its
+    // keys answer the kit's own referrer only
+    if (host === "api.maptiler.com" || host === "tiles.placemap.org") return route.continue({ headers: { ...route.request().headers(), referer: `${process.env.POW_KIT_SITE || "http://localhost:8000"}/` } });
+    if (HOSTED.test(host)) attempts.push(route.request().url().split("?")[0]);
+    return route.abort();
+  });
+  if (typeof ctx.routeWebSocket === "function") await ctx.routeWebSocket(HOSTED, (ws) => { attempts.push(ws.url().split("?")[0]); ws.close(); });
+  return { ctx, attempts };
+}
+
+// which runtime the page ran: the current one marks itself with its stamp
+async function ranRuntime(page) {
+  await page.waitForFunction(() => window.__POW_RUNTIME_V__ !== undefined || window.__POW_OLD_RUNTIME__ !== undefined, null, { timeout: 30000 });
+  return page.evaluate(() => window.__POW_RUNTIME_V__ ?? `earlier:${window.__POW_OLD_RUNTIME__}`);
+}
+
+for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
+  test(`a1 (${engine}, ${label}): after a release, a worker holding the earlier runtime runs the new one within three loads`, { timeout: 180000 }, async () => {
+    phase = "old";
+    const { ctx, attempts } = await context(size);
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
+    page.on("requestfailed", (r) => { if (!/convex/.test(r.url())) errors.push(`failed ${r.url().slice(0, 100)} ${r.failure()?.errorText}`); });
+    const url = `${base}/apps/global/`;
+    await page.goto(url, { waitUntil: "load" });
+    // the worker takes the page and keeps the earlier runtime under its stamp
+    const kept = new URL(`../regions/_shared/region-map.min.js?v=${OLD}`, url).href;
+    const until = Date.now() + 60000;
+    for (;;) {
+      const state = await page.evaluate(async (href) => ({ secure: window.isSecureContext, worker: "serviceWorker" in navigator, active: Boolean(navigator.serviceWorker && (await navigator.serviceWorker.getRegistration())?.active), kept: Boolean(window.caches && (await caches.match(href))), caches: window.caches ? await caches.keys() : null, loaded: Boolean(window.map && window.map.loaded()) }), kept);
+      if (state.active && state.kept) break;
+      assert.ok(Date.now() < until, `the earlier worker kept the earlier runtime within a minute: ${JSON.stringify(state)} ${errors.slice(0, 8).join(" | ")}`);
+      await page.waitForTimeout(500);
+    }
+    await page.goto(url, { waitUntil: "load" });
+    assert.ok(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), "the earlier worker answers the page");
+    assert.equal(await ranRuntime(page), `earlier:${OLD}`, "the earlier build runs from the worker");
+
+    // the release
+    phase = "new";
+    const ran = [];
+    for (let load = 1; load <= 3; load++) {
+      await page.goto(url, { waitUntil: "load" });
+      ran.push(await ranRuntime(page));
+      if (ran.at(-1) === NEW) break;
+      // the refresh behind the page and the worker's update settle
+      await page.waitForTimeout(2500);
+    }
+    const shells = await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")));
+    await ctx.close();
+    assert.equal(ran.at(-1), NEW, `the new runtime runs within three loads (ran: ${ran.join(", ")})`);
+    assert.deepEqual(shells, [`pow-map-shell-${SW}`], "only the new worker's page cache is left");
+    assert.deepEqual(attempts, [], "no request or socket reaches a hosted backend");
+    console.log(`a1 ${engine} ${label}: loads after the release until the new runtime ran: ${ran.length} (${ran.join(", ")})`);
+  });
+}
