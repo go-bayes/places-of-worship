@@ -1,6 +1,8 @@
 // the kit's static server: serves the repository as github pages would, with
 // byte ranges (the map's tile archives need them), and rewrites the served
-// copy of each text file through the local switch. it binds loopback only.
+// copy of each text file through the local switch. it binds loopback only,
+// and refuses the kit's own state and run outputs and every dot-directory
+// (the test issuer's keys live in .state/).
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { gzipSync } from "node:zlib";
@@ -36,6 +38,15 @@ function compressed(path, body) {
   return gzipCache.get(key);
 }
 
+// a served path the kit never hands out: any segment that starts with a dot
+// (.state/, .git/, .private/) and the kit's run outputs
+export function refusedPath(relative) {
+  const parts = relative.split(/[\\/]+/).filter(Boolean);
+  if (parts.some((p) => p.startsWith("."))) return true;
+  const joined = parts.join("/");
+  return joined === "tools/portal-kit/out" || joined.startsWith("tools/portal-kit/out/");
+}
+
 export function startServer({ root, port = 8000, targets, onRequest = () => {}, routes = {} }) {
   assertLocalBackend(targets.cloud);
   assertLocalBackend(targets.site, "site");
@@ -49,6 +60,11 @@ export function startServer({ root, port = 8000, targets, onRequest = () => {}, 
     let path = normalize(join(root, decodeURIComponent(url.pathname)));
     if (path !== root && !path.startsWith(root + sep)) {
       res.writeHead(403).end();
+      return;
+    }
+    if (refusedPath(path.slice(root.length))) {
+      res.writeHead(403, { "content-type": "text/plain" }).end("refused");
+      onRequest({ path: url.pathname, status: 403, bytes: 0 });
       return;
     }
     if (existsSync(path) && statSync(path).isDirectory()) {
