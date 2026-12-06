@@ -113,6 +113,8 @@ for (const engine of ENGINES) {
       await on.waitFor({ timeout: 10000 });
       assert.match(await on.innerText(), /On for this place since/);
       await t.page.screenshot({ path: join(OUT, `m-toggle-${engine}-${label.replace(/\W+/g, "")}.png`) });
+      // the panel's own save messages never land in the toggle's section
+      assert.equal(await card.locator(".pow-judging .pow-saved").count(), 0);
       // off again, by keyboard: the new button has the focus back
       const off = on.locator('[data-act="judging"]');
       assert.equal(await off.innerText(), "Turn model judging off");
