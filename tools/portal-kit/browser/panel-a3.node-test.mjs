@@ -191,7 +191,10 @@ for (const engine of ENGINES) {
         await t.page.locator("#wordmark-sources").click({ timeout: 30000 });
         await t.page.waitForURL(/acknowledgements\.html/);
       } else {
-        await t.page.goto(`${SITE}/apps/guides/acknowledgements.html`);
+        // on a phone the wordmark hides: the first-visit card's "About this map" leads there
+        await t.page.goto(`${SITE}/apps/global/${CATHEDRAL.hash}`);
+        await t.page.locator("#onboard .onboard-about").click({ timeout: 30000 });
+        await t.page.waitForURL(/acknowledgements\.html/);
       }
       const text = await t.page.locator("main").innerText();
       assert.match(text, /Mission station data compiled by Robert D\. Woodberry/);
