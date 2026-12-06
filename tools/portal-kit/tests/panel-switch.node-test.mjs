@@ -5,19 +5,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import vm from "node:vm";
 import { localTargets, rewriteServed } from "../lib/local-switch.mjs";
+import { switchFrom } from "../lib/panel-switch.mjs";
 
 const repo = new URL("../../../", import.meta.url);
 const source = readFileSync(new URL("apps/regions/_shared/region-map.js", repo), "utf8");
 
-function switchFrom(text, extra = "") {
-  const backend = /^const POW_PANEL_BACKEND = .*$/m.exec(text)?.[0];
-  const list = /^const POW_PANEL_BACKENDS = .*$/m.exec(text)?.[0];
-  const fn = /^function powPanelOn\(\) \{[\s\S]*?^\}/m.exec(text)?.[0];
-  assert.ok(backend && list && fn, "the switch is in region-map.js");
-  return vm.runInNewContext(`${backend}\n${list}\n${extra}\n${fn}\npowPanelOn()`);
-}
 
 test("k3: the committed switch is off, with an empty allowlist", () => {
   assert.equal(switchFrom(source), false);

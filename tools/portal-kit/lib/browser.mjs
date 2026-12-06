@@ -2,7 +2,7 @@
 // blocks hosted convex backends: chromium at dns level, every engine by
 // route and websocket route as well. any attempt is recorded so a test can
 // fail on it; none is let through.
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
@@ -27,9 +27,18 @@ function chromiumPath() {
   return existsSync(shell) ? shell : undefined;
 }
 
+// the cached webkit build when the installed playwright names another
+function webkitPath() {
+  if (existsSync(webkit.executablePath())) return undefined;
+  const cache = join(homedir(), "Library/Caches/ms-playwright");
+  if (!existsSync(cache)) return undefined;
+  const dir = readdirSync(cache).filter((d) => /^webkit-\d+$/.test(d)).sort().reverse()[0];
+  return dir && existsSync(join(cache, dir, "pw_run.sh")) ? join(cache, dir, "pw_run.sh") : undefined;
+}
+
 export async function launch(engine = "chromium") {
   if (engine === "chromium") return chromium.launch({ args: [RESOLVER], executablePath: chromiumPath() });
-  if (engine === "webkit") return webkit.launch();
+  if (engine === "webkit") return webkit.launch({ executablePath: webkitPath() });
   if (engine === "firefox") return firefox.launch();
   throw new Error(`unknown engine ${engine}`);
 }
