@@ -340,21 +340,13 @@ export async function start(host) {
 
   /** @param {Element} el @param {string} name @param {unknown} lat @param {unknown} lng @param {any} props */
   function fill(el, name, lat, lng, props) {
-    // a signed-in card replaces the correction route with the panel; the
-    // portal link stays inside the panel as a quieter way in
+    // the panel goes in above the correction route, which stays as it is for
+    // a contributor who also works in the portal
     const group = el.querySelector(".revise-group");
     const slot = document.createElement("div");
-    const portal = group && group.querySelector("a.popup-revise");
-    if (group) group.replaceWith(slot);
+    if (group && group.parentNode) group.parentNode.insertBefore(slot, group);
     else (el.querySelector(".card-scroll") || el.querySelector(".maplibregl-popup-content"))?.appendChild(slot);
-    renderPlacePanel(slot, { placeKey: `osm:${props.id}`, label: name || "", location: { lat: Number(lat), lon: Number(lng) } }).then(() => {
-      if (portal) {
-        const p = document.createElement("p");
-        p.className = "pow-portal-line";
-        p.innerHTML = `<a href="${esc(/** @type {HTMLAnchorElement} */ (portal).href)}">Open in the contributor portal</a>`;
-        slot.appendChild(p);
-      }
-    });
+    renderPlacePanel(slot, { placeKey: `osm:${props.id}`, label: name || "", location: { lat: Number(lat), lon: Number(lng) } });
   }
 
   // returned from sign-in: reopen the place the person was on
