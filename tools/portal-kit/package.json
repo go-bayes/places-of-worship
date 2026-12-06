@@ -1,0 +1,13 @@
+{
+  "name": "portal-kit",
+  "private": true,
+  "type": "module",
+  "description": "local evidence kit for the signed-in map panels: loopback backend, synthetic fixture, test issuer and browser tests",
+  "scripts": {
+    "kit": "node run.mjs",
+    "test:unit": "node --test tests/"
+  },
+  "dependencies": {
+    "playwright": "1.61.1"
+  }
+}

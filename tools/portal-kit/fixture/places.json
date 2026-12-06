@@ -1,0 +1,612 @@
+{
+  "fixture": "portal-kit-synthetic.v1",
+  "note": "Synthetic places for local tests. Every name, coordinate and date is invented; no row is copied from any source.",
+  "users": [
+    {
+      "key": "ra",
+      "subject": "kit-ra",
+      "initials": "KR",
+      "display_name": "Kit RA",
+      "roles": [
+        "ra"
+      ]
+    },
+    {
+      "key": "reviewer",
+      "subject": "kit-reviewer",
+      "initials": "KV",
+      "display_name": "Kit Reviewer",
+      "roles": [
+        "reviewer"
+      ]
+    },
+    {
+      "key": "lead",
+      "subject": "kit-lead",
+      "initials": "KL",
+      "display_name": "Kit Lead",
+      "roles": [
+        "pi",
+        "reviewer"
+      ]
+    }
+  ],
+  "unlinked_subject": "kit-unlinked",
+  "places": [
+    {
+      "country_code": "US",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "baptist",
+      "dates": null,
+      "location": {
+        "lat": 33.7521,
+        "lon": -84.3899,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "atlanta_named_church"
+      ],
+      "fixture_id": "fx-us-001",
+      "name": "Fixture Street Baptist Church"
+    },
+    {
+      "country_code": "US",
+      "worship_use": "unknown",
+      "tradition": null,
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": 33.7525,
+        "lon": -84.3895,
+        "precision_m": 25
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "atlanta_unnamed_place",
+        "worship_use_unknown"
+      ],
+      "fixture_id": "fx-us-002",
+      "name": ""
+    },
+    {
+      "country_code": "US",
+      "worship_use": "in_use",
+      "tradition": "muslim",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": 33.7601,
+        "lon": -84.3802,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-us-003",
+      "name": "Fixture Avenue Mosque"
+    },
+    {
+      "country_code": "US",
+      "worship_use": "in_use",
+      "tradition": "hindu",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": 33.7702,
+        "lon": -84.3655,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "candidate_absent_from_tiles"
+      ],
+      "fixture_id": "fx-us-004",
+      "name": "Fixture Hill Temple"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "anglican",
+      "dates": {
+        "start": {
+          "year": 1900,
+          "basis": "fixture"
+        }
+      },
+      "location": {
+        "lat": -41.2905,
+        "lon": 174.78,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-001",
+      "name": "Fixture Bay Anglican Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "presbyterian",
+      "dates": null,
+      "location": {
+        "lat": -41.2851,
+        "lon": 174.7712,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-002",
+      "name": "Fixture Terrace Presbyterian Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "catholic",
+      "dates": null,
+      "location": {
+        "lat": -41.2302,
+        "lon": 174.8051,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-003",
+      "name": "Fixture Valley Catholic Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "methodist",
+      "dates": {
+        "start": {
+          "year": 1915,
+          "basis": "fixture"
+        }
+      },
+      "location": {
+        "lat": -41.3102,
+        "lon": 174.7803,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-004",
+      "name": "Fixture Road Methodist Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "sikh",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": -41.2201,
+        "lon": 174.8802,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-005",
+      "name": "Fixture Gurdwara"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "buddhist",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": -41.2955,
+        "lon": 174.7744,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-006",
+      "name": "Fixture Buddhist Centre"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "jewish",
+      "denomination": null,
+      "dates": {
+        "start": {
+          "year": 1930,
+          "basis": "fixture"
+        }
+      },
+      "location": {
+        "lat": -41.2899,
+        "lon": 174.7701,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-007",
+      "name": "Fixture Synagogue"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "ratana",
+      "dates": null,
+      "location": {
+        "lat": -41.1352,
+        "lon": 174.8455,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-008",
+      "name": "Fixture Marae Chapel"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "muslim",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": -41.2405,
+        "lon": 174.9101,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-009",
+      "name": "Fixture Harbour Mosque"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "baptist",
+      "dates": {
+        "start": {
+          "year": 1945,
+          "basis": "fixture"
+        }
+      },
+      "location": {
+        "lat": -43.5321,
+        "lon": 172.6362,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-010",
+      "name": "Fixture Street Baptist Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "catholic",
+      "dates": null,
+      "location": {
+        "lat": -43.5102,
+        "lon": 172.6101,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-011",
+      "name": "Fixture Avenue Catholic Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "hindu",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": -43.5455,
+        "lon": 172.5901,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-012",
+      "name": "Fixture Park Hindu Temple"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "brethren",
+      "dates": {
+        "start": {
+          "year": 1960,
+          "basis": "fixture"
+        }
+      },
+      "location": {
+        "lat": -43.4955,
+        "lon": 172.6702,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-013",
+      "name": "Fixture Hall Brethren Assembly"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "lutheran",
+      "dates": null,
+      "location": {
+        "lat": -43.5305,
+        "lon": 172.6455,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-014",
+      "name": "Fixture Square Lutheran Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "pentecostal",
+      "dates": null,
+      "location": {
+        "lat": -43.5552,
+        "lon": 172.6655,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-015",
+      "name": "Fixture Corner Pentecostal Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "seventh_day_adventist",
+      "dates": {
+        "start": {
+          "year": 1975,
+          "basis": "fixture"
+        }
+      },
+      "location": {
+        "lat": -43.5801,
+        "lon": 172.5555,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-016",
+      "name": "Fixture Plains Seventh-day Adventist Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": null,
+      "dates": null,
+      "location": null,
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "no_location"
+      ],
+      "fixture_id": "fx-nz-101",
+      "name": "Fixture Lost Chapel (no location yet)"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": -41.2601,
+        "lon": 174.7601,
+        "precision_m": 50
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "no_dates"
+      ],
+      "fixture_id": "fx-nz-102",
+      "name": "Fixture Gully Church (no dates)"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "unknown",
+      "tradition": null,
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": -41.2702,
+        "lon": 174.7902,
+        "precision_m": 25
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "worship_use_unknown"
+      ],
+      "fixture_id": "fx-nz-103",
+      "name": "Fixture Lane Hall"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "baptist",
+      "dates": null,
+      "location": {
+        "lat": -43.53225,
+        "lon": 172.63635,
+        "precision_m": 20
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "plausible_duplicate"
+      ],
+      "fixture_id": "fx-nz-104",
+      "name": "Fixture Street Baptist Church",
+      "duplicate_of": "fx-nz-010"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": -41.2801,
+        "lon": 174.7505,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [
+        "sensitivity"
+      ],
+      "cases": [
+        "flagged_row"
+      ],
+      "fixture_id": "fx-nz-105",
+      "name": "Fixture Private House Group"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "presbyterian",
+      "dates": null,
+      "location": {
+        "lat": -41.2502,
+        "lon": 174.7705,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "portal_work_present"
+      ],
+      "fixture_id": "fx-nz-106",
+      "name": "Fixture Ridge Church (portal work)"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": null,
+      "dates": null,
+      "location": {
+        "lat": -41.2102,
+        "lon": 174.9002,
+        "precision_m": 30
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [
+        "candidate_absent_from_tiles"
+      ],
+      "fixture_id": "fx-nz-107",
+      "name": "Fixture Dunes Chapel (candidate)"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "not_in_use",
+      "tradition": "christian",
+      "denomination": null,
+      "dates": {
+        "end": {
+          "year": 2011,
+          "basis": "fixture"
+        }
+      },
+      "location": {
+        "lat": -43.5202,
+        "lon": 172.6202,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-108",
+      "name": "Fixture Former Church (not in use)"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": null,
+      "dates": {
+        "start": {
+          "year": 1862,
+          "basis": "fixture"
+        },
+        "end": {
+          "year": 1931,
+          "basis": "fixture"
+        }
+      },
+      "location": {
+        "lat": -41.3005,
+        "lon": 174.8205,
+        "precision_m": 100
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-109",
+      "name": "Fixture Kauri Church (historical)",
+      "historical": true
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "anglican",
+      "dates": null,
+      "location": {
+        "lat": -43.5655,
+        "lon": 172.6855,
+        "precision_m": 10
+      },
+      "osm": null,
+      "flags": [],
+      "cases": [],
+      "fixture_id": "fx-nz-110",
+      "name": "Fixture Orchard Church"
+    }
+  ]
+}

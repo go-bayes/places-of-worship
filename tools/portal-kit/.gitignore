@@ -1,0 +1,4 @@
+# local backend overlay, issuer keys, run outputs: never committed
+.state/
+out/
+node_modules/
