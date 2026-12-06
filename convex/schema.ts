@@ -1290,6 +1290,55 @@ export default defineSchema({
     .index("by_task_status", ["task_id", "status"])
     .index("by_author_time", ["author_user_id", "created_at"]),
 
+  // one record for every change (portal climb, lane 0): a proposed change to
+  // one place with its reasons, its checklist and its decision. five states;
+  // every move is an appended row in place_change_events. a tile place is
+  // keyed "osm:<id>", a task's place "task:<task_id>", a new place "new"
+  place_changes: defineTable({
+    change_serial: v.number(),
+    content_hash: v.string(),
+    submission_key: v.string(),
+    place_key: v.string(),
+    place_label: v.optional(v.string()),
+    country_code: v.optional(v.string()),
+    location: v.optional(v.object({ lat: v.number(), lon: v.number() })),
+    base_version: v.string(),
+    author_user_id: v.id("users"),
+    author_kind: v.union(v.literal("import"), v.literal("ra"), v.literal("reviewer")),
+    basis: v.optional(v.string()),
+    proposal: v.array(v.object({ facet: v.string(), value: v.string(), reason: v.string(), evidence: v.optional(v.array(v.string())) })),
+    source_claim: v.optional(v.any()),
+    checklist: v.array(v.object({
+      check: v.string(),
+      result: v.union(v.literal("pass"), v.literal("fail"), v.literal("flag"), v.literal("not_checked")),
+      by: v.string(),
+      at: v.number(),
+      note: v.optional(v.string()),
+    })),
+    lane: v.number(),
+    state: v.union(v.literal("open"), v.literal("accepted"), v.literal("released"), v.literal("declined"), v.literal("withdrawn")),
+    decision: v.optional(v.object({ outcome: v.string(), by: v.id("users"), at: v.number(), note: v.string(), decision_hash: v.string() })),
+    release: v.optional(v.object({ by: v.id("users"), at: v.number(), note: v.string(), release_hash: v.string(), place_version: v.string() })),
+    created_at: v.number(),
+    updated_at: v.number(),
+  })
+    .index("by_serial", ["change_serial"])
+    .index("by_submission_key", ["submission_key"])
+    .index("by_content_hash", ["content_hash"])
+    .index("by_place_key", ["place_key"])
+    .index("by_state", ["state"]),
+
+  place_change_events: defineTable({
+    change_serial: v.number(),
+    kind: v.union(v.literal("opened"), v.literal("accepted"), v.literal("declined"), v.literal("released"), v.literal("withdrawn")),
+    actor_user_id: v.id("users"),
+    actor_role: v.string(),
+    at: v.number(),
+    note: v.optional(v.string()),
+    event_hash: v.string(),
+  }).index("by_change", ["change_serial"]),
+
+
   // shared source register: one row per reusable source (a phonebook pdf, a
   // directory), cited from many drafts by source_id while the drafts keep
   // their denormalised source strings as at-submission snapshots. jb rulings

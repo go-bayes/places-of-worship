@@ -1,0 +1,95 @@
+// the change record against the local backend: every write checks the role,
+// a repeated proposal returns the first change, a change drafted on an
+// earlier version is refused at acceptance, only the lead releases.
+// needs the kit's backend: POW_KIT_CLOUD names it (loopback only).
+import assert from "node:assert/strict";
+import test from "node:test";
+import { randomUUID } from "node:crypto";
+import { KEYS_PATH } from "../lib/backend.mjs";
+import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
+import { assertLocalBackend } from "../lib/local-switch.mjs";
+
+const cloud = process.env.POW_KIT_CLOUD;
+const skip = !cloud ? "no local backend (POW_KIT_CLOUD unset)" : false;
+const keys = loadOrCreateKeys(KEYS_PATH);
+const tokens = Object.fromEntries(["kit-ra", "kit-reviewer", "kit-lead", "kit-unlinked"].map((s) => [s, mintToken(keys, s)]));
+
+async function call(who, kind, path, args) {
+  assertLocalBackend(cloud);
+  const res = await fetch(`${cloud}/api/${kind}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(who ? { authorization: `Bearer ${tokens[who]}` } : {}) },
+    body: JSON.stringify({ path, args, format: "json" }),
+  });
+  const body = await res.json();
+  if (body.status === "success") return body.value;
+  const err = new Error(/Uncaught Error: ([^\n]*)/.exec(body.errorMessage || "")?.[1] || body.errorMessage);
+  throw err;
+}
+const sid = () => `it-${randomUUID().replace(/-/g, "")}`;
+const placeKey = () => `osm:n${Math.floor(Math.random() * 1e12) + 1}`;
+const tradition = (value) => [{ facet: "tradition", value, reason: "Signboard reads Baptist church" }];
+
+test("a proposal runs the nine rules and records them on the change", { skip }, async () => {
+  const key = placeKey();
+  const { serial } = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "visited the site", proposal: tradition("christian") });
+  const { changes } = await call("kit-reviewer", "query", "placeChanges:forPlace", { placeKey: key });
+  const change = changes.find((c) => c.serial === serial);
+  assert.deepEqual(change.checklist.map((c) => c.check), ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]);
+  assert.ok(change.checklist.every((c) => c.result === "pass"));
+  assert.equal(change.state, "open");
+});
+
+test("every write checks the role on the backend", { skip }, async () => {
+  const key = placeKey();
+  await assert.rejects(call(null, "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "x y z", proposal: tradition("christian") }), /Authentication required/);
+  await assert.rejects(call("kit-unlinked", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "x y z", proposal: tradition("christian") }), /not active/);
+  const { serial } = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "visited", proposal: tradition("christian") });
+  await assert.rejects(call("kit-ra", "mutation", "placeChanges:decide", { serial, outcome: "accepted", note: "" }), /role does not permit/);
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial, outcome: "accepted", note: "" });
+  await assert.rejects(call("kit-ra", "mutation", "placeChanges:release", { serial, note: "" }), /role does not permit/);
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:release", { serial, note: "" }), /role does not permit/);
+  const released = await call("kit-lead", "mutation", "placeChanges:release", { serial, note: "" });
+  assert.equal(released.state, "released");
+});
+
+test("a repeated proposal returns the first change", { skip }, async () => {
+  const key = placeKey();
+  const args = { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "visited", proposal: tradition("muslim") };
+  const first = await call("kit-ra", "mutation", "placeChanges:propose", args);
+  const again = await call("kit-ra", "mutation", "placeChanges:propose", args);
+  const sameContent = await call("kit-ra", "mutation", "placeChanges:propose", { ...args, clientSubmissionId: sid() });
+  assert.equal(again.serial, first.serial);
+  assert.equal(again.repeated, true);
+  assert.equal(sameContent.serial, first.serial);
+});
+
+test("a change drafted against an earlier version is refused at acceptance", { skip }, async () => {
+  const key = placeKey();
+  const a = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "visited", proposal: tradition("christian") });
+  const b = await call("kit-lead", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "read the parish site", proposal: tradition("hindu") });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: a.serial, outcome: "accepted", note: "" });
+  await call("kit-lead", "mutation", "placeChanges:release", { serial: a.serial, note: "" });
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: b.serial, outcome: "accepted", note: "" }), /drafted against v0, but the place is now at v/);
+});
+
+test("a failed check blocks acceptance and a lane-3 flag is never released", { skip }, async () => {
+  const bad = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: placeKey(), baseVersion: "v0", basis: "", proposal: [{ facet: "tradition", value: "christian", reason: "" }] });
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: bad.serial, outcome: "accepted", note: "" }), /failed check/);
+  const flagged = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: placeKey(), baseVersion: "v0", basis: "the caretaker, email someone@example.org", proposal: tradition("christian") });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: flagged.serial, outcome: "accepted", note: "" });
+  await assert.rejects(call("kit-lead", "mutation", "placeChanges:release", { serial: flagged.serial, note: "" }), /Lane 3 is withheld/);
+});
+
+test("a contributor sees no other contributor's open change", { skip }, async () => {
+  const key = placeKey();
+  const { serial } = await call("kit-lead", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: key, baseVersion: "v0", basis: "visited", proposal: tradition("sikh") });
+  const ra = await call("kit-ra", "query", "placeChanges:forPlace", { placeKey: key });
+  assert.equal(ra.changes.some((c) => c.serial === serial), false);
+});
+
+test("the candidate list holds the fixture's candidate absent from the tiles and the case with no location", { skip }, async () => {
+  const rows = await call("kit-ra", "query", "placeChanges:candidates", {});
+  assert.ok(rows.some((r) => r.place_key.startsWith("task:") && r.location));
+  assert.ok(rows.some((r) => !r.location));
+});
