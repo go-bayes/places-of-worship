@@ -168,7 +168,8 @@ test("b3: one queue by lane for reviewers and the lead, with blocked changes apa
 });
 
 test("b2: c4 compares an edit only with open changes on that place; a new place with what lies within 50 m and the caller's edition", { skip }, async () => {
-  const base = { lat: -43.5321 + Math.random() * 0.2, lon: 172.6362 + Math.random() * 0.2 };
+  // inland of christchurch, so every point below stays on land for c3's outline check
+  const base = { lat: -43.53 + Math.random() * 0.1, lon: 172.3 + Math.random() * 0.1 };
   const near = { lat: base.lat + 0.0001, lon: base.lon };
   // two neighbouring released places edited apart: no flag (a chapel beside a cathedral)
   const one = await propose("kit-ra", { placeKey: osmKey(), location: base, countryCode: "NZ", proposal: [entry("tradition", "christian")] });
