@@ -15,7 +15,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { canReview, requireUser, type ProjectRole } from "./lib/auth";
-import { countryAtPoint, failedChecks, hasFailure, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
+import { countryAtPoint, failedChecks, hasFailure, holdsPersonalDetail, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { composePlaceChangeBundle, type ReleasedChangeRow } from "./lib/placeChangeBundle";
 import { WORLD_INTAKE_BOUNDS } from "./lib/countryRegistry.generated";
@@ -626,6 +626,7 @@ export const decide = mutation({
         if (!failed.has(o.check as CheckId)) throw new Error(`${o.check} did not fail, so there is nothing to override.`);
         if (o.reason.trim().length < 3) throw new Error(`The override of ${o.check} needs a reason.`);
         assertText("override reason", o.reason);
+        if (holdsPersonalDetail(o.reason)) throw new Error(`The override reason of ${o.check} holds a personal detail (an email, a telephone number or words about a person). Write it without the detail: the reason is released with the change.`);
       }
       const named = new Set(overrides.map((o) => o.check));
       const left = [...failed].filter((c) => !named.has(c));
@@ -785,8 +786,8 @@ async function releaseOne(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_
   let placeId = row.place_id;
   let countryPatch: { country_code?: string } = {};
   if (isNewOrigin(row) && !placeId) {
-    // the country of the point, by the backend's own lookup (c3's boxes);
-    // the browser's stated country only settles a point inside two boxes
+    // the country of the point, by the backend's own lookup: the outlines
+    // (convex/lib/countries); the browser's stated country is ignored
     const country = registrationCountry(row.location ? countryAtPoint(row.location, row.country_code) : null);
     if (country !== "ZZ" && row.country_code !== country) countryPatch = { country_code: country };
     placeId = await mintPlaceId(country, async (id) => (await ctx.db.query("place_identifiers").withIndex("by_place_id", (q) => q.eq("place_id", id)).first()) !== null);

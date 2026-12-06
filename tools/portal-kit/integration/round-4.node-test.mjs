@@ -213,6 +213,13 @@ test("b1: pow export verify refuses a lane-3 row carrying typed text, and any ro
   }
 });
 
+test("b1: a reviewer's override reason holding a personal detail is refused, since lanes 1 and 2 release it", { skip }, async () => {
+  const p = await propose("kit-ra", { placeKey: osmKey(), basis: "", proposal: [{ facet: "tradition", value: "christian", reason: "" }] });
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: p.serial, outcome: "accepted", note: "", overrides: [{ check: "C1", reason: "rang the vicar on 021 555 0199" }, { check: "C2", reason: "confirmed by phone" }] }), /override reason of C1 holds a personal detail/);
+  const ok = await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: p.serial, outcome: "accepted", note: "", overrides: [{ check: "C1", reason: "the reviewer visited" }, { check: "C2", reason: "the parish website lists it" }] });
+  assert.equal(ok.lane ?? 2, 2);
+});
+
 // ---- b3: the first batch's scale -------------------------------------------
 const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.floor((s.length - 1) / 2)]; };
 const p90 = (xs) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil(0.9 * s.length) - 1)]; };

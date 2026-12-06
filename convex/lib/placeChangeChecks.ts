@@ -89,7 +89,7 @@ export const PERIOD = /^(\d{1,4})?\/(\d{1,4})?$/;
 export const PROPOSABLE_FACETS = ["tradition", "denomination", "worship_use", "name", "period", "start_year", "end_year"] as const;
 export const TRADITIONS = ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist", "other", "unknown"] as const;
 export const WORSHIP_USE = ["in_use", "not_in_use", "unknown"] as const;
-export const RULES_VERSION = "place-change-rules.v1";
+export const RULES_VERSION = "place-change-rules.v2";
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const PHONE = /\+\d[\d\s-]{7,}\d|\b0\d{1,2}[\s-]\d{3}[\s-]\d{4}\b/;
@@ -97,6 +97,12 @@ const PERSONAL_WORDS = /\b(home address|lives at|his house|her house|phone numbe
 // "tapu" alone is not a hit: it is a word in many church names ("Te Hāhi o te
 // Wairua Tapu"); "wāhi tapu" (a sacred site) is
 const SENSITIVE_WORDS = /\b(restricted|w[aā]hi tapu|secret|private residence|house church in a home|do not publish|sacred site)\b/i;
+
+// the c8 screen on any one text: an override reason is released with its
+// change in lanes 1 and 2, so a reviewer's reason is screened the same way
+export function holdsPersonalDetail(text: string): boolean {
+  return EMAIL.test(text) || PHONE.test(text) || PERSONAL_WORDS.test(text);
+}
 
 function textOf(input: CheckInput): string {
   const verbatim = input.sourceClaim?.verbatim;
