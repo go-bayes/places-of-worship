@@ -56,7 +56,7 @@ export function hostedBackendsIn(text) {
 export function isBackendCall(url, targets) {
   const u = new URL(url);
   if (/\.convex\.(cloud|site)$/.test(u.hostname)) return true;
-  if (u.pathname.startsWith("/api/")) return true;
+  if (/^\/api\/(query|mutation|action|run\/|\d+\.\d+\/sync)/.test(u.pathname)) return true;
   const origin = u.origin.replace(/^ws/, "http");
   return origin === targets.cloud || origin === targets.site;
 }

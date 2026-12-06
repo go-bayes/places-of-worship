@@ -51,4 +51,6 @@ test("a backend call to any host but the local one is not allowed", () => {
   assert.equal(backendCallAllowed("http://127.0.0.1:3260/api/query", targets), true);
   assert.equal(backendCallAllowed("ws://127.0.0.1:3260/api/1.0/sync", targets), true);
   assert.equal(isBackendCall("http://127.0.0.1:8000/apps/global/", targets), false);
+  assert.equal(isBackendCall("https://api.openstreetmap.org/api/0.6/way/1/history.json", targets), false);
+  assert.equal(isBackendCall("https://elsewhere.example/api/mutation", targets), true);
 });

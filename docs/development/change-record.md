@@ -41,7 +41,7 @@ The projection maps the task layer's twelve statuses onto the five states:
 | a review decision `rejected` or `duplicate_task` | `declined` |
 | the event `draft_withdrawn` | `withdrawn` |
 
-**Why.** Appending from the portals' mutations would change the write path contributors use today, and every write added there must then be kept in step with the portals' own idempotency and rate limits. The projection adds only reads, can be tested against the task layer's existing fixtures, and is removed without a migration if the portals are later retired. Its cost is a mapping that must follow any new task status; a test that every value of `taskStatus` appears in the mapping makes that drift fail loudly.
+**Why.** Appending from the portals' mutations would change the write path contributors use today, and every write added there must then be kept in step with the portals' own idempotency and rate limits. The projection adds only reads, can be tested against the task layer's existing fixtures, and is removed without a migration if the portals are later retired. Its cost is a mapping that must follow any new task status; the read path should carry a test that every value of `taskStatus` appears in the mapping, so that drift fails loudly.
 
 **Open for the build.** Whether `provisionally_closed` and `unresolved_note` count as `open`, and how a per-item principal-investigator acceptance relates to the lead's batch release, are settled when the read path is written against `convex/reviews.ts` and `convex/acceptances.ts`.
 

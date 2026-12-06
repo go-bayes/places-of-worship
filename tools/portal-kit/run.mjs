@@ -11,12 +11,13 @@
 //   --engines LIST    POW_KIT_ENGINES      chromium (default), or chromium,webkit,firefox
 //   --runs N          POW_KIT_RUNS         timing samples per figure (default 20)
 //   --skip-existing                        skip the repository's own node checks
+//   --no-timings                           skip the timing table (always skipped when CI is set)
 //   --no-backend      POW_KIT_NO_BACKEND=1 serve and test signed-out surfaces only (continuous integration)
 //   POW_KIT_PORT_LOCK a directory taken with mkdir for the port while the site is up
 //
 // every backend command runs without CONVEX_DEPLOYMENT and CONVEX_DEPLOY_KEY
 // against the loopback backend; the site is served through the local switch.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { KIT_DIR, REPO, prepareOverlay, readFixture, seed, startBackend } from "./lib/backend.mjs";
@@ -49,11 +50,17 @@ function cleanup() {
 process.on("SIGINT", () => { cleanup(); process.exit(130); });
 process.on("exit", cleanup);
 
+// steps run asynchronously: the site is served from this process, so a
+// blocking child would leave its requests unanswered
 function step(name, cmd, args, env = {}) {
   const t0 = Date.now();
-  const run = spawnSync(cmd, args, { cwd: REPO, stdio: "inherit", env: { ...process.env, ...env } });
-  steps.push({ name, ok: run.status === 0, ms: Date.now() - t0 });
-  return run.status === 0;
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd: REPO, stdio: "inherit", env: { ...process.env, ...env } });
+    child.on("exit", (code) => {
+      steps.push({ name, ok: code === 0, ms: Date.now() - t0 });
+      resolve(code === 0);
+    });
+  });
 }
 
 const targets = localTargets({ cloudPort, sitePort: cloudPort + 1 });
@@ -67,7 +74,7 @@ if (!noBackend) {
 }
 if (lock) {
   mkdirSync(lock);
-  writeFileSync(join(lock, "owner"), `portal-kit ${process.pid}\n`);
+  writeFileSync(join(lock, "owner"), `${process.env.POW_KIT_LOCK_OWNER || "portal-kit"} ${process.pid}\n`);
   cleanups.push(() => rmSync(lock, { recursive: true, force: true }));
 }
 const server = await startServer({ root, port, targets });
@@ -81,13 +88,15 @@ if (mode === "up") {
 }
 
 const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "" };
-step("kit unit tests", process.execPath, ["--test", join(KIT_DIR, "tests")]);
+await step("kit unit tests", process.execPath, ["--test", join(KIT_DIR, "tests")]);
 if (!argv.includes("--skip-existing")) {
-  step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
-  step("csp stamp check", process.execPath, ["scripts/stamp_csp.mjs", "--check"]);
+  await step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
+  await step("csp stamp check", process.execPath, ["scripts/stamp_csp.mjs", "--check"]);
 }
-if (!noBackend) step("sign-in against the local backend", process.execPath, ["--test", join(KIT_DIR, "integration")], env);
-step("browser tests", process.execPath, ["--test", "--test-concurrency=1", join(KIT_DIR, "browser")], env);
+if (!noBackend) await step("sign-in against the local backend", process.execPath, ["--test", join(KIT_DIR, "integration")], env);
+await step("browser tests", process.execPath, ["--test", "--test-concurrency=1", join(KIT_DIR, "browser")], env);
+// timings are taken locally only: shared runners are too uneven to time on
+if (!argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);
 
 mkdirSync(OUT, { recursive: true });
 const summary = { finished_at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000), root, site, steps };

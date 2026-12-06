@@ -1,0 +1,52 @@
+// runs on every push: the signed-out first load reaches only the site, the
+// basemap and the places tiles; the four surfaces raise no page or console
+// error; nothing reaches a hosted backend
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ENGINES, LAPTOP, PHONE, SITE, findPlace, guardedContext, launch, openMainMap } from "../lib/browser.mjs";
+
+const ALLOWED = new Set([new URL(SITE).host, "api.maptiler.com", "tiles.placemap.org"]);
+
+for (const engine of ENGINES) {
+  for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
+    test(`${engine} ${size}: signed-out first load contacts only the site, the basemap and the places tiles`, async () => {
+      const browser = await launch(engine);
+      try {
+        const { context, record } = await guardedContext(browser, options);
+        const page = await context.newPage();
+        await openMainMap(page);
+        await page.waitForTimeout(2500);
+        const hosts = [...new Set(record.requests.map((r) => r.host))];
+        assert.deepEqual(hosts.filter((h) => !ALLOWED.has(h)), [], `hosts: ${hosts.join(", ")}`);
+        assert.deepEqual(record.liveAttempts, []);
+        assert.deepEqual(record.foreignBackendCalls, []);
+        assert.deepEqual(record.errors, []);
+      } finally {
+        await browser.close();
+      }
+    });
+
+    test(`${engine} ${size}: no page or console error on the main map, the card and both portals`, async () => {
+      const browser = await launch(engine);
+      try {
+        const { context, record } = await guardedContext(browser, options);
+        const page = await context.newPage();
+        await openMainMap(page);
+        const target = await findPlace(page);
+        assert.ok(target, "the test place is not rendered");
+        await page.mouse.click(target.x, target.y);
+        await page.locator(".place-card-popup").first().waitFor({ state: "visible", timeout: 10000 });
+        await page.waitForTimeout(500);
+        for (const portal of ["verification.html", "review.html"]) {
+          await page.goto(`${SITE}/apps/regions/nz/${portal}`, { waitUntil: "load" });
+          await page.waitForTimeout(2000);
+        }
+        assert.deepEqual(record.errors, []);
+        assert.deepEqual(record.liveAttempts, []);
+        assert.deepEqual(record.foreignBackendCalls, []);
+      } finally {
+        await browser.close();
+      }
+    });
+  }
+}
