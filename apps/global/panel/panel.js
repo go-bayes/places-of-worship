@@ -128,6 +128,9 @@ export async function start(host) {
     console.warn("signed-in panel: the backend refused this session", err);
     return null;
   }
+  /** @type {any[]} */
+  let candidates = [];
+  const map = host.map;
   // drafts of any other account on this browser are never shown, and are cleared
   purgeOtherAccounts(session.user_key);
   document.body.classList.add("pow-signed-in");
@@ -159,9 +162,6 @@ export async function start(host) {
   decorateContribute();
 
   // ---- the candidate layer: what waits for review and is absent from the tiles
-  /** @type {any[]} */
-  let candidates = [];
-  const map = host.map;
   async function loadCandidates() {
     candidates = await call("query", "placeChanges:candidates", {});
     const located = candidates.filter((c) => c.location);
@@ -326,9 +326,20 @@ export async function start(host) {
   /** @param {any} popup @param {any[] | null} reviseArgs */
   function onCard(popup, reviseArgs) {
     const el = popup.getElement && popup.getElement();
-    if (!el || el.querySelector(".pow-panel") || !reviseArgs) return;
+    if (!el || !reviseArgs) return;
     const [name, lat, lng, props] = reviseArgs;
     if (!props || !props.id) return;
+    // the card may fill or refill its content after it opens: the panel goes
+    // in whenever the correction route is there and the panel is not
+    const apply = () => { if (!el.querySelector(".pow-panel") && el.querySelector(".revise-group")) fill(el, name, lat, lng, props); };
+    apply();
+    const watch = new MutationObserver(apply);
+    watch.observe(el, { childList: true, subtree: true });
+    popup.on("close", () => watch.disconnect());
+  }
+
+  /** @param {Element} el @param {string} name @param {unknown} lat @param {unknown} lng @param {any} props */
+  function fill(el, name, lat, lng, props) {
     // a signed-in card replaces the correction route with the panel; the
     // portal link stays inside the panel as a quieter way in
     const group = el.querySelector(".revise-group");

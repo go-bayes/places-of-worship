@@ -36,11 +36,16 @@ function compressed(path, body) {
   return gzipCache.get(key);
 }
 
-export function startServer({ root, port = 8000, targets, onRequest = () => {} }) {
+export function startServer({ root, port = 8000, targets, onRequest = () => {}, routes = {} }) {
   assertLocalBackend(targets.cloud);
   assertLocalBackend(targets.site, "site");
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
+    // the kit's own routes (the test sign-in), never part of the served site
+    if (Object.hasOwn(routes, url.pathname)) {
+      routes[url.pathname](req, res, url);
+      return;
+    }
     let path = normalize(join(root, decodeURIComponent(url.pathname)));
     if (path !== root && !path.startsWith(root + sep)) {
       res.writeHead(403).end();

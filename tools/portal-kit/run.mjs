@@ -19,7 +19,8 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { KIT_DIR, REPO, prepareOverlay, readFixture, seed, startBackend } from "./lib/backend.mjs";
+import { KEYS_PATH, KIT_DIR, REPO, prepareOverlay, readFixture, seed, startBackend } from "./lib/backend.mjs";
+import { loadOrCreateKeys, mintToken } from "./lib/issuer.mjs";
 import { localTargets } from "./lib/local-switch.mjs";
 import { startServer } from "./lib/serve.mjs";
 
@@ -70,7 +71,24 @@ if (lock) {
   writeFileSync(join(lock, "owner"), `portal-kit ${process.pid}\n`);
   cleanups.push(() => rmSync(lock, { recursive: true, force: true }));
 }
-const server = await startServer({ root, port, targets });
+// the test sign-in: the map's sign-in page asks the kit for a token for one
+// of the fixture's synthetic accounts (or the unlinked one, which the
+// backend refuses). served only by the kit, only with the local backend up
+const routes = {};
+if (!noBackend) {
+  const fixture = readFixture();
+  const subjects = new Set([...fixture.users.map((u) => u.subject), fixture.unlinked_subject]);
+  routes["/__kit/token"] = (req, res, url) => {
+    const subject = url.searchParams.get("subject") || "";
+    if (!subjects.has(subject)) {
+      res.writeHead(404, { "content-type": "text/plain" }).end("unknown test account");
+      return;
+    }
+    const token = mintToken(loadOrCreateKeys(KEYS_PATH), subject);
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify({ token }));
+  };
+}
+const server = await startServer({ root, port, targets, routes });
 cleanups.push(() => server.close());
 const site = `http://localhost:${port}`;
 console.log(`portal kit: serving ${root} at ${site}`);
