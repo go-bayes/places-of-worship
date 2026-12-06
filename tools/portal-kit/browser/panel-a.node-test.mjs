@@ -199,7 +199,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     await change.waitFor();
     const rows = await change.locator(".pow-proposal li").allInnerTexts();
     assert.equal(rows.length, 2);
-    assert.match(rows.join(" | "), /Tradition: other because Cathedral/);
+    assert.match(rows.join(" | "), /Tradition: Other because Cathedral/);
     assert.match(rows.join(" | "), /Worship use: In use because Service times/);
     if (t.phone) assert.ok((await card.boundingBox()).width <= 375);
     // the correction route and More stay above the panel, in reach

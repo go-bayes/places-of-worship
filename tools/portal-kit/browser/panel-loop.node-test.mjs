@@ -210,7 +210,8 @@ test("the loop on a place: sign in, suggest, checks, accept, release, history (l
   await card.locator('button[data-act="history"]').click();
   await card.locator(`.pow-history li[data-serial="${serial}"]`).waitFor();
   const line = await card.locator(`.pow-history li[data-serial="${serial}"]`).innerText();
-  assert.match(line, /tradition other/);
+  // the history shows labels, never codes (round 3, a1)
+  assert.match(line, /Tradition: Other/);
   assert.match(line, /accepted by contributor-/);
   await t.page.screenshot({ path: join(ROOT, "tools/portal-kit/out/panel-loop-laptop.png") });
   assert.deepEqual(quietErrors(t.errors), []);
