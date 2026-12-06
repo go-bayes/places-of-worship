@@ -370,6 +370,9 @@ export async function start(host) {
       const back = JSON.parse(raw);
       map.jumpTo({ center: [back.lng, back.lat], zoom: Math.max(back.zoom || 16, 16) });
       map.once("idle", () => {
+        // a card the page restored from its address is that same place, and
+        // may already hold the person's typing: leave it open
+        if (document.querySelector(".place-card-popup")) return;
         const pt = map.project([back.lng, back.lat]);
         const box = [[pt.x - 20, pt.y - 20], [pt.x + 20, pt.y + 20]];
         const hit = map.getLayer(host.placesLayer) ? map.queryRenderedFeatures(box, { layers: [host.placesLayer] }).find((/** @type {any} */ f) => f.properties && f.properties.id === back.id) : null;
