@@ -1352,6 +1352,60 @@ fn verify_place_files(
     }
 }
 
+/// The fixed words a lane-3 row carries in place of a reviewer's typed override
+/// reason (convex/placeChanges.ts, LANE3_OVERRIDE_REASON).
+const LANE3_OVERRIDE_REASON: &str =
+    "overridden by a reviewer; the reason is not released in lane 3";
+
+/// The typed text a lane-3 row carries, by field: reasons, evidence links or
+/// earlier values in its proposal, a basis, the source's verbatim claim, a
+/// check's note, or an override reason other than the fixed words.
+fn lane_three_typed_fields(row: &Map<String, Value>) -> Vec<&'static str> {
+    let mut found = Vec::new();
+    if row.get("basis").is_some_and(|b| !b.is_null()) {
+        found.push("a basis");
+    }
+    let proposal = row.get("proposal").and_then(Value::as_array);
+    let entry_has =
+        |key: &str| proposal.is_some_and(|entries| entries.iter().any(|e| e.get(key).is_some()));
+    if entry_has("reason") {
+        found.push("reasons");
+    }
+    if entry_has("evidence") {
+        found.push("evidence links");
+    }
+    if entry_has("was") {
+        found.push("earlier values");
+    }
+    if row
+        .get("source_claim")
+        .and_then(|c| c.get("verbatim"))
+        .is_some()
+    {
+        found.push("the source's verbatim claim");
+    }
+    let checks = row.get("checklist").and_then(Value::as_array);
+    if checks.is_some_and(|cs| cs.iter().any(|c| c.get("note").is_some())) {
+        found.push("check notes");
+    }
+    if checks.is_some_and(|cs| {
+        cs.iter().any(|c| {
+            c.get("override")
+                .and_then(|o| o.get("reason"))
+                .is_some_and(|r| r.as_str() != Some(LANE3_OVERRIDE_REASON))
+        })
+    }) {
+        found.push("an override reason");
+    }
+    if row.get("note").is_some()
+        || row.get("decision").and_then(|d| d.get("note")).is_some()
+        || row.get("release").and_then(|r| r.get("note")).is_some()
+    {
+        found.push("notes");
+    }
+    found
+}
+
 /// The optional place_changes.jsonl member: the manifest's serials equal the
 /// file's, and each row is a released change, accepted, outside lane 3
 /// (or alone at a generalised location), with no failed check and with its opening, acceptance and release events.
@@ -1464,6 +1518,39 @@ fn verify_place_changes(
                     ),
                 );
             }
+            let typed = lane_three_typed_fields(row);
+            if !typed.is_empty() {
+                push_error(
+                    errors,
+                    "place_changes",
+                    Some(PLACE_CHANGES_FILE),
+                    format!(
+                        "change {serial} is in lane 3, whose row carries facet values and nothing typed; it carries {}",
+                        typed.join(", ")
+                    ),
+                );
+            }
+        }
+        // a personal detail (c8 flagged or failed) is never released, in any lane
+        let personal = row
+            .get("checklist")
+            .and_then(Value::as_array)
+            .is_some_and(|checks| {
+                checks.iter().any(|entry| {
+                    entry.get("check").and_then(Value::as_str) == Some("C8")
+                        && matches!(
+                            entry.get("result").and_then(Value::as_str),
+                            Some("flag" | "fail")
+                        )
+                })
+            });
+        if personal {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} holds a personal detail (C8) and is never released"),
+            );
         }
         let failed = row
             .get("checklist")
@@ -2039,6 +2126,93 @@ mod tests {
         let report = verify_bundle(&dir).expect("verify");
         assert!(!report.valid);
         assert!(format!("{:?}", report.errors).contains("lane 3"));
+    }
+
+    #[test]
+    fn a_lane_three_row_carrying_typed_text_is_refused() {
+        let mut clean = released_change(10006);
+        clean["lane"] = json!(3);
+        clean["location_precision"] = json!("about 1 km (0.01 degree)");
+        clean["basis"] = Value::Null;
+        clean["proposal"] = json!([{"facet": "tradition", "value": "christian"}]);
+        clean["checklist"] = json!([{"check": "C1", "result": "pass", "by": "rules", "at": 1}]);
+        let dir = unique_temp_dir("place-changes-lane3-clean");
+        place_change_bundle(&dir, &[clean.clone()], &[10006]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            report.valid,
+            "expected valid, got errors: {:?}",
+            report.errors
+        );
+
+        let cases: [(&str, fn(&mut Value), &str); 6] = [
+            (
+                "reason",
+                |r| {
+                    r["proposal"] = json!([{"facet": "tradition", "value": "christian", "reason": "ring a@b.nz"}])
+                },
+                "reasons",
+            ),
+            (
+                "basis",
+                |r| r["basis"] = json!("phone +64 21 555 0199"),
+                "a basis",
+            ),
+            (
+                "evidence",
+                |r| r["proposal"] = json!([{"facet": "tradition", "value": "christian", "evidence": ["https://maps.example/?q=-44.73214,169.63671"]}]),
+                "evidence links",
+            ),
+            (
+                "verbatim",
+                |r| r["source_claim"] = json!({"licence": "CC BY 4.0", "verbatim": {"name": "x"}}),
+                "verbatim",
+            ),
+            (
+                "note",
+                |r| {
+                    r["checklist"] = json!([{"check": "C3", "result": "pass", "note": "inside NZ"}])
+                },
+                "check notes",
+            ),
+            (
+                "override",
+                |r| r["checklist"] = json!([{"check": "C1", "result": "fail", "override": {"reason": "the reviewer rang the owner", "by": "contributor-aaaaaa", "at": 1}}]),
+                "an override reason",
+            ),
+        ];
+        for (name, tamper, words) in cases {
+            let mut row = clean.clone();
+            tamper(&mut row);
+            let dir = unique_temp_dir(&format!("place-changes-lane3-{name}"));
+            place_change_bundle(&dir, &[row], &[10006]);
+            let report = verify_bundle(&dir).expect("verify");
+            assert!(!report.valid, "{name}: expected refusal");
+            assert!(
+                format!("{:?}", report.errors).contains(words),
+                "{name}: {:?}",
+                report.errors
+            );
+        }
+    }
+
+    #[test]
+    fn a_row_with_a_personal_detail_is_refused_in_any_lane() {
+        for (lane, result) in [(1, "flag"), (2, "flag"), (3, "flag"), (2, "fail")] {
+            let mut row = released_change(10007);
+            row["lane"] = json!(lane);
+            row["location_precision"] = json!("about 1 km (0.01 degree)");
+            row["checklist"] = json!([{"check": "C8", "result": result}]);
+            let dir = unique_temp_dir(&format!("place-changes-c8-{lane}-{result}"));
+            place_change_bundle(&dir, &[row], &[10007]);
+            let report = verify_bundle(&dir).expect("verify");
+            assert!(!report.valid);
+            assert!(
+                format!("{:?}", report.errors).contains("personal detail"),
+                "{:?}",
+                report.errors
+            );
+        }
     }
 
     #[test]

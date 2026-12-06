@@ -274,6 +274,28 @@ async function appendEvent(ctx: MutationCtx, serial: number, kind: Doc<"place_ch
   await ctx.db.insert("place_change_events", { ...body, actor_user_id: user._id, event_hash: sha256(canonicalJson(body)) });
 }
 
+// a change the personal-details screen (c8) flagged or failed is never
+// released, in any lane: the lead withholds it, and its author may withdraw it
+// and propose it again without the detail
+export function hasPersonalDetail(checklist: readonly ChecklistEntry[]): boolean {
+  return checklist.some((c) => c.check === "C8" && (c.result === "flag" || c.result === "fail"));
+}
+const PERSONAL_DETAIL = {
+  reason: "It holds a personal detail (C8 Personal details: an email, a telephone number or words about a person), so it is never released.",
+  remedy: "Withhold it. Its author can withdraw it and propose it again without the detail.",
+};
+const NO_LOCATION = {
+  reason: "It has no location, so there is nothing to release at a generalised location.",
+  remedy: "Withhold it. Its author can propose it again with a location.",
+};
+// lane 3 offers the lead only "withhold" when the change holds a personal
+// detail or has no location to generalise; null when release is open too
+export function withholdOnly(row: { lane: number; checklist: unknown; location?: { lat: number; lon: number } | null }): { reason: string; remedy: string } | null {
+  if (hasPersonalDetail(row.checklist as ChecklistEntry[])) return PERSONAL_DETAIL;
+  if (row.lane === 3 && !row.location) return NO_LOCATION;
+  return null;
+}
+
 const CHECK_NAMES: Record<string, string> = { C1: "Source", C2: "Reasons", C3: "Location", C4: "Duplicates", C5: "Worship use", C6: "Vocabulary", C7: "Dates", C8: "Personal details", C9: "Sensitivity" };
 
 // why the viewer's next action on this change is not open, and what would
@@ -337,6 +359,8 @@ function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale |
     review_state: reviewStateOf(row),
     on_rules: row.decision?.on_rules ? { batch_id: row.decision.on_rules.batch_id, source: row.decision.on_rules.source } : null,
     blocked: blockedFor(row, viewer, stale),
+    // lane 3: why the lead may only withhold this change, with what its author can do
+    withhold_only: row.lane === 3 && (row.state === "open" || row.state === "accepted") ? withholdOnly(row) : null,
     created_at: row.created_at,
   };
 }
@@ -679,6 +703,7 @@ export const release = mutation({
 // is released only through decideLane3, at a generalised location
 async function releaseOne(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_changes">, now: number, note: string, batchId?: string, generalised?: { precision: string; location: { lat: number; lon: number } }, reads?: Reads): Promise<Doc<"place_changes">> {
   if (row.state !== "accepted" || !row.decision) throw new Error(`Change ${row.change_serial} is ${row.state}; only an accepted change is released.`);
+  if (hasPersonalDetail(row.checklist as ChecklistEntry[])) throw new Error(`Change ${row.change_serial}: ${PERSONAL_DETAIL.reason} ${PERSONAL_DETAIL.remedy}`);
   if (row.lane === 3 && (!generalised || batchId)) throw new Error(`Change ${row.change_serial} is in lane 3 (restricted): the lead decides it one by one, released at a generalised location or withheld.`);
   if (hasFailure(row.checklist as ChecklistEntry[])) throw new Error(`Change ${row.change_serial} has a failed check that was not overridden.`);
   const stale = await staleFor(ctx, row, reads);
@@ -844,9 +869,27 @@ export const releaseBatch = mutation({
   },
 });
 
+// the fixed words a lane-3 row carries in place of a reviewer's typed override reason
+export const LANE3_OVERRIDE_REASON = "overridden by a reviewer; the reason is not released in lane 3";
+
 // a released change as its bundle row: pseudonyms for every person, hashes
-// for every decision, and no note
+// for every decision, and no note. a lane-3 row (released at a generalised
+// location) carries the facet values and nothing typed: no reasons, basis,
+// evidence links, check notes, override reasons or the source's verbatim claim
 async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<ReleasedChangeRow> {
+  const full = await fullBundleRow(ctx, row);
+  if (row.lane !== 3) return full;
+  const claim = row.source_claim as Record<string, unknown> | undefined;
+  const { basis: _b, ...rest } = full;
+  return {
+    ...rest,
+    proposal: row.proposal.map((p) => ({ facet: p.facet, value: p.value })),
+    ...(claim ? { source_claim: Object.fromEntries(["record_ref", "release", "licence", "attribution"].filter((k) => claim[k] !== undefined).map((k) => [k, claim[k]])) } : {}),
+    checklist: (row.checklist as ChecklistEntry[]).map((c) => ({ check: c.check, result: c.result, by: c.by, at: c.at, ...(c.override ? { override: { reason: LANE3_OVERRIDE_REASON, by: pseudonymOf(c.override.by), at: c.override.at } } : {}) })),
+  };
+}
+
+async function fullBundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<ReleasedChangeRow> {
   const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", row.change_serial)).collect();
   return {
     change_serial: row.change_serial,
@@ -1306,6 +1349,8 @@ export const decideLane3 = mutation({
       await appendEvent(ctx, row.change_serial, "declined", user, "pi", now, note);
       return { serial: row.change_serial, state: "declined" as const, place_id: null, generalised: null, bundle_id: null, manifest_hash: null, released: 0 };
     }
+    const only = withholdOnly(row);
+    if (only) throw new Error(`Change ${args.serial}: ${only.reason} ${only.remedy}`);
     if (!args.precision) throw new Error("Release at a generalised location needs its precision: 1km or 10km.");
     if (hasFailure(row.checklist as ChecklistEntry[])) throw new Error(`Change ${args.serial} has a failed check; withhold it, or decline it with a note.`);
     const stale = await staleFor(ctx, row);
@@ -1315,7 +1360,7 @@ export const decideLane3 = mutation({
       row = await patchChange(ctx, row, { state: "accepted", decision: { outcome: "accepted", by: user._id, at: now, note: reason, decision_hash: decisionHash }, updated_at: now });
       await appendEvent(ctx, row.change_serial, "accepted", user, "pi", now, reason);
     }
-    if (!row.location) throw new Error(`Change ${args.serial} has no location to generalise; withhold it.`);
+    if (!row.location) throw new Error(`Change ${args.serial}: ${NO_LOCATION.reason} ${NO_LOCATION.remedy}`);
     const precision = args.precision as Precision;
     const generalised = { precision: PRECISIONS[precision].words, location: generalise(row.location, precision) };
     const done = await releaseOne(ctx, user, row, now, reason, undefined, generalised);
