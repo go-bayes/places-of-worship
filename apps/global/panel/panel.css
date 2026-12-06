@@ -1,30 +1,50 @@
-/* signed-in panels: plain, in the card's own tokens */
-.pow-panel { margin-top: 8px; border-top: 1px solid var(--line, rgba(127,127,127,.3)); padding-top: 8px; }
+/* signed-in panels, in the main map's tokens (apps/shared/map-shell.css):
+   every colour, type size, radius and typeface below is a token or
+   inherited; tools/portal-kit/tests/panel-tokens counts the exceptions */
+.pow-panel { margin-top: 8px; border-top: 1px solid var(--chrome-line); padding-top: 8px; }
 .pow-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
-.pow-btn { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
-.pow-btn-quiet { opacity: .8; border-style: dashed; }
-.pow-field { display: block; margin: 6px 0; font-size: .9em; }
-.pow-field select, .pow-field textarea, .pow-field input { display: block; width: 100%; box-sizing: border-box; font: inherit; margin-top: 2px; }
-.pow-error { color: #c0392b; font-size: .9em; }
-.pow-muted { opacity: .75; font-size: .9em; }
-.pow-checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: .8em; }
-.pow-check { padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(127,127,127,.4); }
-.pow-check-fail { border-color: #c0392b; }
-.pow-check-flag { border-color: #f2a900; }
-.pow-change { border: 1px solid rgba(127,127,127,.35); border-radius: 10px; padding: 6px 8px; margin: 6px 0; }
-.pow-change h3, .pow-h { font-size: .95em; margin: 4px 0; }
-.pow-state { text-transform: uppercase; font-size: .75em; letter-spacing: .04em; }
-.pow-proposal, .pow-history, .pow-list { padding-left: 18px; margin: 4px 0; font-size: .9em; }
+.pow-btn { min-height: 44px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--action); background: var(--action); color: var(--ink); font: inherit; font-size: var(--fs-chrome); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.pow-btn-quiet { background: transparent; border-color: var(--chrome-line); }
+.pow-btn:focus-visible, .pow-link:focus-visible, .pow-change:focus-visible, .pow-field select:focus-visible, .pow-field textarea:focus-visible, .pow-field input:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-field { display: block; margin: 6px 0; font-size: var(--fs-chrome); color: var(--ink); }
+.pow-field select, .pow-field textarea, .pow-field input { display: block; width: 100%; box-sizing: border-box; font: inherit; margin-top: 2px; color: var(--ink); background: var(--chrome-wash); border: 1px solid var(--chrome-line); border-radius: var(--r-sm); min-height: 36px; }
+.pow-field option { color: var(--ink); background: var(--surface); }
+.pow-claim { border-bottom: 1px solid var(--chrome-wash); padding: 2px 0; }
+.pow-claim-name { font-weight: 600; }
+.pow-now { color: var(--muted); font-size: var(--fs-chrome-xs); }
+.pow-error, .pow-why-not { color: var(--caution); font-size: var(--fs-chrome); }
+.pow-error::before, .pow-why-not::before { content: "⚠ "; }
+.pow-muted, .pow-keys { color: var(--muted); font-size: var(--fs-chrome-xs); }
+.pow-saved { color: var(--ink); font-size: var(--fs-chrome); font-weight: 600; }
+.pow-checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--fs-chrome-xs); }
+.pow-check { padding: 1px 6px; border-radius: var(--r-sm); border: 1px solid var(--chrome-line); }
+.pow-check-fail, .pow-check-flag { border-color: var(--caution); color: var(--caution); }
+.pow-change { border: 1px solid var(--chrome-line); border-radius: var(--r-md); padding: 6px 8px; margin: 6px 0; }
+.pow-change h3, .pow-h { font-size: var(--fs-chrome-lg); margin: 4px 0; }
+.pow-state { text-transform: uppercase; font-size: var(--fs-chrome-xs); letter-spacing: .04em; }
+.pow-proposal, .pow-history, .pow-list { padding-left: 18px; margin: 4px 0; font-size: var(--fs-chrome); }
+.pow-closed > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-chrome); min-height: 32px; }
 .pow-account { margin-bottom: 8px; }
 .pow-link { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; min-height: 32px; }
+.pow-links .pow-btn { min-height: 36px; }
 .pow-candidate-line { font-weight: 600; }
-.pow-hint { margin: 0 0 6px; font-size: .85em; color: #f2a900; }
+/* the one candidate mark and the one draft mark, used on every card */
+.pow-mark { display: inline-block; padding: 0 6px; border-radius: var(--r-pill); border: 1px solid var(--caution); color: var(--caution); font-size: var(--fs-chrome-xs); text-transform: uppercase; letter-spacing: .04em; }
+.pow-mark-draft { border-style: dashed; }
+.pow-hint { margin: 0 0 6px; font-size: var(--fs-chrome-xs); color: var(--caution); }
+/* the session note and the nomination pin's bar sit in the map's chrome */
+.pow-session-note, .pow-pin-bar { position: fixed; left: 50%; transform: translateX(-50%); top: var(--safe-top); z-index: 50; max-width: min(92vw, 32rem); background: var(--surface-read); color: var(--ink); border: 1px solid var(--caution); border-radius: var(--r-md); padding: 8px 12px; box-shadow: var(--shadow-2); font-size: var(--fs-chrome); }
+.pow-pin-bar { border-color: var(--action); top: auto; bottom: calc(var(--safe-bottom) + 64px); }
+.pow-session-note a { color: var(--ink); }
+.pow-pin { width: 22px; height: 22px; border-radius: var(--r-pill); background: var(--caution); border: 3px solid var(--surface); box-shadow: var(--shadow-1); cursor: grab; }
+/* a card the panel opened never sits under the map's "Move Closer" hint */
+body.pow-signed-in.card-open #click-hint { visibility: hidden; }
 /* on the phone a signed-in card fills the screen: the map's attribution is
    hidden while it is open (the card's own licence line stays), and the card
    is opaque so nothing on the map shows through it */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   body.pow-signed-in.card-open .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
-  body.pow-signed-in .place-card-popup .maplibregl-popup-content { background: #0f172a; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body.pow-signed-in .place-card-popup .maplibregl-popup-content { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-.pow-sign-in-main { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; }
+.pow-sign-in-main { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; font-family: var(--font); }
 .pow-sign-in-main .pow-btn { margin: 4px 8px 4px 0; }
