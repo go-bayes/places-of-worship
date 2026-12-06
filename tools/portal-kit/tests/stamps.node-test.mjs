@@ -43,7 +43,10 @@ test("a1: the panel and its own files are loaded under a stamp", () => {
   const runtime = readFileSync(join(REPO, "apps/regions/_shared/region-map.js"), "utf8");
   assert.match(runtime, /import\(new URL\("\.\.\/global\/panel\/panel\.js\?v=[A-Za-z0-9]+"/);
   const panel = readFileSync(join(REPO, "apps/global/panel/panel.js"), "utf8");
-  for (const [, ref] of panel.matchAll(/(?:from |new URL\()"(\.\/[^"]+)"/g)) assert.match(ref, /\?v=[A-Za-z0-9]+$/, `${ref} in panel.js carries a stamp`);
+  // a static import is resolved by path for the type check; the map's worker
+  // revalidates it (isPanelFile in apps/map-sw.js)
+  for (const [, ref] of panel.matchAll(/new URL\("(\.\/[^"]+)"/g)) assert.match(ref, /\?v=[A-Za-z0-9]+$/, `${ref} in panel.js carries a stamp`);
+  assert.match(readFileSync(join(REPO, "apps/map-sw.js"), "utf8"), /function isPanelFile[\s\S]*cache: "no-cache"/, "the worker revalidates the panel's files");
   const signIn = readFileSync(join(REPO, "apps/global/sign-in.html"), "utf8");
   for (const [, ref] of signIn.matchAll(/(?:src|href)="(panel\/[^"]+)"/g)) assert.match(ref, /\?v=[A-Za-z0-9]+$/, `${ref} in sign-in.html carries a stamp`);
 });

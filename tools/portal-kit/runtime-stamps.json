@@ -1,23 +1,17 @@
 {
-  "sw_version": "20261207d",
+  "sw_version": "20261207e",
   "files": {
-    "apps/global/panel/labels.js": {
-      "stamps": [
-        "20261213a"
-      ],
-      "sha256": "923323aac84415bba2500913d16af689cd0e95aeaed76389120b67bf4d7e5122"
-    },
     "apps/global/panel/panel.css": {
       "stamps": [
-        "20261213a"
+        "20261213b"
       ],
-      "sha256": "c5777d7f1ac0467578f231486588dbbb753d619d06d3556e05223f1a23afda78"
+      "sha256": "891cfb9e34fa39c5e2218227bb4fcd95f2eac6ae97180c9fc19d91501dc87bb1"
     },
     "apps/global/panel/panel.js": {
       "stamps": [
-        "20261213a"
+        "20261213b"
       ],
-      "sha256": "1a4671e36ffc0f5addb0b320892149e015d75b3526dd91faf173ec36365a67ea"
+      "sha256": "8283d66f91bbd3516f3fc3918c68a0a1264281871fb1841dc3f13d384139b48f"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
@@ -27,9 +21,9 @@
     },
     "apps/global/styles/maplibre-flat.min.css": {
       "stamps": [
-        "20261212f"
+        "20261213b"
       ],
-      "sha256": "496cd21c829f68e02da3530be92620ae3133f96d7539beb3e8780ea514e6cdc6"
+      "sha256": "c353064df5a1cd8f4614d232ed40b0ac77511090b4f22d3a72f0fad184b683c8"
     },
     "apps/regions/_shared/map-data-panel.css": {
       "stamps": [
@@ -63,9 +57,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261213a"
+        "20261213b"
       ],
-      "sha256": "11f3fdcfa6fbb38943e162c99597b2e3ac7c4da6fee53a0badc8da3b1b73369e"
+      "sha256": "3defdad862451ce656e5009c89a6ee19a38ecd3b7bff66f20ef7883e068a4083"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [

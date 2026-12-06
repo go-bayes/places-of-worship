@@ -47,6 +47,12 @@ a.pow-prov:focus-visible { outline: 2px solid var(--action); outline-offset: 2px
 /* the session note and the nomination pin's bar sit in the map's chrome */
 .pow-session-note, .pow-pin-bar { position: fixed; left: 50%; transform: translateX(-50%); top: var(--safe-top); z-index: 50; max-width: min(92vw, 32rem); background: var(--surface-read); color: var(--ink); border: 1px solid var(--caution); border-radius: var(--r-md); padding: 8px 12px; box-shadow: var(--shadow-2); font-size: var(--fs-chrome); }
 .pow-pin-bar { border-color: var(--action); top: auto; bottom: calc(var(--safe-bottom) + 64px); }
+/* on the phone the session note sits at the foot of the screen, and an open
+   card leaves room for it, so the card's title is never covered */
+@media (max-width: 640px) {
+  .pow-session-note { top: auto; bottom: calc(var(--safe-bottom) + 8px); }
+  body.pow-has-note .place-card-popup .maplibregl-popup-content { padding-bottom: 120px; }
+}
 .pow-session-note a { color: var(--ink); }
 .pow-pin { width: 22px; height: 22px; border-radius: var(--r-pill); background: var(--caution); border: 3px solid var(--surface); box-shadow: var(--shadow-1); cursor: grab; }
 /* a card the panel opened never sits under the map's "Move Closer" hint */
@@ -64,8 +70,18 @@ body.pow-signed-in.card-open #click-hint { visibility: hidden; }
 .pow-queue { position: fixed; top: var(--safe-top); right: var(--safe-right); bottom: var(--safe-bottom); width: min(420px, 92vw); overflow-y: auto; z-index: 40; background: var(--surface-read); color: var(--ink); border: 1px solid var(--chrome-line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); padding: 10px 12px; font-size: var(--fs-chrome); }
 .pow-queue-head { justify-content: space-between; align-items: center; }
 .pow-lanes .pow-btn { min-height: 36px; font-size: var(--fs-chrome-xs); }
-.pow-sample { padding-left: 18px; }
+/* the sample: compact rows, each one focusable for its R and W keys */
+.pow-sample { padding-left: 18px; margin: 4px 0; }
+.pow-sample > li { margin: 0 0 4px; border-radius: var(--r-md); }
+.pow-sample > li:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-sample .pow-field { margin: 0; padding: 2px 8px 4px; }
+.pow-sample .pow-field > p { margin: 2px 0; }
 .pow-sample legend { font-weight: 600; }
+.pow-sample .pow-links, .pow-sample .pow-verdict { margin: 2px 0; }
+.pow-sample .pow-links .pow-btn { min-height: 32px; padding: 0 8px; font-size: var(--fs-chrome-xs); }
+/* a group of choices, drawn in the map's tokens rather than the browser's box */
+fieldset.pow-field { border: 1px solid var(--chrome-line); border-radius: var(--r-md); padding: 4px 8px 6px; min-width: 0; }
+fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color: var(--ink); }
 @media (max-width: 640px) {
   .pow-queue { top: 0; right: 0; bottom: 0; left: 0; width: auto; border-radius: 0; }
   /* the signed-in card on a phone: the decisions first, the checks after them;

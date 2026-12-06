@@ -16,7 +16,10 @@
 // the new state; a request is never sent under an account other than the
 // one the panel was opened for.
 
-import { labelOf, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js?v=20261213a";
+// a static import carries no stamp (the type check resolves it by path); the
+// map's worker revalidates every panel file with the host, so a stale copy
+// is not taken from the browser's cache
+import { labelOf, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
@@ -185,6 +188,19 @@ function newSubmissionId() {
 
 // ---- links out, as the place card has them ---------------------------------
 /** @param {{ lat: number, lon: number }} loc */
+// the name a person knows a place by: the change's label, else the name it
+// proposes, else its identifier, else "Unnamed place" with its tradition.
+// a place key (osm:n…) is never shown
+/** @param {any} c */
+function placeNameOf(c) {
+  if (c.place_label) return String(c.place_label);
+  const named = (c.proposal || []).find((/** @type {any} */ p) => p.facet === "name" && p.value);
+  if (named) return String(named.value);
+  if (c.place_id) return String(c.place_id);
+  const trad = (c.proposal || []).find((/** @type {any} */ p) => p.facet === "tradition" && p.value);
+  return `Unnamed place${trad ? ` (${labelOf("tradition", trad.value)})` : ""}`;
+}
+/** @param {{ lat: number, lon: number }} loc */
 function placeLinks(loc) {
   const lat = loc.lat.toFixed(6);
   const lon = loc.lon.toFixed(6);
@@ -266,6 +282,8 @@ function changeHtml(change, session) {
     parts.push(`<label class="pow-field">Note (needed to decline)<input class="pow-note" type="text" maxlength="2000" aria-describedby="${noteId}"></label><p class="pow-keys pow-muted" id="${noteId}">Keys: ${failed.length || change.blocked ? "" : "A accepts, "}D declines, when the change is selected. In the note, letters are typed into the note; press Esc to leave it.</p>`);
     parts.push(`<div class="pow-row pow-decide">${failed.length || change.blocked ? "" : '<button type="button" class="pow-btn" data-act="accept">Accept</button>'}<button type="button" class="pow-btn pow-btn-quiet" data-act="decline">Decline</button></div>`);
   } else if (change.state === "accepted" && session.roles.includes("pi")) {
+    // what a new place will be registered as, before the release mints it
+    if (change.registers_as && change.registers_as.words) parts.push(`<p class="pow-muted" data-registers="${esc(change.registers_as.country)}">${esc(change.registers_as.words)}</p>`);
     if (change.blocked) parts.push(`<p class="pow-why-not" data-why="release">Release is not offered: ${esc(change.blocked.reason)} ${esc(change.blocked.remedy)}</p>`);
     else if (change.lane === 3) parts.push('<p class="pow-why-not" data-why="release">Release is not offered here: the lead decides lane 3 one by one, from the queue\'s lane 3.</p>');
     else if (change.lane === 1) parts.push('<p class="pow-muted" data-why="release">Lane 1 is released in a batch from the review queue, after a sample check.</p><div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="release">Release this one now</button></div>');
@@ -288,16 +306,40 @@ function changeHtml(change, session) {
 // or 10 km) or withhold, with a reason; never in a batch. the exact point is
 // shown to the lead only, to decide
 const LANE3_PRECISION = /** @type {Record<string, { label: string, digits: number }>} */ ({ "1km": { label: "about 1 km", digits: 2 }, "10km": { label: "about 10 km", digits: 1 } });
+// a lane-3 change the lead may only withhold: a personal detail (C8) is
+// never released, and a change with no location has nothing to generalise.
+// the backend's words when it sends them (withhold_only), else the same
+// reading of the checklist here
+/** @param {any} change @returns {{ reason: string, remedy: string } | null} */
+function withholdOnly(change) {
+  if (change.withhold_only) return change.withhold_only;
+  if (change.checklist.some((/** @type {any} */ c) => c.check === "C8" && (c.result === "flag" || c.result === "fail"))) {
+    return { reason: "It holds a personal detail (C8), and a change with a personal detail is never released.", remedy: "The author can withdraw it and propose it again without the detail." };
+  }
+  if (!change.location) return { reason: "It has no location to generalise, so it cannot be released.", remedy: "The author can withdraw it and propose it again with the place's pin." };
+  return null;
+}
 /** @param {any} change @param {boolean} lead */
 function lane3Html(change, lead) {
   const flags = change.checklist.filter((/** @type {any} */ c) => (c.check === "C8" || c.check === "C9") && c.result !== "pass").map((/** @type {any} */ c) => `${c.check} ${CHECK_NAMES[c.check]}${c.note ? `: ${c.note}` : ""}`);
   const why = flags.length ? `Flagged: ${flags.join("; ")}.` : "Restricted.";
-  if (!lead) return `<p class="pow-why-not" data-why="lane3">Lane 3. ${esc(why)} The lead decides this change on its own: released at a generalised location, or withheld.</p>`;
+  const only = withholdOnly(change);
+  const onlyHtml = only ? `<p class="pow-why-not" data-why="withhold-only">Withhold only: ${esc(only.reason)} ${esc(only.remedy)}</p>` : "";
+  if (!lead) return `<p class="pow-why-not" data-why="lane3">Lane 3. ${esc(why)} The lead decides this change on its own: ${only ? "it can only be withheld" : "released at a generalised location, or withheld"}.</p>${onlyHtml}`;
+  if (only) {
+    return `<section class="pow-lane3" data-lane3="${change.serial}" aria-label="Lane 3 decision for change ${change.serial}">
+    <p class="pow-why-not" data-why="lane3">Lane 3, decided one by one. ${esc(why)}</p>
+    ${onlyHtml}
+    <label class="pow-field">Reason (needed to withhold)<input type="text" name="lane3-reason" maxlength="2000"></label>
+    <div class="pow-row"><button type="button" class="pow-btn" data-act="lane3-withhold">Withhold</button></div>
+  </section>`;
+  }
   const loc = change.location;
   const options = Object.entries(LANE3_PRECISION).map(([key, p], i) => `<label class="pow-choice pow-choice-right"><input type="radio" name="lane3-precision-${change.serial}" value="${key}"${i === 0 ? " checked" : ""}><span>${esc(p.label)}${loc ? ` · ${loc.lat.toFixed(p.digits)}, ${loc.lon.toFixed(p.digits)}` : ""}</span></label>`).join("");
   return `<section class="pow-lane3" data-lane3="${change.serial}" aria-label="Lane 3 decision for change ${change.serial}">
     <p class="pow-why-not" data-why="lane3">Lane 3, decided one by one. ${esc(why)}</p>
     ${loc ? `<p class="pow-muted" data-exact>Exact point, shown to you only: ${loc.lat.toFixed(6)}, ${loc.lon.toFixed(6)}. A release shows the place at the location you choose below.</p>` : '<p class="pow-muted">No location yet.</p>'}
+    ${change.registers_as && change.registers_as.words ? `<p class="pow-muted" data-registers="${esc(change.registers_as.country)}">${esc(change.registers_as.words)}</p>` : ""}
     <fieldset class="pow-field"><legend>Release at a generalised location</legend><div class="pow-row pow-verdict" role="radiogroup">${options}</div></fieldset>
     <label class="pow-field">Reason (needed to release or withhold)<input type="text" name="lane3-reason" maxlength="2000"></label>
     <div class="pow-row"><button type="button" class="pow-btn" data-act="lane3-release">Release at the generalised location</button><button type="button" class="pow-btn pow-btn-quiet" data-act="lane3-withhold">Withhold</button></div>
@@ -329,7 +371,7 @@ export async function start(host) {
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./panel.css?v=20261213a", import.meta.url).href;
+  css.href = new URL("./panel.css?v=20261213b", import.meta.url).href;
   document.head.appendChild(css);
 
   // a note at the top of the page: what happened to the session, and the way on
@@ -343,7 +385,10 @@ export async function start(host) {
       (document.querySelector(".map-chrome") || document.body).appendChild(el);
     }
     el.innerHTML = `<p>${html}</p><button type="button" class="pow-btn pow-btn-quiet" data-act="dismiss-note">Close</button>`;
-    el.querySelector('[data-act="dismiss-note"]')?.addEventListener("click", () => el?.remove());
+    // on the phone the note sits at the foot of the screen and the card makes
+    // room for it, so it never covers the card's title
+    document.body.classList.add("pow-has-note");
+    el.querySelector('[data-act="dismiss-note"]')?.addEventListener("click", () => { el?.remove(); document.body.classList.remove("pow-has-note"); });
   }
   sessionProblem = (message) => {
     showNote(`Your sign-in was refused or has expired (${esc(message)}). Nothing more is sent until you sign in again. <a href="${esc(signInHref())}" data-act="sign-in-again">Sign in again</a>`);
@@ -398,6 +443,20 @@ export async function start(host) {
   window.addEventListener("storage", (event) => {
     if (event.key === SESSION_KEY || event.key === null) sameAccount();
   });
+  // a closed list moves by the arrow keys in every engine: webkit opens its
+  // menu on an arrow key instead, so the panel moves the choice itself (an
+  // arrow with alt still opens the list)
+  document.addEventListener("keydown", (event) => {
+    const el = event.target;
+    if (!(el instanceof HTMLSelectElement) || el.multiple || !el.closest(".pow-panel, .pow-queue, .pow-pin-bar")) return;
+    if ((event.key !== "ArrowDown" && event.key !== "ArrowUp") || event.altKey || event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    const next = el.selectedIndex + (event.key === "ArrowDown" ? 1 : -1);
+    if (next < 0 || next >= el.options.length) return;
+    el.selectedIndex = next;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  }, true);
 
   // drafts of any other account on this browser are never shown, and are cleared
   purgeOtherAccounts(session.user_key);
@@ -696,7 +755,7 @@ export async function start(host) {
       const where = c.location ? placeLinks(c.location) : '<p class="pow-why-not" data-why="no-location">No location yet, so there is no map, Directions or Street View for this change.</p>';
       // the next page is read before the last loaded item is reached
       if (index >= list.length - 5) void loadMore(lane);
-      itemEl.innerHTML = `<p class="pow-muted">Item ${index + 1} of ${total(lane)} · ${esc(c.place_label || c.place_key)}${c.location ? ' · <button type="button" class="pow-link" data-act="show-on-map">Show on the map</button>' : ""}</p>${where}${changeHtml(c, session)}`;
+      itemEl.innerHTML = `<p class="pow-muted">Item ${index + 1} of ${total(lane)} · ${esc(placeNameOf(c))}${c.location ? ' · <button type="button" class="pow-link" data-act="show-on-map">Show on the map</button>' : ""}</p>${where}${changeHtml(c, session)}`;
       const art = /** @type {HTMLElement} */ (itemEl.querySelector(".pow-change"));
       itemEl.querySelector('[data-act="show-on-map"]')?.addEventListener("click", () => { map.flyTo({ center: [c.location.lon, c.location.lat], zoom: 17 }); if (window.matchMedia("(max-width: 640px)").matches) close(); });
       art.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => decide(c, /** @type {HTMLElement} */ (b).dataset.act || "", art)));
@@ -823,7 +882,7 @@ export async function start(host) {
           ? `<h4 class="pow-h">Import sources</h4><ul class="pow-list pow-sources">${srcs.sources.map((/** @type {any} */ s) => `<li data-source="${esc(s.source)}">${badgesHtml([claimSource({ record_ref: `${s.source}:`, licence: s.licence, attribution: s.attribution })])} · ${count(s.open, "open change", "open changes")}, ${s.clean} with every check passing. ${s.signed_off ? `<span class="pow-muted" data-signed-off="true">Signed off by ${esc(s.signed_off.by)} on ${new Date(s.signed_off.at).toISOString().slice(0, 10)}: its clean imports enter the lane-1 batch without a reviewer and are released as not yet reviewed.</span>` : `<button type="button" class="pow-btn pow-btn-quiet" data-act="sign-off" data-source="${esc(s.source)}" data-licence="${esc(s.licence)}" data-attribution="${esc(s.attribution)}">Sign off this source, its licence and attribution</button>`}</li>`).join("")}</ul>`
           : "";
         rel.innerHTML = `<p data-batch-waiting="${waiting.waiting}">Lane 1: ${count(waiting.waiting, "change", "changes")} waiting (${waiting.accepted} accepted by a reviewer; ${waiting.on_rules} ${waiting.on_rules === 1 ? "import" : "imports"} from signed-off sources, released as not yet reviewed).</p>${waiting.waiting ? '<div class="pow-row"><button type="button" class="pow-btn" data-act="prepare">Prepare a batch and draw a sample</button></div>' : '<p class="pow-muted" data-why="prepare">Nothing to batch yet: accept lane-1 changes in the queue, or sign off an import source below.</p>'}<div class="pow-batch"></div>${sourcesHtml}
-          <p>Lane 2, one by one: ${count(acc[2].length, "accepted change", "accepted changes")}.</p><ul class="pow-list">${acc[2].map((c) => `<li>Change ${c.serial} · ${esc(c.place_label || c.place_key)} <button type="button" class="pow-btn pow-btn-quiet" data-release="${c.serial}">Release</button></li>`).join("")}</ul>
+          <p>Lane 2, one by one: ${count(acc[2].length, "accepted change", "accepted changes")}.</p><ul class="pow-list">${acc[2].map((c) => `<li>Change ${c.serial} · ${esc(placeNameOf(c))} <button type="button" class="pow-btn pow-btn-quiet" data-release="${c.serial}">Release</button></li>`).join("")}</ul>
           <p class="pow-muted" data-lane3-note>Lane 3 is never batched: each restricted change is released at a generalised location or withheld, one by one, from the queue's lane 3.</p>`;
         rel.querySelectorAll("button[data-release]").forEach((b) => b.addEventListener("click", async () => {
           try {
@@ -855,7 +914,8 @@ export async function start(host) {
         /** @type {Record<number, string>} */
         const verdicts = {};
         box.innerHTML = `<p>The batch holds ${count(batch.count, "change", "changes")}${batch.on_rules ? `, ${batch.on_rules} of them ${batch.on_rules === 1 ? "an import" : "imports"} from signed-off sources that no reviewer has read` : ""}. Check this sample of ${batch.sample.length}, drawn at random, and mark each one right or wrong. A change marked wrong is not released: it returns to the queue with your mark. Three or more wrong and the batch is not released together.</p>
-          <ol class="pow-sample">${batch.sample.map((/** @type {any} */ c) => `<li data-serial="${c.serial}"><fieldset class="pow-field"><legend>Change ${c.serial} · ${esc(c.place_label || c.place_key)}</legend><p class="pow-prov-line">${provenanceHtml(sourcesOfChange(c), c.review_state)}</p><p class="pow-muted">${c.proposal.map((/** @type {any} */ p) => `${esc(CLAIM_LABEL[p.facet] || p.facet)}: ${esc(labelOf(p.facet, p.value))}, because ${esc(p.reason)}`).join("; ")}</p>${c.location ? placeLinks(c.location) : '<p class="pow-why-not" data-why="no-location">No location yet, so there is no map, Directions or Street View for this change.</p>'}<div class="pow-row pow-verdict" role="radiogroup" aria-label="Change ${c.serial}: right or wrong"><label class="pow-choice pow-choice-right"><input type="radio" name="verdict-${c.serial}" value="right"><span>Right</span></label><label class="pow-choice pow-choice-wrong"><input type="radio" name="verdict-${c.serial}" value="wrong"><span>Wrong</span></label></div></fieldset></li>`).join("")}</ol>
+          <p class="pow-keys pow-muted" id="pow-sample-keys">Keys: R marks the selected change right, W wrong; each mark moves to the next.</p>
+          <ol class="pow-sample" aria-describedby="pow-sample-keys">${batch.sample.map((/** @type {any} */ c) => `<li data-serial="${c.serial}" tabindex="0"><fieldset class="pow-field"><legend>Change ${c.serial} · ${esc(placeNameOf(c))}</legend><p class="pow-prov-line">${provenanceHtml(sourcesOfChange(c), c.review_state)}</p><p class="pow-muted">${c.proposal.map((/** @type {any} */ p) => `${esc(CLAIM_LABEL[p.facet] || p.facet)}: ${esc(labelOf(p.facet, p.value))}, because ${esc(p.reason)}`).join("; ")}</p>${c.location ? placeLinks(c.location) : '<p class="pow-why-not" data-why="no-location">No location yet, so there is no map, Directions or Street View for this change.</p>'}<div class="pow-row pow-verdict" role="radiogroup" aria-label="Change ${c.serial}: right or wrong"><label class="pow-choice pow-choice-right"><input type="radio" name="verdict-${c.serial}" value="right"><span>Right</span></label><label class="pow-choice pow-choice-wrong"><input type="radio" name="verdict-${c.serial}" value="wrong"><span>Wrong</span></label></div></fieldset></li>`).join("")}</ol>
           <div class="pow-row"><button type="button" class="pow-btn" data-act="release-batch" disabled>Release ${count(batch.count, "change", "changes")}</button></div><p class="pow-why-not" data-why="batch"></p>`;
         const go = /** @type {HTMLButtonElement} */ (box.querySelector('[data-act="release-batch"]'));
         const why = /** @type {HTMLElement} */ (box.querySelector('[data-why="batch"]'));
@@ -872,6 +932,21 @@ export async function start(host) {
         };
         update();
         box.querySelectorAll('input[type="radio"]').forEach((r) => r.addEventListener("change", () => { const i = /** @type {HTMLInputElement} */ (r); verdicts[Number(i.name.slice(8))] = i.value; update(); }));
+        // R and W mark the sampled change that holds focus, then focus moves on
+        box.querySelector(".pow-sample")?.addEventListener("keydown", (ev) => {
+          const event = /** @type {KeyboardEvent} */ (ev);
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          const key = event.key.toLowerCase();
+          if (key !== "r" && key !== "w") return;
+          const li = /** @type {HTMLElement | null} */ (event.target instanceof Element ? event.target.closest(".pow-sample > li") : null);
+          const input = /** @type {HTMLInputElement | null} */ (li?.querySelector(`input[value="${key === "r" ? "right" : "wrong"}"]`) || null);
+          if (!li || !input) return;
+          event.preventDefault();
+          input.checked = true;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          const next = /** @type {HTMLElement | null} */ (li.nextElementSibling);
+          (next || li).focus();
+        });
         go.addEventListener("click", async () => {
           go.disabled = true;
           try {
