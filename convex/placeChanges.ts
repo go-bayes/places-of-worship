@@ -379,7 +379,10 @@ function checkShape(c: NewChange): void {
 
 // open changes by others on the place; for a new place, open changes,
 // released new places and portal candidates within 50 m
-async function nearbyCount(ctx: MutationCtx, user: Doc<"users">, c: NewChange): Promise<number> {
+// the open tasks with no openstreetmap identity, read once per mutation however
+// many rows an import carries
+type TaskCache = { unmatched?: Doc<"tasks">[] };
+async function nearbyCount(ctx: MutationCtx, user: Doc<"users">, c: NewChange, cache: TaskCache = {}): Promise<number> {
   if (c.placeKey !== "new") {
     const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", c.placeKey)).collect();
     return rows.filter((r) => r.state === "open" && r.author_user_id !== user._id).length;
@@ -391,15 +394,15 @@ async function nearbyCount(ctx: MutationCtx, user: Doc<"users">, c: NewChange): 
     const rows = await ctx.db.query("place_changes").withIndex("by_grid_cell", (q) => q.eq("grid_cell", cell)).collect();
     n += rows.filter((r) => r.author_user_id !== user._id && (r.state === "open" || r.state === "released" || r.state === "accepted") && r.location && metres(here, r.location) <= NEAR_M).length;
   }
-  const tasks = await ctx.db.query("tasks").withIndex("by_osm", (q) => q.eq("matched_osm_id", undefined)).take(2000);
-  n += tasks.filter((t) => {
+  cache.unmatched ??= await ctx.db.query("tasks").withIndex("by_osm", (q) => q.eq("matched_osm_id", undefined)).take(2000);
+  n += cache.unmatched.filter((t) => {
     const coords = t.geometry && Array.isArray(t.geometry.coordinates) ? t.geometry.coordinates : null;
     return coords && !TERMINAL_TASK.includes(String(t.status)) && metres(here, { lat: Number(coords[1]), lon: Number(coords[0]) }) <= NEAR_M;
   }).length;
   return n;
 }
 
-async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange): Promise<{ serial: number; repeated: boolean; place_key: string }> {
+async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, cache: TaskCache = {}): Promise<{ serial: number; repeated: boolean; place_key: string }> {
   checkShape(c);
   // the same submission returns the first change
   const repeat = await ctx.db.query("place_changes").withIndex("by_submission_key", (q) => q.eq("submission_key", c.submissionKey)).unique();
@@ -424,7 +427,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange):
     location: c.location ?? null,
     countryCode: c.countryCode ?? null,
     isNewPlace: c.placeKey === "new",
-    nearbyOpen: await nearbyCount(ctx, user, c),
+    nearbyOpen: await nearbyCount(ctx, user, c, cache),
     nearbyKnown: c.nearbyKnown,
   }, now, WORLD_INTAKE_BOUNDS);
   const last = await ctx.db.query("place_changes").withIndex("by_serial").order("desc").first();
@@ -1090,6 +1093,7 @@ export const proposeFromImport = mutation({
     if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(args.importBatchId)) throw new Error("The import batch identifier is malformed.");
     if (args.rows.length < 1 || args.rows.length > IMPORT_ROWS) throw new Error(`An import call carries between 1 and ${IMPORT_ROWS} rows.`);
     const results = [];
+    const cache: TaskCache = {};
     for (const r of args.rows) {
       if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(r.clientRowId)) throw new Error("A row identifier is malformed.");
       assertText("source claim", JSON.stringify(r.sourceClaim), 8000);
@@ -1105,7 +1109,7 @@ export const proposeFromImport = mutation({
         nearbyKnown: r.nearbyKnown,
         importBatchId: args.importBatchId,
         clientRowId: r.clientRowId,
-      });
+      }, cache);
       results.push({ clientRowId: r.clientRowId, ...out });
     }
     return { results };

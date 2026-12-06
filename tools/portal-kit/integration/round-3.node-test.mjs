@@ -256,6 +256,12 @@ test("b5: the lead releases a lane-3 change one by one at a generalised location
   assert.equal(after.accepted, before.accepted + 1);
 });
 
+test("round 3's new functions refuse a caller who is not signed in", { skip }, async () => {
+  await assert.rejects(raw(null, "query", "placeChanges:releasedPlaces", {}));
+  await assert.rejects(raw(null, "mutation", "placeChanges:decideLane3", { expectedUserKey: "x", serial: 1, action: "withhold", reason: "none given" }));
+  await assert.rejects(raw(null, "query", "placeChanges:contributorCounts", {}));
+});
+
 test("b6: a contributor reads their own counts and only their own", { skip }, async () => {
   const mine = await key("kit-ra");
   const ra = await call("kit-ra", "query", "placeChanges:contributorCounts", {});
