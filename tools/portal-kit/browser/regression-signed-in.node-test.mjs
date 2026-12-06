@@ -222,3 +222,148 @@ test("row 20 (375 px): letters typed in a reviewer's note go into the note and d
   assert.deepEqual(quietErrors(r.errors), []);
   await r.ctx.close();
 });
+
+
+// ---- added by the regression checker of round 3 ------------------------------
+// row 29 at the phone width (the two-tab hard gate was tested at laptop size
+// only), and two checks on the reviewer's queue behind lane a's a3 test: the
+// lane's count against what N can reach, and N pressed while a page loads
+const keys29 = new Map();
+async function api29(who, kind, path, args) {
+  const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD);
+  const res = await fetch(`${cloud}/api/${kind}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${mintToken(loadOrCreateKeys(KEYS_PATH), who)}` }, body: JSON.stringify({ path, args, format: "json" }) });
+  const out = await res.json();
+  if (out.status !== "success") throw new Error(out.errorMessage);
+  return out.value;
+}
+async function as29(who, kind, path, args) {
+  if (kind === "mutation" && !keys29.has(who)) keys29.set(who, (await api29(who, "query", "placeChanges:session", {})).user_key);
+  return api29(who, kind, path, kind === "mutation" ? { expectedUserKey: keys29.get(who), ...args } : args);
+}
+async function proposeNew29(who) {
+  const location = { lat: Number((-44.5 + Math.random() * 2).toFixed(6)), lon: Number((169.5 + Math.random() * 2).toFixed(6)) };
+  const id = `r29${Date.now()}${Math.random().toString(16).slice(2, 10)}`;
+  return as29(who, "mutation", "placeChanges:propose", { clientSubmissionId: id, placeKey: "new", placeLabel: `Fixture Regress Chapel ${id.slice(-6)}`, location, baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: "Signboard and parish notice read so" }], nearbyKnown: [] });
+}
+// every open lane-1 change, paged, as the reviewer sees it
+async function laneOne(who) {
+  const first = await as29(who, "query", "placeChanges:queue", { state: "open", lane: 1 });
+  const items = [...first.items];
+  let page = first.pages["open:1"];
+  while (page && !page.is_done) {
+    const next = await as29(who, "query", "placeChanges:queue", { state: "open", lane: 1, cursor: page.continue_cursor });
+    items.push(...next.items);
+    page = next.pages["open:1"];
+  }
+  return { count: Number(first.counts.open[1]), items };
+}
+async function openQueue29(t) {
+  await t.page.click(t.phone ? "#contribute-go" : "#contribute-toggle");
+  await t.page.locator("#pow-account").waitFor({ timeout: 10000 });
+  await t.page.waitForTimeout(400);
+  await t.page.click("#pow-queue-open");
+  const pane = t.page.locator(".pow-queue");
+  await pane.locator('[data-lane="1"]').click({ timeout: 30000 });
+  return pane;
+}
+const position = (page) => page.evaluate(() => {
+  const m = /^Item (\d+) of (\d+) /.exec(document.querySelector(".pow-queue-item > p.pow-muted")?.textContent || "");
+  return m ? { at: Number(m[1]), of: Number(m[2]) } : null;
+});
+
+test("row 29 (375 px): two tabs: another account signing in elsewhere closes this tab's editor and hides the first account's draft; nothing is sent under the wrong account", { skip }, async () => {
+  const t = await open(PHONE);
+  await signInAs(t.page, "kit-ra");
+  const card = await openPlaceByName(t, CATHEDRAL.name);
+  await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+  await editor(card);
+  await card.locator('select[name="tradition"]').selectOption("other");
+  await typeReason(card, "tradition", "first account private draft on the phone");
+  await t.page.waitForTimeout(400);
+  const second = await t.ctx.newPage();
+  await signInAs(second, "kit-reviewer");
+  await t.page.waitForFunction(() => !document.querySelector(".pow-form") && !document.body.innerText.includes("first account private draft on the phone"), null, { timeout: 8000 });
+  await t.page.waitForFunction(() => (document.body.dataset.powRoles || "").includes("reviewer"), null, { timeout: 15000 });
+  await t.page.locator(".pow-session-note").waitFor({ timeout: 8000 });
+  const sent = t.requests.filter((r) => r.page === t.page && /\/api\/mutation/.test(r.url));
+  assert.deepEqual(sent.map((r) => r.body), []);
+  assert.deepEqual(quietErrors(t.errors), []);
+  await t.ctx.close();
+});
+
+test("row 29 (375 px): two tabs: a save from a tab the account left is refused in the browser before it is sent", { skip }, async () => {
+  const t = await open(PHONE);
+  await signInAs(t.page, "kit-ra");
+  const card = await openPlaceByName(t, CATHEDRAL.name);
+  await card.locator(".pow-panel").waitFor({ timeout: 30000 });
+  await editor(card);
+  await card.locator('select[name="tradition"]').selectOption("other");
+  await typeReason(card, "tradition", "typed on the phone before the account changed");
+  await t.page.evaluate(async () => {
+    const { token } = await (await fetch("/__kit/token?subject=kit-reviewer")).json();
+    localStorage.setItem("powConvexAuth:v1", JSON.stringify({ token, saved_at: Date.now() }));
+  });
+  const before = t.requests.filter((r) => r.page === t.page && /\/api\/mutation/.test(r.url)).length;
+  await card.locator('button[type="submit"]').tap();
+  await t.page.waitForTimeout(800);
+  const after = t.requests.filter((r) => r.page === t.page && /\/api\/mutation/.test(r.url)).length;
+  assert.equal(after - before, 0, "no mutation may go out under the other account's token");
+  await t.page.locator(".pow-session-note").waitFor({ timeout: 8000 });
+  await t.ctx.close();
+});
+
+test("a3 check (laptop): the lane-1 count the reviewer sees equals the items N can reach", { skip }, async () => {
+  // one lane-1 change the reviewer proposed: open in lane 1, but not one the
+  // reviewer may decide
+  await proposeNew29("kit-reviewer");
+  const { count, items } = await laneOne("kit-reviewer");
+  const decidable = items.filter((c) => !c.blocked).length;
+  assert.equal(decidable, items.length, "a lane read lists only what the reviewer can decide");
+  // the reviewer's own change is counted under "Cannot be accepted yet"
+  const whole = await as29("kit-reviewer", "query", "placeChanges:queue", { state: "open" });
+  const asLead = await as29("kit-lead", "query", "placeChanges:queue", { state: "open", lane: 1 });
+  assert.ok(whole.counts.open.blocked >= 1, "the filter's count includes the reviewer's own change");
+  const sum = (c) => c.open[1] + c.open[2] + c.open[3] + c.open.blocked;
+  assert.equal(sum(asLead.counts), sum(whole.counts), "each viewer's lanes and filter add up to the same open changes");
+  console.log(`a3 check: lane 1 count ${count}; listed ${items.length}; decidable by the reviewer ${decidable}`);
+  const t = await open(LAPTOP);
+  await signInAs(t.page, "kit-reviewer");
+  await openQueue29(t);
+  let last = await position(t.page);
+  for (let i = 0; i < count + 5; i += 1) {
+    await t.page.keyboard.press("n");
+    await t.page.waitForTimeout(60);
+  }
+  await t.page.waitForTimeout(1500);
+  last = await position(t.page);
+  console.log(`a3 check: N walked to item ${last?.at} of ${last?.of}`);
+  await t.ctx.close();
+  assert.equal(last.of, count);
+  assert.equal(last.at, last.of, "N reaches the last item the lane's count promises");
+});
+
+test("a3 check (laptop): N pressed while the next page loads moves one item per press", { skip }, async () => {
+  // more than a page of decidable lane-1 changes
+  let { items } = await laneOne("kit-reviewer");
+  for (let n = items.filter((c) => !c.blocked).length; n < 62; n += 1) await proposeNew29("kit-ra");
+  const t = await open(LAPTOP);
+  await signInAs(t.page, "kit-reviewer");
+  // pages after the first answer slowly
+  await t.page.route("**/api/query", async (route) => {
+    if (/"cursor":"/.test(route.request().postData() || "")) await new Promise((r) => setTimeout(r, 1500));
+    return route.continue();
+  });
+  await openQueue29(t);
+  const start = await position(t.page);
+  // walk to the last item of the first page, one press at a time
+  for (let i = 1; i < 50; i += 1) { await t.page.keyboard.press("n"); await t.page.waitForTimeout(20); }
+  const edge = await position(t.page);
+  // five presses while the next page is still loading
+  for (let i = 0; i < 5; i += 1) await t.page.keyboard.press("n");
+  await t.page.waitForTimeout(4000);
+  const end = await position(t.page);
+  console.log(`a3 check: start ${start?.at}, edge ${edge?.at}, after five fast presses ${end?.at} of ${end?.of}`);
+  await t.ctx.close();
+  // 49 presses to the edge and five more: 54 in all, each one item
+  assert.equal(end.at, Math.min(start.at + 54, end.of), "each press moves one item, none skipped");
+});

@@ -64,6 +64,18 @@ export function pointInCountryBox(point: { lat: number; lon: number }, code: str
   return point.lat >= box.south && point.lat <= box.north && lonWithin(point.lon, box.west, box.east);
 }
 
+// the country a point lies in, read from the same bounding boxes as c3: the
+// one country whose box holds the point; where boxes overlap, the stated
+// country only if the point lies in its box; otherwise null (no country can
+// be published, and the identifier takes ZZ)
+export function countryAtPoint(point: { lat: number; lon: number }, stated: string | null | undefined, bounds: CountryBounds = WORLD_INTAKE_BOUNDS): string | null {
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon) || Math.abs(point.lat) > 90 || Math.abs(point.lon) > 180) return null;
+  const within = Object.keys(bounds).filter((code) => pointInCountryBox(point, code, bounds));
+  if (within.length === 1) return within[0]!;
+  const s = (stated ?? "").toUpperCase();
+  return within.length > 1 && within.includes(s) ? s : null;
+}
+
 // a period of use: "<start>/<end>" in whole years, either side empty when unknown or ongoing
 export const PERIOD = /^(\d{1,4})?\/(\d{1,4})?$/;
 

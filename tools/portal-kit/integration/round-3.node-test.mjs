@@ -256,6 +256,37 @@ test("b5: the lead releases a lane-3 change one by one at a generalised location
   assert.equal(after.accepted, before.accepted + 1);
 });
 
+// repair of round 3 (q2): the country of a new place's identifier is read by
+// the backend from the point, never taken from the browser
+test("q2: a new place is minted with the country of its point, sent with no country, near Wellington, in Canterbury and in lane 3", { skip }, async () => {
+  const jitter = () => Math.random() * 0.02;
+  const points = [
+    ["Wellington", { lat: -41.215 - jitter(), lon: 174.905 + jitter() }],
+    ["Canterbury", { lat: -43.62 - jitter(), lon: 171.75 + jitter() }],
+  ];
+  for (const [where, location] of points) {
+    const p = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: `Synthetic Chapel near ${where}`, location, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [entry("tradition", "christian")] });
+    await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: p.serial, outcome: "accepted", note: "" });
+    const rel = await call("kit-lead", "mutation", "placeChanges:release", { serial: p.serial, note: "" });
+    assert.match(rel.place_id, /^NZ-\d{2}-\d{2}-\d{5}$/, `${where}: ${rel.place_id}`);
+    assert.equal(checkPlaceId(rel.place_id).ok, true);
+    const bundle = await call("kit-lead", "query", "placeChanges:releaseBundle", { bundleId: rel.bundle_id });
+    const row = JSON.parse(bundle.files.find((f) => f.filename === "place_changes.jsonl").text);
+    assert.equal(row.country_code, "NZ", "the bundle's row carries the country too");
+  }
+  // lane 3, released one by one at a generalised location
+  const three = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: "Synthetic Home Chapel", location: { lat: -43.71 - jitter(), lon: 172.02 + jitter() }, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [entry("worship_use", "in_use", "meets in a private residence")] });
+  assert.equal(three.lane, 3);
+  const done = await call("kit-lead", "mutation", "placeChanges:decideLane3", { serial: three.serial, action: "release", precision: "10km", reason: "the gathering is public; the house is not shown" });
+  const overlay = (await call("kit-ra", "query", "placeChanges:releasedPlaces", {})).places.find((x) => x.place_key === three.place_key);
+  assert.match(overlay.place_id ?? done.place_id ?? "", /^NZ-\d{2}-\d{2}-\d{5}$/);
+  // a point in no country's box gets ZZ, as the ruled form says
+  const sea = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: "Synthetic Ship Chapel", location: { lat: -30.5 - jitter(), lon: -140.5 }, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [entry("tradition", "christian")] });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: sea.serial, outcome: "accepted", note: "" });
+  const rel = await call("kit-lead", "mutation", "placeChanges:release", { serial: sea.serial, note: "" });
+  assert.match(rel.place_id, /^ZZ-/);
+});
+
 test("round 3's new functions refuse a caller who is not signed in", { skip }, async () => {
   await assert.rejects(raw(null, "query", "placeChanges:releasedPlaces", {}));
   await assert.rejects(raw(null, "mutation", "placeChanges:decideLane3", { expectedUserKey: "x", serial: 1, action: "withhold", reason: "none given" }));

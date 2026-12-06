@@ -15,7 +15,7 @@ registerHooks({
 });
 const { drawSample, seededOrder, generalise, mintPlaceId, registrationCountry } = await import("./placeChangeRelease.ts");
 const { checkPlaceId } = await import("./placeIdentifier.ts");
-const { runChecks } = await import("./placeChangeChecks.ts");
+const { runChecks, countryAtPoint } = await import("./placeChangeChecks.ts");
 
 test("b2: the sample is a strict subset drawn again from its recorded seed", () => {
   const serials = Array.from({ length: 500 }, (_, i) => 10001 + i);
@@ -62,4 +62,13 @@ test("b4: c9 still flags a private residence and a wāhi tapu", () => {
   assert.equal(c9({ basis: "the owners asked: do not publish", proposal: [{ facet: "tradition", value: "christian", reason: "sign" }] }), "flag");
   assert.equal(c9({ proposal: [{ facet: "tradition", value: "other", reason: "a wāhi tapu beside the marae" }] }), "flag");
   assert.equal(c9({ authorKind: "import", sourceClaim: { release: "r", licence: "l", attribution: "a", verbatim: { name: "Hall", note: "private residence since 1980" } }, proposal: [{ facet: "tradition", value: "christian", reason: "source" }] }), "flag");
+});
+
+test("q2: the country of a new place is read from its point, not from the browser", () => {
+  assert.equal(countryAtPoint({ lat: -41.2865, lon: 174.7762 }, null), "NZ", "Wellington");
+  assert.equal(countryAtPoint({ lat: -43.5321, lon: 172.6362 }, undefined), "NZ", "Christchurch, Canterbury");
+  assert.equal(countryAtPoint({ lat: -43.5321, lon: 172.6362 }, "AU"), "NZ", "a stated country the point is not in is ignored");
+  assert.equal(countryAtPoint({ lat: -30.5, lon: -140.5 }, "NZ"), null, "open sea: no country, so ZZ");
+  assert.equal(registrationCountry(countryAtPoint({ lat: -30.5, lon: -140.5 }, null)), "ZZ");
+  assert.equal(countryAtPoint({ lat: 95, lon: 0 }, null), null);
 });

@@ -15,7 +15,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { canReview, requireUser, type ProjectRole } from "./lib/auth";
-import { failedChecks, hasFailure, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
+import { countryAtPoint, failedChecks, hasFailure, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { composePlaceChangeBundle, type ReleasedChangeRow } from "./lib/placeChangeBundle";
 import { WORLD_INTAKE_BOUNDS } from "./lib/countryRegistry.generated";
@@ -67,9 +67,18 @@ async function resolvePlaceKey(ctx: QueryCtx | MutationCtx, placeKey: string, fo
   return placeKey;
 }
 
-// the counter a change is counted under
-function countKey(row: { state: string; lane: number; checklist: unknown }): string {
-  return row.state === "open" && hasFailure(row.checklist as ChecklistEntry[]) ? "open:blocked" : `${row.state}:${row.lane}`;
+// the counter a change is counted under: an open change with a failed check,
+// or one a later release overtook (stale), cannot be accepted yet
+function countKey(row: { state: string; lane: number; checklist: unknown; stale?: boolean }): string {
+  return row.state === "open" && (hasFailure(row.checklist as ChecklistEntry[]) || row.stale === true) ? "open:blocked" : `${row.state}:${row.lane}`;
+}
+// each change is counted twice: under its key, and under its key for its
+// author, so a reviewer's queue can leave out the changes they proposed
+const authorKey = (key: string, author: unknown) => `${key}@${String(author)}`;
+async function bumpRow(ctx: MutationCtx, row: { state: string; lane: number; checklist: unknown; stale?: boolean; author_user_id: unknown }, by: number): Promise<void> {
+  const key = countKey(row);
+  await bump(ctx, key, by);
+  await bump(ctx, authorKey(key, row.author_user_id), by);
 }
 async function bump(ctx: MutationCtx, key: string, by: number): Promise<void> {
   const row = await ctx.db.query("place_change_counts").withIndex("by_key", (q) => q.eq("key", key)).unique();
@@ -88,8 +97,8 @@ async function patchChange(ctx: MutationCtx, row: Doc<"place_changes">, patch: C
   const before = countKey(row);
   const after = countKey(next);
   if (before !== after) {
-    await bump(ctx, before, -1);
-    await bump(ctx, after, 1);
+    await bumpRow(ctx, row, -1);
+    await bumpRow(ctx, next, 1);
   }
   return next;
 }
@@ -461,7 +470,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, 
     updated_at: now,
   });
   await appendEvent(ctx, serial, "opened", user, authorKind, now);
-  await bump(ctx, countKey({ state: "open", lane, checklist }), 1);
+  await bumpRow(ctx, { state: "open", lane, checklist, author_user_id: user._id }, 1);
   return { serial, repeated: false, place_key: placeKey };
 }
 
@@ -607,12 +616,17 @@ export const queue = query({
     if (args.cursor && !(args.lane && args.state)) throw new Error("A cursor pages one lane: name the lane and the state with it.");
     const after = args.cursor ? Number(args.cursor) : null;
     if (after !== null && !Number.isFinite(after)) throw new Error("The cursor is malformed.");
+    // open counts are the viewer's: a change they proposed is not theirs to
+    // decide, so it counts under "blocked" (cannot be accepted yet) with the
+    // failed and the stale ones
     const counts = { open: { 1: 0, 2: 0, 3: 0, blocked: 0 }, accepted: { 1: 0, 2: 0, 3: 0 } };
+    counts.open.blocked = await readCount(ctx, "open:blocked");
     for (const lane of [1, 2, 3] as const) {
-      counts.open[lane] = await readCount(ctx, `open:${lane}`);
+      const own = await readCount(ctx, authorKey(`open:${lane}`, user._id));
+      counts.open[lane] = (await readCount(ctx, `open:${lane}`)) - own;
+      counts.open.blocked += own;
       counts.accepted[lane] = await readCount(ctx, `accepted:${lane}`);
     }
-    counts.open.blocked = await readCount(ctx, "open:blocked");
     const items = [];
     const pages: Record<string, { continue_cursor: string | null; is_done: boolean }> = {};
     const reads = newReads();
@@ -626,7 +640,7 @@ export const queue = query({
         const page = rows.slice(0, size);
         pages[`${state}:${lane}`] = { continue_cursor: rows.length > size ? String(page[page.length - 1]!._creationTime) : null, is_done: rows.length <= size };
         for (const r of page) {
-          const blocked = state === "open" && hasFailure(r.checklist as ChecklistEntry[]);
+          const blocked = state === "open" && (hasFailure(r.checklist as ChecklistEntry[]) || r.stale === true || r.author_user_id === user._id);
           // a lane asked for by name lists only what is in it; blocked changes
           // are listed when the whole queue is read
           if (blocked && args.lane) continue;
@@ -671,14 +685,25 @@ async function releaseOne(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_
   if (stale) throw new Error(`Change ${row.change_serial} was accepted on ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes. It cannot be released.`);
   const placeVersionAfter = `v${row.change_serial}`;
   let placeId = row.place_id;
+  let countryPatch: { country_code?: string } = {};
   if (isNewOrigin(row) && !placeId) {
-    const country = registrationCountry(row.country_code);
+    // the country of the point, by the backend's own lookup (c3's boxes);
+    // the browser's stated country only settles a point inside two boxes
+    const country = registrationCountry(row.location ? countryAtPoint(row.location, row.country_code) : null);
+    if (country !== "ZZ" && row.country_code !== country) countryPatch = { country_code: country };
     placeId = await mintPlaceId(country, async (id) => (await ctx.db.query("place_identifiers").withIndex("by_place_id", (q) => q.eq("place_id", id)).first()) !== null);
     await ctx.db.insert("place_identifiers", { place_id: placeId, place_key: row.place_key, change_serial: row.change_serial, country_code: country, minted_by: user._id, minted_at: now });
   }
   const releaseHash = sha256(canonicalJson({ change_serial: row.change_serial, decision_hash: row.decision.decision_hash, by: String(user._id), at: now, place_version: placeVersionAfter, batch_id: batchId ?? null, ...(generalised ? { generalised } : {}) }));
-  const done = await patchChange(ctx, row, { state: "released", ...(placeId ? { place_id: placeId } : {}), release: { by: user._id, at: now, note, release_hash: releaseHash, place_version: placeVersionAfter, ...(batchId ? { batch_id: batchId } : {}), ...(generalised ? { generalised } : {}) }, updated_at: now });
+  const done = await patchChange(ctx, row, { state: "released", ...countryPatch, ...(placeId ? { place_id: placeId } : {}), release: { by: user._id, at: now, note, release_hash: releaseHash, place_version: placeVersionAfter, ...(batchId ? { batch_id: batchId } : {}), ...(generalised ? { generalised } : {}) }, updated_at: now });
   await appendEvent(ctx, row.change_serial, "released", user, "pi", now, note || undefined);
+  // open changes on the same place that this release overtook cannot be
+  // accepted any more: they move to "cannot be accepted yet" in the counts
+  if (!isNewOrigin(row)) {
+    for (const o of await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", row.place_key)).collect()) {
+      if (o.state === "open" && o.stale !== true && o._id !== row._id && (await staleFor(ctx, o))) await patchChange(ctx, o, { stale: true });
+    }
+  }
   return done;
 }
 

@@ -1327,6 +1327,8 @@ export default defineSchema({
     revises: v.optional(v.number()),
     // a new place's identifier, minted at its first release (place_identifiers)
     place_id: v.optional(v.string()),
+    // an open change a later release on its place overtook (counted as blocked)
+    stale: v.optional(v.boolean()),
     lane: v.number(),
     state: v.union(v.literal("open"), v.literal("accepted"), v.literal("released"), v.literal("declined"), v.literal("withdrawn")),
     // on_rules: accepted by the lead's batch release on the rules alone (an import
