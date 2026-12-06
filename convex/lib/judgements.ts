@@ -140,16 +140,18 @@ export async function judgingState(ctx: QueryCtx | MutationCtx, placeKey: string
   return await ctx.db.query("place_judging").withIndex("by_place_at", (q) => q.eq("place_key", placeKey)).order("desc").first();
 }
 
-export const READ_PLACE = makeFunctionReference<"action", { placeKey: string }>("judgements:readPlace");
+// one reading is scheduled for each change, so a change is sent once even
+// when the toggle and a new proposal schedule readings at the same moment
+export const READ_CHANGES = makeFunctionReference<"action", { serials: number[] }>("judgements:readChanges");
 
 // called when a change is proposed: if judging is on for its place and a model
-// is configured, the place's unread open changes are read once. nothing is
-// scheduled otherwise, so nothing is sent for a place without the toggle
-export async function judgeIfToggled(ctx: MutationCtx, placeKey: string): Promise<boolean> {
+// is configured, that change is read once. nothing is scheduled otherwise, so
+// nothing is sent for a place without the toggle
+export async function judgeIfToggled(ctx: MutationCtx, placeKey: string, serial: number): Promise<boolean> {
   if (!modelConfig()) return false;
   const state = await judgingState(ctx, placeKey);
   if (!state?.on) return false;
-  await ctx.scheduler.runAfter(0, READ_PLACE, { placeKey });
+  await ctx.scheduler.runAfter(0, READ_CHANGES, { serials: [serial] });
   return true;
 }
 

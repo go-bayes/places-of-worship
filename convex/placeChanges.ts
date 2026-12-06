@@ -472,7 +472,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, 
   });
   await appendEvent(ctx, serial, "opened", user, authorKind, now);
   await bumpRow(ctx, { state: "open", lane, checklist, author_user_id: user._id }, 1);
-  await judgeIfToggled(ctx, placeKey);
+  await judgeIfToggled(ctx, placeKey, serial);
   return { serial, repeated: false, place_key: placeKey };
 }
 

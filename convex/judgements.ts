@@ -13,7 +13,7 @@ import { internalAction, internalMutation, internalQuery, mutation, query } from
 import { requireUser, type ProjectRole } from "./lib/auth";
 import { laneAfter, type ChecklistEntry } from "./lib/placeChangeChecks";
 import { reviewerOrganisationRefusal, type OrgIdentity } from "./lib/reviewerOrganisation";
-import { applyReading, INSTRUCTION_HASH, judgingState, modelConfig, NO_MODEL, parseReading, READ_PLACE, readingPayload } from "./lib/judgements";
+import { applyReading, INSTRUCTION_HASH, judgingState, modelConfig, NO_MODEL, parseReading, READ_CHANGES, readingPayload } from "./lib/judgements";
 import { makeFunctionReference } from "convex/server";
 import { patchChange, pseudonymOf, resolvePlaceKey } from "./placeChanges";
 
@@ -22,17 +22,22 @@ const DECIDERS: readonly ProjectRole[] = ["reviewer", "pi"];
 const READ_TIMEOUT_MS = 20000;
 
 type Unread = { serial: number; content_hash: string; payload: ReturnType<typeof readingPayload> };
-const UNREAD = makeFunctionReference<"query", { placeKey: string }, Unread[]>("judgements:unread");
+const UNREAD = makeFunctionReference<"query", { serials: number[] }, Unread[]>("judgements:unread");
 const RECORD = makeFunctionReference<"mutation", { serial: number; contentHash: string; model: string; version?: string; status: "read" | "error"; judgements: { check: string; result: "pass" | "hit"; note?: string }[]; error?: string }, { recorded: boolean }>("judgements:recordReading");
 
-// the open changes of a place a model may read now: not in lane 3, not read before
+// a change a model may read now: open, not in lane 3, not read before
+async function readable(ctx: { db: any }, r: Doc<"place_changes">): Promise<boolean> {
+  if (r.state !== "open" || r.lane === 3) return false;
+  const readings: Doc<"place_change_readings">[] = await ctx.db.query("place_change_readings").withIndex("by_change", (q: any) => q.eq("change_serial", r.change_serial)).collect();
+  return !readings.some((x) => x.status === "read");
+}
+
+// the open changes of a place a model may read now
 async function unreadOf(ctx: { db: any }, placeKey: string): Promise<Doc<"place_changes">[]> {
   const rows: Doc<"place_changes">[] = await ctx.db.query("place_changes").withIndex("by_place_key", (q: any) => q.eq("place_key", placeKey)).collect();
   const out: Doc<"place_changes">[] = [];
   for (const r of rows) {
-    if (r.state !== "open" || r.lane === 3) continue;
-    const readings: Doc<"place_change_readings">[] = await ctx.db.query("place_change_readings").withIndex("by_change", (q: any) => q.eq("change_serial", r.change_serial)).collect();
-    if (readings.some((x) => x.status === "read")) continue;
+    if (!(await readable(ctx, r))) continue;
     out.push(r);
   }
   return out;
@@ -75,33 +80,44 @@ export const setJudging = mutation({
     const before = await judgingState(ctx, placeKey);
     const config = modelConfig();
     const now = Date.now();
+    const turnedOn = args.on && !(before?.on ?? false);
     if ((before?.on ?? false) !== args.on) await ctx.db.insert("place_judging", { place_key: placeKey, on: args.on, by: user._id, at: now });
+    // turning it on reads the open changes already there, once; pressing on
+    // again while it is on schedules nothing more
     let queued = 0;
-    if (args.on && config) {
-      queued = (await unreadOf(ctx, placeKey)).length;
-      if (queued) await ctx.scheduler.runAfter(0, READ_PLACE, { placeKey });
+    if (turnedOn && config) {
+      const serials = (await unreadOf(ctx, placeKey)).map((r) => r.change_serial);
+      queued = serials.length;
+      if (queued) await ctx.scheduler.runAfter(0, READ_CHANGES, { serials });
     }
     return { place_key: placeKey, on: args.on, configured: config !== null, queued, message: config ? null : `${NO_MODEL}: judging is ${args.on ? "on" : "off"} for this place, and nothing is read.` };
   },
 });
 
+// of the given changes, those a model may read now: judging on for the
+// place, a model configured, open, outside lane 3 and unread
 export const unread = internalQuery({
-  args: { placeKey: v.string() },
+  args: { serials: v.array(v.number()) },
   handler: async (ctx, args): Promise<Unread[]> => {
     const config = modelConfig();
-    const state = await judgingState(ctx, args.placeKey);
-    if (!config || !state?.on) return [];
-    return (await unreadOf(ctx, args.placeKey)).map((r) => ({ serial: r.change_serial, content_hash: r.content_hash, payload: readingPayload(r as never, config) }));
+    if (!config) return [];
+    const out: Unread[] = [];
+    for (const serial of args.serials.slice(0, 200)) {
+      const r = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", serial)).unique();
+      if (!r || !(await judgingState(ctx, r.place_key))?.on || !(await readable(ctx, r))) continue;
+      out.push({ serial: r.change_serial, content_hash: r.content_hash, payload: readingPayload(r as never, config) });
+    }
+    return out;
   },
 });
 
-// reads each unread open change of a place once, if judging is still on
-export const readPlace = internalAction({
-  args: { placeKey: v.string() },
+// reads each of the given changes once, if judging is still on for its place
+export const readChanges = internalAction({
+  args: { serials: v.array(v.number()) },
   handler: async (ctx, args) => {
     const config = modelConfig();
     if (!config) return { read: 0 };
-    const pending = await ctx.runQuery(UNREAD, { placeKey: args.placeKey });
+    const pending = await ctx.runQuery(UNREAD, { serials: args.serials });
     let read = 0;
     for (const p of pending) {
       let parsed: ReturnType<typeof parseReading>;

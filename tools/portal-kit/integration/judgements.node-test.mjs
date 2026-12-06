@@ -158,6 +158,20 @@ test("m2, m3: with the toggle on, an open change is read once by the stub; a cha
   assert.ok(!(await sent()).includes(d.serial), "a change proposed with the toggle off reached the model");
 });
 
+test("m2: turning the toggle on and proposing at the same moment still sends each change once", { skip }, async () => {
+  const place = osmKey();
+  const x = await propose(place, "a cross on the gable");
+  await Promise.all([toggle("kit-reviewer", place, true), propose(place, "a bell tower", "seen from the road")]);
+  const y = (await call("kit-reviewer", "query", "placeChanges:forPlace", { placeKey: place })).changes.find((c) => c.serial !== x.serial);
+  await readingsFor(place, 2);
+  await settle();
+  const log = await sent();
+  assert.equal(log.filter((s) => s === x.serial).length, 1);
+  assert.equal(log.filter((s) => s === y.serial).length, 1);
+  // pressing on again while it is on schedules nothing
+  assert.equal((await toggle("kit-reviewer", place, true)).queued, 0);
+});
+
 test("m2: a model cannot pass a check a rule failed, and a reading naming a tenth check is refused whole", { skip }, async () => {
   const place = osmKey();
   const failing = await propose(place, "", "[stub:pass-C2] visited");
