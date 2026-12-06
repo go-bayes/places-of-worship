@@ -1,0 +1,128 @@
+{
+  "expect_refusal": "missing_reason",
+  "record": {
+    "contract": "change-record.v1",
+    "change_number": 209,
+    "content_hash": "sha256:53d4c67a033177b30523eed8f34f70711a4597ea838271a22c765e1b2bb3666b",
+    "place": {
+      "site_id": "NZ-48-27-03914",
+      "base_version": "v-fixture-3"
+    },
+    "author": {
+      "kind": "ra",
+      "contributor_id": "ra-fixture-0001"
+    },
+    "proposal": [
+      {
+        "facet": "tradition",
+        "value": "christian"
+      }
+    ],
+    "checklist": [
+      {
+        "check": "C1",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c1",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      },
+      {
+        "check": "C2",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c2",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      },
+      {
+        "check": "C3",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c3",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      },
+      {
+        "check": "C4",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c4",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      },
+      {
+        "check": "C5",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c5",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      },
+      {
+        "check": "C6",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c6",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      },
+      {
+        "check": "C7",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c7",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      },
+      {
+        "check": "C8",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c8",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      },
+      {
+        "check": "C9",
+        "result": "pass",
+        "ran_by": {
+          "kind": "rule",
+          "name": "rules.c9",
+          "version": "1"
+        },
+        "at": "2026-12-06T05:01:00Z"
+      }
+    ],
+    "overrides": [],
+    "links": {
+      "task_id": "kit-fx-us-002"
+    },
+    "events": [
+      {
+        "seq": 1,
+        "action": "opened",
+        "at": "2026-12-06T05:02:00Z",
+        "actor": "ra-fixture-0001",
+        "actor_role": "ra",
+        "proposal_hash": "sha256:f0d823bb9d83138f7fb97903bebe707e1189a20a20d070754158d1fed1727019"
+      }
+    ]
+  }
+}
