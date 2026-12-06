@@ -37,9 +37,14 @@ async function raw(who, kind, path, args) {
     headers: { "content-type": "application/json", ...(who ? { authorization: `Bearer ${tokens[who]}` } : {}) },
     body: JSON.stringify({ path, args, format: "json" }),
   });
-  const body = await res.json();
+  // the backend's own message, whatever shape the failure takes: a function's
+  // error, an http error with a json body, or a body that is not json
+  const text = await res.text();
+  let body;
+  try { body = JSON.parse(text); } catch { throw new Error(`backend answered ${res.status} with ${text.slice(0, 500) || "an empty body"}`); }
   if (body.status === "success") return body.value;
-  throw new Error(/Uncaught Error: ([^\n]*)/.exec(body.errorMessage || "")?.[1] || body.errorMessage);
+  const message = String(body.errorMessage ?? body.message ?? "");
+  throw new Error(/Uncaught Error: ([^\n]+)/.exec(message)?.[1] || message || `backend answered ${res.status} with ${text.slice(0, 500)}`);
 }
 async function key(who) {
   userKeys[who] ??= (await raw(who, "query", "placeChanges:session", {})).user_key;

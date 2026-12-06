@@ -32,10 +32,13 @@ async function raw(who, kind, path, args) {
     headers: { "content-type": "application/json", ...(who ? { authorization: `Bearer ${tokens[who]}` } : {}) },
     body: JSON.stringify({ path, args, format: "json" }),
   });
-  const body = await res.json();
+  // the backend's own message, whatever shape the failure takes
+  const text = await res.text();
+  let body;
+  try { body = JSON.parse(text); } catch { throw new Error(`backend answered ${res.status} with ${text.slice(0, 500) || "an empty body"}`); }
   if (body.status === "success") return body.value;
-  const err = new Error(/Uncaught Error: ([^\n]*)/.exec(body.errorMessage || "")?.[1] || body.errorMessage);
-  throw err;
+  const message = String(body.errorMessage ?? body.message ?? "");
+  throw new Error(/Uncaught Error: ([^\n]+)/.exec(message)?.[1] || message || `backend answered ${res.status} with ${text.slice(0, 500)}`);
 }
 const sid = () => `it-${randomUUID().replace(/-/g, "")}`;
 const placeKey = () => `osm:n${Math.floor(Math.random() * 1e12) + 1}`;

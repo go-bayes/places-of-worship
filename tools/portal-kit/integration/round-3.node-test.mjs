@@ -39,9 +39,14 @@ async function raw(who, kind, path, args) {
     headers: { "content-type": "application/json", ...(who ? { authorization: `Bearer ${tokens[who]}` } : {}) },
     body: JSON.stringify({ path, args, format: "json" }),
   });
-  const body = await res.json();
+  // the backend's own message, whatever shape the failure takes: a function's
+  // error, an http error with a json body, or a body that is not json
+  const text = await res.text();
+  let body;
+  try { body = JSON.parse(text); } catch { throw new Error(`backend answered ${res.status} with ${text.slice(0, 500) || "an empty body"}`); }
   if (body.status === "success") return body.value;
-  throw new Error(/Uncaught Error: ([^\n]*)/.exec(body.errorMessage || "")?.[1] || body.errorMessage);
+  const message = String(body.errorMessage ?? body.message ?? "");
+  throw new Error(/Uncaught Error: ([^\n]+)/.exec(message)?.[1] || message || `backend answered ${res.status} with ${text.slice(0, 500)}`);
 }
 async function key(who) {
   userKeys[who] ??= (await raw(who, "query", "placeChanges:session", {})).user_key;
@@ -70,7 +75,8 @@ let cellSeq = 0;
 const runBase = Math.floor(Math.random() * 200);
 function here() {
   cellSeq += 1;
-  return { lat: -44.0 - ((runBase * 1000 + cellSeq) % 4000) * 0.0011 - Math.random() * 0.0002, lon: 169.0 + Math.floor((runBase * 1000 + cellSeq) / 4000) * 0.01 + Math.random() * 0.0002 };
+  // inland otago, -44.0 to -45.0 and 169.0 to 169.9: on land for an outline check
+  return { lat: -44.0 - ((runBase * 1000 + cellSeq) % 900) * 0.0011 - Math.random() * 0.0002, lon: 169.0 + (Math.floor((runBase * 1000 + cellSeq) / 900) % 225) * 0.004 + Math.random() * 0.0002 };
 }
 async function signedOffSource(source) {
   const licence = "CC BY 4.0";
@@ -181,7 +187,8 @@ test("b2: 500 imports from a signed-off source page through the queue with exact
 });
 
 test("b3: a new place has its own key from proposal on, gets an identifier at release, and reaches the signed-in overlay", { skip }, async () => {
-  const location = here();
+  // a fixed point on land near Twizel, apart from every here() point
+  const location = { lat: -44.2581, lon: 170.0992 };
   const p = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: "Synthetic Hall of b3", countryCode: "NZ", location, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [entry("tradition", "buddhist")] });
   assert.equal(p.place_key, `change:${p.serial}`);
   const cands = await call("kit-ra", "query", "placeChanges:candidates", {});
