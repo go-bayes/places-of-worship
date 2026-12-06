@@ -237,6 +237,8 @@ function changeHtml(change, session) {
     if (failed.length) parts.push(`<p class="pow-why-not" data-why="author">This change cannot be accepted yet: ${esc(failedNames.join(", "))} failed. To fix it, choose Revise and ${esc(remedy || "correct it")}.</p>`);
     parts.push('<div class="pow-row"><button type="button" class="pow-btn" data-act="revise">Revise</button><button type="button" class="pow-btn pow-btn-quiet" data-act="withdraw">Withdraw</button></div>');
     if (reviewer) parts.push('<p class="pow-muted" data-why="own">You cannot decide your own change: another reviewer decides it.</p>');
+  } else if (change.state === "open" && change.lane === 3 && reviewer) {
+    parts.push(lane3Html(change, session.roles.includes("pi")));
   } else if (change.state === "open" && reviewer) {
     const noteId = `pow-keys-${change.serial}`;
     const overridable = failed.filter((/** @type {any} */ c) => /^C[1-7]$/.test(c.check));
@@ -251,7 +253,7 @@ function changeHtml(change, session) {
     parts.push(`<div class="pow-row pow-decide">${failed.length || change.blocked ? "" : '<button type="button" class="pow-btn" data-act="accept">Accept</button>'}<button type="button" class="pow-btn pow-btn-quiet" data-act="decline">Decline</button></div>`);
   } else if (change.state === "accepted" && session.roles.includes("pi")) {
     if (change.blocked) parts.push(`<p class="pow-why-not" data-why="release">Release is not offered: ${esc(change.blocked.reason)} ${esc(change.blocked.remedy)}</p>`);
-    else if (change.lane === 3) parts.push('<p class="pow-why-not" data-why="release">Release is not offered: lane 3 is withheld until its review screen is built.</p>');
+    else if (change.lane === 3) parts.push('<p class="pow-why-not" data-why="release">Release is not offered here: the lead decides lane 3 one by one, from the queue\'s lane 3.</p>');
     else if (change.lane === 1) parts.push('<p class="pow-muted" data-why="release">Lane 1 is released in a batch from the review queue, after a sample check.</p><div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="release">Release this one now</button></div>');
     else parts.push('<div class="pow-row"><button type="button" class="pow-btn" data-act="release">Release</button></div>');
   } else if (change.state === "released") {
@@ -265,6 +267,37 @@ function changeHtml(change, session) {
     ${parts.join("")}
     <p class="pow-error" role="alert" hidden></p>
   </article>`;
+}
+
+// ---- lane 3: the lead decides each restricted change on its own ------------
+// release at a generalised location (rounded to 0.01 or 0.1 degree, about 1
+// or 10 km) or withhold, with a reason; never in a batch. the exact point is
+// shown to the lead only, to decide
+const LANE3_PRECISION = /** @type {Record<string, { label: string, digits: number }>} */ ({ "1km": { label: "about 1 km", digits: 2 }, "10km": { label: "about 10 km", digits: 1 } });
+/** @param {any} change @param {boolean} lead */
+function lane3Html(change, lead) {
+  const flags = change.checklist.filter((/** @type {any} */ c) => (c.check === "C8" || c.check === "C9") && c.result !== "pass").map((/** @type {any} */ c) => `${c.check} ${CHECK_NAMES[c.check]}${c.note ? `: ${c.note}` : ""}`);
+  const why = flags.length ? `Flagged: ${flags.join("; ")}.` : "Restricted.";
+  if (!lead) return `<p class="pow-why-not" data-why="lane3">Lane 3. ${esc(why)} The lead decides this change on its own: released at a generalised location, or withheld.</p>`;
+  const loc = change.location;
+  const options = Object.entries(LANE3_PRECISION).map(([key, p], i) => `<label class="pow-choice pow-choice-right"><input type="radio" name="lane3-precision-${change.serial}" value="${key}"${i === 0 ? " checked" : ""}><span>${esc(p.label)}${loc ? ` · ${loc.lat.toFixed(p.digits)}, ${loc.lon.toFixed(p.digits)}` : ""}</span></label>`).join("");
+  return `<section class="pow-lane3" data-lane3="${change.serial}" aria-label="Lane 3 decision for change ${change.serial}">
+    <p class="pow-why-not" data-why="lane3">Lane 3, decided one by one. ${esc(why)}</p>
+    ${loc ? `<p class="pow-muted" data-exact>Exact point, shown to you only: ${loc.lat.toFixed(6)}, ${loc.lon.toFixed(6)}. A release shows the place at the location you choose below.</p>` : '<p class="pow-muted">No location yet.</p>'}
+    <fieldset class="pow-field"><legend>Release at a generalised location</legend><div class="pow-row pow-verdict" role="radiogroup">${options}</div></fieldset>
+    <label class="pow-field">Reason (needed to release or withhold)<input type="text" name="lane3-reason" maxlength="2000"></label>
+    <div class="pow-row"><button type="button" class="pow-btn" data-act="lane3-release">Release at the generalised location</button><button type="button" class="pow-btn pow-btn-quiet" data-act="lane3-withhold">Withhold</button></div>
+  </section>`;
+}
+/** @param {number} serial @param {string} act @param {HTMLElement} art */
+async function lane3Decide(serial, act, art) {
+  const reason = /** @type {HTMLInputElement | null} */ (art.querySelector('input[name="lane3-reason"]'))?.value.trim() || "";
+  if (reason.length < 3) throw new Error("Give a reason: it is kept with the decision.");
+  const precision = /** @type {HTMLInputElement | null} */ (art.querySelector(`input[name="lane3-precision-${serial}"]:checked`))?.value || "1km";
+  const res = await call("mutation", "placeChanges:decideLane3", act === "lane3-release" ? { serial, action: "release", precision, reason } : { serial, action: "withhold", reason });
+  return act === "lane3-release"
+    ? `Released: 1 change (change ${res.serial}) at ${LANE3_PRECISION[precision].label}${res.place_id ? ` as ${res.place_id}` : ""}. Frozen as export bundle ${res.bundle_id}.`
+    : `Withheld: 1 change (change ${res.serial}), with your reason.`;
 }
 
 /** @param {Host} host */
@@ -367,10 +400,31 @@ export async function start(host) {
     box.className = "pow-account";
     box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(session.roles.join(", "))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
     minor.prepend(box);
+    void loadOwnCounts(box);
     box.querySelector("#pow-sign-out")?.addEventListener("click", signOut);
     box.querySelector("#pow-nominate")?.addEventListener("click", () => { closeContributeSheet(); startNomination(); });
     box.querySelector("#pow-queue-open")?.addEventListener("click", () => { closeContributeSheet(); void openQueue(/** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"))); });
     renderNoLocation();
+  }
+  // the contributor's own counts, from the change records, with denominators
+  /** @param {HTMLElement} box */
+  async function loadOwnCounts(box) {
+    try {
+      const res = await call("query", "placeChanges:contributorCounts", { mine: true });
+      const rows = (res && res.contributors) || [];
+      const r = rows.length === 1 ? rows[0] : rows.find((/** @type {any} */ x) => x.pseudonym === session.user_key);
+      if (!r || !box.isConnected) return;
+      const decided = typeof r.decided === "number" ? r.decided : (r.accepted || 0) + (r.declined || 0);
+      const share = decided ? ` (${Math.round((100 * r.accepted) / decided)}%)` : " (none decided yet)";
+      const el = document.createElement("div");
+      el.className = "pow-counts";
+      el.dataset.counts = JSON.stringify({ proposed: r.proposed, accepted: r.accepted, decided, declined: r.declined, open: r.open, withdrawn: r.withdrawn });
+      el.innerHTML = `<h3 class="pow-h">Your changes</h3><p>${count(r.proposed || 0, "change proposed", "changes proposed")}: ${r.accepted || 0} accepted of ${decided} decided${share}; ${r.declined || 0} declined; ${r.open || 0} open; ${r.withdrawn || 0} withdrawn${r.withheld ? `; ${r.withheld} withheld` : ""}.</p>${r.accepted_after_revision ? `<p class="pow-muted">${count(r.accepted_after_revision, "change", "changes")} accepted after you revised ${r.accepted_after_revision === 1 ? "it" : "them"}.</p>` : ""}`;
+      box.querySelector(".pow-counts")?.remove();
+      box.querySelector(".pow-row")?.after(el);
+    } catch (err) {
+      console.warn("signed-in panel: own counts did not load", err);
+    }
   }
   const contributePanel = document.getElementById("contribute-panel");
   if (contributePanel) new MutationObserver(() => decorateContribute()).observe(contributePanel, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
@@ -441,6 +495,46 @@ export async function start(host) {
     renderPlacePanel(slot, { placeKey: c.place_key, label: c.label, location: c.location, current: { name: c.label, tradition: c.tradition || "" } });
   }
   try { await loadCandidates(); } catch (err) { console.warn("signed-in panel: candidates did not load", err); }
+
+  // ---- released new places: drawn for signed-in users with their tradition
+  // shape and a solid ring (a released place, not yet on the public tiles)
+  /** @type {any[]} */
+  let released = [];
+  async function loadReleased() {
+    const res = await call("query", "placeChanges:releasedPlaces", {});
+    released = (res && res.places) || [];
+    const data = {
+      type: "FeatureCollection",
+      features: released.filter((p) => p.location).map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.location.lon, p.location.lat] }, properties: { place_key: p.place_key, place_id: p.place_id || "", label: p.label || "", icon: `trad-shape-${p.tradition || "other"}` } })),
+    };
+    if (map.getSource("pow-released")) { map.getSource("pow-released").setData(data); return; }
+    map.addSource("pow-released", { type: "geojson", data });
+    const action = getComputedStyle(document.querySelector(".map-chrome") || document.documentElement).getPropertyValue("--action").trim() || "currentColor";
+    map.addLayer({ id: "pow-released-ring", type: "circle", source: "pow-released", paint: { "circle-radius": 11, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": action, "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: "pow-released-shape", type: "symbol", source: "pow-released", layout: { "icon-image": ["coalesce", ["image", ["get", "icon"]], ["image", "trad-shape-other"]], "icon-size": 0.55, "icon-allow-overlap": true } });
+    for (const id of ["pow-released-ring", "pow-released-shape"]) {
+      map.on("click", id, (/** @type {any} */ e) => {
+        const f = e.features && e.features[0];
+        const p = f && released.find((x) => x.place_key === f.properties.place_key);
+        if (p) { openReleasedCard(p, e.lngLat); setTimeout(hideClickHint, 0); }
+      });
+      map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
+    }
+  }
+  /** @param {any} p @param {any} lngLat */
+  function openReleasedCard(p, lngLat) {
+    const where = p.location ? placeLinks(p.location) : "";
+    const facts = [p.tradition ? labelOf("tradition", p.tradition) : "", p.denomination ? labelOf("denomination", p.denomination) : "", p.worship_use ? labelOf("worship_use", p.worship_use) : ""].filter(Boolean).join(" · ");
+    const sources = (p.sources || []).map((/** @type {any} */ s) => claimSource({ record_ref: `${s.source}:`, licence: s.licence, attribution: s.attribution }));
+    const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${esc(p.label || "Unnamed place")}</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-released">Released</span> ${esc(p.place_id || "")} · not yet on the public tiles${p.precision && p.precision !== "exact" ? ` · shown at ${esc(p.precision)}` : ""}</p>${facts ? `<p class="pow-muted">${esc(facts)}</p>` : ""}<p class="pow-prov-line">${provenanceHtml(sources.length ? sources : [PROJECT_SOURCE], p.review_state || "not yet reviewed")}</p>${where}<div class="pow-slot"></div></div>`;
+    const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup pow-released-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
+    ownPopups.push(popup);
+    host.trackPlacePopup(popup, {});
+    const slot = popup.getElement().querySelector(".pow-slot");
+    void renderPlacePanel(slot, { placeKey: p.place_key, label: p.label || "", location: p.location, current: { name: p.label || "", tradition: p.tradition || "", denomination: p.denomination || "", worship_use: p.worship_use || "" } });
+  }
+  try { await loadReleased(); } catch (err) { console.warn("signed-in panel: released places did not load", err); }
 
   // the openstreetmap places the map draws within 50 m of a point (c4)
   /** @param {{ lat: number, lon: number }} loc */
@@ -539,11 +633,36 @@ export async function start(host) {
     pane.querySelector('[data-act="close-queue"]')?.addEventListener("click", close);
     /** @type {Record<string, any[]>} */
     let byLane = { 1: [], 2: [], 3: [], blocked: [] };
+    // the backend's exact counts by lane, and where each lane's next page
+    // starts: the queue reads a page at a time, with no fixed cap
+    /** @type {Record<string, number>} */
+    let counts = {};
+    /** @type {Record<string, { cursor: string | null, done: boolean, loading?: Promise<void> | null }>} */
+    const pages = {};
     let lane = "1";
     let index = 0;
+    const total = (/** @type {string} */ k) => (typeof counts[k] === "number" ? counts[k] : byLane[k].length);
+    /** @param {string} k */
+    function loadMore(k) {
+      const p = pages[k];
+      if (!p || p.done || !p.cursor || k === "blocked") return Promise.resolve();
+      if (p.loading) return p.loading;
+      p.loading = (async () => {
+        try {
+          const res = await call("query", "placeChanges:queue", { state: "open", lane: Number(k), cursor: p.cursor });
+          const seen = new Set(byLane[k].map((c) => c.serial));
+          for (const c of res.items) if (laneOfItem(c) === k && !seen.has(c.serial)) byLane[k].push(c);
+          const next = res.pages && res.pages[`open:${k}`];
+          pages[k] = { cursor: next ? next.continue_cursor : null, done: next ? Boolean(next.is_done) : true, loading: null };
+          if (res.counts && res.counts.open) counts = { ...counts, ...res.counts.open };
+          renderLanes();
+        } catch { p.loading = null; }
+      })();
+      return p.loading;
+    }
     const laneOfItem = (/** @type {any} */ c) => (c.lane == null || failedChecks(c).length || c.blocked ? "blocked" : String(c.lane));
     function renderLanes() {
-      lanesEl.innerHTML = Object.keys(LANE_NAMES).map((k) => `<button type="button" class="pow-btn ${k === lane ? "" : "pow-btn-quiet"}${k === "blocked" ? " pow-filter" : ""}" data-lane="${k}" aria-pressed="${k === lane}"${k === "blocked" ? ' title="A filter, not a lane: changes with a failed check, in no lane until revised or overridden"' : ""}>${esc(LANE_NAMES[k])} (${byLane[k].length})</button>`).join("");
+      lanesEl.innerHTML = Object.keys(LANE_NAMES).map((k) => `<button type="button" class="pow-btn ${k === lane ? "" : "pow-btn-quiet"}${k === "blocked" ? " pow-filter" : ""}" data-lane="${k}" aria-pressed="${k === lane}"${k === "blocked" ? ' title="A filter, not a lane: changes with a failed check, in no lane until revised or overridden"' : ""}>${esc(LANE_NAMES[k])} (${total(k)})</button>`).join("");
       lanesEl.querySelectorAll("button[data-lane]").forEach((b) => b.addEventListener("click", () => { lane = /** @type {HTMLElement} */ (b).dataset.lane || "1"; index = 0; renderLanes(); renderItem(); }));
     }
     function renderItem() {
@@ -553,7 +672,9 @@ export async function start(host) {
       const c = list[index];
       // the queue item offers what the place card offers: its map, Directions and Street View
       const where = c.location ? placeLinks(c.location) : '<p class="pow-why-not" data-why="no-location">No location yet, so there is no map, Directions or Street View for this change.</p>';
-      itemEl.innerHTML = `<p class="pow-muted">Item ${index + 1} of ${list.length} · ${esc(c.place_label || c.place_key)}${c.location ? ' · <button type="button" class="pow-link" data-act="show-on-map">Show on the map</button>' : ""}</p>${where}${changeHtml(c, session)}`;
+      // the next page is read before the last loaded item is reached
+      if (index >= list.length - 5) void loadMore(lane);
+      itemEl.innerHTML = `<p class="pow-muted">Item ${index + 1} of ${total(lane)} · ${esc(c.place_label || c.place_key)}${c.location ? ' · <button type="button" class="pow-link" data-act="show-on-map">Show on the map</button>' : ""}</p>${where}${changeHtml(c, session)}`;
       const art = /** @type {HTMLElement} */ (itemEl.querySelector(".pow-change"));
       itemEl.querySelector('[data-act="show-on-map"]')?.addEventListener("click", () => { map.flyTo({ center: [c.location.lon, c.location.lat], zoom: 17 }); if (window.matchMedia("(max-width: 640px)").matches) close(); });
       art.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => decide(c, /** @type {HTMLElement} */ (b).dataset.act || "", art)));
@@ -573,11 +694,21 @@ export async function start(host) {
           const missing = overrides.filter((o) => o.reason.length < 3).map((o) => o.check);
           if (missing.length) throw new Error(`Give a reason to override ${missing.join(" and ")}.`);
           res = await call("mutation", "placeChanges:decide", { serial: c.serial, outcome: "accepted", note, overrides });
+        } else if (act === "lane3-release" || act === "lane3-withhold") {
+          status.textContent = await lane3Decide(c.serial, act, art);
+          void loadReleased().catch(() => {});
+          status.dataset.decided = String(c.serial);
+          byLane[lane] = byLane[lane].filter((x) => x.serial !== c.serial);
+          if (typeof counts[lane] === "number") counts[lane] = Math.max(0, counts[lane] - 1);
+          renderLanes();
+          renderItem();
+          return;
         } else return;
         status.textContent = `${act === "decline" ? "Declined" : "Accepted"}: ${count(1, "change", "changes")} (change ${res.serial}).`;
         status.dataset.decided = String(res.serial);
         // the next item shows at once, from the list already held
         byLane[lane] = byLane[lane].filter((x) => x.serial !== c.serial);
+        if (typeof counts[lane] === "number") counts[lane] = Math.max(0, counts[lane] - 1);
         renderLanes();
         renderItem();
         void loadRelease();
@@ -594,7 +725,14 @@ export async function start(host) {
       }
       if (target.matches("input, textarea, select") || e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key.toLowerCase();
-      if (key === "n" || key === "p") { e.preventDefault(); index += key === "n" ? 1 : -1; renderItem(); return; }
+      if (key === "n" || key === "p") {
+        e.preventDefault();
+        // past the last loaded item, the next page is read first
+        if (key === "n" && index >= byLane[lane].length - 1 && pages[lane] && !pages[lane].done) { void loadMore(lane).then(() => { index += 1; renderItem(); }); return; }
+        index += key === "n" ? 1 : -1;
+        renderItem();
+        return;
+      }
       const button = key === "a" ? itemEl.querySelector('[data-act="accept"]') : key === "d" ? itemEl.querySelector('[data-act="decline"]') : null;
       if (button) { e.preventDefault(); e.stopPropagation(); /** @type {HTMLElement} */ (button).click(); }
     }, true);
@@ -602,6 +740,11 @@ export async function start(host) {
       const res = await call("query", "placeChanges:queue", { state: "open" });
       byLane = { 1: [], 2: [], 3: [], blocked: [] };
       for (const c of res.items) byLane[laneOfItem(c)].push(c);
+      if (res.counts && res.counts.open) counts = { ...res.counts.open };
+      for (const k of ["1", "2", "3"]) {
+        const p = res.pages && res.pages[`open:${k}`];
+        pages[k] = { cursor: p ? p.continue_cursor : null, done: p ? Boolean(p.is_done) : true, loading: null };
+      }
       lane = ["1", "2", "3", "blocked"].find((k) => byLane[k].length) || "1";
       renderLanes();
       renderItem();
@@ -625,12 +768,13 @@ export async function start(host) {
           : "";
         rel.innerHTML = `<p data-batch-waiting="${waiting.waiting}">Lane 1: ${count(waiting.waiting, "change", "changes")} waiting (${waiting.accepted} accepted by a reviewer; ${waiting.on_rules} ${waiting.on_rules === 1 ? "import" : "imports"} from signed-off sources, released as not yet reviewed).</p>${waiting.waiting ? '<div class="pow-row"><button type="button" class="pow-btn" data-act="prepare">Prepare a batch and draw a sample</button></div>' : '<p class="pow-muted" data-why="prepare">Nothing to batch yet: accept lane-1 changes in the queue, or sign off an import source below.</p>'}<div class="pow-batch"></div>${sourcesHtml}
           <p>Lane 2, one by one: ${count(acc[2].length, "accepted change", "accepted changes")}.</p><ul class="pow-list">${acc[2].map((c) => `<li>Change ${c.serial} · ${esc(c.place_label || c.place_key)} <button type="button" class="pow-btn pow-btn-quiet" data-release="${c.serial}">Release</button></li>`).join("")}</ul>
-          <p class="pow-muted">Lane 3: ${count(acc[3].length, "accepted change", "accepted changes")}, withheld until its review screen is built.</p>`;
+          <p class="pow-muted" data-lane3-note>Lane 3 is never batched: each restricted change is released at a generalised location or withheld, one by one, from the queue's lane 3.</p>`;
         rel.querySelectorAll("button[data-release]").forEach((b) => b.addEventListener("click", async () => {
           try {
             const r = await call("mutation", "placeChanges:release", { serial: Number(/** @type {HTMLElement} */ (b).dataset.release), note: "" });
             status.textContent = `Released: ${count(typeof r.released === "number" ? r.released : 1, "change", "changes")} (change ${r.serial}). Frozen as export bundle ${r.bundle_id}.`;
             void loadRelease();
+            void loadReleased().catch(() => {});
           } catch (err) { status.textContent = err instanceof Error ? err.message : String(err); }
         }));
         rel.querySelector('[data-act="prepare"]')?.addEventListener("click", () => prepareBatch(/** @type {HTMLElement} */ (rel.querySelector(".pow-batch"))));
@@ -681,6 +825,7 @@ export async function start(host) {
             status.textContent = `Released ${count(res.released, "change", "changes")}${back ? `; ${back} marked wrong returned to the queue` : ""}${res.repeated ? " (already released)" : ""}${res.on_rules ? `. ${res.on_rules} of them not yet reviewed` : ""}. Frozen as export bundle ${res.bundle_id}.`;
             status.dataset.released = String(res.released);
             status.dataset.returned = String(back);
+            void loadReleased().catch(() => {});
             status.dataset.bundle = res.bundle_id;
             void loadRelease();
           } catch (err) {
@@ -779,7 +924,9 @@ export async function start(host) {
             const el2 = say(`Released: ${count(typeof res.released === "number" ? res.released : 1, "change", "changes")} (change ${res.serial}). Frozen as export bundle ${esc(res.bundle_id)}.`);
             el2.dataset.released = String(res.serial);
             el2.dataset.bundle = res.bundle_id;
+            void loadReleased().catch(() => {});
           }
+          if (act === "lane3-release" || act === "lane3-withhold") say(esc(await lane3Decide(serial, act, el))).dataset.decided = String(serial);
           if (act === "revise") {
             const change = shown.find((c) => c.serial === serial);
             if (change) openEditor(change);
@@ -961,6 +1108,8 @@ export async function start(host) {
             ...(revising ? { revises: revising.serial } : {}),
           });
           const replaced = res.withdrawn ? `, replacing change ${res.withdrawn}, which is withdrawn` : "";
+          // a new place has its own key from proposal on: the card reads it
+          if (place.placeKey === "new" && res.place_key) place.placeKey = res.place_key;
           try { localStorage.removeItem(key); if (d.basis.trim()) localStorage.setItem(basisKey, d.basis.trim()); } catch {}
           const n = proposal.length;
           // the count is what was written: a repeat writes nothing new

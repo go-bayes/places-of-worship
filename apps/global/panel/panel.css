@@ -94,3 +94,8 @@ body.pow-signed-in.card-open #click-hint { visibility: hidden; }
 .pow-choice-right input:checked + span { border: 2px solid var(--action); background: var(--chrome-wash); font-weight: 600; }
 .pow-choice-wrong input:checked + span { border: 2px solid var(--caution); color: var(--caution); background: var(--chrome-wash); font-weight: 600; }
 .pow-choice input:checked + span::before { content: "✓ "; }
+
+/* a released new place, drawn for signed-in users until the public tiles carry it */
+.pow-mark-released { border-color: var(--action); color: var(--ink); }
+.pow-counts { margin: 6px 0; font-size: var(--fs-chrome); }
+.pow-lane3 { border-top: 1px solid var(--chrome-line); margin-top: 6px; padding-top: 6px; }
