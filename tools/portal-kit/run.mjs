@@ -19,7 +19,7 @@
 // every backend command runs without CONVEX_DEPLOYMENT and CONVEX_DEPLOY_KEY
 // against the loopback backend; the site is served through the local switch.
 import { spawn } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { KIT_DIR, REPO, prepareOverlay, readFixture, seed, startBackend } from "./lib/backend.mjs";
 import { localTargets } from "./lib/local-switch.mjs";
@@ -98,14 +98,18 @@ if (mode === "up") {
   await new Promise(() => {});
 }
 
+// the test files of one kit directory, named one by one: node 22 reads a
+// directory given to --test as a module path, not as a folder of tests
+const testFiles = (dir) => readdirSync(join(KIT_DIR, dir)).filter((f) => f.endsWith(".node-test.mjs")).sort().map((f) => join(KIT_DIR, dir, f));
+
 const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "" };
-await step("kit unit tests", process.execPath, ["--test", join(KIT_DIR, "tests")]);
+await step("kit unit tests", process.execPath, ["--test", ...testFiles("tests")]);
 if (!argv.includes("--skip-existing")) {
   await step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
   await step("csp stamp check", process.execPath, ["scripts/stamp_csp.mjs", "--check"]);
 }
-if (!noBackend) await step("sign-in against the local backend", process.execPath, ["--test", join(KIT_DIR, "integration")], env);
-await step("browser tests", process.execPath, ["--test", "--test-concurrency=1", join(KIT_DIR, "browser")], env);
+if (!noBackend) await step("sign-in against the local backend", process.execPath, ["--test", ...testFiles("integration")], env);
+await step("browser tests", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("browser")], env);
 // timings are taken locally only: shared runners are too uneven to time on
 if (!argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);
 
