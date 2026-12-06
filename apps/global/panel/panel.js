@@ -927,6 +927,7 @@ export async function start(host) {
           + (waiting.length ? `<h3 class="pow-h" data-count="accepted">Accepted, waiting for release (${waiting.length})</h3>${waiting.map((/** @type {any} */ c) => changeHtml(c, session)).join("")}` : "")
           + (closed.length ? `<details class="pow-closed"><summary>Released, declined or withdrawn (${closed.length})</summary>${closed.map((/** @type {any} */ c) => changeHtml(c, session)).join("")}</details>` : "");
         list.querySelectorAll(".pow-change").forEach((el) => wireChange(/** @type {HTMLElement} */ (el)));
+        if (isReviewer) void import("./judging.js").then((m) => m.mountJudging(list, call, place.placeKey, refresh)).catch(() => {});
       } catch (err) {
         list.innerHTML = `<p class="pow-error" role="alert">${esc(err instanceof Error ? err.message : err)}</p>`;
       }
