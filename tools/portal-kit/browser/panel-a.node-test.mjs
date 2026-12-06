@@ -11,6 +11,12 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { createRequire } from "node:module";
+import { mkdirSync, writeFileSync } from "node:fs";
+// axe-core is not yet a dependency of the kit (installing it needs the
+// lead's approval); the report runs when it resolves
+let AXE = null;
+try { AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js"); } catch {}
 
 const SITE = process.env.POW_KIT_SITE || "http://localhost:8000";
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
@@ -337,7 +343,7 @@ test("nominate missing PoW by keyboard alone: the arrow keys move the pin, Enter
   await t.page.click("#contribute-toggle");
   await t.page.locator("#pow-nominate").focus();
   await t.page.keyboard.press("Enter");
-  await t.page.locator(".pow-pin-bar").waitFor();
+  await t.page.locator(".pow-pin-bar").waitFor({ timeout: 10000 }).catch((e) => { throw new Error(`no pin bar; page errors: ${JSON.stringify(t.errors)}; active: ${e.message.slice(0, 80)}`); });
   assert.equal(await t.page.evaluate(() => document.activeElement?.dataset.act), "pin-here");
   const start = await t.page.evaluate(() => map.getCenter());
   for (let i = 0; i < 4; i += 1) await t.page.keyboard.press("ArrowRight");
@@ -462,5 +468,94 @@ test("lead: lane 1 is released in one action after a sample is marked; the butto
   assert.match(await status.innerText(), new RegExp(`^Released: ${released} changes? in one batch\\. Frozen as export bundle `));
   await t.page.screenshot({ path: join(ROOT, "tools/portal-kit/out/a-release-laptop.png") });
   assert.deepEqual(quietErrors(t.errors), []);
+  await t.ctx.close();
+});
+
+// ---- an automated wcag 2.1 aa report on the changed surfaces ---------------
+async function axeOn(page, selectors) {
+  await page.addScriptTag({ path: AXE });
+  return page.evaluate(async (include) => {
+    const present = include.filter((s) => document.querySelector(s));
+    if (!present.length) return { scanned: [], violations: [] };
+    const res = await window.axe.run({ include: present.map((s) => [s]) }, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
+    return { scanned: present, violations: res.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) })) };
+  }, selectors);
+}
+test("axe (wcag 2.1 aa): the contributor's card, the candidate card, the queue and the release panel at both sizes", { skip: skip || (AXE ? false : "axe-core is not installed in tools/portal-kit") }, async () => {
+  const report = [];
+  for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
+    const t = await open(size);
+    await signInAs(t.page, "kit-ra");
+    const card = await openPlaceByName(t, CATHEDRAL.name);
+    await card.locator(".pow-panel select[name=tradition]").waitFor({ timeout: 30000 });
+    await card.locator('select[name="tradition"]').selectOption("christian");
+    report.push({ surface: `contributor card, ${label}`, ...(await axeOn(t.page, [".pow-panel"])) });
+    await t.ctx.close();
+    const l = await open(size);
+    await signInAs(l.page, "kit-lead", `#map=17/${CANDIDATE.lat}/${CANDIDATE.lon}`);
+    await l.page.waitForFunction(() => typeof map !== "undefined" && map.getLayer("pow-candidates-shape") && map.queryRenderedFeatures({ layers: ["pow-candidates-shape"] }).length > 0, null, { timeout: 30000 });
+    const pt = await l.page.evaluate((c) => { const p = map.project([c.lon, c.lat]); const r = map.getCanvas().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; }, CANDIDATE);
+    await tapAt(l, l.page, pt.x, pt.y);
+    await l.page.locator(".pow-candidate-popup .pow-panel").waitFor();
+    report.push({ surface: `candidate card (lead), ${label}`, ...(await axeOn(l.page, [".pow-candidate-popup .card-scroll"])) });
+    await l.page.keyboard.press("Escape");
+    await l.page.click(l.phone ? "#contribute-go" : "#contribute-toggle");
+    await l.page.click("#pow-queue-open");
+    await l.page.locator(".pow-queue .pow-lanes button").first().waitFor({ timeout: 15000 });
+    report.push({ surface: `queue and release panel, ${label}`, ...(await axeOn(l.page, [".pow-queue"])) });
+    await l.ctx.close();
+  }
+  mkdirSync(join(ROOT, "tools/portal-kit/out"), { recursive: true });
+  writeFileSync(join(ROOT, "tools/portal-kit/out/a-axe.json"), JSON.stringify(report, null, 2));
+  for (const r of report) console.log(`axe: ${r.surface}: ${r.violations.length} violations${r.violations.length ? " " + JSON.stringify(r.violations) : ""}`);
+  assert.deepEqual(report.flatMap((r) => r.violations.map((v) => `${r.surface}: ${v.id}`)), []);
+});
+
+// ---- speed: panel ready, save acknowledged and confirmed (n = 20) ----------
+const pct = (xs, p) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)]; };
+test("speed: panel ready warm, save acknowledged and confirmed, at median and 90th centile (n = 20)", { skip, timeout: 180000 }, async () => {
+  const t = await open(LAPTOP);
+  await signInAs(t.page, "kit-ra");
+  await openPlaceByName(t, CATHEDRAL.name);
+  const ready = [];
+  const ack = [];
+  const confirmed = [];
+  for (let i = 0; i < 20; i += 1) {
+    // close the card by its own close button, so the next click opens a fresh one
+    const closer = t.page.locator(".place-card-popup .maplibregl-popup-close-button");
+    if (await closer.count()) await closer.first().click();
+    await t.page.locator(".place-card-popup").waitFor({ state: "detached", timeout: 5000 });
+    const pt = await t.page.evaluate((n) => { const f = map.queryRenderedFeatures({ layers: ["pow-places-points"] }).find((x) => x.properties.name === n); const p = map.project(f.geometry.coordinates); const r = map.getCanvas().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; }, CATHEDRAL.name);
+    await t.page.evaluate(() => { window.__t0 = performance.now(); window.__ready = new Promise((res, rej) => { setTimeout(() => rej(new Error("the panel did not appear within 5 s")), 5000); const o = new MutationObserver(() => { if (document.querySelector(".place-card-popup .pow-panel select[name=tradition]")) { o.disconnect(); res(performance.now() - window.__t0); } }); o.observe(document.body, { childList: true, subtree: true }); }); });
+    await t.page.mouse.click(pt.x, pt.y);
+    ready.push(await t.page.evaluate(() => window.__ready));
+    const card = t.page.locator(".place-card-popup");
+    await card.locator('select[name="tradition"]').selectOption("christian");
+    await card.locator('[name="reason:tradition"]').fill(`timing ${i} ${Date.now()} https://example.org/t`);
+    const times = await t.page.evaluate(() => new Promise((res, rej) => {
+      setTimeout(() => rej(new Error("the save was not confirmed within 5 s")), 5000);
+      const form = document.querySelector(".place-card-popup .pow-form");
+      const slot = document.querySelector(".place-card-popup .pow-panel");
+      const t0 = performance.now();
+      let a = null;
+      const o = new MutationObserver(() => {
+        const s = slot.querySelector(".pow-saved");
+        if (a === null && s) a = performance.now() - t0;
+        if (s && s.dataset.serial) { o.disconnect(); res({ ack: a, confirmed: performance.now() - t0 }); }
+      });
+      o.observe(slot, { childList: true, subtree: true, attributes: true });
+      form.requestSubmit();
+    }));
+    ack.push(times.ack);
+    confirmed.push(times.confirmed);
+  }
+  const row = (name, xs) => `${name}: median ${pct(xs, 50).toFixed(1)} ms, 90th centile ${pct(xs, 90).toFixed(1)} ms (n = ${xs.length})`;
+  const lines = [row("panel ready, warm (click to editable panel)", ready), row("save acknowledged", ack), row("save confirmed", confirmed)];
+  for (const l of lines) console.log(`speed: ${l}`);
+  mkdirSync(join(ROOT, "tools/portal-kit/out"), { recursive: true });
+  writeFileSync(join(ROOT, "tools/portal-kit/out/a-speed.txt"), lines.join("\n") + "\n");
+  assert.ok(pct(ready, 90) <= 150, "panel ready warm within 150 ms");
+  assert.ok(pct(ack, 90) <= 100, "save acknowledged within 100 ms");
+  assert.ok(pct(confirmed, 90) <= 1000, "save confirmed within 1 s");
   await t.ctx.close();
 });

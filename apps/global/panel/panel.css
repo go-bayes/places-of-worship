@@ -3,8 +3,8 @@
    inherited; tools/portal-kit/tests/panel-tokens counts the exceptions */
 .pow-panel { margin-top: 8px; border-top: 1px solid var(--chrome-line); padding-top: 8px; }
 .pow-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
-.pow-btn { min-height: 44px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--action); background: var(--action); color: var(--ink); font: inherit; font-size: var(--fs-chrome); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
-.pow-btn-quiet { background: transparent; border-color: var(--chrome-line); }
+.pow-btn { min-height: 44px; padding: 0 14px; border-radius: var(--r-md); border: 2px solid var(--action); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-chrome); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.pow-btn-quiet { border-width: 1px; border-color: var(--chrome-line); }
 .pow-btn:focus-visible, .pow-link:focus-visible, .pow-change:focus-visible, .pow-field select:focus-visible, .pow-field textarea:focus-visible, .pow-field input:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 .pow-field { display: block; margin: 6px 0; font-size: var(--fs-chrome); color: var(--ink); }
 .pow-field select, .pow-field textarea, .pow-field input { display: block; width: 100%; box-sizing: border-box; font: inherit; margin-top: 2px; color: var(--ink); background: var(--chrome-wash); border: 1px solid var(--chrome-line); border-radius: var(--r-sm); min-height: 36px; }

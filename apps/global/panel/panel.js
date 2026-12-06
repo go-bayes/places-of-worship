@@ -614,6 +614,11 @@ export async function start(host) {
     let version = "v0";
     /** @type {any[]} */
     let shown = [];
+    // a save waits for the place's version, which the first refresh reads
+    /** @type {(v?: unknown) => void} */
+    let versionRead = () => {};
+    const versionReady = new Promise((r) => { versionRead = r; });
+    if (place.placeKey === "new") versionRead();
     /** @param {string} html */
     const say = (html) => {
       let el = /** @type {HTMLElement | null} */ (slot.querySelector(".pow-saved"));
@@ -626,6 +631,7 @@ export async function start(host) {
       try {
         const res = await call("query", "placeChanges:forPlace", { placeKey: place.placeKey });
         version = res.version;
+        versionRead();
         shown = res.changes;
         const live = res.changes.filter((/** @type {any} */ c) => c.state === "open" || c.state === "accepted");
         const closed = res.changes.filter((/** @type {any} */ c) => c.state !== "open" && c.state !== "accepted");
@@ -814,6 +820,7 @@ export async function start(host) {
         const saving = say(`Saving ${count(1, "change", "changes")}…`);
         delete saving.dataset.serial;
         try {
+          await versionReady;
           const res = await call("mutation", "placeChanges:propose", {
             clientSubmissionId: d.submissionId,
             placeKey: place.placeKey,
