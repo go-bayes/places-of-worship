@@ -574,3 +574,23 @@ test("speed: panel ready warm, save acknowledged and confirmed, at median and 90
   assert.ok(pct(confirmed, 90) <= 1000, "save confirmed within 1 s");
   await t.ctx.close();
 });
+
+test("speed: panel ready on first use, from the first click on a place in a fresh signed-in page (n = 10)", { skip, timeout: 240000 }, async () => {
+  const first = [];
+  for (let i = 0; i < 10; i += 1) {
+    const t = await open(LAPTOP);
+    await t.ctx.addInitScript(() => { try { localStorage.setItem("pow-onboard-dismissed", "1"); } catch {} });
+    await signInAs(t.page, "kit-ra");
+    const pt = await t.page.evaluate((n) => { const f = map.queryRenderedFeatures({ layers: ["pow-places-points"] }).find((x) => x.properties.name === n); if (!f) return null; const p = map.project(f.geometry.coordinates); const r = map.getCanvas().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; }, CATHEDRAL.name);
+    if (!pt) { await t.ctx.close(); continue; }
+    await t.page.evaluate(() => { window.__t0 = performance.now(); window.__ready = new Promise((res, rej) => { setTimeout(() => rej(new Error("no panel within 5 s")), 5000); const o = new MutationObserver(() => { if (document.querySelector(".place-card-popup .pow-panel select[name=tradition]")) { o.disconnect(); res(performance.now() - window.__t0); } }); o.observe(document.body, { childList: true, subtree: true }); }); });
+    await t.page.mouse.click(pt.x, pt.y);
+    first.push(await t.page.evaluate(() => window.__ready));
+    await t.ctx.close();
+  }
+  const line = `panel ready, first use (first click in a fresh signed-in page to editable panel): median ${pct(first, 50).toFixed(1)} ms, 90th centile ${pct(first, 90).toFixed(1)} ms (n = ${first.length})`;
+  console.log(`speed: ${line}`);
+  writeFileSync(join(ROOT, "tools/portal-kit/out/a-speed.txt"), line + "\n", { flag: "a" });
+  assert.ok(first.length >= 8);
+  assert.ok(pct(first, 90) <= 600, "panel ready within 600 ms on first use");
+});
