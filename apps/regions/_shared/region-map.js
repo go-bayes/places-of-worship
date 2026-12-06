@@ -2905,6 +2905,9 @@ function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
     powPanelLoad = import(new URL("../global/panel/panel.js", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: POW_PANEL_BACKEND, map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
+      // a card already open when the panel arrives (one restored with the
+      // page, say) gets its panel too
+      .then((panel) => { if (panel && activePlacePopup && activePlaceReviseArgs) panel.onCard(activePlacePopup, activePlaceReviseArgs); return panel; })
       .catch((err) => { console.warn("signed-in panel did not load", err); return null; });
   }
   return powPanelLoad;
