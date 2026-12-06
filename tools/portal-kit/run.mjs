@@ -13,7 +13,8 @@
 //   --skip-existing                        skip the repository's own node checks
 //   --no-timings                           skip the timing table (always skipped when CI is set)
 //   --no-backend      POW_KIT_NO_BACKEND=1 serve and test signed-out surfaces only (continuous integration)
-//   POW_KIT_PORT_LOCK a directory taken with mkdir for the port while the site is up
+//   POW_KIT_PORT_LOCK a directory taken with mkdir for the port while the site is up;
+//                     the kit waits for it (POW_KIT_LOCK_WAIT_S, default 900)
 //
 // every backend command runs without CONVEX_DEPLOYMENT and CONVEX_DEPLOY_KEY
 // against the loopback backend; the site is served through the local switch.
@@ -73,7 +74,17 @@ if (!noBackend) {
   console.log(`portal kit: local backend ${targets.cloud}, fixture seeded ${seeded.replace(/\s+/g, " ")}`);
 }
 if (lock) {
-  mkdirSync(lock);
+  // wait for the port's lock: another run holds it only while it runs
+  const waitUntil = Date.now() + Number(process.env.POW_KIT_LOCK_WAIT_S || 900) * 1000;
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch (error) {
+      if (error.code !== "EEXIST" || Date.now() > waitUntil) throw error;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
   writeFileSync(join(lock, "owner"), `${process.env.POW_KIT_LOCK_OWNER || "portal-kit"} ${process.pid}\n`);
   cleanups.push(() => rmSync(lock, { recursive: true, force: true }));
 }
