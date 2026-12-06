@@ -202,6 +202,18 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     assert.match(rows.join(" | "), /Tradition: christian because Cathedral/);
     assert.match(rows.join(" | "), /Worship use: in_use because Service times/);
     if (t.phone) assert.ok((await card.boundingBox()).width <= 375);
+    // the correction route and More stay above the panel, in reach
+    const order = await t.page.evaluate(() => {
+      const c = document.querySelector(".place-card-popup");
+      const revise = c.querySelector(".popup-revise");
+      const panel = c.querySelector(".pow-panel");
+      const more = c.querySelector(".card-more");
+      c.querySelector(".card-scroll")?.scrollTo(0, 0);
+      const r = more ? more.getBoundingClientRect() : null;
+      return { reviseFirst: Boolean(revise && panel && revise.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING), moreInView: r ? r.top >= 0 && r.bottom <= innerHeight : null };
+    });
+    assert.equal(order.reviseFirst, true, "Correct this record comes before the panel");
+    if (order.moreInView !== null) assert.equal(order.moreInView, true, "More is in view with the panel open");
     await t.page.screenshot({ path: join(ROOT, `tools/portal-kit/out/a-claims-${t.phone ? "phone" : "laptop"}.png`) });
     assert.deepEqual(quietErrors(t.errors), []);
     await t.ctx.close();
@@ -341,6 +353,9 @@ test("nominate missing PoW by keyboard alone: the arrow keys move the pin, Enter
   const t = await open(LAPTOP);
   await signInAs(t.page, "kit-ra", "#map=16/-41.2900/174.7700");
   await t.page.click("#contribute-toggle");
+  // the contribute panel fills its routes just after it opens; a focus taken
+  // before that is lost with the replaced content (seen once in three runs)
+  await t.page.waitForTimeout(600);
   await t.page.locator("#pow-nominate").focus();
   await t.page.keyboard.press("Enter");
   await t.page.locator(".pow-pin-bar").waitFor({ timeout: 10000 }).catch((e) => { throw new Error(`no pin bar; page errors: ${JSON.stringify(t.errors)}; active: ${e.message.slice(0, 80)}`); });

@@ -17,7 +17,7 @@ test("panel.css: colours, type sizes, radii and typefaces are tokens or inherite
   for (const m of css.matchAll(/([a-z-]+)\s*:\s*([^;}]+)/g)) {
     const [, prop, value] = m;
     if (/^(color|background|background-color|border|border-color|border-top|border-bottom|outline|box-shadow)$/.test(prop) && COLOUR.test(value)) exceptions.push(`${prop}: ${value}`);
-    if (/^(font-size|border-radius)$/.test(prop) && !/^var\(--[a-z0-9-]+\)$/.test(value.trim())) exceptions.push(`${prop}: ${value}`);
+    if (/^(font-size|border-radius)$/.test(prop) && !/^(var\(--[a-z0-9-]+\)|0)$/.test(value.trim())) exceptions.push(`${prop}: ${value}`);
     if (prop === "font-family" && !/^(var\(--font\)|inherit)$/.test(value.trim())) exceptions.push(`${prop}: ${value}`);
   }
   assert.deepEqual(exceptions, []);

@@ -896,12 +896,10 @@ export async function start(host) {
 
   /** @param {Element} el @param {string} name @param {unknown} lat @param {unknown} lng @param {any} props */
   function fill(el, name, lat, lng, props) {
-    // the panel goes in above the correction route, which stays as it is for
-    // a contributor who also works in the portal
-    const group = el.querySelector(".revise-group");
+    // the panel goes in at the end of the card, so the card's facts, its
+    // correction route and More stay as they are, and in reach, above it
     const slot = document.createElement("div");
-    if (group && group.parentNode) group.parentNode.insertBefore(slot, group);
-    else (el.querySelector(".card-scroll") || el.querySelector(".maplibregl-popup-content"))?.appendChild(slot);
+    (el.querySelector(".card-scroll") || el.querySelector(".maplibregl-popup-content"))?.appendChild(slot);
     const current = { name: name || "", tradition: String(props.religion ?? ""), denomination: String(props.denomination ?? ""), worship_use: String(props.worship_use ?? "") };
     renderPlacePanel(slot, { placeKey: `osm:${props.id}`, label: name || "", location: { lat: Number(lat), lon: Number(lng) }, current });
   }
