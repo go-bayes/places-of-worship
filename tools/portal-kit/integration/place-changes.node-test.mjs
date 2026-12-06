@@ -15,8 +15,18 @@ const skip = !cloud ? "no local backend (POW_KIT_CLOUD unset)" : false;
 const keys = loadOrCreateKeys(KEYS_PATH);
 const tokens = Object.fromEntries(["kit-ra", "kit-reviewer", "kit-lead", "kit-unlinked"].map((s) => [s, mintToken(keys, s)]));
 
+const userKeys = {};
 async function call(who, kind, path, args) {
   assertLocalBackend(cloud);
+  // every proposal and decision names the account that opened it
+  if (kind === "mutation" && !("expectedUserKey" in args)) {
+    // a caller with no account, or one the backend refuses, names a key it cannot hold
+    if (who && who !== "kit-unlinked") userKeys[who] ??= (await raw(who, "query", "placeChanges:session", {})).user_key;
+    args = { expectedUserKey: who && userKeys[who] ? userKeys[who] : "contributor-000000", ...args };
+  }
+  return raw(who, kind, path, args);
+}
+async function raw(who, kind, path, args) {
   const res = await fetch(`${cloud}/api/${kind}`, {
     method: "POST",
     headers: { "content-type": "application/json", ...(who ? { authorization: `Bearer ${tokens[who]}` } : {}) },

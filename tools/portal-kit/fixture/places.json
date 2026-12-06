@@ -29,6 +29,15 @@
         "pi",
         "reviewer"
       ]
+    },
+    {
+      "key": "service",
+      "subject": "kit-service",
+      "initials": "KS",
+      "display_name": "Kit import service",
+      "roles": [
+        "service"
+      ]
     }
   ],
   "unlinked_subject": "kit-unlinked",
@@ -607,6 +616,28 @@
       "cases": [],
       "fixture_id": "fx-nz-110",
       "name": "Fixture Orchard Church"
+    },
+    {
+      "country_code": "NZ",
+      "worship_use": "in_use",
+      "tradition": "christian",
+      "denomination": "anglican",
+      "dates": null,
+      "location": {
+        "lat": -41.2902,
+        "lon": 174.7801,
+        "precision_m": 10
+      },
+      "osm": {
+        "type": "way",
+        "id": 990000111
+      },
+      "flags": [],
+      "cases": [
+        "portal_work_accepted"
+      ],
+      "fixture_id": "fx-nz-111",
+      "name": "Fixture Harbour Church (portal work accepted)"
     }
   ]
 }

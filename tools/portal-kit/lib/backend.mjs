@@ -137,7 +137,10 @@ export function seedPayload(fixture) {
       task_brief: "Synthetic fixture place for local tests.",
       source_record_id: p.fixture_id,
       source_context: { fixture: fixture.fixture, cases: p.cases, worship_use: p.worship_use, tradition: p.tradition, denomination: p.denomination, flags: p.flags },
-      portal_work: p.cases.includes("portal_work_present"),
+      portal_work: p.cases.includes("portal_work_present") || p.cases.includes("portal_work_accepted"),
+      // portal work a reviewer accepted, on a place the tiles carry
+      ...(p.cases.includes("portal_work_accepted") ? { reviewed: true } : {}),
+      ...(p.osm ? { matched_osm_id: String(p.osm.id), osm_object_type: p.osm.type } : {}),
     })),
   };
 }

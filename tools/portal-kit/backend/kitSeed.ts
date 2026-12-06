@@ -19,6 +19,9 @@ export const seed = internalMutation({
       source_record_id: v.string(),
       source_context: v.any(),
       portal_work: v.boolean(),
+      reviewed: v.optional(v.boolean()),
+      matched_osm_id: v.optional(v.string()),
+      osm_object_type: v.optional(v.union(v.literal("node"), v.literal("way"), v.literal("relation"))),
     })),
   },
   handler: async (ctx, args) => {
@@ -39,12 +42,12 @@ export const seed = internalMutation({
     for (const task of args.tasks) {
       const existing = await ctx.db.query("tasks").withIndex("by_task_id", (q) => q.eq("task_id", task.task_id)).unique();
       if (existing) continue;
-      const { portal_work, ...fields } = task;
+      const { portal_work, reviewed, ...fields } = task;
       await ctx.db.insert("tasks", {
         ...fields,
         batch_id: "kit-batch-1",
         priority: "medium",
-        status: portal_work ? "needs_review" : "open",
+        status: reviewed ? "reviewed" : portal_work ? "needs_review" : "open",
         claimed_by: portal_work ? raId : undefined,
         claimed_at: portal_work ? now : undefined,
         target_years: [2026],
@@ -53,6 +56,9 @@ export const seed = internalMutation({
         last_event_at: now,
       });
       await ctx.db.insert("task_events", { event_id: `${task.task_id}-imported`, task_id: task.task_id, event_type: "imported", actor_user_id: leadId, actor_role: "pi", occurred_at: now, new_status: "open" });
+      if (reviewed) {
+        await ctx.db.insert("task_events", { event_id: `${task.task_id}-reviewed`, task_id: task.task_id, event_type: "review_decided", actor_user_id: leadId, actor_role: "reviewer", occurred_at: now + 3, previous_status: "needs_review", new_status: "reviewed", reason: "Synthetic accepted portal work." });
+      }
       if (portal_work) {
         await ctx.db.insert("task_events", { event_id: `${task.task_id}-claimed`, task_id: task.task_id, event_type: "claimed", actor_user_id: raId, actor_role: "ra", occurred_at: now + 1, previous_status: "open", new_status: "in_progress" });
         await ctx.db.insert("task_events", { event_id: `${task.task_id}-submitted`, task_id: task.task_id, event_type: "submitted_for_review", actor_user_id: raId, actor_role: "ra", occurred_at: now + 2, previous_status: "in_progress", new_status: "needs_review", reason: "Synthetic portal work." });
