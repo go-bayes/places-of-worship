@@ -173,7 +173,7 @@ test("b2: c4 compares an edit only with open changes on that place; a new place 
   const clean = await propose("kit-ra", { placeKey: "new", location: farther, countryCode: "NZ", nearbyKnown: [], proposal: [entry("tradition", "christian")] });
   assert.equal(clean.lane, 1);
   const unc = await propose("kit-ra", { placeKey: "new", location: { lat: farther.lat - 0.1, lon: farther.lon }, countryCode: "NZ", proposal: [entry("tradition", "christian")] });
-  const c4 = checkOf(await changeOf(unc.serial, "new"), "C4");
+  const c4 = checkOf(await changeOf(unc.serial, `change:${unc.serial}`), "C4");
   assert.equal(c4.result, "not_checked");
   assert.match(c4.note, /not compared/);
   void one;
@@ -181,11 +181,11 @@ test("b2: c4 compares an edit only with open changes on that place; a new place 
 
 test("b2: c3 tests the point against the stated country at the precision of its box", { skip }, async () => {
   const wrong = await propose("kit-ra", { placeKey: "new", location: { lat: 33.75, lon: -84.39 }, countryCode: "NZ", nearbyKnown: [], proposal: [entry("tradition", "christian")] });
-  const c3 = checkOf(await changeOf(wrong.serial, "new"), "C3");
+  const c3 = checkOf(await changeOf(wrong.serial, `change:${wrong.serial}`), "C3");
   assert.equal(c3.result, "fail");
   assert.match(c3.note, /outside New Zealand/);
   const chatham = await propose("kit-ra", { placeKey: "new", location: { lat: -43.95, lon: -176.56 }, countryCode: "NZ", nearbyKnown: [], proposal: [entry("tradition", "christian")] });
-  assert.equal(checkOf(await changeOf(chatham.serial, "new"), "C3").result, "pass");
+  assert.equal(checkOf(await changeOf(chatham.serial, `change:${chatham.serial}`), "C3").result, "pass");
 });
 
 test("b1: one place holds several periods of use under one identifier, and its history reads them back", { skip }, async () => {
@@ -265,9 +265,19 @@ test("b4: the lead releases lane 1 in one action after reading a random sample; 
     }
   }
   assert.ok(result, "a batch released");
-  assert.equal(result.released, prepared.count);
-  assert.deepEqual([...result.serials].sort(), prepared.pinned.map((p) => p.serial).sort());
-  assert.ok(mine.slice(1).every((s) => result.serials.includes(s)));
+  // the change marked wrong is not released: it returns to its lane as open,
+  // with the lead's verdict recorded, and the message counts it (round 3, b1)
+  const wrongSerial = prepared.sample[0].serial;
+  assert.equal(result.released, prepared.count - 1);
+  assert.equal(result.returned, 1);
+  assert.deepEqual(result.returned_serials, [wrongSerial]);
+  assert.equal(result.message, `Released ${prepared.count - 1} change${prepared.count - 1 === 1 ? "" : "s"}; 1 marked wrong returned to the queue`);
+  assert.deepEqual([...result.serials].sort(), prepared.pinned.map((p) => p.serial).filter((s) => s !== wrongSerial).sort());
+  assert.ok(mine.slice(1).filter((s) => s !== wrongSerial).every((s) => result.serials.includes(s)));
+  const returned = await call("kit-lead", "query", "placeChanges:record", { serial: wrongSerial });
+  assert.equal(returned.events.at(-1).action, "returned");
+  assert.match(returned.events.at(-1).note, /marked wrong in the sample/);
+  assert.deepEqual(changeRecordRefusals(returned), []);
   const again = await call("kit-lead", "mutation", "placeChanges:releaseBatch", { batchId: prepared.batch_id, verdicts: [], note: "" });
   assert.equal(again.repeated, true);
   assert.equal(again.bundle_id, result.bundle_id);
@@ -275,12 +285,12 @@ test("b4: the lead releases lane 1 in one action after reading a random sample; 
   const { dir } = materialiseBundle(bundle);
   const report = powExportVerify(dir);
   assert.equal(report.valid, true, JSON.stringify(report.errors));
-  const record = await call("kit-lead", "query", "placeChanges:record", { serial: mine[1] });
+  const record = await call("kit-lead", "query", "placeChanges:record", { serial: result.serials[0] });
   assert.equal(record.events.at(-1).batch.batch_id, prepared.batch_id);
   assert.deepEqual(changeRecordRefusals(record), []);
 });
 
-test("b4: lane 2 is released one by one and lane 3 is withheld", { skip }, async () => {
+test("b4: lane 2 is released one by one and lane 3 waits for the lead's one-by-one decision", { skip }, async () => {
   const placeKey = osmKey();
   await propose("kit-ra", { placeKey, proposal: [entry("tradition", "buddhist")] });
   const two = await propose("kit-reviewer", { placeKey, proposal: [entry("tradition", "hindu")] });
@@ -289,11 +299,13 @@ test("b4: lane 2 is released one by one and lane 3 is withheld", { skip }, async
   assert.equal(done.released, 1);
   const three = await propose("kit-ra", { placeKey: osmKey(), proposal: [entry("name", "Hall", "kept as a sacred site, do not publish")] });
   assert.equal(three.lane, 3);
-  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: three.serial, outcome: "accepted", note: "" });
-  await assert.rejects(call("kit-lead", "mutation", "placeChanges:release", { serial: three.serial, note: "" }), /Lane 3 is withheld/);
-  const q = await call("kit-lead", "query", "placeChanges:queue", { lane: 3, state: "accepted" });
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: three.serial, outcome: "accepted", note: "" }), /lane 3 \(restricted\)/);
+  await assert.rejects(call("kit-lead", "mutation", "placeChanges:release", { serial: three.serial, note: "" }), /only an accepted change is released/);
+  const q = await call("kit-reviewer", "query", "placeChanges:queue", { lane: 3, state: "open" });
   const item = q.items.find((i) => i.serial === three.serial);
-  assert.match(item.blocked.reason, /withheld/);
+  assert.match(item.blocked.reason, /decided by the lead one by one/);
+  const lead = await call("kit-lead", "query", "placeChanges:queue", { lane: 3, state: "open" });
+  assert.equal(lead.items.find((i) => i.serial === three.serial).blocked, null);
 });
 
 test("b5: one action corrects a released change by restoring the values it replaced", { skip }, async () => {

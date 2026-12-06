@@ -1325,12 +1325,18 @@ export default defineSchema({
     client_row_id: v.optional(v.string()),
     // a revision names the author's open change it replaces (that one is withdrawn)
     revises: v.optional(v.number()),
+    // a new place's identifier, minted at its first release (place_identifiers)
+    place_id: v.optional(v.string()),
     lane: v.number(),
     state: v.union(v.literal("open"), v.literal("accepted"), v.literal("released"), v.literal("declined"), v.literal("withdrawn")),
     // on_rules: accepted by the lead's batch release on the rules alone (an import
     // from a signed-off source), so the change stays "not yet reviewed"
-    decision: v.optional(v.object({ outcome: v.string(), by: v.id("users"), at: v.number(), note: v.string(), decision_hash: v.string(), on_rules: v.optional(v.object({ batch_id: v.string(), source: v.string(), signoff_hash: v.string() })) })),
-    release: v.optional(v.object({ by: v.id("users"), at: v.number(), note: v.string(), release_hash: v.string(), place_version: v.string(), batch_id: v.optional(v.string()), bundle_id: v.optional(v.string()) })),
+    // returned: the lead marked it wrong in a batch's sample, so it went back to
+    // its lane as open (outcome "returned"); withheld: the lead withheld a lane-3
+    // change one by one (outcome "declined")
+    decision: v.optional(v.object({ outcome: v.string(), by: v.id("users"), at: v.number(), note: v.string(), decision_hash: v.string(), on_rules: v.optional(v.object({ batch_id: v.string(), source: v.string(), signoff_hash: v.string() })), returned: v.optional(v.object({ batch_id: v.string() })), withheld: v.optional(v.boolean()) })),
+    // generalised: a lane-3 change released at a stated precision; only that location leaves the backend
+    release: v.optional(v.object({ by: v.id("users"), at: v.number(), note: v.string(), release_hash: v.string(), place_version: v.string(), batch_id: v.optional(v.string()), bundle_id: v.optional(v.string()), generalised: v.optional(v.object({ precision: v.string(), location: v.object({ lat: v.number(), lon: v.number() }) })) })),
     created_at: v.number(),
     updated_at: v.number(),
   })
@@ -1344,6 +1350,23 @@ export default defineSchema({
     .index("by_grid_cell", ["grid_cell"])
     .index("by_import_batch", ["import_batch_id"]),
 
+  // exact queue counts at any size: one row for each "<state>:<lane>" (and
+  // "open:blocked"), moved in the same transaction as the change it counts
+  place_change_counts: defineTable({ key: v.string(), n: v.number() }).index("by_key", ["key"]),
+
+  // the registry of place identifiers (NZ-48-27-03914): minted by the backend
+  // alone at a new place's first release, appended and never reused
+  place_identifiers: defineTable({
+    place_id: v.string(),
+    place_key: v.string(),
+    change_serial: v.number(),
+    country_code: v.string(),
+    minted_by: v.id("users"),
+    minted_at: v.number(),
+  })
+    .index("by_place_id", ["place_id"])
+    .index("by_place_key", ["place_key"]),
+
   // a batch release by the lead: the accepted lane-1 changes pinned with the
   // versions shown, the random sample drawn for the spot check, and, once
   // released, the verdicts and the bundle, so a retry returns the first result
@@ -1355,6 +1378,8 @@ export default defineSchema({
     // on_rules: an open import from a signed-off source, released on the rules alone
     pinned: v.array(v.object({ serial: v.number(), content_hash: v.string(), base_version: v.string(), on_rules: v.optional(v.boolean()) })),
     sample: v.array(v.number()),
+    // the seed the sample was drawn from (convex/lib/placeChangeRelease.ts)
+    sample_seed: v.optional(v.string()),
     released: v.optional(v.object({
       by: v.id("users"),
       at: v.number(),
@@ -1362,6 +1387,8 @@ export default defineSchema({
       verdicts: v.array(v.object({ serial: v.number(), verdict: v.string() })),
       bundle_id: v.string(),
       manifest_hash: v.string(),
+      // the sampled changes the lead marked wrong, returned to their lanes
+      returned: v.optional(v.array(v.number())),
     })),
   }).index("by_batch_id", ["batch_id"]),
 
@@ -1381,7 +1408,7 @@ export default defineSchema({
 
   place_change_events: defineTable({
     change_serial: v.number(),
-    kind: v.union(v.literal("opened"), v.literal("accepted"), v.literal("declined"), v.literal("released"), v.literal("withdrawn")),
+    kind: v.union(v.literal("opened"), v.literal("accepted"), v.literal("declined"), v.literal("released"), v.literal("withdrawn"), v.literal("returned")),
     actor_user_id: v.id("users"),
     actor_role: v.string(),
     at: v.number(),
@@ -1398,8 +1425,19 @@ export default defineSchema({
     released_by: v.id("users"),
     frozen_at: v.number(),
     manifest_hash: v.string(),
-    files: v.array(v.object({ filename: v.string(), content_type: v.string(), text: v.string() })),
+    // older bundles hold their files here; a chunked bundle holds them in
+    // place_change_bundle_chunks, so no row nears the document size limit
+    files: v.optional(v.array(v.object({ filename: v.string(), content_type: v.string(), text: v.string() }))),
+    chunked: v.optional(v.boolean()),
   }).index("by_bundle_id", ["bundle_id"]),
+
+  place_change_bundle_chunks: defineTable({
+    bundle_id: v.string(),
+    filename: v.string(),
+    content_type: v.string(),
+    seq: v.number(),
+    text: v.string(),
+  }).index("by_bundle", ["bundle_id", "filename", "seq"]),
 
 
   // shared source register: one row per reusable source (a phonebook pdf, a

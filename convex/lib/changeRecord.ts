@@ -18,7 +18,8 @@ export type CheckResult = (typeof CHECK_RESULTS)[number];
 export const RESTRICTED_CHECKS: readonly CheckId[] = ["C8", "C9"];
 
 export const AUTHOR_KINDS = ["import", "ra", "reviewer"] as const;
-export const EVENT_ACTIONS = ["opened", "revised", "accepted", "declined", "withdrawn", "released"] as const;
+// returned: the lead marked the change wrong in a batch's sample; it goes back to its lane as open
+export const EVENT_ACTIONS = ["opened", "revised", "accepted", "declined", "withdrawn", "released", "returned"] as const;
 export type EventAction = (typeof EVENT_ACTIONS)[number];
 export const LANES = [1, 2, 3] as const;
 export type Lane = (typeof LANES)[number];
@@ -31,6 +32,7 @@ const MOVES: Record<EventAction, { from: readonly (ChangeState | null)[]; to: Ch
   declined: { from: ["open", "accepted"], to: "declined" },
   withdrawn: { from: ["open"], to: "withdrawn" },
   released: { from: ["accepted"], to: "released" },
+  returned: { from: ["open", "accepted"], to: "open" },
 };
 
 export type ProposalEntry = { facet: string; value: unknown; reason?: string; evidence_links?: string[] };

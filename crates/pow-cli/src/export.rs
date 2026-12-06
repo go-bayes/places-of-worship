@@ -27,7 +27,8 @@ const BUNDLE_CONTRACT_V2: &str = "pow-export-bundle.v2";
 // an optional member of either contract. when present, the manifest names
 // its serials in included_place_change_serials, and every row is a released
 // change whose acceptance and release are recorded, with no failed check and
-// outside lane 3
+// outside lane 3, except a lane-3 change released alone at a generalised
+// location whose precision it states
 const PLACE_CHANGES_FILE: &str = "place_changes.jsonl";
 const V2_PLACE_FILES: [&str; 4] = [
     "community_use_links.jsonl",
@@ -1352,8 +1353,8 @@ fn verify_place_files(
 }
 
 /// The optional place_changes.jsonl member: the manifest's serials equal the
-/// file's, and each row is a released change, accepted, outside lane 3,
-/// with no failed check and with its opening, acceptance and release events.
+/// file's, and each row is a released change, accepted, outside lane 3
+/// (or alone at a generalised location), with no failed check and with its opening, acceptance and release events.
 fn verify_place_changes(
     manifest: &Map<String, Value>,
     listed: &BTreeSet<String>,
@@ -1446,13 +1447,23 @@ fn verify_place_changes(
                 format!("change {serial} carries no release"),
             );
         }
+        // lane 3 is never released in a batch; the lead releases one such
+        // change alone, at a generalised location whose precision it states
         if row.get("lane").and_then(Value::as_i64) == Some(3) {
-            push_error(
-                errors,
-                "place_changes",
-                Some(PLACE_CHANGES_FILE),
-                format!("change {serial} is in lane 3, which is never released in a bundle"),
-            );
+            let generalised = row
+                .get("location_precision")
+                .and_then(Value::as_str)
+                .is_some_and(|p| !p.trim().is_empty());
+            if !generalised || declared.len() != 1 {
+                push_error(
+                    errors,
+                    "place_changes",
+                    Some(PLACE_CHANGES_FILE),
+                    format!(
+                        "change {serial} is in lane 3, which is released only alone and at a generalised location"
+                    ),
+                );
+            }
         }
         let failed = row
             .get("checklist")
@@ -2003,6 +2014,31 @@ mod tests {
         let report = verify_bundle(&dir).expect("verify");
         assert!(!report.valid);
         assert!(format!("{:?}", report.errors).contains("failed check"));
+    }
+
+    #[test]
+    fn a_lane_three_change_verifies_only_alone_and_generalised() {
+        let mut restricted = released_change(10005);
+        restricted["lane"] = json!(3);
+        let dir = unique_temp_dir("place-changes-lane3-exact");
+        place_change_bundle(&dir, &[restricted.clone()], &[10005]);
+        assert!(!verify_bundle(&dir).expect("verify").valid);
+
+        restricted["location_precision"] = json!("about 1 km (0.01 degree)");
+        let dir = unique_temp_dir("place-changes-lane3-alone");
+        place_change_bundle(&dir, &[restricted.clone()], &[10005]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            report.valid,
+            "expected valid, got errors: {:?}",
+            report.errors
+        );
+
+        let dir = unique_temp_dir("place-changes-lane3-batch");
+        place_change_bundle(&dir, &[released_change(10001), restricted], &[10001, 10005]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(format!("{:?}", report.errors).contains("lane 3"));
     }
 
     #[test]
