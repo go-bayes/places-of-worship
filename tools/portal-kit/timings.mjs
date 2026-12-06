@@ -194,11 +194,16 @@ for (const profile of PROFILES) {
     try {
       const out = await signedOutRun(browser, profile);
       if (token) Object.assign(out, await signedInRun(browser, profile, token));
+      // a failed queue run loses its own figure only, not the run's others
       if (reviewerToken) {
-        const q = await queueNextRun(browser, profile, reviewerToken);
-        out.next = q.next;
-        out.liveAttempts = [...(out.liveAttempts || []), ...q.liveAttempts];
-        out.foreign = [...(out.foreign || []), ...q.foreign];
+        try {
+          const q = await queueNextRun(browser, profile, reviewerToken);
+          out.next = q.next;
+          out.liveAttempts = [...(out.liveAttempts || []), ...q.liveAttempts];
+          out.foreign = [...(out.foreign || []), ...q.foreign];
+        } catch (error) {
+          out.nextFailed = String(error).slice(0, 300);
+        }
       }
       results[profile].push(out);
     } catch (error) {
