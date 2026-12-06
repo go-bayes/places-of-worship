@@ -45,9 +45,11 @@ function webkitPath() {
 }
 
 // local mode: the simulated preview host's requests go to the kit's site, and
-// the preview backend's to the loopback backend; the kit's rewrite of the
-// served copy is undone, so the page holds the committed addresses
-async function routeLocal(context, { origin, kitSite, cloud, site }) {
+// the preview backend's to the loopback backend. each text file (pages,
+// scripts, styles) is served from the checkout unchanged, as cloudflare would
+// serve it, so the portals keep their committed live address and an attempt
+// on it is seen (and blocked); without a root the kit's rewrite is undone
+export async function routeLocal(context, { origin, kitSite, cloud, site, root = null }) {
   const local = { cloud, ws: cloud.replace(/^http/, "ws"), site };
   const undo = (text) => text.split(local.ws).join("wss://bold-fly-61.convex.cloud").split(local.cloud).join(PREVIEW_HOSTS.cloud).split(local.site).join(PREVIEW_HOSTS.site);
   // blob: urls carry their page's origin too; only http requests are routed
@@ -59,6 +61,12 @@ async function routeLocal(context, { origin, kitSite, cloud, site }) {
       const headers = { ...response.headers() };
       delete headers["content-encoding"];
       delete headers["content-length"];
+      if (root && response.status() === 200) {
+        let path = decodeURIComponent(url.pathname);
+        if (path.endsWith("/")) path += "index.html";
+        const file = resolve(root, `.${path}`);
+        if (file.startsWith(resolve(root)) && existsSync(file)) return route.fulfill({ response, headers, body: readFileSync(file) });
+      }
       return route.fulfill({ response, headers, body: undo(await response.text()) });
     }
     return route.fulfill({ response });

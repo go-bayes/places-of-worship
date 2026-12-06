@@ -18,7 +18,9 @@
 
 import { labelOf, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
 
-const SESSION_KEY = "powConvexAuth:v1";
+// the session key the map hands over (region-map.js, powSessionKey): the
+// portals' key, or on a branch preview host the preview's own
+let SESSION_KEY = "powConvexAuth:v1";
 const DRAFT_PREFIX = "powPanelDraft:v2:";
 const OLD_DRAFT_PREFIX = "powPanelDraft:v1:";
 const BASIS_PREFIX = "powPanelBasis:v1:";
@@ -51,8 +53,12 @@ const MAX_PERIODS = 4;
 const CLAIM_LABEL = /** @type {Record<string, string>} */ ({ ...Object.fromEntries(CLAIMS.map((c) => [c.facet, c.label])), period: "Period of use", start_year: "In use from", end_year: "In use until" });
 const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/g;
 
-/** @typedef {{ backend: string, map: any, maplibregl: any, trackPlacePopup: Function, openPlace: Function, placesLayer: string, renderContributeRoutes: Function }} Host */
+/** @typedef {{ backend: string, sessionKey?: string, map: any, maplibregl: any, trackPlacePopup: Function, openPlace: Function, placesLayer: string, renderContributeRoutes: Function }} Host */
 
+// role codes are never shown: each reads as its word
+const ROLE_LABELS = /** @type {Record<string, string>} */ ({ pi: "lead", ra: "research assistant", reviewer: "reviewer", curator: "curator", admin: "administrator", service: "import service" });
+/** @param {string[]} roles */
+const rolesText = (roles) => roles.map((r) => ROLE_LABELS[r] || "contributor").join(", ");
 /** @param {unknown} s */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
 /** @param {number} n @param {string} one @param {string} many */
@@ -303,6 +309,7 @@ async function lane3Decide(serial, act, art) {
 /** @param {Host} host */
 export async function start(host) {
   BACKEND = host.backend;
+  if (host.sessionKey) SESSION_KEY = host.sessionKey;
   const token = savedToken();
   const map = host.map;
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
@@ -369,7 +376,7 @@ export async function start(host) {
     delete document.body.dataset.powRoles;
     const text = reason === "signed-out"
       ? "You signed out in another tab. This tab closed its editors; nothing typed here was sent."
-      : `Another account${roles.length ? ` (${roles.join(", ")})` : ""} signed in on this browser in another tab. This tab closed the earlier account's editors and now shows the new account; nothing typed here was sent.`;
+      : `Another account${roles.length ? ` (${rolesText(roles)})` : ""} signed in on this browser in another tab. This tab closed the earlier account's editors and now shows the new account; nothing typed here was sent.`;
     showNote(esc(text));
     try { sessionStorage.setItem(NOTE_KEY, text); } catch {}
     setTimeout(() => location.reload(), 600);
@@ -398,7 +405,7 @@ export async function start(host) {
     const box = document.createElement("div");
     box.id = "pow-account";
     box.className = "pow-account";
-    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(session.roles.join(", "))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
+    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
     minor.prepend(box);
     void loadOwnCounts(box);
     box.querySelector("#pow-sign-out")?.addEventListener("click", signOut);

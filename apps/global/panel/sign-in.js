@@ -5,7 +5,12 @@
 // offers the evidence kit's synthetic accounts, whose tokens the kit's own
 // server mints; that route exists only in the kit.
 (function () {
-  const KEY = "powConvexAuth:v1";
+  // a branch alias host on cloudflare pages: one label under
+  // places-of-worship.pages.dev, not an eight-hex deployment hash. there the
+  // session is kept under the preview's own key, which the contributor
+  // portals never read
+  const PREVIEW_HOST = /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/.test(location.hostname);
+  const KEY = PREVIEW_HOST ? "powConvexAuth:preview:v1" : "powConvexAuth:v1";
   const params = new URLSearchParams(location.search);
   const fallback = new URL("./", location.href).href;
   /** @param {string | null} raw */
@@ -56,7 +61,7 @@
   // of the synthetic accounts. the portal link is hidden here, because the
   // portal talks to the live backend
   const PREVIEW_SITE = "https://bold-fly-61.convex.site";
-  if (/^[a-z0-9-]+\.places-of-worship\.pages\.dev$/.test(location.hostname)) {
+  if (PREVIEW_HOST) {
     const portalRow = document.getElementById("sign-in-portal-row");
     if (portalRow) portalRow.hidden = true;
     const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-preview"));

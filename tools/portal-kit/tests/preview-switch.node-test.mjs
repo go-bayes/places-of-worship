@@ -16,8 +16,13 @@ const min = read("apps/regions/_shared/region-map.min.js");
 const PREVIEW = "https://bold-fly-61.convex.cloud";
 const LIVE = "https://pastel-goshawk-398.convex.cloud";
 
-const previewHosts = ["climb-portal-2026-12-06.places-of-worship.pages.dev", "3f2a91c0.places-of-worship.pages.dev"];
+// branch alias hosts only: cloudflare also gives every deployment,
+// production included, an eight-hex hash host, which stays off
+const previewHosts = ["climb-portal-2026-12-06.places-of-worship.pages.dev", "climb-portal-2026-12-0.places-of-worship.pages.dev", "main-2.places-of-worship.pages.dev", "3f2a91c0x.places-of-worship.pages.dev"];
 const otherHosts = [
+  "3f2a91c0.places-of-worship.pages.dev",
+  "0123abcd.places-of-worship.pages.dev",
+  "deadbeef.places-of-worship.pages.dev",
   "religionmap.org",
   "www.religionmap.org",
   "places-of-worship.pages.dev",
@@ -60,7 +65,14 @@ test("p3: the security policy of the map and the sign-in page admits the preview
 
 test("p3: the sign-in page offers the preview route only on a preview host, and never to the live backend", () => {
   const js = read("apps/global/panel/sign-in.js");
-  assert.match(js, /\/\^\[a-z0-9-\]\+\\\.places-of-worship\\\.pages\\\.dev\$\/\.test\(location\.hostname\)/);
+  // the same host rule as the map's (region-map.js), branch aliases only
+  const rule = /const PREVIEW_HOST = (\/.*\/)\.test\(location\.hostname\);/.exec(js)?.[1];
+  const mapRule = /^const POW_PANEL_PREVIEW = .*host: (\/.*\/) \};$/m.exec(source)?.[1];
+  assert.ok(rule && mapRule, "both pages state the host rule");
+  assert.equal(rule, mapRule, "the sign-in page and the map read preview hosts alike");
+  const re = new Function(`return ${rule}`)();
+  for (const host of previewHosts) assert.equal(re.test(host), true, host);
+  for (const host of otherHosts) assert.equal(re.test(host), false, host);
   assert.match(js, /const PREVIEW_SITE = "https:\/\/bold-fly-61\.convex\.site";/);
   assert.doesNotMatch(js, /pastel-goshawk/);
   const html = read("apps/global/sign-in.html");
@@ -70,4 +82,19 @@ test("p3: the sign-in page offers the preview route only on a preview host, and 
 test("p3: the committed auth configuration is unchanged and names no preview issuer", () => {
   const auth = read("convex/auth.config.ts");
   assert.doesNotMatch(auth, /bold-fly-61|preview-issuer/);
+});
+
+// q1: on a preview host the map's panel keeps its session under its own key,
+// which the contributor portals never read; elsewhere the portals' key
+test("q1: the panel's session key is the preview's own on a branch alias host and the portals' key elsewhere", () => {
+  const fn = /^function powSessionKey\(\) \{[\s\S]*?^\}/m.exec(source)?.[0];
+  assert.ok(fn, "powSessionKey is in region-map.js");
+  for (const host of previewHosts) assert.equal(switchFrom(source, fn, host, "powSessionKey()"), "powConvexAuth:preview:v1", host);
+  for (const host of otherHosts) assert.equal(switchFrom(source, fn, host, "powSessionKey()"), "powConvexAuth:v1", host);
+  const portal = read("apps/regions/nz/js/convex-task-client.js");
+  assert.match(portal, /AUTH_STORAGE_KEY = "powConvexAuth:v1"/, "the portals keep their own key");
+  assert.doesNotMatch(portal, /powConvexAuth:preview/);
+  const js = read("apps/global/panel/sign-in.js");
+  assert.match(js, /const KEY = PREVIEW_HOST \? "powConvexAuth:preview:v1" : "powConvexAuth:v1";/);
+  assert.ok(min.includes("powConvexAuth:preview:v1"), "the minified runtime carries it");
 });

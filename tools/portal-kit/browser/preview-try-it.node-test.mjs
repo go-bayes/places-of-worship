@@ -52,7 +52,8 @@ test(`p5: the try-it steps at 375 px on a simulated branch preview (${engine})`,
     passphrase,
     engine,
     out: join(ROOT, "tools/portal-kit/out", `try-it-${engine}`),
-    local: { kitSite: process.env.POW_KIT_SITE, cloud, site },
+    // the committed pages, unchanged: the portals keep the live address
+    local: { kitSite: process.env.POW_KIT_SITE, cloud, site, root: ROOT },
     log: (line) => console.log(line),
   });
   assert.deepEqual(result.liveAttempts, [], "no request reaches the live backend");

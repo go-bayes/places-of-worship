@@ -21,6 +21,9 @@ const CONTRIBUTE_ROUTES = (() => {
     portal: byId("verification-link"),
     review: byId("review-link"),
     repo: links.find((link) => link && /github\.com/.test(String(link.href || ""))) || null,
+    // the sources and credits page, when the page names one: the map's
+    // credits link it, so a phone visitor reaches it after the first-visit card
+    sources: byId("wordmark-sources"),
   };
 })();
 const CONTRIBUTE_LINK_IDS = new Set(["verification-link", "review-link"]);
@@ -921,7 +924,8 @@ map.getCanvas().setAttribute("aria-describedby", "map-keys");
 // recorded in the manifests prevail where they differ (LICENSE.md)
 map.addControl(new maplibregl.AttributionControl({
   compact: true,
-  customAttribution: '<strong>Project compilation <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></strong>'
+  customAttribution: '<strong>Project compilation <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></strong>' +
+    (CONTRIBUTE_ROUTES.sources ? ` · <a id="credits-sources" href="${String(CONTRIBUTE_ROUTES.sources.href).replace(/[&<>"']/g, "")}">Sources and credits</a>` : "")
 }), "bottom-right");
 // the credit's disc is named and says whether the credit is open, so Enter
 // or Space reads as the toggle it is (on a wide screen it starts open, and
@@ -2882,7 +2886,6 @@ function coordsFromFeature(feature, fallbackLngLat) {
 // origin, by the contributor portal or the map's own sign-in page, loads the
 // panel module once the map is idle. signed out, nothing more loads and no
 // request is made; the card and its links stay as they are
-const POW_SESSION_KEY = "powConvexAuth:v1";
 // development switch: the panels, the map's sign-in control and every backend
 // call stay inert unless the configured backend is the evidence kit's
 // loopback backend (the kit's server rewrites this address in the copy it
@@ -2893,7 +2896,17 @@ const POW_SESSION_KEY = "powConvexAuth:v1";
 // every other host, religionmap.org included, keeps the committed backend
 const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
 const POW_PANEL_BACKENDS = [];
-const POW_PANEL_PREVIEW = { backend: "https://bold-fly-61.convex.cloud", host: /^[a-z0-9-]+\.places-of-worship\.pages\.dev$/ };
+// a branch alias host only: one label under places-of-worship.pages.dev that
+// is not an eight-hex deployment hash (cloudflare gives every deployment,
+// production included, such a hash host)
+const POW_PANEL_PREVIEW = { backend: "https://bold-fly-61.convex.cloud", host: /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/ };
+// the session the map's panel keeps: on a branch preview host, its own key,
+// which the contributor portals (powConvexAuth:v1) never read, so a preview
+// token never reaches a portal page and the portals open signed out there
+function powSessionKey() {
+  const host = typeof location === "undefined" ? "" : location.hostname;
+  return POW_PANEL_PREVIEW.host.test(host) ? "powConvexAuth:preview:v1" : "powConvexAuth:v1";
+}
 function powPanelBackend() {
   const host = typeof location === "undefined" ? "" : location.hostname;
   return POW_PANEL_PREVIEW.host.test(host) ? POW_PANEL_PREVIEW.backend : POW_PANEL_BACKEND;
@@ -2905,14 +2918,14 @@ function powPanelOn() {
 }
 function powSessionSaved() {
   if (!powPanelOn()) return false;
-  try { return Boolean(localStorage.getItem(POW_SESSION_KEY)); } catch { return false; }
+  try { return Boolean(localStorage.getItem(powSessionKey())); } catch { return false; }
 }
 let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
     powPanelLoad = import(new URL("../global/panel/panel.js", new URL(SHARED_BASE, location.href)).href)
-      .then((m) => m.start({ backend: powPanelBackend(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
+      .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
       .then((panel) => { if (panel && activePlacePopup && activePlaceReviseArgs) panel.onCard(activePlacePopup, activePlaceReviseArgs); return panel; })
