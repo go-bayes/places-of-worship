@@ -199,8 +199,8 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     await change.waitFor();
     const rows = await change.locator(".pow-proposal li").allInnerTexts();
     assert.equal(rows.length, 2);
-    assert.match(rows.join(" | "), /Tradition: other because Cathedral/);
-    assert.match(rows.join(" | "), /Worship use: in_use because Service times/);
+    assert.match(rows.join(" | "), /Tradition: Other because Cathedral/);
+    assert.match(rows.join(" | "), /Worship use: In use because Service times/);
     if (t.phone) assert.ok((await card.boundingBox()).width <= 375);
     // the correction route and More stay above the panel, in reach
     const order = await t.page.evaluate(() => {
@@ -480,7 +480,7 @@ test("lead: lane 1 is released in one action after a sample is marked; the butto
   await status.waitFor({ timeout: 15000 }).catch(async () => { throw new Error(`no release: ${await why.innerText()}`); });
   const released = Number(await status.getAttribute("data-released"));
   assert.ok(released >= 1);
-  assert.match(await status.innerText(), new RegExp(`^Released: ${released} changes? in one batch(, \\d+ of them not yet reviewed)?\\. Frozen as export bundle `));
+  assert.match(await status.innerText(), new RegExp(`^Released ${released} changes?(; \\d+ marked wrong returned to the queue)?(\\. \\d+ of them not yet reviewed)?\\. Frozen as export bundle `));
   await t.page.screenshot({ path: join(ROOT, "tools/portal-kit/out/a-release-laptop.png") });
   assert.deepEqual(quietErrors(t.errors), []);
   await t.ctx.close();

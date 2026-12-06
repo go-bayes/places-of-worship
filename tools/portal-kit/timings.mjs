@@ -6,6 +6,8 @@
 //   ready      "Correct this record" to "Revise this place" offered, seeded ra signed in
 //   form       "Correct this record" to the evidence form, seeded ra, with the two
 //              clicks between (Revise this place, Confirm building location) made at once
+//   next       in the map's review queue, the reviewer's accept key to the next
+//              item painted (clean changes proposed for the run beforehand)
 //   first load requests and bytes of the signed-out main map, by party, the
 //              service worker's script included at its compressed size
 // profiles: unthrottled, and throttled (9 Mbps down, 1.5 Mbps up, 60 ms
@@ -18,6 +20,7 @@ import { join } from "node:path";
 import { KEYS_PATH, KIT_DIR } from "./lib/backend.mjs";
 import { HAS_BACKEND, LAPTOP, SITE, findPlace, guardedContext, launch, openMainMap, signInStored } from "./lib/browser.mjs";
 import { loadOrCreateKeys, mintToken } from "./lib/issuer.mjs";
+import { assertLocalBackend } from "./lib/local-switch.mjs";
 
 const RUNS = Number(process.env.POW_KIT_RUNS || 20);
 const PROFILES = (process.env.POW_KIT_PROFILES || "unthrottled,throttled").split(",");
@@ -124,11 +127,63 @@ async function signedInRun(browser, profile, token) {
   return { ready, form, liveAttempts: record.liveAttempts, foreign: record.foreignBackendCalls, errors: record.errors };
 }
 
+// the queue's next item: clean changes on new places, proposed for the run
+async function api(who, kind, path, args) {
+  const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD);
+  const res = await fetch(`${cloud}/api/${kind}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${mintToken(loadOrCreateKeys(KEYS_PATH), who)}` }, body: JSON.stringify({ path, args, format: "json" }) });
+  const out = await res.json();
+  if (out.status !== "success") throw new Error(out.errorMessage);
+  return out.value;
+}
+async function seedQueue(n) {
+  const { user_key } = await api("kit-ra", "query", "placeChanges:session", {});
+  for (let i = 0; i < n; i += 1) {
+    const location = { lat: Number((-45.5 + Math.random()).toFixed(6)), lon: Number((168.5 + Math.random()).toFixed(6)) };
+    await api("kit-ra", "mutation", "placeChanges:propose", { expectedUserKey: user_key, clientSubmissionId: `timing-${Date.now()}-${i}-${Math.random().toString(36).slice(2)}`, placeKey: "new", placeLabel: `Timing Chapel ${i}`, location, baseVersion: "v0", basis: "https://example.org/timing", proposal: [{ facet: "tradition", value: "christian", reason: "Cross on the roof" }], nearbyKnown: [] });
+  }
+}
+async function queueNextRun(browser, profile, token) {
+  const { context, record } = await guardedContext(browser, LAPTOP);
+  await signInStored(context, token);
+  const page = await context.newPage();
+  await throttle(context, page, profile);
+  await openMainMap(page);
+  const note = page.locator("#onboard-dismiss");
+  if (await note.isVisible().catch(() => false)) await note.click();
+  await page.click("#contribute-toggle");
+  await page.locator("#pow-queue-open").click({ timeout: 15000 });
+  await page.locator('.pow-queue [data-lane="1"]').click({ timeout: 30000 });
+  const first = page.locator('.pow-queue-item .pow-change:has([data-act="accept"])');
+  await first.waitFor({ timeout: 30000 });
+  const old = await first.getAttribute("data-serial");
+  await page.evaluate((was) => {
+    window.__q = {};
+    document.addEventListener("keydown", (e) => { if (!window.__q.key) window.__q.key = e.timeStamp; }, { capture: true });
+    const item = document.querySelector(".pow-queue-item");
+    new MutationObserver((_, obs) => {
+      const c = item.querySelector(".pow-change");
+      if (c && c.dataset.serial !== was && !window.__q.inserted) {
+        window.__q.inserted = performance.now();
+        obs.disconnect();
+        requestAnimationFrame(() => requestAnimationFrame(() => { window.__q.painted = performance.now(); }));
+      }
+    }).observe(item, { childList: true, subtree: true });
+  }, old);
+  await first.focus();
+  await page.keyboard.press("a");
+  await page.waitForFunction(() => window.__q.painted, null, { polling: 16, timeout: 10000 });
+  const q = await page.evaluate(() => window.__q);
+  await context.close();
+  return { next: q.painted - q.key, liveAttempts: record.liveAttempts, foreign: record.foreignBackendCalls, errors: record.errors };
+}
+
 const centile = (xs, p) => {
   const s = xs.filter((x) => typeof x === "number").sort((a, b) => a - b);
   return s.length ? s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)] : null;
 };
 const token = HAS_BACKEND ? mintToken(loadOrCreateKeys(KEYS_PATH), "kit-ra") : null;
+const reviewerToken = HAS_BACKEND ? mintToken(loadOrCreateKeys(KEYS_PATH), "kit-reviewer") : null;
+if (HAS_BACKEND) await seedQueue(RUNS * PROFILES.length + 5);
 const results = {};
 let version = "";
 for (const profile of PROFILES) {
@@ -139,6 +194,17 @@ for (const profile of PROFILES) {
     try {
       const out = await signedOutRun(browser, profile);
       if (token) Object.assign(out, await signedInRun(browser, profile, token));
+      // a failed queue run loses its own figure only, not the run's others
+      if (reviewerToken) {
+        try {
+          const q = await queueNextRun(browser, profile, reviewerToken);
+          out.next = q.next;
+          out.liveAttempts = [...(out.liveAttempts || []), ...q.liveAttempts];
+          out.foreign = [...(out.foreign || []), ...q.foreign];
+        } catch (error) {
+          out.nextFailed = String(error).slice(0, 300);
+        }
+      }
       results[profile].push(out);
     } catch (error) {
       results[profile].push({ failed: String(error).slice(0, 300) });
@@ -153,6 +219,7 @@ const figures = [
   ["prompt", "\"Correct this record\" to the sign-in prompt, signed out (ms)", (r) => r.prompt],
   ["ready", "\"Correct this record\" to \"Revise this place\" offered, signed in (ms)", (r) => r.ready],
   ["form", "\"Correct this record\" to the evidence form, signed in, two clicks scripted (ms)", (r) => r.form],
+  ["next", "review queue: the accept key to the next item painted, reviewer (ms)", (r) => r.next],
   ["firstLoadRequests", "signed-out first load: requests", (r) => r.firstLoad?.requests],
   ["firstLoadUniqueUrls", "signed-out first load: distinct urls", (r) => r.firstLoad?.uniqueUrls],
   ["firstLoadBytes", "signed-out first load: bytes on the wire", (r) => r.firstLoad?.bytes],

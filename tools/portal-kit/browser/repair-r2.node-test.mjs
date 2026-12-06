@@ -141,7 +141,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     await card.locator('select[name="tradition"]').selectOption("christian");
     const same = card.locator('[data-same="tradition"]');
     await same.waitFor({ state: "visible" });
-    assert.match(await same.innerText(), /Tradition is already "christian", so this is no change and is not saved\. Choose a different value, or leave it as "No change"\./);
+    assert.match(await same.innerText(), /Tradition is already "Christian", so this is no change and is not saved\. Choose a different value, or leave it as "No change"\./);
     // beside the field: right under its control, inside the same claim
     const claim = card.locator('.pow-claim[data-facet="tradition"]');
     assert.equal(await claim.locator('[data-same="tradition"]').count(), 1);
