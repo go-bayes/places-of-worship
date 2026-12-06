@@ -11,13 +11,15 @@
 //   --engines LIST    POW_KIT_ENGINES      chromium (default), or chromium,webkit,firefox
 //   --runs N          POW_KIT_RUNS         timing samples per figure (default 20)
 //   --skip-existing                        skip the repository's own node checks
+//   --no-timings                           skip the timing table (always skipped when CI is set)
 //   --no-backend      POW_KIT_NO_BACKEND=1 serve and test signed-out surfaces only (continuous integration)
-//   POW_KIT_PORT_LOCK a directory taken with mkdir for the port while the site is up
+//   POW_KIT_PORT_LOCK a directory taken with mkdir for the port while the site is up;
+//                     the kit waits for it (POW_KIT_LOCK_WAIT_S, default 900)
 //
 // every backend command runs without CONVEX_DEPLOYMENT and CONVEX_DEPLOY_KEY
 // against the loopback backend; the site is served through the local switch.
-import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { KEYS_PATH, KIT_DIR, REPO, prepareOverlay, readFixture, seed, startBackend } from "./lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "./lib/issuer.mjs";
@@ -50,11 +52,17 @@ function cleanup() {
 process.on("SIGINT", () => { cleanup(); process.exit(130); });
 process.on("exit", cleanup);
 
+// steps run asynchronously: the site is served from this process, so a
+// blocking child would leave its requests unanswered
 function step(name, cmd, args, env = {}) {
   const t0 = Date.now();
-  const run = spawnSync(cmd, args, { cwd: REPO, stdio: "inherit", env: { ...process.env, ...env } });
-  steps.push({ name, ok: run.status === 0, ms: Date.now() - t0 });
-  return run.status === 0;
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd: REPO, stdio: "inherit", env: { ...process.env, ...env } });
+    child.on("exit", (code) => {
+      steps.push({ name, ok: code === 0, ms: Date.now() - t0 });
+      resolve(code === 0);
+    });
+  });
 }
 
 const targets = localTargets({ cloudPort, sitePort: cloudPort + 1 });
@@ -67,8 +75,18 @@ if (!noBackend) {
   console.log(`portal kit: local backend ${targets.cloud}, fixture seeded ${seeded.replace(/\s+/g, " ")}`);
 }
 if (lock) {
-  mkdirSync(lock);
-  writeFileSync(join(lock, "owner"), `portal-kit ${process.pid}\n`);
+  // wait for the port's lock: another run holds it only while it runs
+  const waitUntil = Date.now() + Number(process.env.POW_KIT_LOCK_WAIT_S || 900) * 1000;
+  for (;;) {
+    try {
+      mkdirSync(lock);
+      break;
+    } catch (error) {
+      if (error.code !== "EEXIST" || Date.now() > waitUntil) throw error;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+  writeFileSync(join(lock, "owner"), `${process.env.POW_KIT_LOCK_OWNER || "portal-kit"} ${process.pid}\n`);
   cleanups.push(() => rmSync(lock, { recursive: true, force: true }));
 }
 // the test sign-in: the map's sign-in page asks the kit for a token for one
@@ -98,14 +116,20 @@ if (mode === "up") {
   await new Promise(() => {});
 }
 
+// the test files of one kit directory, named one by one: node 22 reads a
+// directory given to --test as a module path, not as a folder of tests
+const testFiles = (dir) => readdirSync(join(KIT_DIR, dir)).filter((f) => f.endsWith(".node-test.mjs")).sort().map((f) => join(KIT_DIR, dir, f));
+
 const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "" };
-step("kit unit tests", process.execPath, ["--test", join(KIT_DIR, "tests")]);
+await step("kit unit tests", process.execPath, ["--test", ...testFiles("tests")]);
 if (!argv.includes("--skip-existing")) {
-  step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
-  step("csp stamp check", process.execPath, ["scripts/stamp_csp.mjs", "--check"]);
+  await step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
+  await step("csp stamp check", process.execPath, ["scripts/stamp_csp.mjs", "--check"]);
 }
-if (!noBackend) step("sign-in against the local backend", process.execPath, ["--test", join(KIT_DIR, "integration")], env);
-step("browser tests", process.execPath, ["--test", "--test-concurrency=1", join(KIT_DIR, "browser")], env);
+if (!noBackend) await step("sign-in against the local backend", process.execPath, ["--test", ...testFiles("integration")], env);
+await step("browser tests", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("browser")], env);
+// timings are taken locally only: shared runners are too uneven to time on
+if (!argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);
 
 mkdirSync(OUT, { recursive: true });
 const summary = { finished_at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000), root, site, steps };

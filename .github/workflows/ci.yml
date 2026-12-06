@@ -101,6 +101,28 @@ jobs:
         # quoted so node expands the glob; the shell's ** stops one level down
         run: node --test 'apps/labs/**/*.node-test.mjs'
 
+  # the portal kit: a loopback backend seeded with the synthetic fixture, the
+  # site served through the local switch, and chromium at laptop and phone
+  # sizes. synthetic data only; nothing is uploaded, traces included
+  portal-kit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: install
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix tools/portal-kit
+          npx --prefix tools/portal-kit playwright install --with-deps chromium
+      - name: kit unit tests, sign-in on the local backend and browser tests
+        # the kit unsets the convex deployment variables for every command and
+        # refuses any backend that is not on loopback
+        run: node tools/portal-kit/run.mjs --skip-existing --no-timings
+
   rust:
     runs-on: ubuntu-latest
     steps:
