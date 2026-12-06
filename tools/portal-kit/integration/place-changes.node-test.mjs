@@ -107,8 +107,8 @@ test("a failed check blocks acceptance and a lane-3 flag is never released", { s
   const bad = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: placeKey(), baseVersion: "v0", basis: "", proposal: [{ facet: "tradition", value: "christian", reason: "" }] });
   await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: bad.serial, outcome: "accepted", note: "" }), /failed check/);
   const flagged = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: placeKey(), baseVersion: "v0", basis: "the caretaker, email someone@example.org", proposal: tradition("christian") });
-  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: flagged.serial, outcome: "accepted", note: "" });
-  await assert.rejects(call("kit-lead", "mutation", "placeChanges:release", { serial: flagged.serial, note: "" }), /Lane 3 is withheld/);
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: flagged.serial, outcome: "accepted", note: "" }), /lane 3 \(restricted\)/);
+  await assert.rejects(call("kit-lead", "mutation", "placeChanges:release", { serial: flagged.serial, note: "" }), /is open; only an accepted change is released/);
 });
 
 test("a contributor sees no other contributor's open change", { skip }, async () => {

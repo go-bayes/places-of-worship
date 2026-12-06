@@ -130,7 +130,8 @@ if (!only.length && !argv.includes("--skip-existing")) {
   await step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
   await step("csp stamp check", process.execPath, ["scripts/stamp_csp.mjs", "--check"]);
 }
-if (!noBackend && !only.length) await step("sign-in against the local backend", process.execPath, ["--test", ...testFiles("integration")], env);
+// one file at a time: the files share one backend, and a batch release in one would take another's changes
+if (!noBackend && !only.length) await step("sign-in against the local backend", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("integration")], env);
 await step("browser tests", process.execPath, ["--test", "--test-concurrency=1", ...browserFiles()], env);
 // timings are taken locally only: shared runners are too uneven to time on
 if (!only.length && !argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);

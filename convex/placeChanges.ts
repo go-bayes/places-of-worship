@@ -21,6 +21,8 @@ import { composePlaceChangeBundle, type ReleasedChangeRow } from "./lib/placeCha
 import { WORLD_INTAKE_BOUNDS } from "./lib/countryRegistry.generated";
 import { objectHash } from "./lib/canonicalJson";
 import { reviewerOrganisationRefusal, type OrgIdentity } from "./lib/reviewerOrganisation";
+import { drawSample, generalise, mintPlaceId, PRECISIONS, registrationCountry, type Precision } from "./lib/placeChangeRelease";
+import { checkPlaceId } from "./lib/placeIdentifier";
 
 const SIGNED_IN: readonly ProjectRole[] = ["ra", "reviewer", "pi", "curator", "admin"];
 const PROPOSERS: readonly ProjectRole[] = ["ra", "reviewer", "pi"];
@@ -34,6 +36,63 @@ const SAMPLE_SIZE = 20;
 // a batch whose spot check finds this many wrong is not released together
 const WRONG_LIMIT = 3;
 const IMPORT_ROWS = 100;
+const PAGE_SIZE = 50;
+const MAX_PAGE = 200;
+// a bundle file is stored in chunks of at most this many characters (under
+// 0.75 MB of utf-8), so no row nears the backend's document size limit
+const CHUNK_CHARS = 180000;
+
+// a new place is keyed by its own first change from proposal on
+export const newPlaceKey = (serial: number): string => `change:${serial}`;
+// the change that proposed a new place (not a later edit of a released one)
+export const isNewOrigin = (row: { place_key: string; change_serial: number }): boolean => row.place_key === newPlaceKey(row.change_serial);
+const PLACE_ID = /^[A-Z]{2}-\d{2}-\d{2}-\d{5}$/;
+
+// the key a caller's place key names: a minted identifier is read as the key
+// of the place it was minted for; "change:<serial>" must name a released new
+// place (an open candidate is changed by its author, or decided)
+async function resolvePlaceKey(ctx: QueryCtx | MutationCtx, placeKey: string, forWrite: boolean): Promise<string> {
+  if (PLACE_ID.test(placeKey)) {
+    if (!checkPlaceId(placeKey).ok) throw new Error(`${placeKey} is not a valid place identifier (its check digit does not match).`);
+    const row = await ctx.db.query("place_identifiers").withIndex("by_place_id", (q) => q.eq("place_id", placeKey)).unique();
+    if (!row) throw new Error(`No place has the identifier ${placeKey}.`);
+    return row.place_key;
+  }
+  const m = /^change:([1-9][0-9]*)$/.exec(placeKey);
+  if (m && forWrite) {
+    const origin = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", Number(m[1]))).unique();
+    if (!origin || !isNewOrigin(origin)) throw new Error(`Change ${m[1]} did not propose a new place.`);
+    if (origin.state !== "released") throw new Error(`The new place of change ${m[1]} is not released yet; its author revises it, or a reviewer decides it.`);
+  }
+  return placeKey;
+}
+
+// the counter a change is counted under
+function countKey(row: { state: string; lane: number; checklist: unknown }): string {
+  return row.state === "open" && hasFailure(row.checklist as ChecklistEntry[]) ? "open:blocked" : `${row.state}:${row.lane}`;
+}
+async function bump(ctx: MutationCtx, key: string, by: number): Promise<void> {
+  const row = await ctx.db.query("place_change_counts").withIndex("by_key", (q) => q.eq("key", key)).unique();
+  if (row) await ctx.db.patch(row._id, { n: row.n + by });
+  else await ctx.db.insert("place_change_counts", { key, n: by });
+}
+async function readCount(ctx: QueryCtx | MutationCtx, key: string): Promise<number> {
+  return (await ctx.db.query("place_change_counts").withIndex("by_key", (q) => q.eq("key", key)).unique())?.n ?? 0;
+}
+// every patch of a change's state, lane or checklist goes through here, so
+// the counters move in the same transaction
+type ChangePatch = Partial<Omit<Doc<"place_changes">, "_id" | "_creationTime">>;
+async function patchChange(ctx: MutationCtx, row: Doc<"place_changes">, patch: ChangePatch): Promise<Doc<"place_changes">> {
+  const next = { ...row, ...patch } as Doc<"place_changes">;
+  await ctx.db.patch(row._id, patch);
+  const before = countKey(row);
+  const after = countKey(next);
+  if (before !== after) {
+    await bump(ctx, before, -1);
+    await bump(ctx, after, 1);
+  }
+  return next;
+}
 
 const proposalEntry = v.object({ facet: v.string(), value: v.string(), reason: v.string(), evidence: v.optional(v.array(v.string())), was: v.optional(v.string()) });
 const point = v.object({ lat: v.number(), lon: v.number() });
@@ -116,8 +175,10 @@ async function releasedOn(ctx: QueryCtx | MutationCtx, placeKey: string, reads?:
   return released;
 }
 
-export async function staleFor(ctx: QueryCtx | MutationCtx, row: { place_key: string; base_version: string; proposal: { facet: string }[] }, reads?: Reads): Promise<Stale | null> {
+export async function staleFor(ctx: QueryCtx | MutationCtx, row: { place_key: string; change_serial?: number; state?: string; base_version: string; proposal: { facet: string }[] }, reads?: Reads): Promise<Stale | null> {
   if (row.place_key === "new") return null;
+  // an unreleased new place has no release that could have moved it
+  if (row.change_serial !== undefined && row.state !== "released" && row.place_key === newPlaceKey(row.change_serial)) return null;
   const released = await releasedOn(ctx, row.place_key, reads);
   const current = released.length ? `v${released[released.length - 1].change_serial}` : "v0";
   if (current === row.base_version) return null;
@@ -162,6 +223,8 @@ async function signoffFor(ctx: QueryCtx | MutationCtx, row: Doc<"place_changes">
 // nothing flagged. returns the sign-off, or null
 async function onRulesSignoff(ctx: QueryCtx | MutationCtx, row: Doc<"place_changes">, reads?: Reads): Promise<Doc<"place_change_source_signoffs"> | null> {
   if (row.author_kind !== "import" || row.state !== "open" || row.lane !== 1) return null;
+  // marked wrong in an earlier sample: a reviewer decides it now
+  if (row.decision?.outcome === "returned") return null;
   if (!(row.checklist as ChecklistEntry[]).every((c) => c.result === "pass")) return null;
   return signoffFor(ctx, row, reads);
 }
@@ -170,8 +233,8 @@ async function onRulesSignoff(ctx: QueryCtx | MutationCtx, row: Doc<"place_chang
 // open imports from signed-off sources that pass every check; one per place
 // (the oldest), none with a failed check or a later release on its facets
 async function batchCandidates(ctx: QueryCtx | MutationCtx, reads: Reads = newReads()): Promise<{ row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[]> {
-  const acceptedRows = await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "accepted").eq("lane", 1)).take(2000);
-  const openImports = (await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "open").eq("lane", 1)).take(2000)).filter((r) => r.author_kind === "import");
+  const acceptedRows = await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "accepted").eq("lane", 1)).collect();
+  const openImports = (await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", "open").eq("lane", 1)).collect()).filter((r) => r.author_kind === "import");
   const all: { row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[] = acceptedRows.map((row) => ({ row, signoff: null }));
   for (const row of openImports) {
     const signoff = await onRulesSignoff(ctx, row, reads);
@@ -219,12 +282,16 @@ function blockedFor(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stal
       return null;
     }
     if (!decider) return null;
+    if (row.lane === 3 && !failed.length) {
+      if (!viewer.roles.includes("pi")) return { reason: "Lane 3 (restricted) is decided by the lead one by one.", remedy: "Decline it with a note if it is wrong; otherwise leave it for the lead." };
+      return null;
+    }
     if (stale) return { reason: `It was drafted against ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes.`, remedy: "Decline it with a note; the author suggests it again on the current place." };
     if (failed.length) return { reason: `A failed check blocks acceptance: ${failedText}.`, remedy: failed.every((c) => (OVERRIDABLE as readonly string[]).includes(c.check)) ? "Override each failed check with a reason (the change then goes to lane 2), or decline it with a note." : "Decline it with a note." };
     return null;
   }
   if (row.state === "accepted" && viewer.roles.includes("pi")) {
-    if (row.lane === 3) return { reason: "Lane 3 (restricted) is withheld until its screen is built.", remedy: "It stays withheld; nothing to do now." };
+    if (row.lane === 3) return null;
     if (stale) return { reason: `It was accepted on ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes.`, remedy: "Decline it; its author suggests it again on the current place." };
   }
   return null;
@@ -232,12 +299,17 @@ function blockedFor(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stal
 
 function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale | null = null) {
   const checklist = row.checklist as ChecklistEntry[];
+  const generalised = row.release?.generalised ?? null;
   return {
     serial: row.change_serial,
     place_key: row.place_key,
+    place_id: row.place_id ?? null,
     place_label: row.place_label ?? null,
     country_code: row.country_code ?? null,
-    location: row.location ?? null,
+    // a lane-3 change released at a generalised location shows only that
+    // location to anyone but a reviewer or the lead
+    location: generalised && !canReview(viewer.roles) ? null : (row.location ?? null),
+    generalised,
     state: row.state,
     // a change with a failed check is in no lane until it is fixed or overridden
     lane: hasFailure(checklist) ? null : row.lane,
@@ -247,7 +319,7 @@ function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale |
     mine: row.author_user_id === viewer._id,
     basis: row.basis ?? null,
     proposal: row.proposal,
-    source_claim: row.source_claim ?? null,
+    source_claim: generalised && !canReview(viewer.roles) && row.source_claim ? (({ verbatim: _v, ...rest }) => rest)(row.source_claim as Record<string, unknown>) : (row.source_claim ?? null),
     checklist: checklist.map((c) => (c.override ? { ...c, override: { reason: c.override.reason, by: pseudonymOf(c.override.by), at: c.override.at } } : c)),
     decision: row.decision ? { outcome: row.decision.outcome, by: pseudonymOf(row.decision.by), at: row.decision.at, note: row.decision.note } : null,
     release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, batch_id: row.release.batch_id ?? null } : null,
@@ -287,7 +359,7 @@ type NewChange = {
 };
 
 function checkShape(c: NewChange): void {
-  if (!/^(osm:[nwr][1-9][0-9]*|task:[A-Za-z0-9_.:-]{1,120}|new)$/.test(c.placeKey)) throw new Error("The place key is malformed.");
+  if (!/^(osm:[nwr][1-9][0-9]*|task:[A-Za-z0-9_.:-]{1,120}|change:[1-9][0-9]*|new)$/.test(c.placeKey)) throw new Error("The place key is malformed.");
   if (c.proposal.length < 1 || c.proposal.length > 12) throw new Error("A change proposes between one and twelve values.");
   for (const p of c.proposal) {
     assertText("value", p.value, 300);
@@ -307,7 +379,10 @@ function checkShape(c: NewChange): void {
 
 // open changes by others on the place; for a new place, open changes,
 // released new places and portal candidates within 50 m
-async function nearbyCount(ctx: MutationCtx, user: Doc<"users">, c: NewChange): Promise<number> {
+// the open tasks with no openstreetmap identity, read once per mutation however
+// many rows an import carries
+type TaskCache = { unmatched?: Doc<"tasks">[] };
+async function nearbyCount(ctx: MutationCtx, user: Doc<"users">, c: NewChange, cache: TaskCache = {}): Promise<number> {
   if (c.placeKey !== "new") {
     const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", c.placeKey)).collect();
     return rows.filter((r) => r.state === "open" && r.author_user_id !== user._id).length;
@@ -319,19 +394,19 @@ async function nearbyCount(ctx: MutationCtx, user: Doc<"users">, c: NewChange): 
     const rows = await ctx.db.query("place_changes").withIndex("by_grid_cell", (q) => q.eq("grid_cell", cell)).collect();
     n += rows.filter((r) => r.author_user_id !== user._id && (r.state === "open" || r.state === "released" || r.state === "accepted") && r.location && metres(here, r.location) <= NEAR_M).length;
   }
-  const tasks = await ctx.db.query("tasks").withIndex("by_osm", (q) => q.eq("matched_osm_id", undefined)).take(2000);
-  n += tasks.filter((t) => {
+  cache.unmatched ??= await ctx.db.query("tasks").withIndex("by_osm", (q) => q.eq("matched_osm_id", undefined)).take(2000);
+  n += cache.unmatched.filter((t) => {
     const coords = t.geometry && Array.isArray(t.geometry.coordinates) ? t.geometry.coordinates : null;
     return coords && !TERMINAL_TASK.includes(String(t.status)) && metres(here, { lat: Number(coords[1]), lon: Number(coords[0]) }) <= NEAR_M;
   }).length;
   return n;
 }
 
-async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange): Promise<{ serial: number; repeated: boolean }> {
+async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, cache: TaskCache = {}): Promise<{ serial: number; repeated: boolean; place_key: string }> {
   checkShape(c);
   // the same submission returns the first change
   const repeat = await ctx.db.query("place_changes").withIndex("by_submission_key", (q) => q.eq("submission_key", c.submissionKey)).unique();
-  if (repeat) return { serial: repeat.change_serial, repeated: true };
+  if (repeat) return { serial: repeat.change_serial, repeated: true, place_key: repeat.place_key };
   const proposal: ProposalEntry[] = c.proposal.map((p) => ({ facet: p.facet, value: p.value.trim(), reason: p.reason.trim(), ...(p.evidence?.length ? { evidence: p.evidence } : {}), ...(p.was !== undefined ? { was: p.was } : {}) }));
   const authorKind = user.roles.includes("service") ? "import" : user.roles.includes("ra") && !canReview(user.roles) ? "ra" : "reviewer";
   const contentHash = sha256(canonicalJson({ author: String(user._id), place_key: c.placeKey, base_version: c.baseVersion, location: c.location ?? null, basis: (c.basis ?? "").trim(), proposal, source_claim: c.sourceClaim ?? null }));
@@ -339,7 +414,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange):
   // an import's repeated content returns the first change whatever its state;
   // a person's, the first while it is open
   const first = authorKind === "import" ? sameContent[0] : sameContent.find((r) => r.state === "open");
-  if (first) return { serial: first.change_serial, repeated: true };
+  if (first) return { serial: first.change_serial, repeated: true, place_key: first.place_key };
   const current = await placeVersion(ctx, c.placeKey);
   if (c.baseVersion !== current) throw new Error(`This place has changed since you opened it (now ${current}). Reload the place and draft again.`);
   const now = Date.now();
@@ -352,16 +427,19 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange):
     location: c.location ?? null,
     countryCode: c.countryCode ?? null,
     isNewPlace: c.placeKey === "new",
-    nearbyOpen: await nearbyCount(ctx, user, c),
+    nearbyOpen: await nearbyCount(ctx, user, c, cache),
     nearbyKnown: c.nearbyKnown,
   }, now, WORLD_INTAKE_BOUNDS);
   const last = await ctx.db.query("place_changes").withIndex("by_serial").order("desc").first();
   const serial = (last?.change_serial ?? 10000) + 1;
+  // a new place is stored under its own key from proposal on
+  const placeKey = c.placeKey === "new" ? newPlaceKey(serial) : c.placeKey;
+  const lane = laneAfter(checklist);
   await ctx.db.insert("place_changes", {
     change_serial: serial,
     content_hash: contentHash,
     submission_key: c.submissionKey,
-    place_key: c.placeKey,
+    place_key: placeKey,
     ...(c.placeLabel ? { place_label: c.placeLabel } : {}),
     ...(c.countryCode ? { country_code: c.countryCode.toUpperCase() } : {}),
     ...(c.location ? { location: c.location } : {}),
@@ -373,7 +451,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange):
     proposal,
     ...(c.sourceClaim ? { source_claim: c.sourceClaim } : {}),
     checklist,
-    lane: laneAfter(checklist),
+    lane,
     state: "open",
     ...(c.corrects !== undefined ? { corrects: c.corrects } : {}),
     ...(c.importBatchId ? { import_batch_id: c.importBatchId } : {}),
@@ -383,7 +461,8 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange):
     updated_at: now,
   });
   await appendEvent(ctx, serial, "opened", user, authorKind, now);
-  return { serial, repeated: false };
+  await bump(ctx, countKey({ state: "open", lane, checklist }), 1);
+  return { serial, repeated: false, place_key: placeKey };
 }
 
 function assertSubmissionId(id: string): void {
@@ -413,11 +492,12 @@ export const propose = mutation({
     const replaced = args.revises !== undefined ? await changeOrThrow(ctx, args.revises) : null;
     if (replaced && (replaced.author_user_id !== user._id || replaced.state !== "open")) throw new Error(`Change ${args.revises} is not your open change, so it cannot be revised. Suggest a new change instead.`);
     const { expectedUserKey: _k, clientSubmissionId, ...rest } = args;
-    const out = await insertChange(ctx, user, { ...rest, submissionKey: `${user._id}:${clientSubmissionId}` });
+    const placeKey = await resolvePlaceKey(ctx, args.placeKey, true);
+    const out = await insertChange(ctx, user, { ...rest, placeKey, submissionKey: `${user._id}:${clientSubmissionId}` });
     let withdrew: number | null = null;
     if (replaced && !out.repeated) {
       const now = Date.now();
-      await ctx.db.patch(replaced._id, { state: "withdrawn", updated_at: now });
+      await patchChange(ctx, replaced, { state: "withdrawn", updated_at: now });
       await appendEvent(ctx, replaced.change_serial, "withdrawn", user, "author", now, `revised as change ${out.serial}`);
       withdrew = replaced.change_serial;
     }
@@ -499,31 +579,54 @@ export const decide = mutation({
       throw new Error("A decline needs a note.");
     }
     const lane = laneAfter(checklist);
+    if (lane === 3 && args.outcome === "accepted") throw new Error(`Change ${args.serial} is in lane 3 (restricted). The lead decides it one by one: released at a generalised location, or withheld with a reason.`);
     const decisionHash = sha256(canonicalJson({ change_serial: row.change_serial, content_hash: row.content_hash, base_version: row.base_version, outcome: args.outcome, by: String(user._id), at: now, note: args.note.trim(), overrides }));
-    await ctx.db.patch(row._id, { state: args.outcome, checklist, lane, decision: { outcome: args.outcome, by: user._id, at: now, note: args.note.trim(), decision_hash: decisionHash }, updated_at: now });
+    await patchChange(ctx, row, { state: args.outcome, checklist, lane, decision: { outcome: args.outcome, by: user._id, at: now, note: args.note.trim(), decision_hash: decisionHash }, updated_at: now });
     await appendEvent(ctx, row.change_serial, args.outcome, user, user.roles.includes("reviewer") ? "reviewer" : "pi", now, args.note.trim() || undefined);
     return { serial: row.change_serial, state: args.outcome, lane };
   },
 });
 
 // one queue by lane for reviewers and the lead, read through the state and
-// lane index; changes with a failed check are listed apart as "blocked"
+// lane index a page at a time; changes with a failed check are listed apart
+// as "blocked". counts are exact at any size: they come from the counter rows
 export const queue = query({
-  args: { lane: v.optional(v.union(v.literal(1), v.literal(2), v.literal(3))), state: v.optional(v.union(v.literal("open"), v.literal("accepted"))) },
+  args: {
+    lane: v.optional(v.union(v.literal(1), v.literal(2), v.literal(3))),
+    state: v.optional(v.union(v.literal("open"), v.literal("accepted"))),
+    // the next page of one lane: pass the continue_cursor of that lane's page,
+    // with lane and state named
+    cursor: v.optional(v.union(v.string(), v.null())),
+    pageSize: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, DECIDERS);
     const states = args.state ? [args.state] : (["open", "accepted"] as const);
     const lanes = args.lane ? [args.lane] : [1, 2, 3];
+    const size = Math.max(1, Math.min(MAX_PAGE, Math.round(args.pageSize ?? PAGE_SIZE)));
+    if (args.cursor && !(args.lane && args.state)) throw new Error("A cursor pages one lane: name the lane and the state with it.");
+    const after = args.cursor ? Number(args.cursor) : null;
+    if (after !== null && !Number.isFinite(after)) throw new Error("The cursor is malformed.");
     const counts = { open: { 1: 0, 2: 0, 3: 0, blocked: 0 }, accepted: { 1: 0, 2: 0, 3: 0 } };
+    for (const lane of [1, 2, 3] as const) {
+      counts.open[lane] = await readCount(ctx, `open:${lane}`);
+      counts.accepted[lane] = await readCount(ctx, `accepted:${lane}`);
+    }
+    counts.open.blocked = await readCount(ctx, "open:blocked");
     const items = [];
+    const pages: Record<string, { continue_cursor: string | null; is_done: boolean }> = {};
     const reads = newReads();
     for (const state of states) {
       for (const lane of lanes) {
-        const rows = await ctx.db.query("place_changes").withIndex("by_state_lane", (q) => q.eq("state", state).eq("lane", lane)).take(500);
-        for (const r of rows) {
+        // oldest first; the cursor is the creation time of the last row read
+        const rows = await ctx.db
+          .query("place_changes")
+          .withIndex("by_state_lane", (q) => (after !== null ? q.eq("state", state).eq("lane", lane).gt("_creationTime", after) : q.eq("state", state).eq("lane", lane)))
+          .take(size + 1);
+        const page = rows.slice(0, size);
+        pages[`${state}:${lane}`] = { continue_cursor: rows.length > size ? String(page[page.length - 1]!._creationTime) : null, is_done: rows.length <= size };
+        for (const r of page) {
           const blocked = state === "open" && hasFailure(r.checklist as ChecklistEntry[]);
-          if (blocked) counts.open.blocked += 1;
-          else (counts[state] as Record<number, number>)[lane] += 1;
           // a lane asked for by name lists only what is in it; blocked changes
           // are listed when the whole queue is read
           if (blocked && args.lane) continue;
@@ -539,7 +642,7 @@ export const queue = query({
     // from signed-off sources released on the rules alone
     const batch = await batchCandidates(ctx, reads);
     const onRules = batch.filter((c) => c.signoff).length;
-    return { items, counts: { ...counts, batch: { waiting: batch.length, accepted: batch.length - onRules, on_rules: onRules } } };
+    return { items, counts: { ...counts, batch: { waiting: batch.length, accepted: batch.length - onRules, on_rules: onRules } }, pages };
   },
 });
 
@@ -551,39 +654,54 @@ export const release = mutation({
     assertText("note", args.note);
     const row = await changeOrThrow(ctx, args.serial);
     const now = Date.now();
-    await releaseOne(ctx, user, row, now, args.note.trim());
-    const bundle = await freezeBundle(ctx, user, [row.change_serial], `place-change-release-${row.change_serial}-${now}`, now);
-    return { serial: row.change_serial, state: "released" as const, place_version: `v${row.change_serial}`, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, released: 1 };
+    const done = await releaseOne(ctx, user, row, now, args.note.trim());
+    const bundle = await freezeBundle(ctx, user, [done], `place-change-release-${row.change_serial}-${now}`, now);
+    return { serial: row.change_serial, state: "released" as const, place_version: `v${row.change_serial}`, place_id: done.place_id ?? null, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, released: 1 };
   },
 });
 
-async function releaseOne(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_changes">, now: number, note: string, batchId?: string): Promise<void> {
+// releases one accepted change and returns it as released. a new place gets
+// its identifier here, minted by the backend alone and never reused. lane 3
+// is released only through decideLane3, at a generalised location
+async function releaseOne(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_changes">, now: number, note: string, batchId?: string, generalised?: { precision: string; location: { lat: number; lon: number } }, reads?: Reads): Promise<Doc<"place_changes">> {
   if (row.state !== "accepted" || !row.decision) throw new Error(`Change ${row.change_serial} is ${row.state}; only an accepted change is released.`);
-  if (row.lane === 3) throw new Error(`Lane 3 is withheld until its screen is built (change ${row.change_serial}).`);
+  if (row.lane === 3 && (!generalised || batchId)) throw new Error(`Change ${row.change_serial} is in lane 3 (restricted): the lead decides it one by one, released at a generalised location or withheld.`);
   if (hasFailure(row.checklist as ChecklistEntry[])) throw new Error(`Change ${row.change_serial} has a failed check that was not overridden.`);
-  const stale = await staleFor(ctx, row);
+  const stale = await staleFor(ctx, row, reads);
   if (stale) throw new Error(`Change ${row.change_serial} was accepted on ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes. It cannot be released.`);
   const placeVersionAfter = `v${row.change_serial}`;
-  const releaseHash = sha256(canonicalJson({ change_serial: row.change_serial, decision_hash: row.decision.decision_hash, by: String(user._id), at: now, place_version: placeVersionAfter, batch_id: batchId ?? null }));
-  await ctx.db.patch(row._id, { state: "released", release: { by: user._id, at: now, note, release_hash: releaseHash, place_version: placeVersionAfter, ...(batchId ? { batch_id: batchId } : {}) }, updated_at: now });
+  let placeId = row.place_id;
+  if (isNewOrigin(row) && !placeId) {
+    const country = registrationCountry(row.country_code);
+    placeId = await mintPlaceId(country, async (id) => (await ctx.db.query("place_identifiers").withIndex("by_place_id", (q) => q.eq("place_id", id)).first()) !== null);
+    await ctx.db.insert("place_identifiers", { place_id: placeId, place_key: row.place_key, change_serial: row.change_serial, country_code: country, minted_by: user._id, minted_at: now });
+  }
+  const releaseHash = sha256(canonicalJson({ change_serial: row.change_serial, decision_hash: row.decision.decision_hash, by: String(user._id), at: now, place_version: placeVersionAfter, batch_id: batchId ?? null, ...(generalised ? { generalised } : {}) }));
+  const done = await patchChange(ctx, row, { state: "released", ...(placeId ? { place_id: placeId } : {}), release: { by: user._id, at: now, note, release_hash: releaseHash, place_version: placeVersionAfter, ...(batchId ? { batch_id: batchId } : {}), ...(generalised ? { generalised } : {}) }, updated_at: now });
   await appendEvent(ctx, row.change_serial, "released", user, "pi", now, note || undefined);
+  return done;
 }
 
-// the release ends in a frozen export bundle, written in the same transaction
-async function freezeBundle(ctx: MutationCtx, user: Doc<"users">, serials: number[], bundleId: string, now: number): Promise<{ bundle_id: string; manifest_hash: string }> {
+// the release ends in a frozen export bundle, written in the same
+// transaction. its files are stored in chunks, so a batch of any size keeps
+// every row well under the document size limit
+async function freezeBundle(ctx: MutationCtx, user: Doc<"users">, released: Doc<"place_changes">[], bundleId: string, now: number): Promise<{ bundle_id: string; manifest_hash: string }> {
   const rows: ReleasedChangeRow[] = [];
   const countries = new Set<string>();
-  for (const serial of serials) {
-    const released = await changeOrThrow(ctx, serial);
-    countries.add(released.country_code ?? "ZZ");
-    rows.push(await bundleRow(ctx, released));
+  for (const r of released) {
+    countries.add(r.country_code ?? "ZZ");
+    rows.push(await bundleRow(ctx, r));
   }
-  const built = composePlaceChangeBundle({ bundleId, countryCode: countries.size === 1 ? [...countries][0] : "ZZ", createdAt: now, frozenAt: now, rows });
-  await ctx.db.insert("place_change_bundles", { bundle_id: bundleId, change_serials: serials, released_by: user._id, frozen_at: now, manifest_hash: built.manifestHash, files: built.files });
-  for (const serial of serials) {
-    const r = await changeOrThrow(ctx, serial);
-    await ctx.db.patch(r._id, { release: { ...r.release!, bundle_id: bundleId } });
+  const serials = released.map((r) => r.change_serial);
+  const built = composePlaceChangeBundle({ bundleId, countryCode: countries.size === 1 ? [...countries][0]! : "ZZ", createdAt: now, frozenAt: now, rows });
+  await ctx.db.insert("place_change_bundles", { bundle_id: bundleId, change_serials: serials, released_by: user._id, frozen_at: now, manifest_hash: built.manifestHash, chunked: true });
+  for (const f of built.files) {
+    for (let i = 0, seq = 0; i === 0 || i < f.text.length; i += CHUNK_CHARS, seq += 1) {
+      await ctx.db.insert("place_change_bundle_chunks", { bundle_id: bundleId, filename: f.filename, content_type: f.content_type, seq, text: f.text.slice(i, i + CHUNK_CHARS) });
+      if (!f.text.length) break;
+    }
   }
+  for (const r of released) await ctx.db.patch(r._id, { release: { ...r.release!, bundle_id: bundleId } });
   return { bundle_id: bundleId, manifest_hash: built.manifestHash };
 }
 
@@ -599,14 +717,13 @@ export const prepareBatch = mutation({
     const onRules = new Set(candidates.filter((c) => c.signoff).map((c) => c.row.change_serial));
     if (!pinned.length) throw new Error("No change waits for the lane-1 batch. Accept lane-1 changes in the queue, or sign off the source of an import whose checks all pass.");
     const size = Math.max(1, Math.min(pinned.length, Math.round(args.sampleSize ?? SAMPLE_SIZE)));
-    const order = pinned.map((r) => r.change_serial);
-    for (let i = order.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-    const sample = order.slice(0, size).sort((a, b) => a - b);
+    const serials = pinned.map((r) => r.change_serial);
     const now = Date.now();
-    const batchId = `lane-1-${now}-${sha256(canonicalJson({ by: String(user._id), now, order })).slice(0, 8)}`;
+    // the sample is drawn by a seeded shuffle; the seed is recorded with the
+    // batch, so the draw can be repeated from the pinned list
+    const seed = sha256(canonicalJson({ by: String(user._id), now, serials, salt: Math.random() })).slice(0, 16);
+    const sample = drawSample(serials, seed, size);
+    const batchId = `lane-1-${now}-${seed.slice(0, 8)}`;
     await ctx.db.insert("place_change_releases", {
       batch_id: batchId,
       lane: 1,
@@ -614,10 +731,12 @@ export const prepareBatch = mutation({
       prepared_at: now,
       pinned: pinned.map((r) => ({ serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, ...(onRules.has(r.change_serial) ? { on_rules: true } : {}) })),
       sample,
+      sample_seed: seed,
     });
     return {
       batch_id: batchId,
       lane: 1 as const,
+      sample_seed: seed,
       count: pinned.length,
       on_rules: onRules.size,
       pinned: pinned.map((r) => ({ serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, on_rules: onRules.has(r.change_serial) })),
@@ -628,7 +747,12 @@ export const prepareBatch = mutation({
 
 // the lead releases a prepared batch after reading its sample: a verdict on
 // every sampled change, fewer than three wrong, and every pinned change still
-// as it was shown. a retry returns the first result
+// as it was shown. a change marked wrong is not released: it returns to its
+// lane as open, with the lead's verdict as its decision. a retry returns the
+// first result
+const releasedMessage = (released: number, returned: number): string =>
+  `Released ${released} change${released === 1 ? "" : "s"}${returned ? `; ${returned} marked wrong returned to the queue` : ""}`;
+
 export const releaseBatch = mutation({
   args: { expectedUserKey: v.string(), batchId: v.string(), verdicts: v.array(v.object({ serial: v.number(), verdict: v.union(v.literal("right"), v.literal("wrong")) })), note: v.string() },
   handler: async (ctx, args) => {
@@ -636,7 +760,10 @@ export const releaseBatch = mutation({
     assertText("note", args.note);
     const batch = await ctx.db.query("place_change_releases").withIndex("by_batch_id", (q) => q.eq("batch_id", args.batchId)).unique();
     if (!batch) throw new Error(`Batch ${args.batchId} does not exist.`);
-    if (batch.released) return { batch_id: batch.batch_id, released: batch.released.serials.length, serials: batch.released.serials, bundle_id: batch.released.bundle_id, manifest_hash: batch.released.manifest_hash, repeated: true };
+    if (batch.released) {
+      const returned = batch.released.returned ?? [];
+      return { batch_id: batch.batch_id, released: batch.released.serials.length, returned: returned.length, returned_serials: returned, message: releasedMessage(batch.released.serials.length, returned.length), serials: batch.released.serials, bundle_id: batch.released.bundle_id, manifest_hash: batch.released.manifest_hash, repeated: true };
+    }
     if (batch.prepared_by !== user._id) throw new Error("A batch is released by the lead who prepared it and read its sample.");
     const given = new Map(args.verdicts.map((x) => [x.serial, x.verdict]));
     const missing = batch.sample.filter((s) => !given.has(s));
@@ -645,19 +772,32 @@ export const releaseBatch = mutation({
     const wrong = batch.sample.filter((s) => given.get(s) === "wrong");
     if (wrong.length >= WRONG_LIMIT) throw new Error(`${wrong.length} of the ${batch.sample.length} sampled changes are wrong, so this batch is not released together. Release or decline its changes one by one, and prepare a new batch.`);
     const moved: number[] = [];
-    const rows: { row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null }[] = [];
+    const rows: { row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null; on_rules: boolean }[] = [];
+    const reads = newReads();
     for (const p of batch.pinned) {
       const r = await changeOrThrow(ctx, p.serial);
       // an import pinned on the rules is still open, still clean and still signed off
-      const signoff = p.on_rules ? await onRulesSignoff(ctx, r) : null;
+      const signoff = p.on_rules ? await onRulesSignoff(ctx, r, reads) : null;
       const expected = p.on_rules ? "open" : "accepted";
-      if (r.state !== expected || (p.on_rules && !signoff) || r.content_hash !== p.content_hash || r.base_version !== p.base_version || r.lane === 3 || (await staleFor(ctx, r))) moved.push(p.serial);
-      rows.push({ row: r, signoff });
+      if (r.state !== expected || (p.on_rules && !signoff) || r.content_hash !== p.content_hash || r.base_version !== p.base_version || r.lane === 3 || (await staleFor(ctx, r, reads))) moved.push(p.serial);
+      rows.push({ row: r, signoff, on_rules: p.on_rules === true });
     }
     if (moved.length) throw new Error(`${moved.length} change(s) in this batch changed after it was shown (${moved.join(", ")}). Nothing was released; prepare the batch again.`);
     const now = Date.now();
+    const note = args.note.trim();
+    const wrongSet = new Set(wrong);
+    const released: Doc<"place_changes">[] = [];
     for (const { row, signoff } of rows) {
       let r = row;
+      if (wrongSet.has(r.change_serial)) {
+        // marked wrong: not released. it returns to its lane as open, and the
+        // lead's verdict is its decision; a reviewer decides it next
+        const returnNote = `marked wrong in the sample of batch ${batch.batch_id}${note ? `: ${note}` : ""}`;
+        const decisionHash = sha256(canonicalJson({ change_serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, outcome: "returned", by: String(user._id), at: now, note: returnNote, batch_id: batch.batch_id }));
+        await patchChange(ctx, r, { state: "open", decision: { outcome: "returned", by: user._id, at: now, note: returnNote, decision_hash: decisionHash, returned: { batch_id: batch.batch_id } }, updated_at: now });
+        await appendEvent(ctx, r.change_serial, "returned", user, "pi", now, returnNote);
+        continue;
+      }
       if (signoff) {
         // the lead's batch accepts an import on the rules alone: the decision
         // says so, and the change stays "not yet reviewed"
@@ -665,17 +805,17 @@ export const releaseBatch = mutation({
         const onRulesNote = `accepted on the rules in batch ${batch.batch_id}: source ${source} signed off by the lead`;
         const onRules = { batch_id: batch.batch_id, source, signoff_hash: signoff.signoff_hash };
         const decisionHash = sha256(canonicalJson({ change_serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, outcome: "accepted", by: String(user._id), at: now, note: onRulesNote, on_rules: onRules }));
-        await ctx.db.patch(r._id, { state: "accepted", decision: { outcome: "accepted", by: user._id, at: now, note: onRulesNote, decision_hash: decisionHash, on_rules: onRules }, updated_at: now });
+        r = await patchChange(ctx, r, { state: "accepted", decision: { outcome: "accepted", by: user._id, at: now, note: onRulesNote, decision_hash: decisionHash, on_rules: onRules }, updated_at: now });
         await appendEvent(ctx, r.change_serial, "accepted", user, "pi", now, onRulesNote);
-        r = await changeOrThrow(ctx, r.change_serial);
       }
-      await releaseOne(ctx, user, r, now, args.note.trim(), batch.batch_id);
+      released.push(await releaseOne(ctx, user, r, now, note, batch.batch_id, undefined, reads));
     }
-    const serials = rows.map((x) => x.row.change_serial);
-    const bundle = await freezeBundle(ctx, user, serials, `place-change-batch-${batch.batch_id}`, now);
+    const serials = released.map((r) => r.change_serial);
+    if (!serials.length) throw new Error("Every change in this batch was marked wrong; nothing would be released.");
+    const bundle = await freezeBundle(ctx, user, released, `place-change-batch-${batch.batch_id}`, now);
     const verdicts = batch.sample.map((s) => ({ serial: s, verdict: given.get(s)! }));
-    await ctx.db.patch(batch._id, { released: { by: user._id, at: now, serials, verdicts, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash } });
-    return { batch_id: batch.batch_id, released: serials.length, on_rules: rows.filter((x) => x.signoff).length, serials, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, repeated: false };
+    await ctx.db.patch(batch._id, { released: { by: user._id, at: now, serials, verdicts, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, returned: wrong } });
+    return { batch_id: batch.batch_id, released: serials.length, returned: wrong.length, returned_serials: wrong, message: releasedMessage(serials.length, wrong.length), on_rules: released.filter((r) => r.decision?.on_rules).length, serials, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, repeated: false };
   },
 });
 
@@ -686,23 +826,27 @@ async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<R
   return {
     change_serial: row.change_serial,
     place_key: row.place_key,
+    ...(row.place_id ? { place_id: row.place_id } : {}),
     place_label: row.place_label ?? null,
     country_code: row.country_code ?? null,
-    location: row.location ?? null,
+    // a lane-3 release carries only its generalised location and its precision
+    location: row.release?.generalised ? row.release.generalised.location : (row.location ?? null),
+    ...(row.release?.generalised ? { location_precision: row.release.generalised.precision } : {}),
     base_version: row.base_version,
     content_hash: row.content_hash,
     author: pseudonymOf(row.author_user_id),
     author_kind: row.author_kind,
     basis: row.basis ?? null,
     proposal: row.proposal,
-    ...(row.source_claim ? { source_claim: row.source_claim } : {}),
+    // a generalised release drops the source's verbatim claim, which may hold the exact location
+    ...(row.source_claim ? { source_claim: row.release?.generalised ? (({ verbatim: _v, ...rest }) => rest)(row.source_claim as Record<string, unknown>) : row.source_claim } : {}),
     checklist: (row.checklist as ChecklistEntry[]).map((c) => (c.override ? { ...c, override: { reason: c.override.reason, by: pseudonymOf(c.override.by), at: c.override.at } } : c)),
     lane: row.lane,
     state: row.state,
     review_state: reviewStateOf(row),
     ...(row.corrects !== undefined ? { corrects: row.corrects } : {}),
     decision: row.decision ? { outcome: row.decision.outcome, by: pseudonymOf(row.decision.by), at: row.decision.at, decision_hash: row.decision.decision_hash } : null,
-    release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, release_hash: row.release.release_hash, ...(row.release.batch_id ? { batch_id: row.release.batch_id } : {}) } : null,
+    release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, release_hash: row.release.release_hash, ...(row.release.batch_id ? { batch_id: row.release.batch_id } : {}), ...(row.release.generalised ? { generalised: row.release.generalised } : {}) } : null,
     events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.at, event_hash: e.event_hash })),
     created_at: row.created_at,
   };
@@ -715,7 +859,18 @@ export const releaseBundle = query({
     await requireUser(ctx, RELEASERS);
     const bundle = await ctx.db.query("place_change_bundles").withIndex("by_bundle_id", (q) => q.eq("bundle_id", args.bundleId)).unique();
     if (!bundle) throw new Error(`Bundle ${args.bundleId} does not exist.`);
-    return { bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, frozen_at: bundle.frozen_at, change_serials: bundle.change_serials, files: bundle.files };
+    let files = bundle.files ?? [];
+    if (bundle.chunked) {
+      const chunks = await ctx.db.query("place_change_bundle_chunks").withIndex("by_bundle", (q) => q.eq("bundle_id", bundle.bundle_id)).collect();
+      const byName = new Map<string, { filename: string; content_type: string; parts: { seq: number; text: string }[] }>();
+      for (const c of chunks) {
+        const f = byName.get(c.filename) ?? { filename: c.filename, content_type: c.content_type, parts: [] };
+        f.parts.push({ seq: c.seq, text: c.text });
+        byName.set(c.filename, f);
+      }
+      files = [...byName.values()].map((f) => ({ filename: f.filename, content_type: f.content_type, text: f.parts.sort((a, b) => a.seq - b.seq).map((p) => p.text).join("") }));
+    }
+    return { bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, frozen_at: bundle.frozen_at, change_serials: bundle.change_serials, files };
   },
 });
 
@@ -728,7 +883,7 @@ export const withdraw = mutation({
     if (row.author_user_id !== user._id) throw new Error("Only the author withdraws a change.");
     if (row.state !== "open") throw new Error(`Change ${args.serial} is ${row.state}, not open.`);
     const now = Date.now();
-    await ctx.db.patch(row._id, { state: "withdrawn", updated_at: now });
+    await patchChange(ctx, row, { state: "withdrawn", updated_at: now });
     await appendEvent(ctx, row.change_serial, "withdrawn", user, "author", now);
     return { serial: row.change_serial, state: "withdrawn" as const };
   },
@@ -740,10 +895,12 @@ export const forPlace = query({
   args: { placeKey: v.string() },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, SIGNED_IN);
-    const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", args.placeKey)).collect();
+    const placeKey = await resolvePlaceKey(ctx, args.placeKey, false);
+    const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", placeKey)).collect();
     const reviewer = canReview(user.roles);
     const visible = rows.filter((r) => reviewer || r.author_user_id === user._id || r.state === "released");
-    const version = await placeVersion(ctx, args.placeKey);
+    const version = await placeVersion(ctx, placeKey);
+    const placeId = rows.find((r) => r.place_id)?.place_id ?? null;
     const changes = [];
     const reads = newReads();
     for (const r of visible.sort((a, b) => b.change_serial - a.change_serial)) changes.push(summary(r, user, r.state === "open" || r.state === "accepted" ? await staleFor(ctx, r, reads) : null));
@@ -756,7 +913,7 @@ export const forPlace = query({
       const c = r.source_claim as { record_ref: string; licence: string; attribution: string };
       return [sourceOf(c) ?? c.record_ref, { source: sourceOf(c) ?? c.record_ref, licence: c.licence, attribution: c.attribution }] as const;
     })).values()];
-    return { version, review_state, sources, changes };
+    return { version, place_key: placeKey, place_id: placeId, review_state, sources, changes };
   },
 });
 
@@ -786,13 +943,14 @@ export const history = query({
   args: { placeKey: v.string() },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx, SIGNED_IN);
-    const rows = (await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", args.placeKey)).collect()).filter((r) => r.state === "released");
+    const placeKey = await resolvePlaceKey(ctx, args.placeKey, false);
+    const rows = (await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", placeKey)).collect()).filter((r) => r.state === "released");
     const entries: Array<{ origin: "change" | "portal"; at: number; [k: string]: unknown }> = [];
     for (const r of rows) {
       const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", r.change_serial)).collect();
       entries.push({ origin: "change", ...summary(r, user), at: r.release!.at, events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.at })) });
     }
-    for (const t of await portalTasksFor(ctx, args.placeKey)) {
+    for (const t of await portalTasksFor(ctx, placeKey)) {
       const state = PORTAL_DONE[String(t.status)];
       if (!state) continue;
       const events = await ctx.db.query("task_events").withIndex("by_task_time", (q) => q.eq("task_id", t.task_id)).collect();
@@ -849,7 +1007,7 @@ export const candidates = query({
       });
     const open = await ctx.db.query("place_changes").withIndex("by_state", (q) => q.eq("state", "open")).take(2000);
     const fromChanges = open
-      .filter((r) => r.place_key === "new" && (reviewer || r.author_user_id === user._id))
+      .filter((r) => isNewOrigin(r) && (reviewer || r.author_user_id === user._id))
       .map((r) => ({
         place_key: `change:${r.change_serial}`,
         label: r.place_label ?? `Change ${r.change_serial}`,
@@ -890,7 +1048,7 @@ export function toChangeRecord(row: Doc<"place_changes">, events: Doc<"place_cha
     contract: "change-record.v1" as const,
     change_number: row.change_serial,
     content_hash: `sha256:${row.content_hash}`,
-    place: { site_id: row.place_key === "new" ? null : row.place_key, base_version: row.base_version },
+    place: { site_id: isNewOrigin(row) ? (row.place_id ?? null) : row.place_key, base_version: row.base_version },
     author: { kind: row.author_kind, contributor_id: pseudonymOf(row.author_user_id) },
     proposal,
     ...(claim ? { source_claim: { verbatim: claim.verbatim, source_record: { record_ref: claim.record_ref, release: claim.release, licence: claim.licence, attribution: claim.attribution } } } : {}),
@@ -935,6 +1093,7 @@ export const proposeFromImport = mutation({
     if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(args.importBatchId)) throw new Error("The import batch identifier is malformed.");
     if (args.rows.length < 1 || args.rows.length > IMPORT_ROWS) throw new Error(`An import call carries between 1 and ${IMPORT_ROWS} rows.`);
     const results = [];
+    const cache: TaskCache = {};
     for (const r of args.rows) {
       if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(r.clientRowId)) throw new Error("A row identifier is malformed.");
       assertText("source claim", JSON.stringify(r.sourceClaim), 8000);
@@ -950,7 +1109,7 @@ export const proposeFromImport = mutation({
         nearbyKnown: r.nearbyKnown,
         importBatchId: args.importBatchId,
         clientRowId: r.clientRowId,
-      });
+      }, cache);
       results.push({ clientRowId: r.clientRowId, ...out });
     }
     return { results };
@@ -969,7 +1128,7 @@ export const importStatus = query({
       import_batch_id: args.importBatchId,
       total: rows.length,
       by_state,
-      changes: rows.sort((a, b) => a.change_serial - b.change_serial).map((r) => ({ client_row_id: r.client_row_id ?? null, serial: r.change_serial, state: r.state, lane: hasFailure(r.checklist as ChecklistEntry[]) ? null : r.lane })),
+      changes: rows.sort((a, b) => a.change_serial - b.change_serial).map((r) => ({ client_row_id: r.client_row_id ?? null, serial: r.change_serial, place_key: r.place_key, place_id: r.place_id ?? null, state: r.state, lane: hasFailure(r.checklist as ChecklistEntry[]) ? null : r.lane })),
     };
   },
 });
@@ -984,7 +1143,7 @@ export const withdrawImport = mutation({
     let withdrawn = 0;
     for (const r of rows) {
       if (r.state !== "open" || r.author_user_id !== user._id) continue;
-      await ctx.db.patch(r._id, { state: "withdrawn", updated_at: now });
+      await patchChange(ctx, r, { state: "withdrawn", updated_at: now });
       await appendEvent(ctx, r.change_serial, "withdrawn", user, "author", now);
       withdrawn += 1;
     }
@@ -997,10 +1156,12 @@ export const withdrawImport = mutation({
 // open and withdrawn. a reviewer or the lead reads every contributor; anyone
 // else reads their own row. read through the author index
 export const contributorCounts = query({
-  args: {},
-  handler: async (ctx) => {
+  // mine: a reviewer or the lead reads only their own row (a contributor
+  // without the reviewer role always does)
+  args: { mine: v.optional(v.boolean()) },
+  handler: async (ctx, args) => {
     const user = await requireUser(ctx, SIGNED_IN);
-    const authors: Id<"users">[] = canReview(user.roles) ? (await ctx.db.query("users").take(2000)).map((u) => u._id) : [user._id];
+    const authors: Id<"users">[] = canReview(user.roles) && !args.mine ? (await ctx.db.query("users").collect()).map((u) => u._id) : [user._id];
     const contributors = [];
     for (const author of authors) {
       const rows = await ctx.db.query("place_changes").withIndex("by_author", (q) => q.eq("author_user_id", author)).collect();
@@ -1013,12 +1174,18 @@ export const contributorCounts = query({
         const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", r.change_serial)).collect();
         if (events.some((e) => (e.kind as string) === "revised" && e.at < r.decision!.at)) acceptedAfterRevision += 1;
       }
+      const acceptedCount = rows.filter((r) => r.decision?.outcome === "accepted").length;
+      // a lane-3 change the lead withheld was not judged wrong: counted in neither
+      const declinedCount = rows.filter((r) => r.decision?.outcome === "declined" && !r.decision.withheld).length;
       contributors.push({
         pseudonym: pseudonymOf(author),
         author_kind: rows[0].author_kind,
         proposed: rows.length,
-        accepted: rows.filter((r) => r.decision?.outcome === "accepted").length,
-        declined: rows.filter((r) => r.decision?.outcome === "declined").length,
+        accepted: acceptedCount,
+        declined: declinedCount,
+        // the denominator of accepted over decided
+        decided: acceptedCount + declinedCount,
+        withheld: rows.filter((r) => r.decision?.withheld).length,
         accepted_after_revision: acceptedAfterRevision,
         open: rows.filter((r) => r.state === "open").length,
         withdrawn: rows.filter((r) => r.state === "withdrawn").length,
@@ -1082,5 +1249,88 @@ export const importSources = query({
       if (r.lane === 1 && (r.checklist as ChecklistEntry[]).every((x) => x.result === "pass")) g.clean += 1;
     }
     return { sources: [...groups.values()].sort((a, b) => a.source.localeCompare(b.source)) };
+  },
+});
+
+// the lead decides a lane-3 (restricted) change one by one: released at a
+// generalised location of stated precision, or withheld with a reason. never
+// in a batch. a release writes a one-change bundle carrying the generalised
+// location only; a withheld change is declined, marked withheld
+export const decideLane3 = mutation({
+  args: {
+    expectedUserKey: v.string(),
+    serial: v.number(),
+    action: v.union(v.literal("release"), v.literal("withhold")),
+    precision: v.optional(v.union(v.literal("1km"), v.literal("10km"))),
+    reason: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireDecider(ctx, RELEASERS, args.expectedUserKey);
+    assertText("reason", args.reason);
+    const reason = args.reason.trim();
+    if (reason.length < 3) throw new Error("A lane-3 decision needs a reason.");
+    let row = await changeOrThrow(ctx, args.serial);
+    if (row.lane !== 3) throw new Error(`Change ${args.serial} is not in lane 3; decide it in the queue.`);
+    if (row.state !== "open" && row.state !== "accepted") throw new Error(`Change ${args.serial} is ${row.state}; only an open or accepted change is decided.`);
+    if (row.author_user_id === user._id) throw new Error("A change is decided by someone other than its author.");
+    const now = Date.now();
+    if (args.action === "withhold") {
+      const note = `withheld: ${reason}`;
+      const decisionHash = sha256(canonicalJson({ change_serial: row.change_serial, content_hash: row.content_hash, base_version: row.base_version, outcome: "declined", withheld: true, by: String(user._id), at: now, note }));
+      await patchChange(ctx, row, { state: "declined", decision: { outcome: "declined", by: user._id, at: now, note, decision_hash: decisionHash, withheld: true }, updated_at: now });
+      await appendEvent(ctx, row.change_serial, "declined", user, "pi", now, note);
+      return { serial: row.change_serial, state: "declined" as const, place_id: null, generalised: null, bundle_id: null, manifest_hash: null, released: 0 };
+    }
+    if (!args.precision) throw new Error("Release at a generalised location needs its precision: 1km or 10km.");
+    if (hasFailure(row.checklist as ChecklistEntry[])) throw new Error(`Change ${args.serial} has a failed check; withhold it, or decline it with a note.`);
+    const stale = await staleFor(ctx, row);
+    if (stale) throw new Error(`Change ${args.serial} was drafted against ${row.base_version}, but a later release changed the ${facetWords(stale.facets)} it proposes. Withhold it; its author suggests it again.`);
+    if (row.state === "open") {
+      const decisionHash = sha256(canonicalJson({ change_serial: row.change_serial, content_hash: row.content_hash, base_version: row.base_version, outcome: "accepted", by: String(user._id), at: now, note: reason }));
+      row = await patchChange(ctx, row, { state: "accepted", decision: { outcome: "accepted", by: user._id, at: now, note: reason, decision_hash: decisionHash }, updated_at: now });
+      await appendEvent(ctx, row.change_serial, "accepted", user, "pi", now, reason);
+    }
+    if (!row.location) throw new Error(`Change ${args.serial} has no location to generalise; withhold it.`);
+    const precision = args.precision as Precision;
+    const generalised = { precision: PRECISIONS[precision].words, location: generalise(row.location, precision) };
+    const done = await releaseOne(ctx, user, row, now, reason, undefined, generalised);
+    const bundle = await freezeBundle(ctx, user, [done], `place-change-release-${row.change_serial}-${now}`, now);
+    return { serial: row.change_serial, state: "released" as const, place_id: done.place_id ?? null, generalised, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, released: 1 };
+  },
+});
+
+// the released new places, with their current released values, for the
+// signed-in overlay. a lane-3 place carries only its generalised location
+export const releasedPlaces = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireUser(ctx, SIGNED_IN);
+    const registry = await ctx.db.query("place_identifiers").collect();
+    const places = [];
+    for (const id of registry) {
+      const rows = (await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", id.place_key)).collect())
+        .filter((r) => r.state === "released" && r.release)
+        .sort((a, b) => a.release!.at - b.release!.at);
+      const origin = rows.find((r) => r.change_serial === id.change_serial);
+      if (!origin) continue;
+      const value: Record<string, string> = {};
+      for (const r of rows) for (const p of r.proposal) value[p.facet] = p.value;
+      const generalised = origin.release!.generalised ?? null;
+      const sources = [...new Set(rows.map((r) => sourceOf(r.source_claim)).filter((s): s is string => !!s))];
+      places.push({
+        place_id: id.place_id,
+        place_key: id.place_key,
+        label: value.name ?? origin.place_label ?? id.place_id,
+        tradition: value.tradition ?? null,
+        denomination: value.denomination ?? null,
+        worship_use: value.worship_use ?? null,
+        location: generalised ? generalised.location : (origin.location ?? null),
+        precision: generalised ? generalised.precision : null,
+        country_code: id.country_code,
+        review_state: rows.some((r) => reviewStateOf(r) === "reviewed") ? "reviewed" : "not yet reviewed",
+        sources,
+      });
+    }
+    return { places };
   },
 });

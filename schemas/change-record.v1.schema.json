@@ -321,7 +321,8 @@
               "accepted",
               "declined",
               "withdrawn",
-              "released"
+              "released",
+              "returned"
             ]
           },
           "at": {

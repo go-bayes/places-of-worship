@@ -56,7 +56,7 @@ and export bundles. Accepted changes become research data only after export,
 
 ## `placeChanges.ts`
 
-The change record behind the signed-in map panels and the import tool: `session`, `propose`, `correct`, `withdraw`, `decide`, `queue`, `release`, `prepareBatch`, `releaseBatch`, `forPlace`, `history`, `record`, `candidates`, `releaseBundle`, `proposeFromImport`, `importStatus` and `withdrawImport`. Their arguments, roles and rules are in [the change record note](../development/change-record.md#functions-the-panels-and-the-import-tool-call).
+The change record behind the signed-in map panels and the import tool: `session`, `propose`, `correct`, `withdraw`, `decide`, `queue`, `release`, `prepareBatch`, `releaseBatch`, `forPlace`, `history`, `record`, `candidates`, `releaseBundle`, `proposeFromImport`, `importStatus`, `withdrawImport`, `signOffSource`, `importSources`, `contributorCounts`, `decideLane3` (the lead's one-by-one lane-3 decision: release at a generalised location or withhold) and `releasedPlaces` (released new places for the signed-in overlay). Their arguments, roles and rules are in [the change record note](../development/change-record.md#functions-the-panels-and-the-import-tool-call).
 
 ## `users.ts`
 
