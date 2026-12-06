@@ -685,6 +685,40 @@ export async function start(host) {
       const errorEl = /** @type {HTMLElement} */ (art.querySelector(".pow-error"));
       const note = /** @type {HTMLInputElement | null} */ (art.querySelector(".pow-note"))?.value || "";
       errorEl.hidden = true;
+      // accept and decline show the next item at once, from the list held,
+      // and confirm when the backend answers; a refusal puts the item back
+      // with the backend's reason
+      if (act === "accept" || act === "decline") {
+        if (act === "decline" && note.trim().length < 3) {
+          errorEl.textContent = "A decline needs a note: say why in a few words, then press D again.";
+          errorEl.hidden = false;
+          /** @type {HTMLElement | null} */ (art.querySelector(".pow-note"))?.focus();
+          return;
+        }
+        const from = lane;
+        const at = byLane[from].findIndex((x) => x.serial === c.serial);
+        byLane[from] = byLane[from].filter((x) => x.serial !== c.serial);
+        if (typeof counts[from] === "number") counts[from] = Math.max(0, counts[from] - 1);
+        renderLanes();
+        renderItem();
+        status.textContent = `${act === "decline" ? "Declining" : "Accepting"} change ${c.serial}…`;
+        delete status.dataset.decided;
+        try {
+          const res = await call("mutation", "placeChanges:decide", { serial: c.serial, outcome: act === "accept" ? "accepted" : "declined", note });
+          status.textContent = `${act === "decline" ? "Declined" : "Accepted"}: ${count(1, "change", "changes")} (change ${res.serial}).`;
+          status.dataset.decided = String(res.serial);
+          void loadRelease();
+        } catch (err) {
+          byLane[from].splice(Math.max(0, at), 0, c);
+          if (typeof counts[from] === "number") counts[from] += 1;
+          lane = from;
+          index = Math.max(0, at);
+          renderLanes();
+          renderItem();
+          status.textContent = `Change ${c.serial} was not ${act === "decline" ? "declined" : "accepted"}: ${err instanceof Error ? err.message : String(err)}`;
+        }
+        return;
+      }
       try {
         let res;
         if (act === "accept") res = await call("mutation", "placeChanges:decide", { serial: c.serial, outcome: "accepted", note });

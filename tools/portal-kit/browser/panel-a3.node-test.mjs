@@ -298,6 +298,7 @@ for (const engine of ENGINES) {
     const returned = Number(await status.getAttribute("data-returned"));
     assert.match(await status.innerText(), new RegExp(`^Released ${released} changes?${returned ? `; ${returned} marked wrong returned to the queue` : ""}`));
     console.log(`a2 ${engine}: released ${released}, returned ${returned} (the backend's counts)`);
+    assert.equal(returned, 1, "the one marked wrong is not released; it returns to the queue");
     assert.deepEqual(quietErrors(t.errors), []);
     await t.ctx.close();
   });
@@ -360,5 +361,126 @@ for (const engine of ENGINES) {
     assert.equal(await pane.count(), 0, "Esc closes the queue");
     assert.deepEqual(quietErrors(r.errors), []);
     await r.ctx.close();
+  });
+
+  // ---- a5: new places on the map ------------------------------------------------
+  for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
+    test(`a5 (${engine}, ${label}): a candidate's card opens its own change; once released, the new place is drawn for signed-in users with its tradition shape and its identifier`, { skip }, async () => {
+      const r = await proposeNew("kit-ra", [entry("tradition", "buddhist", "Prayer flags and a shrine room")]);
+      assert.match(String(r.place_key || ""), /^change:\d+$/, "a new place has its own key from proposal on");
+      const t = await open(engine, size);
+      await signInAs(t.page, "kit-ra", `#map=16/${r.location.lat}/${r.location.lon}`);
+      const at = async (layer, key) => {
+        await t.page.waitForFunction(([l, k]) => map.getLayer(l) && map.queryRenderedFeatures({ layers: [l] }).some((f) => f.properties.place_key === k), [layer, key], { timeout: 30000 });
+        return t.page.evaluate((loc) => { const p = map.project([loc.lon, loc.lat]); const b = map.getCanvas().getBoundingClientRect(); return { x: p.x + b.left, y: p.y + b.top }; }, r.location);
+      };
+      let pt = await at("pow-candidates-shape", r.place_key);
+      if (t.phone) await t.page.touchscreen.tap(pt.x, pt.y); else await t.page.mouse.click(pt.x, pt.y);
+      const cand = t.page.locator(".pow-candidate-popup").last();
+      await cand.locator(`.pow-change[data-serial="${r.serial}"]`).waitFor({ timeout: 15000 });
+      await t.page.keyboard.press("Escape");
+      // accepted by a reviewer, released by the lead
+      await as("kit-reviewer", "mutation", "placeChanges:decide", { serial: r.serial, outcome: "accepted", note: "" });
+      await as("kit-lead", "mutation", "placeChanges:release", { serial: r.serial, note: "" });
+      await t.page.reload();
+      await t.page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+      await dismissNote(t.page);
+      pt = await at("pow-released-shape", r.place_key);
+      const icon = await t.page.evaluate((k) => map.queryRenderedFeatures({ layers: ["pow-released-shape"] }).find((f) => f.properties.place_key === k).properties.icon, r.place_key);
+      assert.equal(icon, "trad-shape-buddhist", "drawn with its tradition's shape");
+      if (t.phone) await t.page.touchscreen.tap(pt.x, pt.y); else await t.page.mouse.click(pt.x, pt.y);
+      const card = t.page.locator(".pow-released-popup");
+      await card.waitFor({ timeout: 15000 });
+      assert.match(await card.locator(".pow-candidate-line").innerText(), /Released [A-Z]{2}-\d{2}-\d{2}-\d{5}/);
+      assert.match(await card.innerText(), /Buddhist/);
+      await t.page.screenshot({ path: join(OUT, `a3-released-${engine}-${t.phone ? "phone" : "laptop"}.png`) });
+      assert.deepEqual(quietErrors(t.errors), []);
+      await t.ctx.close();
+    });
+
+    // ---- a7: the contributor's own counts ---------------------------------------
+    test(`a7 (${engine}, ${label}): the Contribute panel shows the signed-in contributor's own counts with denominators, the backend's`, { skip }, async () => {
+      const t = await open(engine, size);
+      await signInAs(t.page, "kit-ra");
+      await openContribute(t);
+      const box = t.page.locator("#pow-account .pow-counts");
+      await box.waitFor({ timeout: 15000 });
+      const shown = JSON.parse(await box.getAttribute("data-counts"));
+      const { contributors } = await as("kit-ra", "query", "placeChanges:contributorCounts", { mine: true });
+      assert.equal(contributors.length, 1, "a contributor reads their own row only");
+      const row = contributors[0];
+      assert.equal(shown.proposed, row.proposed);
+      assert.equal(shown.accepted, row.accepted);
+      assert.equal(shown.decided, row.decided ?? row.accepted + row.declined);
+      assert.match(await box.innerText(), new RegExp(`${row.accepted} accepted of ${shown.decided} decided`));
+      assert.deepEqual(quietErrors(t.errors), []);
+      await t.ctx.close();
+    });
+  }
+
+  // ---- a6: the lead's lane-3 screen ---------------------------------------------
+  test(`a6 (${engine}, laptop): lane 3 is decided one by one: a reviewer sees why and no controls; the lead sees the exact point, releases one at a generalised location and withholds another, each with a reason`, { skip }, async () => {
+    const one = await proposeNew("kit-ra", [entry("tradition", "christian", "Meets in a private residence on Sundays")]);
+    const two = await proposeNew("kit-ra", [entry("tradition", "christian", "Home group in a private residence")]);
+    const q = await as("kit-lead", "query", "placeChanges:queue", { state: "open" });
+    for (const s of [one.serial, two.serial]) assert.equal(q.items.find((c) => c.serial === s)?.lane, 3, "a private residence is lane 3");
+    const find = async (pane, page, serial) => {
+      await pane.locator('[data-lane="3"]').click({ timeout: 30000 });
+      for (let i = 0; i < 300 && !(await pane.locator(`.pow-change[data-serial="${serial}"]`).count()); i += 1) await page.keyboard.press("n");
+      const item = pane.locator(`.pow-change[data-serial="${serial}"]`);
+      await item.waitFor({ timeout: 5000 });
+      return item;
+    };
+    const rv = await open(engine, LAPTOP);
+    await signInAs(rv.page, "kit-reviewer");
+    const rpane = await openQueue(rv);
+    const ritem = await find(rpane, rv.page, one.serial);
+    assert.match(await ritem.locator('[data-why="lane3"]').innerText(), /The lead decides this change on its own/);
+    assert.equal(await ritem.locator('[data-act="lane3-release"], [data-act="accept"]').count(), 0, "no release or accept for a reviewer in lane 3");
+    await rv.ctx.close();
+    const t = await open(engine, LAPTOP);
+    await signInAs(t.page, "kit-lead");
+    const pane = await openQueue(t);
+    let item = await find(pane, t.page, one.serial);
+    assert.match(await item.locator("[data-exact]").innerText(), /Exact point, shown to you only/);
+    await item.locator('input[value="10km"]').check();
+    await item.locator('input[name="lane3-reason"]').fill("A congregation that meets in a home: shown at about 10 km");
+    await item.locator('[data-act="lane3-release"]').click();
+    const status = pane.locator(".pow-saved");
+    await t.page.waitForFunction((s) => (document.querySelector(".pow-queue .pow-saved")?.textContent || "").includes(`change ${s}`), one.serial, { timeout: 15000 });
+    assert.match(await status.innerText(), new RegExp(`^Released: 1 change \\(change ${one.serial}\\) at about 10 km`));
+    item = await find(pane, t.page, two.serial);
+    await item.locator('input[name="lane3-reason"]').fill("A home: withheld until the family agrees");
+    await item.locator('[data-act="lane3-withhold"]').click();
+    await t.page.waitForFunction((s) => (document.querySelector(".pow-queue .pow-saved")?.textContent || "").includes(`change ${s}`), two.serial, { timeout: 15000 });
+    assert.match(await status.innerText(), new RegExp(`^Withheld: 1 change \\(change ${two.serial}\\)`));
+    const { places } = await as("kit-ra", "query", "placeChanges:releasedPlaces", {});
+    const placed = places.find((p) => p.place_key === one.place_key);
+    assert.ok(placed, "the released lane-3 place is in the overlay");
+    assert.equal(placed.location.lat, Number(one.location.lat.toFixed(1)), "shown at its generalised location only");
+    assert.ok(!places.some((p) => p.place_key === two.place_key), "the withheld one is not");
+    await t.page.screenshot({ path: join(OUT, `a3-lane3-${engine}-laptop.png`) });
+    assert.deepEqual(quietErrors(t.errors), []);
+    await t.ctx.close();
+  });
+
+  // ---- a3: the queue pages, with exact counts -----------------------------------
+  test(`a3 (${engine}, laptop): the queue's counts are the backend's exact counts and N reads past the first page`, { skip, timeout: 240000 }, async () => {
+    const before = await as("kit-reviewer", "query", "placeChanges:queue", { state: "open", lane: 1 });
+    for (let i = Number(before.counts.open[1]); i < 60; i += 1) await proposeNew("kit-ra", [entry("tradition", "christian")]);
+    const now = await as("kit-reviewer", "query", "placeChanges:queue", { state: "open", lane: 1 });
+    const exact = Number(now.counts.open[1]);
+    assert.ok(exact >= 60);
+    const t = await open(engine, LAPTOP);
+    await signInAs(t.page, "kit-reviewer");
+    const pane = await openQueue(t);
+    await pane.locator('[data-lane="1"]').click({ timeout: 30000 });
+    assert.match(await pane.locator('[data-lane="1"]').innerText(), new RegExp(`\\(${exact}\\)$`));
+    const pos = pane.locator(".pow-queue-item > p.pow-muted").first();
+    assert.match(await pos.innerText(), new RegExp(`^Item 1 of ${exact} `));
+    for (let i = 0; i < 55; i += 1) await t.page.keyboard.press("n");
+    await t.page.waitForFunction(() => /^Item 56 of /.test(document.querySelector(".pow-queue-item > p.pow-muted")?.textContent || ""), null, { timeout: 10000 });
+    assert.deepEqual(quietErrors(t.errors), []);
+    await t.ctx.close();
   });
 }
