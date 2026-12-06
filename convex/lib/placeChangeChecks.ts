@@ -30,7 +30,9 @@ export interface CheckInput {
   authorKind: "import" | "ra" | "reviewer";
   proposal: ProposalEntry[];
   basis?: string;
-  sourceClaim?: { release?: string; licence?: string; attribution?: string } | null;
+  sourceClaim?: { release?: string; licence?: string; attribution?: string; verbatim?: unknown } | null;
+  // the place's label, screened by c8 and c9 with the rest of the change
+  placeLabel?: string;
   location?: { lat: number; lon: number } | null;
   countryCode?: string | null;
   isNewPlace: boolean;
@@ -77,7 +79,9 @@ const PERSONAL_WORDS = /\b(home address|lives at|his house|her house|phone numbe
 const SENSITIVE_WORDS = /\b(restricted|tapu|secret|private residence|house church in a home|do not publish|sacred site)\b/i;
 
 function textOf(input: CheckInput): string {
-  return [input.basis ?? "", ...input.proposal.flatMap((p) => [p.value, p.reason, ...(p.evidence ?? [])])].join(" \n ");
+  const verbatim = input.sourceClaim?.verbatim;
+  const claimText = verbatim === undefined || verbatim === null ? "" : typeof verbatim === "string" ? verbatim : JSON.stringify(verbatim);
+  return [input.basis ?? "", input.placeLabel ?? "", claimText, ...input.proposal.flatMap((p) => [p.value, p.reason, ...(p.evidence ?? [])])].join(" \n ");
 }
 
 export function runChecks(input: CheckInput, at: number, bounds: CountryBounds = WORLD_INTAKE_BOUNDS): ChecklistEntry[] {

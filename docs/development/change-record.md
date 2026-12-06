@@ -76,6 +76,7 @@ Shapes used below:
 | `releaseBundle` | query | pi | `{ bundleId }` | the frozen bundle's files |
 | `proposeFromImport` | mutation | service | `{ expectedUserKey, importBatchId, rows: { clientRowId, placeKey, placeLabel?, countryCode, location?, proposal: ProposalEntry[], sourceClaim: { record_ref, release, licence, attribution, verbatim }, nearbyKnown?: string[] }[] }` (at most 100 rows a call) | `{ results: { clientRowId, serial, repeated }[] }`; a repeated content hash returns the first change whatever its state |
 | `importStatus` | query | service, reviewer, pi | `{ importBatchId }` | `{ import_batch_id, total, by_state, changes: { client_row_id, serial, state, lane }[] }` |
+| `contributorCounts` | query | any signed-in (own row); reviewer, pi (every row) | `{}` | `{ contributors: { pseudonym, author_kind, proposed, accepted, declined, accepted_after_revision, open, withdrawn }[] }`, counted from the change records through an index by author |
 | `withdrawImport` | mutation | service | `{ expectedUserKey, importBatchId }` | `{ withdrawn }` (open changes only) |
 
 Rules the functions hold:
