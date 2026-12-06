@@ -109,6 +109,12 @@ async function signOut(t) {
   await Promise.all([t.page.waitForNavigation(), t.page.click("#pow-sign-out")]);
 }
 
+// the editor: an ra's card shows it at once; a reviewer's is one press away
+async function openEditor(card) {
+  const suggest = card.locator('button[data-act="suggest"]');
+  if (await suggest.isVisible().catch(() => false)) await suggest.click();
+  await card.locator('select[name="tradition"]').waitFor();
+}
 const draftKeys = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("powPanelDraft:")));
 const quietErrors = (errors) => errors.filter((e) => !/Failed to load resource/.test(e));
 
@@ -159,12 +165,12 @@ test("the loop on a place: sign in, suggest, checks, accept, release, history (l
   const card = t.page.locator(".place-card-popup");
   await card.locator(".popup-title", { hasText: CATHEDRAL.name }).waitFor({ timeout: 30000 });
   await card.locator(".pow-panel").waitFor();
-  await card.locator('button[data-act="suggest"]').click();
+  await openEditor(card);
   await card.locator('select[name="tradition"]').selectOption("christian");
-  await card.locator('textarea[name="reason"]').fill("The noticeboard names the Anglican diocese");
+  await card.locator('textarea[name="reason:tradition"]').fill(`The noticeboard names the Anglican diocese (${Date.now()})`);
   await card.locator('input[name="basis"]').fill("visited on 6 December 2026");
   await card.locator('button[type="submit"]').click();
-  const saved = card.locator(".pow-saved");
+  const saved = card.locator(".pow-saved[data-serial]");
   await saved.waitFor();
   const serial = await saved.getAttribute("data-serial");
   const change = card.locator(`.pow-change[data-serial="${serial}"]`);
@@ -191,7 +197,7 @@ test("the loop on a place: sign in, suggest, checks, accept, release, history (l
   await signInFromMap(t, "kit-lead");
   await card.locator(".popup-title", { hasText: CATHEDRAL.name }).waitFor({ timeout: 30000 });
   await card.locator(`.pow-change[data-serial="${serial}"] button[data-act="release"]`).click();
-  await card.locator(`.pow-change[data-serial="${serial}"]`).waitFor({ state: "detached" });
+  await card.locator(`.pow-change[data-serial="${serial}"][data-state="released"]`).waitFor({ state: "attached" });
   // the release ends in a frozen bundle, which pow export verify passes
   const bundleId = await card.locator(`.pow-saved[data-released="${serial}"]`).getAttribute("data-bundle");
   const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD);
@@ -218,12 +224,12 @@ test("the loop at 375 px: sign in from the bar's Contribute, suggest, see the ch
   await signInFromMap(t, "kit-ra");
   const card = t.page.locator(".place-card-popup");
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
-  await card.locator('button[data-act="suggest"]').click();
+  await openEditor(card);
   await card.locator('select[name="tradition"]').selectOption("christian");
-  await card.locator('textarea[name="reason"]').fill("Parish website lists services");
+  await card.locator('textarea[name="reason:tradition"]').fill(`Parish website lists services (${Date.now()})`);
   await card.locator('input[name="basis"]').fill("https://example.org/parish");
   await card.locator('button[type="submit"]').click();
-  const serial = await card.locator(".pow-saved").getAttribute("data-serial");
+  const serial = await card.locator(".pow-saved[data-serial]").getAttribute("data-serial");
   await card.locator(`.pow-change[data-serial="${serial}"] .pow-check`).first().waitFor();
   const box = await card.boundingBox();
   assert.ok(box.width <= 375, "the card fits the phone's width");
@@ -250,16 +256,17 @@ async function raWithDraft(text) {
   await signInFromMap(t, "kit-ra");
   const card = t.page.locator(".place-card-popup");
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
-  await card.locator('button[data-act="suggest"]').click();
-  await card.locator('textarea[name="reason"]').fill(text);
+  await openEditor(card);
+  await card.locator('select[name="tradition"]').selectOption("christian");
+  await card.locator('textarea[name="reason:tradition"]').fill(text);
   return { t, card };
 }
 const signedInIdle = (page) => page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
-const draftText = (page) => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("powPanelDraft:")).map(([, v]) => JSON.parse(v).reason));
+const draftText = (page) => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("powPanelDraft:")).map(([, v]) => JSON.parse(v).reasons.tradition));
 
 test("drafts (#261, #262): the last keystroke survives an immediate reload and the device copy is kept", { skip }, async () => {
   const { t, card } = await raWithDraft("draft reason");
-  await card.locator('textarea[name="reason"]').press("X");
+  await card.locator('textarea[name="reason:tradition"]').press("X");
   await t.page.reload();
   await signedInIdle(t.page);
   assert.deepEqual(await draftText(t.page), ["draft reasonX"]);
@@ -272,8 +279,8 @@ test("drafts (#262): a restored draft reopens in the place's card after a reload
   await t.page.reload();
   await signedInIdle(t.page);
   await openPlaceByName(t, CATHEDRAL.name);
-  await card.locator('textarea[name="reason"]').waitFor({ timeout: 10000 });
-  assert.equal(await card.locator('textarea[name="reason"]').inputValue(), "draft reason");
+  await card.locator('textarea[name="reason:tradition"]').waitFor({ timeout: 10000 });
+  assert.equal(await card.locator('textarea[name="reason:tradition"]').inputValue(), "draft reason");
   await t.ctx.close();
 });
 
@@ -286,19 +293,19 @@ test("o1: an ra is told before saving that a change without a reason or a source
   await signInFromMap(t, "kit-ra");
   const card = t.page.locator(".place-card-popup");
   await card.locator(".pow-panel").waitFor({ timeout: 30000 });
-  await card.locator('button[data-act="suggest"]').click();
+  await openEditor(card);
   await card.locator('select[name="tradition"]').selectOption("unknown");
-  const reasonHint = card.locator('.pow-hint[data-for="reason"]');
+  const reasonHint = card.locator('.pow-hint[data-for="reason:tradition"]');
   const basisHint = card.locator('.pow-hint[data-for="basis"]');
   assert.match(await reasonHint.innerText(), /cannot be accepted until a reason is given/);
   assert.match(await basisHint.innerText(), /cannot be accepted until a source is given/);
-  assert.equal(await card.locator('textarea[name="reason"]').getAttribute("aria-describedby"), await reasonHint.getAttribute("id"));
-  await card.locator('textarea[name="reason"]').fill("Worship use not clear from the street");
+  assert.equal(await card.locator('textarea[name="reason:tradition"]').getAttribute("aria-describedby"), await reasonHint.getAttribute("id"));
+  await card.locator('textarea[name="reason:tradition"]').fill("Worship use not clear from the street");
   assert.equal(await reasonHint.isVisible(), false);
   assert.equal(await basisHint.isVisible(), true);
   // saving is still open, with no date and worship use unknown
   await card.locator('button[type="submit"]').click();
-  const serial = await card.locator(".pow-saved").getAttribute("data-serial");
+  const serial = await card.locator(".pow-saved[data-serial]").getAttribute("data-serial");
   const change = card.locator(`.pow-change[data-serial="${serial}"]`);
   await change.waitFor();
   assert.equal(await change.locator(".pow-check-fail").count(), 1);
