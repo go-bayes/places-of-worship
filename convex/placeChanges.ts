@@ -319,7 +319,7 @@ function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale |
     mine: row.author_user_id === viewer._id,
     basis: row.basis ?? null,
     proposal: row.proposal,
-    source_claim: row.source_claim ?? null,
+    source_claim: generalised && !canReview(viewer.roles) && row.source_claim ? (({ verbatim: _v, ...rest }) => rest)(row.source_claim as Record<string, unknown>) : (row.source_claim ?? null),
     checklist: checklist.map((c) => (c.override ? { ...c, override: { reason: c.override.reason, by: pseudonymOf(c.override.by), at: c.override.at } } : c)),
     decision: row.decision ? { outcome: row.decision.outcome, by: pseudonymOf(row.decision.by), at: row.decision.at, note: row.decision.note } : null,
     release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, batch_id: row.release.batch_id ?? null } : null,
@@ -835,7 +835,8 @@ async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<R
     author_kind: row.author_kind,
     basis: row.basis ?? null,
     proposal: row.proposal,
-    ...(row.source_claim ? { source_claim: row.source_claim } : {}),
+    // a generalised release drops the source's verbatim claim, which may hold the exact location
+    ...(row.source_claim ? { source_claim: row.release?.generalised ? (({ verbatim: _v, ...rest }) => rest)(row.source_claim as Record<string, unknown>) : row.source_claim } : {}),
     checklist: (row.checklist as ChecklistEntry[]).map((c) => (c.override ? { ...c, override: { reason: c.override.reason, by: pseudonymOf(c.override.by), at: c.override.at } } : c)),
     lane: row.lane,
     state: row.state,
@@ -1123,7 +1124,7 @@ export const importStatus = query({
       import_batch_id: args.importBatchId,
       total: rows.length,
       by_state,
-      changes: rows.sort((a, b) => a.change_serial - b.change_serial).map((r) => ({ client_row_id: r.client_row_id ?? null, serial: r.change_serial, state: r.state, lane: hasFailure(r.checklist as ChecklistEntry[]) ? null : r.lane })),
+      changes: rows.sort((a, b) => a.change_serial - b.change_serial).map((r) => ({ client_row_id: r.client_row_id ?? null, serial: r.change_serial, place_key: r.place_key, place_id: r.place_id ?? null, state: r.state, lane: hasFailure(r.checklist as ChecklistEntry[]) ? null : r.lane })),
     };
   },
 });
