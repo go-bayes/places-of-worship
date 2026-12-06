@@ -133,7 +133,10 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     await t.page.waitForTimeout(1500);
     const bad = t.requests.filter((u) => /\/apps\/global\/panel\/|sign-in|convex-config|accounts\.google|\.convex\.|127\.0\.0\.1:3270|127\.0\.0\.1:3271/.test(u));
     assert.deepEqual(bad, []);
-    const hosts = new Set(t.requests.map((u) => new URL(u).host));
+    // webkit also reports data: and blob: requests, which have no host and reach no network
+    const hosts = new Set(t.requests.filter((u) => /^(https?|wss?):/.test(u)).map((u) => new URL(u).host));
+    const schemes = new Set(t.requests.map((u) => new URL(u).protocol));
+    for (const s of schemes) assert.ok(["http:", "https:", "ws:", "wss:", "data:", "blob:"].includes(s), `unexpected scheme ${s}`);
     for (const h of hosts) assert.ok(["localhost:8000", "api.maptiler.com", "tiles.placemap.org"].includes(h) || h.startsWith("localhost:"), `unexpected host ${h}`);
     assert.deepEqual(quietErrors(t.errors), []);
     await t.ctx.close();
