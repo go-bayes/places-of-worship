@@ -2145,7 +2145,8 @@ mod tests {
             report.errors
         );
 
-        let cases: [(&str, fn(&mut Value), &str); 6] = [
+        type Tamper = fn(&mut Value);
+        let cases: [(&str, Tamper, &str); 6] = [
             (
                 "reason",
                 |r| {
