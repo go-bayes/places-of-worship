@@ -198,6 +198,9 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     };
     const ctxStub = new Proxy({}, { get: (t, k) => (k === "getImageData" ? () => ({}) : typeof k === "string" && /Style|font|lineWidth|textAlign|textBaseline/.test(k) ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
     globalThis.document = { createElement: () => ({ getContext: () => ctxStub }), documentElement: {} };
+    // back from sign-in with a case to return to
+    const session = { "pow:return-open-case": "oc-4" };
+    globalThis.sessionStorage = { getItem: (k) => session[k] ?? null, removeItem: (k) => { delete session[k]; } };
     let fetched = 0;
     const realFetch = globalThis.fetch;
     globalThis.fetch = async () => { fetched += 1; return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v1", cases: [areaCase, exactCase] } }) }; };
@@ -216,6 +219,9 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(fetched, 1);
     assert.equal(ctl.count(), 2);
+    assert.equal(opened, 1, "the case the person signed in to help with opens again");
+    assert.deepEqual(session, {}, "and the return is used once");
+    opened = 0;
     assert.ok(Object.values(oc.OC_LAYERS).every((id) => layers[id] && layers[id].layout.visibility === "visible"));
     assert.equal(sources[oc.OC_SOURCES.points].data.features.length, 1);
     assert.equal(sources[oc.OC_SOURCES.badges].data.features.length, 1);

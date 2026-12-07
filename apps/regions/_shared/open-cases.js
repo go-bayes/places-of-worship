@@ -405,6 +405,9 @@ export function start(host) {
   let popup = null;
   let moveTimer = null;
   let handlersOn = false;
+  // back from sign-in: the case the person was helping with opens again
+  let returnTo = null;
+  try { returnTo = sessionStorage.getItem("pow:return-open-case"); sessionStorage.removeItem("pow:return-open-case"); } catch {}
 
   function addImages() {
     for (const key of host.traditions) {
@@ -475,6 +478,7 @@ export function start(host) {
       cases = new Map(got.map((c) => [c.id, c]));
       loaded = want;
       draw();
+      if (returnTo && cases.has(returnTo)) { const id = returnTo; returnTo = null; openCase(id); }
     } catch (err) {
       console.warn("open cases did not load", err);
     }
