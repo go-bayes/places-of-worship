@@ -5,7 +5,8 @@
 // sides are tested against. no imports, so every module can share it
 
 // a telephone number: a run of 7 to 15 digits joined only by spaces, dots,
-// hyphens or brackets, starting with 0, + or a bracket, wherever it stands in
+// hyphens or brackets, starting with 0, + or a bracket that opens on 0 or +
+// or holds a one- to four-digit dialling code, wherever it stands in
 // the text: the run ends at its last digit, and the character after that digit
 // is not a letter or a digit. not a telephone number: a plain decimal
 // ("169.03500"), a bracketed year range of two years from 1000 to 2099
@@ -39,7 +40,13 @@ export function readsAsTelephone(text: string): boolean {
         continue;
       }
     }
-    const opens = chars[i] === "0" || chars[i] === "+" || chars[i] === "(";
+    // a bracket opens a number when it opens on 0 or + ("(04)", "(+64)") or
+    // holds a dialling or area code of one to four digits ("(4)", "(555)"); a
+    // bracketed long number such as a timestamp, "(1796632638123)", does not
+    let code = i + 1;
+    while (digit(chars[code])) code += 1;
+    const dialling = code - i - 1 >= 1 && code - i - 1 <= 4 && chars[code] === ")";
+    const opens = chars[i] === "0" || chars[i] === "+" || (chars[i] === "(" && (chars[i + 1] === "0" || chars[i + 1] === "+" || dialling));
     const startOk = opens && (i === 0 || !(digit(chars[i - 1]) || chars[i - 1] === "." || chars[i - 1] === ","));
     if (startOk) {
       let j = i;
