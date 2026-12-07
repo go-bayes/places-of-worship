@@ -56,8 +56,8 @@ after(async () => {
   assert.deepEqual(liveAttempts, [], "no request or socket may reach the live backend");
 });
 
-async function open(size = LAPTOP) {
-  const ctx = await browser.newContext(size);
+async function open(size = LAPTOP, extra = {}) {
+  const ctx = await browser.newContext({ ...size, ...extra });
   const requests = [];
   const errors = [];
   await ctx.route(LIVE, (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
@@ -501,17 +501,20 @@ async function axeOn(page, selectors) {
     return { scanned: present, violations: res.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => n.target.join(" ")).slice(0, 5) })) };
   }, selectors);
 }
+// the report's script is injected into the page, which the page's own
+// content-security policy refuses: only these contexts set it aside
+const AXE_CONTEXT = { bypassCSP: true };
 test("axe (wcag 2.1 aa): the contributor's card, the candidate card, the queue and the release panel at both sizes", { skip: skip || (AXE ? false : "axe-core is not installed in tools/portal-kit") }, async () => {
   const report = [];
   for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
-    const t = await open(size);
+    const t = await open(size, AXE_CONTEXT);
     await signInAs(t.page, "kit-ra");
     const card = await openPlaceByName(t, CATHEDRAL.name);
     await card.locator(".pow-panel select[name=tradition]").waitFor({ timeout: 30000 });
     await card.locator('select[name="tradition"]').selectOption("other");
     report.push({ surface: `contributor card, ${label}`, ...(await axeOn(t.page, [".pow-panel"])) });
     await t.ctx.close();
-    const l = await open(size);
+    const l = await open(size, AXE_CONTEXT);
     await signInAs(l.page, "kit-lead", `#map=17/${CANDIDATE.lat}/${CANDIDATE.lon}`);
     await l.page.waitForFunction(() => typeof map !== "undefined" && map.getLayer("pow-candidates-shape") && map.queryRenderedFeatures({ layers: ["pow-candidates-shape"] }).length > 0, null, { timeout: 30000 });
     const pt = await l.page.evaluate((c) => { const p = map.project([c.lon, c.lat]); const r = map.getCanvas().getBoundingClientRect(); return { x: p.x + r.left, y: p.y + r.top }; }, CANDIDATE);
