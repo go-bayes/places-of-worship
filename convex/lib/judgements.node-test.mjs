@@ -257,3 +257,8 @@ test("closure b9: an import's own name that fails the rules-label screen is not 
   assert.ok(!JSON.stringify(modelChange(imp)).includes("Aroha"));
   assert.equal(modelChange({ ...imp, name_confirmed: { by: "contributor-r", at: 1 } }).place_label, name);
 });
+
+test("r5: a source field that reads as a contact detail is left out of the model's change, as the bundle leaves it out", () => {
+  const ch = modelChange(raRow({ source_claim: { record_ref: "atlas:42", release: "2026-11", licence: "CC BY 4.0", attribution: "Photograph by @stjohnsparish, ring 0800 555 019" } }));
+  assert.deepEqual(ch.source, { record_ref: "atlas:42", release: "2026-11", licence: "CC BY 4.0" });
+});

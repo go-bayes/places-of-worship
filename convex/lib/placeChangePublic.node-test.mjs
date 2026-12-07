@@ -160,3 +160,25 @@ test("r3: convex reads each shared vector as the verifier does, and never publis
   // a benign attribution with an at sign is dropped from the bundle, not left for verify to refuse
   assert.deepEqual(publicSourceClaim({ licence: "ODbL 1.0", attribution: "Photograph by @stjohnsparish" }), { licence: "ODbL 1.0" });
 });
+
+test("r5: c8 flags each shared telephone vector in every field a contributor or an import fills", () => {
+  const phones = CONTACT.filter((v) => v.kind === "telephone").map((v) => v.text);
+  assert.ok(phones.length >= 8);
+  for (const text of phones) {
+    assert.equal(holdsPersonalDetail(text), true, text);
+    const fields = {
+      basis: { basis: `the notice says ${text}` },
+      reason: { proposal: [{ facet: "tradition", value: "christian", reason: `ring ${text}` }] },
+      label: { placeLabel: `St Synthetic ${text}` },
+      link: { proposal: [{ facet: "tradition", value: "christian", reason: "the notice", evidence: [`https://example.org/n?c=${encodeURIComponent(text)}`] }] },
+      attribution: { sourceClaim: { record_ref: "osm:n1", licence: "ODbL 1.0", attribution: text } },
+    };
+    for (const [field, part] of Object.entries(fields)) {
+      const input = { authorKind: field === "attribution" ? "import" : "ra", isNewPlace: false, nearbyOpen: 0, basis: "https://example.org/notice", proposal: [{ facet: "tradition", value: "christian", reason: "the notice" }], ...part };
+      const c8 = runChecks(input, Date.UTC(2026, 11, 7)).find((c) => c.check === "C8");
+      assert.equal(c8.result, "flag", `${field}: ${text}`);
+    }
+  }
+  // a bracketed year range is not a telephone number, on either side
+  assert.equal(holdsPersonalDetail("built (1886-1890) by the parish"), false);
+});

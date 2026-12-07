@@ -11,6 +11,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { v } from "convex/values";
 import { sha256 } from "./sha256";
 import type { CheckId, CheckResult, ChecklistEntry } from "./placeChangeChecks";
+import { readsAsContactDetail } from "./contactDetail";
 import { rulesLabelScreen, sourceOwnName } from "./placeNames";
 
 export const CHECK_IDS: readonly CheckId[] = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"];
@@ -233,9 +234,10 @@ export function sendsName(row: Pick<ReadableRow, "place_key" | "author_kind" | "
 export function modelChange(row: ReadableRow) {
   const exact = sendsExactLocation(row) && row.location ? { lat: row.location.lat, lon: row.location.lon } : null;
   const claim = (row.source_claim ?? null) as Record<string, unknown> | null;
-  // a source field holding a contact detail never gets here: c8 reads the
-  // source's fields, and a change it flags is not sent (sendable)
-  const source = claim ? Object.fromEntries(SOURCE_FIELDS.filter((k) => typeof claim[k] === "string").map((k) => [k, claim[k] as string])) : null;
+  // a source field holding a contact detail is left out, by the rule the
+  // bundle and the verifier apply (c8 also reads the source's fields, and a
+  // change it flags is not sent at all)
+  const source = claim ? Object.fromEntries(SOURCE_FIELDS.filter((k) => typeof claim[k] === "string" && !readsAsContactDetail(claim[k] as string)).map((k) => [k, claim[k] as string])) : null;
   const label = row.place_label && sendsName(row, row.place_label, true) ? row.place_label : null;
   return {
     serial: row.change_serial,

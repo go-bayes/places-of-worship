@@ -1535,11 +1535,29 @@ fn reads_as_personal_detail(text: &str) -> bool {
         return true;
     }
     // a telephone number: a run of 7 to 15 digits joined only by spaces,
-    // dots, hyphens or brackets, starting with 0, + or a bracket
+    // dots, hyphens or brackets, starting with 0, + or a bracket that opens on
+    // 0 or + or holds a three-digit area code (so a bracketed year range such
+    // as "(1886-1890)" is not one);
+    // convex/lib/contactDetail.ts applies the same rule
     let chars: Vec<char> = lower.chars().collect();
     let mut i = 0;
     while i < chars.len() {
-        let start_ok = matches!(chars[i], '0' | '+' | '(')
+        let opens = match chars[i] {
+            '0' | '+' => true,
+            '(' => {
+                matches!(chars.get(i + 1), Some('0' | '+'))
+                    || (chars.get(i + 4) == Some(&')')
+                        && chars[i + 1..i + 4].iter().all(char::is_ascii_digit))
+            }
+            _ => false,
+        };
+        // a book's number is not a telephone number: "ISBN 0 19 852663 6"
+        let before: String = chars[..i].iter().collect();
+        let isbn = before
+            .trim_end_matches(|c: char| c.is_whitespace() || c == ':' || c == '-')
+            .ends_with("isbn");
+        let start_ok = opens
+            && !isbn
             && (i == 0
                 || !(chars[i - 1].is_ascii_digit() || chars[i - 1] == '.' || chars[i - 1] == ','));
         if start_ok {

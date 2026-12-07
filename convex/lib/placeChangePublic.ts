@@ -15,6 +15,7 @@
 // this file does not write, so the two lists move together.
 import { DENOMINATION_WORDS } from "./denominations.generated";
 import { holdsPersonalDetail, PERIOD, PROPOSABLE_FACETS, TRADITIONS, WORSHIP_USE, type ChecklistEntry, type ProposalEntry } from "./placeChangeChecks";
+import { readsAsContactDetail } from "./contactDetail";
 import { sha256 } from "./sha256";
 import { nameScreen } from "./placeNames";
 
@@ -114,41 +115,8 @@ export interface PublicRowInput {
   new_place?: boolean;
 }
 
-// the rule pow export verify applies to a published text (reads_as_personal_detail
-// in crates/pow-cli/src/export.rs), mirrored: any at sign or spelt-out "at" or
-// "dot", words about where a person lives or their number, or a run of 7 to 15
-// digits that starts with 0, + or a bracket. schemas/fixtures/source-claim-contact.v1.json
-// holds the vectors both sides are tested against
-const CONTACT_WORDS = ["lives at", "lives in", "home address", "phone number", "mobile number"];
-export function readsAsContactDetail(text: string): boolean {
-  const lower = text.toLowerCase();
-  if (/[@\uFF20\uFE6B]/.test(lower) || lower.includes("[at]") || lower.includes("(at)") || lower.includes(" dot ")) return true;
-  if (CONTACT_WORDS.some((w) => lower.includes(w))) return true;
-  const chars = [...lower];
-  const digit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
-  let i = 0;
-  while (i < chars.length) {
-    const startOk = (chars[i] === "0" || chars[i] === "+" || chars[i] === "(") && (i === 0 || !(digit(chars[i - 1]) || chars[i - 1] === "." || chars[i - 1] === ","));
-    if (startOk) {
-      let digits = 0;
-      let j = i;
-      while (j < chars.length && (digit(chars[j]) || " .-()+".includes(chars[j]))) {
-        if (digit(chars[j])) digits += 1;
-        j += 1;
-      }
-      const wholeNumber = j >= chars.length || !/^[a-z0-9]$/i.test(chars[j]);
-      const run = chars.slice(i, j);
-      const separators = run.filter((c) => !digit(c)).length;
-      // a plain decimal such as 169.03500 has one dot and no other mark
-      const decimal = run.filter((c) => c === ".").length === 1 && separators === 1;
-      if (digits >= 7 && digits <= 15 && wholeNumber && !decimal) return true;
-      i = Math.max(j, i + 1);
-      continue;
-    }
-    i += 1;
-  }
-  return false;
-}
+// the verifier's contact-detail rule (convex/lib/contactDetail.ts), shared
+export { readsAsContactDetail } from "./contactDetail";
 
 // a source's record, release, licence and attribution as published: a field
 // that holds an email address, a telephone number or another personal detail,

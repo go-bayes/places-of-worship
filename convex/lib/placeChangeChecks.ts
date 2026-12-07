@@ -54,6 +54,7 @@ export function isoCountry(code: string | null | undefined): string {
 }
 import { countryAtOutline, hasOutline, NEAR_KM, outlineName, testOutline } from "./countries/outlines";
 import { DENOMINATION_WORDS } from "./denominations.generated";
+import { readsAsTelephone } from "./contactDetail";
 import { holdsNumberInWords, nameScreen } from "./placeNames";
 
 // c6's denomination list: the taxonomy's codes, openstreetmap words and labels,
@@ -120,7 +121,7 @@ const SENSITIVE_WORDS = /\b(restricted|w[aā]hi tapu|secret|private residence|ho
 // change in lanes 1 and 2, so a reviewer's reason is screened the same way
 export function holdsPersonalDetail(text: string): boolean {
   // full-width and other compatibility forms ("＠") read as their plain forms
-  return [text, decoded(text), text.normalize("NFKC"), decoded(text).normalize("NFKC")].some((t) => EMAIL.test(t) || PHONE.test(t) || PERSONAL_WORDS.test(t) || holdsNumberInWords(t));
+  return [text, decoded(text), text.normalize("NFKC"), decoded(text).normalize("NFKC")].some((t) => EMAIL.test(t) || PHONE.test(t) || readsAsTelephone(t) || PERSONAL_WORDS.test(t) || holdsNumberInWords(t));
 }
 
 // a text as a browser would show it: percent-escapes and "+" in a link read as words
