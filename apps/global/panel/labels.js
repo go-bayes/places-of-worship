@@ -167,3 +167,63 @@ export function labelOf(facet, value) {
   if (facet === "result") return RESULT_LABELS[key] || words(v);
   return v;
 }
+
+// ---- the denomination list (round 4 repair) --------------------------------
+// the panel's denomination field is chosen from this list: each choice is a
+// code of schemas/denomination-taxonomy.json (or "unknown"), shown by its
+// label and found by type-ahead over its label, its code and the names
+// openstreetmap and people use for it. c6 passes every code here.
+
+// names people type that are neither a label nor an openstreetmap word
+/** @type {Record<string, string[]>} */
+const DENOMINATION_NAMES = {
+  "christian.catholic": ["roman catholic", "catholic church"],
+  "christian.anglican": ["church of england", "episcopal", "anglican church"],
+  "christian.orthodox": ["greek orthodox", "eastern orthodox", "oriental orthodox"],
+  "christian.pentecostal": ["assemblies of god", "elim", "hillsong", "destiny church", "charismatic"],
+  "christian.latter_day_saints": ["lds", "mormon", "church of jesus christ of latter-day saints"],
+  "christian.seventh_day_adventist": ["seventh day adventist", "adventist"],
+  "christian.uniting": ["cooperating parish", "union parish"],
+  "christian.jehovahs_witnesses": ["kingdom hall"],
+  "hindu.vaishnava": ["hare krishna", "iskcon"],
+};
+
+/** @param {unknown} s lower case, no accents, "_" and "-" as spaces */
+export const denominationKey = (s) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** @typedef {{ code: string, label: string, terms: string[] }} DenominationChoice */
+/** @type {DenominationChoice[]} */
+export const DENOMINATION_CHOICES = [
+  ...Object.entries(DENOMINATION_LABELS).map(([code, label]) => ({
+    code,
+    label,
+    terms: [...new Set([label, code, code.slice(code.indexOf(".") + 1), ...Object.entries(DENOMINATION_ALIASES).filter(([, l]) => l === label).map(([a]) => a), ...(DENOMINATION_NAMES[code] || [])].map(denominationKey))],
+  })),
+  { code: "unknown", label: "Unknown", terms: ["unknown", "not known"] },
+];
+
+/** @param {string} query @param {number} [limit] the choices a few typed letters find, best first */
+export function matchDenominations(query, limit = 8) {
+  const q = denominationKey(query);
+  if (!q) return DENOMINATION_CHOICES.slice(0, limit);
+  /** @param {DenominationChoice} c */
+  const rank = (c) => {
+    if (c.terms.includes(q)) return 0;
+    if (denominationKey(c.label).startsWith(q)) return 1;
+    if (c.terms.some((t) => t.startsWith(q))) return 2;
+    if (c.terms.some((t) => t.includes(` ${q}`))) return 3;
+    // a longer name typed in full ("Methodist Church of New Zealand")
+    if (c.terms.some((t) => q.startsWith(`${t} `))) return 4;
+    return 9;
+  };
+  return DENOMINATION_CHOICES.map((c) => ({ c, r: rank(c) })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r || a.c.label.localeCompare(b.c.label)).slice(0, limit).map((x) => x.c);
+}
+
+/** @param {unknown} text the code a typed or chosen value names exactly, or null */
+export function resolveDenomination(text) {
+  const q = denominationKey(text);
+  if (!q) return null;
+  const hit = DENOMINATION_CHOICES.find((c) => c.terms.includes(q));
+  return hit ? hit.code : null;
+}
+

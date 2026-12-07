@@ -19,9 +19,9 @@
 // a static import carries no stamp (the type check resolves it by path); the
 // map's worker revalidates every panel file with the host, so a stale copy
 // is not taken from the browser's cache
-import { labelOf, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
+import { labelOf, matchDenominations, resolveDenomination, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
 // the model toggle's module, stamped so a cached copy is never kept after it changes
-const JUDGING_MODULE = "./judging.js?v=20261207a";
+const JUDGING_MODULE = "./judging.js?v=20261207b";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
@@ -52,12 +52,13 @@ const CHECK_REMEDY = /** @type {Record<string, string>} */ ({
   C6: "choose a value from the list",
   C7: "give whole years no later than this year, the start before the end",
 });
-/** @typedef {{ facet: string, label: string, kind: "text" | "select" | "year", options?: string[][] }} Claim */
+/** @typedef {{ facet: string, label: string, kind: "text" | "select" | "year" | "choose", options?: string[][] }} Claim */
 /** @type {Claim[]} */
 const CLAIMS = [
   { facet: "name", label: "Name", kind: "text" },
   { facet: "tradition", label: "Tradition", kind: "select", options: TRADITIONS.map((t) => [t, TRADITION_LABELS[t] || t]) },
-  { facet: "denomination", label: "Denomination", kind: "text" },
+  // chosen from the taxonomy's list by type-ahead (labels.js); saved as its code
+  { facet: "denomination", label: "Denomination", kind: "choose" },
   { facet: "worship_use", label: "Worship use", kind: "select", options: WORSHIP_USE },
 ];
 // a place may hold several periods of use, each "<start>/<end>" in whole
@@ -373,7 +374,7 @@ export async function start(host) {
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./panel.css?v=20261213b", import.meta.url).href;
+  css.href = new URL("./panel.css?v=20261213c", import.meta.url).href;
   document.head.appendChild(css);
 
   // a note at the top of the page: what happened to the session, and the way on
@@ -1113,12 +1114,19 @@ export async function start(host) {
       if (!periodValues.length) periodValues.push(["", ""]);
       const claimHtml = CLAIMS.map((c) => {
         const now = place.current[c.facet];
-        const value = draft.values?.[c.facet] ?? "";
+        const raw = draft.values?.[c.facet] ?? "";
+        // a chosen denomination is kept as its code and shown by its label
+        const value = c.kind === "choose" && resolveDenomination(raw) ? labelOf(c.facet, resolveDenomination(raw)) : raw;
         const control = c.kind === "select"
           ? `<select name="${c.facet}"><option value="">No change</option>${(c.options || []).map(([v, l]) => `<option value="${esc(v)}"${value === v ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
-          : `<input name="${c.facet}" type="text" ${c.kind === "year" ? 'inputmode="numeric" maxlength="4" placeholder="e.g. 1924"' : 'maxlength="300"'} value="${esc(value)}">`;
+          : c.kind === "choose"
+            ? `<input name="${c.facet}" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pow-list-${c.facet}-${uid}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="Type to find, then choose" value="${esc(value)}">`
+            : `<input name="${c.facet}" type="text" ${c.kind === "year" ? 'inputmode="numeric" maxlength="4" placeholder="e.g. 1924"' : 'maxlength="300"'} value="${esc(value)}">`;
+        const listbox = c.kind === "choose"
+          ? `<ul class="pow-listbox" id="pow-list-${c.facet}-${uid}" role="listbox" aria-label="${esc(c.label)}: the project's list" hidden></ul><p class="pow-hint" id="pow-pick-${c.facet}-${uid}" data-pick="${c.facet}" hidden></p>`
+          : "";
         const reason = draft.reasons?.[c.facet] ?? "";
-        return `<div class="pow-claim" data-facet="${c.facet}"><label class="pow-field"><span class="pow-claim-name">${esc(c.label)}</span> <span class="pow-now">now: ${esc(labelOf(c.facet, now) || "not recorded")}</span>${control}</label><p class="pow-hint pow-same" id="pow-same-${c.facet}-${uid}" data-same="${c.facet}" role="alert" hidden></p><div class="pow-why"${value ? "" : " hidden"}><label class="pow-field">Reason for this ${esc(c.label.toLowerCase())}<textarea name="reason:${c.facet}" rows="2" maxlength="2000" aria-describedby="pow-hint-${c.facet}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-${c.facet}-${uid}" data-for="reason:${c.facet}" hidden>This value cannot be accepted until a reason is given. Say why in a few words; a link in the reason also counts as a source.</p></div></div>`;
+        return `<div class="pow-claim" data-facet="${c.facet}"><label class="pow-field"><span class="pow-claim-name">${esc(c.label)}</span> <span class="pow-now">now: ${esc(labelOf(c.facet, now) || "not recorded")}</span>${control}</label>${listbox}<p class="pow-hint pow-same" id="pow-same-${c.facet}-${uid}" data-same="${c.facet}" role="alert" hidden></p><div class="pow-why"${value ? "" : " hidden"}><label class="pow-field">Reason for this ${esc(c.label.toLowerCase())}<textarea name="reason:${c.facet}" rows="2" maxlength="2000" aria-describedby="pow-hint-${c.facet}-${uid}">${esc(reason)}</textarea></label><p class="pow-hint" id="pow-hint-${c.facet}-${uid}" data-for="reason:${c.facet}" hidden>This value cannot be accepted until a reason is given. Say why in a few words; a link in the reason also counts as a source.</p></div></div>`;
       }).join("");
       body.innerHTML = `<form class="pow-form" novalidate aria-label="${place.nomination ? "Nominate missing PoW" : "Suggest a change"}">
         <h3 class="pow-h">${place.nomination ? "Nominate missing PoW" : revising ? `Revise change ${revising.serial}` : "Suggest a change"}</h3>
@@ -1129,6 +1137,7 @@ export async function start(host) {
         <div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="add-period">Add another period of use</button></div>
         <label class="pow-field">What you saw or read (a link, a document, a visit)<input name="basis" type="text" maxlength="2000" value="${esc(draft.basis)}" aria-describedby="pow-hint-basis-${uid}"></label>
         <p class="pow-hint" id="pow-hint-basis-${uid}" data-for="basis" hidden>This change cannot be accepted until a source is given: a link, a document or a visit.</p>
+        ${place.nomination ? `<p class="pow-registers-before" data-registers-before aria-live="polite">${place.location ? "Finding which country this place's identifier will take…" : "No location yet: the country of its identifier is set when the pin is placed."}</p>` : ""}
         <div class="pow-row"><button type="submit" class="pow-btn">${place.nomination ? "Save nomination" : "Save change"}</button><button type="button" class="pow-btn pow-btn-quiet" data-act="discard">Discard</button></div>
         <p class="pow-error" role="alert" hidden></p>
       </form>`;
@@ -1159,7 +1168,22 @@ export async function start(host) {
       // a value the same as the one shown is no change: said beside the field,
       // and refused before anything is saved
       const norm = (/** @type {unknown} */ s) => String(s ?? "").trim().toLowerCase();
-      const sameAsNow = (/** @type {any} */ d) => CLAIMS.map((c) => c.facet).filter((f) => d.values[f] && place.current[f] && norm(d.values[f]) === norm(place.current[f]));
+      // a denomination is compared by its code, however it was typed or recorded
+      const valueKey = (/** @type {string} */ f, /** @type {unknown} */ v) => (f === "denomination" ? resolveDenomination(v) || norm(v) : norm(v));
+      const sameAsNow = (/** @type {any} */ d) => CLAIMS.map((c) => c.facet).filter((f) => d.values[f] && place.current[f] && valueKey(f, d.values[f]) === valueKey(f, place.current[f]));
+      // a denomination typed but not chosen from the list: said beside the field before saving
+      const unlisted = (/** @type {any} */ d) => Boolean(d.values.denomination) && !resolveDenomination(d.values.denomination);
+      const markUnlisted = (/** @type {any} */ d) => {
+        const el = /** @type {HTMLElement | null} */ (form.querySelector('[data-pick="denomination"]'));
+        if (!el) return;
+        const on = unlisted(d);
+        const near = on ? matchDenominations(d.values.denomination, 3).map((c) => c.label) : [];
+        el.hidden = !on;
+        el.textContent = on ? `"${d.values.denomination}" is not in the project's list, so it cannot be saved. Choose one from the list${near.length ? `: ${near.join(", ")}` : " (type a few letters)"}, or "Unknown".` : "";
+        const control = field("denomination");
+        if (on) control.setAttribute("aria-describedby", el.id); else if (control.getAttribute("aria-describedby") === el.id) control.removeAttribute("aria-describedby");
+        if (on) control.setAttribute("aria-invalid", "true");
+      };
       const markSame = (/** @type {string[]} */ same) => {
         for (const c of CLAIMS) {
           const el = /** @type {HTMLElement} */ (form.querySelector(`[data-same="${c.facet}"]`));
@@ -1174,6 +1198,7 @@ export async function start(host) {
       const hints = () => {
         const d = read();
         markSame(sameAsNow(d));
+        markUnlisted(d);
         let linked = false;
         for (const facet of [...CLAIMS.map((c) => c.facet), ...periods()]) {
           const changed = Boolean(d.values[facet]);
@@ -1192,6 +1217,86 @@ export async function start(host) {
       const queue = () => { clearTimeout(timer); timer = window.setTimeout(flush, 150); };
       form.addEventListener("input", queue);
       form.addEventListener("change", queue);
+      // the denomination: type-ahead over the project's list, by keys, pointer or touch
+      const denInput = /** @type {HTMLInputElement | null} */ (form.querySelector('input[name="denomination"][role="combobox"]'));
+      const denList = denInput ? /** @type {HTMLElement | null} */ (form.querySelector(`#${denInput.getAttribute("aria-controls")}`)) : null;
+      if (denInput && denList) {
+        /** @type {import("./labels.js").DenominationChoice[]} */
+        let shown = [];
+        let active = -1;
+        const paint = () => {
+          denList.innerHTML = shown.map((c, i) => `<li role="option" id="${denList.id}-${i}" class="pow-option${i === active ? " pow-option-active" : ""}" aria-selected="${i === active}" data-code="${esc(c.code)}">${esc(c.label)}</li>`).join("");
+          if (active >= 0) {
+            denInput.setAttribute("aria-activedescendant", `${denList.id}-${active}`);
+            denList.querySelector(`#${denList.id}-${active}`)?.scrollIntoView({ block: "nearest" });
+          } else denInput.removeAttribute("aria-activedescendant");
+        };
+        const openList = () => {
+          shown = matchDenominations(denInput.value, 8);
+          active = shown.length && resolveDenomination(denInput.value) === shown[0].code ? 0 : -1;
+          paint();
+          denList.hidden = !shown.length;
+          denInput.setAttribute("aria-expanded", String(!denList.hidden));
+        };
+        const closeList = () => {
+          denList.hidden = true;
+          active = -1;
+          denInput.setAttribute("aria-expanded", "false");
+          denInput.removeAttribute("aria-activedescendant");
+        };
+        const choose = (/** @type {number} */ i) => {
+          const c = shown[i];
+          if (!c) return;
+          denInput.value = c.label;
+          closeList();
+          hints();
+          queue();
+        };
+        denInput.addEventListener("input", openList);
+        denInput.addEventListener("focus", openList);
+        // closed once the field has really lost focus (a browser may blur and refocus it)
+        denInput.addEventListener("blur", () => window.setTimeout(() => { if (document.activeElement !== denInput) closeList(); }, 120));
+        denInput.addEventListener("keydown", (ev) => {
+          const open = !denList.hidden;
+          if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+            ev.preventDefault();
+            if (!open) { openList(); return; }
+            const n = shown.length;
+            if (!n) return;
+            active = ev.key === "ArrowDown" ? (active + 1) % n : (active <= 0 ? n - 1 : active - 1);
+            paint();
+          } else if (ev.key === "Enter" && open) {
+            // enter picks the highlighted choice (or the only one) and does not save
+            const i = active >= 0 ? active : shown.length === 1 ? 0 : -1;
+            if (i >= 0) { ev.preventDefault(); choose(i); }
+          } else if (ev.key === "Escape" && open) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            closeList();
+          } else if (ev.key === "Tab" && open && active >= 0) {
+            choose(active);
+          }
+        });
+        // a mouse press on a choice keeps the field's focus; a touch lets the
+        // field go (its list closes only after the tap's click has chosen)
+        denList.addEventListener("mousedown", (ev) => ev.preventDefault());
+        denList.addEventListener("click", (ev) => {
+          const li = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (ev.target).closest("[role=option]"));
+          if (!li) return;
+          choose(Number(li.id.slice(li.id.lastIndexOf("-") + 1)));
+        });
+      }
+      // a nomination says, before Save, which country its identifier will take
+      const regEl = /** @type {HTMLElement | null} */ (form.querySelector("[data-registers-before]"));
+      if (regEl && place.location) {
+        const at = { lat: place.location.lat, lon: place.location.lon };
+        call("query", "placeChanges:registration", { location: at }).then((/** @type {any} */ r) => {
+          if (!regEl.isConnected) return;
+          regEl.dataset.registersBefore = r.country;
+          const words = String(r.words || "");
+          regEl.textContent = `Its identifier will take the country ${r.country === "ZZ" ? "ZZ (no country)" : r.country}: ${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+        }).catch(() => { if (regEl.isConnected) regEl.textContent = "The country of its identifier is read from its point when it is released."; });
+      }
       // the last keystroke survives leaving or reloading at once
       const onHide = () => { if (timer) flush(); };
       window.addEventListener("pagehide", onHide);
@@ -1214,6 +1319,14 @@ export async function start(host) {
           return { facet, value: d.values[k], reason, ...(links.length ? { evidence: links.slice(0, 5) } : {}), ...(was && facet !== "period" ? { was } : {}) };
         });
         if (!proposal.length) { errorEl.textContent = "Nothing to save yet: choose or type a new value for at least one line."; errorEl.hidden = false; return; }
+        if (unlisted(d)) {
+          markUnlisted(d);
+          errorEl.textContent = `Nothing was saved: choose the denomination from the project's list.`;
+          errorEl.hidden = false;
+          field("denomination").focus();
+          return;
+        }
+        for (const p of proposal) if (p.facet === "denomination") p.value = resolveDenomination(p.value) || p.value;
         const same = sameAsNow(d);
         if (same.length) {
           markSame(same);

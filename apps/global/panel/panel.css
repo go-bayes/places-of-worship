@@ -115,3 +115,9 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
 .pow-mark-released { border-color: var(--action); color: var(--ink); }
 .pow-counts { margin: 6px 0; font-size: var(--fs-chrome); }
 .pow-lane3 { border-top: 1px solid var(--chrome-line); margin-top: 6px; padding-top: 6px; }
+/* the denomination's list: type-ahead choices, each a 44 px target */
+.pow-listbox { list-style: none; margin: 2px 0 6px; padding: 2px; max-height: 15rem; overflow-y: auto; border: 1px solid var(--chrome-line); border-radius: var(--r-sm); background: var(--surface); }
+.pow-option { min-height: 44px; display: flex; align-items: center; padding: 0 10px; cursor: pointer; font-size: var(--fs-chrome); color: var(--ink); border-radius: var(--r-sm); }
+.pow-option:hover, .pow-option-active { background: var(--chrome-wash); outline: 2px solid var(--action); outline-offset: -2px; }
+/* a nomination's country, said before Save */
+.pow-registers-before { margin: 6px 0; font-size: var(--fs-chrome); color: var(--ink); }

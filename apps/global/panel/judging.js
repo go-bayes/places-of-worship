@@ -57,6 +57,12 @@ export async function mountJudging(list, call, placeKey, refresh) {
         const li = checks.querySelector(`[data-check="${x.check}"]`);
         if (li && !li.querySelector(".pow-ran-by")) li.insertAdjacentHTML("beforeend", ` <span class="pow-muted pow-ran-by" data-ran-by="model">by model ${esc(r.model)} ${esc(r.version)}</span>`);
       }
+    } else if (r.status === "sent") {
+      box.dataset.sent = "1";
+      box.innerHTML = `<p class="pow-muted">Model ${esc(r.model)} is reading this change (sent on ${esc(when(r.at))}).</p>`;
+    } else if (r.status === "discarded") {
+      box.dataset.discarded = "1";
+      box.innerHTML = `<p class="pow-muted">Judging was turned off while model ${esc(r.model)} was reading this change, on ${esc(when(r.at))}; its answer was discarded and nothing was changed. It is not sent again.</p>`;
     } else {
       box.dataset.error = "1";
       box.innerHTML = `<p class="pow-why-not">Model ${esc(r.model)} could not read this change on ${esc(when(r.at))}: ${esc(r.error)}. Nothing was changed; turning judging off and on again reads it again.</p>`;
