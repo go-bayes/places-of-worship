@@ -8,7 +8,7 @@
 // uk is gb. r6: the country a new place would take, before it is saved.
 // needs POW_KIT_CLOUD (loopback only); r3 needs the stub model.
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { after } from "node:test";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -45,7 +45,20 @@ let cell = 0;
 const rb = Math.floor(Math.random() * 300);
 // inland otago, a fresh 100 m cell for each new place
 const here = () => { cell++; return { lat: -45.2 - ((rb * 60 + cell) % 400) * 0.0013, lon: 168.9 + (Math.floor((rb * 60 + cell) / 400) % 100) * 0.005 }; };
-const propose = (who, a) => call(who, "mutation", "placeChanges:propose", { clientSubmissionId: sid(), baseVersion: "v0", basis: "visited the site", ...a });
+// every change these tests leave open is withdrawn at the end, so the other
+// files' queues read the kit's state as they expect it
+const mine = [];
+const importBatches = [];
+const propose = async (who, a) => {
+  const p = await call(who, "mutation", "placeChanges:propose", { clientSubmissionId: sid(), baseVersion: "v0", basis: "visited the site", ...a });
+  mine.push({ who, serial: p.serial });
+  return p;
+};
+after(async () => {
+  if (skip) return;
+  for (const { who, serial } of mine) await attempt(() => call(who, "mutation", "placeChanges:withdraw", { serial }));
+  for (const importBatchId of importBatches) await attempt(() => call("kit-service", "mutation", "placeChanges:withdrawImport", { importBatchId }));
+});
 
 // every file of a released bundle, as text, and pow export verify's report
 async function bundleText(bundleId) {
@@ -143,6 +156,7 @@ test("r1: a lane-1 batch with a signed-off import releases neither the verbatim 
   const det = "(03) 477 1234";
   const det2 = "0275550123";
   const rows = [0, 1, 2].map((j) => ({ clientRowId: `r${j}`, placeKey: "new", placeLabel: `Rr4 Import Chapel ${j} ${source}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [{ facet: "tradition", value: "christian", reason: `office ${det2}` }], sourceClaim: { record_ref: `${source}:r${j}`, release: "2026-12", licence, attribution, verbatim: { name: `Rr4 Import Chapel ${j}`, contact: det } } }));
+  importBatches.push(`${source}-b`, `${source}-c`);
   const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: `${source}-b`, rows });
   assert.equal(results.length, 3);
   // c8 now reads the claim's telephone number and the reason's: the imports wait in lane 3, outside any batch
