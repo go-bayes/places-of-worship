@@ -8,8 +8,10 @@
 //     node tools/portal-kit/open-cases-timings.mjs
 //
 // the kit's backend must be up (node tools/portal-kit/run.mjs up); this
-// script serves the two checkouts itself through the kit's server, on
-// POW_OC_PORTS (default 8090,8091), so both read the same backend. figures:
+// script serves the two checkouts itself through the kit's server, in turn
+// on one port, POW_OC_PORT (default 8000: the places tiles answer only that
+// origin), so both read the same backend and the same tiles, and the runs
+// are interleaved (base and branch, off and on, then the next run). figures:
 //   fcp           navigation to first contentful paint
 //   first idle    navigation to the map's first idle
 //   layer drawn   (on only) first idle to the open-case layer present with
@@ -41,17 +43,25 @@ assertLocalBackend(CLOUD);
 const BRANCH_ROOT = resolve(process.env.POW_KIT_ROOT || REPO);
 const BASE_ROOT = process.env.POW_OC_BASE_ROOT ? resolve(process.env.POW_OC_BASE_ROOT) : null;
 if (CONDITIONS.some((c) => c.startsWith("base")) && !BASE_ROOT) throw new Error("open-cases-timings: POW_OC_BASE_ROOT (a checkout of main) is unset");
-const [branchPort, basePort] = (process.env.POW_OC_PORTS || "8090,8091").split(",").map(Number);
+const PORT = Number(process.env.POW_OC_PORT || 8000);
 const cloudPort = Number(new URL(CLOUD).port);
 const targets = localTargets({ cloudPort, sitePort: Number(process.env.POW_KIT_SITE_PORT || cloudPort + 1) });
 const THROTTLE = { network: { offline: false, latency: 60, downloadThroughput: 9e6 / 8, uploadThroughput: 1.5e6 / 8 }, cpu: 4 };
 const CAMERA = "#map=15/-41.2750/174.7810";
 const STORE_KEY = "pow:unconfirmed-places:v1";
 
-const servers = [];
-servers.push(await startServer({ root: BRANCH_ROOT, port: branchPort, targets }));
-if (BASE_ROOT) servers.push(await startServer({ root: BASE_ROOT, port: basePort, targets }));
-const siteFor = (condition) => "http://localhost:" + (condition.startsWith("base") ? basePort : branchPort);
+// one server at a time on the port, holding the checkout the run needs
+let served = { root: null, server: null };
+async function serve(root) {
+  if (served.root === root) return;
+  if (served.server) {
+    served.server.closeAllConnections?.();
+    await new Promise((r) => served.server.close(() => r()));
+  }
+  served = { root, server: await startServer({ root, port: PORT, targets }) };
+}
+const SITE = "http://localhost:" + PORT;
+const rootFor = (condition) => (condition.startsWith("base") ? BASE_ROOT : BRANCH_ROOT);
 
 async function throttle(context, page, profile) {
   if (profile !== "throttled") return;
@@ -68,7 +78,7 @@ async function oneRun(browser, condition, profile) {
   const page = await context.newPage();
   await throttle(context, page, profile);
   const t0 = Date.now();
-  await page.goto(siteFor(condition) + "/apps/global/" + CAMERA, { waitUntil: "load" });
+  await page.goto(SITE + "/apps/global/" + CAMERA, { waitUntil: "load" });
   await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true, null, { timeout: 60000, polling: 50 });
   const firstIdle = Date.now() - t0;
   const fcp = await page.evaluate(() => (performance.getEntriesByName("first-contentful-paint")[0] || {}).startTime ?? null);
@@ -86,18 +96,19 @@ async function oneRun(browser, condition, profile) {
       if (m.getLayer("pow-oc-points")) return Boolean(m.getSource("pow-oc-points")) && m.areTilesLoaded() && !m.isMoving();
       return m.getStyle().layers.some((l) => /possible/i.test(l.id) && m.getLayoutProperty(l.id, "visibility") !== "none");
     }, null, { timeout: 30000, polling: 50 }).catch(() => null);
-    await page.evaluate(() => new Promise((r) => (window.map.loaded() ? r() : window.map.once("idle", r))));
+    await page.evaluate(() => Promise.race([new Promise((r) => (window.map.loaded() ? r() : window.map.once("idle", r))), new Promise((r) => setTimeout(r, 15000))]));
     layerDrawn = Date.now() - t1;
   }
   const pans = await page.evaluate(async () => {
     const m = window.map;
+    // a map that never settles is recorded as such, not waited on
+    const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r("timeout"), ms))]);
     const settle = [];
     for (let i = 0; i < 5; i += 1) {
       const t = performance.now();
       const idle = new Promise((r) => m.once("idle", r));
       m.panBy([i % 2 ? -400 : 400, 0], { duration: 0 });
-      await idle;
-      settle.push(performance.now() - t);
+      settle.push((await within(idle, 15000)) === "timeout" ? Infinity : performance.now() - t);
     }
     settle.sort((a, b) => a - b);
     // frame intervals during an animated pan
@@ -106,13 +117,13 @@ async function oneRun(browser, condition, profile) {
     let going = true;
     const tick = () => { const now = performance.now(); gaps.push(now - last); last = now; if (going) requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
-    await new Promise((r) => { m.once("moveend", r); m.panBy([300, 120], { duration: 600 }); });
+    await within(new Promise((r) => { m.once("moveend", r); m.panBy([300, 120], { duration: 600 }); }), 15000);
     going = false;
     gaps.sort((a, b) => a - b);
-    return { settle: settle[2], frameP90: gaps.length ? gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.9))] : null };
+    return { settle: Number.isFinite(settle[2]) ? settle[2] : null, unsettled: settle.filter((x) => !Number.isFinite(x)).length, frameP90: gaps.length ? gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * 0.9))] : null };
   });
   await context.close();
-  return { fcp, firstIdle, layerDrawn, panSettle: pans.settle, panFrameP90: pans.frameP90, liveAttempts: record.liveAttempts.length, errors: record.errors.length };
+  return { fcp, firstIdle, layerDrawn, panSettle: pans.settle, panUnsettled: pans.unsettled, panFrameP90: pans.frameP90, liveAttempts: record.liveAttempts.length, errors: record.errors.length };
 }
 
 const quantile = (xs, q) => {
@@ -128,29 +139,30 @@ const results = {};
 const browser = await launch("chromium");
 try {
   for (const profile of PROFILES) {
-    for (const condition of CONDITIONS) {
-      const runs = [];
-      for (let i = 0; i < RUNS; i += 1) {
-        try { runs.push(await oneRun(browser, condition, profile)); } catch (error) { runs.push({ failed: String(error).slice(0, 200) }); }
+    for (const condition of CONDITIONS) results[profile + " " + condition] = [];
+    for (let i = 0; i < RUNS; i += 1) {
+      for (const condition of CONDITIONS) {
+        await serve(rootFor(condition));
+        try { results[profile + " " + condition].push(await oneRun(browser, condition, profile)); } catch (error) { results[profile + " " + condition].push({ failed: String(error).slice(0, 200) }); }
         process.stdout.write(".");
       }
-      results[profile + " " + condition] = runs;
     }
   }
 } finally {
   await browser.close();
-  for (const s of servers) s.close?.();
+  if (served.server) { served.server.closeAllConnections?.(); served.server.close(); }
 }
 process.stdout.write("\n");
 
 const FIGURES = [["fcp", "fcp"], ["firstIdle", "first idle"], ["layerDrawn", "layer drawn"], ["panSettle", "pan settle"], ["panFrameP90", "pan frame p90"]];
-const lines = ["open-case timings, " + new Date().toISOString() + ", " + RUNS + " runs per figure (chromium, 1280x800)", "branch: " + BRANCH_ROOT, "base: " + (BASE_ROOT || "-"), ""];
-lines.push("| Profile | Condition | " + FIGURES.map(([, l]) => l + " median / p90").join(" | ") + " | failed runs | live attempts |");
-lines.push("| --- | --- | " + FIGURES.map(() => "---").join(" | ") + " | --- | --- |");
+// no machine paths in the table: the checkouts are named by their role
+const lines = ["open-case timings, " + new Date().toISOString().slice(0, 16) + "Z, " + RUNS + " runs per figure, interleaved (chromium, 1280x800, port " + PORT + ")", ""];
+lines.push("| Profile | Condition | " + FIGURES.map(([, l]) => l + " median / p90").join(" | ") + " | failed runs | pans unsettled | live attempts |");
+lines.push("| --- | --- | " + FIGURES.map(() => "---").join(" | ") + " | --- | --- | --- |");
 for (const [key, runs] of Object.entries(results)) {
   const [profile, condition] = key.split(" ");
   const ok = runs.filter((r) => !r.failed);
-  lines.push("| " + profile + " | " + condition + " | " + FIGURES.map(([f]) => fmt(quantile(ok.map((r) => r[f]), 0.5)) + " / " + fmt(quantile(ok.map((r) => r[f]), 0.9))).join(" | ") + " | " + (runs.length - ok.length) + " | " + ok.reduce((a, r) => a + r.liveAttempts, 0) + " |");
+  lines.push("| " + profile + " | " + condition + " | " + FIGURES.map(([f]) => fmt(quantile(ok.map((r) => r[f]), 0.5)) + " / " + fmt(quantile(ok.map((r) => r[f]), 0.9))).join(" | ") + " | " + (runs.length - ok.length) + " | " + ok.reduce((a, r) => a + (r.panUnsettled || 0), 0) + " | " + ok.reduce((a, r) => a + r.liveAttempts, 0) + " |");
 }
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "open-cases-timings.txt"), lines.join("\n") + "\n");
