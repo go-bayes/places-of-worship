@@ -4146,61 +4146,20 @@ map.once("idle", () => {
   openCasesIdle = true;
   if (placesDotState.possible) syncOpenCases(possibleRingsWanted());
 });
+// the runtime's own parts, handed raw: the open-case module builds its host
+// from them (hostFrom), so the first load carries only this loader
 function openCasesHost() {
-  return {
-    map, maplibregl,
-    backend: powPanelBackend(),
-    traditions: countLabels.map((c) => c.key),
-    traditionColour,
-    traditionWords: (key) => traditionWords(key, countLabels),
-    radiusWords: areaRadiusWords,
-    theme: () => (document.documentElement.getAttribute("data-theme-effective") === "light" ? "light" : "dark"),
-    signedIn: powSessionSaved,
-    token: () => {
-      try { return JSON.parse(localStorage.getItem(powSessionKey()) || "{}").token || null; } catch { return null; }
-    },
-    signInHref: (caseId) => {
-      try { sessionStorage.setItem("pow:return-open-case", String(caseId)); } catch {}
-      return powSignInHref();
-    },
-    trackPopup: (popup) => trackPlacePopup(popup),
-    beforeId: () => (map.getLayer(LAYERS.places) ? LAYERS.places : undefined),
-    dotAt: (point) => {
-      if (!map.getLayer(LAYERS.places)) return false;
-      const box = [[point.x - 12, point.y - 12], [point.x + 12, point.y + 12]];
-      return map.queryRenderedFeatures(box, { layers: [LAYERS.places] }).length > 0;
-    },
-    onHelp: openCaseHelp,
-    announce
-  };
+  return { map, maplibregl, backend: powPanelBackend(), countLabels, traditionColour, traditionWords, areaRadiusWords, powSessionSaved, powSessionKey, powSignInHref, trackPlacePopup, placesLayer: LAYERS.places, setContributeOpen, announce };
 }
 function syncOpenCases(show) {
   if (!powPanelOn()) return;
   if (show && !openCasesLoad) {
     if (!openCasesIdle) return;
-    openCasesLoad = import(new URL("../regions/_shared/open-cases.js?v=20261208b", new URL(SHARED_BASE, location.href)).href)
-      .then((m) => m.start(openCasesHost()))
+    openCasesLoad = import(new URL("../regions/_shared/open-cases.js?v=20261208c", new URL(SHARED_BASE, location.href)).href)
+      .then((m) => m.start(m.hostFrom(openCasesHost())))
       .catch((err) => { console.warn("open cases did not load", err); return null; });
   }
   if (openCasesLoad) openCasesLoad.then((cases) => { if (cases) cases.setOn(show); });
-}
-// "Can you help?" from an open case, signed in: the contribute panel's
-// report form opens with the case attached. the attachment is on the form
-// (data-open-case) and announced as an event, for the signed-in panel
-function openCaseHelp(c) {
-  const form = document.getElementById("contribute-report");
-  if (!form) return;
-  form.dataset.openCase = c.id;
-  let line = document.getElementById("report-open-case");
-  if (!line) {
-    line = document.createElement("p");
-    line.id = "report-open-case";
-    line.className = "invited-note report-open-case";
-    form.insertBefore(line, form.querySelector(".invited-actions"));
-  }
-  line.textContent = `About: ${c.name || "a place nominated, not yet checked"} (nominated, not yet checked).`;
-  document.dispatchEvent(new CustomEvent("pow:open-case-help", { detail: { id: c.id } }));
-  setContributeOpen(true);
 }
 // the rings are switched on, but the camera is below their first zoom
 function possibleWaitingForZoom(on, zoom) {

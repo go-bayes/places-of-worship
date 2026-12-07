@@ -394,11 +394,145 @@ export const OC_LAYERS = {
 };
 const EMPTY = { type: "FeatureCollection", features: [] };
 
+// the card's own rules, added once when the module first starts: the module
+// loads only with the layer, on the global map and the country pages alike,
+// so neither page's first load carries them (style-src allows a style
+// element on both)
+export const CARD_CSS = `.oc-popup .popup-header.oc-header { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding-right: 32px; }
+.oc-popup h2.popup-title { margin: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.oc-popup .oc-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: #fbbf24;
+  font-size: var(--fs-chrome-xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+:root[data-theme-effective="light"] .oc-popup .oc-status { color: #92400e; }
+.oc-popup .oc-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px dashed #8888b0;
+  box-shadow: 0 0 0 1px #17202a;
+}
+.oc-popup .oc-sub { margin: 10px 0 4px; font-size: var(--fs-chrome); font-weight: 700; }
+.oc-popup .oc-reasons { margin: 0; padding-left: 18px; }
+.oc-popup .oc-reasons li { margin-bottom: 6px; line-height: 1.4; }
+.oc-popup .oc-reason { display: block; }
+.oc-popup .oc-settles { display: block; color: var(--muted); font-size: var(--fs-chrome-xs); }
+.oc-popup .oc-credit,
+.oc-popup .oc-note { margin: 8px 0 0; color: var(--muted); font-size: var(--fs-chrome-xs); }
+.oc-popup .oc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+.oc-popup .oc-actions .counts-link {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action, #7fb3e6);
+  font: inherit;
+  font-size: var(--fs-chrome-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.oc-popup .oc-slot:not(:empty) { margin-top: 8px; }
+.oc-popup .oc-slot-text { margin: 0 0 6px; font-size: var(--fs-chrome-xs); }
+.oc-popup .oc-community-form fieldset { margin: 0; padding: 0; border: 0; }
+.oc-popup .oc-community-form legend { margin-bottom: 4px; font-size: var(--fs-chrome-xs); }
+.oc-popup .oc-choice { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.oc-popup .oc-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.oc-popup .oc-list-item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--chrome-line, rgba(148, 163, 184, 0.25));
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.oc-popup .oc-list-trad { color: var(--muted); font-size: var(--fs-chrome-xs); }
+@media (max-width: 700px) {
+  .oc-popup .popup-header.oc-header { padding-right: 40px; }
+  .oc-popup .oc-actions .counts-link,
+  .oc-popup .oc-actions .panel-action,
+  .oc-popup .oc-choice,
+  .oc-popup .oc-list-item { min-height: 44px; }
+}`;
+function addCardStyle() {
+  if (typeof document === "undefined" || !document.head || document.getElementById("pow-oc-style")) return;
+  const style = document.createElement("style");
+  style.id = "pow-oc-style";
+  style.textContent = CARD_CSS;
+  document.head.appendChild(style);
+}
+
+// the host from the runtime's raw parts (region-map.js openCasesHost): the
+// derived pieces live here, so the map's first load carries only the loader
+export function hostFrom(p) {
+  const { map, placesLayer } = p;
+  return {
+    map, maplibregl: p.maplibregl,
+    backend: p.backend,
+    traditions: p.countLabels.map((c) => c.key),
+    traditionColour: p.traditionColour,
+    traditionWords: (key) => p.traditionWords(key, p.countLabels),
+    radiusWords: p.areaRadiusWords,
+    theme: () => (document.documentElement.getAttribute("data-theme-effective") === "light" ? "light" : "dark"),
+    signedIn: p.powSessionSaved,
+    token: () => {
+      try { return JSON.parse(localStorage.getItem(p.powSessionKey()) || "{}").token || null; } catch { return null; }
+    },
+    signInHref: (caseId) => {
+      try { sessionStorage.setItem("pow:return-open-case", String(caseId)); } catch {}
+      return p.powSignInHref();
+    },
+    trackPopup: (popup) => p.trackPlacePopup(popup),
+    beforeId: () => (map.getLayer(placesLayer) ? placesLayer : undefined),
+    dotAt: (point) => {
+      if (!map.getLayer(placesLayer)) return false;
+      const box = [[point.x - 12, point.y - 12], [point.x + 12, point.y + 12]];
+      return map.queryRenderedFeatures(box, { layers: [placesLayer] }).length > 0;
+    },
+    onHelp: (c) => helpWithCase(c, p.setContributeOpen),
+    announce: p.announce
+  };
+}
+
+// "Can you help?" from an open case, signed in: the contribute panel's
+// report form opens with the case attached. the attachment is on the form
+// (data-open-case) and announced as an event, for the signed-in panel
+export function helpWithCase(c, setContributeOpen) {
+  const form = document.getElementById("contribute-report");
+  if (!form) return;
+  form.dataset.openCase = c.id;
+  let line = document.getElementById("report-open-case");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "report-open-case";
+    line.className = "invited-note report-open-case";
+    form.insertBefore(line, form.querySelector(".invited-actions"));
+  }
+  line.textContent = `About: ${c.name || "a place nominated, not yet checked"} (nominated, not yet checked).`;
+  document.dispatchEvent(new CustomEvent("pow:open-case-help", { detail: { id: c.id } }));
+  setContributeOpen(true);
+}
+
 // host: { map, maplibregl, backend, theme(), traditionColour(key),
 // traditionWords(key), radiusWords(m), traditions[], signedIn(), token(),
 // signInHref(caseId), trackPopup(popup), beforeId(), dotAt(point),
 // onHelp(case), announce(text) }
 export function start(host) {
+  addCardStyle();
   const { map } = host;
   let on = false;
   let loaded = null;        // the bounds the cases in hand cover

@@ -1188,6 +1188,11 @@
 #counts .count-row .legend { gap: 0; }
 #counts .count-value { font-variant-numeric: tabular-nums; }
 #counts li.count-possible { display: flex; }
+/* the legend rows under the switch for places not yet confirmed: the
+   possible or former ring, and the open case where it can load */
+#counts li.count-possible-kind { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--fs-chrome-xs); }
+#counts li.count-possible-kind[hidden] { display: none; }
+#counts .dot.dot-open-case { flex: none; box-sizing: border-box; background: #17202a; border: 2px dashed #8888b0; box-shadow: 0 0 0 1px #17202a, inset 0 0 0 2px #a4a6aa; }
 /* the possible or former places' checkbox row answers across 44 px to a finger */
 @media (pointer: coarse) {
   #counts li.count-possible { align-items: center; min-height: 44px; }
