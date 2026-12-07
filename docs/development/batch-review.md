@@ -89,7 +89,7 @@ Kinds and payloads:
 - `correction`: {supersedes, by}: written straight after a disposition that `replaces` an earlier one, naming both entry hashes. Nothing is rewritten.
 - `later`, `later_undone`: {card_hash, preview_card_digest, note}. The card stays in Needs you.
 - `hold`, `hold_undone`: {reason}.
-- `sample_draw`: {draw, seed, population_kind, population_size, refs}.
+- `sample_draw`: {draw, n, seed, population_kind, population_size, refs}.
 - `batch_signoff`: {draw, sample_results, wrong, candidates_signed}.
 
 Later and Hold are events, never dispositions.
@@ -104,7 +104,7 @@ All queries need a signed-in reviewer or lead.
 - `batchReview:cardHistory` {batch_id, candidate_ref} → entries for the card, newest first.
 - `batchReview:batchHistory` {batch_id, before_seq?, limit? (≤ 200, default 50)} → {entries, next_before_seq|null}, newest first.
 - `batchReview:verifyChain` {batch_id} → {ok: true, count, head_hash} or {ok: false, count, first_break: {seq, reason}}.
-- `batchReview:sampleDraw` {batch_id, draw?} → {draw, seed (decimal string), population_kind, population_size, refs (sorted)}. The rule is `sample_settled`'s: seed = int(sha256("first-batch-sample|" + batch_id)[:16], 16) + (draw − 1); Python's `random.Random(seed).sample(sorted population, min(20, size))`, ported in `convex/lib/pyRandom.ts`. The default draw is the next unrecorded one. The population is the cards marked `eligible`; after a preview sign-off, the cards it signed; with none of either, the cards marked `would_be`.
+- `batchReview:sampleDraw` {batch_id, draw?, n? (1 to 200, default 20)} → {draw, n, seed (decimal string), population_kind, population_size, refs (sorted), recorded}. The rule is `sample_settled`'s: seed = int(sha256("first-batch-sample|" + batch_id)[:16], 16) + (draw − 1); Python's `random.Random(seed).sample(sorted population, min(20, size))`, ported in `convex/lib/pyRandom.ts`. The default draw is the next unrecorded one. The population is the cards marked `eligible`; after a preview sign-off, the cards it signed; with none of either, the cards marked `would_be`.
 
 ## Mutations
 
@@ -113,7 +113,7 @@ Every mutation takes `expectedUserKey` (the panel's `call` adds it) and passes `
 - `batchReview:decide` {batch_id, candidate_ref, card_hash, preview_card_digest, disposition, note, checks_ticked, name_edit?, location_edit?, replaces?, client_key} → {entry_hash, seq, duplicate: boolean}. Idempotent on (batch_id, client_key): the same call returns the first entry with `duplicate: true`; a different call under the same key is refused. Evidence (a note of 8 characters or more) is required for every `disagreed` and `not_considered` and for an `agreed` on a card with `needs_evidence_on_yes`. A card with a standing disposition needs `replaces` naming it. `checks_ticked` must be ids from the card's `guides.how`. `location_edit` is refused on a Brazilian card.
 - `batchReview:later` {batch_id, candidate_ref, card_hash, preview_card_digest, note?, undo?, client_key} → {entry_hash, seq, duplicate}.
 - `batchReview:holdBatch` {batch_id, reason, undo?, client_key} → {entry_hash, seq, duplicate}. A reason is required to hold.
-- `batchReview:signOff` {batch_id, draw, sample_results: [{candidate_ref, wrong, note?}], client_key} → {entry_hash, seq, duplicate}. Option two: the results must cover exactly the draw's cards; refused with three or more wrong, with a standing hold, and for a batch whose licence status is `needs_review` (the Mexican pilot is never signed off together). Records the `sample_draw` entry first when it is not yet recorded.
+- `batchReview:signOff` {batch_id, draw, n?, sample_results: [{candidate_ref, wrong, note?}], client_key} → {entry_hash, seq, duplicate}. Option two: the results must cover exactly the draw's cards; refused with three or more wrong, with a standing hold, and for a batch whose licence status is `needs_review` (the Mexican pilot is never signed off together). Records the `sample_draw` entry first when it is not yet recorded.
 
 ## Internal functions (run by the deploy tools, never from a page)
 

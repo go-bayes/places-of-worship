@@ -289,7 +289,8 @@ async function recordedDraws(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_revi
   return rows.filter((e) => e.kind === "sample_draw");
 }
 
-async function drawOf(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_review_batches">, draw?: number) {
+async function drawOf(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_review_batches">, draw?: number, size: number = SAMPLE_SIZE) {
+  if (!Number.isInteger(size) || size < 1 || size > 200) throw new Error("A sample is 1 to 200 cards.");
   const recorded = await recordedDraws(ctx, batch);
   const next = batch.prior_draws + recorded.length + 1;
   const number = draw ?? next;
@@ -301,18 +302,19 @@ async function drawOf(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_review_batc
     seed: seed.toString(),
     population_kind: population.kind,
     population_size: population.refs.length,
-    refs: drawRefs(population.refs, SAMPLE_SIZE, seed),
+    n: size,
+    refs: drawRefs(population.refs, size, seed),
     recorded: recorded.some((e) => e.payload?.draw === number) || number <= batch.prior_draws,
   };
 }
 
 export const sampleDraw = query({
-  args: { batch_id: v.string(), draw: v.optional(v.number()) },
+  args: { batch_id: v.string(), draw: v.optional(v.number()), n: v.optional(v.number()) },
   handler: async (ctx, args) => {
     await requireUser(ctx, DECIDERS);
     const batch = await batchRow(ctx, args.batch_id);
     if (!batch || batch.imported_at === null) throw new Error("This batch is not on the preview.");
-    return await drawOf(ctx, batch, args.draw);
+    return await drawOf(ctx, batch, args.draw, args.n);
   },
 });
 
@@ -453,6 +455,7 @@ export const signOff = mutation({
     expectedUserKey: v.string(),
     batch_id: v.string(),
     draw: v.number(),
+    n: v.optional(v.number()),
     sample_results: v.array(v.object({ candidate_ref: v.string(), wrong: v.boolean(), note: v.optional(v.string()) })),
     client_key: v.string(),
   },
@@ -462,7 +465,7 @@ export const signOff = mutation({
     const requestHash = requestHashOf("signOff", args, actor);
     const again = await repeated(ctx, batch.batch_id, args.client_key, requestHash);
     if (again) return again;
-    const drawn = await drawOf(ctx, batch, args.draw);
+    const drawn = await drawOf(ctx, batch, args.draw, args.n);
     const given = args.sample_results.map((r) => r.candidate_ref).sort();
     if (given.length !== drawn.refs.length || given.some((ref, i) => ref !== [...drawn.refs].sort()[i])) {
       throw new Error("The results do not cover exactly the cards of this draw. Reload the sample.");
@@ -475,7 +478,7 @@ export const signOff = mutation({
     const refusal = signOffRefusal({ licenceStatus: batch.licence.status, sourceId: batch.source_id, hold: batch.hold, wrong, populationKind: drawn.population_kind, alreadySigned: batch.signoff !== null });
     if (refusal) throw new Error(refusal);
     if (!drawn.recorded) {
-      await append(ctx, batch, { candidate_ref: null, kind: "sample_draw", payload: { draw: drawn.draw, seed: drawn.seed, population_kind: drawn.population_kind, population_size: drawn.population_size, refs: drawn.refs }, actor, client_key: null, request_hash: null });
+      await append(ctx, batch, { candidate_ref: null, kind: "sample_draw", payload: { draw: drawn.draw, n: drawn.n, seed: drawn.seed, population_kind: drawn.population_kind, population_size: drawn.population_size, refs: drawn.refs }, actor, client_key: null, request_hash: null });
     }
     const population = await populationOf(ctx, batch);
     const written = await append(ctx, batch, {
