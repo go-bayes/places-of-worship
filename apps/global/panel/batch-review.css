@@ -8,6 +8,7 @@
 .br-views .pow-btn { min-height: 36px; padding: 0 10px; font-size: var(--fs-chrome-xs); }
 .br-views .pow-btn[aria-pressed="true"] { border-color: var(--action); border-width: 2px; font-weight: 600; }
 .br-status { min-height: 1.4em; margin: 4px 0; font-size: var(--fs-chrome); color: var(--ink); }
+.br-status:empty { min-height: 0; margin: 0; }
 .br-status[data-kind="error"] { color: var(--ink); border-left: 3px solid var(--caution); padding-left: 6px; }
 .br-status[data-kind="ok"] { border-left: 3px solid var(--action); padding-left: 6px; }
 .br-hold-row { align-items: center; gap: 8px; font-size: var(--fs-chrome-xs); }
@@ -70,8 +71,17 @@
 .br-sample-name { display: block; font-weight: 600; }
 .br-refusal { margin: 8px 0; }
 .br-pane kbd { font: inherit; font-size: 0.85em; padding: 0 4px; border: 1px solid var(--chrome-line); border-radius: 3px; }
+/* a touch screen has no keys to name: the key marks and the typing hint go */
+@media (hover: none) and (pointer: coarse) {
+  .br-pane kbd, #br-evidence-hint { display: none; }
+}
 @media (max-width: 700px) {
   .br-pane { top: 0; right: 0; bottom: 0; left: 0; width: 100vw; border-radius: 0; }
+  .br-head { padding: 6px 10px 4px; }
+  .br-views { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .br-views .pow-btn { flex: none; }
+  .br-hold-row { flex-wrap: nowrap; }
+  .br-hold-row .pow-btn { flex: none; min-height: 40px; }
   .br-facts > div, .br-details-list > div { grid-template-columns: 1fr; }
   .br-answer { flex: 1 1 0; min-width: 0; }
 }

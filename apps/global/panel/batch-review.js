@@ -275,7 +275,10 @@ const list = (items) => (items.length ? `<ul>${items.map((t) => `<li>${esc(t)}</
 
 /** @param {Card} card */
 export function whyLines(card) {
-  const out = [...card.why];
+  // the import writes the whole list (flags and holds in words); a card
+  // without one is described from its flags and holds here
+  if (card.why.length) return [...new Set(card.why)];
+  const out = [];
   for (const f of card.flags) out.push(`Flagged: ${GROUND_TEXT[f] || words(f)}.`);
   const holds = card.holds.filter((h) => h !== "sensitivity_flag");
   if (holds.length) out.push(`Held for your read: ${holds.map(words).join("; ")}.`);
@@ -353,18 +356,19 @@ function entryWords(e) {
 /** @param {any} a */
 const actorText = (a) => (a && typeof a === "object" ? `${a.initials || a.user_key || "someone"}${a.role ? ` (${a.role === "pi" ? "lead" : a.role})` : ""}` : String(a || ""));
 
-/** history entries, newest first
- * @param {any[]} entries @param {Card | null} card */
-export function historyHtml(entries, card) {
+/** history entries, newest first; names and check wording from the cards this device holds
+ * @param {any[]} entries @param {Card | null} card @param {Card[]} [known] */
+export function historyHtml(entries, card, known = []) {
   if (!entries.length) return '<p class="pow-muted">Nothing recorded yet.</p>';
-  const checkText = new Map((card ? card.howToCheck : []).map((h) => [h.id, h.text]));
+  const checkText = new Map([...(card ? [card] : []), ...known].flatMap((c) => c.howToCheck.map((h) => [h.id, h.text])));
+  const nameOf = new Map(known.map((c) => [c.ref, c.name]));
   const sorted = [...entries].sort((a, b) => (Number(b.seq ?? 0) - Number(a.seq ?? 0)) || ((Number(new Date(b.at)) || 0) - (Number(new Date(a.at)) || 0)));
   return `<ol class="br-timeline">${sorted.map((e) => {
     const p = e.payload || {};
     const supersedes = p.replaces || p.supersedes || null;
     const ticks = Array.isArray(p.checks_ticked) && p.checks_ticked.length ? `<div>Checks ticked: ${p.checks_ticked.map((/** @type {string} */ id) => esc(checkText.get(id) || id)).join("; ")}</div>` : "";
     return `<li data-kind="${esc(e.kind)}" data-entry="${esc(e.entry_hash)}"><div class="br-when">${esc(localTime(e.at))} · ${esc(actorText(e.actor))}</div>
-<div class="br-what"><strong>${esc(entryWords(e))}</strong>${e.candidate_ref && !card ? ` <span class="pow-muted">card ${esc(e.candidate_ref)}</span>` : ""}</div>
+<div class="br-what"><strong>${esc(entryWords(e))}</strong>${e.candidate_ref && !card ? ` <span class="pow-muted">${esc(nameOf.get(e.candidate_ref) || `card ${e.candidate_ref}`)}</span>` : ""}</div>
 ${p.note ? `<div>Evidence: ${esc(p.note)}</div>` : ""}${ticks}
 ${supersedes ? `<div class="br-supersedes">Supersedes entry ${esc(shortHash(supersedes))}</div>` : ""}
 <div class="pow-muted br-hashes">entry ${esc(shortHash(e.entry_hash))} · parent ${esc(shortHash(e.parent_hash))}</div></li>`;
@@ -840,7 +844,7 @@ export async function openBatchReview(host) {
       let entries = first.entries;
       let cursor = first.cursor;
       const draw = () => {
-        body.innerHTML = `<h3 class="pow-h" id="br-history-title" tabindex="-1">History of ${esc(batch.batch_id)}</h3>${chainHtml(chain)}<p class="pow-muted">Newest first: decisions, corrections, Later, holds, samples and sign-offs.</p>${historyHtml(entries, null)}${cursor ? '<button type="button" class="pow-btn pow-btn-quiet" data-act="older">Show older entries</button>' : ""}`;
+        body.innerHTML = `<h3 class="pow-h" id="br-history-title" tabindex="-1">History of ${esc(batch.batch_id)}</h3>${chainHtml(chain)}<p class="pow-muted">Newest first: decisions, corrections, Later, holds, samples and sign-offs.</p>${historyHtml(entries, null, [...cards.map((c) => full.get(c.ref) || c)])}${cursor ? '<button type="button" class="pow-btn pow-btn-quiet" data-act="older">Show older entries</button>' : ""}`;
         body.querySelector('[data-act="older"]')?.addEventListener("click", async () => {
           const next = await api.batchHistory(batch.batch_id, cursor);
           entries = entries.concat(next.entries);
