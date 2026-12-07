@@ -30,6 +30,7 @@ import { judgeIfToggled, ranByOf } from "./lib/judgements";
 import { laneWithNames, namesConfirmed, namesHash, rowNames } from "./lib/placeNames";
 import { latestWithdrawal, standingSignoff } from "./lib/signoffs";
 import { calendarOf, standingOf } from "./lib/contributorPage";
+import { openCaseForChange } from "./openCases";
 
 const SIGNED_IN: readonly ProjectRole[] = ["ra", "reviewer", "pi", "curator", "admin"];
 const PROPOSERS: readonly ProjectRole[] = ["ra", "reviewer", "pi"];
@@ -635,6 +636,9 @@ export const propose = mutation({
       withdrew = replaced.change_serial;
     }
     const row = await changeOrThrow(ctx, out.serial);
+    // a new place is a nomination: an open case under the open-case screen,
+    // public at once when it passes (docs/development/open-cases.md)
+    if (!out.repeated && isNewOrigin(row)) await openCaseForChange(ctx, user, row);
     return { ...out, lane: summary(row, user).lane, blocked: blockedFor(row, user, null), revises: row.revises ?? null, withdrawn: withdrew };
   },
 });

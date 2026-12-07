@@ -1,0 +1,114 @@
+# Open cases: the backend contract
+
+Status: round 1 draft, 8 December 2026. This page is the contract between the map (`apps/regions/_shared/open-cases.js`), the backend (`convex/openCases.ts`), the import tool (`tools/open-cases/import.mjs`) and the checks (`convex/openCases.node-test.mjs`, `tools/portal-kit/browser/open-cases.node-test.mjs`). Change it in the same commit as any code that changes the shapes below.
+
+An **open case** is a place that someone has put forward and nobody has checked yet: a lead from a source the project read, or a nomination from a signed-in contributor. Open cases are drawn in one combined layer with possible and former places. The layer is off by default, and the data panes never count it.
+
+## 1. The screen (one function, every path)
+
+`convex/lib/openCaseScreen.ts` exports `screenOpenCase(input)` and `OPEN_CASE_SCREEN_VERSION` (now `open-case-screen.v1`). `crates/pow-cli/src/export.rs` mirrors it as `open_case_screen`. Both read the same synthetic fixture table, `schemas/fixtures/open-case-screen.v1.json`, and must agree on every row.
+
+Input (all fields structured; nothing is free text except the name and the area label, which are screened):
+
+| field | type | notes |
+|---|---|---|
+| `name` | string | the place's name as given |
+| `area_label` | string or null | a locality ("Taupō"); screened as a name |
+| `tradition` | string | one of `TRADITIONS` in `convex/lib/placeChangeChecks.ts` |
+| `country_code` | string | ISO 3166-1 alpha-2 |
+| `location_precision` | `exact` \| `street` \| `area` \| `reviewer_placed` | |
+| `venue_type` | string or null | `worship_building`, `marae`, `whare_karakia`, `shared_venue`, `home`, `unknown`, or null |
+| `source_withholds` | boolean | the source asks that the place not be published |
+| `sensitivity_queue` | string or null | the source's sensitivity queue; `"private"` (for example an attack report) holds |
+| `worship_prohibited` | boolean | the source reports that worship there is prohibited or concealed |
+
+Output: `{ version, outcome: "public" | "held", codes: string[] }`. The screen **fails closed**: any field it cannot classify holds the case.
+
+Held (each with its code):
+
+- `private_home`: venue type `home`, or a name or area label that reads as a home, a household, an address or a person (`rulesLabelScreen` and the contact-detail screens in `convex/lib/placeNames.ts` and `convex/lib/contactDetail.ts`).
+- `source_withholds`: the source withholds the place.
+- `sensitivity_private`: `sensitivity_queue` is `"private"`, or any value the screen does not know.
+- `worship_concealed`: `worship_prohibited` is true.
+- `jurisdiction_not_cleared`: the country is not on `OPEN_CASE_COUNTRIES` (now `NZ` only). A country is added only after its withholding rules are reviewed, so a jurisdiction where worship is prohibited or concealed is held by default.
+- `unclassifiable`: a missing or unknown tradition, precision, venue type or country, or an empty name.
+
+Marae and whare karakia pass (venue types `marae` and `whare_karakia`, and names of the form "Te Whare Karakia o …" or "… Marae"). A community may ask the project to mask, jitter or remove such a place (section 5).
+
+Every case stores the screen's `{ version, outcome, codes, at }`. The public query and both exports serve a case only when its stored version equals `OPEN_CASE_SCREEN_VERSION` and its outcome is `public`; a case screened under an older version stays out until it is screened again.
+
+The screen runs on: the import of leads (`openCases.importLeads`; `placeChanges.proposeFromImport` makes no open case), a nomination (`openCases.nominate`, and `placeChanges.propose` for a new place, whose change becomes a linked case), every edit of a case (`openCases.edit`, and a reviewer's restore in `openCases.settle`), the public query, and both exports. A case linked to a place change leaves the layer once that change is withdrawn, declined or released.
+
+## 2. Placement
+
+`location_precision` is stored on every case, with `placement: { method, by, at, source }`:
+
+- `exact`: a point from the source or the nominator's map tap. Drawn as a normal open-case mark.
+- `area`: only a locality is known. The point is the area's centre from the project's own area frame, with `radius_m` by the area's size (`AREA_RADIUS_M`): 2,500 m for a suburb; 4,000 m for a locality or a town of 1,000 to 10,000 people; 8,000 m for a town of 10,000 or more. A nomination at area precision takes 4,000 m. Drawn as an area mark with a count and a list, never as a pin.
+- `reviewer_placed`: a reviewer placed the point by hand from the evidence.
+- `street`: the street is known, no point. The point is the street's centroid, taken from street geometry the project already holds (placement method `street_centroid`, with `street_source` naming the dataset), or the area's point (`area_point`). Served with `draw: "hollow_pin"` (`STREET_DRAWN_AS` in `convex/lib/openCaseScreen.ts`): a hollow pin that shows its uncertainty circle (`radius_m`) when clicked.
+
+No geocoding by any service or library, on any path.
+
+## 3. The public query
+
+`openCases.inBounds({ west, south, east, north })`, unauthenticated. Returns `{ screen_version, cases }`, at most 500 cases. Each case carries exactly these keys (a test asserts the set, `OPEN_CASE_PUBLIC_KEYS`):
+
+| key | value |
+|---|---|
+| `case_id` | `"oc-<serial>"` |
+| `name` | string, or null when a community asked to mask it |
+| `tradition` | one of `TRADITIONS` |
+| `location_precision` | `exact` \| `street` \| `area` \| `reviewer_placed` |
+| `draw` | `point` \| `area` \| `hollow_pin` |
+| `centre` | `{ lat, lon }`, generalised when a community asked to jitter |
+| `radius_m` | number, 0 for `point` |
+| `area_label` | string or null |
+| `reasons` | reason codes (section 4) |
+| `credit` | `{ kind: "source" \| "contributor" \| "anonymous", label: string \| null }` |
+| `origin` | `lead` \| `nomination` |
+| `opened` | ISO date (day only) |
+
+Nothing else leaves the backend: no author, no account key, no evidence link, no source row, no free text. On religionmap.org the map never calls this query (`powPanelOn` stays inert there); the preview reads it from its own preview backend.
+
+## 4. Reason codes
+
+| code | the card says | what settles it |
+|---|---|---|
+| `not_yet_checked` | Nominated, not yet checked | a reviewer checks the nomination |
+| `location_coarse` | Only the area is known | a street address or a point from someone who knows the place |
+| `location_street` | Only the street is known | a point on the street |
+| `evidence_thin` | One weak source | a second source, or someone who attends |
+| `name_unconfirmed` | The name is not confirmed | the place's own sign, website or notice |
+| `status_unknown` | Not known whether worship still happens here | a current service time, notice or visit |
+| `identity_unresolved` | May be the same as a place already on the map | someone who knows both places |
+
+## 5. Mutations
+
+- `openCases.nominate`: any signed-in identity, invited or not. Arguments are structured only: `name`, `tradition`, `country_code`, `location`, `location_precision`, `area_label`, `venue_type`, `credit_kind` (`contributor` or `anonymous`). A case that passes the screen is public in the same transaction; a held case is invisible publicly and its author reads "Waiting for a reviewer". Limits: `nominationPerAccount` (10 an hour), `nominationGlobal` (200 an hour), and at most `OPEN_CASE_ACCOUNT_CAP` (5) unsettled public cases per account; over the cap a new nomination is held, not refused.
+- `openCases.edit`: the nominator changes a case's structured fields; the screen runs again.
+- `openCases.mine`: the caller's own cases with their status words ("On the map as not yet checked", "Waiting for a reviewer", "Hidden while a reviewer looks at a report", "Settled by a reviewer").
+- `openCases.report({ caseId, reason })`: signed in, the case is hidden pending review in the same transaction; signed out, the report only queues. Limits: `reportPerAccount` (20 an hour), `reportGlobal` (300 an hour).
+- `openCases.requestChange({ caseId, kind })`: `kind` is `mask`, `jitter` or `remove`. Anyone may ask; the request queues. A reviewer applies it with `openCases.applyRequest`, and from then on it holds on every path: the query, the card, the list, the import (a removed source reference is held on import) and both exports.
+- `openCases.settle`: a reviewer settles a case (confirmed, declined or withdrawn), which takes it off the layer; restores a hidden or held case (the screen still decides); or holds it.
+- `openCases.reviewQueue`: held and hidden cases, queued reports and queued requests, for reviewers.
+- `openCases.importLeads({ source_id, cases })`: the service account loads up to 100 leads a call, in the shape `tools/open-cases/import.mjs` plans; each is screened first, its placement method must suit its precision (`exact`: `source`; `area`: `area_point`; `street`: `area_point` or `street_centroid`), and a source reference a community asked to remove is held.
+
+Case states: `open` (public when its screen passes), `held` (waiting for a reviewer: the screen held it, its account is at the cap, or a reviewer held it), `hidden` (a signed-in report hid it), `settled`. A held case stays held until a reviewer settles or restores it; an edit never moves it onto the layer.
+
+## 6. Exports
+
+`openCaseExportRows(cases, requests, scope)` in `convex/lib/openCaseScreen.ts`, served to reviewers by `openCases.exportRows({ scope })`:
+
+- `scope: "analysis"` (the default) returns no open cases.
+- `scope: "full"` returns every case that passes the current screen and no removal: the public keys of section 3 plus `state: "open_case"`, `screen_version` and `country_code`, with masks and jitter applied.
+
+`pow export verify` refuses an analysis bundle that holds a row with state `open_case`, and refuses any open-case row the mirrored screen holds.
+
+## 7. Tables (additive)
+
+`open_cases`, `open_case_reports`, `open_case_requests` in `convex/schema.ts`. No existing table or field changes.
+
+## 8. Data
+
+Tests, fixtures and CI use synthetic places only. Real leads reach the preview backend only after the withholding check passes.

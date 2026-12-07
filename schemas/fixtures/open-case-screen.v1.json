@@ -1,0 +1,412 @@
+{
+  "version": "open-case-screen.v1",
+  "note": "synthetic rows only; convex/lib/openCaseScreen.ts and crates/pow-cli/src/export.rs (open_case_screen) must both give each row its expected outcome and codes",
+  "rows": [
+    {
+      "label": "an ordinary church passes",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "public",
+      "codes": []
+    },
+    {
+      "label": "a marae passes",
+      "input": {
+        "name": "Ōtaraua Marae",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "marae",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "public",
+      "codes": []
+    },
+    {
+      "label": "a whare karakia passes",
+      "input": {
+        "name": "Te Whare Karakia o Hato Kōhatu",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "whare_karakia",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "public",
+      "codes": []
+    },
+    {
+      "label": "an area-only place passes",
+      "input": {
+        "name": "Synthetic Fellowship",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "area",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "public",
+      "codes": []
+    },
+    {
+      "label": "a street-only place passes",
+      "input": {
+        "name": "Synthetic Gospel Chapel",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "street",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "public",
+      "codes": []
+    },
+    {
+      "label": "a home by venue type is held",
+      "input": {
+        "name": "Synthetic Fellowship",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "home",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "private_home"
+      ]
+    },
+    {
+      "label": "a household name is held",
+      "input": {
+        "name": "Prayer group at the Tane family's house",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "private_home"
+      ]
+    },
+    {
+      "label": "a name with a telephone number is held",
+      "input": {
+        "name": "St Mary (ring Hemi 021 5550 199)",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "private_home"
+      ]
+    },
+    {
+      "label": "an area label that is an address is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "23 Rimu Road",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "private_home"
+      ]
+    },
+    {
+      "label": "a garage chapel is held",
+      "input": {
+        "name": "Mrs Tane's garage chapel",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "private_home"
+      ]
+    },
+    {
+      "label": "a place the source withholds is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": true,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "source_withholds"
+      ]
+    },
+    {
+      "label": "a withholding flag that is not plainly false is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": "unknown",
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "source_withholds"
+      ]
+    },
+    {
+      "label": "a private sensitivity queue is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "private",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "sensitivity_private"
+      ]
+    },
+    {
+      "label": "an unknown sensitivity queue is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "attack_report",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "sensitivity_private"
+      ]
+    },
+    {
+      "label": "a sacred-site name is held",
+      "input": {
+        "name": "Synthetic wāhi tapu",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "sensitivity_private"
+      ]
+    },
+    {
+      "label": "prohibited or concealed worship is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": true
+      },
+      "outcome": "held",
+      "codes": [
+        "worship_concealed"
+      ]
+    },
+    {
+      "label": "a country not cleared is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "AU",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "jurisdiction_not_cleared"
+      ]
+    },
+    {
+      "label": "an unknown tradition is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "pagan",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "unclassifiable"
+      ]
+    },
+    {
+      "label": "an unknown precision is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "geocoded",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "unclassifiable"
+      ]
+    },
+    {
+      "label": "an unknown venue type is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "castle",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "unclassifiable"
+      ]
+    },
+    {
+      "label": "an empty name is held",
+      "input": {
+        "name": "  ",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "unclassifiable"
+      ]
+    },
+    {
+      "label": "a missing country is held",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "",
+        "location_precision": "exact",
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "unclassifiable"
+      ]
+    },
+    {
+      "label": "several holds are all named",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "AU",
+        "location_precision": "exact",
+        "venue_type": "home",
+        "source_withholds": true,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "held",
+      "codes": [
+        "private_home",
+        "source_withholds",
+        "jurisdiction_not_cleared"
+      ]
+    }
+  ]
+}

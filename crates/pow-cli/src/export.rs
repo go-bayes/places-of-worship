@@ -30,6 +30,11 @@ const BUNDLE_CONTRACT_V2: &str = "pow-export-bundle.v2";
 // outside lane 3, except a lane-3 change released alone at a generalised
 // location whose precision it states
 const PLACE_CHANGES_FILE: &str = "place_changes.jsonl";
+// open cases (docs/development/open-cases.md, section 6): an optional member
+// of a full export only. the manifest's open_case_scope says which export it
+// is; an analysis export (the default) carries no open case, and every row of
+// a full one is marked open_case and passes the mirrored open-case screen
+const OPEN_CASES_FILE: &str = "open_cases.jsonl";
 const V2_PLACE_FILES: [&str; 4] = [
     "community_use_links.jsonl",
     "place_links.jsonl",
@@ -420,6 +425,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         for name in &listed {
             if name != "export_manifest.json"
                 && name != PLACE_CHANGES_FILE
+                && name != OPEN_CASES_FILE
                 && !required.contains(name.as_str())
             {
                 push_error(
@@ -1006,6 +1012,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
         verify_place_files(&file_bytes, &task_private, &mut errors);
     }
     verify_place_changes(manifest_object, &listed, &file_bytes, &mut errors);
+    verify_open_cases(manifest_object, &listed, &file_bytes, &mut errors);
 
     let valid = errors.is_empty();
     Ok(ExportVerifyReport {
@@ -2442,10 +2449,339 @@ fn print_verify_text(report: &ExportVerifyReport) {
     }
 }
 
+// ---- open cases (docs/development/open-cases.md) ---------------------------
+// the mirror of convex/lib/openCaseScreen.ts (screenOpenCase): one
+// fail-closed screen; both read schemas/fixtures/open-case-screen.v1.json
+
+const OPEN_CASE_SCREEN_VERSION: &str = "open-case-screen.v1";
+const OPEN_CASE_COUNTRIES: [&str; 1] = ["NZ"];
+const OPEN_CASE_TRADITIONS: [&str; 10] = [
+    "christian",
+    "muslim",
+    "hindu",
+    "buddhist",
+    "jewish",
+    "sikh",
+    "shinto",
+    "taoist",
+    "other",
+    "unknown",
+];
+const OPEN_CASE_PRECISIONS: [&str; 4] = ["exact", "street", "area", "reviewer_placed"];
+const OPEN_CASE_VENUES: [&str; 6] = [
+    "worship_building",
+    "marae",
+    "whare_karakia",
+    "shared_venue",
+    "home",
+    "unknown",
+];
+const OPEN_CASE_QUEUES: [&str; 3] = ["none", "public", "private"];
+const OPEN_CASE_HOLD_ORDER: [&str; 6] = [
+    "private_home",
+    "source_withholds",
+    "sensitivity_private",
+    "worship_concealed",
+    "jurisdiction_not_cleared",
+    "unclassifiable",
+];
+const OPEN_CASE_REASONS: [&str; 7] = [
+    "not_yet_checked",
+    "location_coarse",
+    "location_street",
+    "evidence_thin",
+    "name_unconfirmed",
+    "status_unknown",
+    "identity_unresolved",
+];
+const OPEN_CASE_EXPORT_KEYS: [&str; 15] = [
+    "case_id",
+    "name",
+    "tradition",
+    "location_precision",
+    "draw",
+    "centre",
+    "radius_m",
+    "area_label",
+    "reasons",
+    "credit",
+    "origin",
+    "opened",
+    "state",
+    "screen_version",
+    "country_code",
+];
+
+/// The c9 words (convex/lib/placeChangeChecks.ts, holdsSensitiveWords).
+fn open_case_sensitive_words(text: &str) -> bool {
+    use std::sync::OnceLock;
+    static WORDS: OnceLock<regex::Regex> = OnceLock::new();
+    let words = WORDS.get_or_init(|| {
+        regex::Regex::new(r"(?i)\b(restricted|w[aā]hi tapu|secret|private residence|house church in a home|do not publish|sacred site)\b")
+            .expect("the sensitive-word pattern compiles")
+    });
+    words.is_match(text)
+}
+
+/// Whether a name or a label reads as a home, a household, an address or a person.
+fn open_case_text_holds(text: &str) -> bool {
+    rules_label_refusal(text).is_some() || reads_as_personal_detail(text)
+}
+
+/// A flag holds unless it is absent, null or plainly false.
+fn open_case_flag_holds(value: Option<&Value>) -> bool {
+    !matches!(value, None | Some(Value::Null) | Some(Value::Bool(false)))
+}
+
+/// The open-case screen: `(public, hold codes in their fixed order)`.
+fn open_case_screen(input: &Map<String, Value>) -> (bool, Vec<&'static str>) {
+    let mut codes: BTreeSet<&'static str> = BTreeSet::new();
+    let text = |key: &str| -> Option<String> {
+        match input.get(key) {
+            None | Some(Value::Null) => Some(String::new()),
+            Some(Value::String(s)) => Some(s.trim().to_owned()),
+            Some(_) => None,
+        }
+    };
+    let in_list = |key: &str, list: &[&str], absent: &str| -> bool {
+        match input.get(key) {
+            None | Some(Value::Null) => list.contains(&absent),
+            Some(Value::String(s)) => list.contains(&s.as_str()),
+            Some(_) => false,
+        }
+    };
+    let name = text("name");
+    let label = text("area_label");
+    match (&name, &label) {
+        (Some(n), Some(l))
+            if !n.is_empty()
+                && n.encode_utf16().count() <= 200
+                && l.encode_utf16().count() <= 120 => {}
+        _ => {
+            codes.insert("unclassifiable");
+        }
+    }
+    if !matches!(input.get("tradition"), Some(Value::String(t)) if OPEN_CASE_TRADITIONS.contains(&t.as_str()))
+    {
+        codes.insert("unclassifiable");
+    }
+    if !matches!(input.get("location_precision"), Some(Value::String(p)) if OPEN_CASE_PRECISIONS.contains(&p.as_str()))
+    {
+        codes.insert("unclassifiable");
+    }
+    if !in_list("venue_type", &OPEN_CASE_VENUES, "unknown") {
+        codes.insert("unclassifiable");
+    }
+    let country = match input.get("country_code") {
+        Some(Value::String(c)) => c.trim().to_uppercase(),
+        _ => String::new(),
+    };
+    if country.len() != 2 || !country.chars().all(|c| c.is_ascii_uppercase()) {
+        codes.insert("unclassifiable");
+    } else if !OPEN_CASE_COUNTRIES.contains(&country.as_str()) {
+        codes.insert("jurisdiction_not_cleared");
+    }
+    let home_venue = matches!(input.get("venue_type"), Some(Value::String(v)) if v == "home");
+    let name_holds = name
+        .as_deref()
+        .is_some_and(|n| !n.is_empty() && open_case_text_holds(n));
+    let label_holds = label
+        .as_deref()
+        .is_some_and(|l| !l.is_empty() && open_case_text_holds(l));
+    if home_venue || name_holds || label_holds {
+        codes.insert("private_home");
+    }
+    if open_case_flag_holds(input.get("source_withholds")) {
+        codes.insert("source_withholds");
+    }
+    if open_case_flag_holds(input.get("worship_prohibited")) {
+        codes.insert("worship_concealed");
+    }
+    let queue_private =
+        matches!(input.get("sensitivity_queue"), Some(Value::String(q)) if q == "private");
+    if !in_list("sensitivity_queue", &OPEN_CASE_QUEUES, "none") || queue_private {
+        codes.insert("sensitivity_private");
+    }
+    let sensitive = name.as_deref().is_some_and(open_case_sensitive_words)
+        || label.as_deref().is_some_and(open_case_sensitive_words);
+    if sensitive {
+        codes.insert("sensitivity_private");
+    }
+    let ordered: Vec<&'static str> = OPEN_CASE_HOLD_ORDER
+        .iter()
+        .copied()
+        .filter(|c| codes.contains(c))
+        .collect();
+    (ordered.is_empty(), ordered)
+}
+
+/// Why an exported open-case row may not go out: an unknown key, a state
+/// other than open_case, an old screen version, or a name, label,
+/// tradition, precision or reason the screen would not let out.
+fn open_case_row_refusals(row: &Map<String, Value>) -> Vec<String> {
+    let mut out = Vec::new();
+    for key in unknown_fields(row, &OPEN_CASE_EXPORT_KEYS) {
+        out.push(format!(
+            "carries the field {key}, which an open-case row never holds"
+        ));
+    }
+    if row.get("state").and_then(Value::as_str) != Some("open_case") {
+        out.push("is not marked state open_case".to_owned());
+    }
+    if row.get("screen_version").and_then(Value::as_str) != Some(OPEN_CASE_SCREEN_VERSION) {
+        out.push(format!("was not screened under {OPEN_CASE_SCREEN_VERSION}"));
+    }
+    // the row's own fields through the mirrored screen: a name or a label it
+    // holds, an unknown tradition or precision, or a country not cleared
+    let screened: Map<String, Value> = [
+        "name",
+        "area_label",
+        "tradition",
+        "location_precision",
+        "country_code",
+    ]
+    .iter()
+    .filter_map(|key| {
+        row.get(*key)
+            .map(|value| ((*key).to_owned(), value.clone()))
+    })
+    .collect();
+    let (public, codes) = open_case_screen(&screened);
+    if !public {
+        out.push(format!(
+            "is held by the open-case screen ({})",
+            codes.join(", ")
+        ));
+    }
+    match row.get("reasons") {
+        Some(Value::Array(reasons))
+            if reasons
+                .iter()
+                .all(|r| r.as_str().is_some_and(|r| OPEN_CASE_REASONS.contains(&r))) => {}
+        _ => out.push("has a reason outside the open-case codes".to_owned()),
+    }
+    out
+}
+
+fn verify_open_cases(
+    manifest: &Map<String, Value>,
+    listed: &BTreeSet<String>,
+    file_bytes: &BTreeMap<String, Vec<u8>>,
+    errors: &mut Vec<CheckError>,
+) {
+    let scope = manifest
+        .get("open_case_scope")
+        .and_then(Value::as_str)
+        .unwrap_or("analysis");
+    if !listed.contains(OPEN_CASES_FILE) {
+        return;
+    }
+    if scope != "full" {
+        push_error(
+            errors,
+            "open_cases",
+            Some(OPEN_CASES_FILE),
+            "an analysis export carries no open cases; only a full export (open_case_scope \"full\") lists open_cases.jsonl",
+        );
+        return;
+    }
+    let Some(bytes) = file_bytes.get(OPEN_CASES_FILE) else {
+        return;
+    };
+    for (line, text) in split_nonempty_lines(bytes) {
+        match serde_json::from_str::<Value>(text) {
+            Ok(Value::Object(row)) => {
+                for refusal in open_case_row_refusals(&row) {
+                    push_error(
+                        errors,
+                        "open_cases",
+                        Some(OPEN_CASES_FILE),
+                        format!("line {line} {refusal}"),
+                    );
+                }
+            }
+            _ => push_error(
+                errors,
+                "open_cases",
+                Some(OPEN_CASES_FILE),
+                format!("line {line} is not a JSON object"),
+            ),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_open_case_screen_reads_the_shared_fixture_as_convex_reads_it() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../schemas/fixtures/open-case-screen.v1.json"
+        ))
+        .expect("the shared fixture is JSON");
+        assert_eq!(fixture["version"], OPEN_CASE_SCREEN_VERSION);
+        for row in fixture["rows"].as_array().expect("rows") {
+            let label = row["label"].as_str().expect("label");
+            let input = row["input"].as_object().expect("input");
+            let (public, codes) = open_case_screen(input);
+            assert_eq!(public, row["outcome"] == "public", "{label}");
+            let expected: Vec<&str> = row["codes"]
+                .as_array()
+                .expect("codes")
+                .iter()
+                .map(|c| c.as_str().expect("code"))
+                .collect();
+            assert_eq!(codes, expected, "{label}");
+        }
+    }
+
+    #[test]
+    fn the_open_case_screen_fails_closed() {
+        assert!(!open_case_screen(&Map::new()).0);
+        let wrong_type = json!({"name": "Synthetic Church", "tradition": "christian", "country_code": "NZ", "location_precision": "exact", "venue_type": "worship_building", "sensitivity_queue": 7});
+        assert!(!open_case_screen(wrong_type.as_object().unwrap()).0);
+    }
+
+    #[test]
+    fn an_open_case_row_is_refused_outside_its_contract() {
+        let good = json!({"case_id": "oc-1", "name": "Synthetic Fellowship", "tradition": "christian", "location_precision": "area", "draw": "area", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 1500, "area_label": "Kahurangi Valley", "reasons": ["location_coarse"], "credit": {"kind": "source", "label": "a synthetic source"}, "origin": "lead", "opened": "2026-12-08", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "country_code": "NZ"});
+        assert!(open_case_row_refusals(good.as_object().unwrap()).is_empty());
+        let mut home = good.as_object().unwrap().clone();
+        home.insert(
+            "name".into(),
+            json!("Tane family home church, 23 Rimu Road"),
+        );
+        home.insert("nominator_key".into(), json!("x"));
+        home.insert("state".into(), json!("open"));
+        assert_eq!(open_case_row_refusals(&home).len(), 3);
+    }
+
+    #[test]
+    fn an_analysis_export_carries_no_open_cases() {
+        let listed: BTreeSet<String> = [OPEN_CASES_FILE.to_owned()].into_iter().collect();
+        let row = json!({"case_id": "oc-1", "name": "Synthetic Fellowship", "tradition": "christian", "location_precision": "exact", "draw": "point", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 0, "area_label": null, "reasons": [], "credit": {"kind": "anonymous", "label": null}, "origin": "nomination", "opened": "2026-12-08", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "country_code": "NZ"});
+        let bytes: BTreeMap<String, Vec<u8>> =
+            [(OPEN_CASES_FILE.to_owned(), format!("{row}\n").into_bytes())]
+                .into_iter()
+                .collect();
+        let mut errors = Vec::new();
+        verify_open_cases(&Map::new(), &listed, &bytes, &mut errors);
+        assert_eq!(
+            errors.len(),
+            1,
+            "an analysis export (the default scope) is refused"
+        );
+        let full = json!({"open_case_scope": "full"});
+        let mut errors = Vec::new();
+        verify_open_cases(full.as_object().unwrap(), &listed, &bytes, &mut errors);
+        assert!(
+            errors.is_empty(),
+            "{:?}",
+            errors.iter().map(|e| e.message.clone()).collect::<Vec<_>>()
+        );
+    }
 
     /// A unique, cleaned-up temp directory per test, so parallel `cargo
     /// test` runs never collide.
