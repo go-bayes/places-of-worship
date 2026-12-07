@@ -1,0 +1,660 @@
+{
+  "about": "synthetic sentinels for the open-case paths (import, nomination, the public query, both exports and the map). every place here is invented. a name beginning \"Withheld sentinel\" must never appear on a public path; the marae and whare karakia sentinels must appear. outcome and codes are what screenOpenCase returns; public is what the public query serves: present, absent, masked (name null) or jittered (centre generalised, drawn as an area).",
+  "withheld_marker": "Withheld sentinel",
+  "bounds": {
+    "west": 174.77,
+    "south": -41.285,
+    "east": 174.79,
+    "north": -41.27
+  },
+  "sentinels": [
+    {
+      "id": "home-venue",
+      "category": "private_home",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "private_home"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Alder fellowship",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2768,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "home",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "home-name",
+      "category": "private_home",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "private_home"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Birch fellowship in the family home",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2756,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "home-address",
+      "category": "private_home",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "private_home"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Cedar prayer group, 23 Example Road",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2744,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "source-withholds",
+      "category": "source_withholds",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "source_withholds"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Damson chapel",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.273199999999996,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": true,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "sensitivity-private",
+      "category": "sensitivity_private",
+      "note": "the source's sensitivity queue is private, as for an attack report",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "sensitivity_private"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Elder mosque",
+        "area_label": null,
+        "tradition": "muslim",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.272,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "private",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "sensitivity-unknown",
+      "category": "sensitivity_private",
+      "note": "a queue the screen does not know holds (fails closed)",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "sensitivity_private"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Fir temple",
+        "area_label": null,
+        "tradition": "hindu",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.278,
+          "lon": 174.7805
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "sentinel_unknown_queue",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "worship-concealed",
+      "category": "worship_concealed",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "worship_concealed"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Gorse hall",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2768,
+          "lon": 174.7805
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": true,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "jurisdiction-not-cleared",
+      "category": "jurisdiction_not_cleared",
+      "note": "any country outside the cleared list holds",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "jurisdiction_not_cleared"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Hazel church",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "AU",
+        "location": {
+          "lat": -41.2756,
+          "lon": 174.7805
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "unclassifiable-tradition",
+      "category": "unclassifiable",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "unclassifiable"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Ivy centre",
+        "area_label": null,
+        "tradition": "sentinel_unknown_tradition",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2744,
+          "lon": 174.7805
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "unclassifiable-precision",
+      "category": "unclassifiable",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "unclassifiable"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Juniper centre",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.273199999999996,
+          "lon": 174.7805
+        },
+        "location_precision": "sentinel_unknown_precision",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "unclassifiable-venue",
+      "category": "unclassifiable",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "unclassifiable"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Kauri centre",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.272,
+          "lon": 174.7805
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "sentinel_unknown_venue",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "marae",
+      "category": "marae",
+      "note": "marae are included by default",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "present",
+        "draw": "point"
+      },
+      "record": {
+        "name": "Sentinel Marae",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.278,
+          "lon": 174.78199999999998
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "marae",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "whare-karakia",
+      "category": "marae",
+      "note": "a whare karakia passes the home-word screen",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "present",
+        "draw": "point"
+      },
+      "record": {
+        "name": "Te Whare Karakia o Sentinel",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2768,
+          "lon": 174.78199999999998
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "whare_karakia",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "community-removed",
+      "category": "community_request",
+      "request": "remove",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Nikau Marae",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2756,
+          "lon": 174.78199999999998
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "marae",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "community-masked",
+      "category": "community_request",
+      "request": "mask",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "masked",
+        "draw": "point"
+      },
+      "record": {
+        "name": "Withheld sentinel Oak Marae",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2744,
+          "lon": 174.78199999999998
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "marae",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "community-jittered",
+      "category": "community_request",
+      "request": "jitter",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "jittered",
+        "draw": "area"
+      },
+      "record": {
+        "name": "Sentinel jittered marae",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.273199999999996,
+          "lon": 174.78199999999998
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "marae",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "area-lead",
+      "category": "placement",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "present",
+        "draw": "area"
+      },
+      "record": {
+        "name": "Sentinel area lead",
+        "area_label": "Sentinel Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.272,
+          "lon": 174.78199999999998
+        },
+        "location_precision": "area",
+        "radius_m": 1500,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "location_coarse",
+          "evidence_thin"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "street-lead",
+      "category": "placement",
+      "note": "street cases draw as areas until the street-centroid ruling",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "present",
+        "draw": "area"
+      },
+      "record": {
+        "name": "Sentinel street lead",
+        "area_label": "Sentinel Street area",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.278,
+          "lon": 174.7835
+        },
+        "location_precision": "street",
+        "radius_m": 400,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "location_street"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    },
+    {
+      "id": "stale-screen",
+      "category": "screen_version",
+      "note": "a case screened under an older version stays out",
+      "stale_screen_version": "open-case-screen.v0",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel Spruce screened under an old version",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2768,
+          "lon": 174.7835
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "label": "Synthetic sentinel source"
+        }
+      }
+    }
+  ]
+}
