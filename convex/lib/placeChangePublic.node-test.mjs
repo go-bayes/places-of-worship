@@ -16,7 +16,7 @@ registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { publicRow, publicLink, PUBLIC_ROW_FIELDS, PUBLIC_PROPOSAL_FIELDS, PUBLIC_CHECK_FIELDS } = await import("./placeChangePublic.ts");
+const { publicRow, publicLink, publicSourceClaim, readsAsContactDetail, PUBLIC_ROW_FIELDS, PUBLIC_PROPOSAL_FIELDS, PUBLIC_CHECK_FIELDS } = await import("./placeChangePublic.ts");
 const { holdsPersonalDetail, isoCountry, runChecks } = await import("./placeChangeChecks.ts");
 
 // the verifier's twelve kinds of personal detail (round 4), and two more from its import route
@@ -143,4 +143,20 @@ test("closure b3: a contact detail in a source's attribution, release, licence o
 test("closure: a full-width at sign reads as an email address", () => {
   assert.equal(holdsPersonalDetail("warden＠example.org"), true);
   assert.equal(holdsPersonalDetail("warden﹫example.org"), true);
+});
+
+// the vectors pow export verify is tested against too (crates/pow-cli/src/export.rs)
+const { readFileSync } = await import("node:fs");
+const CONTACT = JSON.parse(readFileSync(new URL("../../schemas/fixtures/source-claim-contact.v1.json", import.meta.url), "utf8")).vectors;
+
+test("r3: convex reads each shared vector as the verifier does, and never publishes a source field the verifier would refuse", () => {
+  for (const { text, contact } of CONTACT) {
+    assert.equal(readsAsContactDetail(text), contact, text);
+    for (const field of ["record_ref", "release", "licence", "attribution"]) {
+      const kept = publicSourceClaim({ [field]: text })[field] !== undefined;
+      if (contact) assert.equal(kept, false, `${field}: ${text}`);
+    }
+  }
+  // a benign attribution with an at sign is dropped from the bundle, not left for verify to refuse
+  assert.deepEqual(publicSourceClaim({ licence: "ODbL 1.0", attribution: "Photograph by @stjohnsparish" }), { licence: "ODbL 1.0" });
 });

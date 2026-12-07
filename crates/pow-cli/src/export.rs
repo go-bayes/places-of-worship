@@ -2773,6 +2773,19 @@ mod tests {
     }
 
     #[test]
+    fn the_shared_contact_vectors_read_as_convex_reads_them() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../schemas/fixtures/source-claim-contact.v1.json"
+        ))
+        .expect("the shared fixture is JSON");
+        for vector in fixture["vectors"].as_array().expect("vectors") {
+            let text = vector["text"].as_str().expect("text");
+            let contact = vector["contact"].as_bool().expect("contact");
+            assert_eq!(reads_as_personal_detail(text), contact, "{text}");
+        }
+    }
+
+    #[test]
     fn a_source_claim_holding_a_contact_detail_is_refused() {
         for (i, attribution) in [
             "warden@example.org",

@@ -1,0 +1,77 @@
+{
+  "description": "Texts a source claim's published fields may hold, and whether each reads as a contact or personal detail. crates/pow-cli/src/export.rs (reads_as_personal_detail) and convex/lib/placeChangePublic.ts (readsAsContactDetail) apply the same rule to these vectors; convex drops such a field from a bundle and pow export verify refuses one that remains.",
+  "vectors": [
+    {
+      "text": "warden@example.org",
+      "contact": true
+    },
+    {
+      "text": "warden＠example.org",
+      "contact": true
+    },
+    {
+      "text": "warden﹫example.org",
+      "contact": true
+    },
+    {
+      "text": "office (at) example dot org",
+      "contact": true
+    },
+    {
+      "text": "office [at] example.org",
+      "contact": true
+    },
+    {
+      "text": "Photograph by @stjohnsparish",
+      "contact": true
+    },
+    {
+      "text": "Parish office, phone 021 555 0199",
+      "contact": true
+    },
+    {
+      "text": "+64 4 555 0199",
+      "contact": true
+    },
+    {
+      "text": "(04) 555 0199",
+      "contact": true
+    },
+    {
+      "text": "The vicar lives at the manse",
+      "contact": true
+    },
+    {
+      "text": "Home address on file",
+      "contact": true
+    },
+    {
+      "text": "© OpenStreetMap contributors",
+      "contact": false
+    },
+    {
+      "text": "ODbL 1.0",
+      "contact": false
+    },
+    {
+      "text": "osm:n123456789",
+      "contact": false
+    },
+    {
+      "text": "https://example.org/parish-notice",
+      "contact": false
+    },
+    {
+      "text": "NZ Gazette 1886, p. 0123",
+      "contact": false
+    },
+    {
+      "text": "release 2026-12-07",
+      "contact": false
+    },
+    {
+      "text": "location 169.03500",
+      "contact": false
+    }
+  ]
+}
