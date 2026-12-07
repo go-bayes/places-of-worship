@@ -1578,8 +1578,28 @@ fn reads_as_personal_detail(text: &str) -> bool {
                     .iter()
                     .take_while(|c| c.is_ascii_digit())
                     .count();
+                // or digit groups joined by spaces, hyphens or dots that total
+                // 7 to 15 digits, whatever the first digit; a single unbroken
+                // run is not
+                let mut inner = i + 1;
+                let (mut inner_digits, mut groups) = (0, 0);
+                while inner < chars.len()
+                    && (chars[inner].is_ascii_digit() || matches!(chars[inner], ' ' | '-' | '.'))
+                {
+                    if chars[inner].is_ascii_digit() {
+                        inner_digits += 1;
+                        if !chars[inner - 1].is_ascii_digit() {
+                            groups += 1;
+                        }
+                    }
+                    inner += 1;
+                }
+                let grouped = groups >= 2
+                    && (7..=15).contains(&inner_digits)
+                    && chars.get(inner) == Some(&')');
                 matches!(chars.get(i + 1), Some('0' | '+'))
                     || ((1..=4).contains(&code) && chars.get(i + 1 + code) == Some(&')'))
+                    || grouped
             }
             _ => false,
         };

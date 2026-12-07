@@ -46,7 +46,21 @@ export function readsAsTelephone(text: string): boolean {
     let code = i + 1;
     while (digit(chars[code])) code += 1;
     const dialling = code - i - 1 >= 1 && code - i - 1 <= 4 && chars[code] === ")";
-    const opens = chars[i] === "0" || chars[i] === "+" || (chars[i] === "(" && (chars[i + 1] === "0" || chars[i + 1] === "+" || dialling));
+    // or holds digit groups joined by spaces, hyphens or dots that total a
+    // telephone number's 7 to 15 digits, whatever the first digit ("(800-555-0199)");
+    // a single unbroken run ("(1796632638123)") is not
+    let inner = i + 1;
+    let innerDigits = 0;
+    let groups = 0;
+    while (inner < chars.length && (digit(chars[inner]) || " -.".includes(chars[inner]))) {
+      if (digit(chars[inner])) {
+        innerDigits += 1;
+        if (!digit(chars[inner - 1])) groups += 1;
+      }
+      inner += 1;
+    }
+    const grouped = groups >= 2 && innerDigits >= 7 && innerDigits <= 15 && chars[inner] === ")";
+    const opens = chars[i] === "0" || chars[i] === "+" || (chars[i] === "(" && (chars[i + 1] === "0" || chars[i + 1] === "+" || dialling || grouped));
     const startOk = opens && (i === 0 || !(digit(chars[i - 1]) || chars[i - 1] === "." || chars[i - 1] === ","));
     if (startOk) {
       let j = i;

@@ -119,6 +119,21 @@
       "kind": "telephone"
     },
     {
+      "text": "Call (800-555-0199) weekdays",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(021 555 0199)",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(04-499-1234)",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
       "text": "© OpenStreetMap contributors",
       "contact": false
     },
@@ -192,6 +207,10 @@
     },
     {
       "text": "opened (1886) and rebuilt 1902",
+      "contact": false
+    },
+    {
+      "text": "the place's serial (1796632638123) and (change 10432)",
       "contact": false
     }
   ]
