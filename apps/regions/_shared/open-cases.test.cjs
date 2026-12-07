@@ -21,37 +21,43 @@ function lift(startMarker) {
 let checks = 0;
 
 // a synthetic case of each precision, in a made-up town
-const base = { name: "Example Fellowship", tradition: "christian", reasons: ["location_coarse", "evidence_thin"], source: "Discovery run", credit: "Project team", state: "open_case" };
-const areaCase = { ...base, id: "oc_area_1", location_precision: "area", lat: -38.68649, lng: 176.07021, radius_m: 2000, area_name: "Exampletown" };
-const areaCase2 = { ...areaCase, id: "oc_area_2", name: "Example Temple", tradition: "hindu", lat: -38.68702, lng: 176.06988 };
-const streetCase = { ...base, id: "oc_street_1", location_precision: "street", lat: -41.2901, lng: 174.7772, radius_m: 300, area_name: "Example Street area" };
-const exactCase = { ...base, id: "oc_exact_1", location_precision: "exact", lat: -41.3, lng: 174.78, radius_m: null, area_name: null };
-const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_placed", lat: -41.31, lng: 174.79, radius_m: null };
+// (the public shape of docs/development/open-cases.md, section 3)
+const base = { name: "Example Fellowship", tradition: "christian", reasons: ["location_coarse", "evidence_thin"], credit: { kind: "source", label: "a discovery run" }, origin: "lead", opened: "2026-12-08" };
+const areaCase = { ...base, case_id: "oc-1", location_precision: "area", draw: "area", centre: { lat: -38.68649, lon: 176.07021 }, radius_m: 2000, area_label: "Exampletown" };
+const areaCase2 = { ...areaCase, case_id: "oc-2", name: "Example Temple", tradition: "hindu", centre: { lat: -38.68702, lon: 176.06988 } };
+const streetCase = { ...base, case_id: "oc-3", location_precision: "street", draw: "hollow_pin", centre: { lat: -41.2901, lon: 174.7772 }, radius_m: 300, area_label: "Example Street area" };
+const exactCase = { ...base, case_id: "oc-4", location_precision: "exact", draw: "point", centre: { lat: -41.3, lon: 174.78 }, radius_m: 0, area_label: null, credit: { kind: "contributor", label: null }, origin: "nomination" };
+const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_placed", draw: "point", centre: { lat: -41.31, lon: 174.79 }, radius_m: 0 };
 
 (async () => {
   const oc = await import(pathToFileURL(path.join(__dirname, "open-cases.js")).href);
 
   // 1. only the public keys survive; anything unreadable is left off (fails closed)
   {
+    assert.deepEqual([...oc.OPEN_CASE_KEYS].sort(), ["area_label", "case_id", "centre", "credit", "draw", "location_precision", "name", "opened", "origin", "radius_m", "reasons", "tradition"], "the contract's public key set");
     const leaky = { ...areaCase, address: "1 Example Road", contact: "someone@example.org", notes: "free text", author: "user_1", sensitivity: { queue: "private" } };
     const c = oc.sanitiseCase(leaky);
     assert.ok(c);
-    for (const key of Object.keys(c)) assert.ok(oc.OPEN_CASE_KEYS.includes(key), `${key} is a public key`);
-    assert.equal(c.address, undefined);
-    assert.equal(c.contact, undefined);
-    assert.equal(c.notes, undefined);
-    assert.equal(c.sensitivity, undefined);
-    assert.equal(oc.sanitiseCase({ ...areaCase, state: "held" }), null, "a held case is not drawn");
+    assert.deepEqual(Object.keys(c).sort(), ["area_label", "credit", "draw", "id", "lat", "lng", "location_precision", "name", "opened", "origin", "radius_m", "reasons", "tradition"]);
+    assert.equal(JSON.stringify(c).includes("Example Road"), false, "no address survives");
+    assert.equal(JSON.stringify(c).includes("example.org"), false, "no contact survives");
+    assert.equal(JSON.stringify(c).includes("free text"), false);
+    assert.equal(JSON.stringify(c).includes("private"), false);
+    assert.equal(oc.sanitiseCase({ ...areaCase, draw: "pin" }), null, "an unknown draw is not drawn");
     assert.equal(oc.sanitiseCase({ ...areaCase, location_precision: "geocoded" }), null, "an unknown precision is not drawn");
     assert.equal(oc.sanitiseCase({ ...areaCase, location_precision: undefined }), null);
-    assert.equal(oc.sanitiseCase({ ...areaCase, lat: "x" }), null);
-    assert.equal(oc.sanitiseCase({ ...areaCase, lat: 91 }), null);
-    assert.equal(oc.sanitiseCase({ ...areaCase, id: "<b>" }), null);
+    assert.equal(oc.sanitiseCase({ ...areaCase, centre: { lat: "x", lon: 1 } }), null);
+    assert.equal(oc.sanitiseCase({ ...areaCase, centre: { lat: 91, lon: 1 } }), null);
+    assert.equal(oc.sanitiseCase({ ...areaCase, centre: null }), null);
+    assert.equal(oc.sanitiseCase({ ...areaCase, case_id: "<b>" }), null);
+    assert.equal(oc.sanitiseCase({ ...areaCase, draw: "point" }).draw, "area", "an area case is never a point, whatever the draw says");
+    assert.equal(oc.sanitiseCase({ ...areaCase, name: null }).name, null, "a masked name stays masked");
+    assert.deepEqual(oc.sanitiseCase({ ...areaCase, credit: { kind: "user", label: "x" } }).credit, { kind: "anonymous", label: null });
     assert.equal(oc.sanitiseCase(null), null);
     assert.deepEqual(oc.sanitiseCase({ ...areaCase, reasons: ["evidence_thin", "<x>", 3] }).reasons, ["evidence_thin"]);
     assert.equal(oc.sanitiseCase({ ...areaCase, tradition: "Not A Code" }).tradition, "unknown");
     assert.equal(oc.sanitiseCase({ ...areaCase, radius_m: null }).radius_m, 2000, "an area without a radius still draws as an area");
-    checks += 17;
+    checks += 22;
   }
 
   // 2. placement by precision
@@ -63,14 +69,17 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     assert.equal(oc.STREET_PINS, true, "street cases are hollow pins");
     assert.equal(oc.placementOf(s(streetCase)), "street");
     assert.equal(oc.placementOf(s(streetCase), false), "area", "street pins off: the street case draws as an area");
-    checks += 6;
+    assert.equal(oc.placementOf(s({ ...streetCase, draw: "area" })), "area", "the backend's draw: area");
+    assert.equal(oc.placementOf(s({ ...exactCase, draw: "area", radius_m: 500 })), "area");
+    assert.equal(oc.placementOf(s({ ...streetCase, draw: "point" })), "area", "a street case is never a point");
+    checks += 9;
   }
 
   // 3. features: an area is never a pin; one badge per area with its count
   {
     const cases = [areaCase, areaCase2, streetCase, exactCase, placedCase].map(oc.sanitiseCase);
     const f = oc.caseFeatures(cases, false);
-    assert.deepEqual(f.points.features.map((x) => x.properties.id).sort(), ["oc_exact_1", "oc_placed_1"]);
+    assert.deepEqual(f.points.features.map((x) => x.properties.id).sort(), ["oc-4", "oc-5"]);
     assert.equal(f.streets.features.length, 0, "no street pins while street pins are off");
     assert.equal(f.badges.features.length, 2, "two areas: the town's two cases share one");
     const town = f.badges.features.find((x) => x.properties.count === 2);
@@ -78,7 +87,7 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     assert.equal(town.properties.icon, "oc-area-2");
     assert.deepEqual(town.geometry.coordinates, [176.07, -38.69], "the badge stands at the published centre, 0.01° for 2 km");
     for (const feature of [...f.points.features, ...f.badges.features]) {
-      assert.ok(!["oc_area_1", "oc_area_2", "oc_street_1"].includes(feature.properties.id), "no area or street case as a point");
+      assert.ok(!["oc-1", "oc-2", "oc-3"].includes(feature.properties.id), "no area or street case as a point");
     }
     assert.equal(f.areas.features.length, 2);
     assert.equal(f.areas.features[0].geometry.type, "Polygon");
@@ -103,9 +112,9 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     assert.ok(text.startsWith("Nominated, not yet checked"), "the status comes first");
     assert.ok(text.indexOf("Example Fellowship") > text.indexOf("Nominated, not yet checked"));
     assert.match(text, /Somewhere in Exampletown \(within about 2 km\)/);
-    assert.match(text, /We know the area, not the exact place\. What would settle it: A street address/);
-    assert.match(text, /Only one source mentions it so far\. What would settle it: A second source/);
-    assert.match(text, /Source: Discovery run · Credit: Project team/);
+    assert.match(text, /Only the area is known, not the place\. What would settle it: A street address/);
+    assert.match(text, /Only one weak source mentions it\. What would settle it: A second source/);
+    assert.match(text, /From a discovery run, 8 December 2026\./);
     assert.match(text, /Not counted in the totals/);
     assert.match(html, /data-oc-act="help">Can you help\?</);
     assert.match(html, /data-oc-act="community"[^>]*>Ask us to change this place</);
@@ -118,7 +127,14 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     assert.match(odd, /At the mark/);
     assert.match(oc.caseCardHtml(oc.sanitiseCase(streetCase), ctx), /On a street in Example Street area \(within about 300 m\)/);
     assert.match(oc.caseCardHtml(oc.sanitiseCase(placedCase), ctx), /Placed by a reviewer from the evidence/);
-    assert.match(oc.caseCardHtml(oc.sanitiseCase({ ...exactCase, name: "" }), ctx), /Name not recorded/);
+    assert.match(oc.caseCardHtml(oc.sanitiseCase({ ...exactCase, name: null }), ctx), /Name withheld/, "a masked name");
+    assert.match(oc.caseCardHtml(oc.sanitiseCase(exactCase), ctx), /Nominated by a contributor, 8 December 2026\./, "no contributor's name without one given");
+    assert.match(oc.caseCardHtml(oc.sanitiseCase({ ...exactCase, reasons: [] }), ctx), /No reviewer has checked it yet\./);
+    const reportForm = oc.reportFormHtml("oc-1", true);
+    assert.deepEqual([...reportForm.matchAll(/value="(\w+)"/g)].map((m) => m[1]), ["private_home", "not_worship", "wrong_details", "offensive"]);
+    assert.match(reportForm, /hidden from the map while a reviewer looks/);
+    assert.match(oc.reportFormHtml("oc-1", false), /A reviewer looks at your report\./);
+    assert.doesNotMatch(reportForm + oc.communityFormHtml("oc-1"), /<textarea|type="text"/, "no free text");
     // every reason has its words and what settles it
     for (const [code, r] of Object.entries(oc.REASONS)) {
       assert.ok(r.words && r.settles, `${code} has words and what settles it`);
@@ -127,14 +143,16 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     const group = oc.caseFeatures([areaCase, areaCase2].map(oc.sanitiseCase)).groups[0];
     const list = oc.areaListHtml(group, [areaCase, areaCase2].map(oc.sanitiseCase), ctx);
     assert.match(list, /2 places somewhere in Exampletown/);
-    assert.match(list, /data-oc-open="oc_area_1"/);
+    assert.match(list, /data-oc-open="oc-1"/);
     assert.match(list, /no pin is shown/);
     // signed out, help is a sign-in; the community request has three choices
     assert.match(oc.helpSignedOutHtml("../global/sign-in.html?return=x"), /href="\.\.\/global\/sign-in\.html\?return=x">Sign in</);
-    const form = oc.communityFormHtml("oc_area_1");
+    const form = oc.communityFormHtml("oc-1");
     assert.deepEqual([...form.matchAll(/value="(\w+)"/g)].map((m) => m[1]), ["mask", "jitter", "remove"]);
     assert.match(form, /Hide the name.*Show only a general area.*Remove it from the map/s);
-    checks += 27 + Object.keys(oc.REASONS).length;
+    checks += 33 + Object.keys(oc.REASONS).length;
+    // every code of the contract's reason table has its words
+    for (const code of ["not_yet_checked", "location_coarse", "location_street", "evidence_thin", "name_unconfirmed", "status_unknown", "identity_unresolved"]) assert.ok(oc.REASONS[code], code);
   }
 
   // 5. the one public query: unauthenticated, named by the contract, and its
@@ -143,7 +161,7 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     const sent = [];
     const fake = async (url, init) => {
       sent.push({ url, init });
-      return { json: async () => ({ status: "success", value: [{ ...areaCase, address: "1 Example Road" }, { ...areaCase, id: "bad id!" }] }) };
+      return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v1", cases: [{ ...areaCase, address: "1 Example Road" }, { ...areaCase, case_id: "bad id!" }] } }) };
     };
     const got = await oc.fetchCases("http://127.0.0.1:3210", { west: 1, south: 2, east: 3, north: 4 }, fake);
     assert.equal(sent.length, 1);
@@ -153,6 +171,7 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     assert.equal(got.length, 1);
     assert.equal(got[0].address, undefined);
     await assert.rejects(oc.fetchCases("http://127.0.0.1:3210", {}, async () => ({ json: async () => ({ status: "error" }) })));
+    await assert.rejects(oc.fetchCases("http://127.0.0.1:3210", {}, async () => ({ json: async () => ({ status: "success", value: [areaCase] }) })), "an answer not in the contract's shape draws nothing");
     // the asked-for bounds are padded and rounded, so a small pan asks again for nothing
     const q = oc.queryBounds({ west: 174.7, south: -41.4, east: 174.9, north: -41.2 });
     assert.deepEqual(q, { west: 174.65, south: -41.45, east: 174.95, north: -41.15 });
@@ -181,7 +200,7 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     globalThis.document = { createElement: () => ({ getContext: () => ctxStub }), documentElement: {} };
     let fetched = 0;
     const realFetch = globalThis.fetch;
-    globalThis.fetch = async () => { fetched += 1; return { json: async () => ({ status: "success", value: [areaCase, exactCase] }) }; };
+    globalThis.fetch = async () => { fetched += 1; return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v1", cases: [areaCase, exactCase] } }) }; };
     let opened = 0;
     const host = {
       map, maplibregl: { Popup: class { setLngLat() { return this; } setHTML() { return this; } addTo() { opened += 1; return this; } on() {} remove() {} getElement() { return null; } } },
@@ -203,10 +222,10 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     // a press on a mark with a counted dot under it opens nothing
     const click = handlers.find(([type, layer]) => type === "click" && layer === oc.OC_LAYERS.points)[2];
     dotUnder = true;
-    click({ point: { x: 1, y: 1 }, features: [{ properties: { id: "oc_exact_1" }, geometry: { coordinates: [174.78, -41.3] } }] });
+    click({ point: { x: 1, y: 1 }, features: [{ properties: { id: "oc-4" }, geometry: { coordinates: [174.78, -41.3] } }] });
     assert.equal(opened, 0, "the counted place keeps its priority");
     dotUnder = false;
-    click({ point: { x: 1, y: 1 }, features: [{ properties: { id: "oc_exact_1" }, geometry: { coordinates: [174.78, -41.3] } }] });
+    click({ point: { x: 1, y: 1 }, features: [{ properties: { id: "oc-4" }, geometry: { coordinates: [174.78, -41.3] } }] });
     assert.equal(opened, 1);
     ctl.setOn(false);
     assert.ok(Object.values(oc.OC_LAYERS).every((id) => layers[id].layout.visibility === "none"));

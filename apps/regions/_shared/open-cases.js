@@ -20,17 +20,19 @@
 //   already holds (no address is looked up), that draws its uncertainty
 //   circle when opened. STREET_PINS off draws street cases as areas
 
-// the backend's function names (lane contract, docs/development/open-cases.md)
+// the backend's function names (docs/development/open-cases.md, section 5)
 export const CONTRACT = {
   query: "openCases:inBounds",
   report: "openCases:report",
   request: "openCases:requestChange"
 };
-// the keys a public case may carry; anything else is dropped
+// the keys a public case carries (the contract's OPEN_CASE_PUBLIC_KEYS);
+// anything else is dropped before it is read
 export const OPEN_CASE_KEYS = Object.freeze([
-  "id", "name", "tradition", "location_precision", "lat", "lng", "radius_m",
-  "area_name", "reasons", "source", "credit", "nominated_at", "state"
+  "case_id", "name", "tradition", "location_precision", "draw", "centre",
+  "radius_m", "area_label", "reasons", "credit", "origin", "opened"
 ]);
+export const DRAWS = Object.freeze(["point", "area", "hollow_pin"]);
 export const PRECISIONS = Object.freeze(["exact", "street", "area", "reviewer_placed"]);
 // street cases draw as hollow pins; off, they draw as the area their radius gives
 export const STREET_PINS = true;
@@ -47,21 +49,21 @@ const AREA_MIN_RADIUS_M = 150;
 const AREA_FALLBACK_RADIUS_M = 2000;
 
 // each reason in plain words, with what would settle it
+// (the codes of the contract, docs/development/open-cases.md section 4)
 export const REASONS = Object.freeze({
-  location_coarse: { words: "We know the area, not the exact place.", settles: "A street address, or a photo of the building and where it was taken." },
-  evidence_thin: { words: "Only one source mentions it so far.", settles: "A second source, such as the congregation's own page, a notice or a visit." },
-  not_on_map: { words: "OpenStreetMap does not show a place of worship here.", settles: "Someone who knows the place confirming it is there." },
-  nominated: { words: "A contributor nominated it, and no reviewer has checked it yet.", settles: "A reviewer checking the evidence given with it." },
-  worship_unconfirmed: { words: "We are not yet sure worship takes place here.", settles: "A current service time, notice or visit." },
-  active_unknown: { words: "We do not know whether worship still happens here.", settles: "A recent service time, notice or visit." },
-  tradition_unknown: { words: "The tradition is not recorded.", settles: "The congregation's name or affiliation." },
-  name_unconfirmed: { words: "The name has not been checked.", settles: "A sign, notice or the congregation's own page." }
+  not_yet_checked: { words: "No reviewer has checked it yet.", settles: "A reviewer checking what was sent with it." },
+  location_coarse: { words: "Only the area is known, not the place.", settles: "A street address, or a point from someone who knows the place." },
+  location_street: { words: "Only the street is known.", settles: "The place's point on the street." },
+  evidence_thin: { words: "Only one weak source mentions it.", settles: "A second source, or someone who attends." },
+  name_unconfirmed: { words: "The name is not confirmed.", settles: "The place's own sign, website or notice." },
+  status_unknown: { words: "Not known whether worship still happens here.", settles: "A current service time, notice or visit." },
+  identity_unresolved: { words: "It may be the same as a place already on the map.", settles: "Someone who knows both places." }
 });
 const REASON_FALLBACK = { words: "No reviewer has checked it yet.", settles: "A reviewer checking the evidence." };
 
 // the words for where a case is, from its precision; never finer than it
 export function precisionWords(c, radiusWords = defaultRadiusWords) {
-  const area = c.area_name ? String(c.area_name) : "";
+  const area = c.area_label ? String(c.area_label) : "";
   const within = c.radius_m > 0 ? ` (within about ${radiusWords(c.radius_m)})` : "";
   switch (c.location_precision) {
     case "exact": return "At the mark";
@@ -77,35 +79,54 @@ function defaultRadiusWords(radiusM) {
 
 const ID_RX = /^[A-Za-z0-9:_-]{1,80}$/;
 const CODE_RX = /^[a-z][a-z0-9_]{0,40}$/;
+const CREDIT_KINDS = ["source", "contributor", "anonymous"];
+const text = (v, n = 200) => (typeof v === "string" ? v.slice(0, n) : null);
 // one case from the query, kept to the public keys and checked; anything
-// that does not read cleanly is left off the map (fails closed)
+// that does not read cleanly is left off the map (fails closed). the shape
+// the map reads: { id, name, tradition, location_precision, draw, lat, lng,
+// radius_m, area_label, reasons, credit: { kind, label }, origin, opened }
 export function sanitiseCase(raw) {
   if (!raw || typeof raw !== "object") return null;
-  const c = {};
-  for (const key of OPEN_CASE_KEYS) if (Object.prototype.hasOwnProperty.call(raw, key)) c[key] = raw[key];
-  if (typeof c.id !== "string" || !ID_RX.test(c.id)) return null;
-  if (c.state !== undefined && c.state !== "open_case") return null;
-  if (!PRECISIONS.includes(c.location_precision)) return null;
-  const lat = Number(c.lat);
-  const lng = Number(c.lng);
+  const r = {};
+  for (const key of OPEN_CASE_KEYS) if (Object.prototype.hasOwnProperty.call(raw, key)) r[key] = raw[key];
+  if (typeof r.case_id !== "string" || !ID_RX.test(r.case_id)) return null;
+  if (!PRECISIONS.includes(r.location_precision)) return null;
+  if (!DRAWS.includes(r.draw)) return null;
+  const centre = r.centre && typeof r.centre === "object" ? r.centre : {};
+  const lat = Number(centre.lat);
+  const lng = Number(centre.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
-  c.lat = lat;
-  c.lng = lng;
-  const r = Number(c.radius_m);
-  c.radius_m = Number.isFinite(r) && r > 0 ? Math.round(r) : null;
+  const radius = Number(r.radius_m);
+  const c = {
+    id: r.case_id,
+    // a name a community asked to mask comes as null
+    name: text(r.name),
+    tradition: typeof r.tradition === "string" && CODE_RX.test(r.tradition) ? r.tradition : "unknown",
+    location_precision: r.location_precision,
+    // an area or a street is never drawn finer than the backend allows, and
+    // an area case is never a point, whatever the draw says
+    draw: r.location_precision === "area" && r.draw !== "area" ? "area" : r.draw,
+    lat,
+    lng,
+    radius_m: Number.isFinite(radius) && radius > 0 ? Math.round(radius) : null,
+    area_label: text(r.area_label),
+    reasons: Array.isArray(r.reasons) ? r.reasons.filter((x) => typeof x === "string" && CODE_RX.test(x)).slice(0, 8) : [],
+    credit: r.credit && typeof r.credit === "object" && CREDIT_KINDS.includes(r.credit.kind) ? { kind: r.credit.kind, label: text(r.credit.label) } : { kind: "anonymous", label: null },
+    origin: r.origin === "lead" || r.origin === "nomination" ? r.origin : null,
+    opened: typeof r.opened === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.opened) ? r.opened : null
+  };
   // a place known only to an area or a street needs its radius to be drawn
-  if ((c.location_precision === "area" || c.location_precision === "street") && !c.radius_m) c.radius_m = AREA_FALLBACK_RADIUS_M;
-  c.name = typeof c.name === "string" ? c.name.slice(0, 200) : "";
-  c.tradition = typeof c.tradition === "string" && CODE_RX.test(c.tradition) ? c.tradition : "unknown";
-  c.reasons = Array.isArray(c.reasons) ? c.reasons.filter((x) => typeof x === "string" && CODE_RX.test(x)).slice(0, 8) : [];
-  for (const key of ["area_name", "source", "credit", "nominated_at"]) c[key] = typeof c[key] === "string" ? c[key].slice(0, 200) : null;
+  if (c.draw !== "point" && !c.radius_m) c.radius_m = AREA_FALLBACK_RADIUS_M;
   return c;
 }
 
 // how a case is drawn: "point", "area" or "street"
+// the backend's draw decides, within the precision: an area case is always
+// an area, and a street pin falls back to an area while STREET_PINS is off
 export function placementOf(c, streetPins = STREET_PINS) {
-  if (c.location_precision === "exact" || c.location_precision === "reviewer_placed") return "point";
-  if (c.location_precision === "street" && streetPins) return "street";
+  if (c.location_precision === "area") return "area";
+  if (c.draw === "point" && (c.location_precision === "exact" || c.location_precision === "reviewer_placed")) return "point";
+  if (c.draw === "hollow_pin" && c.location_precision === "street" && streetPins) return "street";
   return "area";
 }
 
@@ -146,7 +167,7 @@ export function caseFeatures(cases, streetPins = STREET_PINS) {
       const radius = Math.max(AREA_MIN_RADIUS_M, c.radius_m || AREA_FALLBACK_RADIUS_M);
       const centre = publishedCentre(c.lng, c.lat, radius);
       const key = `${centre[0]},${centre[1]},${radius}`;
-      if (!groups.has(key)) groups.set(key, { key, centre, radius, ids: [], area_name: c.area_name });
+      if (!groups.has(key)) groups.set(key, { key, centre, radius, ids: [], area_label: c.area_label });
       groups.get(key).ids.push(c.id);
     }
   }
@@ -167,13 +188,13 @@ function esc(value) {
 // the card of one case. ctx: traditionWords(key), radiusWords(m)
 export function caseCardHtml(c, ctx = {}) {
   const tradition = ctx.traditionWords ? ctx.traditionWords(c.tradition) : c.tradition;
-  const name = c.name || "Name not recorded";
-  const reasons = (c.reasons.length ? c.reasons : ["nominated"]).map((code) => REASONS[code] || REASON_FALLBACK);
+  const name = caseName(c);
+  const reasons = (c.reasons.length ? c.reasons : ["not_yet_checked"]).map((code) => REASONS[code] || REASON_FALLBACK);
   // two codes can share the fallback's words: each line says something new
   const seen = new Set();
   const lines = reasons.filter((r) => (seen.has(r.words) ? false : seen.add(r.words))).map((r) =>
     `<li><span class="oc-reason">${esc(r.words)}</span> <span class="oc-settles">What would settle it: ${esc(r.settles)}</span></li>`).join("");
-  const credit = [c.source ? `Source: ${esc(c.source)}` : "", c.credit ? `Credit: ${esc(c.credit)}` : ""].filter(Boolean).join(" · ");
+  const credit = creditWords(c);
   return `<div class="popup-header oc-header" data-drag-handle="true">` +
     `<p class="oc-status"><span class="oc-swatch" aria-hidden="true"></span>${STATUS_WORDS}</p>` +
     `<h2 class="popup-title">${esc(name)}</h2></div>` +
@@ -183,7 +204,7 @@ export function caseCardHtml(c, ctx = {}) {
     `<div class="place-attr"><dt class="place-attr-key">Where</dt><dd class="place-attr-val">${esc(precisionWords(c, ctx.radiusWords))}</dd></div>` +
     `</dl>` +
     `<h3 class="oc-sub">Why it is still open</h3><ul class="oc-reasons">${lines}</ul>` +
-    (credit ? `<p class="oc-credit">${credit}</p>` : "") +
+    (credit ? `<p class="oc-credit">${esc(credit)}</p>` : "") +
     `<p class="oc-note">${NOT_COUNTED_WORDS}</p>` +
     `<div class="oc-actions">` +
     `<button type="button" class="panel-action oc-help" data-oc-act="help">Can you help?</button>` +
@@ -192,13 +213,32 @@ export function caseCardHtml(c, ctx = {}) {
     `</div><div class="oc-slot" aria-live="polite"></div></div>`;
 }
 
+// the name, or why there is none
+export function caseName(c) {
+  return c.name ? c.name : "Name withheld";
+}
+// the source and credit line, from the structured credit and the day opened
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export function dayWords(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return "";
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+}
+export function creditWords(c) {
+  const who = c.credit.kind === "source"
+    ? (c.credit.label ? `From ${c.credit.label}` : "From a source the project read")
+    : c.credit.kind === "contributor" && c.credit.label ? `Nominated by ${c.credit.label}` : "Nominated by a contributor";
+  const when = dayWords(c.opened);
+  return when ? `${who}, ${when}.` : `${who}.`;
+}
+
 // the list of the cases in one area mark
 export function areaListHtml(group, cases, ctx = {}) {
   const n = cases.length;
-  const where = group.area_name ? `somewhere in ${esc(group.area_name)}` : "somewhere in this area";
+  const where = group.area_label ? `somewhere in ${esc(group.area_label)}` : "somewhere in this area";
   const items = cases.map((c) => {
     const tradition = ctx.traditionWords ? ctx.traditionWords(c.tradition) : c.tradition;
-    return `<li><button type="button" class="oc-list-item" data-oc-open="${esc(c.id)}"><span class="oc-list-name">${esc(c.name || "Name not recorded")}</span> <span class="oc-list-trad">${esc(tradition)}</span></button></li>`;
+    return `<li><button type="button" class="oc-list-item" data-oc-open="${esc(c.id)}"><span class="oc-list-name">${esc(caseName(c))}</span> <span class="oc-list-trad">${esc(tradition)}</span></button></li>`;
   }).join("");
   return `<div class="popup-header oc-header" data-drag-handle="true">` +
     `<p class="oc-status"><span class="oc-swatch" aria-hidden="true"></span>${STATUS_WORDS}</p>` +
@@ -226,6 +266,23 @@ export function communityFormHtml(caseId) {
     `<div class="oc-row"><button type="submit" class="panel-action">Send request</button></div></form>`;
 }
 
+// "Report this": a reason from a short list, never free text
+export const REPORT_REASONS = Object.freeze([
+  ["private_home", "It is a private home"],
+  ["not_worship", "It is not a place of worship"],
+  ["wrong_details", "The name, tradition or place is wrong"],
+  ["offensive", "It is offensive or a hoax"]
+]);
+export function reportFormHtml(caseId, signedIn) {
+  const options = REPORT_REASONS.map(([value, label], i) =>
+    `<label class="oc-choice"><input type="radio" name="oc-report-${esc(caseId)}" value="${value}"${i === 0 ? " checked" : ""}> ${label}</label>`).join("");
+  const after = signedIn
+    ? "The place is hidden from the map while a reviewer looks at your report."
+    : "A reviewer looks at your report. Signed in, a report also hides the place until then.";
+  return `<form class="oc-report-form" novalidate><fieldset><legend>What is wrong with it?</legend>${options}</fieldset>` +
+    `<p class="oc-slot-text">${after}</p><div class="oc-row"><button type="submit" class="panel-action">Send report</button></div></form>`;
+}
+
 // the public query: bounds in, cases out, each kept to the public keys
 export async function fetchCases(backend, bounds, fetchImpl = fetch) {
   const res = await fetchImpl(`${backend}/api/query`, {
@@ -234,8 +291,9 @@ export async function fetchCases(backend, bounds, fetchImpl = fetch) {
     body: JSON.stringify({ path: CONTRACT.query, args: bounds, format: "json" })
   });
   const body = await res.json().catch(() => ({}));
-  if (body.status !== "success" || !Array.isArray(body.value)) throw new Error("open cases did not load");
-  return body.value.map(sanitiseCase).filter(Boolean);
+  const value = body.status === "success" ? body.value : null;
+  if (!value || !Array.isArray(value.cases)) throw new Error("open cases did not load");
+  return value.cases.map(sanitiseCase).filter(Boolean);
 }
 async function sendMutation(backend, path, args, token, fetchImpl = fetch) {
   const headers = { "content-type": "application/json" };
@@ -484,7 +542,9 @@ export function start(host) {
         const form = slot.querySelector("form");
         if (form) form.addEventListener("submit", (e) => { e.preventDefault(); void request(c, form, slot); });
       } else if (what === "report") {
-        void report(c, slot, act);
+        slot.innerHTML = reportFormHtml(c.id, host.signedIn());
+        const form = slot.querySelector("form");
+        if (form) form.addEventListener("submit", (e) => { e.preventDefault(); void report(c, form, slot); });
       }
     });
   }
@@ -499,11 +559,13 @@ export function start(host) {
       slot.innerHTML = `<p class="oc-slot-text">The request did not send. Please try again later.</p>`;
     }
   }
-  async function report(c, slot, button) {
-    button.disabled = true;
+  async function report(c, form, slot) {
+    const picked = /** @type {HTMLInputElement | null} */ (form.querySelector("input[type=radio]:checked"));
+    const reason = picked ? picked.value : "";
+    if (!REPORT_REASONS.some(([v]) => v === reason)) return;
     const signedIn = host.signedIn();
     try {
-      await sendMutation(host.backend, CONTRACT.report, { caseId: c.id }, signedIn ? host.token() : null);
+      await sendMutation(host.backend, CONTRACT.report, { caseId: c.id, reason }, signedIn ? host.token() : null);
       if (signedIn) {
         cases.delete(c.id);
         draw();
@@ -513,7 +575,6 @@ export function start(host) {
       }
       if (host.announce) host.announce("Report sent.");
     } catch {
-      button.disabled = false;
       slot.innerHTML = `<p class="oc-slot-text">The report did not send. Please try again later.</p>`;
     }
   }
