@@ -32,6 +32,10 @@ async function observe(which, signedIn) {
     await openMainMap(page);
     const target = await findPlace(page);
     assert.ok(target, "the test place is not rendered");
+    // every place the base draws, and nothing more: the switch for places
+    // not yet confirmed is off by default, so no ring and no open case
+    const places = await page.evaluate(() => window.map.queryRenderedFeatures({ layers: ["pow-places-points"] }).map((f) => String(f.properties.name)).sort());
+    const otherLayers = await page.evaluate(() => window.map.getStyle().layers.map((l) => l.id).filter((id) => /^pow-oc-/.test(id) && window.map.getLayoutProperty(id, "visibility") !== "none"));
     await page.mouse.click(target.x, target.y);
     const card = page.locator(".place-card-popup").first();
     await card.waitFor({ state: "visible", timeout: 10000 });
@@ -44,6 +48,8 @@ async function observe(which, signedIn) {
     await page.waitForTimeout(500);
     const contribute = await page.locator("#contribute-panel").innerHTML();
     const out = {
+      places,
+      otherLayers,
       cardHtml,
       contribute,
       signIn: await page.locator("#contribute-sign-in").count(),
@@ -72,7 +78,17 @@ for (const [label, signedIn] of [["a signed-out visitor", false], ["a portal use
     assert.deepEqual(now.liveAttempts, []);
     assert.deepEqual(now.foreign, []);
     assert.deepEqual(now.errors, []);
+    assert.ok(now.places.length > 0, "places are drawn");
+    assert.deepEqual(now.places, base.places, "the base's places, no more and no fewer");
+    assert.deepEqual(now.otherLayers, [], "no open-case layer is drawn");
     assert.equal(now.cardHtml, base.cardHtml, "the card is the base's card");
-    assert.equal(now.contribute, base.contribute, "the contribute panel is the base's panel");
+    // the one deliberate change to the contribute panel: the invitation to
+    // add a missing place and the project's own route come before the
+    // openstreetmap editor. each section is the base's, word for word
+    const sections = (html) => html.replace(/<!--[\s\S]*?-->/g, "").match(/<(div|p) (id="[^"]+"|class="panel-note")[\s\S]*?<\/\1>(?=\s*(<div|<p|$))/g) || [];
+    const ids = (html) => sections(html).map((s) => (/id="([^"]+)"/.exec(s) || [, "panel-note"])[1]);
+    assert.deepEqual(ids(now.contribute), ["contribute-report", "contribute-routes", "panel-note", "contribute-osm-route", "contribute-minor"], "the project's route first, openstreetmap after it");
+    assert.deepEqual(ids(base.contribute), ["contribute-osm-route", "contribute-routes", "contribute-report", "panel-note", "contribute-minor"]);
+    assert.deepEqual([...sections(now.contribute)].sort(), [...sections(base.contribute)].sort(), "the contribute panel holds the base's sections, word for word");
   });
 }
