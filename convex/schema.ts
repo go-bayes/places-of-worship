@@ -1442,8 +1442,13 @@ export default defineSchema({
     at: v.number(),
     note: v.string(),
     signoff_hash: v.string(),
-    // the lead's withdrawal of this sign-off (b4): its imports are no longer
-    // taken on the rules; signing the source off again makes a new row
+    // a withdrawal (b4, appended since the round-5 repair): a later row naming
+    // the sign-off it withdraws by that row's signoff_hash, the lead's reason as
+    // its note. the earlier row is never edited; signing the source off again
+    // makes a new sign-off row (convex/lib/signoffs.ts)
+    withdraws: v.optional(v.string()),
+    // the withdrawal as a rounds-4/5 build patched it onto the sign-off row;
+    // read for history, never written
     withdrawn: v.optional(v.object({ by: v.id("users"), at: v.number(), reason: v.string() })),
   }).index("by_source", ["source"]),
 

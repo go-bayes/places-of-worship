@@ -28,6 +28,7 @@ import { drawSample, generalise, mintPlaceId, PRECISIONS, registrationCountry, t
 import { checkPlaceId } from "./lib/placeIdentifier";
 import { judgeIfToggled, ranByOf } from "./lib/judgements";
 import { laneWithNames, namesConfirmed, namesHash, rowNames } from "./lib/placeNames";
+import { latestWithdrawal, standingSignoff } from "./lib/signoffs";
 import { calendarOf, standingOf } from "./lib/contributorPage";
 
 const SIGNED_IN: readonly ProjectRole[] = ["ra", "reviewer", "pi", "curator", "admin"];
@@ -259,7 +260,7 @@ async function signoffFor(ctx: QueryCtx | MutationCtx, row: Doc<"place_changes">
     rows = await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect();
     reads?.signoffs.set(source, rows);
   }
-  return rows.find((s) => s.licence === claim.licence && s.attribution === claim.attribution && !s.withdrawn) ?? null;
+  return standingSignoff(rows, String(claim.licence ?? ""), String(claim.attribution ?? ""));
 }
 
 // an open import the lead's lane-1 batch takes without a reviewer's
@@ -902,6 +903,7 @@ export const prepareBatch = mutation({
     // batch, so the draw can be repeated from the pinned list
     const seed = sha256(canonicalJson({ by: String(user._id), now, serials, salt: Math.random() })).slice(0, 16);
     const sample = drawSample(serials, seed, size);
+    const sampleSet = new Set(sample);
     const batchId = `lane-1-${now}-${seed.slice(0, 8)}`;
     await ctx.db.insert("place_change_releases", {
       batch_id: batchId,
@@ -918,8 +920,10 @@ export const prepareBatch = mutation({
       sample_seed: seed,
       count: pinned.length,
       on_rules: onRules.size,
-      pinned: pinned.map((r) => ({ serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, on_rules: onRules.has(r.change_serial) })),
-      sample: pinned.filter((r) => sample.includes(r.change_serial)).map((r) => summary(r, user)),
+      // the pins as serials only: the batch row keeps each pin's hash and
+      // version, and the answer stays small at thousands of changes (s5)
+      pinned: pinned.map((r) => (onRules.has(r.change_serial) ? { serial: r.change_serial, on_rules: true } : { serial: r.change_serial, on_rules: false })),
+      sample: pinned.filter((r) => sampleSet.has(r.change_serial)).map((r) => summary(r, user)),
     };
   },
 });
@@ -943,7 +947,7 @@ async function pinMoved(ctx: MutationCtx, p: { serial: number; content_hash: str
     const claim = r.source_claim as { licence?: string; attribution?: string } | undefined;
     const source = sourceOf(claim);
     const w = source && claim ? await withdrawnSignoff(ctx, source, String(claim.licence ?? ""), String(claim.attribution ?? "")) : null;
-    if (w) withdrawn = `The lead withdrew the sign-off of source ${source} (${w.withdrawn!.reason}). Nothing was released; prepare the batch again.`;
+    if (w) withdrawn = `The lead withdrew the sign-off of source ${source} (${w.reason}). Nothing was released; prepare the batch again.`;
   }
   const expected = p.on_rules ? "open" : "accepted";
   const moved = r.state !== expected || (p.on_rules === true && !signoff) || r.content_hash !== p.content_hash || r.base_version !== p.base_version || r.lane === 3 || !!(await staleFor(ctx, r, reads));
@@ -1650,7 +1654,7 @@ export const signOffSource = mutation({
     assertText("attribution", attribution, 1000);
     assertText("note", args.note);
     // a withdrawn sign-off is history: signing the source off again makes a new one (b4)
-    const earlier = (await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect()).find((s) => s.licence === licence && s.attribution === attribution && !s.withdrawn);
+    const earlier = standingSignoff(await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect(), licence, attribution);
     if (earlier) return { source, signoff_hash: earlier.signoff_hash, by: pseudonymOf(earlier.by), at: earlier.at, repeated: true };
     const now = Date.now();
     const signoffHash = sha256(canonicalJson({ source, licence, attribution, by: String(user._id), at: now, note: args.note.trim() }));
@@ -1661,7 +1665,8 @@ export const signOffSource = mutation({
 
 // the lead withdraws a source's sign-off (b4): from then its imports are not
 // taken on the rules, and a prepared batch holding them is refused at release
-// with this reason. the sign-off row keeps its history; no state or verb is added
+// with this reason. the withdrawal is a new row naming the sign-off it
+// withdraws; no row is edited, and no state or verb is added
 export const withdrawSignOff = mutation({
   args: { expectedUserKey: v.string(), source: v.string(), licence: v.string(), attribution: v.string(), reason: v.string() },
   handler: async (ctx, args) => {
@@ -1671,23 +1676,23 @@ export const withdrawSignOff = mutation({
     if (reason.length < 3) throw new Error("A withdrawal of a sign-off needs a reason.");
     if (holdsPersonalDetail(reason)) throw new Error("The reason holds a personal detail (an email, a telephone number or words about a person). Write it without the detail.");
     const rows = await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", args.source.trim())).collect();
-    const current = rows.find((s) => s.licence === args.licence && s.attribution === args.attribution && !s.withdrawn);
+    const current = standingSignoff(rows, args.licence, args.attribution);
     if (!current) {
-      const done = rows.filter((s) => s.licence === args.licence && s.attribution === args.attribution && s.withdrawn).sort((a, b) => b.withdrawn!.at - a.withdrawn!.at)[0];
-      if (done) return { source: done.source, withdrawn: { by: pseudonymOf(done.withdrawn!.by), at: done.withdrawn!.at, reason: done.withdrawn!.reason }, repeated: true };
+      const done = latestWithdrawal(rows, args.licence, args.attribution);
+      if (done) return { source: args.source.trim(), withdrawn: { by: pseudonymOf(done.by), at: done.at, reason: done.reason }, repeated: true };
       throw new Error(`Source ${args.source} has no sign-off with that licence and attribution to withdraw.`);
     }
-    const withdrawn = { by: user._id, at: Date.now(), reason };
-    await ctx.db.patch(current._id, { withdrawn });
-    return { source: current.source, withdrawn: { by: pseudonymOf(user._id), at: withdrawn.at, reason }, repeated: false };
+    const at = Date.now();
+    // appended, never patched: the earlier sign-off row stays as it was
+    const signoffHash = sha256(canonicalJson({ source: current.source, licence: current.licence, attribution: current.attribution, by: String(user._id), at, note: reason, withdraws: current.signoff_hash }));
+    await ctx.db.insert("place_change_source_signoffs", { source: current.source, licence: current.licence, attribution: current.attribution, by: user._id, at, note: reason, signoff_hash: signoffHash, withdraws: current.signoff_hash });
+    return { source: current.source, withdrawn: { by: pseudonymOf(user._id), at, reason }, repeated: false };
   },
 });
 
 // the sign-off of this source that the lead withdrew most recently, if no sign-off stands
-async function withdrawnSignoff(ctx: QueryCtx | MutationCtx, source: string, licence: string, attribution: string): Promise<Doc<"place_change_source_signoffs"> | null> {
-  const rows = (await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect()).filter((s) => s.licence === licence && s.attribution === attribution);
-  if (rows.some((s) => !s.withdrawn)) return null;
-  return rows.filter((s) => s.withdrawn).sort((a, b) => b.withdrawn!.at - a.withdrawn!.at)[0] ?? null;
+async function withdrawnSignoff(ctx: QueryCtx | MutationCtx, source: string, licence: string, attribution: string): Promise<{ by: Id<"users">; at: number; reason: string } | null> {
+  return latestWithdrawal(await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect(), licence, attribution);
 }
 
 // the sources of open imports, for the lead's panel: each source, licence and
@@ -1709,9 +1714,9 @@ export const importSources = query({
     for (const [k, n] of open) {
       const [source, licence, attribution] = JSON.parse(k) as [string, string, string];
       const signoffs = await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect();
-      const s = signoffs.find((x) => x.licence === licence && x.attribution === attribution && !x.withdrawn) ?? null;
-      const w = s ? null : signoffs.filter((x) => x.licence === licence && x.attribution === attribution && x.withdrawn).sort((a, b) => b.withdrawn!.at - a.withdrawn!.at)[0] ?? null;
-      sources.push({ source, licence, attribution, open: n, clean: clean.get(k) ?? 0, signed_off: s ? { by: pseudonymOf(s.by), at: s.at } : null, withdrawn: w ? { by: pseudonymOf(w.withdrawn!.by), at: w.withdrawn!.at, reason: w.withdrawn!.reason } : null });
+      const s = standingSignoff(signoffs, licence, attribution);
+      const w = s ? null : latestWithdrawal(signoffs, licence, attribution);
+      sources.push({ source, licence, attribution, open: n, clean: clean.get(k) ?? 0, signed_off: s ? { by: pseudonymOf(s.by), at: s.at } : null, withdrawn: w ? { by: pseudonymOf(w.by), at: w.at, reason: w.reason } : null });
     }
     return { sources: sources.sort((a, b) => a.source.localeCompare(b.source)) };
   },
