@@ -271,7 +271,13 @@ async function openQueue29(t) {
   await t.page.waitForTimeout(400);
   await t.page.click("#pow-queue-open");
   const pane = t.page.locator(".pow-queue");
-  await pane.locator('[data-lane="1"]').click({ timeout: 30000 });
+  try {
+    await pane.locator('[data-lane="1"]').click({ timeout: 30000 });
+  } catch (error) {
+    // what the page showed instead of the lanes: the queue's own message, or no queue
+    const shown = await t.page.evaluate(() => ({ queue: document.querySelector(".pow-queue")?.innerText?.slice(0, 400) ?? null, signedIn: document.body.classList.contains("pow-signed-in"), note: document.querySelector(".pow-session-note")?.textContent ?? null })).catch(() => null);
+    throw new Error(`the queue's lanes did not show: ${JSON.stringify(shown)}; ${String(error).split("\n")[0]}`);
+  }
   return pane;
 }
 const position = (page) => page.evaluate(() => {
@@ -356,9 +362,14 @@ test("a3 check (laptop): N pressed while the next page loads moves one item per 
   for (let n = items.filter((c) => !c.blocked).length; n < 62; n += 1) await proposeNew29("kit-ra");
   const t = await open(LAPTOP);
   await signInAs(t.page, "kit-reviewer");
-  // pages after the first answer slowly
+  // the queue's pages after the first answer slowly. only the queue's: the
+  // map's other paged reads (its released places, read a page at a time
+  // before the panel settles) also send a cursor, and holding each of those
+  // 1.5 s made when the lanes appeared depend on how many places earlier
+  // tests had released
   await t.page.route("**/api/query", async (route) => {
-    if (/"cursor":"/.test(route.request().postData() || "")) await new Promise((r) => setTimeout(r, 1500));
+    const body = route.request().postData() || "";
+    if (/"path":"placeChanges:queue"/.test(body) && /"cursor":"/.test(body)) await new Promise((r) => setTimeout(r, 1500));
     return route.continue();
   });
   await openQueue29(t);

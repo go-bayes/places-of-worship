@@ -227,6 +227,8 @@ async function decideYes(page) {
   const ref = await page.locator(BR_CARD).first().getAttribute("data-ref");
   await page.fill(BR_EVIDENCE, "https://example.org/kit-timing evidence line");
   await page.keyboard.press("Escape");
+  // no answer is taken before the guide shows, and the guard restarts when it paints
+  await page.locator(`${BR_CARD}[data-full="true"]`).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(SETTLE_WAIT_MS);
   await page.keyboard.press("y");
   await page.waitForFunction((was) => document.querySelector(".br-pane article.br-card")?.getAttribute("data-ref") !== was, ref, { polling: 16, timeout: 15000 });

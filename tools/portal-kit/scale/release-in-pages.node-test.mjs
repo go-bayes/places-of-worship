@@ -154,7 +154,13 @@ async function stepRelease(n) {
   const prepared = await call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 });
   const prepareMs = Date.now() - t0;
   for (const s of serials) assert.ok(prepared.pinned.some((p) => p.serial === s), `change ${s} pinned`);
-  const wrong = prepared.sample[0].serial;
+  // the batch pins every accepted lane-1 change, those other tests left among
+  // them, and its sample is drawn from all of them: the change marked wrong
+  // is one of this test's own, whose place (change:<serial>) is known here
+  // (a sampled change of another test's, on an existing place, has another key)
+  const own = new Set(serials);
+  const wrong = prepared.sample.find((s) => own.has(s.serial))?.serial;
+  assert.ok(wrong, `the sample of ${prepared.sample.length} holds one of this test's ${n} changes`);
   const verdicts = prepared.sample.map((s) => ({ serial: s.serial, verdict: s.serial === wrong ? "wrong" : "right" }));
   const first = await callOnce("kit-lead", "mutation", "placeChanges:releaseBatch", { batchId: prepared.batch_id, verdicts, note: "" });
   assert.equal(first.status, "releasing", "a batch of this size is released in steps");

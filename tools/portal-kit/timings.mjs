@@ -256,6 +256,10 @@ async function batchReviewRun(browser, profile, token) {
   // one key, timed to the frame after each change it makes
   const timeKey = async (key, prepare) => {
     if (prepare) await prepare();
+    // the panel takes no answer before the card's guide shows, and its settle
+    // guard restarts when the guide paints: a batch opened on its first page
+    // may still be fetching the next card's guide, so the key waits for it
+    await page.locator(`${BR.card}[data-full="true"]`).first().waitFor({ timeout: 15000 });
     await page.waitForTimeout(SETTLE_WAIT_MS);
     const was = await page.locator(BR.card).first().getAttribute("data-ref");
     await page.evaluate(({ was, sel }) => {

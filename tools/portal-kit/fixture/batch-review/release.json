@@ -1,0 +1,275 @@
+{
+  "schema": "batch-review-import/1",
+  "note": "Synthetic: fictitious places in an invented region, for the panel's release and municipality tests (round 3 of the batch-review climb). No real source, place, person or coordinate.",
+  "batches": [
+    {
+      "batch": {
+        "batch_id": "fx-release:2026-12:batch-01",
+        "card_count": 3,
+        "import_digest": "sha256:e78a3755999ff9e9e4a246c0ad20b18a7889ea4b3ce963fb874b9f4d37c20589",
+        "label": "fixture-release-and-municipality",
+        "licence": {
+          "line": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted",
+          "status": "accepted"
+        },
+        "manifest_hash": "sha256:92282e7ba3ecbceacb5ad3140f10b539b0cc36538571c091c5ad9e8caeb46d7d",
+        "policy": {
+          "coordinates_withheld": false,
+          "group_signoff_allowed": true,
+          "licence_status": "accepted",
+          "release_allowed": true
+        },
+        "prior_draws": 0,
+        "review_location": "preview",
+        "screen_code": {
+          "commit": "fixture-screen-code",
+          "dirty": false
+        },
+        "source_id": "fx-release"
+      },
+      "cards": [
+        {
+          "candidate_ref": "candidate:fx-release:R001",
+          "card": {
+            "details": [
+              {
+                "label": "State",
+                "value": "held"
+              },
+              {
+                "label": "Holds",
+                "value": "sensitivity flag"
+              },
+              {
+                "label": "Sensitivity grounds",
+                "value": "it is unclear which place or map entry this record is, or how to classify it"
+              },
+              {
+                "label": "Worship use",
+                "value": "in use"
+              },
+              {
+                "label": "Licence",
+                "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+              },
+              {
+                "label": "Why a candidate",
+                "value": "A candidate because the fixture register lists it under its category 'Chapel'."
+              },
+              {
+                "label": "Claim 1: existence",
+                "value": "exists. The fixture register lists Hillside Fellowship Hall (fixture) under its category 'Chapel'."
+              }
+            ],
+            "guides": {
+              "dont": [
+                "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+                "Social pages with no post in the last year, or event pages for a one-off service.",
+                "Street View imagery more than a few years old without another check (the date shows in Street View)."
+              ],
+              "how": [
+                {
+                  "id": "chk-8e24ec29a6",
+                  "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+                },
+                {
+                  "id": "chk-70a499b4e3",
+                  "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+                },
+                {
+                  "id": "chk-edff7de00d",
+                  "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+                }
+              ],
+              "status": "draft",
+              "why": [
+                "Release fixture register (fictitious; tests only) lists it as in use.",
+                "Held only because its classification is uncertain: a yes with evidence releases it in full, marked provisional."
+              ]
+            },
+            "kind": "standard",
+            "links": [],
+            "location": {
+              "lat": -48.71,
+              "lon": -123.41
+            },
+            "municipality": "Fixture Vale (fictitious)",
+            "name": "Hillside Fellowship Hall (fixture)",
+            "tiles": "allowed"
+          },
+          "card_hash": "sha256:8a4201bb91979f62a6e6790d654f553d1a1e4e072735289448a34aea6e2101d1",
+          "flags": [
+            "classification_uncertain"
+          ],
+          "group": "needs_you",
+          "holds": [
+            "sensitivity_flag"
+          ],
+          "needs_evidence_on_yes": true,
+          "policy": {
+            "coordinates_withheld": false,
+            "release_allowed": true
+          },
+          "preview_card_digest": "sha256:4342d162adab760325c3a8e0b6039c46d854141e59b2d102c8561a4dd53cb199",
+          "release_on_yes": true,
+          "sample": null,
+          "seq": 1
+        },
+        {
+          "candidate_ref": "candidate:fx-release:R002",
+          "card": {
+            "details": [
+              {
+                "label": "State",
+                "value": "undecided"
+              },
+              {
+                "label": "Worship use",
+                "value": "in use"
+              },
+              {
+                "label": "Licence",
+                "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+              },
+              {
+                "label": "Why a candidate",
+                "value": "A candidate because the fixture register lists it under its category 'Chapel'."
+              },
+              {
+                "label": "Claim 1: existence",
+                "value": "exists. The fixture register lists Riverbend Chapel (fixture) under its category 'Chapel'."
+              }
+            ],
+            "guides": {
+              "dont": [
+                "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+                "Social pages with no post in the last year, or event pages for a one-off service.",
+                "Street View imagery more than a few years old without another check (the date shows in Street View)."
+              ],
+              "how": [
+                {
+                  "id": "chk-8e24ec29a6",
+                  "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+                },
+                {
+                  "id": "chk-70a499b4e3",
+                  "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+                },
+                {
+                  "id": "chk-edff7de00d",
+                  "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+                }
+              ],
+              "status": "draft",
+              "why": [
+                "Release fixture register (fictitious; tests only) lists it as in use.",
+                "No OpenStreetMap entry was found nearby, so it may be new to the map."
+              ]
+            },
+            "kind": "standard",
+            "links": [],
+            "location": {
+              "lat": -48.72,
+              "lon": -123.42
+            },
+            "municipality": "Fixture Vale (fictitious)",
+            "name": "Riverbend Chapel (fixture)",
+            "tiles": "allowed"
+          },
+          "card_hash": "sha256:8afb9c9f3b450133be46443dee51a221199a66c80c84e11f5d4ac0932f3523f7",
+          "flags": [],
+          "group": "needs_you",
+          "holds": [],
+          "needs_evidence_on_yes": false,
+          "policy": {
+            "coordinates_withheld": false,
+            "release_allowed": true
+          },
+          "preview_card_digest": "sha256:33b09611fd69f2ecae6d7203b1a478366dfd75c4507c92e04d5f0fdb9982185c",
+          "release_on_yes": false,
+          "sample": null,
+          "seq": 2
+        },
+        {
+          "candidate_ref": "candidate:fx-release:R003",
+          "card": {
+            "details": [
+              {
+                "label": "State",
+                "value": "settled"
+              },
+              {
+                "label": "Worship use",
+                "value": "in use"
+              },
+              {
+                "label": "Licence",
+                "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+              },
+              {
+                "label": "Why a candidate",
+                "value": "A candidate because the fixture register lists it under its category 'Chapel'."
+              },
+              {
+                "label": "Claim 1: existence",
+                "value": "exists. The fixture register lists Lakeshore Meeting House (fixture) under its category 'Chapel'."
+              }
+            ],
+            "guides": {
+              "dont": [
+                "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+                "Social pages with no post in the last year, or event pages for a one-off service.",
+                "Street View imagery more than a few years old without another check (the date shows in Street View)."
+              ],
+              "how": [
+                {
+                  "id": "chk-8e24ec29a6",
+                  "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+                },
+                {
+                  "id": "chk-70a499b4e3",
+                  "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+                },
+                {
+                  "id": "chk-edff7de00d",
+                  "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+                }
+              ],
+              "status": "draft",
+              "why": [
+                "Release fixture register (fictitious; tests only) lists it as in use, with nothing that needs a read."
+              ]
+            },
+            "kind": "standard",
+            "links": [],
+            "location": {
+              "lat": -48.73,
+              "lon": -123.43
+            },
+            "municipality": "Fixture Lake (fictitious)",
+            "name": "Lakeshore Meeting House (fixture)",
+            "tiles": "allowed"
+          },
+          "card_hash": "sha256:c753889c125ff8dff197407a35b3f415be36dc6b4d59a15ed42b9f654f474c1d",
+          "flags": [],
+          "group": "ready",
+          "holds": [],
+          "needs_evidence_on_yes": false,
+          "policy": {
+            "coordinates_withheld": false,
+            "release_allowed": true
+          },
+          "preview_card_digest": "sha256:0c8dc5fd47c69b8cec158d4cca083c62968ed9de8a18b7e5b7bc985a8cf977e2",
+          "release_on_yes": false,
+          "sample": "eligible",
+          "seq": 3
+        }
+      ],
+      "counts": {
+        "needs_you": 2,
+        "other": 0,
+        "ready": 1
+      }
+    }
+  ]
+}

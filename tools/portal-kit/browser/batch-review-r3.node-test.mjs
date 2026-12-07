@@ -1,0 +1,468 @@
+// round 3 of the batch-review climb: the panel's repairs, each run in every
+// engine named. c1 the first card paints after the first page of cards; c2
+// after a sign-off the open session regroups, the cards marked wrong in
+// Needs you; c3 a stale draw never blocks a sign-off; c4 a decision clears
+// Later; c5 nothing on the card is hidden when it opens; c6 axe on the list,
+// the card, History and the sign-off at both sizes; c7 the wording of the
+// chain line, the sign-off on each card and the cards left; c8 the release
+// fixture's held card and municipality, operated; c9 the portal pages on a
+// preview host carry no early connection to the live backend. synthetic
+// batches only; the stub tests use the shared stand-in
+// (lib/batch-review-stub.mjs) and the kit tests the kit's loopback backend
+// with a fresh copy of a kit fixture for each engine
+import assert from "node:assert/strict";
+import test, { after, before } from "node:test";
+import { createRequire } from "node:module";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from "../lib/browser.mjs";
+import { KEYS_PATH } from "../lib/backend.mjs";
+import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
+import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { FIXTURE, HARNESS_HTML, HARNESS_PATH, card as stubCard, installStub, row as stubRow } from "../lib/batch-review-stub.mjs";
+
+const ROOT = process.env.POW_KIT_ROOT || process.cwd();
+const OUT = join(ROOT, "tools/portal-kit/out");
+mkdirSync(OUT, { recursive: true });
+const FIXTURE_DIR = join(ROOT, "tools/portal-kit/fixture/batch-review");
+const IMPORT_ENTRY = join(ROOT, "tools/batch-review/import.mjs");
+const HARNESS = `${SITE}${HARNESS_PATH}`;
+const RUN = `${process.pid.toString(36)}${Date.now().toString(36)}`;
+const SIZES = [["1280×800", LAPTOP], ["375×812", PHONE]];
+
+async function call(kind, path, args, subject) {
+  const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD);
+  const res = await fetch(`${cloud}/api/${kind}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${mintToken(loadOrCreateKeys(KEYS_PATH), subject)}` }, body: JSON.stringify({ path, args, format: "json" }) });
+  const out = await res.json();
+  if (out.status !== "success") throw new Error(out.errorMessage);
+  return out.value;
+}
+// whether the kit's backend holds the batch-review functions (asked before
+// any test is registered)
+async function backendHasBatchReview() {
+  if (process.env.POW_KIT_NO_BACKEND === "1" || !process.env.POW_KIT_CLOUD) return false;
+  try { await call("query", "batchReview:listBatches", {}, "kit-lead"); return true; } catch { return false; }
+}
+const onBackend = (await backendHasBatchReview()) && existsSync(IMPORT_ENTRY) ? false : "needs the kit's backend with the batch-review functions and the import entry";
+let AXE = null;
+try { AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js"); } catch {}
+
+const liveAttempts = [];
+const browsers = {};
+const absent = (engine) => (engineInstalled(engine) ? false : `${engine} is not installed on this machine`);
+before(async () => { for (const e of ENGINES) if (!absent(e)) browsers[e] = await launch(e); });
+after(async () => {
+  for (const b of Object.values(browsers)) await b.close();
+  assert.deepEqual(liveAttempts, [], "no request or socket may reach a hosted backend");
+});
+
+// ---- the stand-in's harness -------------------------------------------------
+async function openStub(engine, size = LAPTOP, fixture = FIXTURE) {
+  const opts = engine === "firefox" ? { ...size, isMobile: undefined } : size;
+  const ctx = await browsers[engine].newContext(opts);
+  const errors = [];
+  await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+  await ctx.route(HARNESS, (route) => route.fulfill({ status: 200, contentType: "text/html", body: HARNESS_HTML }));
+  await ctx.addInitScript(installStub, fixture);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(HARNESS);
+  await page.waitForFunction(() => window.__ready === true);
+  return { ctx, page, errors };
+}
+async function openPanel(page) {
+  await page.evaluate(() => window.__open());
+  await page.locator(".br-batch").first().waitFor();
+}
+async function settled(page) {
+  await page.locator('.br-card[data-full="true"]').waitFor();
+  await page.waitForTimeout(350);
+}
+const title = (page) => page.locator("#br-card-title").innerText();
+const state = (page) => page.locator("#br-card-state").innerText();
+const status = (page) => page.locator("#br-status").innerText();
+
+// a stand-in batch of 22: two Needs you, twenty Ready and eligible, so a
+// sample of 20 may hold up to two wrong
+function bigFixture() {
+  const f = structuredClone(FIXTURE);
+  const id = "synth-big batch-01";
+  f.batches.push({ ...structuredClone(f.batches[0]), batch_id: id, source_id: "synth-big", label: "synthetic-big" });
+  f.cards[id] = Array.from({ length: 22 }, (_, k) => {
+    const seq = k + 1;
+    const r = { ...stubRow(seq, seq <= 2 ? "needs_you" : "ready"), card: stubCard(seq) };
+    r.candidate_ref = `synth-big:c${seq}`;
+    r.card_hash = `sha256:${"b".repeat(8)}${seq}`;
+    r.preview_card_digest = `sha256:${"e".repeat(8)}${seq}`;
+    return r;
+  });
+  return f;
+}
+
+// ---- the kit's backend ----------------------------------------------------------
+// a copy of a kit fixture under batch ids of its own, loaded through the
+// import entry (each engine's pass decides in its own batches)
+function importCopy(name, tag) {
+  const data = JSON.parse(readFileSync(join(FIXTURE_DIR, name), "utf8"));
+  // a batch id names its source before the first colon
+  // a batch id names its source before the first colon, and each card's ref its source after the first
+  for (const b of data.batches) {
+    const was = b.batch.source_id;
+    b.batch.source_id = `fx-r3${tag}-${RUN}-${was.replace(/^fx-/, "")}`;
+    b.batch.batch_id = `${b.batch.source_id}:${b.batch.batch_id.split(":").slice(1).join(":")}`;
+    for (const c of b.cards) c.candidate_ref = c.candidate_ref.replace(`:${was}:`, `:${b.batch.source_id}:`);
+  }
+  const dir = mkdtempSync(join(tmpdir(), "br-r3-"));
+  const file = join(dir, "import.json");
+  writeFileSync(file, JSON.stringify(data));
+  const r = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", file], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  return data;
+}
+async function signedIn(engine, subject, size = LAPTOP) {
+  const ctx = await browsers[engine].newContext(size);
+  await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(`${SITE}/apps/global/sign-in.html?return=${encodeURIComponent(`${SITE}/apps/global/#map=16/-41.2780/174.7790`)}`);
+  await page.click(`button[data-subject="${subject}"]`);
+  await page.waitForURL(/\/apps\/global\//);
+  await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+  const note = page.locator("#onboard-dismiss");
+  if (await note.isVisible().catch(() => false)) await note.click();
+  await page.click("#contribute-toggle");
+  await page.locator("#pow-batch-review-open").click();
+  await page.locator(".br-batch").first().waitFor({ timeout: 15000 });
+  return { ctx, page, errors };
+}
+async function openKitBatch(page, id) {
+  await page.click(`.br-batch[data-batch-id="${id}"]`);
+  await page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
+  await page.waitForTimeout(350);
+}
+// a yes, with evidence typed whatever the card needs
+async function yes(page, text = "https://example.org/fixture-evidence line") {
+  await page.fill("#br-evidence", text);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("y");
+}
+const savedCount = (page) => page.evaluate(() => Number(document.querySelector(".br-pane")?.dataset.saved || 0));
+async function untilSaved(page, n) {
+  await page.waitForFunction((k) => Number(document.querySelector(".br-pane")?.dataset.saved || 0) >= k, n, { timeout: 15000 });
+}
+async function backToBatches(page) {
+  await page.click('[data-view="batches"]');
+  await page.locator(".br-batch").first().waitFor();
+}
+
+for (const engine of ENGINES) {
+  test(`c1 (${engine}): the first card paints after the first page of cards; the later pages load behind it, in the panel's order, and no card is skipped while they load`, { skip: absent(engine) }, async () => {
+    const t = await openStub(engine);
+    try {
+      // every page after the first answers 3 s late
+      await t.page.evaluate(() => { window.__brPageDelay = 3000; window.__brDone = false; new MutationObserver(() => { if (document.querySelector("#br-done")) window.__brDone = true; }).observe(document.body, { childList: true, subtree: true }); });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await t.page.locator(".br-card").waitFor();
+      assert.equal(await t.page.evaluate(() => window.__brPagesAnswered), 1, "the card painted on the first page alone");
+      assert.equal(await title(t.page), "Synthetic Chapel 1");
+      assert.match(await state(t.page), /^Card 1 of 7 · Needs you/);
+      // the last Needs you card of the first page decided while the rest load:
+      // the panel waits for them, and opens the next Needs you card, not the end
+      await settled(t.page);
+      await t.page.keyboard.press("j");
+      await settled(t.page);
+      assert.equal(await title(t.page), "Synthetic Chapel 2");
+      await t.page.keyboard.press("y");
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3", null, { timeout: 15000 });
+      assert.equal(await t.page.evaluate(() => window.__brDone), false, "the end of Needs you never showed while cards were loading");
+      assert.equal(await t.page.evaluate(() => window.__brPagesAnswered), 4, "every page loaded");
+      // the panel's order once every page is in: Needs you, then Ready, then the rest
+      const seen = [await title(t.page)];
+      for (let i = 0; i < 4; i += 1) { await t.page.keyboard.press("j"); seen.push(await title(t.page)); }
+      assert.deepEqual(seen, ["Synthetic Chapel 3", "Synthetic Chapel 4", "Synthetic Chapel 5", "Synthetic Chapel 6", "Synthetic Chapel 7"]);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`c5 (${engine}): at 1280×800 and 375×812, when a card opens, the point at each tick, at the guide's draft line and at the guide's last line is that element (nothing covers it)`, { skip: absent(engine) }, async () => {
+    for (const [label, size] of SIZES) {
+      const t = await openStub(engine, size);
+      try {
+        await openPanel(t.page);
+        await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+        await settled(t.page);
+        const problems = await t.page.evaluate(() => {
+          const out = [];
+          const H = window.innerHeight;
+          const W = window.innerWidth;
+          /** the element at a point is el, inside it, or the label that holds it */
+          const probe = (el, name, x, y) => {
+            if (!(y >= 0 && y < H && x >= 0 && x < W)) { out.push(`${name}: outside the screen at ${Math.round(x)},${Math.round(y)}`); return; }
+            const hit = document.elementFromPoint(x, y);
+            if (!(hit && (hit === el || el.contains(hit) || hit.closest("label")?.contains(el)))) out.push(`${name}: covered at ${Math.round(x)},${Math.round(y)} by ${hit ? hit.id || hit.className || hit.tagName : "nothing"}`);
+          };
+          // each line box of a piece of text: its last line is probed at its middle
+          const lastLine = (el) => { const r = document.createRange(); r.selectNodeContents(el); const rects = Array.from(r.getClientRects()).filter((x) => x.width > 0); return rects[rects.length - 1] || el.getBoundingClientRect(); };
+          document.querySelectorAll('input[name="br-tick"]').forEach((el, i) => { const r = el.getBoundingClientRect(); probe(el, `tick ${i + 1}`, r.left + r.width / 2, r.top + r.height / 2); });
+          const draft = document.querySelector("#br-guide-draft");
+          if (!draft) out.push("the draft line is missing");
+          else { const r = lastLine(draft); probe(draft, "the draft line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); }
+          const last = document.querySelector("#br-dont li:last-child");
+          if (!last) out.push("the guide's last line is missing");
+          else { const r = lastLine(last); probe(last, "the guide's last line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); probe(last, "the guide's last line (its end)", r.right - 2, r.top + r.height / 2); }
+          return out;
+        });
+        await t.page.screenshot({ path: join(OUT, `batch-review-c5-${size.viewport.width}-${engine}.png`) });
+        assert.deepEqual(problems, [], label);
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    }
+  });
+
+  test(`c6 (${engine}): axe finds no serious or critical violation on the batch list, the card, card and batch history and the sign-off, at 1280×800 and 375×812`, { skip: absent(engine) }, async () => {
+    assert.ok(AXE, "axe-core is installed for the kit");
+    for (const [label, size] of SIZES) {
+      const t = await openStub(engine, size);
+      try {
+        await t.page.addInitScript({ content: readFileSync(AXE, "utf8") });
+        await t.page.reload();
+        await t.page.waitForFunction(() => window.__ready === true && Boolean(window.axe));
+        const run = () => t.page.evaluate(async () => (await window.axe.run(".br-pane", { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`));
+        await openPanel(t.page);
+        const found = { list: await run() };
+        await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+        await settled(t.page);
+        found.card = await run();
+        await t.page.keyboard.press("h");
+        await t.page.locator("#br-history-title").waitFor();
+        found.cardHistory = await run();
+        await t.page.click('[data-view="batch-history"]');
+        await t.page.locator("#br-history-title").waitFor();
+        found.batchHistory = await run();
+        await t.page.click('[data-view="signoff"]');
+        await t.page.locator("#br-signoff-why").waitFor();
+        found.signoff = await run();
+        assert.deepEqual(found, { list: [], card: [], cardHistory: [], batchHistory: [], signoff: [] }, label);
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    }
+  });
+
+  test(`c7 and c2 (${engine}): the card says how many Needs you cards are left; card history's chain line says its count is the batch's; after a sign-off with one wrong, without reopening, the wrong card is in Needs you, unsigned, says so, and the panel counts it`, { skip: absent(engine) }, async () => {
+    const t = await openStub(engine, LAPTOP, bigFixture());
+    try {
+      await t.page.evaluate(() => { window.__brDelay = 20; });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-big batch-01"]');
+      await settled(t.page);
+      await t.page.waitForFunction(() => document.querySelector("#br-remaining")?.getAttribute("data-remaining") === "2");
+      assert.match(await state(t.page), /Card 1 of 22 · Needs you · Needs you: 2 left/);
+      // a decision: one left, and the card's history names the batch's chain
+      await t.page.fill("#br-evidence", "https://example.org/stub-evidence line");
+      await t.page.keyboard.press("Escape");
+      await t.page.keyboard.press("y");
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 2");
+      assert.match(await state(t.page), /Needs you: 1 left/);
+      await t.page.waitForFunction(() => Number(document.querySelector(".br-pane")?.dataset.saved || 0) >= 1);
+      await t.page.keyboard.press("k");
+      await t.page.keyboard.press("h");
+      await t.page.locator(".br-chain").waitFor();
+      assert.match(await t.page.locator(".br-chain").innerText(), /Batch chain verified: 1 entry across the whole batch \(1 of them this card's\)/);
+      // the sample: 20 drawn, one marked wrong, signed off
+      await t.page.keyboard.press("b");
+      await t.page.locator("[data-sample]").first().waitFor();
+      const refs = await t.page.locator("[data-sample]").evaluateAll((els) => els.map((e) => e.getAttribute("data-sample")));
+      assert.equal(refs.length, 20);
+      for (const ref of refs) await t.page.locator(`[data-sample="${ref}"] [data-mark="${ref === refs[3] ? "wrong" : "right"}"]`).click();
+      await t.page.click('[data-act="sign-off"]');
+      await t.page.locator('.br-signed[data-signed="true"]').waitFor();
+      assert.match(await status(t.page), /1 card marked wrong in the sample now needs you, unsigned\./);
+      assert.equal(await t.page.locator("#br-wrong-back").getAttribute("data-wrong-back"), "1");
+      assert.match(await t.page.locator("#br-wrong-back").innerText(), /1 card marked wrong in the sample is not in the sign-off: it is back in Needs you/);
+      // without reopening: the wrong card opens from the sign-off view, in Needs you
+      await t.page.click('[data-act="decide-wrong"]');
+      await t.page.locator(".br-card").waitFor();
+      assert.equal(await t.page.locator(".br-card").getAttribute("data-ref"), refs[3]);
+      const wrongState = await state(t.page);
+      assert.match(wrongState, /· Needs you ·/);
+      assert.match(wrongState, /marked wrong in the sample, so not in the sign-off/);
+      assert.doesNotMatch(wrongState, /signed off together/);
+      assert.match(wrongState, /Needs you: 2 left/, "the card that came back is counted");
+      // a Needs you card the sample never held is not in the sign-off either
+      await t.page.keyboard.press("k");
+      assert.equal(await title(t.page), "Synthetic Chapel 2");
+      assert.match(await state(t.page), /· Needs you · not in the sign-off/);
+      assert.doesNotMatch(await state(t.page), /signed off together/);
+      // a signed Ready card says it is signed (once the backend's groups are in)
+      await t.page.waitForFunction(() => Number(document.querySelector(".br-pane")?.dataset.regrouped || 0) >= 1);
+      const signedRef = refs.find((r) => r !== refs[3]);
+      for (let i = 0; i < 25 && (await t.page.locator(".br-card").getAttribute("data-ref")) !== signedRef; i += 1) await t.page.keyboard.press("j");
+      assert.match(await state(t.page), /· Decided or signed off · signed off together/);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`c9 (${engine}): on a preview host the portal pages (verification and review) carry no early connection to the live backend, and nothing reaches it`, { skip: absent(engine) }, async () => {
+    const ALIAS = "https://kit-preview.places-of-worship.pages.dev";
+    const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+    const ctx = await browsers[engine].newContext({ ...LAPTOP, serviceWorkers: "block" });
+    const other = new Set();
+    const hosted = [];
+    await ctx.route(() => true, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.protocol === "blob:" || url.protocol === "data:") return route.continue();
+      if (url.origin === ALIAS) {
+        const path = decodeURIComponent(url.pathname);
+        const file = join(ROOT, `.${path}`);
+        if (!file.startsWith(ROOT) || !existsSync(file)) return route.fulfill({ status: 404, body: "not found" });
+        return route.fulfill({ status: 200, contentType: MIME[(/\.[a-z0-9]+$/i.exec(file) || [""])[0]] || "application/octet-stream", body: readFileSync(file) });
+      }
+      if (HOSTED.test(url.hostname)) hosted.push(url.href);
+      other.add(url.origin);
+      return route.abort();
+    });
+    if (typeof ctx.routeWebSocket === "function") await ctx.routeWebSocket(/./, (ws) => { if (HOSTED.test(ws.url())) hosted.push(ws.url()); ws.close(); });
+    try {
+      for (const pagePath of ["/apps/regions/nz/verification.html", "/apps/regions/nz/review.html"]) {
+        const page = await ctx.newPage();
+        await page.goto(`${ALIAS}${pagePath}`, { waitUntil: "domcontentloaded" });
+        await page.waitForFunction(() => Boolean(window.POW_CONVEX_CONFIG));
+        await page.waitForTimeout(500);
+        const seen = await page.evaluate(() => ({
+          hints: Array.from(document.querySelectorAll('link[rel~="preconnect"], link[rel~="dns-prefetch"], link[rel~="preload"], link[rel~="prefetch"]'), (l) => l.href),
+          enabled: window.POW_CONVEX_CONFIG.enabled,
+          url: window.POW_CONVEX_CONFIG.url,
+        }));
+        assert.deepEqual(seen.hints.filter((h) => /\.convex\.(cloud|site)/.test(h)), [], `${pagePath}: no hint names a backend`);
+        assert.equal(seen.enabled, false, `${pagePath}: the live backend is off on a preview host`);
+        assert.equal(seen.url, "");
+        await page.close();
+      }
+      assert.deepEqual(hosted, [], "no request or socket reached a hosted backend");
+    } finally { await ctx.close(); }
+  });
+
+  // ---- on the kit's backend -------------------------------------------------------
+  test(`c3 and c2 (${engine}): a sampled Ready card decided through Open the card leaves the draw, the updated draw is signed off without a reload, and the two cards marked wrong join Needs you, unsigned, in the open session`, { skip: onBackend || absent(engine), timeout: 180000 }, async () => {
+    const data = importCopy("signoff-25.json", `c3${engine.slice(0, 2)}`);
+    const id = data.batches[0].batch.batch_id;
+    const needs = data.batches[0].cards.filter((c) => c.group === "needs_you").length;
+    const t = await signedIn(engine, "kit-reviewer");
+    try {
+      await openKitBatch(t.page, id);
+      await t.page.keyboard.press("b");
+      await t.page.locator("[data-sample]").first().waitFor({ timeout: 15000 });
+      assert.match(await t.page.locator(".br-pane").innerText(), /Draw \d+ from 25 settled cards/);
+      const first = await t.page.locator("[data-sample]").first().getAttribute("data-sample");
+      // decide it one by one, from the sample
+      await t.page.locator(`[data-sample="${first}"] [data-open-card]`).click();
+      await t.page.waitForFunction((ref) => document.querySelector(".br-card")?.getAttribute("data-ref") === ref && document.querySelector(".br-card")?.getAttribute("data-full") === "true", first, { timeout: 15000 });
+      await t.page.waitForTimeout(350);
+      await yes(t.page);
+      // straight to the sample: the decision is saved first, and the draw is taken again
+      await t.page.keyboard.press("b");
+      await t.page.waitForFunction(() => /from 24 settled cards/.test(document.querySelector(".br-pane")?.innerText || ""), null, { timeout: 15000 });
+      const refs = await t.page.locator("[data-sample]").evaluateAll((els) => els.map((e) => e.getAttribute("data-sample")));
+      assert.equal(refs.length, 20);
+      assert.equal(refs.includes(first), false, "the card decided one by one left the draw");
+      const wrong = [refs[0], refs[1]];
+      for (const ref of refs) await t.page.locator(`[data-sample="${ref}"] [data-mark="${wrong.includes(ref) ? "wrong" : "right"}"]`).click();
+      await t.page.click('[data-act="sign-off"]');
+      await t.page.locator('.br-signed[data-signed="true"]').waitFor({ timeout: 15000 });
+      assert.match(await status(t.page), /Saved: the batch is signed off together \(2 wrong of 20\)\. 2 cards marked wrong in the sample now need you, unsigned\./);
+      assert.equal(await t.page.locator("#br-wrong-back").getAttribute("data-wrong-back"), "2");
+      // without reopening: the wrong cards are in Needs you, unsigned, counted
+      await t.page.click('[data-act="decide-wrong"]');
+      await t.page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
+      assert.ok(wrong.includes(await t.page.locator(".br-card").getAttribute("data-ref")));
+      const s = await state(t.page);
+      assert.match(s, /· Needs you ·/);
+      assert.match(s, /marked wrong in the sample, so not in the sign-off/);
+      assert.match(s, new RegExp(`Needs you: ${needs + 2} left`));
+      // the backend agrees: Needs you holds the batch's own and the two sent back
+      const listed = (await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((b) => b.batch_id === id);
+      assert.equal(listed.counts.needs_you, needs + 2);
+      assert.equal(listed.counts.ready, 0);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`c4 (${engine}): a decision on a card parked with Later clears the park: the batch list drops its parked count and the backend's card is no longer parked`, { skip: onBackend || absent(engine), timeout: 180000 }, async () => {
+    const data = importCopy("import.json", `c4${engine.slice(0, 2)}`);
+    const b = data.batches.find((x) => x.batch.batch_id.includes("firstpass"));
+    const id = b.batch.batch_id;
+    const firstCard = b.cards.slice().sort((x, y) => x.seq - y.seq)[0];
+    const t = await signedIn(engine, "kit-reviewer");
+    try {
+      await openKitBatch(t.page, id);
+      assert.equal(await title(t.page), firstCard.card.name);
+      await t.page.keyboard.press("l");
+      await t.page.waitForFunction(() => /Saved: Later/.test(document.querySelector("#br-status")?.textContent || ""), null, { timeout: 15000 });
+      await backToBatches(t.page);
+      assert.match(await t.page.locator(`.br-batch[data-batch-id="${id}"]`).innerText(), /1 card parked with Later/);
+      // the parked card waits last in Needs you; decide it there
+      await openKitBatch(t.page, id);
+      const needs = b.cards.filter((c) => c.group === "needs_you").length;
+      for (let i = 0; i < needs - 1; i += 1) await t.page.keyboard.press("j");
+      await t.page.waitForFunction((name) => document.querySelector("#br-card-title")?.textContent === name && document.querySelector(".br-card")?.getAttribute("data-full") === "true", firstCard.card.name, { timeout: 15000 });
+      assert.match(await state(t.page), /· Later/);
+      await t.page.waitForTimeout(350);
+      const before = await savedCount(t.page);
+      await yes(t.page);
+      await untilSaved(t.page, before + 1);
+      await backToBatches(t.page);
+      assert.doesNotMatch(await t.page.locator(`.br-batch[data-batch-id="${id}"]`).innerText(), /parked with Later/);
+      const listed = (await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((x) => x.batch_id === id);
+      assert.equal(listed.counts.later, 0);
+      const row = await call("query", "batchReview:card", { batch_id: id, candidate_ref: firstCard.candidate_ref }, "kit-reviewer");
+      assert.equal(row.later, false);
+      assert.equal(row.decided, "agreed");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`c8 (${engine}): the release fixture: a held-for-classification card says a yes releases it in full, marked provisional, and its evidenced yes is recorded for release; batch history names each card by number and municipality`, { skip: onBackend || absent(engine), timeout: 180000 }, async () => {
+    const data = importCopy("release.json", `c8${engine.slice(0, 2)}`);
+    const b = data.batches[0];
+    const id = b.batch.batch_id;
+    const [held, plain] = b.cards;
+    const t = await signedIn(engine, "kit-reviewer");
+    try {
+      await openKitBatch(t.page, id);
+      assert.equal(await title(t.page), held.card.name);
+      assert.match(await t.page.locator("#br-yes-outcome").innerText(), /released in full, marked provisional, when your decisions are returned/);
+      // a yes needs evidence on a held card
+      await t.page.keyboard.press("y");
+      assert.match(await t.page.locator("#br-card-error").innerText(), /needs evidence/);
+      let before = await savedCount(t.page);
+      await yes(t.page);
+      await untilSaved(t.page, before + 1);
+      await t.page.waitForFunction((name) => document.querySelector("#br-card-title")?.textContent === name && document.querySelector(".br-card")?.getAttribute("data-full") === "true", plain.card.name, { timeout: 15000 });
+      await t.page.waitForTimeout(350);
+      before = await savedCount(t.page);
+      await t.page.keyboard.press("y");
+      await untilSaved(t.page, before + 1);
+      await t.page.click('[data-view="batch-history"]');
+      await t.page.locator(".br-open-history").first().waitFor({ timeout: 15000 });
+      const rows = await t.page.locator(".br-open-history").allInnerTexts();
+      assert.ok(rows.includes(`Card 1: ${held.card.name}, ${held.card.municipality}`), rows.join(" | "));
+      assert.ok(rows.includes(`Card 2: ${plain.card.name}, ${plain.card.municipality}`), rows.join(" | "));
+      await t.page.locator(".br-open-history", { hasText: "Card 1:" }).click();
+      await t.page.locator("#br-history-title").waitFor();
+      assert.match(await t.page.locator("#br-history-title").innerText(), new RegExp(`card 1, ${held.card.municipality.replace(/[()]/g, "\\$&")}`));
+      // the backend recorded the evidenced yes for release on return, and the plain yes not
+      const entries = async (ref) => (await call("query", "batchReview:cardHistory", { batch_id: id, candidate_ref: ref }, "kit-reviewer")).filter((e) => e.kind === "disposition");
+      const [heldYes] = await entries(held.candidate_ref);
+      const [plainYes] = await entries(plain.candidate_ref);
+      assert.equal(heldYes.payload.disposition, "agreed");
+      assert.equal(heldYes.payload.release_on_return, true);
+      assert.equal(heldYes.actor.role, "reviewer", "a reviewer's yes keeps its actor");
+      assert.equal(plainYes.payload.release_on_return, false);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+}

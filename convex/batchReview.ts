@@ -110,10 +110,16 @@ async function cardForWrite(ctx: MutationCtx, batch: Doc<"batch_review_batches">
 
 // a repeat of a write under the same client key returns the first entry; a
 // different write under the key is refused
-async function repeated(ctx: MutationCtx, batchId: string, clientKey: string, requestHash: string): Promise<{ entry_hash: string; seq: number; duplicate: true } | null> {
+async function repeated(ctx: MutationCtx, batchId: string, clientKey: string, requestHash: string): Promise<{ entry_hash: string; seq: number; duplicate: true; signed_count?: number; wrong_refs?: string[] } | null> {
   const first = await ctx.db.query("batch_review_entries").withIndex("by_batch_client_key", (q) => q.eq("batch_id", batchId).eq("client_key", clientKey)).first();
   if (!first) return null;
   if (first.request_hash !== requestHash) throw new Error("This save key was already used for a different decision. Reload the card.");
+  // a sign-off sent again answers as the first did, so the panel can regroup
+  if (first.kind === "batch_signoff") {
+    const signed = (first.payload?.candidates_signed ?? []) as string[];
+    const results = (first.payload?.sample_results ?? []) as Array<{ candidate_ref: string; wrong: boolean }>;
+    return { entry_hash: first.entry_hash, seq: first.seq, duplicate: true, signed_count: signed.length, wrong_refs: results.filter((r) => r.wrong && !signed.includes(r.candidate_ref)).map((r) => r.candidate_ref).sort() };
+  }
   return { entry_hash: first.entry_hash, seq: first.seq, duplicate: true };
 }
 
@@ -189,6 +195,11 @@ const slim = (c: Doc<"batch_review_cards">, signed: Set<string> = new Set(), ove
   decided: c.decided,
   standing_hash: c.standing_hash,
   later: c.later,
+  // after a preview sign-off: whether the sign-off covers the card, and
+  // whether its sample marked it wrong (then it is not signed: it needs a
+  // reviewer one by one)
+  signed: signed.has(c.candidate_ref),
+  sample_wrong: overturned.has(c.candidate_ref),
   needs_evidence_on_yes: c.needs_evidence_on_yes,
   release_on_yes: c.release_on_yes,
   coordinates_withheld: c.policy.coordinates_withheld || c.card.kind === "name_only",
@@ -456,13 +467,16 @@ export const decide = mutation({
     const sets = await signoffSets(ctx, batch);
     const signed = sets.signed.has(card.candidate_ref);
     const overturned = sets.overturned.has(card.candidate_ref);
+    // a decision ends a park with Later: the card leaves the parked count,
+    // and its group is the one the decision gives it
     const before = listGroup(card.group, card.decided, signed, card.later, overturned);
-    const after = listGroup(card.group, disposition, signed, card.later, overturned);
+    const after = listGroup(card.group, disposition, signed, false, overturned);
     if (before !== after) {
       counts[before] -= 1;
       counts[after] += 1;
     }
-    await ctx.db.patch(card._id, { decided: disposition, standing_hash: written.entry_hash });
+    if (card.later) counts.later = Math.max(0, counts.later - 1);
+    await ctx.db.patch(card._id, { decided: disposition, standing_hash: written.entry_hash, later: false });
     await ctx.db.patch(batch._id, { counts });
     return { entry_hash: written.entry_hash, seq: written.seq, duplicate: false };
   },
@@ -592,7 +606,9 @@ export const signOff = mutation({
       if (row && !candidatesSigned.includes(ref)) move(listGroup(row.group, row.decided, false, row.later), listGroup(row.group, row.decided, false, row.later, true));
     }
     await ctx.db.patch(batch._id, { signoff: { entry_hash: written.entry_hash, at: written.at, draw: drawn.draw }, counts });
-    return { entry_hash: written.entry_hash, seq: written.seq, duplicate: false };
+    // the panel regroups its open session from these: the cards signed, and
+    // those the sample marked wrong, which now need a reviewer one by one
+    return { entry_hash: written.entry_hash, seq: written.seq, duplicate: false, signed_count: candidatesSigned.length, wrong_refs: [...overturned].filter((ref) => !candidatesSigned.includes(ref)).sort() };
   },
 });
 

@@ -669,6 +669,45 @@ for (const engine of B6_ENGINES) test(`b6 (${engine}): workos pkce sign-in, rene
   }
 });
 
+// round 3 (c4): a decision ends a park with Later. a parked Ready card sits in
+// Needs you; a yes clears the park, takes it off the parked count and moves it
+// out; a can't tell on a parked Needs you card clears the park and leaves it
+// in Needs you; neither writes a later_undone entry
+test("c4: a decision clears Later on the card and decrements the batch's parked count", async () => {
+  const b = syntheticBatch(`syn-later-${RUN} batch-01`, `syn-later-${RUN}`, 6, { needsYou: 3 });
+  assert.ok(importAll(b).ok);
+  const key = ok(await call("query", "placeChanges:session", {}, "kit-reviewer")).user_key;
+  const counts = async () => ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((x) => x.batch_id === b.batch.batch_id).counts;
+  const later = (i, k) => call("mutation", "batchReview:later", { expectedUserKey: key, ...cardArgs(b, i), client_key: `k-${RUN}-c4l-${k}` }, "kit-reviewer");
+  const decide = (i, disposition, k) => call("mutation", "batchReview:decide", { expectedUserKey: key, ...cardArgs(b, i), disposition, note: "Synthetic evidence for the later test.", checks_ticked: [], client_key: `k-${RUN}-c4d-${k}` }, "kit-reviewer");
+  const start = await counts();
+  // card 5 is Ready, card 3 Needs you (card 1 carries a flag)
+  ok(await later(4, "a"));
+  ok(await later(2, "b"));
+  let now = await counts();
+  assert.equal(now.later, 2);
+  assert.equal(now.needs_you, start.needs_you + 1, "the parked Ready card moved to Needs you");
+  assert.equal(now.ready, start.ready - 1);
+  ok(await decide(4, "agreed", "a"));
+  now = await counts();
+  assert.equal(now.later, 1, "the yes took the card off the parked count");
+  assert.equal(now.needs_you, start.needs_you, "and out of Needs you");
+  assert.equal(now.other, start.other + 1);
+  const yesCard = ok(await call("query", "batchReview:card", { batch_id: b.batch.batch_id, candidate_ref: b.cards[4].candidate_ref }, "kit-reviewer"));
+  assert.equal(yesCard.later, false);
+  ok(await decide(2, "not_considered", "b"));
+  now = await counts();
+  assert.equal(now.later, 0);
+  assert.equal(now.needs_you, start.needs_you, "a can't tell leaves the Needs you card there");
+  const slimRows = await servedCards(b.batch.batch_id);
+  assert.deepEqual(slimRows.filter((c) => c.later).map((c) => c.candidate_ref), []);
+  assert.deepEqual(groupTotals(slimRows), { needs_you: now.needs_you, ready: now.ready, other: now.other }, "the served groups add up to the counts");
+  const history = ok(await call("query", "batchReview:batchHistory", { batch_id: b.batch.batch_id }, "kit-reviewer"));
+  assert.equal(history.entries.filter((e) => e.kind === "later_undone").length, 0, "the decision is the record; no later_undone is written");
+  // undoing a park the decision ended is refused: nothing is parked
+  refused(await call("mutation", "batchReview:later", { expectedUserKey: key, ...cardArgs(b, 4), undo: true, client_key: `k-${RUN}-c4u` }, "kit-reviewer"), /not parked/);
+});
+
 for (const engine of B6_ENGINES) test(`b6 (${engine}): with the passphrase on, both ways show; the kit's own host offers no workos and calls nothing there`, { timeout: 120000 }, async () => {
   const { browser, context, seen } = await workosStage({ passphrase: true, engine });
   try {
