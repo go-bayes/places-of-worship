@@ -11,6 +11,12 @@
      "status": "needs_review"
     },
     "manifest_hash": "sha256:670fe2509471b3776a9284c52b7cbea38647da2b34e59aee0d5bb0e97469bbf2",
+    "policy": {
+     "coordinates_withheld": false,
+     "group_signoff_allowed": true,
+     "licence_status": "needs_review",
+     "release_allowed": true
+    },
     "prior_draws": 0,
     "review_location": "preview",
     "screen_code": {
@@ -140,6 +146,10 @@
       "sensitivity_flag"
      ],
      "needs_evidence_on_yes": true,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:59ca7821b27c02d3aeeab3372b0c1ea22a79e481526f23e91ab0132407a1b329",
      "release_on_yes": false,
      "sample": null,
@@ -290,6 +300,10 @@
       "osm_conflict"
      ],
      "needs_evidence_on_yes": true,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:296fb6e35ff69c318583acaca7c21031c2199a48f945277dc7db7bf2d76ba169",
      "release_on_yes": false,
      "sample": null,
@@ -405,6 +419,10 @@
      "group": "other",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:7dc735f87bf149615462fa509f38ea8b22f9933c707db9f1768892bcd0aa0913",
      "release_on_yes": false,
      "sample": "eligible",
@@ -544,6 +562,10 @@
      "group": "other",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:ef6bf378d9ebce07be79db145db99fce148a624816002f59d01add8eec15049c",
      "release_on_yes": false,
      "sample": "eligible",
@@ -658,6 +680,10 @@
      "group": "other",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:e269b589f7e0cd71a13eedf36c82ca74e715e6cee695e517b1134264a3fe7197",
      "release_on_yes": false,
      "sample": null,
@@ -681,6 +707,12 @@
      "status": "accepted"
     },
     "manifest_hash": "sha256:056410937ccb5fe257145fea02990213c7e20fc1d7996e594aa0379b04a2b2cf",
+    "policy": {
+     "coordinates_withheld": false,
+     "group_signoff_allowed": true,
+     "licence_status": "accepted",
+     "release_allowed": true
+    },
     "prior_draws": 0,
     "review_location": "preview",
     "screen_code": {
@@ -808,6 +840,10 @@
       "sensitivity_flag"
      ],
      "needs_evidence_on_yes": true,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:551c33b0d545dec53855fb9301dcb9dc99042afc439dc8f3e16dec159c4ac610",
      "release_on_yes": false,
      "sample": null,
@@ -942,6 +978,10 @@
       "osm_conflict"
      ],
      "needs_evidence_on_yes": true,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:7062ddf3773c236a4626d710ae52a9cbed14e881003e2b332ebef8289232dc26",
      "release_on_yes": false,
      "sample": null,
@@ -1065,6 +1105,10 @@
      "group": "needs_you",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:a766e4975bf7c5a4a09fffe43941a93a935dee4000b824a6ba9295330093b1a6",
      "release_on_yes": false,
      "sample": null,
@@ -1188,6 +1232,10 @@
      "group": "needs_you",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:1a844ddf2f5e2c9dcba95c93b293f5aadb908930263a658f1bcd6bbd29bc759d",
      "release_on_yes": false,
      "sample": null,
@@ -1313,6 +1361,10 @@
      "group": "needs_you",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:d09273d4d66de8a4cd2bef31b6723e7bebac78d4702d5c512ff21bab375469f8",
      "release_on_yes": false,
      "sample": null,
@@ -1441,6 +1493,10 @@
      "group": "needs_you",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:a032bc34b0605f686456e2e7c78aebe05c83ab923d7def04285cbc0a36e6bd3b",
      "release_on_yes": false,
      "sample": null,
@@ -1569,6 +1625,10 @@
      "group": "needs_you",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:31976b0a6feb2d8ce2166bbce73970ba9d569c8ea5161944fe2ff2b975119b28",
      "release_on_yes": false,
      "sample": null,
@@ -1684,6 +1744,10 @@
      "group": "needs_you",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:bed0675a1dc4f233281a8d2e75fdebb15fece94b6b6aee2d646a98b4f21b0ef5",
      "release_on_yes": false,
      "sample": null,
@@ -1803,6 +1867,10 @@
      "group": "needs_you",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:a3807dd029e1ede84b07231079c04e005da23ea6740f4c4ed8ce73e15bbcb312",
      "release_on_yes": false,
      "sample": null,
@@ -1938,6 +2006,10 @@
      "group": "ready",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:25906a1a676f8ee714ad412186681327f2608fcdae0c753cc91dd846cc149f06",
      "release_on_yes": false,
      "sample": "eligible",
@@ -2069,6 +2141,10 @@
      "group": "ready",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:709a876ed21995f630a58387bcca7eabb88d52ba2b9a9caf6a482cc9f5c46bdd",
      "release_on_yes": false,
      "sample": "eligible",
@@ -2191,6 +2267,10 @@
      "group": "ready",
      "holds": [],
      "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
      "preview_card_digest": "sha256:aae6dbcd3c0230824e87e223e7679087f03505aaf155223b3c417668c06567b2",
      "release_on_yes": false,
      "sample": "eligible",

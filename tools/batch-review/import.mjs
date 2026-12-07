@@ -11,13 +11,19 @@
 // sends the planned calls with its own guards. every convex command here runs
 // without CONVEX_DEPLOYMENT, CONVEX_DEPLOY_KEY and CONVEX_URL.
 //
-// before any call is planned the whole file is checked, and any problem stops
-// it: the excluded source (nz-anglican-derbyshire) anywhere, by source id; a
-// Brazilian card that is not name-only or whose text holds a coordinate or a
-// map link; a Mexican batch whose licence status is not needs_review; a card
-// digest or import digest that does not match; a gap in the cards' order. a
-// file inside this repository is refused unless it is the kit's synthetic
-// fixture. nothing a card carries is printed: batch ids and counts only.
+// this file names no real source: the private import sets each batch's policy
+// {coordinates_withheld, group_signoff_allowed, release_allowed,
+// licence_status} and each card's {coordinates_withheld, release_allowed}, and
+// the checks here enforce the flags. before any call is planned the whole file
+// is checked, and any problem stops it: a batch not on the deploy-time
+// allow-list (POW_BATCH_REVIEW_ALLOW, comma-separated batch ids; without it
+// only synthetic fx- batches load); a card whose coordinates are withheld that
+// is not name-only or whose text holds a coordinate or a map link; a release
+// where the policy allows none; a policy whose licence status differs from the
+// batch's; a card digest or import digest that does not match; a gap in the
+// cards' order. a file inside this repository is refused unless it is the
+// kit's synthetic fixture. nothing a card carries is printed: batch ids and
+// counts only.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -28,17 +34,17 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(HERE, "..", "..");
 export const FIXTURE_DIR = join(REPO, "tools", "portal-kit", "fixture", "batch-review");
 export const SCHEMA = "batch-review-import/1";
-export const DERBYSHIRE = "nz-anglican-derbyshire";
-export const BRAZIL = "ibge-cnefe-2022";
-export const MEXICO = "inegi-denue";
 export const IMPORT_PATH = "batchReview:importBatch";
-// importBatch takes at most 100 cards a call; the preview's planner guard takes
-// at most 192 KiB of arguments on the command line, so pages stay under both
+// importBatch takes at most 100 cards a call, and each call's arguments stay
+// within 120 KB on the command line
 export const PAGE_CARDS = 100;
-export const PAGE_BYTES = 160 * 1024;
+export const PAGE_BYTES = 120 * 1024;
+export const SYNTHETIC = /^fx-/;
 
-const META_KEYS = ["batch_id", "source_id", "label", "manifest_hash", "screen_code", "card_count", "licence", "review_location", "prior_draws", "import_digest"];
-const CARD_KEYS = ["candidate_ref", "seq", "card_hash", "preview_card_digest", "card", "group", "flags", "holds", "needs_evidence_on_yes", "release_on_yes", "sample"];
+const META_KEYS = ["batch_id", "source_id", "label", "manifest_hash", "screen_code", "card_count", "licence", "review_location", "prior_draws", "import_digest", "policy"];
+const CARD_KEYS = ["candidate_ref", "seq", "card_hash", "preview_card_digest", "card", "group", "flags", "holds", "needs_evidence_on_yes", "release_on_yes", "sample", "policy"];
+const BATCH_FLAGS = ["coordinates_withheld", "group_signoff_allowed", "release_allowed"];
+const CARD_FLAGS = ["coordinates_withheld", "release_allowed"];
 
 // the repository's typescript modules import without extensions
 registerHooks({
@@ -52,8 +58,9 @@ registerHooks({
 });
 const { objectHash } = await import(pathToFileURL(join(REPO, "convex", "lib", "canonicalJson.ts")).href);
 
-// the preview's own refusal for a brazilian card (convex/lib/batchReviewChain.ts
-// locationLeak and nameOnlyRefusal), applied here before anything is sent
+// the preview's own refusal for a card whose coordinates are withheld
+// (convex/lib/batchReviewChain.ts locationLeak and nameOnlyRefusal), applied
+// here before anything is sent
 const COORDINATE = /-?\d{1,3}\.\d{3,}\s*[,;/\s]\s*-?\d{1,3}\.\d{3,}|\d{1,3}\s*°|-?\d{1,2}\.\d{4,}/;
 const MAP_LINK = /google\.[a-z.]+\/maps|maps\.google|goo\.gl\/maps|maps\.app\.goo\.gl|openstreetmap\.org|\bosm\.org|bing\.com\/maps|maps\.apple\.com|waze\.com|mapillary|street\s*view|streetview|\bgeo:|[?&](ll|q|mlat|mlon|query|center|cbll|viewpoint)=-?\d/i;
 const POINT_KEYS = new Set(["location", "tiles", "point", "lat", "lon", "latitude", "longitude", "lng", "match_point", "coordinates"]);
@@ -67,24 +74,26 @@ function walk(value, path, visit) {
   else if (value && typeof value === "object") for (const [k, item] of Object.entries(value)) walk(item, `${path}.${k}`, visit);
 }
 
-// every reason a brazilian card is refused, by path (no values)
-export function brazilProblems(card, where) {
+// every reason a card whose coordinates are withheld is refused, by path (no values)
+export function withheldProblems(card, where) {
   const out = [];
-  if (!card || card.kind !== "name_only") out.push(`${where}: a Brazilian card must be name-only`);
+  if (!card || card.kind !== "name_only") out.push(`${where}: a card whose coordinates are withheld must be name-only`);
   walk(card, where, (value, path) => {
     const key = path.split(".").pop();
-    if (POINT_KEYS.has(key)) out.push(`${path}: a Brazilian card carries a position field`);
+    if (POINT_KEYS.has(key)) out.push(`${path}: a card whose coordinates are withheld carries a position field`);
     if (typeof value === "string" && COORDINATE.test(value)) out.push(`${path}: a coordinate`);
     if (typeof value === "string" && MAP_LINK.test(value)) out.push(`${path}: a map link`);
   });
   return out;
 }
 
-// every problem in an import file, by batch id and path; values withheld
-export function checkImport(payload) {
+const isBool = (v) => typeof v === "boolean";
+
+// every problem in an import file, by batch id and path; values withheld.
+// allow: the batch ids that may load (null: synthetic fx- batches only)
+export function checkImport(payload, allow = null) {
   const problems = [];
   if (!payload || payload.schema !== SCHEMA || !Array.isArray(payload.batches)) return [`not a ${SCHEMA} file`];
-  if (JSON.stringify(payload).includes(DERBYSHIRE)) problems.push(`the file names the excluded source ${DERBYSHIRE}`);
   const seen = new Set();
   for (const [i, entry] of payload.batches.entries()) {
     const b = entry?.batch ?? {};
@@ -92,9 +101,11 @@ export function checkImport(payload) {
     for (const k of META_KEYS) if (!(k in b)) problems.push(`${at}: the batch lacks ${k}`);
     if (seen.has(b.batch_id)) problems.push(`${at}: named twice`);
     seen.add(b.batch_id);
-    if (b.source_id === DERBYSHIRE || sourceOfBatch(b.batch_id) === DERBYSHIRE) problems.push(`${at}: the excluded source`);
+    if (allow ? !allow.has(b.batch_id) : !SYNTHETIC.test(String(b.batch_id))) problems.push(`${at}: not on the deploy-time allow-list`);
     if (b.source_id !== sourceOfBatch(b.batch_id)) problems.push(`${at}: the source id differs from the batch id's`);
-    if (b.source_id === MEXICO && b.licence?.status !== "needs_review") problems.push(`${at}: a Mexican batch's licence status must be needs_review`);
+    const policy = b.policy ?? {};
+    if (!BATCH_FLAGS.every((f) => isBool(policy[f])) || typeof policy.licence_status !== "string") problems.push(`${at}: the policy is incomplete`);
+    if (policy.licence_status !== b.licence?.status) problems.push(`${at}: the policy's licence status differs from the batch's`);
     if (b.screen_code?.dirty !== false || typeof b.screen_code?.commit !== "string") problems.push(`${at}: the screen code is not a clean commit`);
     if (!["local", "preview"].includes(b.review_location)) problems.push(`${at}: the review location is neither local nor preview`);
     const cards = Array.isArray(entry?.cards) ? entry.cards : [];
@@ -103,11 +114,14 @@ export function checkImport(payload) {
       const where = `${at} card ${k + 1}`;
       for (const key of CARD_KEYS) if (!(key in (c ?? {}))) problems.push(`${where}: lacks ${key}`);
       if (c?.seq !== k + 1) problems.push(`${where}: out of order`);
-      if (sourceOfRef(c?.candidate_ref) === DERBYSHIRE) problems.push(`${where}: the excluded source`);
       if (sourceOfRef(c?.candidate_ref) !== b.source_id) problems.push(`${where}: a card of another source`);
-      if (b.source_id === BRAZIL) problems.push(...brazilProblems(c?.card, `${where}.card`));
-      else if (c?.card?.kind !== "standard") problems.push(`${where}: only a Brazilian card is name-only`);
-      if (b.source_id === MEXICO && c?.release_on_yes) problems.push(`${where}: a Mexican card never releases`);
+      const cp = c?.policy ?? {};
+      if (!CARD_FLAGS.every((f) => isBool(cp[f]))) problems.push(`${where}: the card's policy is incomplete`);
+      const withheld = policy.coordinates_withheld === true || cp.coordinates_withheld === true;
+      if (policy.coordinates_withheld === true && cp.coordinates_withheld !== true) problems.push(`${where}: the batch withholds coordinates and the card does not`);
+      if (withheld) problems.push(...withheldProblems(c?.card, `${where}.card`));
+      else if (c?.card?.kind !== "standard") problems.push(`${where}: only a card whose coordinates are withheld is name-only`);
+      if (c?.release_on_yes && !(policy.release_allowed === true && cp.release_allowed === true)) problems.push(`${where}: a release where the policy allows none`);
       try {
         if (objectHash(c.card) !== c.preview_card_digest) problems.push(`${where}: the card digest does not match the card`);
       } catch {
@@ -121,6 +135,13 @@ export function checkImport(payload) {
     }
   }
   return [...new Set(problems)];
+}
+
+// the deploy-time allow-list: POW_BATCH_REVIEW_ALLOW, comma-separated batch ids (null when unset)
+export function allowList(env = process.env) {
+  const raw = env.POW_BATCH_REVIEW_ALLOW;
+  if (!raw || !raw.trim()) return null;
+  return new Set(raw.split(",").map((s) => s.trim()).filter(Boolean));
 }
 
 const pick = (value, keys) => Object.fromEntries(keys.filter((k) => k in value).map((k) => [k, value[k]]));
@@ -164,12 +185,14 @@ export function checkPath(path, repo = REPO) {
   throw new Error("batch import: the file lies inside this repository and is not the kit's synthetic fixture; real data is read from the private store only; nothing was run");
 }
 
-// the calls that load the file, after every check; throws listing the problems
-export async function planImport(dataPath) {
+// the calls that load the file, after every check; throws listing the problems.
+// each call: { path: "batchReview:importBatch", args: { batch, cards (at most
+// 100), final } }, its arguments at most 120 KB
+export async function planImport(dataPath, { allow = allowList() } = {}) {
   const { real, synthetic } = checkPath(dataPath);
   const payload = JSON.parse(readFileSync(real, "utf8"));
-  const problems = checkImport(payload);
-  if (synthetic && payload.batches?.some((b) => !String(b?.batch?.batch_id ?? "").startsWith("fx-"))) problems.push("the kit's fixture holds a batch that is not synthetic (fx-)");
+  const problems = checkImport(payload, allow);
+  if (synthetic && payload.batches?.some((b) => !SYNTHETIC.test(String(b?.batch?.batch_id ?? "")))) problems.push("the kit's fixture holds a batch that is not synthetic (fx-)");
   if (problems.length) throw new Error(`batch import: refused before any call was planned (${problems.length} problem(s); values withheld)\n${problems.slice(0, 60).map((p) => `  ${p}`).join("\n")}`);
   return planCalls(payload);
 }
@@ -202,7 +225,7 @@ async function runOnKit(argv) {
   let sent = 0;
   for (const call of calls) {
     const run = spawnSync(cli, ["run", call.path, JSON.stringify(call.args)], { cwd: OVERLAY, env: convexEnv(), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-    if (run.status !== 0) throw new Error(`batch import: call ${sent + 1} of ${calls.length} was refused by the kit backend; stopped\n${String(run.stderr).split("\n").filter((l) => /Error|refused|excluded/.test(l)).slice(0, 5).join("\n")}`);
+    if (run.status !== 0) throw new Error(`batch import: call ${sent + 1} of ${calls.length} was refused by the kit backend; stopped\n${String(run.stderr).split("\n").filter((l) => /Error|refused/.test(l)).slice(0, 5).join("\n")}`);
     sent += 1;
   }
   console.log(`batch import: ${sent} call(s) sent to the kit's loopback backend`);
