@@ -1319,7 +1319,8 @@ export const forPlace = query({
     // the sources of its released changes, for the provenance badges
     const sources = [...new Map(releasedRows.filter((r) => r.source_claim).map((r) => {
       const c = r.source_claim as { record_ref: string; licence: string; attribution: string };
-      return [sourceOf(c) ?? c.record_ref, { source: sourceOf(c) ?? c.record_ref, licence: c.licence, attribution: c.attribution }] as const;
+      const shown = publicSourceClaim(c as unknown as Record<string, unknown>);
+      return [sourceOf(c) ?? c.record_ref, { source: sourceOf(c) ?? c.record_ref, licence: shown.licence ?? "", attribution: shown.attribution ?? "" }] as const;
     })).values()];
     return { version, place_key: placeKey, place_id: placeId, review_state, sources, changes };
   },
@@ -1876,7 +1877,12 @@ export const releasedPlaces = query({
         }
       }
       const generalised = origin.release!.generalised ?? null;
-      const sources = [...new Set(rows.map((r) => sourceOf(r.source_claim)).filter((s): s is string => !!s))];
+      // each source with its licence and attribution, as the card shows them
+      const sources = [...new Map(rows.filter((r) => sourceOf(r.source_claim)).map((r) => {
+        const c = publicSourceClaim(r.source_claim as Record<string, unknown>);
+        const source = sourceOf(r.source_claim)!;
+        return [source, { source, licence: c.licence ?? "", attribution: c.attribution ?? "" }] as const;
+      })).values()];
       places.push({
         place_id: id.place_id,
         place_key: id.place_key,
