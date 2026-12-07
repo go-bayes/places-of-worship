@@ -169,7 +169,10 @@ test("b1: a c9-only change released at a generalised location carries facet valu
   const row = rows[0];
   assert.deepEqual(row.proposal, [{ facet: "worship_use", value: "not_in_use" }]);
   assert.equal("basis" in row, false);
-  for (const c of row.checklist) assert.deepEqual(Object.keys(c).sort(), ["at", "by", "check", "result"]);
+  // round 4 repair: each check carries its id and result only (and overridden, when overridden); a lane-3 row has no label
+  for (const c of row.checklist) assert.deepEqual(Object.keys(c).filter((k) => k !== "overridden").sort(), ["check", "result"]);
+  assert.equal(row.place_label, null);
+  assert.equal(text.includes("Synthetic b1 Home Chapel"), false, "a lane-3 row carries no name");
   for (const typed of [reason, "visited the hall", String(location.lat), String(location.lon), exact, "the gathering is public"]) assert.equal(text.includes(typed), false, `the bundle carries "${typed}"`);
   const { dir } = materialiseBundle(bundle);
   const report = powExportVerify(dir);
@@ -191,7 +194,7 @@ test("b1: an import's verbatim claim and an exact point are absent from a lane-3
 });
 
 test("b1: pow export verify refuses a lane-3 row carrying typed text, and any row with a personal detail", async () => {
-  const base = { change_serial: 9001, place_key: "change:9001", state: "released", lane: 3, location_precision: "about 10 km (0.1 degree)", proposal: [{ facet: "tradition", value: "christian" }], checklist: [{ check: "C1", result: "pass", by: "rules", at: 1 }], decision: { outcome: "accepted", by: "contributor-aaaaaa", at: 1, decision_hash: "x" }, release: { by: "contributor-aaaaaa", at: 2, place_version: "v9001", release_hash: "y" }, events: [{ kind: "opened", by: "contributor-bbbbbb", role: "ra", at: 0, event_hash: "a" }, { kind: "accepted", by: "contributor-aaaaaa", role: "pi", at: 1, event_hash: "b" }, { kind: "released", by: "contributor-aaaaaa", role: "pi", at: 2, event_hash: "c" }] };
+  const base = { change_serial: 9001, place_key: "change:9001", state: "released", lane: 3, location_precision: "about 10 km (0.1 degree)", proposal: [{ facet: "tradition", value: "christian" }], checklist: [{ check: "C1", result: "pass" }], decision: { outcome: "accepted", by: "contributor-aaaaaa", at: 1, decision_hash: "x" }, release: { by: "contributor-aaaaaa", at: 2, place_version: "v9001", release_hash: "y" }, events: [{ kind: "opened", by: "contributor-bbbbbb", role: "ra", at: 0, event_hash: "a" }, { kind: "accepted", by: "contributor-aaaaaa", role: "pi", at: 1, event_hash: "b" }, { kind: "released", by: "contributor-aaaaaa", role: "pi", at: 2, event_hash: "c" }] };
   const verify = (row) => {
     const built = composePlaceChangeBundle({ bundleId: `kit-b1-verify-${randomUUID().slice(0, 8)}`, countryCode: "NZ", createdAt: 1, frozenAt: 1, rows: [row] });
     return powExportVerify(materialiseBundle({ bundle_id: built.manifest.export_batch_id, files: built.files }).dir);
@@ -199,12 +202,15 @@ test("b1: pow export verify refuses a lane-3 row carrying typed text, and any ro
   const clean = verify(base);
   assert.equal(clean.valid, true, JSON.stringify(clean.errors));
   const cases = [
-    ["an email in a reason", { proposal: [{ facet: "tradition", value: "christian", reason: "ring warden@example.org" }] }, /reasons/],
-    ["a telephone number in the basis", { basis: "rang +64 21 555 0199" }, /a basis/],
+    ["an email in a reason", { proposal: [{ facet: "tradition", value: "christian", reason: "ring warden@example.org" }] }, /proposal\[\]\.reason/],
+    ["a reason in lane 1 (round 4 repair: any lane)", { lane: 1, location_precision: undefined, proposal: [{ facet: "tradition", value: "christian", reason: "the warden said so" }] }, /proposal\[\]\.reason/],
+    ["an override reason in lane 2", { lane: 2, location_precision: undefined, checklist: [{ check: "C1", result: "fail", override: { reason: "rang 0215550199" } }] }, /checklist\[\]\.override/],
+    ["a label in lane 3", { place_label: "Home fellowship at 14 Kowhai Street" }, /place_label/],
+    ["a telephone number in the basis", { basis: "rang +64 21 555 0199" }, /basis/],
     ["an exact coordinate in an evidence link", { proposal: [{ facet: "tradition", value: "christian", evidence: ["https://www.openstreetmap.org/#map=19/-44.73214/169.63671"] }] }, /evidence links/],
     ["the verbatim claim", { source_claim: { licence: "CC BY 4.0", verbatim: { name: "x" } } }, /verbatim/],
-    ["a personal detail flagged", { checklist: [{ check: "C8", result: "flag", by: "rules", at: 1 }] }, /personal detail/],
-    ["a personal detail flagged in lane 2", { lane: 2, checklist: [{ check: "C8", result: "flag", by: "rules", at: 1 }] }, /personal detail/],
+    ["a personal detail flagged", { checklist: [{ check: "C8", result: "flag" }] }, /personal detail/],
+    ["a personal detail flagged in lane 2", { lane: 2, checklist: [{ check: "C8", result: "flag" }] }, /personal detail/],
   ];
   for (const [what, patch, words] of cases) {
     const report = verify({ ...base, ...patch });
