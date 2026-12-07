@@ -13,6 +13,10 @@ import { fileURLToPath } from "node:url";
 import { KEYS_PATH, OVERLAY, assertOverlayLocal, convexEnv } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { extname, resolve } from "node:path";
+import { launch } from "../lib/browser.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -295,4 +299,178 @@ test("the chain verifies, history is newest first with parent hashes, and the ex
   assert.equal(exported.value.chain.ok, true);
   const after = runInternal("batchReview:exportEntries", { batch_id: MAIN.batch.batch_id, after_hash: all.entries[1].entry_hash });
   assert.deepEqual(after.value.entries.map((e) => e.entry_hash), [all.entries[0].entry_hash]);
+});
+
+// the preview passphrase switch (b6), on the kit's loopback backend with the
+// preview route (run.mjs --preview): on, the route mints; off
+// (PREVIEW_PASSPHRASE_OFF=1), it answers 403 to everything and the config
+// route says so; the config names no workos client while workos is off.
+// registered only in a --preview run, which sets the passphrase
+function setEnv(name, value) {
+  assertOverlayLocal();
+  const run = spawnSync(join(OVERLAY, "node_modules", ".bin", "convex"), value === null ? ["env", "remove", name] : ["env", "set", name, value], { cwd: OVERLAY, env: convexEnv(), encoding: "utf8" });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+}
+const passphrase = process.env.POW_KIT_PREVIEW_PASSPHRASE;
+const origin = process.env.POW_KIT_PREVIEW_ORIGIN;
+const site = `http://127.0.0.1:${process.env.POW_KIT_SITE_PORT || 3261}`;
+
+const mint = () => fetch(`${site}/preview/token`, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ subject: "kit-lead", passphrase }) });
+const config = async () => (await fetch(`${site}/preview/config`, { headers: { origin } })).json();
+
+if (passphrase) {
+  test("b6: the lead's switch turns the passphrase stand-in off (403) and on again", async () => {
+    assert.equal((await mint()).status, 200);
+    assert.deepEqual(await config(), { workos_client_id: null, passphrase: true });
+    setEnv("PREVIEW_PASSPHRASE_OFF", "1");
+    try {
+      let status = 0;
+      for (let i = 0; i < 20 && status !== 403; i += 1) {
+        status = (await mint()).status;
+        if (status !== 403) await new Promise((r) => setTimeout(r, 250));
+      }
+      assert.equal(status, 403);
+      const off = await fetch(`${site}/preview/token`, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ subject: "kit-lead", passphrase: "wrong" }) });
+      assert.equal(off.status, 403, "a wrong passphrase is refused before it is compared");
+      assert.equal((await config()).passphrase, false);
+    } finally {
+      setEnv("PREVIEW_PASSPHRASE_OFF", null);
+    }
+    assert.equal((await mint()).status, 200);
+  });
+}
+
+// the preview's workos sign-in in a browser (b6), with workos stood in by
+// routes: pkce with s256 from the simulated branch alias host, the callback's
+// state check and exchange, the session saved under the preview's key, the
+// silent renewal of an expired session, sign-out at workos, and the
+// passphrase section hidden when the lead switches it off. on the kit's own
+// host (as on religionmap.org) the page offers no workos sign-in and calls
+// nothing at workos. no real client id or account
+const ROOT = resolve(process.env.POW_KIT_ROOT || process.cwd());
+const ALIAS = "https://kit-preview.places-of-worship.pages.dev";
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const fakeJwt = (claims) => `${b64({ alg: "RS256", typ: "JWT" })}.${b64(claims)}.c2lnbmF0dXJl`;
+
+async function workosStage({ passphrase = false } = {}) {
+  const browser = await launch("chromium");
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const seen = { authorize: [], authenticate: [], logout: [], other: [] };
+  await context.route(() => true, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === ALIAS) {
+      const path = decodeURIComponent(url.pathname);
+      const file = resolve(ROOT, `.${path.endsWith("/") ? `${path}index.html` : path}`);
+      if (!file.startsWith(ROOT) || !existsSync(file)) return route.fulfill({ status: 404, body: "not found" });
+      return route.fulfill({ status: 200, contentType: TYPES[extname(file)] || "application/octet-stream", body: readFileSync(file) });
+    }
+    if (url.origin === "https://bold-fly-61.convex.site" && url.pathname === "/preview/config") {
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": ALIAS }, body: JSON.stringify({ workos_client_id: "client_synthetic_kit", passphrase }) });
+    }
+    if (url.origin === "https://api.workos.com" && url.pathname === "/user_management/authorize") {
+      seen.authorize.push(Object.fromEntries(url.searchParams));
+      const back = new URL(url.searchParams.get("redirect_uri"));
+      back.search = new URLSearchParams({ code: "code_synthetic", state: url.searchParams.get("state") }).toString();
+      // workos answers with a redirect; a fulfilled redirect is followed
+      // outside the routes, so the stand-in sends the browser on by script
+      return route.fulfill({ status: 200, contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back.href)})</script>` });
+    }
+    if (url.origin === "https://api.workos.com" && url.pathname === "/user_management/authenticate") {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": ALIAS, "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST" } });
+      const body = JSON.parse(route.request().postData() || "{}");
+      seen.authenticate.push(body);
+      const now = Math.floor(Date.now() / 1000);
+      const token = fakeJwt({ iss: "https://api.workos.com/user_management/client_synthetic_kit", sub: "user_synthetic", sid: "session_synthetic", org_id: "org_synthetic", iat: now, exp: now + 300, n: seen.authenticate.length });
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": ALIAS }, body: JSON.stringify({ access_token: token, refresh_token: `refresh_${seen.authenticate.length}`, user: { id: "user_synthetic" } }) });
+    }
+    if (url.origin === "https://api.workos.com" && url.pathname === "/user_management/sessions/logout") {
+      seen.logout.push(Object.fromEntries(url.searchParams));
+      return route.fulfill({ status: 200, contentType: "text/html", body: "<p>signed out</p>" });
+    }
+    seen.other.push(url.origin);
+    return route.abort();
+  });
+  return { browser, context, seen };
+}
+
+test("b6: workos pkce sign-in, renewal and sign-out on the branch alias host, with workos stood in", { timeout: 120000 }, async () => {
+  const { browser, context, seen } = await workosStage();
+  try {
+    const page = await context.newPage();
+    const back = `${ALIAS}/apps/global/?from=sign-in`;
+    await page.goto(`${ALIAS}/apps/global/sign-in.html?return=${encodeURIComponent(back)}`);
+    await page.locator("#sign-in-workos-start").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#sign-in-preview").isHidden(), true, "the passphrase section is hidden when switched off");
+    assert.equal(await page.locator("#sign-in-portal-row").isHidden(), true);
+    await Promise.all([page.waitForURL((u) => u.href.startsWith(back)), page.locator("#sign-in-workos-start").click()]);
+    const [authorize] = seen.authorize;
+    assert.equal(authorize.client_id, "client_synthetic_kit");
+    assert.equal(authorize.redirect_uri, `${ALIAS}/apps/global/callback.html`);
+    assert.equal(authorize.code_challenge_method, "S256");
+    assert.equal(authorize.response_type, "code");
+    const [exchange] = seen.authenticate;
+    assert.equal(exchange.grant_type, "authorization_code");
+    assert.equal(exchange.code, "code_synthetic");
+    assert.equal(createHash("sha256").update(exchange.code_verifier).digest("base64url"), authorize.code_challenge, "the verifier answers the challenge");
+    assert.equal(exchange.client_secret, undefined, "a public client sends no secret");
+    const saved = JSON.parse(await page.evaluate(() => localStorage.getItem("powConvexAuth:preview:v1")));
+    assert.equal(saved.provider, "workos");
+    assert.equal(saved.refresh_token, "refresh_1");
+    assert.equal(await page.evaluate(() => localStorage.getItem("powConvexAuth:v1")), null, "the portals' key is never written");
+
+    // a callback whose state this browser did not send is refused
+    await page.goto(`${ALIAS}/apps/global/callback.html?code=code_other&state=forged`);
+    await page.locator("#sign-in-state").filter({ hasText: "did not finish" }).waitFor();
+    assert.equal(seen.authenticate.length, 1);
+
+    // an expired session renews without asking again
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("powConvexAuth:preview:v1"));
+      const [h, , sig] = s.token.split(".");
+      const body = btoa(JSON.stringify({ sub: "user_synthetic", sid: "session_synthetic", org_id: "org_synthetic", exp: 1 })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      localStorage.setItem("powConvexAuth:preview:v1", JSON.stringify({ ...s, token: `${h}.${body}.${sig}` }));
+    });
+    await Promise.all([page.waitForURL((u) => u.href.startsWith(back)), page.goto(`${ALIAS}/apps/global/sign-in.html?return=${encodeURIComponent(back)}`)]);
+    const renewal = seen.authenticate[1];
+    assert.deepEqual({ grant_type: renewal.grant_type, refresh_token: renewal.refresh_token, organization_id: renewal.organization_id }, { grant_type: "refresh_token", refresh_token: "refresh_1", organization_id: "org_synthetic" });
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("powConvexAuth:preview:v1"))).refresh_token, "refresh_2");
+
+    // sign-out clears the session and ends it at workos
+    await Promise.all([page.waitForURL((u) => u.origin === "https://api.workos.com"), page.goto(`${ALIAS}/apps/global/sign-in.html?sign_out=1`)]);
+    assert.deepEqual(seen.logout, [{ session_id: "session_synthetic" }]);
+    await page.goto(`${ALIAS}/apps/global/sign-in.html`);
+    assert.equal(await page.evaluate(() => localStorage.getItem("powConvexAuth:preview:v1")), null);
+    assert.deepEqual([...new Set(seen.other)].filter((o) => !/maptiler|placemap|openstreetmap/.test(o)), []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("b6: with the passphrase on, both ways show; the kit's own host offers no workos and calls nothing there", { timeout: 120000 }, async () => {
+  const { browser, context, seen } = await workosStage({ passphrase: true });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${ALIAS}/apps/global/sign-in.html`);
+    await page.locator("#sign-in-workos-start").waitFor({ state: "visible" });
+    await page.locator("#sign-in-preview").waitFor({ state: "visible" });
+  } finally {
+    await browser.close();
+  }
+  if (!process.env.POW_KIT_SITE) return;
+  const plain = await launch("chromium");
+  try {
+    const ctx = await plain.newContext();
+    const workos = [];
+    await ctx.route((u) => u.hostname === "api.workos.com", (route) => { workos.push(route.request().url()); return route.abort(); });
+    const page = await ctx.newPage();
+    await page.goto(`${process.env.POW_KIT_SITE}/apps/global/sign-in.html`);
+    await page.locator("#sign-in-test").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#sign-in-workos").isHidden(), true);
+    await page.goto(`${process.env.POW_KIT_SITE}/apps/global/callback.html?code=x&state=y`);
+    await page.locator("#sign-in-state").filter({ hasText: "preview of the site only" }).waitFor();
+    assert.deepEqual(workos, []);
+  } finally {
+    await plain.close();
+  }
 });

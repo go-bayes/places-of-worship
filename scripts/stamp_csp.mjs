@@ -57,6 +57,9 @@ const SOURCES = {
     // hosts (region-map.js, powPanelBackend; the map's sign-in page)
     "https://bold-fly-61.convex.cloud",
     "https://bold-fly-61.convex.site",
+    // workos sign-in (pkce) on the preview's branch alias host only
+    // (apps/global/panel/sign-in.js); nothing on religionmap.org calls it
+    "https://api.workos.com",
     // attachment uploads go to presigned urls on the account's r2 host
     "https://*.r2.cloudflarestorage.com",
     "https://accounts.google.com/gsi/"

@@ -330,6 +330,25 @@ The model toggle on one place (the signed-in map panels). A model reads a change
 | `readChanges` | internal action | scheduled | Sends each claimed change to the configured model, once, and records the answer. | through `recordReading` |
 | `recordReading` | internal mutation | internal | Records a reading. The model's result for each check it judged goes inside that check's entry (`model`: result, the rule's result, name, version, instruction hash, time, note); the entry's result becomes the stricter of the rule's and the model's, so a model never passes a check a rule failed or flagged, and the lane is recomputed as for a rule's flag. A reading naming a check outside C1 to C9 is refused whole and recorded as an error. | `place_change_readings`, `place_changes`, `place_change_counts` |
 
+## `batchReview.ts`
+
+Batch review on the preview; the full contract, with argument and return shapes, is [batch review](../development/batch-review.md). Every write checks the caller with `requireDecider` (an active `reviewer` or `pi`, the account the page was opened under, and for a WorkOS sign-in the reviewers' organisation), refuses a batch claimed for the local screen, and refuses a card hash or digest that differs from the stored card.
+
+| Function | Kind | Who | Purpose | Writes |
+| --- | --- | --- | --- | --- |
+| `listBatches` | query | `reviewer`, `pi` | The imported batches with counts, licence, review location, hold and chain head. | None |
+| `batchCards` | query | `reviewer`, `pi` | A page of slim cards in the local screen's order. | None |
+| `card` | query | `reviewer`, `pi` | One card as shown, with its standing decision and Later entry. | None |
+| `cardHistory`, `batchHistory` | query | `reviewer`, `pi` | Entries newest first, with parent hashes. | None |
+| `verifyChain` | query | `reviewer`, `pi` | Recomputes the batch's chain: ✓ or its first break. | None |
+| `sampleDraw` | query | `reviewer`, `pi` | The sample `sample_settled` would draw for a draw number. | None |
+| `decide` | mutation | `reviewer`, `pi` | A disposition, or a correction of the standing one; idempotent on its client key. | `batch_review_entries`, `batch_review_cards`, `batch_review_batches` |
+| `later` | mutation | `reviewer`, `pi` | Parks a card with no decision, or undoes it. | `batch_review_entries`, `batch_review_cards`, `batch_review_batches` |
+| `holdBatch` | mutation | `reviewer`, `pi` | Holds the batch's group sign-off with a reason, or undoes it. | `batch_review_entries`, `batch_review_batches` |
+| `signOff` | mutation | `reviewer`, `pi` | Option two's group sign-off: refused with three or more of the sample wrong, under a hold, or for a licence under review. | `batch_review_entries`, `batch_review_batches` |
+| `importBatch` | internal mutation | deploy tools | Imports a frozen batch's redacted cards, 100 at a time; preview and kit only; idempotent. | `batch_review_batches`, `batch_review_cards` |
+| `exportEntries` | internal query | the lead's return tool | A batch's entries in chain order after a hash; preview and kit only. | None |
+
 ## Update Rules
 
 When adding or changing a public Convex function:

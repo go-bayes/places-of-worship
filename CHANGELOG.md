@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-12-08 (batch review backend and preview sign-in)
+
+- Batch review. New tables `batch_review_batches`, `batch_review_cards` and `batch_review_entries` and the functions in `convex/batchReview.ts` let a reviewer or the lead decide the cards of a frozen review batch on the preview: yes, no or can't tell with evidence and ticked checks, corrections that name the decision they supersede, Later and Hold batch as events that are never decisions, one append-only hash chain per batch with `verifyChain`, and option two's group sign-off with the sample drawn by a TypeScript port of Python's `random.sample` (`convex/lib/pyRandom.ts`, proved against vectors Python writes). A batch claimed for the local screen refuses every write; the import runs on the preview and the kit only, refuses `nz-anglican-derbyshire`, and holds Brazilian cards to name and municipality. Nothing is exported or released from the preview. The contract is `docs/development/batch-review.md`; no existing table, function or rule changes.
+- Preview sign-in. On a branch alias host the sign-in page offers WorkOS sign-in (PKCE, with a callback at `apps/global/callback.html`), renews an expired session and signs out at WorkOS, when the preview backend switches WorkOS on; the lead can switch the passphrase stand-in off (`PREVIEW_PASSPHRASE_OFF=1`, which answers 403). The Content-Security-Policy allows `https://api.workos.com` for this; nothing on religionmap.org calls it.
+
 ### 2026-12-07 (the kit answers the basemap locally)
 
 - Portal kit. Every browser the kit starts (its browser tests, the timing table and `preview/try-it.mjs`) answers requests to the basemap host from a local stand-in, `tools/portal-kit/lib/maptiler-stub.mjs`: a minimal style, tile lists, empty vector tiles and glyphs, and one-pixel raster tiles. No kit browser contacts MapTiler: a test's own routes never see a basemap request, Chromium resolves no MapTiler host, and WebKit contexts go through a loopback proxy that answers the basemap host itself, including the map's service worker's requests. `browser/maptiler-stub.node-test.mjs` checks the main map and the contributor portal in Chromium and WebKit at laptop size and 375 px.
