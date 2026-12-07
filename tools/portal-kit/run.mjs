@@ -13,6 +13,8 @@
 //   --skip-existing                        skip the repository's own node checks
 //   --no-timings                           skip the timing table (always skipped when CI is set)
 //   --no-backend      POW_KIT_NO_BACKEND=1 serve and test signed-out surfaces only (continuous integration)
+//   --fresh           POW_KIT_FRESH=1      delete the kit's backend state (.state/backend) first, so no
+//                                          earlier run's changes, batches or sign-offs remain
 //   --preview         POW_KIT_PREVIEW=1    add the preview sign-in route to the loopback backend, with a
 //                                          throwaway passphrase and key, for the preview's browser tests
 //                                          (the hosted preview is deployed by preview/deploy.mjs)
@@ -47,6 +49,7 @@ const engines = flag("--engines") || process.env.POW_KIT_ENGINES || "chromium";
 const runs = flag("--runs") || process.env.POW_KIT_RUNS || "20";
 const noBackend = argv.includes("--no-backend") || process.env.POW_KIT_NO_BACKEND === "1";
 const preview = !noBackend && (argv.includes("--preview") || process.env.POW_KIT_PREVIEW === "1");
+const fresh = argv.includes("--fresh") || process.env.POW_KIT_FRESH === "1";
 const previewEnv = {};
 const modelEnv = {};
 const lock = process.env.POW_KIT_PORT_LOCK;
@@ -79,6 +82,12 @@ function step(name, cmd, args, env = {}) {
 const targets = localTargets({ cloudPort, sitePort: cloudPort + 1 });
 let backend = null;
 if (!noBackend) {
+  // a fresh run starts from an empty local backend: the overlay holds the
+  // anonymous deployment's name and state; the issuer's keys stay
+  if (fresh) {
+    rmSync(OVERLAY_DIR, { recursive: true, force: true });
+    console.log(`portal kit: --fresh, removed ${OVERLAY_DIR}`);
+  }
   prepareOverlay();
   const previewKey = preview ? makeSigningKey() : null;
   if (previewKey) addPreviewToOverlay(OVERLAY_DIR, previewKey.jwks);
