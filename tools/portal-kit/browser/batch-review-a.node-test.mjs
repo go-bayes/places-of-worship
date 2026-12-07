@@ -24,21 +24,27 @@ try { AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js"); } cat
 // ---- the panel's rules, without a browser ------------------------------------------
 const br = await import(new URL("../../../apps/global/panel/batch-review.js", import.meta.url).href);
 test("a2 and a6: the evidence rule, the map rule, the counts and the sign-off's refusals", () => {
-  const base = { candidate_ref: "x:1", card_hash: "h", preview_card_digest: "d", group: "needs_you", holds: [], flags: [], card: { name: "Synthetic", location: { latitude: -41.1, longitude: 174.1 } } };
+  const base = { candidate_ref: "x:1", card_hash: "h", preview_card_digest: "d", group: "needs_you", holds: [], flags: [], card: { kind: "standard", name: "Synthetic", location: { lat: -41.1, lon: 174.1 }, tiles: "allowed", guides: { status: "draft", why: [], how: [], dont: [] }, details: [], links: [] } };
   const plain = br.cardView(base);
   assert.equal(br.evidenceRequired(plain, "yes"), false);
   assert.equal(br.evidenceRequired(plain, "no"), true);
   assert.equal(br.evidenceRequired(plain, "unsure"), true);
   assert.equal(br.evidenceRequired(br.cardView({ ...base, holds: ["uncertain"] }), "yes"), true);
   assert.equal(br.evidenceRequired(br.cardView({ ...base, flags: ["personal_data"] }), "yes"), true);
-  assert.equal(br.evidenceRequired(br.cardView({ ...base, card: { ...base.card, no_fresh_judgment: true } }), "yes"), true);
+  assert.equal(br.evidenceRequired(br.cardView({ ...base, needs_evidence_on_yes: true }), "yes"), true, "the backend's rule wins");
+  assert.equal(br.evidenceRequired(br.cardView({ ...base, flags: ["personal_data"], needs_evidence_on_yes: false }), "yes"), false);
   // tiles: barred by the location ground only; none where coordinates are private
   assert.equal(br.mapState(plain).tiles, true);
   assert.equal(br.mapState(br.cardView({ ...base, flags: ["personal_data"] })).tiles, true);
   assert.equal(br.mapState(br.cardView({ ...base, flags: ["precise_location_harm"] })).tiles, false);
-  assert.equal(br.mapState(br.cardView({ ...base, coordinates_private: true })).tiles, false);
+  assert.equal(br.mapState(br.cardView({ ...base, card: { ...base.card, tiles: "barred" } })).tiles, false);
+  const nameOnly = br.cardView({ ...base, card: { kind: "name_only", name: "Synthetic", municipality: "Synthetic Town", guides: base.card.guides, details: [], links: [] } });
+  assert.equal(nameOnly.location, null);
+  assert.equal(br.mapState(nameOnly).tiles, false);
+  assert.equal(br.cardView(base, { brazil: true }).location, null, "a brazilian batch drops any location the row carries");
   // a licence that needs review never releases
-  assert.equal(br.cardView({ ...base, licence: { status: "needs_review", line: "" }, card: { ...base.card, full_release_allowed: true } }).fullRelease, false);
+  assert.equal(br.cardView({ ...base, release_on_yes: true, licence: { status: "needs_review", line: "" } }).fullRelease, false);
+  assert.equal(br.cardView({ ...base, release_on_yes: true, licence: { status: "accepted", line: "" } }).fullRelease, true);
   assert.deepEqual(br.groupCounts([{ group: "needs_you" }, { group: "ready" }, { group: "ready" }, { group: "other" }]), { needs_you: 1, ready: 2, other: 1 });
   const sample = ["a", "b", "c", "d"].map((r) => ({ candidate_ref: r }));
   const batch = { review_location: "preview", hold: null, licence: { status: "accepted" } };
@@ -59,7 +65,7 @@ const HARNESS_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 <body><main class="map-chrome" style="position:fixed;inset:0"><h1 style="position:absolute;left:-9999px">Kit page</h1><button type="button" id="opener">Batch review</button></main>
 <script type="module">
 import { openBatchReview } from "./batch-review.js";
-window.__open = () => openBatchReview({ api: window.__brApi, userKey: "kit-lead", opener: document.getElementById("opener") });
+window.__open = () => openBatchReview({ call: window.__brCall, userKey: "kit-lead", opener: document.getElementById("opener") });
 window.__ready = true;
 </script></body></html>`;
 const liveAttempts = [];
@@ -71,36 +77,39 @@ after(async () => {
   assert.deepEqual(liveAttempts, [], "no request or socket may reach a hosted backend");
 });
 
-// ---- the synthetic batches ------------------------------------------------------
-const guide = { status: "draft", source_label: "Synthetic source", how_to_check: [{ id: "web", text: "Search the name with the town." }, { id: "street", text: "Look at the street imagery for signage." }], do_not_rely_on: ["A listing with no date."] };
-const card = (i, extra = {}) => ({ name: `Synthetic Chapel ${i}`, municipality: "Synthetic Town", location: { latitude: -40 - i / 100, longitude: 170 + i / 100 }, check_guide: guide, why: [`The synthetic source lists it (${i}).`], first_pass: { built_by: "fixture" }, ...extra });
+// ---- the synthetic batches, in lane b's shapes (docs/development/batch-review.md)
+const guides = (i) => ({ status: "draft", why: [`The synthetic source lists it (${i}).`], how: [{ id: "web", text: "Search the name with the town." }, { id: "street", text: "Look at the street imagery for signage." }], dont: ["A listing with no date."] });
+const card = (i, extra = {}) => ({ kind: "standard", name: `Synthetic Chapel ${i}`, municipality: "Synthetic Town", location: { lat: -40 - i / 100, lon: 170 + i / 100 }, tiles: "allowed", guides: guides(i), details: [{ label: "Built by", value: "the kit's fixture" }], links: [], ...extra });
+const row = (seq, group, extra = {}) => ({ seq, group, holds: [], flags: [], needs_evidence_on_yes: false, release_on_yes: false, sample: group === "ready" ? "eligible" : null, decided: null, standing_hash: null, later: false, ...extra });
 const FIXTURE = {
   batches: [
-    { batch_id: "synth-a-batch-01", source_id: "synth-a", name: "synthetic-a", review_location: "preview", hold: null, licence: { status: "accepted", line: "Synthetic licence, accepted for review" } },
-    { batch_id: "synth-local-batch-01", source_id: "synth-local", name: "synthetic-local", review_location: "local", hold: null, licence: { status: "accepted", line: "Synthetic licence" } },
-    { batch_id: "synth-private-batch-01", source_id: "synth-private", name: "synthetic-private", review_location: "preview", hold: null, coordinates_private: true, licence: { status: "accepted", line: "Synthetic licence" } },
-    { batch_id: "synth-review-batch-01", source_id: "synth-review", name: "synthetic-review", review_location: "preview", hold: null, licence: { status: "needs_review", line: "Synthetic licence, needs review" } },
+    { batch_id: "synth-a batch-01", source_id: "synth-a", label: "synthetic-a", review_location: "preview", hold: null, brazil: false, licence: { status: "accepted", line: "Synthetic licence, accepted for review" } },
+    { batch_id: "synth-local batch-01", source_id: "synth-local", label: "synthetic-local", review_location: "local", hold: null, brazil: false, licence: { status: "accepted", line: "Synthetic licence" } },
+    { batch_id: "synth-private batch-01", source_id: "synth-private", label: "synthetic-private", review_location: "preview", hold: null, brazil: true, licence: { status: "accepted", line: "Synthetic licence" } },
+    { batch_id: "synth-review batch-01", source_id: "synth-review", label: "synthetic-review", review_location: "preview", hold: null, brazil: false, licence: { status: "needs_review", line: "Synthetic licence, needs review" } },
   ],
   cards: {
-    "synth-a-batch-01": [
-      { seq: 1, group: "needs_you", holds: ["classification_uncertain"], flags: ["classification_uncertain"], card: card(1, { full_release_allowed: true }) },
-      { seq: 2, group: "needs_you", holds: [], flags: [], card: card(2) },
-      { seq: 3, group: "needs_you", holds: [], flags: ["precise_location_harm"], card: card(3) },
-      { seq: 4, group: "needs_you", holds: [], flags: [], card: card(4) },
-      { seq: 5, group: "ready", holds: [], flags: [], card: card(5) },
-      { seq: 6, group: "ready", holds: [], flags: [], card: card(6) },
-      { seq: 7, group: "other", holds: [], flags: [], card: card(7) },
+    "synth-a batch-01": [
+      { ...row(1, "needs_you", { holds: ["classification_uncertain"], flags: ["classification_uncertain"], needs_evidence_on_yes: true, release_on_yes: true }), card: card(1) },
+      { ...row(2, "needs_you"), card: card(2) },
+      { ...row(3, "needs_you", { flags: ["precise_location_harm"], needs_evidence_on_yes: true }), card: card(3, { tiles: "barred" }) },
+      { ...row(4, "needs_you"), card: card(4) },
+      { ...row(5, "ready"), card: card(5) },
+      { ...row(6, "ready"), card: card(6) },
+      { ...row(7, "other"), card: card(7) },
     ],
-    "synth-local-batch-01": [{ seq: 1, group: "needs_you", holds: [], flags: [], card: card(8) }],
-    "synth-private-batch-01": [{ seq: 1, group: "needs_you", holds: [], flags: [], coordinates_private: true, card: { name: "Synthetic Hall 9", municipality: "Synthetic Municipality", check_guide: guide, why: ["The synthetic source lists it."] } }],
-    "synth-review-batch-01": [{ seq: 1, group: "ready", holds: [], flags: [], card: card(10) }, { seq: 2, group: "ready", holds: [], flags: [], card: card(11) }],
+    "synth-local batch-01": [{ ...row(1, "needs_you"), card: card(8) }],
+    "synth-private batch-01": [{ ...row(1, "needs_you"), card: { kind: "name_only", name: "Synthetic Hall 9", municipality: "Synthetic Municipality", guides: guides(9), details: [], links: [] } }],
+    "synth-review batch-01": [{ ...row(1, "ready", { sample: "would_be" }), card: card(10) }, { ...row(2, "ready", { sample: "would_be" }), card: card(11) }],
   },
 };
-for (const [id, rows] of Object.entries(FIXTURE.cards)) rows.forEach((r) => { r.candidate_ref = `${id}:c${r.seq}`; r.card_hash = `sha256:${"a".repeat(8)}${r.seq}`; r.preview_card_digest = `sha256:${"d".repeat(8)}${r.seq}`; });
+for (const [id, rows] of Object.entries(FIXTURE.cards)) rows.forEach((r) => { r.candidate_ref = `${id.split(" ")[0]}:c${r.seq}`; r.card_hash = `sha256:${"a".repeat(8)}${r.seq}`; r.preview_card_digest = `sha256:${"d".repeat(8)}${r.seq}`; });
 
-// the stub of the backend's functions, in the page. its record (calls,
-// entries, holds) is kept in localStorage so it outlives a reload, as a
-// backend would; a function named in __brRefuse throws that message
+// a stand-in for the backend's batch-review functions, answering the panel's
+// call(kind, path, args) in the page. its record (calls, entries, holds) is
+// kept in localStorage so it outlives a reload, as a backend would; a
+// function named in __brRefuse throws that message; __brOffline (in
+// localStorage) or the browser offline fails a write as a lost connection
 function installStub(fixture) {
   const KEY = "__brStub";
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || { calls: [], entries: [], holds: {} }; } catch { return { calls: [], entries: [], holds: {} }; } };
@@ -108,38 +117,54 @@ function installStub(fixture) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   window.__brDelay = 400;
   window.__brRefuse = {};
-  const counts = (rows) => { const o = { needs_you: 0, ready: 0, other: 0 }; rows.forEach((r) => { o[r.group] = (o[r.group] || 0) + 1; }); return o; };
-  const write = async (name, args, kind, ref, payload) => {
+  const rowsOf = (id) => fixture.cards[id];
+  const counts = (id) => { const o = { needs_you: 0, ready: 0, other: 0, decided: 0, later: 0 }; rowsOf(id).forEach((r) => { o[r.group] += 1; }); return o; };
+  const append = (s, args, kind, ref, payload) => {
+    const mine = s.entries.filter((e) => e.batch_id === args.batch_id);
+    const parent = mine.length ? mine[mine.length - 1].entry_hash : null;
+    const seq = mine.length + 1;
+    const hash = "sha256:" + String(s.entries.length + 1).padStart(12, "0");
+    s.entries.push({ batch_id: args.batch_id, seq, candidate_ref: ref, kind, payload, parent_hash: parent, entry_hash: hash, actor: { user_key: "kit-lead", initials: "KL", role: "pi" }, at: Date.UTC(2026, 0, 1, 0, seq), client_key: args.client_key || null });
+    return { entry_hash: hash, seq, duplicate: false };
+  };
+  const writes = {
+    "batchReview:decide": (s, a) => {
+      const out = append(s, a, "disposition", a.candidate_ref, { card_hash: a.card_hash, preview_card_digest: a.preview_card_digest, disposition: a.disposition, note: a.note, checks_ticked: a.checks_ticked, name_edit: a.name_edit || null, location_edit: a.location_edit || null, replaces: a.replaces || null });
+      if (a.replaces) append(s, { batch_id: a.batch_id }, "correction", a.candidate_ref, { supersedes: a.replaces, by: out.entry_hash });
+      return out;
+    },
+    "batchReview:later": (s, a) => append(s, a, a.undo ? "later_undone" : "later", a.candidate_ref, { card_hash: a.card_hash, preview_card_digest: a.preview_card_digest, note: a.note || "" }),
+    "batchReview:holdBatch": (s, a) => { s.holds[a.batch_id] = a.undo ? null : { reason: a.reason }; return append(s, a, a.undo ? "hold_undone" : "hold", null, { reason: a.reason }); },
+    "batchReview:signOff": (s, a) => append(s, a, "batch_signoff", null, { draw: a.draw, sample_results: a.sample_results, wrong: a.sample_results.filter((r) => r.wrong).length }),
+  };
+  const reads = {
+    "batchReview:listBatches": () => fixture.batches.map((b) => ({ ...b, hold: load().holds[b.batch_id] || null, card_count: rowsOf(b.batch_id).length, counts: counts(b.batch_id), head_hash: null, entry_count: 0 })),
+    // two cards a page, so the panel's paging is exercised
+    "batchReview:batchCards": (a) => {
+      const all = rowsOf(a.batch_id).filter((r) => r.seq > (a.after_seq || 0));
+      const page = all.slice(0, 2);
+      return { cards: page.map(({ card, ...slim }) => ({ ...slim, name: card.name, municipality: card.municipality, decided: null })), next_seq: all.length > 2 ? page[page.length - 1].seq : null };
+    },
+    "batchReview:card": async (a) => { await wait(60); const b = fixture.batches.find((x) => x.batch_id === a.batch_id); return { ...rowsOf(a.batch_id).find((r) => r.candidate_ref === a.candidate_ref), licence: b.licence, review_location: b.review_location, standing: null, later_entry: null }; },
+    "batchReview:cardHistory": (a) => load().entries.filter((e) => e.batch_id === a.batch_id && e.candidate_ref === a.candidate_ref).reverse(),
+    "batchReview:batchHistory": (a) => ({ entries: load().entries.filter((e) => e.batch_id === a.batch_id).reverse(), next_before_seq: null }),
+    "batchReview:verifyChain": (a) => { const mine = load().entries.filter((e) => e.batch_id === a.batch_id); return { ok: true, count: mine.length, head_hash: mine.length ? mine[mine.length - 1].entry_hash : null }; },
+    "batchReview:sampleDraw": (a) => { const pop = rowsOf(a.batch_id).filter((r) => r.sample === "eligible"); const use = pop.length ? pop : rowsOf(a.batch_id).filter((r) => r.sample === "would_be"); return { draw: 1, seed: "12345", population_kind: pop.length ? "eligible" : "would_be", population_size: use.length, refs: use.map((r) => r.candidate_ref).sort() }; },
+  };
+  window.__brStubState = load;
+  window.__brCall = async (kind, path, args) => {
+    if (kind === "query") return reads[path](args);
     if (!navigator.onLine || localStorage.getItem("__brOffline")) throw new TypeError("Failed to fetch");
     await wait(window.__brDelay);
+    const name = path.split(":")[1];
     if (window.__brRefuse[name]) throw new Error(window.__brRefuse[name]);
     const s = load();
     s.calls.push({ name, args });
-    if (args.client_key && s.entries.some((e) => e.client_key === args.client_key)) { save(s); return { ok: true, duplicate: true }; }
-    const parent = s.entries.length ? s.entries[s.entries.length - 1].entry_hash : null;
-    const n = s.entries.length + 1;
-    const at = new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString();
-    s.entries.push({ batch_id: args.batch_id, candidate_ref: ref, kind, payload, parent_hash: parent, entry_hash: "sha256:" + String(n).padStart(12, "0"), actor: "kit-lead", at, client_key: args.client_key || null });
-    if (name === "holdBatch") s.holds[args.batch_id] = args.undo ? null : { reason: args.reason };
+    const dup = args.client_key && s.entries.find((e) => e.client_key === args.client_key);
+    const out = dup ? { entry_hash: dup.entry_hash, seq: dup.seq, duplicate: true } : writes[path](s, args);
     save(s);
-    return { ok: true };
+    return out;
   };
-  const batchOf = (id) => fixture.batches.find((b) => b.batch_id === id);
-  window.__brStubState = load;
-  window.__brApi = {
-    listBatches: async () => fixture.batches.map((b) => ({ ...b, hold: load().holds[b.batch_id] || null, card_count: fixture.cards[b.batch_id].length, counts: counts(fixture.cards[b.batch_id]) })),
-    batchCards: async (id) => fixture.cards[id].map(({ card, ...slim }) => ({ ...slim, name: card.name })),
-    card: async (id, ref) => { await wait(60); return fixture.cards[id].find((r) => r.candidate_ref === ref); },
-    cardHistory: async (id, ref) => load().entries.filter((e) => e.batch_id === id && e.candidate_ref === ref).reverse(),
-    batchHistory: async (id) => ({ entries: load().entries.filter((e) => e.batch_id === id).reverse(), cursor: null }),
-    verifyChain: async (id) => ({ ok: true, count: load().entries.filter((e) => e.batch_id === id).length }),
-    sampleDraw: async (id) => { const settled = fixture.cards[id].filter((r) => r.group === "ready"); return { draw: 1, population: settled.length, cards: settled.map((r) => ({ candidate_ref: r.candidate_ref, name: r.card.name })) }; },
-    decide: (a) => write("decide", a, a.disposition === "corrected" ? "correction" : "disposition", a.candidate_ref, { disposition: a.disposition, note: a.note, checks_ticked: a.checks_ticked, name_edit: a.name_edit, location_edit: a.location_edit, replaces: a.replaces }),
-    later: (a) => write("later", a, a.undo ? "later_undone" : "later", a.candidate_ref, { note: a.note }),
-    holdBatch: (a) => write("holdBatch", a, a.undo ? "hold_undone" : "hold", null, { reason: a.reason }),
-    signOff: (a) => write("signOff", a, "batch_signoff", null, { draw: a.draw, sample_results: a.sample_results }),
-  };
-  void batchOf;
 }
 
 async function open(engine, size = LAPTOP) {
@@ -172,11 +197,11 @@ for (const engine of ENGINES) {
     const t = await open(engine);
     try {
       await openPanel(t.page);
-      const a = t.page.locator('.br-batch[data-batch-id="synth-a-batch-01"]');
+      const a = t.page.locator('.br-batch[data-batch-id="synth-a batch-01"]');
       assert.equal(await a.locator('[data-count="needs_you"] strong').innerText(), "4");
       assert.equal(await a.locator('[data-count="ready"] strong').innerText(), "2");
-      assert.match(await t.page.locator('.br-batch[data-batch-id="synth-local-batch-01"]').innerText(), /local screen/);
-      await t.page.click('.br-batch[data-batch-id="synth-a-batch-01"]');
+      assert.match(await t.page.locator('.br-batch[data-batch-id="synth-local batch-01"]').innerText(), /local screen/);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
       await t.page.locator(".br-card").waitFor();
       // the settle guard: y at once does nothing
       await t.page.keyboard.press("y");
@@ -228,7 +253,7 @@ for (const engine of ENGINES) {
     const t = await open(engine);
     try {
       await openPanel(t.page);
-      await openBatch(t.page, "synth-a-batch-01");
+      await openBatch(t.page, "synth-a batch-01");
       await t.page.evaluate(() => { window.__brRefuse.decide = "The card hash does not match the stored card"; });
       await t.page.fill("#br-evidence", "Refused synthetic evidence");
       await t.page.locator('input[name="br-tick"][value="web"]').check();
@@ -267,7 +292,7 @@ for (const engine of ENGINES) {
     try {
       await t.page.evaluate(() => { window.__brDelay = 20; });
       await openPanel(t.page);
-      await openBatch(t.page, "synth-a-batch-01");
+      await openBatch(t.page, "synth-a batch-01");
       await t.page.keyboard.press("j");
       await t.page.waitForTimeout(350);
       assert.equal(await title(t.page), "Synthetic Chapel 2");
@@ -311,11 +336,66 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
+  test(`a2 (${engine}): the location correction (c) records a yes at the corrected point with its reason; a second answer on the same card names the first, and History shows the correction; typing a coordinate on a private-coordinate card is refused`, { skip: absent(engine) }, async () => {
+    const t = await open(engine);
+    try {
+      await t.page.evaluate(() => { window.__brDelay = 20; });
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      await t.page.keyboard.press("j");
+      await t.page.waitForTimeout(350);
+      // the time from the key to the next card's title, on this machine, unthrottled
+      const ms = await t.page.evaluate(() => new Promise((resolve) => {
+        const target = document.querySelector(".br-body");
+        let t0 = 0;
+        const obs = new MutationObserver(() => { if (document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3") { obs.disconnect(); requestAnimationFrame(() => resolve(performance.now() - t0)); } });
+        obs.observe(target, { childList: true, subtree: true });
+        setTimeout(() => resolve(Infinity), 3000);
+        t0 = performance.now();
+        (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "y", bubbles: true }));
+      }));
+      console.log(`decision to next card (${engine}): ${ms.toFixed(1)} ms`);
+      assert.ok(ms < 100, `the next card painted in ${ms.toFixed(1)} ms`);
+      await t.page.waitForFunction(() => /Saved/.test(document.querySelector("#br-status")?.textContent || ""));
+      // back to card 2 and correct its location
+      await t.page.keyboard.press("k");
+      await t.page.waitForTimeout(350);
+      await t.page.keyboard.press("c");
+      await t.page.fill("#br-fix-lat", "-40.5");
+      await t.page.fill("#br-fix-lon", "170.5");
+      await t.page.click('[data-act="save-fix"]');
+      assert.match(await t.page.locator("#br-card-error").innerText(), /needs a reason/);
+      await t.page.fill("#br-evidence", "The synthetic notice gives the other corner");
+      await t.page.click('[data-act="save-fix"]');
+      await t.page.waitForFunction(() => /Saved: Location corrected/.test(document.querySelector("#br-status")?.textContent || ""));
+      const sent = await calls(t.page, "decide");
+      assert.equal(sent.length, 2);
+      assert.equal(sent[1].args.disposition, "agreed");
+      assert.deepEqual(sent[1].args.location_edit, { latitude: -40.5, longitude: 170.5 });
+      assert.equal(sent[1].args.replaces, (await t.page.evaluate(() => window.__brStubState().entries[0].entry_hash)), "the second answer names the first");
+      await t.page.keyboard.press("k");
+      await t.page.waitForTimeout(350);
+      await t.page.keyboard.press("h");
+      await t.page.locator(".br-timeline").waitFor();
+      const kinds = await t.page.locator(".br-timeline li").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind")));
+      assert.deepEqual(kinds, ["correction", "disposition", "disposition"]);
+      assert.match(await t.page.locator(".br-timeline li").first().innerText(), /supersedes entry 000000000001/);
+      // a private-coordinate card: a coordinate in the evidence is refused before it is sent
+      await t.page.click('[data-view="batches"]');
+      await openBatch(t.page, "synth-private batch-01");
+      await t.page.fill("#br-evidence", "Seen at -22.9068, -43.1729 on a synthetic map");
+      await t.page.click('[data-answer="no"]');
+      assert.match(await t.page.locator("#br-card-error").innerText(), /coordinates stay private/);
+      assert.equal((await calls(t.page, "decide")).length, 2);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
   test(`a7 (${engine}): private coordinates show the name and municipality and no map; a licence needing review is never signed off together; a local batch is read only`, { skip: absent(engine) }, async () => {
     const t = await open(engine);
     try {
       await openPanel(t.page);
-      await openBatch(t.page, "synth-private-batch-01");
+      await openBatch(t.page, "synth-private batch-01");
       await t.page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true");
       const text = await t.page.locator(".br-pane").innerText();
       assert.match(text, /Synthetic Hall 9/);
@@ -324,7 +404,7 @@ for (const engine of ENGINES) {
       assert.doesNotMatch(await t.page.locator(".br-pane").innerHTML(), /-?\d{1,3}\.\d{4,}/, "no coordinate on the card");
       assert.equal(await t.page.locator("#br-fix-lat").count(), 0, "no coordinate field");
       await t.page.click('[data-view="batches"]');
-      await openBatch(t.page, "synth-review-batch-01");
+      await openBatch(t.page, "synth-review batch-01");
       assert.match(await t.page.locator(".br-licence").innerText(), /needs review/);
       await t.page.keyboard.press("b");
       await t.page.locator("#br-signoff-why").waitFor();
@@ -335,7 +415,7 @@ for (const engine of ENGINES) {
       assert.match(await t.page.locator("#br-status").innerText(), /Not signed off/);
       assert.equal((await calls(t.page, "signOff")).length, 0);
       await t.page.click('[data-view="batches"]');
-      await openBatch(t.page, "synth-local-batch-01");
+      await openBatch(t.page, "synth-local batch-01");
       assert.equal(await t.page.locator('[data-answer="yes"]').isDisabled(), true);
       assert.match(await t.page.locator(".br-readonly").innerText(), /local screen/);
     } finally { await t.ctx.close(); }

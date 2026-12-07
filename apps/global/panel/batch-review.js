@@ -53,7 +53,8 @@ const GROUND_TEXT = /** @type {Record<string, string>} */ ({
 });
 // the one ground about where a place is: only it bars map tiles
 const LOCATION_GROUNDS = new Set(["precise_location_harm"]);
-const COORDINATE_IN_TEXT = /-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/;
+const COORDINATE_IN_TEXT = /-?\d{1,3}\.\d{3,}\s*[,;\s]\s*-?\d{1,3}\.\d{3,}|\d\s*°/;
+const MAP_LINK = /maps\.google|google\.[a-z.]+\/maps|goo\.gl\/maps|openstreetmap\.org|osm\.org|maps\.apple|bing\.com\/maps|waze\.com|[?&](ll|q|mlat|viewpoint|destination)=-?\d/i;
 
 /** @param {unknown} s */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
@@ -74,26 +75,27 @@ const words = (s) => String(s || "").replace(/_/g, " ");
 /**
  * @typedef {{ id: string, text: string }} Check
  * @typedef {{ ref: string, seq: number, cardHash: string, digest: string, group: string, name: string, municipality: string,
- *   location: { latitude: number, longitude: number } | null, coordinatesPrivate: boolean, flags: string[], holds: string[],
- *   why: string[], howToCheck: Check[], doNotRely: string[], guideStatus: string | null, guideLabel: string,
+ *   location: { latitude: number, longitude: number } | null, coordinatesPrivate: boolean, tiles: string | null, flags: string[], holds: string[],
+ *   why: string[], howToCheck: Check[], doNotRely: string[], guideStatus: string | null, needsEvidenceOnYes: boolean | null,
  *   fullRelease: boolean, noFreshJudgment: boolean, licence: { status: string, line: string }, later: boolean, decision: string | null,
- *   head: string | null, details: Record<string, unknown>, full: boolean }} Card
+ *   head: string | null, links: { label: string, url: string }[], details: { label: string, value: string }[], full: boolean }} Card
  */
 
-/** a row of batchCards or card, in the panel's terms; tolerant of a slim row
+/** a row of batchCards (slim) or card (full), in the panel's terms; the
+ * shapes are lane b's contract (docs/development/batch-review.md)
  * @param {any} row @param {any} [batch] @returns {Card} */
 export function cardView(row, batch) {
   const c = (row && typeof row.card === "object" && row.card) || {};
-  const flagsRaw = row.flags ?? c.flags ?? [];
-  const flags = Array.isArray(flagsRaw) ? flagsRaw : (flagsRaw.sensitivity_criteria || []);
-  const guide = c.check_guide || row.check_guide || null;
-  const how = (guide && (guide.how_to_check || guide.checks)) || [];
-  const loc = c.location || row.location || null;
-  const lat = loc ? Number(loc.latitude ?? loc.lat) : NaN;
-  const lon = loc ? Number(loc.longitude ?? loc.lon) : NaN;
-  const licence = row.licence || c.licence || (batch && batch.licence) || { status: "", line: "" };
-  const shown = new Set(["name", "municipality", "location", "check_guide", "why", "plain_why", "flags", "holds", "licence", "yes_outcome"]);
-  const details = Object.fromEntries(Object.entries(c).filter(([k]) => !shown.has(k)));
+  const guides = c.guides || c.check_guide || {};
+  const how = guides.how || guides.how_to_check || [];
+  const loc = c.location || null;
+  const lat = loc ? Number(loc.lat ?? loc.latitude) : NaN;
+  const lon = loc ? Number(loc.lon ?? loc.longitude) : NaN;
+  const licence = row.licence || (batch && batch.licence) || { status: "", line: "" };
+  const flags = (row.flags || []).map(String);
+  const holds = (row.holds || []).map(String);
+  const nameOnly = c.kind === "name_only" || Boolean(batch && batch.brazil);
+  const details = Array.isArray(c.details) ? c.details.map((/** @type {any} */ d) => ({ label: String(d.label ?? ""), value: String(d.value ?? "") })) : [];
   return {
     ref: String(row.candidate_ref),
     seq: Number(row.seq ?? 0),
@@ -102,21 +104,23 @@ export function cardView(row, batch) {
     group: String(row.group || "needs_you"),
     name: String(c.name ?? row.name ?? "Unnamed place"),
     municipality: String(c.municipality ?? row.municipality ?? ""),
-    location: Number.isFinite(lat) && Number.isFinite(lon) ? { latitude: lat, longitude: lon } : null,
-    coordinatesPrivate: Boolean(c.coordinates_private ?? row.coordinates_private ?? (batch && batch.coordinates_private)),
-    flags: flags.map(String),
-    holds: (row.holds ?? c.holds ?? []).map(String),
-    why: (c.why || c.plain_why || row.why || []).map(String),
-    howToCheck: how.map((/** @type {any} */ h, /** @type {number} */ i) => (typeof h === "string" ? { id: `check-${i + 1}`, text: h } : { id: String(h.id || `check-${i + 1}`), text: String(h.text || h.label || "") })),
-    doNotRely: ((guide && (guide.do_not_rely_on || guide.dont_rely_on)) || []).map(String),
-    guideStatus: guide ? String(guide.status || "draft") : null,
-    guideLabel: guide ? String(guide.source_label || "") : "",
-    fullRelease: Boolean(c.full_release_allowed ?? row.full_release_allowed) && licence.status !== "needs_review",
-    noFreshJudgment: Boolean(c.no_fresh_judgment ?? row.no_fresh_judgment),
+    location: !nameOnly && Number.isFinite(lat) && Number.isFinite(lon) ? { latitude: lat, longitude: lon } : null,
+    coordinatesPrivate: nameOnly,
+    tiles: nameOnly ? "barred" : (c.tiles === "allowed" || c.tiles === "barred" ? c.tiles : null),
+    flags,
+    holds,
+    why: (guides.why || c.why || []).map(String),
+    howToCheck: how.map((/** @type {any} */ h, /** @type {number} */ i) => (typeof h === "string" ? { id: `check-${i + 1}`, text: h } : { id: String(h.id || `check-${i + 1}`), text: String(h.text || "") })),
+    doNotRely: (guides.dont || guides.do_not_rely_on || []).map(String),
+    guideStatus: row.card ? String(guides.status || "draft") : null,
+    needsEvidenceOnYes: typeof row.needs_evidence_on_yes === "boolean" ? row.needs_evidence_on_yes : null,
+    fullRelease: Boolean(row.release_on_yes) && licence.status !== "needs_review",
+    noFreshJudgment: Boolean(row.no_fresh_judgment),
     licence: { status: String(licence.status || ""), line: String(licence.line || "") },
     later: Boolean(row.later),
-    decision: row.decision ? String(row.decision) : null,
-    head: row.head ? String(row.head) : (row.head_hash ? String(row.head_hash) : null),
+    decision: row.decided ? String(row.decided) : null,
+    head: row.standing_hash ? String(row.standing_hash) : null,
+    links: Array.isArray(c.links) ? c.links.map((/** @type {any} */ l) => ({ label: String(l.label || ""), url: String(l.url || "") })).filter((/** @type {any} */ l) => /^https:\/\//.test(l.url)) : [],
     details,
     full: typeof row.card === "object" && row.card !== null,
   };
@@ -125,7 +129,7 @@ export function cardView(row, batch) {
 // evidence is needed for every no and can't tell, and for a yes on a held or
 // flagged record or one no judge of this batch read
 /** @param {Card} card */
-export const needsEvidence = (card) => card.holds.length > 0 || card.flags.length > 0 || card.noFreshJudgment;
+export const needsEvidence = (card) => (card.needsEvidenceOnYes !== null ? card.needsEvidenceOnYes : card.holds.length > 0 || card.flags.length > 0 || card.noFreshJudgment);
 /** @param {Card} card @param {keyof typeof ANSWERS | "corrected"} answer */
 export const evidenceRequired = (card, answer) => answer !== "yes" || needsEvidence(card);
 
@@ -135,7 +139,7 @@ export const evidenceRequired = (card, answer) => answer !== "yes" || needsEvide
 export function mapState(card) {
   if (card.coordinatesPrivate) return { tiles: false, why: "No map: this source's coordinates stay private, so the card shows the name and municipality only." };
   if (!card.location) return { tiles: false, why: "No map: the source gives no location." };
-  if (card.flags.some((f) => LOCATION_GROUNDS.has(f))) return { tiles: false, why: "No map: the place is flagged on a ground about its location." };
+  if (card.tiles === "barred" || card.flags.some((f) => LOCATION_GROUNDS.has(f))) return { tiles: false, why: "No map: the place is flagged on a ground about its location." };
   return { tiles: true, why: "" };
 }
 
@@ -206,13 +210,16 @@ export function backendApi(call) {
     batchCards: async (batch_id) => {
       /** @type {any[]} */
       const rows = [];
-      /** @type {string | null} */
-      let cursor = null;
-      for (let i = 0; i < 200; i += 1) {
-        const page = await call("query", PATHS.batchCards, { batch_id, cursor, pageSize: 500 });
+      /** @type {number | null} */
+      let after = null;
+      for (let i = 0; i < 1000; i += 1) {
+        /** @type {any} */
+        const args = { batch_id, limit: 200 };
+        if (after !== null) args.after_seq = after;
+        const page = await call("query", PATHS.batchCards, args);
         rows.push(...rowsOf(page));
-        if (!page || page.is_done || page.isDone || !(page.continue_cursor || page.continueCursor)) return rows;
-        cursor = page.continue_cursor || page.continueCursor;
+        if (!page || page.next_seq === null || page.next_seq === undefined) return rows;
+        after = page.next_seq;
       }
       return rows;
     },
@@ -220,10 +227,13 @@ export function backendApi(call) {
     card: (batch_id, candidate_ref) => call("query", PATHS.card, { batch_id, candidate_ref }),
     /** @param {string} batch_id @param {string} candidate_ref */
     cardHistory: async (batch_id, candidate_ref) => { const r = await call("query", PATHS.cardHistory, { batch_id, candidate_ref }); return Array.isArray(r) ? r : rowsOf(r); },
-    /** @param {string} batch_id @param {string | null} cursor */
-    batchHistory: async (batch_id, cursor) => {
-      const r = await call("query", PATHS.batchHistory, { batch_id, cursor, pageSize: 50 });
-      return { entries: Array.isArray(r) ? r : rowsOf(r), cursor: r && !r.is_done ? (r.continue_cursor || null) : null };
+    /** @param {string} batch_id @param {number | null} before */
+    batchHistory: async (batch_id, before) => {
+      /** @type {any} */
+      const args = { batch_id, limit: 50 };
+      if (before !== null) args.before_seq = before;
+      const r = await call("query", PATHS.batchHistory, args);
+      return { entries: Array.isArray(r) ? r : rowsOf(r), cursor: r && r.next_before_seq !== undefined ? r.next_before_seq : null };
     },
     /** @param {string} batch_id */
     verifyChain: (batch_id) => call("query", PATHS.verifyChain, { batch_id }),
@@ -242,7 +252,7 @@ export function backendApi(call) {
 /** @typedef {ReturnType<typeof backendApi>} Api */
 
 // ---- the outbox: writes not yet confirmed, kept on this device ---------------
-/** @typedef {{ key: string, op: "decide" | "later", args: any, label: string, batch_id: string, ref: string, restore: { evidence: string, ticks: string[], name: string, lat: string, lon: string } }} Pending */
+/** @typedef {{ key: string, op: "decide" | "later", args: any, label: string, batch_id: string, ref: string, restore: { evidence: string, ticks: string[], name: string, lat: string, lon: string }, prev?: { decision: string | null, head: string | null, later: boolean } }} Pending */
 /** @param {string} userKey */
 function outbox(userKey) {
   const key = OUTBOX_PREFIX + userKey;
@@ -274,16 +284,10 @@ export function whyLines(card) {
   return out;
 }
 
-/** @param {Record<string, unknown>} obj @param {number} [depth] @returns {string} */
-function detailsList(obj, depth = 0) {
-  const entries = Object.entries(obj || {});
-  if (!entries.length) return '<p class="pow-muted">Nothing more on this card.</p>';
-  return `<dl class="br-details-list">${entries.map(([k, v]) => {
-    const inner = v && typeof v === "object" && depth < 3 && !Array.isArray(v) ? detailsList(/** @type {Record<string, unknown>} */ (v), depth + 1)
-      : Array.isArray(v) ? (v.length ? `<ul>${v.map((x) => `<li>${esc(typeof x === "object" ? JSON.stringify(x) : x)}</li>`).join("")}</ul>` : "(none)")
-      : esc(v === null || v === undefined || v === "" ? "(empty)" : v);
-    return `<div><dt>${esc(words(k))}</dt><dd>${inner}</dd></div>`;
-  }).join("")}</dl>`;
+/** @param {{ label: string, value: string }[]} rows */
+function detailsList(rows) {
+  if (!rows.length) return '<p class="pow-muted">Nothing more on this card.</p>';
+  return `<dl class="br-details-list">${rows.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${esc(d.value || "(empty)")}</dd></div>`).join("")}</dl>`;
 }
 
 /** @param {{ latitude: number, longitude: number }} loc */
@@ -307,7 +311,7 @@ export function cardHtml(card, at) {
     ? `<fieldset class="br-checks"><legend>How to check <span class="pow-muted">(tick what you did; saved with your decision)</span></legend>${card.howToCheck.map((h) => `<label class="br-check"><input type="checkbox" name="br-tick" value="${esc(h.id)}"> <span>${esc(h.text)}</span></label>`).join("")}</fieldset>`
     : '<p class="pow-muted">No checking guide for this source yet.</p>';
   return `<p class="br-instruction" id="br-instruction">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell. The next card opens at once.</p>
-<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted">Card ${at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[card.group] || card.group)}${card.later ? " · Later" : ""}</span></div>
+<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[card.group] || card.group)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${card.later ? " · Later" : ""}</span></div>
 ${licence}
 ${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the local screen. You can read its cards here; decide them there.</p>' : ""}
 <section class="br-ask" aria-labelledby="br-question"><p class="br-question" id="br-question"><strong>Is this a place of worship in use now?</strong></p>
@@ -321,11 +325,11 @@ ${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the l
 <div><dt>Location</dt><dd id="br-location-shown">${loc}</dd></div>
 <div><dt>If you say yes</dt><dd id="br-yes-outcome">${esc(yesOutcome(card, at.reviewLocation))}</dd></div>
 </dl>
-<div class="br-fix" id="br-fix" hidden>${card.coordinatesPrivate ? '<p>Locations from this source are corrected on the local screen, so no coordinate is typed here.</p>' : `<p><strong>Correct the location</strong> of ${esc(card.name)}. Give the reason in the evidence box, then save.</p>
+<div class="br-fix" id="br-fix" hidden>${card.coordinatesPrivate ? '<p>Locations from this source are corrected on the local screen, so no coordinate is typed here.</p>' : `<p><strong>Correct the location</strong> of ${esc(card.name)}. Saving records a yes at the corrected point; give the reason in the evidence box.</p>
 <div class="pow-row"><label class="pow-field" for="br-fix-lat">Latitude <span class="pow-muted">(decimal degrees, south negative)</span><input id="br-fix-lat" type="text" inputmode="decimal" autocomplete="off"></label>
 <label class="pow-field" for="br-fix-lon">Longitude <span class="pow-muted">(decimal degrees, west negative)</span><input id="br-fix-lon" type="text" inputmode="decimal" autocomplete="off"></label></div>
 <div class="pow-row"><button type="button" class="pow-btn" data-act="save-fix">Save the correction</button><button type="button" class="pow-btn pow-btn-quiet" data-act="cancel-fix">Cancel</button></div>`}</div>
-<div class="br-map" id="br-map">${map.tiles && card.location ? mapLinks(card.location) : `<p class="pow-muted" id="br-map-why">${esc(map.why)}</p>`}</div>
+<div class="br-map" id="br-map">${map.tiles && card.location ? mapLinks(card.location) : `<p class="pow-muted" id="br-map-why">${esc(map.why)}</p>`}${card.links.length ? `<div class="pow-row pow-links">${card.links.map((l) => `<a class="pow-btn pow-btn-quiet" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} <span class="pow-muted">↗</span></a>`).join("")}</div>` : ""}</div>
 <section class="br-guide" id="br-why"><h4>Why you're seeing it</h4>${list(whyLines(card))}</section>
 <section class="br-guide" id="br-how">${checks}</section>
 <section class="br-guide" id="br-dont"><h4>Don't rely on</h4>${list(card.doNotRely)}</section>
@@ -339,23 +343,27 @@ ${card.guideStatus && card.guideStatus !== "approved" ? '<p class="pow-muted br-
 function entryWords(e) {
   const p = e.payload || {};
   if (e.kind === "disposition") return `${DISPOSITION_TEXT[p.disposition] || words(p.disposition)}${p.name_edit ? `, named ${p.name_edit}` : ""}${p.location_edit ? ", location corrected" : ""}`;
-  if (e.kind === "correction") return `Correction: replaces entry ${shortHash(p.replaces || p.supersedes)}`;
+  if (e.kind === "correction") return `Correction: the decision above supersedes entry ${shortHash(p.supersedes || p.replaces)}`;
   if (e.kind === "hold") return `Batch held: ${p.reason || ""}`;
-  if (e.kind === "batch_signoff") return `Signed off together (draw ${p.draw ?? "?"}, ${(p.sample_results || []).filter((/** @type {any} */ r) => r.result === "wrong").length} wrong)`;
+  if (e.kind === "batch_signoff") return `Signed off together (draw ${p.draw ?? "?"}, ${p.wrong ?? (p.sample_results || []).filter((/** @type {any} */ r) => r.wrong).length} wrong)`;
+  if (e.kind === "sample_draw") return `Sample drawn (draw ${p.draw ?? "?"}, ${count(Number(p.population_size ?? (p.refs || []).length), "card", "cards")} in the population)`;
   return KIND_TEXT[e.kind] || words(e.kind);
 }
+
+/** @param {any} a */
+const actorText = (a) => (a && typeof a === "object" ? `${a.initials || a.user_key || "someone"}${a.role ? ` (${a.role === "pi" ? "lead" : a.role})` : ""}` : String(a || ""));
 
 /** history entries, newest first
  * @param {any[]} entries @param {Card | null} card */
 export function historyHtml(entries, card) {
   if (!entries.length) return '<p class="pow-muted">Nothing recorded yet.</p>';
   const checkText = new Map((card ? card.howToCheck : []).map((h) => [h.id, h.text]));
-  const sorted = [...entries].sort((a, b) => (Number(new Date(b.at)) || 0) - (Number(new Date(a.at)) || 0));
+  const sorted = [...entries].sort((a, b) => (Number(b.seq ?? 0) - Number(a.seq ?? 0)) || ((Number(new Date(b.at)) || 0) - (Number(new Date(a.at)) || 0)));
   return `<ol class="br-timeline">${sorted.map((e) => {
     const p = e.payload || {};
     const supersedes = p.replaces || p.supersedes || null;
     const ticks = Array.isArray(p.checks_ticked) && p.checks_ticked.length ? `<div>Checks ticked: ${p.checks_ticked.map((/** @type {string} */ id) => esc(checkText.get(id) || id)).join("; ")}</div>` : "";
-    return `<li data-kind="${esc(e.kind)}" data-entry="${esc(e.entry_hash)}"><div class="br-when">${esc(localTime(e.at))} · ${esc(e.actor || "")}</div>
+    return `<li data-kind="${esc(e.kind)}" data-entry="${esc(e.entry_hash)}"><div class="br-when">${esc(localTime(e.at))} · ${esc(actorText(e.actor))}</div>
 <div class="br-what"><strong>${esc(entryWords(e))}</strong>${e.candidate_ref && !card ? ` <span class="pow-muted">card ${esc(e.candidate_ref)}</span>` : ""}</div>
 ${p.note ? `<div>Evidence: ${esc(p.note)}</div>` : ""}${ticks}
 ${supersedes ? `<div class="br-supersedes">Supersedes entry ${esc(shortHash(supersedes))}</div>` : ""}
@@ -367,8 +375,8 @@ ${supersedes ? `<div class="br-supersedes">Supersedes entry ${esc(shortHash(supe
 export function chainHtml(v) {
   if (!v) return '<p class="br-chain" data-chain="unknown">Chain: not checked.</p>';
   if (v.ok) return `<p class="br-chain" data-chain="ok"><span aria-hidden="true">✓</span> Chain verified: ${count(Number(v.count ?? v.entries ?? 0), "entry", "entries")}, each naming the one before.</p>`;
-  const at = v.first_break || v.firstBreak || {};
-  return `<p class="br-chain" data-chain="broken"><span aria-hidden="true">✗</span> Chain broken at entry ${esc(shortHash(at.entry_hash || at))}${at.reason ? `: ${esc(at.reason)}` : ""}. Nothing after it can be trusted until the lead checks it.</p>`;
+  const at = v.first_break || {};
+  return `<p class="br-chain" data-chain="broken"><span aria-hidden="true">✗</span> Chain broken at entry ${esc(at.seq ?? "?")}${at.reason ? `: ${esc(at.reason)}` : ""}. Nothing after it can be trusted until the lead checks it.</p>`;
 }
 
 // ---- the panel ------------------------------------------------------------------
@@ -495,7 +503,7 @@ export async function openBatchReview(host) {
     renderHold();
     say(on ? "Holding the batch…" : "Lifting the hold…", "saving");
     try {
-      await api.holdBatch(on ? { batch_id: batch.batch_id, reason } : { batch_id: batch.batch_id, reason: reason || "hold lifted", undo: true });
+      await api.holdBatch(on ? { batch_id: batch.batch_id, reason, client_key: newClientKey() } : { batch_id: batch.batch_id, reason: reason || "hold lifted", undo: true, client_key: newClientKey() });
       say(on ? "Saved: the batch is held; the group sign-off is stopped." : "Saved: the hold is lifted.", "ok");
     } catch (err) {
       batch.hold = before;
@@ -510,7 +518,7 @@ export async function openBatchReview(host) {
     if (!batch && v !== "batches") return;
     view = v;
     renderViews();
-    if (v === "batches") void renderBatches();
+    if (v === "batches") { batches = []; void renderBatches(); }
     else if (v === "card") renderCard();
     else if (v === "card-history") void renderCardHistory();
     else if (v === "batch-history") void renderBatchHistory();
@@ -671,12 +679,7 @@ export async function openBatchReview(host) {
     const f = full.get(p.ref);
     for (const x of f ? [c, f] : [c]) {
       if (p.op === "later") x.later = !p.args.undo;
-      else {
-        x.decision = p.args.disposition;
-        x.later = false;
-        // can't tell leaves the card to be reviewed; any other answer decides it
-        x.group = p.args.disposition === "not_considered" ? "needs_you" : "other";
-      }
+      else { x.decision = p.args.disposition; x.later = false; }
     }
   }
 
@@ -690,6 +693,11 @@ export async function openBatchReview(host) {
     if (!card) return;
     const s = snapshot();
     const evidence = s.evidence.trim();
+    // a source whose coordinates stay private: nothing typed may carry a coordinate or a map link
+    if (card.coordinatesPrivate && (COORDINATE_IN_TEXT.test(`${evidence} ${s.name}`) || MAP_LINK.test(`${evidence} ${s.name}`))) {
+      cardError("Not saved: this source's coordinates stay private, so the evidence and the name may not hold a coordinate or a map link. Describe what you found in words, or link a page that is not a map.");
+      return;
+    }
     if (evidenceRequired(card, kind === "corrected" ? "corrected" : kind) && evidence.length < MIN_EVIDENCE) {
       waiting = kind;
       const ev = /** @type {HTMLTextAreaElement | null} */ (body.querySelector("#br-evidence"));
@@ -705,14 +713,15 @@ export async function openBatchReview(host) {
       candidate_ref: card.ref,
       card_hash: card.cardHash,
       preview_card_digest: card.digest,
-      disposition: kind === "corrected" ? "corrected" : ANSWERS[kind],
+      // a location correction is a yes at the corrected point (the contract's dispositions are the local screen's y, n and u)
+      disposition: kind === "corrected" ? ANSWERS.yes : ANSWERS[kind],
       note: evidence,
       checks_ticked: s.ticks,
       client_key: newClientKey(),
     };
     if (card.head) args.replaces = card.head;
     const name = s.name.trim();
-    if (kind === "yes" && name && name !== card.name) args.name_edit = name;
+    if ((kind === "yes" || kind === "corrected") && name && name !== card.name) args.name_edit = name;
     if (kind === "corrected") {
       if (card.coordinatesPrivate) { cardError("Not saved: locations from this source are corrected on the local screen."); return; }
       const num = /^-?\d{1,3}(\.\d+)?$/;
@@ -726,7 +735,7 @@ export async function openBatchReview(host) {
     }
     const label = `${ANSWER_TEXT[kind]}: ${card.name}${args.name_edit ? `, named ${args.name_edit}` : ""}`;
     /** @type {Pending} */
-    const p = { key: args.client_key, op: "decide", args, label, batch_id: batch.batch_id, ref: card.ref, restore: s };
+    const p = { key: args.client_key, op: "decide", args, label, batch_id: batch.batch_id, ref: card.ref, restore: s, prev: { decision: card.decision, head: card.head, later: card.later } };
     enqueue(p);
   }
 
@@ -740,7 +749,7 @@ export async function openBatchReview(host) {
     if (card.later) args.undo = true;
     else if (s.evidence.trim()) args.note = s.evidence.trim();
     const label = card.later ? `Later undone: ${card.name}` : `Later: ${card.name}`;
-    enqueue({ key: args.client_key, op: "later", args, label, batch_id: batch.batch_id, ref: card.ref, restore: s });
+    enqueue({ key: args.client_key, op: "later", args, label, batch_id: batch.batch_id, ref: card.ref, restore: s, prev: { decision: card.decision, head: card.head, later: card.later } });
   }
 
   // the write goes to the device's outbox, the screen moves on, and the
@@ -768,9 +777,10 @@ export async function openBatchReview(host) {
       for (const p of box.read()) {
         if (!navigator.onLine) throw new TypeError("offline");
         try {
-          if (p.op === "decide") await api.decide(p.args);
-          else await api.later(p.args);
+          const res = p.op === "decide" ? await api.decide(p.args) : await api.later(p.args);
           box.remove(p.key);
+          // the confirmed entry stands for the card: a later answer on it names it
+          if (p.op === "decide" && res && res.entry_hash) for (const x of [cards.find((c) => c.ref === p.ref), full.get(p.ref)]) if (x && batch && p.batch_id === batch.batch_id) x.head = String(res.entry_hash);
           const left = unsentLine();
           say(`Saved: ${p.label}.${left ? ` ${left}` : ""}`, left ? "error" : "ok");
           pane.dataset.saved = String(Number(pane.dataset.saved || 0) + 1);
@@ -795,8 +805,9 @@ export async function openBatchReview(host) {
     const f = full.get(p.ref);
     for (const x of f ? [c, f] : [c]) {
       if (!x) continue;
-      if (p.op === "later") x.later = Boolean(p.args.undo);
-      else { x.decision = null; x.group = "needs_you"; }
+      if (p.prev) { x.decision = p.prev.decision; x.head = p.prev.head; x.later = p.prev.later; }
+      else if (p.op === "later") x.later = Boolean(p.args.undo);
+      else x.decision = null;
     }
     index = Math.max(0, cards.findIndex((x) => x.ref === p.ref));
     drafts[p.ref] = p.restore;
@@ -858,13 +869,13 @@ export async function openBatchReview(host) {
     }
     if (view !== "signoff") return;
     /** @type {{ candidate_ref: string, name?: string }[]} */
-    const sample = (draw.cards || draw.sample || []).map((/** @type {any} */ c) => (typeof c === "string" ? { candidate_ref: c } : c));
+    const sample = (draw.refs || draw.cards || []).map((/** @type {any} */ c) => (typeof c === "string" ? { candidate_ref: c } : c));
     const paint = () => {
       const refusal = signOffRefusal({ batch, sample, results });
       const wrong = sample.filter((c) => results[c.candidate_ref] === "wrong").length;
       body.innerHTML = `<h3 class="pow-h" id="br-signoff-title" tabindex="-1">Sample and sign-off</h3>
 <p class="br-instruction">Read each sampled card and mark it right or wrong. The batch is signed off together only with two or fewer wrong and no hold.</p>
-<p class="pow-muted">Draw ${esc(draw.draw ?? 1)} of ${count(Number(draw.population ?? sample.length), "settled card", "settled cards")}; ${count(sample.length, "card", "cards")} drawn; ${wrong} wrong so far.</p>
+<p class="pow-muted">Draw ${esc(draw.draw ?? 1)} from ${count(Number(draw.population_size ?? sample.length), "settled card", "settled cards")}; ${count(sample.length, "card", "cards")} drawn; ${wrong} wrong so far.</p>
 <ol class="br-sample">${sample.map((c) => {
         const name = c.name || (cardOf(c.candidate_ref) || { name: c.candidate_ref }).name;
         const r = results[c.candidate_ref] || "";
@@ -887,7 +898,7 @@ export async function openBatchReview(host) {
     if (refusal) { say(`Not signed off: ${refusal}`, "error"); return; }
     say("Signing off…", "saving");
     try {
-      await api.signOff({ batch_id: batch.batch_id, draw: draw.draw ?? 1, sample_results: sample.map((c) => ({ candidate_ref: c.candidate_ref, result: results[c.candidate_ref] })) });
+      await api.signOff({ batch_id: batch.batch_id, draw: draw.draw ?? 1, sample_results: sample.map((c) => ({ candidate_ref: c.candidate_ref, wrong: results[c.candidate_ref] === "wrong" })), client_key: newClientKey() });
       say(`Saved: the batch is signed off together (${sample.filter((c) => results[c.candidate_ref] === "wrong").length} wrong of ${sample.length}).`, "ok");
     } catch (err) {
       say(`Not signed off: ${err instanceof Error ? err.message : String(err)}`, "error");
