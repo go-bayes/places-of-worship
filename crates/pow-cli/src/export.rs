@@ -23,6 +23,13 @@ const BUNDLE_CONTRACT: &str = "pow-export-bundle.v1";
 // definition 0.1.7: v2 adds the place-level files and the counting unit
 // (docs/development/frozen-exports.md, "Counting unit")
 const BUNDLE_CONTRACT_V2: &str = "pow-export-bundle.v2";
+// released place changes (the change record, docs/development/change-record.md):
+// an optional member of either contract. when present, the manifest names
+// its serials in included_place_change_serials, and every row is a released
+// change whose acceptance and release are recorded, with no failed check and
+// outside lane 3, except a lane-3 change released alone at a generalised
+// location whose precision it states
+const PLACE_CHANGES_FILE: &str = "place_changes.jsonl";
 const V2_PLACE_FILES: [&str; 4] = [
     "community_use_links.jsonl",
     "place_links.jsonl",
@@ -411,7 +418,10 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
             }
         }
         for name in &listed {
-            if name != "export_manifest.json" && !required.contains(name.as_str()) {
+            if name != "export_manifest.json"
+                && name != PLACE_CHANGES_FILE
+                && !required.contains(name.as_str())
+            {
                 push_error(
                     &mut errors,
                     "files",
@@ -995,6 +1005,7 @@ fn verify_bundle(dir: &Path) -> Result<ExportVerifyReport> {
     if is_v2 {
         verify_place_files(&file_bytes, &task_private, &mut errors);
     }
+    verify_place_changes(manifest_object, &listed, &file_bytes, &mut errors);
 
     let valid = errors.is_empty();
     Ok(ExportVerifyReport {
@@ -1338,6 +1349,780 @@ fn verify_place_files(
                 ),
             );
         }
+    }
+}
+
+/// The fields a released place-change row may carry, at each level
+/// (convex/lib/placeChangePublic.ts writes these and nothing else). No text a
+/// person typed is published: reasons, a basis, notes, override reasons,
+/// check notes, earlier values and a source's verbatim claim are refused by
+/// name. A place's name (`place_label`, or a proposal entry of facet
+/// `name`) is the one typed value allowed, and only outside lane 3.
+const ROW_FIELDS: &[&str] = &[
+    "change_serial",
+    "place_key",
+    "place_id",
+    "place_label",
+    "country_code",
+    "location",
+    "location_precision",
+    "base_version",
+    "content_hash",
+    "author",
+    "author_kind",
+    "proposal",
+    "source_claim",
+    "checklist",
+    "lane",
+    "state",
+    "review_state",
+    "corrects",
+    "decision",
+    "release",
+    "events",
+    "created_at",
+];
+const PROPOSAL_FIELDS: &[&str] = &["facet", "value", "value_hash", "evidence"];
+const SOURCE_CLAIM_FIELDS: &[&str] = &["record_ref", "release", "licence", "attribution"];
+const CHECK_FIELDS: &[&str] = &["check", "result", "overridden"];
+const DECISION_FIELDS: &[&str] = &["outcome", "by", "at", "decision_hash"];
+const RELEASE_FIELDS: &[&str] = &[
+    "by",
+    "at",
+    "place_version",
+    "release_hash",
+    "batch_id",
+    "generalised",
+];
+const GENERALISED_FIELDS: &[&str] = &["precision", "location"];
+const LOCATION_FIELDS: &[&str] = &["lat", "lon"];
+const EVENT_FIELDS: &[&str] = &["kind", "by", "role", "at", "event_hash"];
+
+/// Facets and their vocabularies (convex/lib/placeChangeChecks.ts).
+const FACETS: &[&str] = &[
+    "tradition",
+    "denomination",
+    "worship_use",
+    "name",
+    "period",
+    "start_year",
+    "end_year",
+];
+const TRADITIONS: &[&str] = &[
+    "christian",
+    "muslim",
+    "hindu",
+    "buddhist",
+    "jewish",
+    "sikh",
+    "shinto",
+    "taoist",
+    "other",
+    "unknown",
+];
+const WORSHIP_USE: &[&str] = &["in_use", "not_in_use", "unknown"];
+
+/// The project's denomination taxonomy, as C6 reads it: every code,
+/// OpenStreetMap alias and label, lower-cased, and "unknown".
+const DENOMINATION_TAXONOMY: &str = include_str!("../../../schemas/denomination-taxonomy.json");
+
+fn denomination_words() -> BTreeSet<String> {
+    let mut words = BTreeSet::from(["unknown".to_owned()]);
+    let Ok(taxonomy) = serde_json::from_str::<Value>(DENOMINATION_TAXONOMY) else {
+        return words;
+    };
+    for d in taxonomy
+        .get("denominations")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let mut add = |v: Option<&Value>| {
+            if let Some(s) = v.and_then(Value::as_str) {
+                words.insert(s.trim().to_lowercase());
+            }
+        };
+        add(d.get("code"));
+        for alias in d
+            .get("osm_aliases")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            add(Some(alias));
+        }
+        for label in d
+            .get("labels")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            add(label.get("label"));
+        }
+    }
+    words
+}
+
+/// Whether a facet's value is one its vocabulary holds, or a year or period.
+fn vocabulary_value(facet: &str, value: &str, denominations: &BTreeSet<String>) -> bool {
+    let v = value.trim();
+    let year = |s: &str| !s.is_empty() && s.len() <= 4 && s.bytes().all(|b| b.is_ascii_digit());
+    match facet {
+        "tradition" => TRADITIONS.contains(&v),
+        "worship_use" => WORSHIP_USE.contains(&v),
+        "denomination" => denominations.contains(&v.to_lowercase()),
+        "start_year" | "end_year" => year(v),
+        "period" => match v.split_once('/') {
+            Some((a, b)) => {
+                (a.is_empty() || year(a))
+                    && (b.is_empty() || year(b))
+                    && !(a.is_empty() && b.is_empty())
+            }
+            None => false,
+        },
+        _ => false,
+    }
+}
+
+/// Percent-decoding of a link, as a browser shows it ("+" read as a space).
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+                if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                    out.push(byte);
+                    i += 3;
+                    continue;
+                }
+                out.push(b'%');
+            }
+            b'+' => out.push(b' '),
+            other => out.push(other),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Whether a text holds something that reads as a personal detail: an email
+/// address (written with "@", "[at]" or "at ... dot"), or a run of seven or
+/// more digits written as a telephone number is (spaces, dots, hyphens or
+/// brackets between them, not inside a decimal or a coordinate).
+fn reads_as_personal_detail(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    if lower.contains('@')
+        || lower.contains("[at]")
+        || lower.contains("(at)")
+        || lower.contains(" dot ")
+    {
+        return true;
+    }
+    if [
+        "lives at",
+        "lives in",
+        "home address",
+        "phone number",
+        "mobile number",
+    ]
+    .iter()
+    .any(|w| lower.contains(w))
+    {
+        return true;
+    }
+    // a telephone number: a run of 7 to 15 digits joined only by spaces,
+    // dots, hyphens or brackets, starting with 0, + or a bracket
+    let chars: Vec<char> = lower.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let start_ok = matches!(chars[i], '0' | '+' | '(')
+            && (i == 0
+                || !(chars[i - 1].is_ascii_digit() || chars[i - 1] == '.' || chars[i - 1] == ','));
+        if start_ok {
+            let mut digits = 0;
+            let mut j = i;
+            while j < chars.len()
+                && (chars[j].is_ascii_digit()
+                    || matches!(chars[j], ' ' | '.' | '-' | '(' | ')' | '+'))
+            {
+                if chars[j].is_ascii_digit() {
+                    digits += 1;
+                }
+                j += 1;
+            }
+            let whole_number = j >= chars.len() || !chars[j].is_ascii_alphanumeric();
+            let separators = chars[i..j].iter().filter(|c| !c.is_ascii_digit()).count();
+            // a plain decimal such as 169.03500 has one dot and no other mark
+            let decimal = chars[i..j].iter().filter(|c| **c == '.').count() == 1 && separators == 1;
+            if (7..=15).contains(&digits) && whole_number && !decimal {
+                return true;
+            }
+            i = j.max(i + 1);
+            continue;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// A text folded as NFKC folds the forms that matter to the name screens:
+/// full-width letters, digits and signs to their plain forms, and the
+/// ideographic space to a space (convex/lib/placeNames.ts normalises with NFKC).
+fn folded(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\u{FF01}'..='\u{FF5E}' => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
+            '\u{3000}' => ' ',
+            _ => c,
+        })
+        .collect()
+}
+
+/// Whether a place's name reads as an address (a house number or a number in
+/// words, a unit, a rural delivery), a care-of form, a number pattern (five or
+/// more digits of any script, or four or more number words in a row), a web
+/// address, a household or residence word or a person by title
+/// (convex/lib/placeNames.ts, nameScreen).
+fn name_reads_as_address_or_number(text: &str) -> bool {
+    use std::sync::OnceLock;
+    static PATTERNS: OnceLock<Vec<regex::Regex>> = OnceLock::new();
+    let patterns = PATTERNS.get_or_init(|| {
+        let street = "road|rd|street|st|avenue|ave|lane|ln|drive|dr|place|pl|crescent|cres|terrace|tce|way|close|court|ct|grove|parade|highway|hwy|boulevard|blvd|square|sq|quay|rise|heights|mews|esplanade|esp";
+        let number = "zero|oh|o|one|two|three|four|five|six|seven|eight|nine|double|triple";
+        let cardinal = CARDINAL;
+        [
+            format!(r"(?i)\b\d{{1,5}}[a-z]?(?:[/-]\d{{1,5}}[a-z]?)?,?\s+(?:[\p{{L}}'’-]+\s+){{1,3}}(?:{street})\b"),
+            format!(r"(?i)\b(?:{cardinal})(?:[\s-]+(?:{cardinal}|and))*\s+(?:[\p{{L}}'’-]+\s+){{1,3}}(?:{street})\b"),
+            r"(?i)\b(?:flat|unit|apartment|apt|po box|p\.o\. box|private bag|rd \d{1,2}\b|rural delivery \d{1,2}\b)".to_owned(),
+            r"(?i)\bc\s*/\s*[-o]|\bcare\s+of\b".to_owned(),
+            format!(r"(?i)\b(?:{number})\b(?:[\s,.-]+\b(?:{number})\b){{3,}}"),
+            r"(?i)\b(?:ring|rang|call|phone|ph|tel|txt|text|mob|mobile|cell)\b\.?\s+(?:[\p{L}.]+\s+){0,2}(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine)\b".to_owned(),
+            r"(?i)\b(?:https?://|www\.)\S+|\b[\p{L}\p{N}-]+\.(?:com|org|net|nz|co|io|me|info|church|app|page|site)(?:\.[a-z]{2})?/\S+".to_owned(),
+            r"(?i)\b(?:family home|family'?s (?:house|home)|(?:his|her|their|our|my) (?:house|home)|at home|lounge|garage|living room|sitting room|front room|bedroom|back ?yard|sleep-?out|granny flat|residence|wh[aā]nau whare|family whare)\b".to_owned(),
+            r"\b(?:Mr|Mrs|Ms|Miss|MR|MRS)\.?\s+[A-Z]|\bRev(?:d)?\.?\s+[A-Z]\.\s".to_owned(),
+        ]
+        .iter()
+        .filter_map(|p| regex::Regex::new(p).ok())
+        .collect()
+    });
+    let text = folded(text);
+    digits_of_any_script(&text) >= 5 || patterns.iter().any(|p| p.is_match(&text))
+}
+
+const CARDINAL: &str = "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
+
+/// The decimal digits of every script in a text (\p{Nd}).
+fn digits_of_any_script(text: &str) -> usize {
+    use std::sync::OnceLock;
+    static ND: OnceLock<Option<regex::Regex>> = OnceLock::new();
+    ND.get_or_init(|| regex::Regex::new(r"\p{Nd}").ok())
+        .as_ref()
+        .map_or_else(
+            || text.chars().filter(char::is_ascii_digit).count(),
+            |re| re.find_iter(text).count(),
+        )
+}
+
+/// Why an import's label may not go out on the rules alone (no reviewer), or
+/// None: the second screen above, then any digit of any script, a number in
+/// words, a web address or a path, a possessive of a person (a saint's
+/// possessive is not one), a person by title or after "with", or a home or
+/// residence word in English or te reo Māori (convex/lib/placeNames.ts,
+/// rulesLabelScreen).
+fn rules_label_refusal(text: &str) -> Option<&'static str> {
+    use std::sync::OnceLock;
+    struct Screens {
+        number_word: regex::Regex,
+        url_or_path: regex::Regex,
+        title: regex::Regex,
+        with_person: regex::Regex,
+        home: regex::Regex,
+        rd: regex::Regex,
+        worship_house: regex::Regex,
+        possessive: regex::Regex,
+        saint_before: regex::Regex,
+    }
+    static SCREENS: OnceLock<Option<Screens>> = OnceLock::new();
+    let screens = SCREENS.get_or_init(|| {
+        Some(Screens {
+            number_word: regex::Regex::new(&format!(r"(?i)\b(?:{CARDINAL}|oh|double|triple)\b")).ok()?,
+            url_or_path: regex::Regex::new(r"(?i)\bdot\s+(?:com|org|net|nz|co|io)\b|://|\bwww\.|[/\\@]|\b[\p{L}\p{N}-]+\.(?:com|org|net|nz|co|io|me|info|church|app|page|site|au|uk)\b").ok()?,
+            title: regex::Regex::new(r"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Rev|Revd|Pastor|Fr|Imam|Rabbi|Sheikh|Pandit|Whaea|Matua|Koro|Kuia)\.?\s+\p{Lu}").ok()?,
+            with_person: regex::Regex::new(r"\b(?:with|hosted by|led by|run by)\s+(\p{Lu}[\p{Ll}\p{M}'’-]+)\s+\p{Lu}[\p{Ll}\p{M}'’-]+").ok()?,
+            home: regex::Regex::new(r"(?i)\b(?:homes?|residences?|residential|house|houses|lounge|sitting[- ]room|living[- ]room|front[- ]room|garage|whare|k[aā]inga|wh[aā]nau|rural delivery)\b").ok()?,
+            rd: regex::Regex::new(r"\bR\.?D\b").ok()?,
+            worship_house: regex::Regex::new(r"(?i)\b(?:meeting[- ]house|house of (?:prayer|god|worship|the lord|praise)|whare karakia|whare k[aā]rakia|whare tapu|whare wh?akapono)\b").ok()?,
+            possessive: regex::Regex::new(r"([\p{L}-]+)['’](s?)").ok()?,
+            saint_before: regex::Regex::new(r"(?i)(?:^|[\s(])(?:st|saint|sainte|ste|sts|saints|san|santa|santo|são|sankt|our lady of)\.?\s+$").ok()?,
+        })
+    });
+    if name_reads_as_address_or_number(text) || reads_as_personal_detail(text) {
+        return Some("an address, a number or a personal detail");
+    }
+    let Some(s) = screens.as_ref() else {
+        return Some("the name screens did not compile");
+    };
+    let t = folded(text);
+    if digits_of_any_script(&t) > 0 {
+        return Some("a digit");
+    }
+    if s.number_word.is_match(&t) {
+        return Some("a number in words");
+    }
+    if s.url_or_path.is_match(&t) {
+        return Some("a web address or a path");
+    }
+    const NOT_A_PERSON: &[&str] = &[
+        "god", "christ", "jesus", "jehovah", "lord", "people", "women", "woman", "men", "children",
+        "seamen", "sailors", "soldiers", "friends", "workers", "pilgrims", "martyrs", "apostles",
+        "saints", "mariners", "nurses", "miners", "citizens", "king", "shepherd", "lady",
+    ];
+    for caps in s.possessive.captures_iter(&t) {
+        let (Some(whole), Some(word), Some(s_part)) = (caps.get(0), caps.get(1), caps.get(2))
+        else {
+            continue;
+        };
+        // an apostrophe inside a word ("O'Brien", "Hawai'i") is not a possessive
+        if t[whole.end()..]
+            .chars()
+            .next()
+            .is_some_and(char::is_alphanumeric)
+        {
+            continue;
+        }
+        let w = word.as_str();
+        if s_part.as_str().is_empty() && !w.to_lowercase().ends_with('s') {
+            continue;
+        }
+        if NOT_A_PERSON.contains(&w.to_lowercase().as_str()) {
+            continue;
+        }
+        if s.saint_before.is_match(&t[..word.start()]) {
+            continue;
+        }
+        return Some("a possessive of a person");
+    }
+    if s.title.is_match(&t) {
+        return Some("a person by title");
+    }
+    if let Some(caps) = s.with_person.captures(&t) {
+        let first = caps.get(1).map_or("", |m| m.as_str());
+        if ![
+            "St", "Saint", "Holy", "Christ", "Our", "All", "The", "God", "Jesus",
+        ]
+        .contains(&first)
+        {
+            return Some("a person's name");
+        }
+    }
+    let plain = s.worship_house.replace_all(&t, " ");
+    if s.home.is_match(&plain) || s.rd.is_match(&plain) {
+        return Some("a home or residence word");
+    }
+    None
+}
+
+/// Whether a link may be published: an http(s) URL with no account part,
+/// whose text, decoded, reads as no personal detail.
+fn publishable_link(link: &str) -> bool {
+    let lower = link.to_lowercase();
+    let rest = if let Some(r) = lower.strip_prefix("https://") {
+        r
+    } else if let Some(r) = lower.strip_prefix("http://") {
+        r
+    } else {
+        return false;
+    };
+    if link.chars().any(char::is_whitespace) || rest.is_empty() {
+        return false;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.contains('@') {
+        return false;
+    }
+    !reads_as_personal_detail(&percent_decoded(rest))
+}
+
+/// Field names an object carries outside the allowed list.
+fn unknown_fields<'a>(object: &'a Map<String, Value>, allowed: &[&str]) -> Vec<&'a str> {
+    object
+        .keys()
+        .map(String::as_str)
+        .filter(|k| !allowed.contains(k))
+        .collect()
+}
+
+/// Every reason a row carries text that a release bundle must not hold:
+/// a field outside the published schema, at any level; a facet value outside
+/// its vocabulary; a link that is not a plain URL or reads as a personal
+/// detail; or, in lane 3, a place's name.
+fn row_publication_refusals(
+    row: &Map<String, Value>,
+    denominations: &BTreeSet<String>,
+) -> Vec<String> {
+    let mut found = Vec::new();
+    fn fields(
+        found: &mut Vec<String>,
+        where_: &str,
+        object: Option<&Map<String, Value>>,
+        allowed: &[&str],
+    ) {
+        if let Some(object) = object {
+            for name in unknown_fields(object, allowed) {
+                found.push(format!("{where_}{name}"));
+            }
+        }
+    }
+    fields(&mut found, "", Some(row), ROW_FIELDS);
+    let lane = row.get("lane").and_then(Value::as_i64);
+    let lane_three = lane == Some(3);
+    // an import released on the rules alone (no reviewer): its label passes the
+    // rules-label screen, or a reviewer confirms it first (round 5 repair)
+    let on_rules = row.get("author_kind").and_then(Value::as_str) == Some("import")
+        && row.get("review_state").and_then(Value::as_str) == Some("not yet reviewed");
+    let rules_refusal = |v: &str| -> Option<String> {
+        on_rules
+            .then(|| rules_label_refusal(v))
+            .flatten()
+            .map(|why| {
+                format!("an import's name released on the rules with no reviewer that holds {why}")
+            })
+    };
+    fields(
+        &mut found,
+        "source_claim.",
+        row.get("source_claim").and_then(Value::as_object),
+        SOURCE_CLAIM_FIELDS,
+    );
+    fields(
+        &mut found,
+        "decision.",
+        row.get("decision").and_then(Value::as_object),
+        DECISION_FIELDS,
+    );
+    fields(
+        &mut found,
+        "location.",
+        row.get("location").and_then(Value::as_object),
+        LOCATION_FIELDS,
+    );
+    let release = row.get("release").and_then(Value::as_object);
+    fields(&mut found, "release.", release, RELEASE_FIELDS);
+    let generalised = release
+        .and_then(|r| r.get("generalised"))
+        .and_then(Value::as_object);
+    fields(
+        &mut found,
+        "release.generalised.",
+        generalised,
+        GENERALISED_FIELDS,
+    );
+    fields(
+        &mut found,
+        "release.generalised.location.",
+        generalised
+            .and_then(|g| g.get("location"))
+            .and_then(Value::as_object),
+        LOCATION_FIELDS,
+    );
+    for check in row
+        .get("checklist")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        fields(&mut found, "checklist[].", check.as_object(), CHECK_FIELDS);
+    }
+    for event in row
+        .get("events")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        fields(&mut found, "events[].", event.as_object(), EVENT_FIELDS);
+    }
+    for entry in row
+        .get("proposal")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let object = entry.as_object();
+        fields(&mut found, "proposal[].", object, PROPOSAL_FIELDS);
+        let facet = entry.get("facet").and_then(Value::as_str).unwrap_or("");
+        if !FACETS.contains(&facet) {
+            found.push(format!(
+                "a proposal entry of facet {facet:?}, which no vocabulary holds"
+            ));
+            continue;
+        }
+        if facet == "name" {
+            if lane_three {
+                found.push("a place's name (lane 3 publishes none)".to_owned());
+            } else if entry
+                .get("value")
+                .and_then(Value::as_str)
+                .is_some_and(|v| reads_as_personal_detail(v) || name_reads_as_address_or_number(v))
+            {
+                found.push(
+                    "a name that reads as an address, a number or a personal detail".to_owned(),
+                );
+            } else if let Some(why) = entry
+                .get("value")
+                .and_then(Value::as_str)
+                .and_then(rules_refusal)
+            {
+                found.push(why);
+            }
+        } else if let Some(value) = entry.get("value") {
+            let ok = value
+                .as_str()
+                .is_some_and(|v| vocabulary_value(facet, v, denominations));
+            if !ok {
+                found.push(format!(
+                    "a {facet} value outside its vocabulary (publish its value_hash)"
+                ));
+            }
+        }
+        for link in entry
+            .get("evidence")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if lane_three {
+                found.push("evidence links (lane 3 publishes none)".to_owned());
+                break;
+            }
+            if !link.as_str().is_some_and(publishable_link) {
+                found.push(
+                    "an evidence link that is not a plain URL or reads as a personal detail"
+                        .to_owned(),
+                );
+            }
+        }
+    }
+    if let Some(label) = row.get("place_label").filter(|l| !l.is_null()) {
+        if lane_three {
+            found.push("a place's name in place_label (lane 3 publishes none)".to_owned());
+        } else if label.as_str().is_some_and(reads_as_personal_detail) {
+            found.push("a place_label that reads as a personal detail".to_owned());
+        } else if label.as_str().is_some_and(name_reads_as_address_or_number) {
+            found.push("a place_label that reads as an address or a number".to_owned());
+        } else if let Some(why) = label.as_str().and_then(rules_refusal) {
+            found.push(why);
+        }
+    }
+    found
+}
+
+/// The optional place_changes.jsonl member: the manifest's serials equal the
+/// file's, and each row is a released change, accepted, outside lane 3
+/// (or alone at a generalised location), with no failed check and with its opening, acceptance and release events.
+fn verify_place_changes(
+    manifest: &Map<String, Value>,
+    listed: &BTreeSet<String>,
+    file_bytes: &BTreeMap<String, Vec<u8>>,
+    errors: &mut Vec<CheckError>,
+) {
+    let declared = manifest.get("included_place_change_serials");
+    match (declared, listed.contains(PLACE_CHANGES_FILE)) {
+        (None, false) => return,
+        (None, true) => {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                "the manifest lists place_changes.jsonl but names no included_place_change_serials",
+            );
+            return;
+        }
+        (Some(_), false) => {
+            push_error(
+                errors,
+                "place_changes",
+                Some("export_manifest.json"),
+                "included_place_change_serials is named but place_changes.jsonl is not listed",
+            );
+            return;
+        }
+        (Some(_), true) => {}
+    }
+    let Some(items) = declared.and_then(Value::as_array) else {
+        push_error(
+            errors,
+            "place_changes",
+            Some("export_manifest.json"),
+            "included_place_change_serials must be an array of integers",
+        );
+        return;
+    };
+    let declared: BTreeSet<i64> = items.iter().filter_map(Value::as_i64).collect();
+    let rows = read_jsonl_objects(
+        PLACE_CHANGES_FILE,
+        file_bytes.get(PLACE_CHANGES_FILE),
+        errors,
+    );
+    let mut serials = BTreeSet::new();
+    let denominations = denomination_words();
+    for row in &rows {
+        let Some(serial) = row.get("change_serial").and_then(Value::as_i64) else {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                "a row carries no integer change_serial",
+            );
+            continue;
+        };
+        if !serials.insert(serial) {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} appears more than once"),
+            );
+        }
+        let state = row.get("state").and_then(Value::as_str);
+        if state != Some("released") {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} is {state:?}, not released"),
+            );
+        }
+        let outcome = row
+            .get("decision")
+            .and_then(|decision| decision.get("outcome"))
+            .and_then(Value::as_str);
+        if outcome != Some("accepted") {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} carries no accepted decision"),
+            );
+        }
+        if row.get("release").and_then(Value::as_object).is_none() {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} carries no release"),
+            );
+        }
+        // lane 3 is never released in a batch; the lead releases one such
+        // change alone, at a generalised location whose precision it states
+        if row.get("lane").and_then(Value::as_i64) == Some(3) {
+            let generalised = row
+                .get("location_precision")
+                .and_then(Value::as_str)
+                .is_some_and(|p| !p.trim().is_empty());
+            if !generalised || declared.len() != 1 {
+                push_error(
+                    errors,
+                    "place_changes",
+                    Some(PLACE_CHANGES_FILE),
+                    format!(
+                        "change {serial} is in lane 3, which is released only alone and at a generalised location"
+                    ),
+                );
+            }
+        }
+        // no text a person typed is published: every field outside the
+        // published schema is refused by name, in any lane
+        let refusals = row_publication_refusals(row, &denominations);
+        if !refusals.is_empty() {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!(
+                    "change {serial} carries text a release bundle never holds: {}",
+                    refusals.join(", ")
+                ),
+            );
+        }
+        // a personal detail (c8 flagged or failed) is never released, in any lane
+        let personal = row
+            .get("checklist")
+            .and_then(Value::as_array)
+            .is_some_and(|checks| {
+                checks.iter().any(|entry| {
+                    entry.get("check").and_then(Value::as_str) == Some("C8")
+                        && matches!(
+                            entry.get("result").and_then(Value::as_str),
+                            Some("flag" | "fail")
+                        )
+                })
+            });
+        if personal {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} holds a personal detail (C8) and is never released"),
+            );
+        }
+        let failed = row
+            .get("checklist")
+            .and_then(Value::as_array)
+            .map(|checks| {
+                checks.is_empty()
+                    || checks.iter().any(|entry| {
+                        // a failed check of c1 to c7 that a reviewer overrode
+                        // (the reason stays on the backend) does not block the release
+                        let overridden = entry.get("overridden").and_then(Value::as_bool)
+                            == Some(true)
+                            && entry
+                                .get("check")
+                                .and_then(Value::as_str)
+                                .is_some_and(|c| !matches!(c, "C8" | "C9"));
+                        entry.get("result").and_then(Value::as_str) == Some("fail") && !overridden
+                    })
+            })
+            .unwrap_or(true);
+        if failed {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!("change {serial} has a failed check or no checklist"),
+            );
+        }
+        let kinds: BTreeSet<&str> = row
+            .get("events")
+            .and_then(Value::as_array)
+            .map(|events| {
+                events
+                    .iter()
+                    .filter_map(|event| event.get("kind").and_then(Value::as_str))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for kind in ["opened", "accepted", "released"] {
+            if !kinds.contains(kind) {
+                push_error(
+                    errors,
+                    "place_changes",
+                    Some(PLACE_CHANGES_FILE),
+                    format!("change {serial} has no {kind} event"),
+                );
+            }
+        }
+    }
+    if serials != declared {
+        push_error(
+            errors,
+            "membership",
+            Some(PLACE_CHANGES_FILE),
+            "the set of change_serial in place_changes.jsonl does not equal \
+             included_place_change_serials",
+        );
     }
 }
 
@@ -1755,6 +2540,446 @@ mod tests {
         let manifest_text =
             serde_json::to_string_pretty(manifest).expect("serialise manifest") + "\n";
         fs::write(dir.join("export_manifest.json"), manifest_text).expect("write manifest");
+    }
+
+    /// A bundle of released place changes only: every v1 member empty, and
+    /// place_changes.jsonl holding `changes`.
+    fn place_change_bundle(dir: &Path, changes: &[Value], serials: &[i64]) {
+        let rows = BundleRows {
+            tasks: vec![],
+            review_decisions: vec![],
+            task_acceptances: vec![],
+            evidence_drafts: vec![],
+            evidence_versions: vec![],
+            review_snapshots: vec![],
+        };
+        let (mut files_field, mut disk) = default_files_field_and_disk(&rows, &DEFAULT_ORDER);
+        let bytes = jsonl_bytes(changes);
+        files_field.push(json!({
+            "filename": PLACE_CHANGES_FILE,
+            "content_type": "application/x-ndjson",
+            "record_count": split_nonempty_lines(&bytes).len(),
+            "sha256": sha256_hex(&bytes),
+            "byte_length": bytes.len(),
+        }));
+        files_field.sort_by(|a, b| a["filename"].as_str().cmp(&b["filename"].as_str()));
+        disk.insert(PLACE_CHANGES_FILE.to_owned(), bytes);
+        let mut fields = manifest_fields(&rows, files_field);
+        fields.insert("included_place_change_serials".to_owned(), json!(serials));
+        write_bundle(dir, &seal_manifest(fields), &disk);
+    }
+
+    fn released_change(serial: i64) -> Value {
+        json!({
+            "change_serial": serial,
+            "state": "released",
+            "lane": 1,
+            "checklist": [{"check": "C1", "result": "pass"}, {"check": "C2", "result": "pass"}],
+            "decision": {"outcome": "accepted"},
+            "release": {"place_version": format!("v{serial}")},
+            "events": [{"kind": "opened"}, {"kind": "accepted"}, {"kind": "released"}],
+        })
+    }
+
+    #[test]
+    fn a_bundle_of_released_place_changes_verifies() {
+        let dir = unique_temp_dir("place-changes");
+        place_change_bundle(&dir, &[released_change(10001)], &[10001]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            report.valid,
+            "expected valid, got errors: {:?}",
+            report.errors
+        );
+    }
+
+    #[test]
+    fn an_overridden_failed_check_is_released_but_not_an_overridden_c8() {
+        let dir = unique_temp_dir("place-changes-override");
+        let mut overridden = released_change(10003);
+        overridden["lane"] = json!(2);
+        overridden["checklist"] = json!([{"check": "C1", "result": "fail", "overridden": true}]);
+        place_change_bundle(&dir, &[overridden], &[10003]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            report.valid,
+            "expected valid, got errors: {:?}",
+            report.errors
+        );
+
+        let dir = unique_temp_dir("place-changes-override-c8");
+        let mut restricted = released_change(10004);
+        restricted["checklist"] = json!([{"check": "C8", "result": "fail", "overridden": true}]);
+        place_change_bundle(&dir, &[restricted], &[10004]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(format!("{:?}", report.errors).contains("failed check"));
+    }
+
+    #[test]
+    fn a_lane_three_change_verifies_only_alone_and_generalised() {
+        let mut restricted = released_change(10005);
+        restricted["lane"] = json!(3);
+        let dir = unique_temp_dir("place-changes-lane3-exact");
+        place_change_bundle(&dir, &[restricted.clone()], &[10005]);
+        assert!(!verify_bundle(&dir).expect("verify").valid);
+
+        restricted["location_precision"] = json!("about 1 km (0.01 degree)");
+        let dir = unique_temp_dir("place-changes-lane3-alone");
+        place_change_bundle(&dir, &[restricted.clone()], &[10005]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(
+            report.valid,
+            "expected valid, got errors: {:?}",
+            report.errors
+        );
+
+        let dir = unique_temp_dir("place-changes-lane3-batch");
+        place_change_bundle(&dir, &[released_change(10001), restricted], &[10001, 10005]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        assert!(format!("{:?}", report.errors).contains("lane 3"));
+    }
+
+    /// A row as convex/lib/placeChangePublic.ts writes it, in the given lane.
+    fn public_row(serial: i64, lane: i64) -> Value {
+        let mut row = released_change(serial);
+        row["lane"] = json!(lane);
+        if lane == 3 {
+            row["location_precision"] = json!("about 1 km (0.01 degree)");
+            row["place_label"] = Value::Null;
+        } else {
+            row["place_label"] = json!("St Synthetic's Church");
+        }
+        row["place_key"] = json!("osm:n1");
+        row["author"] = json!("contributor-aaaaaa");
+        row["proposal"] = json!([
+            {"facet": "tradition", "value": "christian"},
+            {"facet": "denomination", "value": "christian.anglican"},
+            {"facet": "period", "value": "1890/"}
+        ]);
+        row["source_claim"] = json!({"record_ref": "src:r1", "release": "2026-12", "licence": "CC BY 4.0", "attribution": "Synthetic"});
+        row["checklist"] = json!([{"check": "C1", "result": "pass"}, {"check": "C2", "result": "fail", "overridden": true}]);
+        row
+    }
+
+    fn refusal_of(row: Value, serial: i64, name: &str) -> Option<String> {
+        let dir = unique_temp_dir(&format!("place-changes-typed-{name}"));
+        place_change_bundle(&dir, &[row], &[serial]);
+        let report = verify_bundle(&dir).expect("verify");
+        (!report.valid).then(|| format!("{:?}", report.errors))
+    }
+
+    #[test]
+    fn a_published_row_verifies_in_each_lane() {
+        for lane in [1, 2, 3] {
+            let mut row = public_row(10006, lane);
+            if lane != 3 {
+                row["proposal"][0]["evidence"] = json!([
+                    "https://www.openstreetmap.org/node/1234567890",
+                    "https://example.org/news/2019/05/12/church-opens"
+                ]);
+                row["proposal"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({"facet": "name", "value": "St Synthetic's"}));
+            }
+            // a value outside its vocabulary is published as its hash only
+            row["proposal"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"facet": "denomination", "value_hash": "ab12"}));
+            assert_eq!(
+                refusal_of(row, 10006, &format!("clean-{lane}")),
+                None,
+                "lane {lane}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_row_carrying_typed_text_is_refused_in_any_lane() {
+        type Tamper = fn(&mut Value);
+        let cases: [(&str, Tamper, &str); 12] = [
+            (
+                "reason",
+                |r| r["proposal"][0]["reason"] = json!("ring a@example.org"),
+                "proposal[].reason",
+            ),
+            (
+                "basis",
+                |r| r["basis"] = json!("phone +64 21 555 0199"),
+                "basis",
+            ),
+            ("null-basis", |r| r["basis"] = Value::Null, "basis"),
+            (
+                "was",
+                |r| r["proposal"][0]["was"] = json!("old value"),
+                "proposal[].was",
+            ),
+            (
+                "verbatim",
+                |r| r["source_claim"]["verbatim"] = json!({"contact": "(03) 477 1234"}),
+                "source_claim.verbatim",
+            ),
+            (
+                "note",
+                |r| {
+                    r["checklist"][0]["note"] =
+                        json!("\"Anglican, vicar 0215550199\" is not in the list")
+                },
+                "checklist[].note",
+            ),
+            (
+                "override",
+                |r| {
+                    r["checklist"][1]["override"] =
+                        json!({"reason": "confirmed by phone 0215550199"})
+                },
+                "checklist[].override",
+            ),
+            (
+                "model",
+                |r| r["checklist"][1]["model"] = json!({"note": "the warden at example dot org"}),
+                "checklist[].model",
+            ),
+            (
+                "decision-note",
+                |r| r["decision"]["note"] = json!("rang the vicar"),
+                "decision.note",
+            ),
+            (
+                "release-note",
+                |r| r["release"]["note"] = json!("batch note"),
+                "release.note",
+            ),
+            (
+                "typed-denomination",
+                |r| r["proposal"][1]["value"] = json!("Anglican, vicar 0215550199"),
+                "outside its vocabulary",
+            ),
+            (
+                "typed-tradition",
+                |r| r["proposal"][0]["value"] = json!("christian (call 021 555 019)"),
+                "outside its vocabulary",
+            ),
+        ];
+        for lane in [1, 3] {
+            for (name, tamper, words) in cases {
+                let mut row = public_row(10006, lane);
+                tamper(&mut row);
+                let refused = refusal_of(row, 10006, &format!("{name}-{lane}"));
+                let text =
+                    refused.unwrap_or_else(|| panic!("{name} in lane {lane}: expected refusal"));
+                assert!(text.contains(words), "{name} in lane {lane}: {text}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_link_with_a_personal_detail_and_a_lane_three_name_are_refused() {
+        for (i, det) in [
+            "warden.vr4%40example.org",
+            "warden%20at%20example%20dot%20org",
+            "warden%5Bat%5Dexample.org",
+            "%2B64%2021%20555%200199",
+            "0215550199",
+            "021%205550199",
+            "(04)%20499%201234",
+            "021%20555%20019",
+            "04%20499%201234",
+            "(555)%20123-4567",
+            "021.555.0199",
+            "the%20vicar%20lives%20in%20the%20house%20at%2012%20Rata%20Street",
+            "mailto-style@example.org",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let mut row = public_row(10008, 1);
+            row["proposal"][0]["evidence"] =
+                json!([format!("https://example.org/contact?who={det}")]);
+            let text = refusal_of(row, 10008, &format!("link-{i}"))
+                .unwrap_or_else(|| panic!("{det}: expected refusal"));
+            assert!(text.contains("evidence link"), "{det}: {text}");
+        }
+        let mut row = public_row(10008, 1);
+        row["proposal"][0]["evidence"] = json!(["mailto:warden@example.org"]);
+        assert!(refusal_of(row, 10008, "mailto").is_some());
+
+        let mut row = public_row(10009, 3);
+        row["place_label"] = json!("Home fellowship at 14 Kowhai Street (-45.33260, 169.03500)");
+        assert!(
+            refusal_of(row, 10009, "lane3-label")
+                .unwrap()
+                .contains("place_label")
+        );
+        let mut row = public_row(10009, 3);
+        row["proposal"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"facet": "name", "value": "Home fellowship at 14 Kowhai Street"}));
+        assert!(
+            refusal_of(row, 10009, "lane3-name")
+                .unwrap()
+                .contains("name")
+        );
+        let mut row = public_row(10009, 3);
+        row["proposal"][0]["evidence"] = json!(["https://www.openstreetmap.org/?mlat=-45.332600"]);
+        assert!(
+            refusal_of(row, 10009, "lane3-link")
+                .unwrap()
+                .contains("evidence links")
+        );
+        let mut row = public_row(10010, 1);
+        row["place_label"] = json!("Chapel, ring 0215550199");
+        assert!(
+            refusal_of(row, 10010, "label-phone")
+                .unwrap()
+                .contains("place_label")
+        );
+    }
+
+    #[test]
+    fn a_name_with_an_address_or_a_number_pattern_is_refused() {
+        // the round-4 verifier's five forms and the fable seat's four names
+        let bad = [
+            "oh two one, five five five, oh one nine nine",
+            "Prayer group at the Tane family's house, 23 Rimu Road, Karori",
+            "https://example.org/contact/warden@example.org",
+            "rang Mrs Tane at home on 021-555-0188, she lives at 23 Rimu Road",
+            "Rev. J. Tane, mob. oh two seven 555 0123, 31 Rimu Rd",
+            "Tane family home church, 23 Rimu Road",
+            "St Mary (ring Hemi 021 5550 199)",
+            "Mrs Tane's garage chapel, 5 Kowhai St",
+            "Gospel Hall c/- J. Smith",
+        ];
+        for (i, name) in bad.iter().enumerate() {
+            let mut row = public_row(10011, 1);
+            row["place_label"] = json!(name);
+            let text = refusal_of(row, 10011, &format!("label-{i}"))
+                .unwrap_or_else(|| panic!("{name}: expected the label refused"));
+            assert!(text.contains("place_label"), "{name}: {text}");
+            let mut row = public_row(10011, 2);
+            row["proposal"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"facet": "name", "value": name}));
+            let text = refusal_of(row, 10011, &format!("name-{i}"))
+                .unwrap_or_else(|| panic!("{name}: expected the name refused"));
+            assert!(text.contains("name"), "{name}: {text}");
+        }
+        for name in [
+            "St Mary's Anglican Church",
+            "Te Hāhi o te Wairua Tapu",
+            "St Paul's Cathedral 1865",
+            "Three Kings Church",
+            "Wesley Church, Taranaki Street",
+        ] {
+            assert!(!name_reads_as_address_or_number(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn an_import_label_on_the_rules_alone_passes_the_rules_label_screen() {
+        // the round-5 verifier's ten forms: refused as an import's label released
+        // on the rules with no reviewer, in any script
+        let bad = [
+            "Bible study with Aroha Ngata",
+            "Worship at the Ngata residence on Rimu Road, Karori",
+            "Prayer meeting at twenty-three Rimu Road",
+            "Hope Chapel \u{FF10}\u{FF12}\u{FF11} \u{FF15}\u{FF15}\u{FF15} \u{FF10}\u{FF11}\u{FF19}\u{FF19}",
+            "Grace Fellowship facebook.com/hemi.tane.5",
+            "Sunday worship in the Tanes' sitting room",
+            "Hope Chapel, hemi dot tane at gmail dot com",
+            "Masjid room \u{0660}\u{0662}\u{0661}\u{0665}\u{0665}\u{0665}\u{0660}\u{0661}\u{0669}\u{0669}",
+            "Karakia at the Tane whānau whare, Rural Delivery 2 Mosgiel",
+            "Cell group -45.33260 169.03500",
+            "The Smiths' house church",
+            "Hope Chapel RD",
+        ];
+        let on_rules = |name: &str, review: &str| {
+            let mut row = public_row(10013, 1);
+            row["author_kind"] = json!("import");
+            row["review_state"] = json!(review);
+            row["place_label"] = json!(name);
+            row
+        };
+        for (i, name) in bad.iter().enumerate() {
+            assert!(rules_label_refusal(name).is_some(), "{name}");
+            let text = refusal_of(
+                on_rules(name, "not yet reviewed"),
+                10013,
+                &format!("rules-{i}"),
+            )
+            .unwrap_or_else(|| panic!("{name}: expected the label refused on the rules"));
+            assert!(
+                text.contains("place_label") || text.contains("on the rules"),
+                "{name}: {text}"
+            );
+        }
+        // ordinary names of places of worship still go out on the rules
+        for name in [
+            "St Mary's Anglican Church",
+            "Te Hāhi Ratana",
+            "Hope Chapel",
+            "Église Saint-Pierre",
+            "Iglesia de San José",
+            "Mesquita Central",
+            "Saint Paul's Cathedral",
+            "Kingdom Hall of Jehovah's Witnesses",
+            "Friends Meeting House",
+            "Te Whare Karakia o Hato Petera",
+        ] {
+            assert_eq!(rules_label_refusal(name), None, "{name}");
+            assert!(
+                refusal_of(on_rules(name, "not yet reviewed"), 10013, "rules-ok").is_none(),
+                "{name}"
+            );
+        }
+        // a reviewer confirmed it: the second screen alone applies
+        assert!(
+            refusal_of(
+                on_rules("Bible study with Aroha Ngata", "reviewed"),
+                10013,
+                "rules-reviewed"
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn a_row_with_a_personal_detail_is_refused_in_any_lane() {
+        for (lane, result) in [(1, "flag"), (2, "flag"), (3, "flag"), (2, "fail")] {
+            let mut row = released_change(10007);
+            row["lane"] = json!(lane);
+            row["location_precision"] = json!("about 1 km (0.01 degree)");
+            row["checklist"] = json!([{"check": "C8", "result": result}]);
+            let dir = unique_temp_dir(&format!("place-changes-c8-{lane}-{result}"));
+            place_change_bundle(&dir, &[row], &[10007]);
+            let report = verify_bundle(&dir).expect("verify");
+            assert!(!report.valid);
+            assert!(
+                format!("{:?}", report.errors).contains("personal detail"),
+                "{:?}",
+                report.errors
+            );
+        }
+    }
+
+    #[test]
+    fn an_open_or_unlisted_place_change_is_refused() {
+        let dir = unique_temp_dir("place-changes-bad");
+        let mut open = released_change(10002);
+        open["state"] = json!("open");
+        open["checklist"] = json!([{"check": "C1", "result": "fail"}]);
+        place_change_bundle(&dir, &[released_change(10001), open], &[10001]);
+        let report = verify_bundle(&dir).expect("verify");
+        assert!(!report.valid);
+        let text = format!("{:?}", report.errors);
+        assert!(text.contains("not released"), "{text}");
+        assert!(text.contains("failed check"), "{text}");
+        assert!(text.contains("included_place_change_serials"), "{text}");
     }
 
     #[test]
