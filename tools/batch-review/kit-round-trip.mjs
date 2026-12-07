@@ -6,10 +6,16 @@
 // correction, a name edit, Later and Hold, each undone), and writes the
 // batch's exportEntries answer to --out. the private return reads that file.
 //
-//   node tools/batch-review/kit-round-trip.mjs --out PATH [--out-signoff PATH]   (tools/portal-kit/run.mjs up must be running)
+//   node tools/batch-review/kit-round-trip.mjs --out PATH [--out-signoff PATH] [--out-signoff-25 PATH]   (tools/portal-kit/run.mjs up must be running)
 //
 // --out-signoff also draws the rules-only fixture batch's sample, signs it off
 // together with none wrong (option two), and writes that batch's export there.
+//
+// --out-signoff-25 PATH loads the second synthetic file (signoff-25.json: 25
+// eligible settled cards), decides one of them one by one, then draws the
+// sample from the rest and signs it off with two wrong, and writes that
+// batch's export there: the private return checks the preview and the local
+// rule agree on the population, the draw, the outcomes and the cards signed.
 //
 // POW_KIT_CLOUD names the loopback backend (default http://127.0.0.1:3260).
 // every convex command runs without CONVEX_DEPLOYMENT, CONVEX_DEPLOY_KEY and CONVEX_URL.
@@ -86,4 +92,25 @@ if (signedOut) {
   const signed = runInternal("batchReview:exportEntries", { batch_id: fp });
   writeFileSync(signedOut, JSON.stringify(signed));
   console.log(`kit round trip: ${signed.entries.length} entries exported for ${fp} (draw ${drawn.draw} of ${drawn.refs.length} card(s), signed off)`);
+}
+
+// the sign-off population: one eligible card decided one by one, then the draw from the rest, two of it wrong
+const signed25Out = argv.includes("--out-signoff-25") ? argv[argv.indexOf("--out-signoff-25") + 1] : null;
+if (signed25Out) {
+  const file25 = join(FIXTURE_DIR, "signoff-25.json");
+  for (const c of await planImport(file25)) runInternal(c.path, c.args);
+  const b25 = JSON.parse((await import("node:fs")).readFileSync(file25, "utf8")).batches[0];
+  const id25 = b25.batch.batch_id;
+  const eligible = b25.cards.filter((c) => c.sample === "eligible").sort((a, b) => (a.candidate_ref < b.candidate_ref ? -1 : 1));
+  const one = eligible[0];
+  await call("mutation", "batchReview:decide", { expectedUserKey: key, batch_id: id25, candidate_ref: one.candidate_ref, card_hash: one.card_hash,
+    preview_card_digest: one.preview_card_digest, disposition: "agreed", note: "the board lists weekly services", checks_ticked: [], client_key: ck() });
+  const drawn = await call("query", "batchReview:sampleDraw", { batch_id: id25 });
+  const wrong = new Set(drawn.refs.slice(0, 2));
+  await call("mutation", "batchReview:signOff", { expectedUserKey: key, batch_id: id25, draw: drawn.draw,
+    sample_results: drawn.refs.map((ref) => (wrong.has(ref) ? { candidate_ref: ref, wrong: true, note: "the hall is a shop now" } : { candidate_ref: ref, wrong: false })),
+    client_key: ck() });
+  const signed25 = runInternal("batchReview:exportEntries", { batch_id: id25 });
+  writeFileSync(signed25Out, JSON.stringify(signed25));
+  console.log(`kit round trip: ${signed25.entries.length} entries exported for ${id25} (population ${drawn.population_size}, draw of ${drawn.refs.length}, ${wrong.size} wrong, signed off)`);
 }

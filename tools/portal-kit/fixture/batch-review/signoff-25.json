@@ -1,0 +1,4365 @@
+{
+ "batches": [
+  {
+   "batch": {
+    "batch_id": "fx-firstpass:2026-12:batch-02",
+    "card_count": 34,
+    "import_digest": "sha256:5fd770717512d72403100a4c407125e5c3d7aeb1611927fb85356a25a7dc1885",
+    "label": "fixture-sign-off",
+    "licence": {
+     "line": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted",
+     "status": "accepted"
+    },
+    "manifest_hash": "sha256:b51526aa0dd3fdd2c731c97b7a29b6355c5d15781297660c11b6fda3cb7ae5f3",
+    "policy": {
+     "coordinates_withheld": false,
+     "group_signoff_allowed": true,
+     "licence_status": "accepted",
+     "release_allowed": true
+    },
+    "prior_draws": 0,
+    "review_location": "preview",
+    "screen_code": {
+     "commit": "fixture-screen-code",
+     "dirty": false
+    },
+    "source_id": "fx-firstpass"
+   },
+   "cards": [
+    {
+     "candidate_ref": "candidate:fx-firstpass:F007",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "held"
+       },
+       {
+        "label": "Holds",
+        "value": "sensitivity flag"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "publishing its exact location could cause harm (for example a marae, an urupā or a private home)"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:e4dc2138e815b6571aa25373be3d851427d70da84b741c127213e49a6ee0dd40"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Shrine'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Quiet Garden Shrine (fixture) under its category 'Shrine'; the claim tests whether Quiet Garden Shrine (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.83, -123.33 (source_coordinates). Quiet Garden Shrine (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Quiet Garden Shrine (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Flagged: publishing its exact location could cause harm (for example a marae, an urupā or a private home)."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.83,
+       "lon": -123.33
+      },
+      "name": "Quiet Garden Shrine (fixture)",
+      "tiles": "barred"
+     },
+     "card_hash": "sha256:e4dc2138e815b6571aa25373be3d851427d70da84b741c127213e49a6ee0dd40",
+     "flags": [
+      "precise_location_harm"
+     ],
+     "group": "needs_you",
+     "holds": [
+      "sensitivity_flag"
+     ],
+     "needs_evidence_on_yes": true,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:ee559125d5b4bf7da437ccba816db1fda1277a4096ad2569be8e4d00d4d1c816",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 1
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F009",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "held"
+       },
+       {
+        "label": "Holds",
+        "value": "conflict with OpenStreetMap"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:41882359dbae5113416aed36410c03bb70bdb59f68d0e2fd9f314c4fd914962d"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/1009, 7 m"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Crossroads Prayer House (fixture); religion: muslim"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Church'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Matched by distance and name: OpenStreetMap node/1009 lies 7 m away, name similarity 1.00."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Conflict",
+        "value": "denomination: the source's tradition is religion=christian; the entry is tagged religion=muslim"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Crossroads Prayer House (fixture) under its category 'Church'; the claim tests whether Crossroads Prayer House (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.85, -123.35 (source_coordinates). Crossroads Prayer House (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Crossroads Prayer House (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "An OpenStreetMap entry lies 7 m away, named \"Crossroads Prayer House (fixture)\".",
+        "Held for your read: conflict with OpenStreetMap."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/1009"
+       }
+      ],
+      "location": {
+       "lat": -48.85,
+       "lon": -123.35
+      },
+      "name": "Crossroads Prayer House (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:41882359dbae5113416aed36410c03bb70bdb59f68d0e2fd9f314c4fd914962d",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [
+      "osm_conflict"
+     ],
+     "needs_evidence_on_yes": true,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:5476708faff87b1e633fe8261fcba809a28914ce796a977baf781985d1996335",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 2
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F008",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Read reasons",
+        "value": "the name may hold personal data"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:76542e0b42abc794346bbd57dbb1d3cc2c3ede042c599bbb60f1f5fe2e51f31e"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Church'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Pastor Hemi Fixture Fellowship under its category 'Church'; the claim tests whether Pastor Hemi Fixture Fellowship is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.84, -123.34 (source_coordinates). Pastor Hemi Fixture Fellowship stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Pastor Hemi Fixture Fellowship as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Held for your read: the name may hold personal data."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.84,
+       "lon": -123.34
+      },
+      "name": "Pastor Hemi Fixture Fellowship",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:76542e0b42abc794346bbd57dbb1d3cc2c3ede042c599bbb60f1f5fe2e51f31e",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:d4083fae2c6f20eb126c6484759401b31fb55c7dda2fc675a06b12f41d5f2b8a",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 3
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F011",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Read reasons",
+        "value": "more than one OpenStreetMap entry could be this place"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:02f595b7bfb2210b4f3f805d0d3dd931456b60a25b0cfba89404f9802a02322d"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unresolved osm:node/1011;osm:node/1012"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Hall'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Unresolved: 2 OpenStreetMap entries could be this place (node/1011 at 13 m; node/1012 at 13 m); none is chosen."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Hill Hall (fixture) under its category 'Hall'; the claim tests whether Hill Hall (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.8341, -123.3341 (source_coordinates). Hill Hall (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Hill Hall (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "More than one OpenStreetMap entry is nearby, and the match was left open.",
+        "Held for your read: more than one OpenStreetMap entry could be this place."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.8341,
+       "lon": -123.3341
+      },
+      "name": "Hill Hall (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:02f595b7bfb2210b4f3f805d0d3dd931456b60a25b0cfba89404f9802a02322d",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:3e6ae970ae7e4b2084d7031a8e6b87f004084a97292d5e5590b87ac55fda4e5e",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 4
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F012",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Read reasons",
+        "value": "the matched OpenStreetMap entry has another name; no location yet"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:f8d15166dc5acec1d86ed440699bc73a707df90a5e1a5ff544ebb7ca287f4b84"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/1011"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Hill Hall (fixture)"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Parish'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Matched by identifier: the source names OpenStreetMap node/1011."
+       },
+       {
+        "label": "Location state",
+        "value": "no location yet"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Saint Ana Parish (fixture) under its category 'Parish'; the claim tests whether Saint Ana Parish (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Saint Ana Parish (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "An OpenStreetMap entry lies 0 m away, named \"Hill Hall (fixture)\"; the names differ.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/1011"
+       }
+      ],
+      "name": "Saint Ana Parish (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:f8d15166dc5acec1d86ed440699bc73a707df90a5e1a5ff544ebb7ca287f4b84",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:5ac23184cdb8c25fa3e518cee52efff7b81337061ad54747be594cad27744ce6",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 5
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F005",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "unknown"
+       },
+       {
+        "label": "Read reasons",
+        "value": "possible duplicate within the source"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:e0799173daa1f700d7ce872de8ec553fa59fcc031e7b598f4ff13d1517b61918"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Chapel'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Possible duplicates",
+        "value": "candidate:fx-firstpass:F006"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Twin Grove Chapel (fixture) under its category 'Chapel'; the claim tests whether Twin Grove Chapel (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.82, -123.32 (source_coordinates). Twin Grove Chapel (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "not stated by the source on 2026-11-30. The source does not say whether Twin Grove Chapel (fixture) was in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Held for your read: possible duplicate within the source.",
+        "The source may list it twice (see Details)."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.82,
+       "lon": -123.32
+      },
+      "name": "Twin Grove Chapel (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:e0799173daa1f700d7ce872de8ec553fa59fcc031e7b598f4ff13d1517b61918",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:3bb1ce0b4a08b489834c48b9a783a6d7716493095a13e6f9b8b15362b867e7ef",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 6
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F006",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "unknown"
+       },
+       {
+        "label": "Read reasons",
+        "value": "possible duplicate within the source"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:90b3e6ddc500678c5cdba52e6da32f1fc39b5e0408869cfb559fa86710f20115"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Chapel'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Possible duplicates",
+        "value": "candidate:fx-firstpass:F005"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Twin Grove Chapel (fixture) under its category 'Chapel'; the claim tests whether Twin Grove Chapel (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.8202, -123.3201 (source_coordinates). Twin Grove Chapel (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "not stated by the source on 2026-11-30. The source does not say whether Twin Grove Chapel (fixture) was in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Held for your read: possible duplicate within the source.",
+        "The source may list it twice (see Details)."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.8202,
+       "lon": -123.3201
+      },
+      "name": "Twin Grove Chapel (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:90b3e6ddc500678c5cdba52e6da32f1fc39b5e0408869cfb559fa86710f20115",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:6bb2f68ce37143e9054d1419275c497719cd7aa2b1daafbdec66d644e3692684",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 7
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F002",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "unknown"
+       },
+       {
+        "label": "Read reasons",
+        "value": "no location yet"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:008d17df2eb112631b7cfc614e8673d05d0f6d49337b736cc68a3b5d9a5699b2"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Mission station'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Not attempted: no location."
+       },
+       {
+        "label": "Location state",
+        "value": "no location yet"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Inland Mission Hall (fixture) under its category 'Mission station'; the claim tests whether Inland Mission Hall (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: worship use at observation",
+        "value": "not stated by the source on 2026-11-30. The source does not say whether Inland Mission Hall (fixture) was in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "name": "Inland Mission Hall (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:008d17df2eb112631b7cfc614e8673d05d0f6d49337b736cc68a3b5d9a5699b2",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:dd201300582e83408b777a664ed43d56acbca80633e05dace0d847e26c39df84",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 8
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F010",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "unknown"
+       },
+       {
+        "label": "Read reasons",
+        "value": "no location yet"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:5c493cd1288d47cfd1b77d8db4e6c29b615ea772502abf1060207a45952cc27a"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Mission station'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Not attempted: no location."
+       },
+       {
+        "label": "Location state",
+        "value": "no location yet"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Mission at Reef Bay (fixture) under its category 'Mission station'; the claim tests whether Mission at Reef Bay (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: opening",
+        "value": "no earlier bound; by 1898, to the year. The source first records worship at Mission at Reef Bay (fixture) in 1898; worship had begun by then."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "not stated by the source on 1905. The source does not say whether Mission at Reef Bay (fixture) was in use for worship at its observation (1905)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as a past place of worship, no longer in use.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "name": "Mission at Reef Bay (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:5c493cd1288d47cfd1b77d8db4e6c29b615ea772502abf1060207a45952cc27a",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:e6cca46d5a37873fb072e362dcc73305e76f90baed58b43cd7f5bcc132d5cc2d",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 9
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F001",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:868e3a2302f75532c2da93c1baf1880aaeffbdf0d06b023ca9727fd74a42a1a9"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/1001, 36 m"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Harbour Chapel (fixture); religion: christian"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Chapel'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Matched by identifier: the source names OpenStreetMap node/1001, 36 m away."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: denomination",
+        "value": "Fixture Anglican Communion (provisional). Harbour Chapel (fixture) belongs to the community the source names."
+       },
+       {
+        "label": "Claim 2: existence",
+        "value": "exists. The source lists Harbour Chapel (fixture) under its category 'Chapel'; the claim tests whether Harbour Chapel (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 3: location",
+        "value": "-48.8, -123.3 (source_coordinates). Harbour Chapel (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 4: opening",
+        "value": "in 1921, to the year. Worship at Harbour Chapel (fixture) began in 1921."
+       },
+       {
+        "label": "Claim 5: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Harbour Chapel (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "An OpenStreetMap entry lies 36 m away, named \"Harbour Chapel (fixture)\"."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/1001"
+       }
+      ],
+      "location": {
+       "lat": -48.8,
+       "lon": -123.3
+      },
+      "name": "Harbour Chapel (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:868e3a2302f75532c2da93c1baf1880aaeffbdf0d06b023ca9727fd74a42a1a9",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:d3370cd74d2b36481c88d3683fee9d5cbcac38f1ceff00a232e4bae88ec6e19b",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 10
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F003",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "not in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:bbf2434fceae711a6c32eb83a4dd151c5ee75d90c1579b56d992a622443e1470"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/1003, 13 m"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Old Shore Church (fixture); religion: christian"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Church'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Matched by distance and name: OpenStreetMap node/1003 lies 13 m away, name similarity 1.00."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Old Shore Church (fixture) under its category 'Church'; the claim tests whether Old Shore Church (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: last seen",
+        "value": "from 1950; by 1962, to the year. The source last records worship at Old Shore Church (fixture) in 1950; the source says worship there had ended by 1962."
+       },
+       {
+        "label": "Claim 3: location",
+        "value": "-48.81, -123.31 (source_coordinates). Old Shore Church (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "not in use on 2026-11-30. The source records Old Shore Church (fixture) as no longer in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as a past place of worship, no longer in use.",
+        "An OpenStreetMap entry lies 13 m away, named \"Old Shore Church (fixture)\"."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/1003"
+       }
+      ],
+      "location": {
+       "lat": -48.81,
+       "lon": -123.31
+      },
+      "name": "Old Shore Church (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:bbf2434fceae711a6c32eb83a4dd151c5ee75d90c1579b56d992a622443e1470",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:7f40cba030723a65f9fddcec1c504a9d572c7f4f39306e1197bf6f7dbfb65dcd",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 11
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F004",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:ce6a0b6b87c3579a74dcc2cef75c00959fcf3babb96f99c9716628e458f0c5c3"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House (fixture); the claim tests whether Far Point Meeting House (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.9, -123.5 (source_coordinates). Far Point Meeting House (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.9,
+       "lon": -123.5
+      },
+      "name": "Far Point Meeting House (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:ce6a0b6b87c3579a74dcc2cef75c00959fcf3babb96f99c9716628e458f0c5c3",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:de6738d35fcefbe12c254ab46ede70ae4c4798fa5e31be01b9258df28ace4c57",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 12
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F101",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:b841bbd8b9ec5ef228dfe9dc7292590c7659c1fb1c75705d277d6a8162927490"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 01 (fixture); the claim tests whether Far Point Meeting House 01 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.91, -123.51 (source_coordinates). Far Point Meeting House 01 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 01 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 01 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.91,
+       "lon": -123.51
+      },
+      "name": "Far Point Meeting House 01 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:b841bbd8b9ec5ef228dfe9dc7292590c7659c1fb1c75705d277d6a8162927490",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:9b1376791c145750e6cefa945d96075e7abef00ee106a479445213f6b3494782",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 13
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F102",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:aaae374c6fef4142d68674f5065ef74a733183bb7f5b2d55dac4f66c5de11edb"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 02 (fixture); the claim tests whether Far Point Meeting House 02 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.92, -123.52 (source_coordinates). Far Point Meeting House 02 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 02 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 02 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.92,
+       "lon": -123.52
+      },
+      "name": "Far Point Meeting House 02 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:aaae374c6fef4142d68674f5065ef74a733183bb7f5b2d55dac4f66c5de11edb",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:ddab853f327839dcae1091d797aa3bc99b88a6ed43085f05d465e06322067d28",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 14
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F103",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:d4d2ddb52a1b53bc5c1fa9be08c25591e730e37de0f3e0d8cf12a7aa0ce245d0"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 03 (fixture); the claim tests whether Far Point Meeting House 03 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.93, -123.53 (source_coordinates). Far Point Meeting House 03 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 03 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 03 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.93,
+       "lon": -123.53
+      },
+      "name": "Far Point Meeting House 03 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:d4d2ddb52a1b53bc5c1fa9be08c25591e730e37de0f3e0d8cf12a7aa0ce245d0",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:a16fd173983c4279e43754bf9b0d511483a76ad651bd8b32afb9baf44142683f",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 15
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F104",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:6b50479db3ea1ffcffca65b6ced10105b0a1238845f3a90c48d19bbb0542b88f"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 04 (fixture); the claim tests whether Far Point Meeting House 04 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.94, -123.54 (source_coordinates). Far Point Meeting House 04 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 04 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 04 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.94,
+       "lon": -123.54
+      },
+      "name": "Far Point Meeting House 04 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:6b50479db3ea1ffcffca65b6ced10105b0a1238845f3a90c48d19bbb0542b88f",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:12362fdcdb89e762eea750bf9f3a47c181a613af665d88a9557ad3eb3b881060",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 16
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F105",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:60bcd89d234fbccd007fbe1c5f9ba4b846ce840bd342e7a3abfa3c0ada033df4"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 05 (fixture); the claim tests whether Far Point Meeting House 05 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.95, -123.55 (source_coordinates). Far Point Meeting House 05 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 05 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 05 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.95,
+       "lon": -123.55
+      },
+      "name": "Far Point Meeting House 05 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:60bcd89d234fbccd007fbe1c5f9ba4b846ce840bd342e7a3abfa3c0ada033df4",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:f39e62b782efef973114f467db034efd82503218a8693f59b624e6ebb3bc44d9",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 17
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F106",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:332d86f17dc880bf4f8700a1ef684760d01055e89ad533340cef8490fc7b6571"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 06 (fixture); the claim tests whether Far Point Meeting House 06 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.96, -123.56 (source_coordinates). Far Point Meeting House 06 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 06 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 06 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.96,
+       "lon": -123.56
+      },
+      "name": "Far Point Meeting House 06 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:332d86f17dc880bf4f8700a1ef684760d01055e89ad533340cef8490fc7b6571",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:d65b91186b6abca84fdc78c1df6dbfe994a61f286d861f8167e55b45bc1b8ffa",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 18
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F107",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:eb59f60871e8fd2fe5beae39a3d91503191d40d74de1d13da6bafecd4f5d85d3"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 07 (fixture); the claim tests whether Far Point Meeting House 07 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.97, -123.57 (source_coordinates). Far Point Meeting House 07 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 07 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 07 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.97,
+       "lon": -123.57
+      },
+      "name": "Far Point Meeting House 07 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:eb59f60871e8fd2fe5beae39a3d91503191d40d74de1d13da6bafecd4f5d85d3",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:0f3a438236daafc18f0a86bca43172f20e944b1e31977b3dd8623c3b5bd840d7",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 19
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F108",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:049f600cd9ec62856988afdb25507c2d89b7f43fa69f1714510c8fd6adf51758"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 08 (fixture); the claim tests whether Far Point Meeting House 08 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.98, -123.58 (source_coordinates). Far Point Meeting House 08 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 08 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 08 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.98,
+       "lon": -123.58
+      },
+      "name": "Far Point Meeting House 08 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:049f600cd9ec62856988afdb25507c2d89b7f43fa69f1714510c8fd6adf51758",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:eea89ac9bf62e5c429a81afb5c4aa76251b32d19f40b42a9c176f3a192bf42e3",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 20
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F109",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:57d2bd08e56655328077adc3cb02a579f8b49d9746e60cd4af37c67f3e7cdaac"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 09 (fixture); the claim tests whether Far Point Meeting House 09 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.99, -123.59 (source_coordinates). Far Point Meeting House 09 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 09 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 09 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.99,
+       "lon": -123.59
+      },
+      "name": "Far Point Meeting House 09 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:57d2bd08e56655328077adc3cb02a579f8b49d9746e60cd4af37c67f3e7cdaac",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:de04b0bd32777226e12e6b7345aaa300f35946e1c9978178071a49a226811768",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 21
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F110",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:44dbee6d65cfbf7b7974afb3bb447d928aca33db08fb3067c9ee0e7ac642597d"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 10 (fixture); the claim tests whether Far Point Meeting House 10 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49, -123.6 (source_coordinates). Far Point Meeting House 10 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 10 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 10 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49,
+       "lon": -123.6
+      },
+      "name": "Far Point Meeting House 10 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:44dbee6d65cfbf7b7974afb3bb447d928aca33db08fb3067c9ee0e7ac642597d",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:9a4c86adf0a77c94341910e5dd14a01718942acee18cff057dac3574ac64131c",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 22
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F111",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:dd8872835d997fd47cc4608d409a65e15fe1d58fe8c293463bbbaa17c5e75b35"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 11 (fixture); the claim tests whether Far Point Meeting House 11 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.01, -123.61 (source_coordinates). Far Point Meeting House 11 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 11 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 11 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.01,
+       "lon": -123.61
+      },
+      "name": "Far Point Meeting House 11 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:dd8872835d997fd47cc4608d409a65e15fe1d58fe8c293463bbbaa17c5e75b35",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:997b05365375aa64f8572c4155ad010eb39379b109766919a439991615605cd7",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 23
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F112",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:703d4b2960428755f86e9d84489e2904a03f8d9e50a4883fbeab8ea1bba2c2b1"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 12 (fixture); the claim tests whether Far Point Meeting House 12 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.02, -123.62 (source_coordinates). Far Point Meeting House 12 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 12 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 12 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.02,
+       "lon": -123.62
+      },
+      "name": "Far Point Meeting House 12 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:703d4b2960428755f86e9d84489e2904a03f8d9e50a4883fbeab8ea1bba2c2b1",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:4978b2c028072454ba1bb3abbd882ca3f3eeaab6c0ffc6dcdbce2ddb9788e91c",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 24
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F113",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:571aa7a8d8ffff1a63c37da7767c749d1b65a027f5a94ac18d06e2cb01664e42"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 13 (fixture); the claim tests whether Far Point Meeting House 13 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.03, -123.63 (source_coordinates). Far Point Meeting House 13 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 13 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 13 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.03,
+       "lon": -123.63
+      },
+      "name": "Far Point Meeting House 13 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:571aa7a8d8ffff1a63c37da7767c749d1b65a027f5a94ac18d06e2cb01664e42",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:eb847932b4b0e60da5a36ebf3caa0a632efbbe629bd89dcf38b16342dfea1d64",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 25
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F114",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:5c17cabb57bf3575d8c98b8a5f15eed613cd7696f88a65f2b83b3cd51f368c12"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 14 (fixture); the claim tests whether Far Point Meeting House 14 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.04, -123.64 (source_coordinates). Far Point Meeting House 14 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 14 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 14 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.04,
+       "lon": -123.64
+      },
+      "name": "Far Point Meeting House 14 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:5c17cabb57bf3575d8c98b8a5f15eed613cd7696f88a65f2b83b3cd51f368c12",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:9f0c1d0b2aea3f03905f9e7bc262c8bf7d350271a271fbe206f0f35fd7203ad4",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 26
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F115",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:4e9b5444a30798b0145792a09938be7adbc322237748b8caa8be86d576f6161b"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 15 (fixture); the claim tests whether Far Point Meeting House 15 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.05, -123.65 (source_coordinates). Far Point Meeting House 15 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 15 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 15 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.05,
+       "lon": -123.65
+      },
+      "name": "Far Point Meeting House 15 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:4e9b5444a30798b0145792a09938be7adbc322237748b8caa8be86d576f6161b",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:47a777828507b46280a9e280a75524f8256573c8a1416b6d7f981d3d5ca88328",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 27
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F116",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:59adcda213ebda13eef15e7356e67c1972cc3a961af04b64c8d5b2b9f7ba70d2"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 16 (fixture); the claim tests whether Far Point Meeting House 16 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.06, -123.66 (source_coordinates). Far Point Meeting House 16 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 16 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 16 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.06,
+       "lon": -123.66
+      },
+      "name": "Far Point Meeting House 16 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:59adcda213ebda13eef15e7356e67c1972cc3a961af04b64c8d5b2b9f7ba70d2",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:66b9f32a23b53704cf030fddab4dc989c2cfea115918226533d98fc690b90ef2",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 28
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F117",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:a57e55b4c46c7414574b4d2f9d8f178cf3f5dbb2783684fa1c5892b0a39f3521"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 17 (fixture); the claim tests whether Far Point Meeting House 17 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.07, -123.67 (source_coordinates). Far Point Meeting House 17 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 17 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 17 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.07,
+       "lon": -123.67
+      },
+      "name": "Far Point Meeting House 17 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:a57e55b4c46c7414574b4d2f9d8f178cf3f5dbb2783684fa1c5892b0a39f3521",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:ee26aa25e5991aa0a5579ddec09a029c6783252b6dbd2ab07e7735a6407c3ea3",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 29
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F118",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:05dee78d4a536f87370accc970d0df73e3814875ff876af6c95f40591acb2c73"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 18 (fixture); the claim tests whether Far Point Meeting House 18 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.08, -123.68 (source_coordinates). Far Point Meeting House 18 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 18 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 18 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.08,
+       "lon": -123.68
+      },
+      "name": "Far Point Meeting House 18 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:05dee78d4a536f87370accc970d0df73e3814875ff876af6c95f40591acb2c73",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:98017cc0a0c095146818b3fbccf8750c57f933de00c1a221d9b0bbea7fd5f200",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 30
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F119",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:ac40f584378d6db8681cf9516bac930507abefcc2bc0732b4fcf09441a4f8944"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 19 (fixture); the claim tests whether Far Point Meeting House 19 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.09, -123.69 (source_coordinates). Far Point Meeting House 19 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 19 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 19 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.09,
+       "lon": -123.69
+      },
+      "name": "Far Point Meeting House 19 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:ac40f584378d6db8681cf9516bac930507abefcc2bc0732b4fcf09441a4f8944",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:a8faaf807c10abf15f315bd545b1c172729b63a17ed5017e74e99bcea8a496e5",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 31
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F120",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:d469f22fc18b2107a8453b1bc770aa0143bf9e43215cdd0856b1175c34aa2673"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 20 (fixture); the claim tests whether Far Point Meeting House 20 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.1, -123.7 (source_coordinates). Far Point Meeting House 20 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 20 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 20 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.1,
+       "lon": -123.7
+      },
+      "name": "Far Point Meeting House 20 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:d469f22fc18b2107a8453b1bc770aa0143bf9e43215cdd0856b1175c34aa2673",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:054c73fe537ccf9c4be7a3d8b3a5a834378af473b07ec4fede9394444e2fe9eb",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 32
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F121",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:20eb83a5a3eedf76b0a435ea2414212cf1f20d82eb6c1c407f9d2b7737bd95de"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 21 (fixture); the claim tests whether Far Point Meeting House 21 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.11, -123.71 (source_coordinates). Far Point Meeting House 21 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 21 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 21 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.11,
+       "lon": -123.71
+      },
+      "name": "Far Point Meeting House 21 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:20eb83a5a3eedf76b0a435ea2414212cf1f20d82eb6c1c407f9d2b7737bd95de",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:63a965c1757bcddeccacfd544f06744d690b81fff99de61fb9e064aada47730c",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 33
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F122",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:961e100edacb1b2725135f47d9227f3d119118b4d1c5e6206ffde857b25a7e6f"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House 22 (fixture); the claim tests whether Far Point Meeting House 22 (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-49.12, -123.72 (source_coordinates). Far Point Meeting House 22 (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House 22 (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House 22 (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -49.12,
+       "lon": -123.72
+      },
+      "name": "Far Point Meeting House 22 (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:961e100edacb1b2725135f47d9227f3d119118b4d1c5e6206ffde857b25a7e6f",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "policy": {
+      "coordinates_withheld": false,
+      "release_allowed": true
+     },
+     "preview_card_digest": "sha256:9f6a659ebbacea0c35b378e4ddbccc28391fd4f2f25eb72bff3fd20917892782",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 34
+    }
+   ],
+   "counts": {
+    "needs_you": 9,
+    "other": 0,
+    "ready": 25
+   }
+  }
+ ],
+ "note": "Synthetic: fictitious places in an invented region, built by the batch import from a fixture batch. No real source, place, person or coordinate.",
+ "schema": "batch-review-import/1"
+}
