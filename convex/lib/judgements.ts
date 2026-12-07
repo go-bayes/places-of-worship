@@ -11,7 +11,6 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { v } from "convex/values";
 import { sha256 } from "./sha256";
 import type { CheckId, CheckResult, ChecklistEntry } from "./placeChangeChecks";
-import { publicLink } from "./placeChangePublic";
 
 export const CHECK_IDS: readonly CheckId[] = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"];
 const CHECK_TEXT: Record<CheckId, string> = {
@@ -216,7 +215,7 @@ export function sendsName(row: Pick<ReadableRow, "place_key" | "author_kind" | "
 }
 
 // the change as a model sees it: its facets with their values, reasons and
-// screened links, the basis, the rules' results, the place's name and
+// the number of evidence links, the basis, the rules' results, the place's name and
 // country, and the source's reference, release, licence and attribution.
 // never an account, a pseudonym, an earlier value, a check's note, an override
 // reason or the source's verbatim claim (no third-party quotation goes to a
@@ -235,9 +234,11 @@ export function modelChange(row: ReadableRow) {
     location_sent: exact ? "exact" : row.location ? "country only" : "none",
     basis: row.basis ?? null,
     proposal: row.proposal.map((p) => {
-      const links = (p.evidence ?? []).map(publicLink).filter((l): l is string => l !== null);
+      // links are counted, not sent: a link a person typed can carry an
+      // account or a contact, and c2 needs only to know that one is given
+      const links = (p.evidence ?? []).filter((l) => typeof l === "string" && l.trim() !== "").length;
       const value = p.facet === "name" && !sendsName(row, p.value, false) ? null : p.value;
-      return { facet: p.facet, value, ...(value === null ? { value_withheld: "a typed name, not yet confirmed by a reviewer" } : {}), reason: p.reason, ...(links.length ? { evidence: links } : {}) };
+      return { facet: p.facet, value, ...(value === null ? { value_withheld: "a typed name, not yet confirmed by a reviewer" } : {}), reason: p.reason, evidence_links: links };
     }),
     source,
     rules: row.checklist.map((c) => ({ check: c.check, result: ruleResultOf(c) })),

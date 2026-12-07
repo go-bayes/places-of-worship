@@ -177,14 +177,14 @@ test("m1: no change in lane 3, and none whose c8 flagged or failed (by a rule or
   assert.equal(sendable(raRow({ checklist: c8failed, lane: 2 })), false);
 });
 
-test("m1: the request carries facets, reasons, screened links and the rules' results; never an earlier value, a note, an override reason, an account or the source's verbatim claim", () => {
+test("m1: the request carries facets, reasons, the number of links and the rules' results; never a link, an earlier value, a note, an override reason, an account or the source's verbatim claim", () => {
   const checklist = rules().map((c) => (c.check === "C2" ? { ...c, note: "a check note", override: { reason: "overridden because of the warden", by: "contributor-x", at: 1 } } : c));
   const ch = modelChange(raRow({ checklist, author_user_id: "users:abc", author: "contributor-123", source_claim: { record_ref: "atlas:42", release: "2026-11", licence: "CC BY 4.0", attribution: "An atlas", verbatim: "A quotation from a third party" } }));
   const text = JSON.stringify(ch);
-  assert.deepEqual(ch.proposal, [{ facet: "tradition", value: "christian", reason: "a cross on the gable", evidence: ["https://example.org/history"] }]);
+  assert.deepEqual(ch.proposal, [{ facet: "tradition", value: "christian", reason: "a cross on the gable", evidence_links: 3 }]);
   assert.deepEqual(ch.source, { record_ref: "atlas:42", release: "2026-11", licence: "CC BY 4.0", attribution: "An atlas" });
   assert.deepEqual(ch.rules.map((r) => r.check), ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]);
-  for (const banned of ["was", "unknown", "a check note", "overridden because", "contributor-", "users:abc", "verbatim", "A quotation", "mailto", "warden", "021"]) assert.ok(!text.includes(banned), `the request carried ${banned}`);
+  for (const banned of ["was", "unknown", "a check note", "overridden because", "contributor-", "users:abc", "verbatim", "A quotation", "mailto", "warden", "021", "example.org"]) assert.ok(!text.includes(banned), `the request carried ${banned}`);
 });
 
 test("m1: an exact location is sent only from a published source; a location typed for a new place is sent as its country only, in any country", () => {
