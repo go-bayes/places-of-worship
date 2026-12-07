@@ -79,6 +79,21 @@ export async function guardedContext(browser, options = LAPTOP) {
       ws.close();
     });
   }
+  // the local backend's own answers, with the cors headers a page on the
+  // kit's site needs: webkit's preflight for a fetch to the local backend
+  // (the open-case query) otherwise meets a 404
+  await context.route((url) => isBackendCall(url.href, TARGETS) && backendCallAllowed(url.href, TARGETS), async (route) => {
+    const request = route.request();
+    const origin = request.headers()["origin"] || "*";
+    const cors = { "access-control-allow-origin": origin, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization, convex-client", "access-control-max-age": "600", vary: "origin" };
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    try {
+      const response = await route.fetch();
+      return route.fulfill({ response, headers: { ...response.headers(), ...cors } });
+    } catch {
+      return route.fallback();
+    }
+  });
   context.on("page", (page) => watchPage(page, record));
   return { context, record };
 }

@@ -2738,6 +2738,29 @@ mod tests {
     }
 
     #[test]
+    fn the_open_case_screen_reads_the_kit_sentinels_as_convex_reads_them() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tools/portal-kit/fixture/open-cases/sentinels.json"
+        ))
+        .expect("the sentinel table is JSON");
+        let sentinels = fixture["sentinels"].as_array().expect("sentinels");
+        assert!(!sentinels.is_empty());
+        for sentinel in sentinels {
+            let id = sentinel["id"].as_str().expect("id");
+            let record = sentinel["record"].as_object().expect("record");
+            let (public, codes) = open_case_screen(record);
+            assert_eq!(public, sentinel["expect"]["outcome"] == "public", "{id}");
+            let expected: Vec<&str> = sentinel["expect"]["codes"]
+                .as_array()
+                .expect("codes")
+                .iter()
+                .map(|c| c.as_str().expect("code"))
+                .collect();
+            assert_eq!(codes, expected, "{id}");
+        }
+    }
+
+    #[test]
     fn the_open_case_screen_fails_closed() {
         assert!(!open_case_screen(&Map::new()).0);
         let wrong_type = json!({"name": "Synthetic Church", "tradition": "christian", "country_code": "NZ", "location_precision": "exact", "venue_type": "worship_building", "sensitivity_queue": 7});

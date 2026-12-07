@@ -68,25 +68,29 @@ async function call(subject, kind, path, args) {
 async function seed() {
   if (seeded) return seeded;
   const batch = "kit-sentinels-" + randomUUID().slice(0, 8);
-  const rows = FIXTURE.sentinels.filter((s) => !s.stale_screen_version && ["exact", "street", "area", "reviewer_placed"].includes(s.record.location_precision)).map((s) => ({
-    clientRowId: s.id,
-    sourceRef: "kit-sentinel/" + batch + "/" + s.id,
+  // the import takes the planned calls of tools/open-cases/import.mjs: a
+  // reviewer-placed point is never imported
+  const placedBy = { exact: "source", area: "area_point", street: "street_centroid" };
+  const ref = (id) => "kit-sentinel/" + batch + "/" + id;
+  const cases = FIXTURE.sentinels.filter((s) => !s.stale_screen_version && ["exact", "street", "area"].includes(s.record.location_precision)).map((s) => ({
+    source_ref: ref(s.id),
     name: s.record.name,
-    ...(s.record.area_label ? { areaLabel: s.record.area_label } : {}),
+    ...(s.record.area_label ? { area_label: s.record.area_label } : {}),
     tradition: s.record.tradition,
-    countryCode: s.record.country_code,
+    country_code: s.record.country_code,
     location: s.record.location,
-    locationPrecision: s.record.location_precision,
-    radiusM: s.record.radius_m,
-    venueType: s.record.venue_type,
-    sourceWithholds: s.record.source_withholds,
-    sensitivityQueue: s.record.sensitivity_queue,
-    worshipProhibited: s.record.worship_prohibited,
+    location_precision: s.record.location_precision,
+    radius_m: s.record.radius_m,
+    placement: { method: placedBy[s.record.location_precision], by: "kit import", at: "2026-12-08", source: "synthetic sentinel source" },
+    venue_type: s.record.venue_type,
+    source_withholds: s.record.source_withholds,
+    sensitivity_queue: s.record.sensitivity_queue,
+    worship_prohibited: s.record.worship_prohibited,
     reasons: s.record.reasons,
-    creditLabel: s.record.credit.label,
+    credit: { kind: "source", label: s.record.credit.label },
   }));
-  const out = await call("kit-service", "mutation", "openCases:importLeads", { importBatchId: batch, rows });
-  const ids = Object.fromEntries(out.results.map((r) => [r.clientRowId, r.case_id]));
+  const out = await call("kit-service", "mutation", "openCases:importLeads", { source_id: batch, cases });
+  const ids = Object.fromEntries(out.results.map((r) => [r.source_ref.slice(ref("").length), r.case_id]));
   for (const s of FIXTURE.sentinels.filter((x) => x.request && ids[x.id])) await call(null, "mutation", "openCases:requestChange", { caseId: ids[s.id], kind: s.request });
   const queue = await call("kit-reviewer", "query", "openCases:reviewQueue", {});
   for (const r of queue.requests.filter((q) => Object.values(ids).includes(q.case_id))) await call("kit-reviewer", "mutation", "openCases:applyRequest", { requestId: r.request_id, apply: true });
