@@ -161,13 +161,21 @@ export async function openContributions(host) {
   pane.innerHTML = '<h2 class="pow-h" id="pow-page-title" tabindex="-1">Your contributions</h2><p class="pow-muted" role="status">Loading your figures…</p>';
   document.body.appendChild(pane);
   /** @type {HTMLElement} */ (pane.querySelector("#pow-page-title")).focus();
+  // escape closes the page wherever focus is (safari leaves it on the page's
+  // body after a click on a radio button), before the map's own escape
+  /** @param {KeyboardEvent} e */
+  const onKey = (e) => {
+    if (e.key !== "Escape" || !pane.isConnected) return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  };
   const close = () => {
+    document.removeEventListener("keydown", onKey, true);
     pane.remove();
     host.opener?.focus();
   };
-  pane.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { e.preventDefault(); close(); }
-  });
+  document.addEventListener("keydown", onKey, true);
   /** @type {any} */
   let data = null;
   try {

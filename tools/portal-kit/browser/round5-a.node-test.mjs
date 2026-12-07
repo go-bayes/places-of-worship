@@ -292,4 +292,41 @@ for (const engine of ENGINES) {
       await t.ctx.close();
     });
   }
+  // ---- b2 in the panel: a batch released in steps reports its progress ------
+  test(`b2 (${engine}, laptop): a batch the backend releases in steps shows "Releasing N of M changes", then the count released`, { skip: skip || absent(engine), timeout: 120000 }, async () => {
+    for (let i = 0; i < 2; i += 1) {
+      const location = { lat: Number((-44.5 + Math.random() * 0.8).toFixed(6)), lon: Number((170.0 + Math.random() * 1.0).toFixed(6)) };
+      const a = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `r5a-${randomUUID().replace(/-/g, "")}`, placeKey: "new", location, baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: `Cross on the roof ${randomUUID().slice(0, 6)}` }], nearbyKnown: [] });
+      await as("kit-reviewer", "mutation", "placeChanges:decide", { serial: a.serial, outcome: "accepted", note: "" }).catch(() => {});
+    }
+    const t = await open(engine, LAPTOP);
+    // the backend's stepped answer (lane b's contract), so no real batch is released here
+    let polls = 0;
+    await t.page.route("**/api/mutation", (route) => (bodyOf(route).path === "placeChanges:releaseBatch" ? route.fulfill(ok({ batch_id: bodyOf(route).args.batchId, status: "releasing", done: 40, total: 502, message: "Releasing 40 of 502 changes" })) : route.continue()));
+    await t.page.route("**/api/query", (route) => {
+      const b = bodyOf(route);
+      if (b.path !== "placeChanges:batchRelease") return route.continue();
+      polls += 1;
+      return route.fulfill(ok(polls < 2
+        ? { batch_id: b.args.batchId, status: "releasing", done: 280, total: 502, message: "Releasing 280 of 502 changes" }
+        : { batch_id: b.args.batchId, status: "released", done: 502, total: 502, message: "Released 502 changes", released: 502, returned: 0, returned_serials: [], serials: [], bundle_id: "bundle-kit-steps", manifest_hash: "x" }));
+    });
+    await signInAs(t.page, "kit-lead");
+    await t.page.click("#contribute-toggle");
+    await t.page.locator("#pow-queue-open").click({ timeout: 10000 });
+    const pane = t.page.locator(".pow-queue");
+    await pane.locator('.pow-release [data-act="prepare"]').click({ timeout: 30000 });
+    const items = pane.locator(".pow-sample > li");
+    await items.first().waitFor({ timeout: 15000 });
+    const n = await items.count();
+    for (let i = 0; i < n; i += 1) await items.nth(i).locator('input[value="right"]').check();
+    await pane.locator('[data-act="release-batch"]').click();
+    await t.page.waitForFunction(() => /Releasing (40|280) of 502 changes/.test(document.querySelector(".pow-queue")?.innerText || ""), null, { timeout: 5000 });
+    const status = pane.locator(".pow-saved[data-released]");
+    await status.waitFor({ timeout: 10000 });
+    assert.match(await status.innerText(), /^Released 502 changes\. Frozen as export bundle bundle-kit-steps\.$/);
+    assert.equal(polls, 2, "progress read once a second until released");
+    assert.deepEqual(quietErrors(t.errors), []);
+    await t.ctx.close();
+  });
 }

@@ -23,7 +23,7 @@ import { labelOf, matchDenominations, resolveDenomination, TRADITION_LABELS, WOR
 // the model toggle's module, stamped so a cached copy is never kept after it changes
 const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
-const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207a";
+const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207b";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
