@@ -1535,48 +1535,63 @@ fn reads_as_personal_detail(text: &str) -> bool {
         return true;
     }
     // a telephone number: a run of 7 to 15 digits joined only by spaces,
-    // dots, hyphens or brackets, starting with 0, + or a bracket that opens on
-    // 0 or + or holds a three-digit area code (so a bracketed year range such
-    // as "(1886-1890)" is not one);
-    // convex/lib/contactDetail.ts applies the same rule
+    // dots, hyphens or brackets, starting with 0, + or a bracket, wherever it
+    // stands in the text; the run ends at its last digit, and the character
+    // after that digit is not a letter or a digit. not one: a plain decimal, a
+    // bracketed year range ("(1886-1890)") and a valid ISBN after the word
+    // ISBN. convex/lib/contactDetail.ts applies the same rule
     let chars: Vec<char> = lower.chars().collect();
     let mut i = 0;
     while i < chars.len() {
-        let opens = match chars[i] {
-            '0' | '+' => true,
-            '(' => {
-                matches!(chars.get(i + 1), Some('0' | '+'))
-                    || (chars.get(i + 4) == Some(&')')
-                        && chars[i + 1..i + 4].iter().all(char::is_ascii_digit))
+        if let Some(len) = year_range_len(&chars[i..]) {
+            i += len;
+            continue;
+        }
+        // a book's number after the word ISBN is skipped whole, when its
+        // checksum holds
+        if chars[i].is_ascii_digit() {
+            let before: String = chars[..i].iter().collect();
+            if before
+                .trim_end_matches(|c: char| c.is_whitespace() || c == ':' || c == '-')
+                .ends_with("isbn")
+            {
+                let mut j = i;
+                while j < chars.len()
+                    && (chars[j].is_ascii_digit() || matches!(chars[j], ' ' | '-'))
+                {
+                    j += 1;
+                }
+                let digits: Vec<u32> = chars[i..j].iter().filter_map(|c| c.to_digit(10)).collect();
+                if valid_isbn(&digits) {
+                    i = j;
+                    continue;
+                }
             }
-            _ => false,
-        };
-        // a book's number is not a telephone number: "ISBN 0 19 852663 6"
-        let before: String = chars[..i].iter().collect();
-        let isbn = before
-            .trim_end_matches(|c: char| c.is_whitespace() || c == ':' || c == '-')
-            .ends_with("isbn");
+        }
+        let opens = matches!(chars[i], '0' | '+' | '(');
         let start_ok = opens
-            && !isbn
             && (i == 0
                 || !(chars[i - 1].is_ascii_digit() || chars[i - 1] == '.' || chars[i - 1] == ','));
         if start_ok {
-            let mut digits = 0;
             let mut j = i;
             while j < chars.len()
                 && (chars[j].is_ascii_digit()
                     || matches!(chars[j], ' ' | '.' | '-' | '(' | ')' | '+'))
             {
-                if chars[j].is_ascii_digit() {
-                    digits += 1;
-                }
                 j += 1;
             }
-            let whole_number = j >= chars.len() || !chars[j].is_ascii_alphanumeric();
-            let separators = chars[i..j].iter().filter(|c| !c.is_ascii_digit()).count();
+            // the run ends at its last digit
+            let mut end = j;
+            while end > i && !chars[end - 1].is_ascii_digit() {
+                end -= 1;
+            }
+            let run = &chars[i..end];
+            let digits: Vec<u32> = run.iter().filter_map(|c| c.to_digit(10)).collect();
+            let whole_number = end >= chars.len() || !chars[end].is_ascii_alphanumeric();
+            let separators = run.len() - digits.len();
             // a plain decimal such as 169.03500 has one dot and no other mark
-            let decimal = chars[i..j].iter().filter(|c| **c == '.').count() == 1 && separators == 1;
-            if (7..=15).contains(&digits) && whole_number && !decimal {
+            let decimal = run.iter().filter(|c| **c == '.').count() == 1 && separators == 1;
+            if (7..=15).contains(&digits.len()) && whole_number && !decimal {
                 return true;
             }
             i = j.max(i + 1);
@@ -1585,6 +1600,60 @@ fn reads_as_personal_detail(text: &str) -> bool {
         i += 1;
     }
     false
+}
+
+/// The length of a bracketed year range at the start of the text: two years
+/// from 1000 to 2099 joined by a hyphen, an en dash or "to", with optional
+/// spaces, in brackets ("(1886-1890)").
+fn year_range_len(chars: &[char]) -> Option<usize> {
+    fn year(chars: &[char], at: usize) -> Option<usize> {
+        let digits: String = chars.get(at..at + 4)?.iter().collect();
+        let value: u32 = digits.parse().ok()?;
+        (digits.chars().all(|c| c.is_ascii_digit()) && (1000..=2099).contains(&value))
+            .then_some(at + 4)
+    }
+    fn spaces(chars: &[char], mut at: usize) -> usize {
+        while chars.get(at).is_some_and(|c| c.is_whitespace()) {
+            at += 1;
+        }
+        at
+    }
+    if chars.first() != Some(&'(') {
+        return None;
+    }
+    let mut at = spaces(chars, year(chars, 1)?);
+    at = match chars.get(at) {
+        Some('-' | '\u{2013}') => at + 1,
+        Some('t') if chars.get(at + 1) == Some(&'o') => at + 2,
+        _ => return None,
+    };
+    let at = year(chars, spaces(chars, at))?;
+    (chars.get(at) == Some(&')')).then_some(at + 1)
+}
+
+/// Whether the digits form a valid ISBN-10 or ISBN-13 (its checksum holds).
+fn valid_isbn(digits: &[u32]) -> bool {
+    match digits.len() {
+        10 => {
+            digits
+                .iter()
+                .enumerate()
+                .map(|(k, d)| d * (10 - k as u32))
+                .sum::<u32>()
+                % 11
+                == 0
+        }
+        13 => {
+            digits
+                .iter()
+                .enumerate()
+                .map(|(k, d)| if k % 2 == 0 { *d } else { d * 3 })
+                .sum::<u32>()
+                % 10
+                == 0
+        }
+        _ => false,
+    }
 }
 
 /// A text folded as NFKC folds the forms that matter to the name screens:

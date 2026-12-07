@@ -79,6 +79,36 @@
       "kind": "telephone"
     },
     {
+      "text": "(04) 499 1234",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(09) 555 0199",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "Records held by the parish office, phone 04 499 1234 weekdays",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "ring (09) 555 0199 after 5pm",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "ISBN 04 499 12 34",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(1886-0199) 555",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
       "text": "© OpenStreetMap contributors",
       "contact": false
     },
@@ -116,6 +146,18 @@
     },
     {
       "text": "isbn: 0-19-852663-6",
+      "contact": false
+    },
+    {
+      "text": "built (1886 to 1890) by the parish",
+      "contact": false
+    },
+    {
+      "text": "built (1886–1890) by the parish",
+      "contact": false
+    },
+    {
+      "text": "ISBN 978-0-19-852663-6",
       "contact": false
     }
   ]
