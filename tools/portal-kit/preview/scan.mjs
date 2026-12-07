@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // the read-back scan of the preview (round 1 of the batch-review climb, p3),
 // run by the lead after the real import: every document of the batch-review
-// tables and the recent function logs of the preview deployment, read with
+// tables (paged through read-only inline queries) and the recent function logs of the preview deployment, read with
 // the deploy's guards and scanned in memory by the leak guard. nothing read
 // is written or printed; the report holds counts and field paths only.
 //
@@ -17,7 +17,28 @@ import { PREVIEW, previewCli } from "../lib/preview.mjs";
 import { BRAZIL_SOURCE, report, scanText, scanValue } from "./guard.mjs";
 
 export const TABLES = Object.freeze(["batch_review_batches", "batch_review_cards", "batch_review_entries"]);
-const LIMIT = "1000000";
+export const PAGE = 200;
+
+// every document of a table, a page at a time through a read-only inline
+// query (`convex data` reads one page of a capped size, and a whole table of
+// cards in one read could pass a query's limits). `run` takes the cli's
+// arguments without a target and returns its output
+export function readTable(run, table, pageSize = PAGE) {
+  const docs = [];
+  let cursor = null;
+  for (let pages = 0; ; pages += 1) {
+    if (pages > 100000) throw new Error(`preview scan: ${table} did not end`);
+    const query = `return await ctx.db.query(${JSON.stringify(table)}).paginate({ numItems: ${pageSize}, cursor: ${JSON.stringify(cursor)} })`;
+    const out = run(["run", "--inline-query", query]);
+    const text = out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1);
+    let got;
+    try { got = JSON.parse(text); } catch { throw new Error(`preview scan: ${table}: the answer was not a page (${out.length} characters withheld)`); }
+    if (!Array.isArray(got.page)) throw new Error(`preview scan: ${table}: the answer held no page`);
+    docs.push(...got.page);
+    if (got.isDone) return docs;
+    cursor = got.continueCursor;
+  }
+}
 
 export async function runScan({ argv = [], env = process.env, spawn = spawnSync, log = (s) => console.log(s) } = {}) {
   const say = (line) => log(`preview scan: ${line}`);
@@ -29,21 +50,12 @@ export async function runScan({ argv = [], env = process.env, spawn = spawnSync,
   // read in the Brazilian context even when it does not name its source
   const brazilianBatches = new Set();
   for (const table of TABLES) {
-    const out = cli(["data", table, "--limit", LIMIT, "--format", "jsonLines", "--deployment", PREVIEW.name]);
-    let docs = 0;
-    out.split("\n").forEach((line, i) => {
-      if (!line.trim()) return;
-      let doc;
-      try { doc = JSON.parse(line); } catch { doc = undefined; }
-      if (doc === undefined) {
-        for (const kind of scanText(line)) findings.push({ kind, where: `${table} line ${i + 1}` });
-        return;
-      }
-      docs += 1;
-      if (table === "batch_review_batches" && String(doc.source_id || "").includes(BRAZIL_SOURCE)) brazilianBatches.add(doc.batch_id);
+    const docs = readTable((args) => cli([...args, "--deployment", PREVIEW.name]), table);
+    docs.forEach((doc, i) => {
+      if (table === "batch_review_batches" && (doc.brazil === true || String(doc.source_id || "").includes(BRAZIL_SOURCE))) brazilianBatches.add(doc.batch_id);
       findings.push(...scanValue(doc, { where: `${table}[${doc._id ?? i}]`, brazilian: brazilianBatches.has(doc.batch_id) }));
     });
-    say(`${table}: ${docs} document(s) read`);
+    say(`${table}: ${docs.length} document(s) read`);
   }
   // logs stream on; the command is ended after the history has printed
   const logs = cli(["logs", "--history", history, "--jsonl", "--deployment", PREVIEW.name], { timeout: 20000, allowTimeout: true });

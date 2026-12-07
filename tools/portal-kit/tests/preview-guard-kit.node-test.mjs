@@ -15,6 +15,7 @@ import test from "node:test";
 import { OVERLAY, assertOverlayLocal, convexEnv } from "../lib/backend.mjs";
 import { BRAZIL_SOURCE, DERBYSHIRE, scanValue } from "../preview/guard.mjs";
 import { SENTINEL_STRINGS, cleanNameOnlyCard, sentinelImportCards } from "../preview/sentinels.mjs";
+import { readTable } from "../preview/scan.mjs";
 
 const cli = (args) => {
   assertOverlayLocal();
@@ -62,11 +63,12 @@ test("p3 (kit backend): the excluded source is refused; a clean name-only Brazil
 });
 
 test("p3 (kit backend): nothing the backend holds carries a sentinel, a Brazilian position or the excluded source", { skip: why }, () => {
-  const read = (table) => {
-    const got = cli(["data", table, "--limit", "100000", "--format", "jsonLines"]);
+  // the read-back scan's own reader, on the loopback backend
+  const read = (table) => readTable((args) => {
+    const got = cli(args);
     assert.equal(got.status, 0, `could not read ${table}`);
-    return got.out.split("\n").filter((l) => l.trim().startsWith("{")).map((l) => JSON.parse(l));
-  };
+    return got.out;
+  }, table, 50);
   const batches = read("batch_review_batches");
   const brazilian = new Set(batches.filter((b) => b.source_id === BRAZIL_SOURCE).map((b) => b.batch_id));
   assert.ok(brazilian.has("kit-br-clean batch-01"), "the clean control is held");

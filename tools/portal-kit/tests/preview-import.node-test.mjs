@@ -96,18 +96,29 @@ test("p3: the read-back scan reads the three tables and the logs of the preview 
     const seen = [];
     const spawn = (cmd, args, opts) => {
       seen.push({ args, env: opts.env, timeout: opts.timeout });
-      if (args[0] === "data") return { status: 0, stdout: (docs[args[1]] || []).map((d) => JSON.stringify(d)).join("\n"), stderr: "" };
+      if (args[0] === "run" && args[1] === "--inline-query") {
+        // two documents a page, so the paging is exercised
+        const table = /query\("([a-z_]+)"\)/.exec(args[2])[1];
+        const cursor = JSON.parse(/cursor: (null|"[^"]*")/.exec(args[2])[1]);
+        const all = docs[table] || [];
+        const from = cursor === null ? 0 : Number(cursor);
+        const page = all.slice(from, from + 2);
+        return { status: 0, stdout: `(warning line)\n${JSON.stringify({ page, isDone: from + 2 >= all.length, continueCursor: String(from + 2) }, null, 2)}\n`, stderr: "" };
+      }
       return { status: null, stdout: logs, stderr: "" };
     };
     return { spawn, seen };
   };
   const clean = answer({
-    batch_review_batches: [{ _id: "b1", batch_id: "br-1", source_id: "ibge-cnefe-2022" }, { _id: "b2", batch_id: "nz-1", source_id: "nz-synthetic" }],
+    batch_review_batches: [{ _id: "b1", batch_id: "br-1", source_id: "ibge-cnefe-2022" }, { _id: "b2", batch_id: "nz-1", source_id: "nz-synthetic" }, { _id: "b3", batch_id: "nz-2", source_id: "nz-synthetic" }],
     batch_review_cards: [{ _id: "c1", batch_id: "br-1", card: { name: "x", municipality: "y" } }, { _id: "c2", batch_id: "nz-1", card: { location: { lat: -41.3, lon: 174.8 } } }],
   }, '{"message":"imported"}\n');
   const lines = [];
   await runScan({ env: inherited, spawn: clean.spawn, log: (s) => lines.push(s) });
-  assert.deepEqual(clean.seen.filter((s) => s.args[0] === "data").map((s) => s.args[1]), [...TABLES]);
+  const tablesRead = clean.seen.filter((s) => s.args[1] === "--inline-query").map((s) => /query\("([a-z_]+)"\)/.exec(s.args[2])[1]);
+  assert.deepEqual([...new Set(tablesRead)], [...TABLES]);
+  assert.ok(clean.seen.every((s) => s.args[0] !== "run" || /^return await ctx\.db\.query\("[a-z_]+"\)\.paginate\(/.test(s.args[2])), "read-only queries only");
+  assert.match(lines.join("\n"), /batch_review_batches: 3 document\(s\) read/);
   for (const s of clean.seen) {
     assert.deepEqual(s.args.slice(-2), ["--deployment", "bold-fly-61"]);
     for (const name of ["CONVEX_DEPLOYMENT", "CONVEX_DEPLOY_KEY", "CONVEX_URL"]) assert.equal(s.env[name], undefined, name);
