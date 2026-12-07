@@ -24,7 +24,7 @@ test("a style, its tile list, tiles, glyphs, sprites and images are answered by 
     ["https://api.maptiler.com/fonts/Noto%20Sans%20Regular/0-255.pbf?key=k", "application/x-protobuf"],
     ["https://api.maptiler.com/maps/streets-v2-dark/3/4/5.webp?key=k", "image/webp"],
     ["https://api.maptiler.com/tiles/satellite-v2/3/4/5.jpg?key=k", "image/jpeg"],
-    ["https://api.maptiler.com/maps/backdrop/sprite@2x.png", "image/png"]
+    ["https://api.maptiler.com/maps/backdrop/sprite" + "@2x.png", "image/png"]
   ]) {
     const out = stubResponse(url);
     assert.equal(out.status, 200, url);
