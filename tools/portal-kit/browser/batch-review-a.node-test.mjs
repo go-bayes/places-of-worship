@@ -843,10 +843,14 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 const jwtPart = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 for (const engine of ENGINES) {
   test(`a16 (${engine}): Sign out on the preview ends the workos session at workos and clears it on this browser`, { skip: absent(engine), timeout: 120000 }, async () => {
-    const ctx = await browsers[engine].newContext(LAPTOP);
+    // no service worker: in webkit a worker's fetches pass the context's routes
+    // and would reach the real host of the simulated alias
+    const ctx = await browsers[engine].newContext({ ...LAPTOP, serviceWorkers: "block" });
     const seen = { logout: [], queries: [], other: new Set() };
     await ctx.route(() => true, async (route) => {
       const url = new URL(route.request().url());
+      // the map's own worker scripts (blob urls) load as they are
+      if (url.protocol === "blob:" || url.protocol === "data:") return route.continue();
       if (url.origin === ALIAS) {
         const path = decodeURIComponent(url.pathname);
         let file = join(ROOT, `.${path.endsWith("/") ? `${path}index.html` : path}`);
@@ -885,7 +889,7 @@ for (const engine of ENGINES) {
       if (await note.isVisible().catch(() => false)) await note.click();
       await page.click("#contribute-toggle");
       await Promise.all([page.waitForURL((u) => u.origin === "https://api.workos.com", { timeout: 20000 }), page.click("#pow-sign-out")]);
-      assert.deepEqual(seen.logout, [{ session_id: "session_synthetic" }], "the workos session is ended at workos");
+      assert.deepEqual(seen.logout, [{ session_id: "session_synthetic", return_to: `${ALIAS}/apps/global/sign-in` }], "the workos session is ended at workos, returning to the preview's sign-in page");
       await page.goto(`${ALIAS}/apps/global/sign-in`);
       assert.equal(await page.evaluate(() => localStorage.getItem("powConvexAuth:preview:v1")), null, "the session is cleared on this browser");
       assert.ok(seen.queries.includes("placeChanges:session"));

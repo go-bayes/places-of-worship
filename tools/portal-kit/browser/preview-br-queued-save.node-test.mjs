@@ -81,7 +81,9 @@ for (const engine of ENGINES) {
     const batchId = `${source} batch-01`;
     importBatch(batchId, source);
     browsers[engine] ||= await launch(engine);
-    const { context, record } = await guardedContext(browsers[engine], LAPTOP);
+    // no service worker: in webkit a worker's fetches pass the page's routes, so
+    // the held save would not be held
+    const { context, record } = await guardedContext(browsers[engine], { ...LAPTOP, serviceWorkers: "block" });
     try {
       // the kit's sign-in page, as a reviewer, back to the map
       const page = await context.newPage();
