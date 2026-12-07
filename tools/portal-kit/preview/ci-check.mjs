@@ -11,7 +11,8 @@ import { existsSync, readFileSync } from "node:fs";
 // the tests each engine's pass must run: no fallback to the portals' key on a
 // preview host and no attempt on the live backend (q1, a2) at both sizes, the
 // controls that see an attempt, the preview route's refusals, and the try-it
-// steps on a simulated branch preview
+// steps and the hosted no-fallback check (with its control) on a simulated
+// branch preview
 export function requiredTests(engine) {
   return [
     `q1 (${engine}, laptop): `,
@@ -23,6 +24,8 @@ export function requiredTests(engine) {
     "p2: the preview route refuses a wrong passphrase",
     "p2: a preview token reaches the seeded account",
     `p5: the try-it steps at 375 px on a simulated branch preview (${engine})`,
+    `p6: the hosted no-fallback check at laptop and 375 px on a simulated branch preview (${engine})`,
+    `p6 control (${engine}, laptop): `,
   ];
 }
 
