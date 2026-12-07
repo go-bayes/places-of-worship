@@ -90,6 +90,23 @@ function onboardCopy(onboarding) {
 function onboardStorageKey(rc) {
   return rc.onboardStorageKey || `pow-${String(rc.countryCode || "").toLowerCase()}-onboard-dismissed`;
 }
+// the invitation to add a missing place, on a page whose config marks its
+// coverage as thin (thinCoverage): one line and a button into the project's
+// own nomination route, dismissed for good on this device per country
+const INVITE_ADD_WORDS = "Know a place of worship that isn't on the map?";
+const INVITE_ADD_ACTION = "Add it here";
+function inviteAddStorageKey(rc) {
+  return `pow-${String(rc.countryCode || "global").toLowerCase()}-invite-add-dismissed`;
+}
+function inviteAddMarkup(rc) {
+  if (!rc.thinCoverage) return "";
+  return `<div id="invite-add" class="invite-add" role="region" aria-label="Add a missing place" hidden>` +
+    `<p class="invite-add-text">${INVITE_ADD_WORDS} <button type="button" id="invite-add-go" class="invite-add-go">${INVITE_ADD_ACTION}</button></p>` +
+    `<button type="button" id="invite-add-dismiss" class="invite-add-dismiss" aria-label="Dismiss"><span aria-hidden="true">×</span></button></div>`;
+}
+function inviteAddDismissed(rc) {
+  try { return localStorage.getItem(inviteAddStorageKey(rc)) === "1"; } catch { return false; }
+}
 // the first-visit card. config copy is author-controlled html, as elsewhere
 // in this file. the boot copy is the same card, shown at once and inert
 // until the runtime replaces it
@@ -289,6 +306,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     <button type="button" id="report-cancel">Cancel</button>
   </div>
   ${onboardCardMarkup(RC)}
+  ${inviteAddMarkup(RC)}
   <div id="wordmark" class="shell-pill shell-top-right shell-divided">
     ${wordmarkLinks}
     <button id="contribute-toggle" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place">Contribute</button>
@@ -302,15 +320,17 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
       <h2 id="contribute-heading" tabindex="-1">Correct or add a place</h2>
       <button type="button" id="contribute-close" class="panel-close" aria-label="Close"><span aria-hidden="true">×</span></button>
     </div>
-    <div id="contribute-osm-route"></div>
-    <div id="contribute-routes"></div>
-    <!-- a missing place: the invitation comes first, before any pin -->
+    <!-- the project's own route comes first, openstreetmap second: a missing
+         place (the invitation comes first, before any pin), then evidence to
+         the project, then the openstreetmap editor -->
     <div id="contribute-report" class="panel-invited">
       <h3 id="report-missing-heading" class="panel-sub">Report a missing place</h3>
       <p id="report-missing-note" class="invited-note">Sending a missing place to the project needs an invitation. You can place a pin to try it first.</p>
       <div class="invited-actions"><span id="report-missing-join"></span><button type="button" id="report-missing" class="panel-action" aria-describedby="report-missing-note">Try placing a pin</button></div>
     </div>
+    <div id="contribute-routes"></div>
     <p class="panel-note">A reviewer checks each submission against evidence before the record changes.</p>
+    <div id="contribute-osm-route"></div>
     <div id="contribute-minor"></div>
   </section>
   <button id="corner-reset" class="shell-pill shell-top-right" type="button" aria-label="Set North">
@@ -354,12 +374,19 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
       <details id="counts-more" class="counts-more">
         <summary>Compare and more</summary>
         <div id="counts-more-body">
+          <!-- one switch for the places not yet confirmed: possible or former
+               buildings from openstreetmap and, where the map may call the
+               backend, open cases (nominated, not yet checked). the legend
+               keeps the two apart; neither is counted. off by default and
+               remembered on this device -->
           <ul id="countsPossible">
             <li class="count-possible">
-              <label class="legend" for="countsPossibleToggle"><span class="dot dot-possible" aria-hidden="true"></span>Possible or former places</label>
+              <label class="legend" for="countsPossibleToggle">Places not yet confirmed</label>
               <input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">
               <span class="count-possible-note" id="countsPossibleNote">not counted</span>
             </li>
+            <li class="count-possible-kind"><span class="dot dot-possible" aria-hidden="true"></span>Possible or former</li>
+            <li class="count-possible-kind" id="countsOpenCase" hidden><span class="dot dot-open-case" aria-hidden="true"></span>Nominated, not yet checked</li>
           </ul>
           <p id="countsNone" class="counts-note" hidden></p>
         </div>
@@ -1372,6 +1399,38 @@ document.querySelectorAll("#onboard .onboard-fix").forEach((button) => {
     setContributeOpen(true, contributeGo && contributeGo.getClientRects().length ? contributeGo : contributeToggle);
   });
 });
+
+// the invitation to add a missing place: shown once the map is idle and the
+// first-visit card is away; its button opens the contribute panel, whose
+// first route is the project's own; dismissing it is remembered
+{
+  const invite = document.getElementById("invite-add");
+  if (invite) {
+    const showInvite = () => {
+      if (inviteAddDismissed(RC)) return;
+      const card = document.getElementById("onboard");
+      if (card && card.classList.contains("visible")) return;
+      invite.hidden = false;
+      // on a phone the credits fold to their disc, as for the first-visit card
+      if (IS_MOBILE && typeof foldCredits === "function") foldCredits();
+    };
+    const go = document.getElementById("invite-add-go");
+    const dismiss = document.getElementById("invite-add-dismiss");
+    if (go) go.addEventListener("click", () => {
+      setContributeOpen(true, contributeGo && contributeGo.getClientRects().length ? contributeGo : contributeToggle);
+      const nominate = document.getElementById("pow-nominate");
+      const first = nominate || document.getElementById("report-missing");
+      if (first && typeof first.focus === "function") first.focus();
+    });
+    if (dismiss) dismiss.addEventListener("click", () => {
+      invite.hidden = true;
+      try { localStorage.setItem(inviteAddStorageKey(RC), "1"); } catch {}
+      announce("Invitation dismissed.");
+    });
+    map.once("idle", showInvite);
+    document.querySelectorAll("#onboard-dismiss").forEach((b) => b.addEventListener("click", () => setTimeout(showInvite, 0)));
+  }
+}
 
 // ---- measuring point ---------------------------------------------------
 // every distance answers from one reference: the planning pin when down
@@ -4073,6 +4132,75 @@ function syncPossiblePlaces(show, stale = false) {
     map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
     map.setPaintProperty(id, "circle-stroke-opacity", stale ? 0.45 : 1);
   });
+}
+// ---- open cases ----------------------------------------------------------
+// places nominated or found by discovery that no reviewer has checked
+// (open-cases.js). the module loads after the map's first idle, only while
+// the key's switch for places not yet confirmed is on, and only where the
+// development switch lets a backend through (powPanelOn): on religionmap.org
+// nothing loads and no request is made. never counted
+// var, not let: the dot mode's sync may ask before this line has run
+var openCasesLoad = null;
+var openCasesIdle = false;
+map.once("idle", () => {
+  openCasesIdle = true;
+  if (placesDotState.possible) syncOpenCases(possibleRingsWanted());
+});
+function openCasesHost() {
+  return {
+    map, maplibregl,
+    backend: powPanelBackend(),
+    traditions: countLabels.map((c) => c.key),
+    traditionColour,
+    traditionWords: (key) => traditionWords(key, countLabels),
+    radiusWords: areaRadiusWords,
+    theme: () => (document.documentElement.getAttribute("data-theme-effective") === "light" ? "light" : "dark"),
+    signedIn: powSessionSaved,
+    token: () => {
+      try { return JSON.parse(localStorage.getItem(powSessionKey()) || "{}").token || null; } catch { return null; }
+    },
+    signInHref: (caseId) => {
+      try { sessionStorage.setItem("pow:return-open-case", String(caseId)); } catch {}
+      return powSignInHref();
+    },
+    trackPopup: (popup) => trackPlacePopup(popup),
+    beforeId: () => (map.getLayer(LAYERS.places) ? LAYERS.places : undefined),
+    dotAt: (point) => {
+      if (!map.getLayer(LAYERS.places)) return false;
+      const box = [[point.x - 12, point.y - 12], [point.x + 12, point.y + 12]];
+      return map.queryRenderedFeatures(box, { layers: [LAYERS.places] }).length > 0;
+    },
+    onHelp: openCaseHelp,
+    announce
+  };
+}
+function syncOpenCases(show) {
+  if (!powPanelOn()) return;
+  if (show && !openCasesLoad) {
+    if (!openCasesIdle) return;
+    openCasesLoad = import(new URL("../regions/_shared/open-cases.js?v=20261208a", new URL(SHARED_BASE, location.href)).href)
+      .then((m) => m.start(openCasesHost()))
+      .catch((err) => { console.warn("open cases did not load", err); return null; });
+  }
+  if (openCasesLoad) openCasesLoad.then((cases) => { if (cases) cases.setOn(show); });
+}
+// "Can you help?" from an open case, signed in: the contribute panel's
+// report form opens with the case attached. the attachment is on the form
+// (data-open-case) and announced as an event, for the signed-in panel
+function openCaseHelp(c) {
+  const form = document.getElementById("contribute-report");
+  if (!form) return;
+  form.dataset.openCase = c.id;
+  let line = document.getElementById("report-open-case");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "report-open-case";
+    line.className = "invited-note report-open-case";
+    form.insertBefore(line, form.querySelector(".invited-actions"));
+  }
+  line.textContent = `About: ${c.name || "a place nominated, not yet checked"} (nominated, not yet checked).`;
+  document.dispatchEvent(new CustomEvent("pow:open-case-help", { detail: { id: c.id } }));
+  setContributeOpen(true);
 }
 // the rings are switched on, but the camera is below their first zoom
 function possibleWaitingForZoom(on, zoom) {
@@ -12073,6 +12201,7 @@ function syncPlaceDotEra() {
   }
   // the possible or former rings go with the september snapshot dots
   syncPossiblePlaces(possibleRingsWanted(mode), stale);
+  if (typeof syncOpenCases === "function") syncOpenCases(possibleRingsWanted(mode));
   syncPointsControl(mode);
   syncKeyToDots(mode);
 }
@@ -12999,22 +13128,43 @@ if (censusSourceSelect && RC.pulotuCultures) {
   }
 }
 
-// the key's possible-or-former switch (every page, the global map too): the
-// rings follow it beside the snapshot dots, and its qualifier says where
-// they appear or that they are not counted
+// the key's switch for places not yet confirmed (every page, the global map
+// too): the possible or former rings and, where the backend may be called,
+// the open cases follow it beside the snapshot dots, and its qualifier says
+// where they appear or that they are not counted. off by default; the
+// choice is remembered on this device
+const UNCONFIRMED_KEY = "pow:unconfirmed-places:v1";
+function unconfirmedRemembered() {
+  try { return localStorage.getItem(UNCONFIRMED_KEY) === "1"; } catch { return false; }
+}
+function rememberUnconfirmed(on) {
+  try { if (on) localStorage.setItem(UNCONFIRMED_KEY, "1"); else localStorage.removeItem(UNCONFIRMED_KEY); } catch {}
+}
 {
   const possibleToggle = document.getElementById("countsPossibleToggle");
   if (possibleToggle) {
-    possibleToggle.checked = false;
+    possibleToggle.checked = unconfirmedRemembered();
+    placesDotState.possible = possibleToggle.checked;
+    // a remembered switch draws once the map has its style
+    if (possibleToggle.checked) map.once("idle", () => {
+      syncPossiblePlaces(possibleRingsWanted(), placeSnapshotStale());
+      syncOpenCases(possibleRingsWanted());
+      syncPossibleQualifier();
+    });
     possibleToggle.addEventListener("change", () => {
       placesDotState.possible = possibleToggle.checked;
+      rememberUnconfirmed(possibleToggle.checked);
       syncPossiblePlaces(possibleRingsWanted(), placeSnapshotStale());
+      syncOpenCases(possibleRingsWanted());
       syncPossibleQualifier();
-      announce(possibleToggle.checked ? `Possible or former places shown as rings, ${possibleQualifier(true, map.getZoom())}.` : "Possible or former places hidden.");
+      announce(possibleToggle.checked ? `Places not yet confirmed shown, ${possibleQualifier(true, map.getZoom())}.` : "Places not yet confirmed hidden.");
       // the switch keeps focus whatever the map redraws
       if (document.activeElement !== possibleToggle && typeof possibleToggle.focus === "function") possibleToggle.focus({ preventScroll: true });
     });
   }
+  // the open-case row shows only where open cases can load
+  const openRow = document.getElementById("countsOpenCase");
+  if (openRow) openRow.hidden = !powPanelOn();
 }
 
 // a places tile arriving after the last move can turn the counts from a
