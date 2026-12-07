@@ -26,7 +26,7 @@ test("p1: a skipped, failed or missing preview test fails the check", () => {
   const missing = tap("chromium").split("\n").filter((l) => !l.includes("a2 (chromium, 375 px)")).join("\n");
   assert.deepEqual(checkPass("chromium", missing), ["chromium: not run: a2 (chromium, 375 px):"]);
   // a pass in the other engine does not stand in for this one
-  assert.equal(checkPass("webkit", tap("chromium")).filter((p) => p.includes("not run")).length, 10);
+  assert.equal(checkPass("webkit", tap("chromium")).filter((p) => p.includes("not run")).length, 11);
   assert.equal(checkPass("webkit", "").length, requiredTests("webkit").length);
 });
 
