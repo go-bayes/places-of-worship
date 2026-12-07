@@ -79,19 +79,16 @@ export async function guardedContext(browser, options = LAPTOP) {
       ws.close();
     });
   }
-  // the local backend's own answers, with the cors headers a page on the
-  // kit's site needs: webkit's preflight for a fetch to the local backend
-  // (the open-case query) otherwise meets a 404
+  // calls to the local backend go out from the test process and come back
+  // with the backend's own answer, preflights included, unchanged: webkit on
+  // macos can hand a request for the backend's port to the open connection
+  // to the kit's site (same loopback address, another port), which answers
+  // 404 without cors headers. the backend's cors rules still decide
   await context.route((url) => isBackendCall(url.href, TARGETS) && backendCallAllowed(url.href, TARGETS), async (route) => {
-    const request = route.request();
-    const origin = request.headers()["origin"] || "*";
-    const cors = { "access-control-allow-origin": origin, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization, convex-client", "access-control-max-age": "600", vary: "origin" };
-    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     try {
-      const response = await route.fetch();
-      return route.fulfill({ response, headers: { ...response.headers(), ...cors } });
+      return route.fulfill({ response: await route.fetch() });
     } catch {
-      return route.fallback();
+      return route.abort("failed");
     }
   });
   context.on("page", (page) => watchPage(page, record));
