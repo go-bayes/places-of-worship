@@ -9,10 +9,11 @@
 
     <!-- connections opened early: the dots tiles (fetched by VectorGrid, so
          crossorigin), maptiler imagery (img tags, no crossorigin), the
-         backend and Google sign-in -->
+         backend (added by convex-config.js, on the production site only)
+         and Google sign-in -->
     <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
     <link rel="preconnect" href="https://api.maptiler.com">
-    <link rel="preconnect" href="https://pastel-goshawk-398.convex.cloud" crossorigin>
+    <script src="js/convex-config.js?v=20261207origin"></script>
     <link rel="preconnect" href="https://accounts.google.com">
 
     <link rel="stylesheet" href="../../vendor/leaflet@1.9.4/dist/leaflet.css"/>
@@ -3769,7 +3770,6 @@
     <!-- public keys: the satellite basemap reads window.MAPTILER_API_KEY and
          hides itself when the key is absent -->
     <script src="../../global/config.public.js"></script>
-    <script src="js/convex-config.js?v=20260707-changes-requested"></script>
     <script src="js/convex-task-client.js?v=20261202n"></script>
     <script src="js/wide-evidence-fields.js?v=20261202b"></script>
     <script src="js/partial-date.js?v=20261125a"></script>

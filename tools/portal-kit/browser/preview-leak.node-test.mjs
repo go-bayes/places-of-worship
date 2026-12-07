@@ -98,17 +98,27 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
   });
 }
 
-// the control: the simulation keeps the portals' committed live address, so
-// a preview token under the portals' key (the fault this repair removes) is
-// seen as an attempt, and blocked
-test(`q1 control (${engine}, laptop): a preview token under the portals' key would reach the live backend, and the test sees it`, { skip, timeout: 120000 }, async () => {
+// the control: the simulation keeps the portals' committed live address, and
+// a token is saved under the portals' own key on the preview origin (as a
+// legacy session left there would be). the portals refuse the live backend on
+// any origin but the production site (convex-config.js), so neither portal
+// requests it, and neither page asks for an early connection to it
+test(`q1 control (${engine}, laptop): with a token under the portals' key on a preview host, the portals still make no request to the live backend`, { skip, timeout: 120000 }, async () => {
   const t = await open(LAPTOP);
   await signIn(t, "kit-ra");
   await t.page.evaluate(() => localStorage.setItem("powConvexAuth:v1", localStorage.getItem("powConvexAuth:preview:v1")));
-  await t.page.goto(`${origin}${PORTALS[0]}`);
-  await t.page.waitForTimeout(6000);
+  const seen = [];
+  for (const path of PORTALS) {
+    await t.page.goto(`${origin}${path}`);
+    await t.page.waitForTimeout(5000);
+    seen.push(await t.page.evaluate(() => ({ config: window.POW_CONVEX_CONFIG, preconnect: [...document.querySelectorAll('link[rel="preconnect"]')].map((l) => l.href) })));
+  }
   await t.context.unrouteAll({ behavior: "ignoreErrors" });
   await t.context.close();
-  assert.ok(t.attempts.length > 0, "the committed portal page tries the live backend with that token");
-  assert.ok(t.attempts.every((a) => /pastel-goshawk-398/.test(a.url)));
+  assert.deepEqual(t.attempts, [], "a portal on a preview host reached the live backend");
+  for (const s of seen) {
+    assert.equal(s.config.enabled, false);
+    assert.equal(s.config.url, "");
+    assert.ok(!s.preconnect.some((h) => LIVE.test(h)), `a preview page pre-connects to the live backend: ${s.preconnect}`);
+  }
 });

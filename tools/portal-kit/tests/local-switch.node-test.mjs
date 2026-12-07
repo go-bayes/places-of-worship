@@ -34,7 +34,7 @@ test("each rewritten policy allows the loopback backend and its socket", () => {
 
 test("the served config points the portal at the loopback backend", () => {
   const config = rewriteServed(readFileSync(join(REPO, "apps/regions/nz/js/convex-config.js"), "utf8"), targets);
-  assert.match(config, /url: "http:\/\/127\.0\.0\.1:3260"/);
+  assert.match(config, /var url = "http:\/\/127\.0\.0\.1:3260"/);
 });
 
 test("a backend that is not on this machine is refused", () => {
