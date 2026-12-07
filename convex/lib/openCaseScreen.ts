@@ -179,7 +179,7 @@ export function openCaseExportRows(cases: readonly OpenCaseRecord[], requests: r
   const rows: Record<string, unknown>[] = [];
   for (const c of cases) {
     const shown = publicCase(c, requests);
-    if (shown) rows.push({ ...shown, state: "open_case", screen_version: c.screen.version });
+    if (shown) rows.push({ ...shown, state: "open_case", screen_version: c.screen.version, country_code: c.country_code });
   }
   return rows.sort((a, b) => String(a.case_id).localeCompare(String(b.case_id), "en", { numeric: true }));
 }

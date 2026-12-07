@@ -99,7 +99,7 @@ Case states: `open` (public when its screen passes), `held` (waiting for a revie
 `openCaseExportRows(cases, requests, scope)` in `convex/lib/openCaseScreen.ts`, served to reviewers by `openCases.exportRows({ scope })`:
 
 - `scope: "analysis"` (the default) returns no open cases.
-- `scope: "full"` returns every case that passes the current screen and no removal, with `state: "open_case"` and its reason codes, masks and jitter applied.
+- `scope: "full"` returns every case that passes the current screen and no removal: the public keys of section 3 plus `state: "open_case"`, `screen_version` and `country_code`, with masks and jitter applied.
 
 `pow export verify` refuses an analysis bundle that holds a row with state `open_case`, and refuses any open-case row the mirrored screen holds.
 
