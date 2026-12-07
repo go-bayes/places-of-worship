@@ -85,8 +85,9 @@ for (const engine of ENGINES) {
       // an email in a reason (C8) and a private residence with no location (C9, nothing to generalise)
       const personal = await proposeNew(`The caretaker, reached at caretaker${randomUUID().slice(0, 4)}@example.org, confirmed services`, inland());
       const nowhere = await proposeNew("Meets in a private residence on Sundays", null);
-      const q = await as("kit-lead", "query", "placeChanges:queue", { state: "open" });
-      for (const s of [personal.serial, nowhere.serial]) assert.equal(q.items.find((c) => c.serial === s)?.lane, 3, `change ${s} is in lane 3`);
+      // read on the place itself: on a shared backend the queue's first page
+      // need not hold a change just proposed
+      for (const s of [personal.serial, nowhere.serial]) assert.equal((await as("kit-lead", "query", "placeChanges:forPlace", { placeKey: `change:${s}` })).changes.find((c) => c.serial === s)?.lane, 3, `change ${s} is in lane 3`);
 
       const rv = await open(engine, size);
       await signInAs(rv.page, "kit-reviewer");

@@ -457,8 +457,9 @@ for (const engine of ENGINES) {
   test(`a6 (${engine}, laptop): lane 3 is decided one by one: a reviewer sees why and no controls; the lead sees the exact point, releases one at a generalised location and withholds another, each with a reason`, { skip: skip || absent(engine) }, async () => {
     const one = await proposeNew("kit-ra", [entry("tradition", "christian", "Meets in a private residence on Sundays")]);
     const two = await proposeNew("kit-ra", [entry("tradition", "christian", "Home group in a private residence")]);
-    const q = await as("kit-lead", "query", "placeChanges:queue", { state: "open" });
-    for (const s of [one.serial, two.serial]) assert.equal(q.items.find((c) => c.serial === s)?.lane, 3, "a private residence is lane 3");
+    // read on the place itself: on a shared backend the queue's first page
+    // need not hold a change just proposed
+    for (const s of [one.serial, two.serial]) assert.equal((await as("kit-lead", "query", "placeChanges:forPlace", { placeKey: `change:${s}` })).changes.find((c) => c.serial === s)?.lane, 3, "a private residence is lane 3");
     const find = async (pane, page, serial) => {
       await pane.locator('[data-lane="3"]').click({ timeout: 30000 });
       for (let i = 0; i < 300 && !(await pane.locator(`.pow-change[data-serial="${serial}"]`).count()); i += 1) await page.keyboard.press("n");
