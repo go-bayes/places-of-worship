@@ -108,7 +108,7 @@ async function holds(who, kind, path, args) {
   try { await as(who, kind, path, args); return true; } catch (e) { return !/Could not find public function/i.test(String(e.message)); }
 }
 async function axeOn(t, surface, selectors) {
-  if (!AXE) return null;
+  if (!AXE) { console.log(`axe NOT RUN on ${surface} (${t.engine}): axe-core is not installed`); return null; }
   await t.page.addScriptTag({ path: AXE });
   const r = await t.page.evaluate(async (include) => {
     const present = include.filter((s) => document.querySelector(s));
