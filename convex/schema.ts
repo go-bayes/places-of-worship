@@ -1427,6 +1427,11 @@ export default defineSchema({
       sha: v.optional(v.object({ h: v.array(v.number()), pending: v.string(), length: v.number() })),
       chunk_seq: v.optional(v.number()),
       refused: v.optional(v.string()),
+      // the reviewers' organisation the lead's sign-in came through, when workos
+      org_id: v.optional(v.string()),
+      // why the steps stopped releasing before the end (the lead's role or
+      // organisation no longer held); what was released is still bundled
+      stopped: v.optional(v.string()),
     })),
   }).index("by_batch_id", ["batch_id"]),
 

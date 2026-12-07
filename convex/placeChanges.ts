@@ -20,10 +20,10 @@ import { countryAtPoint, isoCountry, failedChecks, hasFailure, holdsPersonalDeta
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { composeBundleManifest, composePlaceChangeBundle, PLACE_CHANGES_FILE, type ReleasedChangeRow } from "./lib/placeChangeBundle";
 import { shaFinal, shaInit, shaUpdate } from "./lib/sha256Stream";
-import { publicName, publicRow } from "./lib/placeChangePublic";
+import { publicEntry, publicName, publicRow, publicSourceClaim } from "./lib/placeChangePublic";
 import { WORLD_INTAKE_BOUNDS } from "./lib/countryRegistry.generated";
 import { objectHash } from "./lib/canonicalJson";
-import { reviewerOrganisationRefusal, type OrgIdentity } from "./lib/reviewerOrganisation";
+import { releaseActorRefusal, reviewerOrganisationRefusal, workosOrganisation, type OrgIdentity } from "./lib/reviewerOrganisation";
 import { drawSample, generalise, mintPlaceId, PRECISIONS, registrationCountry, type Precision } from "./lib/placeChangeRelease";
 import { checkPlaceId } from "./lib/placeIdentifier";
 import { judgeIfToggled, ranByOf } from "./lib/judgements";
@@ -994,7 +994,7 @@ function batchProgress(batch: Doc<"place_change_releases">) {
   const total = batch.pinned.length;
   if (batch.released) {
     const returned = batch.released.returned ?? [];
-    return { batch_id: batch.batch_id, status: "released" as const, done: total, total, released: batch.released.serials.length, returned: returned.length, returned_serials: returned, message: releasedMessage(batch.released.serials.length, returned.length), serials: batch.released.serials, bundle_id: batch.released.bundle_id, manifest_hash: batch.released.manifest_hash, skipped: batch.releasing?.skipped ?? [], ...(batch.releasing ? { on_rules: batch.releasing.on_rules ?? 0 } : {}) };
+    return { batch_id: batch.batch_id, status: "released" as const, done: total, total, released: batch.released.serials.length, returned: returned.length, returned_serials: returned, message: releasedMessage(batch.released.serials.length, returned.length), serials: batch.released.serials, bundle_id: batch.released.bundle_id, manifest_hash: batch.released.manifest_hash, skipped: batch.releasing?.skipped ?? [], ...(batch.releasing ? { on_rules: batch.releasing.on_rules ?? 0 } : {}), ...(batch.releasing?.stopped ? { stopped: batch.releasing.stopped } : {}) };
   }
   const rel = batch.releasing;
   if (!rel) return { batch_id: batch.batch_id, status: "prepared" as const, done: 0, total, message: `Prepared: ${total} change${total === 1 ? "" : "s"} waiting for your release` };
@@ -1030,7 +1030,8 @@ export const releaseBatch = mutation({
     const note = args.note.trim();
     if (batch.pinned.length > BATCH_INLINE) {
       // one lead action: the steps are scheduled now and run without him
-      await ctx.db.patch(batch._id, { releasing: { by: user._id, at: now, note, verdicts, phase: "check", cursor: 0, released: 0, returned: wrong } });
+      const org = workosOrganisation((await ctx.auth.getUserIdentity()) as OrgIdentity | null);
+      await ctx.db.patch(batch._id, { releasing: { by: user._id, at: now, note, verdicts, phase: "check", cursor: 0, released: 0, returned: wrong, ...(org ? { org_id: org } : {}) } });
       await ctx.scheduler.runAfter(0, internal.placeChanges.releaseBatchStep, { batchId: batch.batch_id });
       const after = await ctx.db.get(batch._id);
       return { ...batchProgress(after!), repeated: false };
@@ -1067,10 +1068,27 @@ export const releaseBatchStep = internalMutation({
     const batch = await ctx.db.query("place_change_releases").withIndex("by_batch_id", (q) => q.eq("batch_id", args.batchId)).unique();
     const rel = batch?.releasing;
     if (!batch || !rel || rel.refused || batch.released || rel.phase === "done") return null;
-    const user = (await ctx.db.get(rel.by))!;
+    const actor = await ctx.db.get(rel.by);
+    const user = actor!;
     const reads = newReads();
     const bundleId = batchBundleId(batch.batch_id);
     const next = () => ctx.scheduler.runAfter(0, internal.placeChanges.releaseBatchStep, { batchId: batch.batch_id });
+    // the lead's authority is read again at every step that checks or
+    // releases: a lead who lost the role, or whose organisation the
+    // deployment no longer names, releases nothing more. before any release
+    // the batch is refused; part way, the rest is left accepted and what was
+    // released is still written into its bundle
+    const refusal = rel.phase === "check" || rel.phase === "release" ? releaseActorRefusal(actor, rel.org_id) : null;
+    if (refusal && rel.phase === "check") {
+      await ctx.db.patch(batch._id, { releasing: { ...rel, refused: refusal } });
+      return null;
+    }
+    if (refusal) {
+      const rest = batch.pinned.slice(rel.cursor).map((p) => p.serial);
+      await ctx.db.patch(batch._id, { releasing: { ...rel, stopped: refusal, skipped: [...(rel.skipped ?? []), ...rest], phase: "freeze" as const, cursor: batch.pinned.length } });
+      await next();
+      return null;
+    }
     if (rel.phase === "check") {
       const page = batch.pinned.slice(rel.cursor, rel.cursor + CHECK_STEP);
       const pins = [];
@@ -1137,7 +1155,7 @@ export const releaseBatchStep = internalMutation({
     // seal: the manifest and the empty members, and the batch's result
     const serials = rel.released_serials ?? [];
     if (!serials.length) {
-      await ctx.db.patch(batch._id, { releasing: { ...rel, refused: "Every change in this batch was marked wrong or moved; nothing was released." } });
+      await ctx.db.patch(batch._id, { releasing: { ...rel, refused: rel.stopped ?? "Every change in this batch was marked wrong or moved; nothing was released." } });
       return null;
     }
     const countries = new Set(rel.countries ?? []);
