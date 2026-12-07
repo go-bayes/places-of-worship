@@ -276,7 +276,9 @@ test("m1, m2 (round 5): with a claude model and a key, the toggle reads through 
     assert.equal(e.anthropic_version, ANTHROPIC_VERSION);
     assert.deepEqual(e.keys, ["model", "max_tokens", "system", "tools", "tool_choice", "messages"]);
     assert.equal(e.instruction_hash, CLAUDE_INSTRUCTION_HASH);
-    assert.equal(e.change.proposal[0].reason, "a cross on the gable [stub:flag-C4]");
+    // the stub's log keeps the reason's hash, never its text (closure b3)
+    assert.equal(e.change.proposal[0].reason_sha256, createHash("sha256").update("a cross on the gable [stub:flag-C4]").digest("hex"));
+    assert.ok(!JSON.stringify(log).includes("a cross on the gable"), "the stub's log holds a change's text");
     assert.ok(!log.some((x) => x.serial === hidden.serial), "a lane-3 change reached the model");
     // the record: the reply's model, not the configured one
     const r = j.readings.find((x) => x.serial === a.serial);
@@ -337,7 +339,7 @@ test("m1 (round 5): a new place's typed location is sent as its country only; a 
   assert.equal(sentNew[0].change.location, null);
   assert.equal(sentNew[0].change.location_sent, "country only");
   // the typed label is not sent until a reviewer confirms it
-  assert.equal(sentNew[0].change.place_label, null);
+  assert.equal(sentNew[0].change.place_label_sha256, null);
   assert.ok(!JSON.stringify(sentNew[0].change).includes("Lm5 Chapel"), "a typed name reached the model");
   assert.ok(!JSON.stringify(sentNew[0].change).includes(String(lat).slice(0, 7)), "a typed location reached the model");
 });

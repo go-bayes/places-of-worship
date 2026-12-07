@@ -114,6 +114,13 @@ export interface PublicRowInput {
   new_place?: boolean;
 }
 
+// a source's record, release, licence and attribution as published: a field
+// that holds an email address, a telephone number or another personal detail
+// is dropped (c8 flags such a change; this keeps it out of any bundle)
+export function publicSourceClaim(claim: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(PUBLIC_SOURCE_CLAIM_FIELDS.filter((k) => typeof claim[k] === "string" && !holdsPersonalDetail(claim[k] as string)).map((k) => [k, claim[k] as string]));
+}
+
 // the released change as its bundle row, built from the allow-lists above
 export function publicRow(r: PublicRowInput): { change_serial: number; [key: string]: unknown } {
   const generalised = r.release?.generalised;
@@ -133,7 +140,7 @@ export function publicRow(r: PublicRowInput): { change_serial: number; [key: str
     author: r.author,
     author_kind: r.author_kind,
     proposal,
-    ...(claim ? { source_claim: Object.fromEntries(PUBLIC_SOURCE_CLAIM_FIELDS.filter((k) => typeof claim[k] === "string").map((k) => [k, claim[k]])) } : {}),
+    ...(claim ? { source_claim: publicSourceClaim(claim) } : {}),
     checklist: r.checklist.map((c) => ({ check: c.check, result: c.result, ...(c.override ? { overridden: true } : {}) })),
     lane: r.lane,
     state: r.state,

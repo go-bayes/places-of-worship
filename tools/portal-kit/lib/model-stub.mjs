@@ -2,7 +2,8 @@
 // fixed judgements, so the model toggle is tested with no outside call. the
 // kit points the local backend at it (POW_MODEL_ENDPOINT, POW_MODEL_NAME);
 // nothing committed names a model. GET /log lists what it was sent, so a test
-// can prove a change of a place without the toggle never reached it.
+// can prove a change of a place without the toggle never reached it. the log
+// keeps each change's shape and the sha-256 of its texts, never the texts.
 //
 // round 5: POST /v1/messages answers as the anthropic messages api does,
 // through the record_judgements tool, naming its own model
@@ -38,6 +39,27 @@ export function stubAnswer(change) {
   return { model: STUB_MODEL, version: STUB_VERSION, judgements };
 }
 
+// what the log keeps of a change sent to the stub: its shape, never its
+// text. a reason, a basis, a name or a source field is kept as its sha-256,
+// so a test proves what was sent without the log holding any of it
+const digest = (s) => (typeof s === "string" ? createHash("sha256").update(s).digest("hex") : null);
+export function loggedChange(change) {
+  if (!change || typeof change !== "object") return null;
+  return {
+    serial: change.serial ?? null,
+    sha256: digest(JSON.stringify(change)),
+    country_code: change.country_code ?? null,
+    location: change.location ?? null,
+    location_sent: change.location_sent ?? null,
+    place_label_sha256: digest(change.place_label),
+    place_label_withheld: change.place_label_withheld ?? null,
+    basis_sha256: digest(change.basis),
+    proposal: (change.proposal ?? []).map((p) => ({ facet: p.facet, value_sha256: digest(p.value), value_withheld: p.value_withheld ?? null, reason_sha256: digest(p.reason), evidence_links: p.evidence_links ?? 0 })),
+    source_fields: change.source ? Object.keys(change.source) : [],
+    rules: change.rules ?? [],
+  };
+}
+
 export function startModelStub() {
   const log = [];
   const server = createServer((req, res) => {
@@ -55,7 +77,7 @@ export function startModelStub() {
       let payload = null;
       try { payload = JSON.parse(body); } catch {}
       if (req.url === "/v1/messages") return messages(req, res, payload);
-      log.push({ route: "judge", serial: payload?.change?.serial ?? null, model: payload?.model ?? null, instruction_hash: payload?.instruction_hash ?? null, change: payload?.change ?? null, at: Date.now() });
+      log.push({ route: "judge", serial: payload?.change?.serial ?? null, model: payload?.model ?? null, instruction_hash: payload?.instruction_hash ?? null, change: loggedChange(payload?.change), at: Date.now() });
       const answer = () => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(stubAnswer(payload?.change)));
       if (JSON.stringify(payload?.change ?? {}).includes("[stub:slow]")) setTimeout(answer, 2500);
       else answer();
@@ -76,7 +98,7 @@ export function startModelStub() {
       anthropic_version: req.headers["anthropic-version"] ?? null,
       instruction_hash: createHash("sha256").update(instruction).digest("hex"),
       keys: body ? Object.keys(body) : [],
-      change,
+      change: loggedChange(change),
       at: Date.now(),
     });
     if (typeof key !== "string" || !key) {

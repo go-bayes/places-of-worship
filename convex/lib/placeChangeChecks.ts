@@ -30,7 +30,7 @@ export interface CheckInput {
   authorKind: "import" | "ra" | "reviewer";
   proposal: ProposalEntry[];
   basis?: string;
-  sourceClaim?: { release?: string; licence?: string; attribution?: string; verbatim?: unknown } | null;
+  sourceClaim?: { record_ref?: string; release?: string; licence?: string; attribution?: string; verbatim?: unknown } | null;
   // the place's label, screened by c8 and c9 with the rest of the change
   placeLabel?: string;
   location?: { lat: number; lon: number } | null;
@@ -119,7 +119,8 @@ const SENSITIVE_WORDS = /\b(restricted|w[aā]hi tapu|secret|private residence|ho
 // the c8 screen on any one text: an override reason is released with its
 // change in lanes 1 and 2, so a reviewer's reason is screened the same way
 export function holdsPersonalDetail(text: string): boolean {
-  return [text, decoded(text)].some((t) => EMAIL.test(t) || PHONE.test(t) || PERSONAL_WORDS.test(t) || holdsNumberInWords(t));
+  // full-width and other compatibility forms ("＠") read as their plain forms
+  return [text, decoded(text), text.normalize("NFKC"), decoded(text).normalize("NFKC")].some((t) => EMAIL.test(t) || PHONE.test(t) || PERSONAL_WORDS.test(t) || holdsNumberInWords(t));
 }
 
 // a text as a browser would show it: percent-escapes and "+" in a link read as words
@@ -250,10 +251,15 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
   // c9 does not read the place's own name: a word in a church's name is not a
   // reason to restrict it; the reasons, the basis and the source's other words are read
   const text = textOf(input);
+  // c8 also reads the source's record, release, licence and attribution:
+  // each is published with the change and sent to a model
+  const claim = (input.sourceClaim ?? {}) as Record<string, unknown>;
+  const claimFields = (["record_ref", "release", "licence", "attribution"] as const).map((k) => (typeof claim[k] === "string" ? claim[k] as string : "")).join(" \n ");
   // a place's own names are also read for an address, a care-of form, a
   // number pattern, a household word or a person by title (round 5, b1)
   const nameHit = namesOf(input).map(nameScreen).find((r) => r !== null);
-  add("C8", holdsPersonalDetail(text) || nameHit ? "flag" : "pass", nameHit ? `a name holds ${nameHit}` : undefined);
+  const claimHit = claimFields.trim() !== "" && holdsPersonalDetail(claimFields);
+  add("C8", holdsPersonalDetail(text) || nameHit || claimHit ? "flag" : "pass", nameHit ? `a name holds ${nameHit}` : claimHit ? "the source's record, licence or attribution holds a contact detail" : undefined);
   add("C9", SENSITIVE_WORDS.test(withoutNames(text, namesOf(input))) ? "flag" : "pass");
   return out;
 }

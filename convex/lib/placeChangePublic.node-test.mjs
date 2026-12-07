@@ -121,3 +121,26 @@ test("r5: the united kingdom is GB; c3 reads its outline for a stated UK or GB, 
     assert.match(paris.note, /France/, code);
   }
 });
+
+// b3 (closure): an email address or a telephone number in an import's source
+// claim is flagged by c8 (lane 3), dropped from the bundle row, and every
+// contact form the screens know is caught in the attribution and the record
+test("closure b3: a contact detail in a source's attribution, release, licence or record is flagged by c8 and never published", () => {
+  for (const det of DETAILS) {
+    for (const field of ["attribution", "record_ref", "licence", "release"]) {
+      const claim = { record_ref: "src:r1", release: "2026-12", licence: "CC BY 4.0", attribution: "Synthetic register", [field]: det };
+      const checks = runChecks({ authorKind: "import", proposal: [{ facet: "tradition", value: "christian", reason: "the register says so" }], sourceClaim: claim, isNewPlace: false, nearbyOpen: 0 }, 1);
+      assert.equal(checks.find((c) => c.check === "C8").result, "flag", `${field}: ${det}`);
+      const row = publicRow({ ...base(3, "a quiet visit"), basis: undefined, author_kind: "import", source_claim: claim });
+      assert.equal(row.source_claim[field], undefined, `${field} published: ${det}`);
+      assert.ok(!JSON.stringify(row).includes(det), `${field}: ${det}`);
+    }
+  }
+  const clean = runChecks({ authorKind: "import", proposal: [{ facet: "tradition", value: "christian", reason: "the register says so" }], sourceClaim: { record_ref: "src:r1", release: "2026-12", licence: "CC BY 4.0", attribution: "© OpenStreetMap contributors" }, isNewPlace: false, nearbyOpen: 0 }, 1);
+  assert.equal(clean.find((c) => c.check === "C8").result, "pass");
+});
+
+test("closure: a full-width at sign reads as an email address", () => {
+  assert.equal(holdsPersonalDetail("warden＠example.org"), true);
+  assert.equal(holdsPersonalDetail("warden﹫example.org"), true);
+});
