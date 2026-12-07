@@ -17,9 +17,15 @@
 //     acknowledged       a decision key (y, evidence typed) to "Saving…" painted
 //     confirmed          the same key to "Saved" painted (the backend's answer)
 //     decision to next   the same key to the next card painted
+//     batch open         a click on the batch to its first card painted
+//     queued save        round 2 (p7): with every decision's save held 800 ms,
+//                        a second decision made while the first is unsaved;
+//                        the second key to both saved, with no further input,
+//                        and each card's history then read from the backend
+//                        (one disposition each)
 //   printed beside the round-0 baseline and the targets (next card and
 //   acknowledgement within 100 ms, confirmation within 1 s). each run decides
-//   one card, so the batch needs a card per run and profile; a run without
+//   three cards, so the batch needs three cards per run and profile; a run without
 //   the figures names why
 // profiles: unthrottled, and throttled (9 Mbps down, 1.5 Mbps up, 60 ms
 // round trip, cpu 4x slower) through the page's devtools session; the
@@ -30,7 +36,10 @@
 // without timing it. a run whose other figures fail still takes the
 // queue's, and a run without it names why. the backend's scale timings
 // (out/scale-timings.txt, written by the integration step) follow the table.
-// options: POW_KIT_RUNS, POW_KIT_PROFILES (unthrottled,throttled), POW_KIT_OUT
+// options: POW_KIT_RUNS, POW_KIT_PROFILES (unthrottled,throttled), POW_KIT_OUT,
+// POW_KIT_FIGURES (map,batch-review; default both: map takes every figure
+// above the batch review's), POW_KIT_BR_BATCH (the batch id to time; default
+// the panel's first batch)
 // the basemap stand-in first, for every browser this table starts: no run
 // reaches maptiler, whichever command started it
 import "./lib/maptiler-stub.mjs";
@@ -41,9 +50,12 @@ import { KEYS_PATH, KIT_DIR } from "./lib/backend.mjs";
 import { HAS_BACKEND, LAPTOP, SITE, findPlace, guardedContext, launch, openMainMap, signInStored } from "./lib/browser.mjs";
 import { loadOrCreateKeys, mintToken } from "./lib/issuer.mjs";
 import { assertLocalBackend } from "./lib/local-switch.mjs";
+import { queuedSaves } from "./lib/preview.mjs";
 
 const RUNS = Number(process.env.POW_KIT_RUNS || 20);
 const PROFILES = (process.env.POW_KIT_PROFILES || "unthrottled,throttled").split(",");
+const FIGURES = new Set((process.env.POW_KIT_FIGURES || "map,batch-review").split(",").map((s) => s.trim()));
+const BR_BATCH = process.env.POW_KIT_BR_BATCH || "";
 const OUT = process.env.POW_KIT_OUT || join(KIT_DIR, "out");
 const QUIET_MS = 2000;
 const THROTTLE = { network: { offline: false, latency: 60, downloadThroughput: (9e6 / 8), uploadThroughput: (1.5e6 / 8) }, cpu: 4 };
@@ -220,9 +232,27 @@ async function batchReviewRun(browser, profile, token) {
   const wait = 60000;
   await page.click("#contribute-toggle");
   await page.locator(BR.open).click({ timeout: wait });
-  await page.locator(BR.batch).first().click({ timeout: wait });
-  await page.locator(BR.card).first().waitFor({ timeout: wait });
+  const row = BR_BATCH ? page.locator(`${BR.batch}[data-batch-id="${BR_BATCH}"]`) : page.locator(BR.batch).first();
+  await row.waitFor({ timeout: wait });
+  const batchId = await row.getAttribute("data-batch-id");
+  // the batch's opening is throttled with the rest: a click on its row to the
+  // first card painted, every slim card loaded on the way
   await throttle(context, page, profile);
+  await page.evaluate((sel) => {
+    window.__open = {};
+    document.addEventListener("click", (e) => { if (!window.__open.click) window.__open.click = e.timeStamp; }, { capture: true, once: true });
+    new MutationObserver((_, obs) => {
+      if (document.querySelector(sel.card) && !window.__open.inserted) {
+        window.__open.inserted = performance.now();
+        obs.disconnect();
+        requestAnimationFrame(() => requestAnimationFrame(() => { window.__open.painted = performance.now(); }));
+      }
+    }).observe(document.querySelector(".br-pane"), { childList: true, subtree: true });
+  }, BR);
+  await row.click();
+  await page.locator(BR.card).first().waitFor({ timeout: wait });
+  await page.waitForFunction(() => window.__open.painted, null, { polling: 16, timeout: wait });
+  const opened = await page.evaluate(() => window.__open.painted - window.__open.click);
   // one key, timed to the frame after each change it makes
   const timeKey = async (key, prepare) => {
     if (prepare) await prepare();
@@ -249,7 +279,7 @@ async function batchReviewRun(browser, profile, token) {
     const r = await page.evaluate(() => window.__br);
     return Object.fromEntries(names.map((n) => [n, r[n] - r.key]));
   };
-  const out = {};
+  const out = { brOpen: opened };
   await timeKey("j");
   out.brNext = (await read(["next"])).next;
   await timeKey("y", async () => {
@@ -261,7 +291,22 @@ async function batchReviewRun(browser, profile, token) {
   out.brAck = decided.saving;
   out.brToNext = decided.next;
   out.brConfirmed = (await read(["saved"])).saved;
+  // p7: every save held 800 ms; a yes, then a second yes on the next card
+  // while the first is unsaved. timed from the second key to both saved,
+  // with no key, click or reload after it
+  Object.assign(out, await queuedSaves(page));
   await context.close();
+  // each queued card's history from the backend: one disposition each
+  if (out.brQueuedRefs) {
+    const counts = [];
+    for (const ref of out.brQueuedRefs) {
+      const entries = await api("kit-reviewer", "query", "batchReview:cardHistory", { batch_id: batchId, candidate_ref: ref });
+      counts.push(entries.filter((e) => e.kind === "disposition").length);
+    }
+    out.brQueuedDispositions = counts;
+    out.brQueuedOnce = counts.every((n) => n === 1);
+    delete out.brQueuedRefs;
+  }
   return { ...out, liveAttempts: record.liveAttempts, foreign: record.foreignBackendCalls, errors: record.errors };
 }
 
@@ -284,7 +329,7 @@ const centile = (xs, p) => {
 };
 const token = HAS_BACKEND ? mintToken(loadOrCreateKeys(KEYS_PATH), "kit-ra") : null;
 const reviewerToken = HAS_BACKEND ? mintToken(loadOrCreateKeys(KEYS_PATH), "kit-reviewer") : null;
-if (HAS_BACKEND) await seedQueue(RUNS * PROFILES.length + 5);
+if (HAS_BACKEND && FIGURES.has("map")) await seedQueue(RUNS * PROFILES.length + 5);
 const results = {};
 let version = "";
 for (const profile of PROFILES) {
@@ -296,14 +341,16 @@ for (const profile of PROFILES) {
     let out = {};
     try {
       try {
-        out = await signedOutRun(browser, profile);
-        if (token) Object.assign(out, await signedInRun(browser, profile, token));
+        if (FIGURES.has("map")) {
+          out = await signedOutRun(browser, profile);
+          if (token) Object.assign(out, await signedInRun(browser, profile, token));
+        }
       } catch (error) {
         out.failed = String(error).replace(/\x1b\[[0-9;]*m/g, "").slice(0, 300);
       }
       // a failed queue run loses its own figure only, not the run's others;
       // it is tried twice, and a run still without the figure says why
-      if (reviewerToken) {
+      if (reviewerToken && FIGURES.has("map")) {
         for (let attempt = 1; attempt <= 2 && out.next === undefined; attempt += 1) {
           try {
             const q = await queueNextRun(browser, profile, reviewerToken);
@@ -317,7 +364,7 @@ for (const profile of PROFILES) {
           }
         }
       }
-      if (reviewerToken) {
+      if (reviewerToken && FIGURES.has("batch-review")) {
         try {
           Object.assign(out, await batchReviewRun(browser, profile, reviewerToken));
           delete out.brFailed;
@@ -338,10 +385,12 @@ const figures = [
   ["ready", "\"Correct this record\" to \"Revise this place\" offered, signed in (ms)", (r) => r.ready],
   ["form", "\"Correct this record\" to the evidence form, signed in, two clicks scripted (ms)", (r) => r.form],
   ["next", "review queue: the accept key to the next item painted, reviewer (ms)", (r) => r.next],
+  ["brOpen", "batch review: a click on the batch to its first card painted (ms)", (r) => r.brOpen],
   ["brNext", "batch review: the next-card key to the next card painted (ms)", (r) => r.brNext],
   ["brAck", "batch review: a decision key to \"Saving…\" painted (ms)", (r) => r.brAck],
   ["brConfirmed", "batch review: a decision key to \"Saved\" painted (ms)", (r) => r.brConfirmed],
   ["brToNext", "batch review: a decision key to the next card painted (ms)", (r) => r.brToNext],
+  ["brQueued", "batch review: saves held 800 ms, a second decision queued; its key to both saved, no further input (ms)", (r) => r.brQueued],
   ["firstLoadRequests", "signed-out first load: requests", (r) => r.firstLoad?.requests],
   ["firstLoadUniqueUrls", "signed-out first load: distinct urls", (r) => r.firstLoad?.uniqueUrls],
   ["firstLoadBytes", "signed-out first load: bytes on the wire", (r) => r.firstLoad?.bytes],
@@ -362,7 +411,9 @@ const failures = Object.values(results).flat().filter((r) => r.failed).map((r) =
 mkdirSync(OUT, { recursive: true });
 writeFileSync(join(OUT, "timings.json"), JSON.stringify({ meta, table, liveOrForeignBackendAttempts: issues, failures, raw: results }, null, 1));
 const lines = [`portal kit timings · ${meta.measured_at} · ${meta.browser} · ${RUNS} runs per profile · median / p90 (min to max)`, ""];
+const brKey = (key) => key.startsWith("br");
 for (const [key, label] of figures) {
+  if (brKey(key) ? !FIGURES.has("batch-review") : !FIGURES.has("map")) continue;
   lines.push(label);
   for (const profile of PROFILES) {
     const t = table[profile][key];
@@ -374,13 +425,16 @@ lines.push("", `live or foreign backend attempts: ${issues.length}`, `failed run
 // a run without the queue figure is named with its reason, never dropped silently
 for (const profile of PROFILES) {
   results[profile].forEach((r, i) => {
-    if (reviewerToken && typeof r.next !== "number") lines.push(`queue figure missing: ${profile} run ${i + 1}: ${(r.nextFailed || r.failed || "no figure").split("\n")[0]}`);
+    if (reviewerToken && FIGURES.has("map") && typeof r.next !== "number") lines.push(`queue figure missing: ${profile} run ${i + 1}: ${(r.nextFailed || r.failed || "no figure").split("\n")[0]}`);
   });
 }
 // a run without the batch-review figures is named with its reason too
 for (const profile of PROFILES) {
   results[profile].forEach((r, i) => {
-    if (reviewerToken && typeof r.brToNext !== "number") lines.push(`batch-review figures missing: ${profile} run ${i + 1}: ${(r.brFailed || "no figure").split("\n")[0]}`);
+    if (!reviewerToken || !FIGURES.has("batch-review")) return;
+    if (typeof r.brToNext !== "number") lines.push(`batch-review figures missing: ${profile} run ${i + 1}: ${(r.brFailed || "no figure").split("\n")[0]}`);
+    else if (typeof r.brQueued !== "number") lines.push(`queued save not completed without further input: ${profile} run ${i + 1}: saved ${r.brQueuedHeld ?? "?"} held, dispositions ${(r.brQueuedDispositions || []).join(" and ")}`);
+    if (r.brQueuedDispositions && !r.brQueuedOnce) lines.push(`queued save: a card's history does not hold exactly one disposition: ${profile} run ${i + 1}: ${r.brQueuedDispositions.join(" and ")}`);
   });
 }
 // the backend's scale timings, when the integration step wrote them

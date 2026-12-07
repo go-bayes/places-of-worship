@@ -16,7 +16,8 @@ import { existsSync, readFileSync } from "node:fs";
 // preview host and no attempt on the live backend (q1, a2) at both sizes, the
 // controls that see an attempt, the preview route's refusals, and the try-it
 // steps and the hosted no-fallback check (with its control) on a simulated
-// branch preview
+// branch preview, and the batch review's queued save (p7, round 2 of the
+// batch-review climb)
 export function requiredTests(engine, suite = "preview") {
   if (suite === "batch-review") return BATCH_REVIEW_CRITERIA.map((c) => `${c} `);
   if (suite !== "preview") throw new Error(`unknown suite: ${suite}`);
@@ -33,6 +34,7 @@ export function requiredTests(engine, suite = "preview") {
     `p5 (a4): the try-it steps find their change on a card already holding three open changes (${engine})`,
     `p6: the hosted no-fallback check at laptop and 375 px on a simulated branch preview (${engine})`,
     `p6 control (${engine}, laptop): `,
+    `p7: two decisions, the second made while the first's save is held 800 ms, both reach History once without further input (${engine})`,
   ];
 }
 
