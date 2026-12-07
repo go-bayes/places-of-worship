@@ -22,7 +22,8 @@ export const OPEN_CASE_ACCOUNT_CAP = 5;
 const PUBLIC_LIMIT = 500;
 const SCAN_LIMIT = 5000;
 const IMPORT_ROWS = 100;
-const REPORT_REASONS = ["not_a_place_of_worship", "private_home", "wrong_place", "duplicate", "offensive", "other"] as const;
+// the card's reasons (private_home, not_worship, wrong_details, offensive) and the earlier names
+const REPORT_REASONS = ["private_home", "not_worship", "wrong_details", "offensive", "not_a_place_of_worship", "wrong_place", "duplicate", "other"] as const;
 
 const point = v.object({ lat: v.number(), lon: v.number() });
 const precision = v.union(v.literal("exact"), v.literal("street"), v.literal("area"), v.literal("reviewer_placed"));
