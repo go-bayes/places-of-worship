@@ -34,6 +34,7 @@
 .br-facts dd { margin: 0; font-size: var(--fs-chrome); }
 .br-inline { display: flex; flex-direction: column-reverse; gap: 2px; }
 .br-inline input { font: inherit; color: var(--ink); background: var(--chrome-wash); border: 1px solid var(--chrome-line); border-radius: var(--r-sm); min-height: 36px; padding: 0 6px; }
+.br-fix-open { min-height: 36px; margin-left: 6px; font-size: var(--fs-chrome-xs); }
 .br-fix { margin: 6px 0; padding: 8px; border: 1px solid var(--action); border-radius: var(--r-md); }
 .br-fix .pow-row { gap: 8px; flex-wrap: wrap; }
 .br-fix .pow-field { flex: 1 1 10rem; }
@@ -73,7 +74,7 @@
 .br-pane kbd { font: inherit; font-size: 0.85em; padding: 0 4px; border: 1px solid var(--chrome-line); border-radius: 3px; }
 /* a touch screen has no keys to name: the key marks and the typing hint go */
 @media (hover: none) and (pointer: coarse) {
-  .br-pane kbd, #br-evidence-hint { display: none; }
+  .br-pane kbd, #br-evidence-hint, .br-keyhint { display: none; }
 }
 @media (max-width: 700px) {
   .br-pane { top: 0; right: 0; bottom: 0; left: 0; width: 100vw; border-radius: 0; }

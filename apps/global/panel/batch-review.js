@@ -146,11 +146,11 @@ export function mapState(card) {
 /** @param {Card} card @param {string} reviewLocation */
 export function yesOutcome(card, reviewLocation = "preview") {
   if (reviewLocation !== "preview") return "This batch is reviewed on the local screen; nothing can be decided here.";
-  if (card.noFreshJudgment) return "y records your answer; the place stays held until a judge of a later batch reads it.";
-  if (card.licence.status === "needs_review") return "y records your answer; nothing from this source is exported while its licence needs review.";
-  if (card.fullRelease) return "y confirms it; it is released in full, marked provisional, when your decisions are returned.";
-  if (card.flags.length) return "y confirms it; it stays out of exports because of its flag.";
-  return "y confirms it.";
+  if (card.noFreshJudgment) return "A yes records your answer; the place stays held until a judge of a later batch reads it.";
+  if (card.licence.status === "needs_review") return "A yes records your answer; nothing from this source is exported while its licence needs review.";
+  if (card.fullRelease) return "A yes confirms it; it is released in full, marked provisional, when your decisions are returned.";
+  if (card.flags.length) return "A yes confirms it; it stays out of exports because of its flag.";
+  return "A yes confirms it.";
 }
 
 // the counts the batch list shows, from the groups the import gave each card
@@ -307,7 +307,7 @@ export function cardHtml(card, at) {
   const need = needsEvidence(card);
   const map = mapState(card);
   const loc = card.coordinatesPrivate ? `not shown for this source${card.municipality ? `; municipality: ${esc(card.municipality)}` : ""}`
-    : card.location ? `${card.location.latitude.toFixed(5)}, ${card.location.longitude.toFixed(5)}. Wrong? <kbd>c</kbd> corrects it` : "none given. <kbd>c</kbd> adds one";
+    : `${card.location ? `${card.location.latitude.toFixed(5)}, ${card.location.longitude.toFixed(5)}.` : "None given."} <button type="button" class="pow-btn pow-btn-quiet br-fix-open" data-act="open-fix" aria-keyshortcuts="c"${readOnly ? " disabled" : ""}><kbd>c</kbd> ${card.location ? "Correct the location" : "Add a location"}</button>`;
   const licence = card.licence.line || card.licence.status ? `<p class="br-licence" data-licence-status="${esc(card.licence.status)}">Licence: ${esc(card.licence.line || words(card.licence.status))}${card.licence.status === "needs_review" ? " <strong>(needs review: never exported, never signed off together)</strong>" : ""}</p>` : "";
   const answer = (/** @type {string} */ k, /** @type {string} */ key, /** @type {string} */ text) => `<button type="button" class="pow-btn br-answer" data-answer="${k}" aria-keyshortcuts="${key}"${readOnly ? " disabled" : ""}><kbd>${key}</kbd> ${text}</button>`;
   const checks = card.howToCheck.length
@@ -324,7 +324,7 @@ ${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the l
 <p class="pow-muted" id="br-evidence-hint">While you type here, keys type text: Esc returns to the card (the text is kept); Enter saves an answer that waits for evidence.</p>
 <p class="br-error" id="br-card-error" role="alert"></p></section>
 <dl class="br-facts">
-<div><dt>Name on the map</dt><dd><label class="br-inline" for="br-name-edit"><span class="pow-muted">Saved with your yes; <kbd>e</kbd> edits it</span><input id="br-name-edit" type="text" autocomplete="off" spellcheck="false" value="${esc(card.name)}"${readOnly ? " disabled" : ""}></label></dd></div>
+<div><dt>Name on the map</dt><dd><label class="br-inline" for="br-name-edit"><span class="pow-muted">Saved with your yes<span class="br-keyhint">; <kbd>e</kbd> edits it</span></span><input id="br-name-edit" type="text" autocomplete="off" spellcheck="false" value="${esc(card.name)}"${readOnly ? " disabled" : ""}></label></dd></div>
 <div><dt>Location</dt><dd id="br-location-shown">${loc}</dd></div>
 <div><dt>If you say yes</dt><dd id="br-yes-outcome">${esc(yesOutcome(card, at.reviewLocation))}</dd></div>
 </dl>
@@ -658,6 +658,7 @@ export async function openBatchReview(host) {
     body.querySelectorAll("[data-answer]").forEach((b) => b.addEventListener("click", () => void answer(/** @type {any} */ (b.getAttribute("data-answer")), true)));
     body.querySelector('[data-act="later"]')?.addEventListener("click", () => void later());
     body.querySelector('[data-act="save-fix"]')?.addEventListener("click", () => void answer("corrected", true));
+    body.querySelector('[data-act="open-fix"]')?.addEventListener("click", () => openFix());
     body.querySelector('[data-act="cancel-fix"]')?.addEventListener("click", () => { const f = /** @type {HTMLElement} */ (body.querySelector("#br-fix")); f.hidden = true; say("Correction cancelled; nothing was saved."); });
     body.querySelector("#br-details")?.addEventListener("toggle", (e) => { try { localStorage.setItem(DETAILS_KEY, /** @type {HTMLDetailsElement} */ (e.target).open ? "open" : "closed"); } catch {} });
     // typing is kept for the card while the reviewer moves about
@@ -668,6 +669,13 @@ export async function openBatchReview(host) {
     });
   }
 
+  // the location correction's fields, opened by c or its button
+  function openFix() {
+    const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix"));
+    if (!fix) return;
+    fix.hidden = false;
+    /** @type {HTMLElement | null} */ (fix.querySelector("input, button"))?.focus();
+  }
   /** @param {string} text */
   function cardError(text) {
     const el = body.querySelector("#br-card-error");
@@ -942,7 +950,7 @@ export async function openBatchReview(host) {
     if (k === "l") return act(() => { if (performance.now() - appearedAt >= SETTLE_MS) void later(); });
     if (k === "t") return act(() => /** @type {HTMLElement | null} */ (body.querySelector("#br-evidence"))?.focus());
     if (k === "e") return act(() => { const n = /** @type {HTMLInputElement | null} */ (body.querySelector("#br-name-edit")); n?.focus(); n?.select(); });
-    if (k === "c") return act(() => { const f = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix")); if (!f) return; f.hidden = false; /** @type {HTMLElement | null} */ (f.querySelector("input, button"))?.focus(); });
+    if (k === "c") return act(() => openFix());
     if (k === "i") return act(() => { const d = /** @type {HTMLDetailsElement | null} */ (body.querySelector("#br-details")); if (d) d.open = !d.open; });
     if (k === "j" || k === "k") return act(() => { const i = index + (k === "j" ? 1 : -1); if (i >= 0 && i < cards.length) { drafts[cards[index].ref] = snapshot(); index = i; renderCard(); } });
   }

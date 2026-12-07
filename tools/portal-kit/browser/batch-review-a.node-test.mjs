@@ -454,6 +454,10 @@ for (const engine of ENGINES) {
       await t.page.waitForTimeout(350);
       await t.page.keyboard.press("y");
       await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3");
+      // touch has no c: the button opens the correction
+      await t.page.locator('[data-act="open-fix"]').tap();
+      assert.equal(await t.page.locator("#br-fix").isVisible(), true);
+      await t.page.locator('[data-act="cancel-fix"]').tap();
       const wide = await t.page.evaluate(() => document.querySelector(".br-pane").scrollWidth - document.querySelector(".br-pane").clientWidth);
       assert.ok(wide <= 1, `no sideways scroll at 375 px (${wide} px over)`);
       const small = await t.page.locator(".br-answer, .br-check").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).length);
