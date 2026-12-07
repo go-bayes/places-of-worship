@@ -14,11 +14,30 @@ import test, { after, before } from "node:test";
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from "../lib/browser.mjs";
+import { KEYS_PATH } from "../lib/backend.mjs";
+import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
+import { assertLocalBackend } from "../lib/local-switch.mjs";
 
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
 const OUT = join(ROOT, "tools/portal-kit/out");
 mkdirSync(OUT, { recursive: true });
+// whether the kit's backend holds the batch-review functions (asked before
+// any test is registered: a top-level await between tests lets the run's
+// after hook close the browsers early)
+const FIXTURE_FILE = join(ROOT, "tools/portal-kit/fixture/batch-review/import.json");
+const IMPORT_ENTRY = join(ROOT, "tools/batch-review/import.mjs");
+async function backendHasBatchReview() {
+  if (process.env.POW_KIT_NO_BACKEND === "1" || !process.env.POW_KIT_CLOUD) return false;
+  try {
+    const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD);
+    const res = await fetch(`${cloud}/api/query`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${mintToken(loadOrCreateKeys(KEYS_PATH), "kit-lead")}` }, body: JSON.stringify({ path: "batchReview:listBatches", args: {}, format: "json" }) });
+    return (await res.json()).status === "success";
+  } catch { return false; }
+}
+const onBackend = (await backendHasBatchReview()) && existsSync(FIXTURE_FILE) && existsSync(IMPORT_ENTRY) ? false : "needs the kit's backend with the batch-review functions, the import entry and the shared fixture";
 let AXE = null;
 try { AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js"); } catch {}
 // ---- the panel's rules, without a browser ------------------------------------------
@@ -459,5 +478,50 @@ for (const engine of ENGINES) {
       }
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
+  });
+}
+
+// ---- the panel on the map, against the kit's own backend ----------------------------
+// read only: the shared synthetic fixture (lane i's) is loaded into the kit's
+// loopback backend (a second load changes nothing), and the panel on the map
+// shows its batches with the counts the fixture's groups give (the local
+// screen's), its cards and their history. nothing is decided here, so the
+// fixture's round trip is left as it was. needs the kit's backend, the
+// batch-review functions and the import entry
+for (const engine of ENGINES) {
+  test(`a1 on the map (${engine}): the lead opens Batch review from Contribute; each fixture batch shows the Needs you and Ready counts its cards' groups give; a card opens with its guide and History shows the chain`, { skip: onBackend || absent(engine) }, async () => {
+    const loaded = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", FIXTURE_FILE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
+    assert.equal(loaded.status, 0, loaded.stdout + loaded.stderr);
+    const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
+    const ctx = await browsers[engine].newContext(LAPTOP);
+    await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+    try {
+      const page = await ctx.newPage();
+      await page.goto(`${SITE}/apps/global/sign-in.html?return=${encodeURIComponent(`${SITE}/apps/global/#map=16/-41.2780/174.7790`)}`);
+      await page.click('button[data-subject="kit-lead"]');
+      await page.waitForURL(/\/apps\/global\//);
+      await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+      const note = page.locator("#onboard-dismiss");
+      if (await note.isVisible().catch(() => false)) await note.click();
+      await page.click("#contribute-toggle");
+      await page.locator("#pow-batch-review-open").click();
+      await page.locator(".br-batch").first().waitFor({ timeout: 15000 });
+      for (const { batch, cards } of fixture.batches) {
+        const row = page.locator(`.br-batch[data-batch-id="${batch.batch_id}"]`);
+        // a batch the kit's other tests decided in may count fewer in Needs you; the fixture's own count is the most
+        const needs = Number(await row.locator('[data-count="needs_you"] strong').innerText());
+        const ready = Number(await row.locator('[data-count="ready"] strong').innerText());
+        assert.ok(needs <= cards.filter((c) => c.group === "needs_you").length, `${batch.batch_id}: Needs you ${needs}`);
+        assert.equal(ready, cards.filter((c) => c.group === "ready").length, `${batch.batch_id}: Ready`);
+      }
+      const first = fixture.batches[0];
+      await page.click(`.br-batch[data-batch-id="${first.batch.batch_id}"]`);
+      await page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
+      assert.match(await page.locator(".br-card").innerText(), /Is this a place of worship in use now\?/);
+      assert.equal(await page.locator("#br-card-title").innerText(), first.cards.slice().sort((a, b) => a.seq - b.seq).find((c) => c.group === "needs_you")?.card.name ?? first.cards[0].card.name);
+      await page.click('[data-view="batch-history"]');
+      await page.locator(".br-chain").waitFor({ timeout: 15000 });
+      assert.match(await page.locator(".br-chain").innerText(), /✓ Chain verified/);
+    } finally { await ctx.close(); }
   });
 }
