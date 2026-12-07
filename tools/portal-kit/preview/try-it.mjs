@@ -112,6 +112,7 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
     }
   };
   const card = page.locator(".place-card-popup");
+  let revealed = 0;
   // a card shows three open changes and a count (round 5, a4): on a preview
   // that has gathered earlier open changes, this run's own may sit behind it
   const showChange = async (serial) => {
@@ -119,7 +120,10 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
     await change.waitFor({ state: "attached", timeout: 30000 });
     if (!(await change.isVisible())) {
       const more = card.locator('button[data-act="more-open"]').first();
-      if (await more.isVisible().catch(() => false)) await more.click();
+      if (await more.isVisible().catch(() => false)) {
+        await more.click();
+        revealed += 1;
+      }
     }
     await change.waitFor({ state: "visible", timeout: 10000 });
     return change;
@@ -238,7 +242,7 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
     await context.close();
     await browser.close();
   }
-  return { engine, site, serial, steps, liveAttempts, errors, ok: !failed && liveAttempts.length === 0 };
+  return { engine, site, serial, steps, liveAttempts, errors, revealed, ok: !failed && liveAttempts.length === 0 };
 }
 
 // the no-fallback check on a branch preview host (round 5, p2): signed in as

@@ -24,6 +24,7 @@ export function requiredTests(engine) {
     "p2: the preview route refuses a wrong passphrase",
     "p2: a preview token reaches the seeded account",
     `p5: the try-it steps at 375 px on a simulated branch preview (${engine})`,
+    `p5 (a4): the try-it steps find their change on a card already holding three open changes (${engine})`,
     `p6: the hosted no-fallback check at laptop and 375 px on a simulated branch preview (${engine})`,
     `p6 control (${engine}, laptop): `,
   ];

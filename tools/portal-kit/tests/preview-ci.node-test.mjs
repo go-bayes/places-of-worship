@@ -12,7 +12,7 @@ const ci = readFileSync(new URL(".github/workflows/ci.yml", repo), "utf8");
 const boundary = readFileSync(new URL(".github/workflows/public-boundary.yml", repo), "utf8");
 
 // the tap of a pass in which every required test ran and passed
-const tap = (engine, extra = []) => ["TAP version 13", ...requiredTests(engine).map((name, i) => `ok ${i + 1} - ${name}rest of the title`), ...extra, "1..11", "# pass 11"].join("\n");
+const tap = (engine, extra = []) => ["TAP version 13", ...requiredTests(engine).map((name, i) => `ok ${i + 1} - ${name}rest of the title`), ...extra, "1..12", "# pass 12"].join("\n");
 
 test("p1: a pass with every preview test run and passed is accepted, in each engine", () => {
   for (const engine of ["chromium", "webkit"]) assert.deepEqual(checkPass(engine, tap(engine)), []);
@@ -26,7 +26,7 @@ test("p1: a skipped, failed or missing preview test fails the check", () => {
   const missing = tap("chromium").split("\n").filter((l) => !l.includes("a2 (chromium, 375 px)")).join("\n");
   assert.deepEqual(checkPass("chromium", missing), ["chromium: not run: a2 (chromium, 375 px):"]);
   // a pass in the other engine does not stand in for this one
-  assert.equal(checkPass("webkit", tap("chromium")).filter((p) => p.includes("not run")).length, 9);
+  assert.equal(checkPass("webkit", tap("chromium")).filter((p) => p.includes("not run")).length, 10);
   assert.equal(checkPass("webkit", "").length, requiredTests("webkit").length);
 });
 
