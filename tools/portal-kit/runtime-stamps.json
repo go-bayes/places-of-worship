@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261207m",
+  "sw_version": "20261207n",
   "files": {
     "apps/global/panel/contributions.js": {
       "stamps": [
@@ -21,9 +21,9 @@
     },
     "apps/global/panel/panel.js": {
       "stamps": [
-        "20261213i"
+        "20261213j"
       ],
-      "sha256": "03439fa135c4275326681674d7c1bb74f80913aedf662d3eb22a9299bc522abb"
+      "sha256": "1255d639267cf75ed7cf20272e48e347ad83198e12fd2065fc25092f76ea7434"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
@@ -69,9 +69,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261213i"
+        "20261213j"
       ],
-      "sha256": "549f90cbd0cd89b38075ccdc2ff11cbcb1fabe07d2e5cc8bebbf9a7a1a501973"
+      "sha256": "5e3b9812428a438865170ad25a34511ae5d9e5f3f8c5bf64b6190a81eace1a34"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [
@@ -105,10 +105,9 @@
     },
     "apps/regions/nz/js/convex-config.js": {
       "stamps": [
-        "20260523",
-        "20260707"
+        "20261207origin"
       ],
-      "sha256": "a5a63c8c2fdf26b73aa571ac709df0ad6b0d40ba1dce9de7f4cfc1631712b5b5"
+      "sha256": "c07ccd2d15db70d3f7abcc857d74db29709b8a156b7c9341488e9a67d45f92b4"
     },
     "apps/regions/nz/js/convex-task-client.js": {
       "stamps": [
