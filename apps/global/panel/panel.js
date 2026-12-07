@@ -20,10 +20,11 @@
 // map's worker revalidates every panel file with the host, so a stale copy
 // is not taken from the browser's cache
 import { labelOf, matchDenominations, resolveDenomination, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
+import { readAllPages } from "./paging.js";
 // the model toggle's module, stamped so a cached copy is never kept after it changes
 const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
-const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207b";
+const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
@@ -678,8 +679,8 @@ export async function start(host) {
   /** @type {any[]} */
   let released = [];
   async function loadReleased() {
-    const res = await call("query", "placeChanges:releasedPlaces", {});
-    released = (res && res.places) || [];
+    // a page at a time: one unpaged read stops answering at a few thousand places
+    released = await readAllPages(call, "placeChanges:releasedPlaces", "places");
     const data = {
       type: "FeatureCollection",
       features: released.filter((p) => p.location).map((p) => ({ type: "Feature", geometry: { type: "Point", coordinates: [p.location.lon, p.location.lat] }, properties: { place_key: p.place_key, place_id: p.place_id || "", label: p.label || "", icon: `trad-shape-${p.tradition || "other"}` } })),
@@ -711,7 +712,16 @@ export async function start(host) {
     const slot = popup.getElement().querySelector(".pow-slot");
     void renderPlacePanel(slot, { placeKey: p.place_key, label: p.label || "", location: p.location, current: { name: p.label || "", tradition: p.tradition || "", denomination: p.denomination || "", worship_use: p.worship_use || "" } });
   }
-  try { await loadReleased(); } catch (err) { console.warn("signed-in panel: released places did not load", err); }
+  try {
+    await loadReleased();
+  } catch (err) {
+    console.warn("signed-in panel: released places did not load", err);
+    // said on the map too, so a person signed in knows the overlay is missing
+    showNote("Released places did not load, so the map does not show them. Reload the page to try again.");
+    const note = document.querySelector(".pow-session-note");
+    note?.setAttribute("role", "alert");
+    note?.setAttribute("data-note", "released-failed");
+  }
 
   // the openstreetmap places the map draws within 50 m of a point (c4)
   /** @param {{ lat: number, lon: number }} loc */

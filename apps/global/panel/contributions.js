@@ -159,7 +159,9 @@ export async function openContributions(host) {
   pane.setAttribute("aria-modal", "true");
   pane.setAttribute("aria-labelledby", "pow-page-title");
   pane.innerHTML = '<h2 class="pow-h" id="pow-page-title" tabindex="-1">Your contributions</h2><p class="pow-muted" role="status">Loading your figures…</p>';
-  document.body.appendChild(pane);
+  // inside the map's chrome, where the map's tokens (surface, ink) are defined;
+  // appended to the body the page had no background and pale text over the map
+  (document.querySelector(".map-chrome") || document.body).appendChild(pane);
   /** @type {HTMLElement} */ (pane.querySelector("#pow-page-title")).focus();
   // escape closes the page wherever focus is (safari leaves it on the page's
   // body after a click on a radio button), before the map's own escape

@@ -186,6 +186,8 @@ for (const engine of ENGINES) {
       const back = await t.page.evaluate(() => document.activeElement?.id || "");
       assert.ok(["contribute-toggle", "contribute-go"].includes(back), `focus returned to ${back}`);
       assert.deepEqual(quietErrors(t.errors), []);
+      // the backend holds the choice: leave kit-ra shown, as later tests expect
+      if (real) await as("kit-ra", "mutation", "placeChanges:setContributorDisplay", { display: "shown" });
       await t.ctx.close();
     });
 
