@@ -9,6 +9,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
+// every context answers the basemap host from the kit's stand-in
+import "../lib/maptiler-stub.mjs";
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
@@ -44,7 +46,7 @@ function executablePath() {
 }
 
 before(async () => {
-  browser = await chromium.launch({ executablePath: executablePath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP *.convex.cloud ~NOTFOUND, MAP *.convex.site ~NOTFOUND"] });
+  browser = await chromium.launch({ executablePath: executablePath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP *.convex.cloud ~NOTFOUND, MAP *.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"] });
 });
 after(async () => {
   await browser?.close();

@@ -7,9 +7,11 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { chromium, firefox, webkit } from "playwright";
 import { backendCallAllowed, isBackendCall, localTargets } from "./local-switch.mjs";
+// every context answers the basemap host from the kit's stand-in
+import { servedByStub } from "./maptiler-stub.mjs";
 
 export const HOSTED = /[a-z0-9-]+\.convex\.(cloud|site)/;
-const RESOLVER = "--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP *.convex.cloud ~NOTFOUND, MAP *.convex.site ~NOTFOUND";
+const RESOLVER = "--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP *.convex.cloud ~NOTFOUND, MAP *.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND";
 
 export const SITE = process.env.POW_KIT_SITE || "http://localhost:8000";
 export const TARGETS = localTargets({ cloudPort: Number(new URL(process.env.POW_KIT_CLOUD || "http://127.0.0.1:3260").port), sitePort: Number(process.env.POW_KIT_SITE_PORT || 3261) });
@@ -64,7 +66,8 @@ export async function guardedContext(browser, options = LAPTOP) {
     if (!/^(https?|wss?):/.test(url)) return;
     if (HOSTED.test(new URL(url).hostname)) record.liveAttempts.push(url.split("?")[0]);
     else if (isBackendCall(url, TARGETS) && !backendCallAllowed(url, TARGETS)) record.foreignBackendCalls.push(url.split("?")[0]);
-    record.requests.push({ url: url.split("?")[0], host: new URL(url).host, at: Date.now() });
+    // stub: answered by the basemap stand-in, so it never left the machine
+    record.requests.push({ url: url.split("?")[0], host: new URL(url).host, at: Date.now(), get stub() { return servedByStub(r); } });
   });
   await context.route((url) => HOSTED.test(url.hostname), (route) => {
     record.liveAttempts.push(route.request().url().split("?")[0]);

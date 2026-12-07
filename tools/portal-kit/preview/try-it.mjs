@@ -19,6 +19,9 @@ import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium, webkit } from "playwright";
+// every context answers the basemap host from the kit's stand-in: no
+// request reaches maptiler, on a hosted preview or in the kit
+import "../lib/maptiler-stub.mjs";
 
 export const LIVE = /pastel-goshawk-398\.convex\.(cloud|site)/;
 const PREVIEW_HOSTS = { cloud: "https://bold-fly-61.convex.cloud", site: "https://bold-fly-61.convex.site" };
@@ -92,7 +95,7 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
   const errors = [];
   const steps = [];
   const browser = engine === "chromium"
-    ? await chromium.launch({ executablePath: chromiumPath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND"] })
+    ? await chromium.launch({ executablePath: chromiumPath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"] })
     : await webkit.launch({ executablePath: webkitPath() });
   const context = await browser.newContext({ ...PHONE, serviceWorkers: "block" });
   await context.route((url) => LIVE.test(url.href), (route) => { liveAttempts.push(route.request().url().split("?")[0]); return route.abort(); });
@@ -267,7 +270,7 @@ export async function runNoFallback({ site, passphrase, engine = "webkit", local
   if (!passphrase) throw new Error("no-fallback: no passphrase");
   if (!/^https?:\/\/[a-z0-9-]+\.places-of-worship\.pages\.dev$/.test(site)) throw new Error(`no-fallback: ${site} is not a branch preview host`);
   const browser = engine === "chromium"
-    ? await chromium.launch({ executablePath: chromiumPath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND"] })
+    ? await chromium.launch({ executablePath: chromiumPath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"] })
     : await webkit.launch({ executablePath: webkitPath() });
   const sizes = [];
   try {

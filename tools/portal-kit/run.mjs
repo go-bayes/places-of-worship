@@ -177,7 +177,9 @@ for (const engine of engines.split(",").map((s) => s.trim()).filter(Boolean)) {
   const tap = join(OUT, `browser-${engine}.tap`);
   const liveLog = join(OUT, `live-attempts-${engine}.txt`);
   rmSync(liveLog, { force: true });
-  const preload = engine === "chromium" ? [] : ["--import", join(KIT_DIR, "lib", "engine.mjs")];
+  // the basemap stand-in in every pass, ahead of the engine switch: no
+  // browser the tests start reaches maptiler
+  const preload = ["--import", join(KIT_DIR, "lib", "maptiler-stub.mjs"), ...(engine === "chromium" ? [] : ["--import", join(KIT_DIR, "lib", "engine.mjs")])];
   const reporters = ["--test-reporter=spec", "--test-reporter-destination=stdout", "--test-reporter=tap", `--test-reporter-destination=${tap}`];
   const label = engine === "chromium" ? "browser tests" : `browser tests (${engine})`;
   await step(label, process.execPath, [...preload, "--test", "--test-concurrency=1", ...reporters, ...browserFiles()], { ...env, POW_KIT_ENGINES: engine, POW_KIT_BROWSER: engine, POW_KIT_LIVE_LOG: liveLog });

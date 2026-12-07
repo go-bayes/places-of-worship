@@ -8,6 +8,8 @@
 import { appendFileSync, existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+// the basemap stand-in first, so the launches bound below are its own
+import "./maptiler-stub.mjs";
 import { chromium, firefox, webkit } from "playwright";
 
 const HOSTED = /[a-z0-9-]+\.convex\.(cloud|site)/;
