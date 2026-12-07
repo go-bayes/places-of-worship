@@ -44,7 +44,7 @@ The screen runs on: the import of leads (`openCases.importLeads`; `placeChanges.
 `location_precision` is stored on every case, with `placement: { method, by, at, source }`:
 
 - `exact`: a point from the source or the nominator's map tap. Drawn as a normal open-case mark.
-- `area`: only a locality is known. The point is the area's centre from the project's own area frame, with `radius_m` by area stratum. Drawn as an area mark with a count and a list, never as a pin.
+- `area`: only a locality is known. The point is the area's centre from the project's own area frame, with `radius_m` by the area's size (`AREA_RADIUS_M`): 2,500 m for a suburb; 4,000 m for a locality or a town of 1,000 to 10,000 people; 8,000 m for a town of 10,000 or more. A nomination at area precision takes 4,000 m. Drawn as an area mark with a count and a list, never as a pin.
 - `reviewer_placed`: a reviewer placed the point by hand from the evidence.
 - `street`: the street is known, no point. The field is stored and the map can draw a hollow pin with its uncertainty circle, but no street centroid is computed from addresses yet, so street cases are served with `draw: "area"` until the lead rules otherwise (`STREET_DRAWN_AS` in `convex/lib/openCaseScreen.ts`).
 
@@ -80,6 +80,8 @@ Nothing else leaves the backend: no author, no account key, no evidence link, no
 | `location_street` | Only the street is known | a point on the street |
 | `evidence_thin` | One weak source | a second source, or someone who attends |
 | `name_unconfirmed` | The name is not confirmed | the place's own sign, website or notice |
+| `status_unknown` | Not known whether worship still happens here | a current service time, notice or visit |
+| `identity_unresolved` | May be the same as a place already on the map | someone who knows both places |
 
 ## 5. Mutations
 
@@ -92,7 +94,7 @@ Nothing else leaves the backend: no author, no account key, no evidence link, no
 - `openCases.reviewQueue`: held and hidden cases, queued reports and queued requests, for reviewers.
 - `openCases.importLeads`: the service account loads up to 100 leads a call; each is screened first, and a source reference a community asked to remove is held.
 
-Case states: `open` (public when its screen passes), `held` (waiting for a reviewer: the screen held it, its account is at the cap, or a reviewer held it), `hidden` (a signed-in report hid it), `settled`.
+Case states: `open` (public when its screen passes), `held` (waiting for a reviewer: the screen held it, its account is at the cap, or a reviewer held it), `hidden` (a signed-in report hid it), `settled`. A held case stays held until a reviewer settles or restores it; an edit never moves it onto the layer.
 
 ## 6. Exports
 

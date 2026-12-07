@@ -144,7 +144,7 @@ export const nominate = mutation({
       country_code: country,
       location: args.location,
       location_precision: args.locationPrecision,
-      radius_m: args.locationPrecision === "exact" ? 0 : AREA_RADIUS_M.locality,
+      radius_m: args.locationPrecision === "exact" ? 0 : AREA_RADIUS_M.town,
       placement: { method: args.locationPrecision === "exact" ? "nominator_map_tap" : "nominator_area", by: "nominator", at: now, source: "nomination" },
       ...(args.venueType ? { venue_type: args.venueType } : {}),
       source_withholds: false,
@@ -221,7 +221,9 @@ export const edit = mutation({
     const next = { ...c, ...(args.name !== undefined ? { name: args.name.trim() } : {}), ...(args.tradition !== undefined ? { tradition: args.tradition } : {}), ...(args.areaLabel !== undefined ? { area_label: args.areaLabel.trim() } : {}), ...(args.venueType !== undefined ? { venue_type: args.venueType } : {}) };
     const now = Date.now();
     const screen = screenOpenCase(next);
-    const placed = c.hold === "reviewer" ? { state: "held" as const, hold: "reviewer" } : await stateAfterScreen(ctx, screen.outcome, c.nominator_key, c._id);
+    // a held case stays held until a reviewer settles or restores it (fail
+    // closed): an edit never moves a case onto the layer
+    const placed = c.state === "held" ? { state: "held" as const, hold: c.hold ?? "screen" } : await stateAfterScreen(ctx, screen.outcome, c.nominator_key, c._id);
     await ctx.db.patch(c._id, {
       name: next.name,
       tradition: next.tradition,

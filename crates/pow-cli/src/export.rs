@@ -2485,12 +2485,14 @@ const OPEN_CASE_HOLD_ORDER: [&str; 6] = [
     "jurisdiction_not_cleared",
     "unclassifiable",
 ];
-const OPEN_CASE_REASONS: [&str; 5] = [
+const OPEN_CASE_REASONS: [&str; 7] = [
     "not_yet_checked",
     "location_coarse",
     "location_street",
     "evidence_thin",
     "name_unconfirmed",
+    "status_unknown",
+    "identity_unresolved",
 ];
 const OPEN_CASE_EXPORT_KEYS: [&str; 15] = [
     "case_id",

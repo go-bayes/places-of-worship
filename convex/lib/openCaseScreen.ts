@@ -31,7 +31,7 @@ export const STREET_DRAWN_AS = "area" as const;
 export const HOLD_CODES = ["private_home", "source_withholds", "sensitivity_private", "worship_concealed", "jurisdiction_not_cleared", "unclassifiable"] as const;
 export type HoldCode = (typeof HOLD_CODES)[number];
 
-export const REASON_CODES = ["not_yet_checked", "location_coarse", "location_street", "evidence_thin", "name_unconfirmed"] as const;
+export const REASON_CODES = ["not_yet_checked", "location_coarse", "location_street", "evidence_thin", "name_unconfirmed", "status_unknown", "identity_unresolved"] as const;
 export type ReasonCode = (typeof REASON_CODES)[number];
 
 export interface ScreenInput {
@@ -94,8 +94,9 @@ export function drawFor(precision: string): "point" | "area" | "hollow_pin" {
   return "area";
 }
 
-// the radius of an area by its stratum (metres): a locality, a town, a district
-export const AREA_RADIUS_M = { locality: 1500, town: 4000, district: 15000 } as const;
+// the radius of an area by its size (metres): a suburb; a locality or a town
+// of 1,000 to 10,000 people; a town of 10,000 or more
+export const AREA_RADIUS_M = { suburb: 2500, town: 4000, large_town: 8000 } as const;
 // a jittered place is shown at a 0.05-degree cell's centre with this radius
 export const JITTER_RADIUS_M = 5000;
 
