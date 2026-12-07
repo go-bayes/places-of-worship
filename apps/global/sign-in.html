@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex">
   <title>Sign in · religionmap.org</title>
@@ -21,6 +21,11 @@
     <p>For invited contributors. Signing in returns you to the map where you were.</p>
     <p id="sign-in-state" role="status"></p>
     <p id="sign-in-portal-row"><a id="sign-in-portal" class="pow-btn" href="../regions/nz/verification.html">Sign in through the contributor portal</a></p>
+    <section id="sign-in-workos" hidden aria-labelledby="sign-in-workos-heading">
+      <h2 id="sign-in-workos-heading">Reviewers and the project lead</h2>
+      <p>Sign in with Google, Microsoft, a code sent to your email or a passkey. Reviewers are asked for a second step.</p>
+      <p><button type="button" class="pow-btn" id="sign-in-workos-start">Sign in</button></p>
+    </section>
     <section id="sign-in-preview" hidden aria-labelledby="sign-in-preview-heading">
       <h2 id="sign-in-preview-heading">Preview accounts</h2>
       <p>This preview of the site runs against a preview backend that holds synthetic places only. Nothing done here reaches religionmap.org. Enter the preview passphrase, then choose an account.</p>
@@ -37,6 +42,6 @@
     <p><a id="sign-in-return" href="./">Back to the map</a></p>
   </main>
   <script src="../regions/nz/js/convex-config.js"></script>
-  <script src="panel/sign-in.js?v=20261213a"></script>
+  <script src="panel/sign-in.js?v=20261208w"></script>
 </body>
 </html>

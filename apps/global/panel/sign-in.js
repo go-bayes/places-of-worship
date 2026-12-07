@@ -13,6 +13,7 @@
   const KEY = PREVIEW_HOST ? "powConvexAuth:preview:v1" : "powConvexAuth:v1";
   const params = new URLSearchParams(location.search);
   const fallback = new URL("./", location.href).href;
+  const CALLBACK_PAGE = document.body.dataset.powPage === "callback";
   /** @param {string | null} raw */
   function sameOriginReturn(raw) {
     try {
@@ -56,14 +57,105 @@
 
   // a branch preview on cloudflare pages (one label under
   // places-of-worship.pages.dev): the map's panel uses the preview backend
-  // (region-map.js, powPanelBackend), so sign-in is the preview's own route,
-  // which exchanges the preview passphrase for a short-lived token for one
-  // of the synthetic accounts. the portal link is hidden here, because the
-  // portal talks to the live backend
+  // (region-map.js, powPanelBackend), so sign-in is the preview's own. the
+  // backend's /preview/config says which ways are open: workos (pkce, the
+  // staging client, only when the backend switches workos on) and the
+  // passphrase stand-in, which exchanges the preview passphrase for a
+  // short-lived token for one of the synthetic accounts and which the lead
+  // can switch off. the portal link is hidden here, because the portal talks
+  // to the live backend. nothing here runs on religionmap.org
   const PREVIEW_SITE = "https://bold-fly-61.convex.site";
-  if (PREVIEW_HOST) {
-    const portalRow = document.getElementById("sign-in-portal-row");
-    if (portalRow) portalRow.hidden = true;
+  const WORKOS_API = "https://api.workos.com";
+  const PKCE_KEY = "powWorkosPkce:preview:v1";
+  /** @param {Uint8Array} bytes */
+  function base64url(bytes) {
+    let text = "";
+    for (const b of bytes) text += String.fromCharCode(b);
+    return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  /** @param {number} n */
+  const randomText = (n) => base64url(crypto.getRandomValues(new Uint8Array(n)));
+  /** @param {string} verifier */
+  async function challengeOf(verifier) {
+    return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  }
+  /** @param {string | null | undefined} token */
+  function claimsOf(token) {
+    try {
+      const part = String(token || "").split(".")[1];
+      return JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    } catch {
+      return null;
+    }
+  }
+  function savedSession() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
+  }
+  /** @param {{ access_token: string, refresh_token?: string }} body */
+  function saveWorkos(body) {
+    localStorage.setItem(KEY, JSON.stringify({ token: body.access_token, refresh_token: body.refresh_token || null, provider: "workos", saved_at: Date.now() }));
+  }
+  const redirectUri = () => new URL("/apps/global/callback.html", location.origin).href;
+  /** @param {Record<string, string>} body */
+  async function authenticate(body) {
+    const res = await fetch(`${WORKOS_API}/user_management/authenticate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.access_token) throw new Error(json.error_description || json.message || json.error || `WorkOS refused the sign-in (${res.status})`);
+    return json;
+  }
+  async function previewConfig() {
+    try {
+      const res = await fetch(`${PREVIEW_SITE}/preview/config`, { cache: "no-store" });
+      if (res.ok) return await res.json();
+    } catch {}
+    return { workos_client_id: null, passphrase: true };
+  }
+
+  async function preview() {
+    const config = await previewConfig();
+    const clientId = typeof config.workos_client_id === "string" && config.workos_client_id ? config.workos_client_id : null;
+    if (CALLBACK_PAGE) return void finishCallback(clientId);
+    const saved = savedSession();
+    // sign out: the session on this browser ends, and a workos session ends at workos too
+    if (params.has("sign_out")) {
+      try { localStorage.removeItem(KEY); } catch {}
+      const sid = saved && saved.provider === "workos" ? claimsOf(saved.token)?.sid : null;
+      if (sid) {
+        location.replace(`${WORKOS_API}/user_management/sessions/logout?session_id=${encodeURIComponent(sid)}`);
+        return;
+      }
+      state.textContent = "You are signed out on this browser.";
+    } else if (saved && saved.provider === "workos" && saved.refresh_token && clientId) {
+      // an expired or refused workos session renews without asking again
+      const claims = claimsOf(saved.token);
+      const expired = !claims || typeof claims.exp !== "number" || claims.exp * 1000 < Date.now() + 30000;
+      if (expired || params.has("refresh")) {
+        state.textContent = "Renewing your sign-in…";
+        try {
+          saveWorkos(await authenticate({ client_id: clientId, grant_type: "refresh_token", refresh_token: saved.refresh_token, ...(claims && claims.org_id ? { organization_id: claims.org_id } : {}) }));
+          location.replace(back);
+          return;
+        } catch (err) {
+          try { localStorage.removeItem(KEY); } catch {}
+          state.textContent = `Your sign-in could not be renewed (${err instanceof Error ? err.message : String(err)}). Sign in again.`;
+        }
+      }
+    }
+    if (clientId) {
+      const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-workos"));
+      const button = /** @type {HTMLButtonElement} */ (document.getElementById("sign-in-workos-start"));
+      section.hidden = false;
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        const verifier = randomText(48);
+        const nonce = randomText(24);
+        sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state: nonce, back, at: Date.now() }));
+        const url = new URL(`${WORKOS_API}/user_management/authorize`);
+        url.search = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirectUri(), provider: "authkit", state: nonce, code_challenge: await challengeOf(verifier), code_challenge_method: "S256" }).toString();
+        location.assign(url.href);
+      });
+    }
+    if (config.passphrase === false) return;
     const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-preview"));
     const input = /** @type {HTMLInputElement} */ (document.getElementById("sign-in-preview-passphrase"));
     section.hidden = false;
@@ -80,9 +172,48 @@
       });
       const body = await res.json().catch(() => ({}));
       if (res.status === 401) throw new Error("the passphrase was not accepted; check it and choose the account again");
+      if (res.status === 403) throw new Error("the passphrase sign-in is switched off on this preview; sign in with WorkOS");
       if (!res.ok || !body.token) throw new Error(body.error || `the preview backend refused (${res.status})`);
       return body.token;
     });
+  }
+
+  // the callback page: the code workos returned is exchanged with this
+  // browser's verifier, and the state must be the one this browser sent
+  /** @param {string | null} clientId */
+  async function finishCallback(clientId) {
+    let pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem(PKCE_KEY) || "null"); } catch {}
+    sessionStorage.removeItem(PKCE_KEY);
+    const target = pending && typeof pending.back === "string" ? sameOriginReturn(pending.back) : fallback;
+    const fail = (/** @type {string} */ why) => {
+      state.textContent = `Sign-in did not finish: ${why}.`;
+      returnLink.href = new URL(`sign-in.html?return=${encodeURIComponent(target)}`, location.href).href;
+      returnLink.textContent = "Try again";
+    };
+    if (params.get("error")) return fail(params.get("error_description") || params.get("error") || "WorkOS refused");
+    const code = params.get("code");
+    if (!clientId) return fail("WorkOS sign-in is not switched on for this preview");
+    if (!code || !pending || !pending.verifier) return fail("this browser did not start the sign-in, or it started too long ago");
+    if (params.get("state") !== pending.state) return fail("the reply does not match the sign-in this browser started");
+    try {
+      saveWorkos(await authenticate({ client_id: clientId, grant_type: "authorization_code", code, code_verifier: pending.verifier }));
+      history.replaceState(null, "", location.pathname);
+      location.replace(target);
+    } catch (err) {
+      fail(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  if (PREVIEW_HOST) {
+    const portalRow = document.getElementById("sign-in-portal-row");
+    if (portalRow) portalRow.hidden = true;
+    void preview();
+    return;
+  }
+  // the callback page serves the preview's workos sign-in only
+  if (CALLBACK_PAGE) {
+    state.textContent = "This page finishes a sign-in on a preview of the site only. Go back to the map.";
     return;
   }
 

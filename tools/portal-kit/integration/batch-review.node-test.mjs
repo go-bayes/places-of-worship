@@ -1,0 +1,476 @@
+// batch review against the running local backend (docs/development/batch-review.md):
+// the import's guards, the role and account checks, the review location,
+// the card hash and digest, idempotent decisions, the chain, later and hold
+// as events, the draw and option two's sign-off. synthetic batches only. run
+// by run.mjs, which sets POW_KIT_CLOUD and starts the backend first
+import assert from "node:assert/strict";
+import test from "node:test";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { KEYS_PATH, OVERLAY, assertOverlayLocal, convexEnv } from "../lib/backend.mjs";
+import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
+import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { extname, resolve } from "node:path";
+import { launch } from "../lib/browser.mjs";
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+      const candidate = new URL(`${specifier}.ts`, context.parentURL);
+      if (existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+const { objectHash } = await import("../../../convex/lib/canonicalJson.ts");
+const { drawRefs, sampleSeed } = await import("../../../convex/lib/pyRandom.ts");
+
+const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD || "http://127.0.0.1:3260");
+const keys = loadOrCreateKeys(KEYS_PATH);
+const token = (subject) => mintToken(keys, subject);
+const RUN = `${process.pid}-${Date.now().toString(36)}`;
+
+async function call(kind, path, args, subject) {
+  const response = await fetch(`${cloud}/api/${kind}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(subject ? { authorization: `Bearer ${token(subject)}` } : {}) },
+    body: JSON.stringify({ path, args, format: "json" }),
+  });
+  return response.json();
+}
+const ok = (r) => { assert.equal(r.status, "success", JSON.stringify(r).slice(0, 600)); return r.value; };
+const refused = (r, pattern) => { assert.equal(r.status, "error", JSON.stringify(r).slice(0, 600)); if (pattern) assert.match(r.errorMessage, pattern); };
+
+// an internal function through the cli, on the loopback backend only
+function runInternal(path, args) {
+  assertOverlayLocal();
+  const run = spawnSync(join(OVERLAY, "node_modules", ".bin", "convex"), ["run", path, JSON.stringify(args)], { cwd: OVERLAY, env: convexEnv(), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return { ok: run.status === 0, out: `${run.stdout}${run.stderr}`, value: run.status === 0 ? JSON.parse(run.stdout) : null };
+}
+
+const guides = { status: "draft", why: ["Synthetic reason."], how: [{ id: "check-website", text: "Look for a current website." }, { id: "check-notice", text: "Look for a service notice." }], dont: ["A synthetic directory."] };
+
+function syntheticCard(source, i, { nameOnly = false } = {}) {
+  const card = nameOnly
+    ? { kind: "name_only", name: `Synthetic Chapel ${i}`, municipality: "Synthetic Town", guides, details: [{ label: "Source", value: "synthetic" }], links: [] }
+    : { kind: "standard", name: `Synthetic Chapel ${i}`, municipality: "Synthetic Town", location: { lat: -41 - i / 1000, lon: 174 + i / 1000 }, tiles: "allowed", guides, details: [{ label: "Source", value: "synthetic" }], links: [] };
+  return card;
+}
+
+function syntheticBatch(batchId, source, n, { location = "preview", licence = { status: "accepted", line: "Synthetic licence line." }, nameOnly = false, needsYou = 5, priorDraws = 0 } = {}) {
+  const cards = Array.from({ length: n }, (_, k) => {
+    const i = k + 1;
+    const card = syntheticCard(source, i, { nameOnly });
+    const group = i <= needsYou ? "needs_you" : "ready";
+    return {
+      candidate_ref: `cand:${source}:${String(i).padStart(4, "0")}`,
+      seq: i,
+      card_hash: `sha256:${String(i).padStart(64, "0")}`,
+      preview_card_digest: objectHash(card),
+      card,
+      group,
+      flags: i === 1 ? ["synthetic_flag"] : [],
+      holds: [],
+      needs_evidence_on_yes: i === 1,
+      release_on_yes: i === 2,
+      sample: group === "ready" ? "eligible" : null,
+    };
+  });
+  const batch = {
+    batch_id: batchId,
+    source_id: source,
+    label: `syn ${batchId}`,
+    manifest_hash: `sha256:${"a".repeat(64)}`,
+    screen_code: { commit: "0".repeat(40), dirty: false },
+    card_count: n,
+    licence,
+    review_location: location,
+    prior_draws: priorDraws,
+    import_digest: objectHash(cards.map((c) => c.preview_card_digest)),
+  };
+  return { batch, cards };
+}
+
+function importAll({ batch, cards }) {
+  let last = null;
+  for (let i = 0; i < cards.length; i += 100) {
+    const page = cards.slice(i, i + 100);
+    last = runInternal("batchReview:importBatch", { batch, cards: page, final: i + 100 >= cards.length });
+    if (!last.ok) return last;
+  }
+  return last;
+}
+
+const MAIN = syntheticBatch(`syn-source-${RUN} batch-01`, `syn-source-${RUN}`, 30, { priorDraws: 2 });
+const LOCAL = syntheticBatch(`syn-local-${RUN} batch-01`, `syn-local-${RUN}`, 4, { location: "local" });
+const MX = syntheticBatch(`inegi-denue-${RUN} batch-05`, "inegi-denue", 25, { licence: { status: "needs_review", line: "Synthetic: licence needs review." } });
+const BR = syntheticBatch(`ibge-cnefe-${RUN} batch-03`, "ibge-cnefe-2022", 3, { nameOnly: true });
+
+let userKey;
+let leadKey;
+test("setup: the synthetic batches import, and a second import changes nothing", () => {
+  for (const b of [MAIN, LOCAL, MX, BR]) {
+    const first = importAll(b);
+    assert.ok(first.ok, first.out);
+    assert.equal(first.value.complete, true);
+    const again = importAll(b);
+    assert.ok(again.ok, again.out);
+    assert.equal(again.value.inserted, 0);
+    assert.equal(again.value.unchanged, Math.min(100, b.cards.length));
+  }
+});
+
+test("the import refuses derbyshire by source id and by a card's source", () => {
+  const d = syntheticBatch(`derby-${RUN} batch-01`, "nz-anglican-derbyshire", 2);
+  const r = importAll(d);
+  assert.equal(r.ok, false);
+  assert.match(r.out, /excluded from the preview/);
+  const sneaky = syntheticBatch(`sneak-${RUN} batch-01`, `sneak-${RUN}`, 2);
+  sneaky.cards[1].candidate_ref = "cand:nz-anglican-derbyshire:0002";
+  const s = importAll(sneaky);
+  assert.equal(s.ok, false);
+  assert.match(s.out, /excluded from the preview/);
+});
+
+test("the import refuses a brazilian card with a location, a coordinate in its text or a map link", () => {
+  const withLocation = syntheticBatch(`ibge-cnefe-loc-${RUN} batch-01`, "ibge-cnefe-2022", 1);
+  assert.equal(importAll(withLocation).ok, false);
+  for (const text of ["-23.55052, -46.633308", "see https://www.openstreetmap.org/node/1", "https://maps.google.com/?q=-23.5,-46.6", "23° 33' S"]) {
+    const b = syntheticBatch(`ibge-cnefe-txt-${RUN}-${text.length} batch-01`, "ibge-cnefe-2022", 1, { nameOnly: true });
+    b.cards[0].card.details.push({ label: "Note", value: text });
+    b.cards[0].preview_card_digest = objectHash(b.cards[0].card);
+    b.batch.import_digest = objectHash(b.cards.map((c) => c.preview_card_digest));
+    const r = importAll(b);
+    assert.equal(r.ok, false, text);
+    assert.match(r.out, /Brazilian card carries/);
+  }
+});
+
+test("the import refuses a digest that does not match the card, and a changed card under a stored id", () => {
+  const b = syntheticBatch(`syn-digest-${RUN} batch-01`, `syn-digest-${RUN}`, 1);
+  b.cards[0].preview_card_digest = `sha256:${"f".repeat(64)}`;
+  const r = importAll(b);
+  assert.equal(r.ok, false);
+  assert.match(r.out, /digest does not match/);
+  const changed = structuredClone(MAIN);
+  changed.cards[0].card_hash = `sha256:${"e".repeat(64)}`;
+  const c = importAll(changed);
+  assert.equal(c.ok, false);
+});
+
+test("the batch list is for reviewers and the lead; an ra and an unlinked account are refused", async () => {
+  userKey = ok(await call("query", "placeChanges:session", {}, "kit-reviewer")).user_key;
+  leadKey = ok(await call("query", "placeChanges:session", {}, "kit-lead")).user_key;
+  const list = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer"));
+  const main = list.find((b) => b.batch_id === MAIN.batch.batch_id);
+  assert.deepEqual(main.counts, { needs_you: 5, ready: 25, other: 0, decided: 0, later: 0 });
+  assert.equal(list.find((b) => b.batch_id === BR.batch.batch_id).brazil, true);
+  refused(await call("query", "batchReview:listBatches", {}, "kit-ra"), /role does not permit/);
+  refused(await call("query", "batchReview:listBatches", {}, "kit-unlinked"), /not active/);
+  refused(await call("query", "batchReview:listBatches", {}, null), /Authentication required/);
+});
+
+test("no brazilian card served holds a coordinate field", async () => {
+  const page = ok(await call("query", "batchReview:batchCards", { batch_id: BR.batch.batch_id }, "kit-reviewer"));
+  for (const c of page.cards) {
+    const full = ok(await call("query", "batchReview:card", { batch_id: BR.batch.batch_id, candidate_ref: c.candidate_ref }, "kit-reviewer"));
+    assert.equal("location" in full.card, false);
+    assert.doesNotMatch(JSON.stringify(full), /"lat"|"lon"/);
+  }
+});
+
+const cardArgs = (b, i) => ({ batch_id: b.batch.batch_id, candidate_ref: b.cards[i].candidate_ref, card_hash: b.cards[i].card_hash, preview_card_digest: b.cards[i].preview_card_digest });
+
+test("every write checks the caller, the account, the review location and the card", async () => {
+  const args = { ...cardArgs(MAIN, 3), disposition: "agreed", note: "", checks_ticked: [], client_key: `k-${RUN}-a` };
+  refused(await call("mutation", "batchReview:decide", { ...args, expectedUserKey: userKey }, "kit-ra"), /role does not permit/);
+  refused(await call("mutation", "batchReview:decide", { ...args, expectedUserKey: userKey }, "kit-unlinked"), /not active/);
+  refused(await call("mutation", "batchReview:decide", { ...args, expectedUserKey: leadKey }, "kit-reviewer"), /another account/);
+  refused(await call("mutation", "batchReview:decide", { ...args, card_hash: `sha256:${"9".repeat(64)}`, expectedUserKey: userKey }, "kit-reviewer"), /changed since it was shown/);
+  refused(await call("mutation", "batchReview:decide", { ...args, preview_card_digest: `sha256:${"9".repeat(64)}`, expectedUserKey: userKey }, "kit-reviewer"), /changed since it was shown/);
+  refused(await call("mutation", "batchReview:decide", { ...args, ...cardArgs(LOCAL, 0), expectedUserKey: userKey }, "kit-reviewer"), /local screen/);
+  refused(await call("mutation", "batchReview:later", { ...cardArgs(LOCAL, 0), client_key: `k-${RUN}-l0`, expectedUserKey: userKey }, "kit-reviewer"), /local screen/);
+  refused(await call("mutation", "batchReview:holdBatch", { batch_id: LOCAL.batch.batch_id, reason: "synthetic hold", client_key: `k-${RUN}-h0`, expectedUserKey: userKey }, "kit-reviewer"), /local screen/);
+});
+
+test("evidence is required for no, can't tell, and a yes on a flagged card; checks must be the card's", async () => {
+  const base = { expectedUserKey: userKey, checks_ticked: [] };
+  refused(await call("mutation", "batchReview:decide", { ...base, ...cardArgs(MAIN, 4), disposition: "disagreed", note: "short", client_key: `k-${RUN}-e1` }, "kit-reviewer"), /evidence/);
+  refused(await call("mutation", "batchReview:decide", { ...base, ...cardArgs(MAIN, 4), disposition: "not_considered", note: "", client_key: `k-${RUN}-e2` }, "kit-reviewer"), /evidence/);
+  refused(await call("mutation", "batchReview:decide", { ...base, ...cardArgs(MAIN, 0), disposition: "agreed", note: "", client_key: `k-${RUN}-e3` }, "kit-reviewer"), /held or flagged/);
+  refused(await call("mutation", "batchReview:decide", { ...base, ...cardArgs(MAIN, 4), disposition: "agreed", note: "", checks_ticked: ["not-a-check"], client_key: `k-${RUN}-e4` }, "kit-reviewer"), /not one of this card's checks/);
+  refused(await call("mutation", "batchReview:decide", { ...base, ...cardArgs(BR, 0), disposition: "disagreed", note: "closed, see -23.55052, -46.633308", client_key: `k-${RUN}-e5` }, "kit-reviewer"), /cannot carry a coordinate/);
+  refused(await call("mutation", "batchReview:decide", { ...base, ...cardArgs(BR, 1), disposition: "agreed", note: "", location_edit: { lat: 1, lon: 1 }, client_key: `k-${RUN}-e6` }, "kit-reviewer"), /carry no location/);
+});
+
+let firstHash;
+test("decide is idempotent on its client key; a different request under the key is refused", async () => {
+  const args = { expectedUserKey: userKey, ...cardArgs(MAIN, 1), disposition: "agreed", note: "Synthetic service notice seen.", checks_ticked: ["check-notice"], client_key: `k-${RUN}-d1` };
+  const first = ok(await call("mutation", "batchReview:decide", args, "kit-reviewer"));
+  assert.equal(first.duplicate, false);
+  const again = ok(await call("mutation", "batchReview:decide", args, "kit-reviewer"));
+  assert.deepEqual(again, { ...first, duplicate: true });
+  refused(await call("mutation", "batchReview:decide", { ...args, note: "Something else entirely." }, "kit-reviewer"), /already used/);
+  firstHash = first.entry_hash;
+  const shown = ok(await call("query", "batchReview:card", { batch_id: MAIN.batch.batch_id, candidate_ref: MAIN.cards[1].candidate_ref }, "kit-reviewer"));
+  assert.equal(shown.standing.entry_hash, firstHash);
+  assert.equal(shown.standing.payload.release_on_return, true);
+  assert.deepEqual(shown.standing.payload.checks_ticked, ["check-notice"]);
+  const list = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer"));
+  assert.deepEqual(list.find((b) => b.batch_id === MAIN.batch.batch_id).counts, { needs_you: 4, ready: 25, other: 0, decided: 1, later: 0 });
+});
+
+test("a correction is a new disposition naming the one it supersedes, plus a correction entry", async () => {
+  const base = { expectedUserKey: userKey, ...cardArgs(MAIN, 1), disposition: "disagreed", note: "Synthetic: the building is a shop now.", checks_ticked: [] };
+  refused(await call("mutation", "batchReview:decide", { ...base, client_key: `k-${RUN}-c0` }, "kit-reviewer"), /already has a decision/);
+  const fixed = ok(await call("mutation", "batchReview:decide", { ...base, replaces: firstHash, client_key: `k-${RUN}-c1` }, "kit-reviewer"));
+  const history = ok(await call("query", "batchReview:cardHistory", { batch_id: MAIN.batch.batch_id, candidate_ref: MAIN.cards[1].candidate_ref }, "kit-reviewer"));
+  assert.deepEqual(history.map((e) => e.kind), ["correction", "disposition", "disposition"]);
+  assert.deepEqual(history[0].payload, { supersedes: firstHash, by: fixed.entry_hash });
+  assert.equal(history[1].payload.replaces, firstHash);
+  assert.equal(history[0].parent_hash, history[1].entry_hash);
+  refused(await call("mutation", "batchReview:decide", { ...base, replaces: firstHash, client_key: `k-${RUN}-c2` }, "kit-reviewer"), /changed since it was shown/);
+});
+
+test("later and hold are events, never dispositions, and each is undone in one call", async () => {
+  const c = cardArgs(MAIN, 2);
+  ok(await call("mutation", "batchReview:later", { expectedUserKey: userKey, ...c, note: "check tomorrow", client_key: `k-${RUN}-l1` }, "kit-reviewer"));
+  let list = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer"));
+  assert.equal(list.find((b) => b.batch_id === MAIN.batch.batch_id).counts.later, 1);
+  assert.equal(list.find((b) => b.batch_id === MAIN.batch.batch_id).counts.needs_you, 4);
+  ok(await call("mutation", "batchReview:later", { expectedUserKey: userKey, ...c, undo: true, client_key: `k-${RUN}-l2` }, "kit-reviewer"));
+  ok(await call("mutation", "batchReview:holdBatch", { expectedUserKey: leadKey, batch_id: MAIN.batch.batch_id, reason: "Synthetic: waiting on a source answer.", client_key: `k-${RUN}-h1` }, "kit-lead"));
+  list = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer"));
+  assert.match(list.find((b) => b.batch_id === MAIN.batch.batch_id).hold.reason, /waiting/);
+  const history = ok(await call("query", "batchReview:cardHistory", { batch_id: MAIN.batch.batch_id, candidate_ref: c.candidate_ref }, "kit-reviewer"));
+  assert.deepEqual(history.map((e) => e.kind), ["later_undone", "later"]);
+  const shown = ok(await call("query", "batchReview:card", { batch_id: MAIN.batch.batch_id, candidate_ref: c.candidate_ref }, "kit-reviewer"));
+  assert.equal(shown.standing, null);
+  assert.equal(shown.decided, null);
+});
+
+test("option two: the draw is sample_settled's, and the sign-off is refused under a hold, with three wrong, and for the mexican pilot", async () => {
+  const draw = ok(await call("query", "batchReview:sampleDraw", { batch_id: MAIN.batch.batch_id }, "kit-lead"));
+  assert.equal(draw.draw, 3);
+  assert.equal(draw.population_kind, "eligible");
+  const population = MAIN.cards.filter((c) => c.sample === "eligible").map((c) => c.candidate_ref);
+  assert.equal(draw.seed, sampleSeed(MAIN.batch.batch_id, 3).toString());
+  assert.deepEqual(draw.refs, drawRefs(population, 20, sampleSeed(MAIN.batch.batch_id, 3)));
+  const results = (wrong) => draw.refs.map((ref, i) => ({ candidate_ref: ref, wrong: i < wrong }));
+  const sign = (wrong, key, who = "kit-lead", k = leadKey) => call("mutation", "batchReview:signOff", { expectedUserKey: k, batch_id: MAIN.batch.batch_id, draw: 3, sample_results: results(wrong), client_key: key }, who);
+  refused(await sign(0, `k-${RUN}-s0`), /on hold/);
+  ok(await call("mutation", "batchReview:holdBatch", { expectedUserKey: leadKey, batch_id: MAIN.batch.batch_id, reason: "", undo: true, client_key: `k-${RUN}-h2` }, "kit-lead"));
+  refused(await sign(3, `k-${RUN}-s1`), /three or more wrong/);
+  refused(await call("mutation", "batchReview:signOff", { expectedUserKey: leadKey, batch_id: MAIN.batch.batch_id, draw: 3, sample_results: results(0).slice(1), client_key: `k-${RUN}-s2` }, "kit-lead"), /exactly the cards/);
+  const signed = ok(await sign(2, `k-${RUN}-s3`));
+  assert.equal(signed.duplicate, false);
+  const history = ok(await call("query", "batchReview:batchHistory", { batch_id: MAIN.batch.batch_id, limit: 2 }, "kit-lead"));
+  assert.deepEqual(history.entries.map((e) => e.kind), ["batch_signoff", "sample_draw"]);
+  assert.equal(history.entries[0].payload.wrong, 2);
+  assert.equal(history.entries[0].payload.candidates_signed.length, 25);
+  const mxDraw = ok(await call("query", "batchReview:sampleDraw", { batch_id: MX.batch.batch_id }, "kit-lead"));
+  refused(await call("mutation", "batchReview:signOff", { expectedUserKey: leadKey, batch_id: MX.batch.batch_id, draw: mxDraw.draw, sample_results: mxDraw.refs.map((r) => ({ candidate_ref: r, wrong: false })), client_key: `k-${RUN}-s4` }, "kit-lead"), /never signed off together/);
+  const mxYes = ok(await call("mutation", "batchReview:decide", { expectedUserKey: userKey, ...cardArgs(MX, 1), disposition: "agreed", note: "Synthetic evidence for a yes.", checks_ticked: [], client_key: `k-${RUN}-mx1` }, "kit-reviewer"));
+  const mxCard = ok(await call("query", "batchReview:card", { batch_id: MX.batch.batch_id, candidate_ref: MX.cards[1].candidate_ref }, "kit-reviewer"));
+  assert.equal(mxCard.standing.entry_hash, mxYes.entry_hash);
+  assert.equal(mxCard.standing.payload.release_on_return, false);
+  assert.equal(mxCard.standing.payload.licence_status, "needs_review");
+});
+
+test("the chain verifies, history is newest first with parent hashes, and the export returns it in order", async () => {
+  const chain = ok(await call("query", "batchReview:verifyChain", { batch_id: MAIN.batch.batch_id }, "kit-reviewer"));
+  assert.equal(chain.ok, true, JSON.stringify(chain));
+  const all = ok(await call("query", "batchReview:batchHistory", { batch_id: MAIN.batch.batch_id, limit: 200 }, "kit-reviewer"));
+  assert.equal(all.entries.length, chain.count);
+  for (let i = 0; i + 1 < all.entries.length; i += 1) {
+    assert.equal(all.entries[i].seq, all.entries[i + 1].seq + 1);
+    assert.equal(all.entries[i].parent_hash, all.entries[i + 1].entry_hash);
+  }
+  assert.equal(all.entries.at(-1).parent_hash, null);
+  assert.equal(all.entries.filter((e) => e.kind === "disposition").length, 2);
+  const exported = runInternal("batchReview:exportEntries", { batch_id: MAIN.batch.batch_id });
+  assert.ok(exported.ok, exported.out);
+  assert.deepEqual(exported.value.entries.map((e) => e.entry_hash), [...all.entries].reverse().map((e) => e.entry_hash));
+  assert.equal(exported.value.chain.ok, true);
+  const after = runInternal("batchReview:exportEntries", { batch_id: MAIN.batch.batch_id, after_hash: all.entries[1].entry_hash });
+  assert.deepEqual(after.value.entries.map((e) => e.entry_hash), [all.entries[0].entry_hash]);
+});
+
+// the preview passphrase switch (b6), on the kit's loopback backend with the
+// preview route (run.mjs --preview): on, the route mints; off
+// (PREVIEW_PASSPHRASE_OFF=1), it answers 403 to everything and the config
+// route says so; the config names no workos client while workos is off.
+// registered only in a --preview run, which sets the passphrase
+function setEnv(name, value) {
+  assertOverlayLocal();
+  const run = spawnSync(join(OVERLAY, "node_modules", ".bin", "convex"), value === null ? ["env", "remove", name] : ["env", "set", name, value], { cwd: OVERLAY, env: convexEnv(), encoding: "utf8" });
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+}
+const passphrase = process.env.POW_KIT_PREVIEW_PASSPHRASE;
+const origin = process.env.POW_KIT_PREVIEW_ORIGIN;
+const site = `http://127.0.0.1:${process.env.POW_KIT_SITE_PORT || 3261}`;
+
+const mint = () => fetch(`${site}/preview/token`, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ subject: "kit-lead", passphrase }) });
+const config = async () => (await fetch(`${site}/preview/config`, { headers: { origin } })).json();
+
+if (passphrase) {
+  test("b6: the lead's switch turns the passphrase stand-in off (403) and on again", async () => {
+    assert.equal((await mint()).status, 200);
+    assert.deepEqual(await config(), { workos_client_id: null, passphrase: true });
+    setEnv("PREVIEW_PASSPHRASE_OFF", "1");
+    try {
+      let status = 0;
+      for (let i = 0; i < 20 && status !== 403; i += 1) {
+        status = (await mint()).status;
+        if (status !== 403) await new Promise((r) => setTimeout(r, 250));
+      }
+      assert.equal(status, 403);
+      const off = await fetch(`${site}/preview/token`, { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify({ subject: "kit-lead", passphrase: "wrong" }) });
+      assert.equal(off.status, 403, "a wrong passphrase is refused before it is compared");
+      assert.equal((await config()).passphrase, false);
+    } finally {
+      setEnv("PREVIEW_PASSPHRASE_OFF", null);
+    }
+    assert.equal((await mint()).status, 200);
+  });
+}
+
+// the preview's workos sign-in in a browser (b6), with workos stood in by
+// routes: pkce with s256 from the simulated branch alias host, the callback's
+// state check and exchange, the session saved under the preview's key, the
+// silent renewal of an expired session, sign-out at workos, and the
+// passphrase section hidden when the lead switches it off. on the kit's own
+// host (as on religionmap.org) the page offers no workos sign-in and calls
+// nothing at workos. no real client id or account
+const ROOT = resolve(process.env.POW_KIT_ROOT || process.cwd());
+const ALIAS = "https://kit-preview.places-of-worship.pages.dev";
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const fakeJwt = (claims) => `${b64({ alg: "RS256", typ: "JWT" })}.${b64(claims)}.c2lnbmF0dXJl`;
+
+async function workosStage({ passphrase = false } = {}) {
+  const browser = await launch("chromium");
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const seen = { authorize: [], authenticate: [], logout: [], other: [] };
+  await context.route(() => true, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === ALIAS) {
+      const path = decodeURIComponent(url.pathname);
+      const file = resolve(ROOT, `.${path.endsWith("/") ? `${path}index.html` : path}`);
+      if (!file.startsWith(ROOT) || !existsSync(file)) return route.fulfill({ status: 404, body: "not found" });
+      return route.fulfill({ status: 200, contentType: TYPES[extname(file)] || "application/octet-stream", body: readFileSync(file) });
+    }
+    if (url.origin === "https://bold-fly-61.convex.site" && url.pathname === "/preview/config") {
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": ALIAS }, body: JSON.stringify({ workos_client_id: "client_synthetic_kit", passphrase }) });
+    }
+    if (url.origin === "https://api.workos.com" && url.pathname === "/user_management/authorize") {
+      seen.authorize.push(Object.fromEntries(url.searchParams));
+      const back = new URL(url.searchParams.get("redirect_uri"));
+      back.search = new URLSearchParams({ code: "code_synthetic", state: url.searchParams.get("state") }).toString();
+      // workos answers with a redirect; a fulfilled redirect is followed
+      // outside the routes, so the stand-in sends the browser on by script
+      return route.fulfill({ status: 200, contentType: "text/html", body: `<script>location.replace(${JSON.stringify(back.href)})</script>` });
+    }
+    if (url.origin === "https://api.workos.com" && url.pathname === "/user_management/authenticate") {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": ALIAS, "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST" } });
+      const body = JSON.parse(route.request().postData() || "{}");
+      seen.authenticate.push(body);
+      const now = Math.floor(Date.now() / 1000);
+      const token = fakeJwt({ iss: "https://api.workos.com/user_management/client_synthetic_kit", sub: "user_synthetic", sid: "session_synthetic", org_id: "org_synthetic", iat: now, exp: now + 300, n: seen.authenticate.length });
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": ALIAS }, body: JSON.stringify({ access_token: token, refresh_token: `refresh_${seen.authenticate.length}`, user: { id: "user_synthetic" } }) });
+    }
+    if (url.origin === "https://api.workos.com" && url.pathname === "/user_management/sessions/logout") {
+      seen.logout.push(Object.fromEntries(url.searchParams));
+      return route.fulfill({ status: 200, contentType: "text/html", body: "<p>signed out</p>" });
+    }
+    seen.other.push(url.origin);
+    return route.abort();
+  });
+  return { browser, context, seen };
+}
+
+test("b6: workos pkce sign-in, renewal and sign-out on the branch alias host, with workos stood in", { timeout: 120000 }, async () => {
+  const { browser, context, seen } = await workosStage();
+  try {
+    const page = await context.newPage();
+    const back = `${ALIAS}/apps/global/?from=sign-in`;
+    await page.goto(`${ALIAS}/apps/global/sign-in.html?return=${encodeURIComponent(back)}`);
+    await page.locator("#sign-in-workos-start").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#sign-in-preview").isHidden(), true, "the passphrase section is hidden when switched off");
+    assert.equal(await page.locator("#sign-in-portal-row").isHidden(), true);
+    await Promise.all([page.waitForURL((u) => u.href.startsWith(back)), page.locator("#sign-in-workos-start").click()]);
+    const [authorize] = seen.authorize;
+    assert.equal(authorize.client_id, "client_synthetic_kit");
+    assert.equal(authorize.redirect_uri, `${ALIAS}/apps/global/callback.html`);
+    assert.equal(authorize.code_challenge_method, "S256");
+    assert.equal(authorize.response_type, "code");
+    const [exchange] = seen.authenticate;
+    assert.equal(exchange.grant_type, "authorization_code");
+    assert.equal(exchange.code, "code_synthetic");
+    assert.equal(createHash("sha256").update(exchange.code_verifier).digest("base64url"), authorize.code_challenge, "the verifier answers the challenge");
+    assert.equal(exchange.client_secret, undefined, "a public client sends no secret");
+    const saved = JSON.parse(await page.evaluate(() => localStorage.getItem("powConvexAuth:preview:v1")));
+    assert.equal(saved.provider, "workos");
+    assert.equal(saved.refresh_token, "refresh_1");
+    assert.equal(await page.evaluate(() => localStorage.getItem("powConvexAuth:v1")), null, "the portals' key is never written");
+
+    // a callback whose state this browser did not send is refused
+    await page.goto(`${ALIAS}/apps/global/callback.html?code=code_other&state=forged`);
+    await page.locator("#sign-in-state").filter({ hasText: "did not finish" }).waitFor();
+    assert.equal(seen.authenticate.length, 1);
+
+    // an expired session renews without asking again
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("powConvexAuth:preview:v1"));
+      const [h, , sig] = s.token.split(".");
+      const body = btoa(JSON.stringify({ sub: "user_synthetic", sid: "session_synthetic", org_id: "org_synthetic", exp: 1 })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      localStorage.setItem("powConvexAuth:preview:v1", JSON.stringify({ ...s, token: `${h}.${body}.${sig}` }));
+    });
+    await Promise.all([page.waitForURL((u) => u.href.startsWith(back)), page.goto(`${ALIAS}/apps/global/sign-in.html?return=${encodeURIComponent(back)}`)]);
+    const renewal = seen.authenticate[1];
+    assert.deepEqual({ grant_type: renewal.grant_type, refresh_token: renewal.refresh_token, organization_id: renewal.organization_id }, { grant_type: "refresh_token", refresh_token: "refresh_1", organization_id: "org_synthetic" });
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem("powConvexAuth:preview:v1"))).refresh_token, "refresh_2");
+
+    // sign-out clears the session and ends it at workos
+    await Promise.all([page.waitForURL((u) => u.origin === "https://api.workos.com"), page.goto(`${ALIAS}/apps/global/sign-in.html?sign_out=1`)]);
+    assert.deepEqual(seen.logout, [{ session_id: "session_synthetic" }]);
+    await page.goto(`${ALIAS}/apps/global/sign-in.html`);
+    assert.equal(await page.evaluate(() => localStorage.getItem("powConvexAuth:preview:v1")), null);
+    assert.deepEqual([...new Set(seen.other)].filter((o) => !/maptiler|placemap|openstreetmap/.test(o)), []);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("b6: with the passphrase on, both ways show; the kit's own host offers no workos and calls nothing there", { timeout: 120000 }, async () => {
+  const { browser, context, seen } = await workosStage({ passphrase: true });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${ALIAS}/apps/global/sign-in.html`);
+    await page.locator("#sign-in-workos-start").waitFor({ state: "visible" });
+    await page.locator("#sign-in-preview").waitFor({ state: "visible" });
+  } finally {
+    await browser.close();
+  }
+  if (!process.env.POW_KIT_SITE) return;
+  const plain = await launch("chromium");
+  try {
+    const ctx = await plain.newContext();
+    const workos = [];
+    await ctx.route((u) => u.hostname === "api.workos.com", (route) => { workos.push(route.request().url()); return route.abort(); });
+    const page = await ctx.newPage();
+    await page.goto(`${process.env.POW_KIT_SITE}/apps/global/sign-in.html`);
+    await page.locator("#sign-in-test").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#sign-in-workos").isHidden(), true);
+    await page.goto(`${process.env.POW_KIT_SITE}/apps/global/callback.html?code=x&state=y`);
+    await page.locator("#sign-in-state").filter({ hasText: "preview of the site only" }).waitFor();
+    assert.deepEqual(workos, []);
+  } finally {
+    await plain.close();
+  }
+});
