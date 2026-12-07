@@ -23,6 +23,9 @@ import { chromium, webkit } from "playwright";
 export const LIVE = /pastel-goshawk-398\.convex\.(cloud|site)/;
 const PREVIEW_HOSTS = { cloud: "https://bold-fly-61.convex.cloud", site: "https://bold-fly-61.convex.site" };
 const PHONE = { viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+// cloudflare pages answers a page's .html address with a 308 to the address
+// without it, so a hosted address is matched with or without the extension
+const SIGN_IN = /\/sign-in(\.html)?(\?|#|$)/;
 const CATHEDRAL = { name: "Wellington Cathedral of Saint Paul", hash: "#map=16/-41.2780/174.7790" };
 
 // playwright's own chromium, or else the newest headless shell already cached
@@ -156,13 +159,13 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
   const signIn = async (subject, phrase = passphrase) => {
     await openContribute();
     await page.click("#contribute-sign-in");
-    await page.waitForURL(/sign-in\.html/);
+    await page.waitForURL(SIGN_IN);
     await page.locator("#sign-in-preview").waitFor({ state: "visible" });
     await page.fill("#sign-in-preview-passphrase", phrase);
     await page.click(`#sign-in-preview button[data-subject="${subject}"]`);
   };
   const signedIn = async () => {
-    await page.waitForURL(/\/apps\/global\//, { timeout: 20000 });
+    await page.waitForURL(/\/apps\/global\/(#|$)/, { timeout: 20000 });
     await page.waitForFunction(() => document.body.classList.contains("pow-signed-in"), null, { timeout: 30000 });
   };
   const signOut = async () => {
@@ -182,7 +185,7 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
     });
     await step("the sign-in page offers the preview accounts and hides the portal", async () => {
       await page.click("#contribute-sign-in");
-      await page.waitForURL(/sign-in\.html/);
+      await page.waitForURL(SIGN_IN);
       await page.locator("#sign-in-preview").waitFor({ state: "visible" });
       if (await page.locator("#sign-in-portal").isVisible()) throw new Error("the portal link shows on the preview");
     });
@@ -303,7 +306,7 @@ export async function runNoFallback({ site, passphrase, engine = "webkit", local
         await link.click();
         // where the panel answers the click in place, the link's address is
         // followed as a person opening it in a new tab would
-        result.followed = await page.waitForURL(/verification\.html/, { timeout: 10000 }).then(() => "clicked", () => "opened");
+        result.followed = await page.waitForURL(/\/verification(\.html)?(\?|#|$)/, { timeout: 10000 }).then(() => "clicked", () => "opened");
         if (result.followed === "opened") await page.goto(new URL(href, page.url()).href);
         await page.waitForTimeout(5000);
         for (const path of PORTALS) {
