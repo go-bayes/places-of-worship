@@ -6,7 +6,7 @@ An **open case** is a place that someone has put forward and nobody has checked 
 
 ## 1. The screen (one function, every path)
 
-`convex/lib/openCaseScreen.ts` exports `screenOpenCase(input)` and `OPEN_CASE_SCREEN_VERSION` (now `open-case-screen.v1`). `crates/pow-cli/src/export.rs` mirrors it as `open_case_screen`. Both read the same synthetic fixture table, `convex/lib/openCaseScreen.fixtures.json`, and must agree on every row.
+`convex/lib/openCaseScreen.ts` exports `screenOpenCase(input)` and `OPEN_CASE_SCREEN_VERSION` (now `open-case-screen.v1`). `crates/pow-cli/src/export.rs` mirrors it as `open_case_screen`. Both read the same synthetic fixture table, `schemas/fixtures/open-case-screen.v1.json`, and must agree on every row.
 
 Input (all fields structured; nothing is free text except the name and the area label, which are screened):
 
@@ -33,7 +33,7 @@ Held (each with its code):
 - `jurisdiction_not_cleared`: the country is not on `OPEN_CASE_COUNTRIES` (now `NZ` only). A country is added only after its withholding rules are reviewed, so a jurisdiction where worship is prohibited or concealed is held by default.
 - `unclassifiable`: a missing or unknown tradition, precision, venue type or country, or an empty name.
 
-Marae and whare karakia pass (venue types `marae` and `whare_karakia`, and names such as "Te Whare Karakia o Hato Petera" or "Tūrangawaewae Marae"). A community may ask the project to mask, jitter or remove such a place (section 5).
+Marae and whare karakia pass (venue types `marae` and `whare_karakia`, and names of the form "Te Whare Karakia o …" or "… Marae"). A community may ask the project to mask, jitter or remove such a place (section 5).
 
 Every case stores the screen's `{ version, outcome, codes, at }`. The public query and both exports serve a case only when its stored version equals `OPEN_CASE_SCREEN_VERSION` and its outcome is `public`; a case screened under an older version stays out until it is screened again.
 

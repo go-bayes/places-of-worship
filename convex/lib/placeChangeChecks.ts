@@ -116,6 +116,8 @@ const PERSONAL_WORDS = /\b(home address|lives (?:at|in)|his (?:house|home)|her (
 // "tapu" alone is not a hit: it is a word in many church names ("Te Hāhi o te
 // Wairua Tapu"); "wāhi tapu" (a sacred site) is
 const SENSITIVE_WORDS = /\b(restricted|w[aā]hi tapu|secret|private residence|house church in a home|do not publish|sacred site)\b/i;
+// the c9 words on any one text (the open-case screen reads a name with them)
+export const holdsSensitiveWords = (text: string): boolean => SENSITIVE_WORDS.test(text) || SENSITIVE_WORDS.test(text.normalize("NFKC"));
 
 // the c8 screen on any one text: an override reason is released with its
 // change in lanes 1 and 2, so a reviewer's reason is screened the same way
