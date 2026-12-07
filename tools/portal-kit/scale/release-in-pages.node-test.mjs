@@ -13,7 +13,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
-import { awaitingRelease, untilReleased } from "../lib/names.mjs";
+import { awaitingRelease, untilReleased, noDigits } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -96,7 +96,7 @@ async function signedOffSource(source) {
   const attribution = `Synthetic source ${source}`;
   await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic source for the kit" });
   // the label an import carries is the source's own name field (round 5, b1)
-  return (row, name = `Synthetic chapel ${row}`) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
+  return (row, name = noDigits(`Synthetic chapel ${row}`)) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
 }
 async function importRows(source, n, label = "Synthetic chapel") {
   const claim = await signedOffSource(source);
@@ -104,7 +104,7 @@ async function importRows(source, n, label = "Synthetic chapel") {
   const serials = [];
   for (let i = 0; i < n; i += 100) {
     const rows = [];
-    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, `${label} ${j}`) });
+    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: noDigits(`${label} ${j}`), countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, noDigits(`${label} ${j}`)) });
     const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
     serials.push(...results.map((r) => r.serial));
   }
@@ -140,12 +140,11 @@ const tag = () => randomUUID().replace(/[^a-f]/g, "").slice(0, 6).padEnd(6, "k")
 async function stepRelease(n) {
   const source = `kit-r5p-${tag()}`;
   const claimOf = await signedOffSource(source);
-  const letters = (j) => j.toString(26).split("").map((c) => String.fromCharCode(97 + parseInt(c, 26))).join("");
   const serials = [];
   for (let i = 0; i < n; i += 100) {
     const rows = [];
     for (let j = i; j < Math.min(n, i + 100); j += 1) {
-      const name = `Synthetic r5 paged chapel ${letters(j)}`;
+      const name = `Synthetic rh paged chapel ${noDigits(j)}`;
       rows.push({ clientRowId: `p-${j}`, placeKey: "new", placeLabel: name, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists it")], sourceClaim: claimOf(`p-${j}`, name) });
     }
     const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: `${source}-${i}`, rows });

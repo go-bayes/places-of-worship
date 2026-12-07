@@ -12,7 +12,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
-import { confirmingCall } from "../lib/names.mjs";
+import { confirmingCall, noDigits } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -95,7 +95,7 @@ async function signedOffSource(source) {
   const attribution = `Synthetic source ${source}`;
   await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic source for the kit" });
   // the label an import carries is the source's own name field (round 5, b1)
-  return (row, name = `Synthetic chapel ${row}`) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
+  return (row, name = noDigits(`Synthetic chapel ${row}`)) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
 }
 async function importRows(source, n, label = "Synthetic chapel") {
   const claim = await signedOffSource(source);
@@ -103,7 +103,7 @@ async function importRows(source, n, label = "Synthetic chapel") {
   const serials = [];
   for (let i = 0; i < n; i += 100) {
     const rows = [];
-    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, `${label} ${j}`) });
+    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: noDigits(`${label} ${j}`), countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, noDigits(`${label} ${j}`)) });
     const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
     serials.push(...results.map((r) => r.serial));
   }
@@ -294,7 +294,7 @@ test(`b3: about ${SCALE} open changes across lanes and 3 sources read by index o
         // one in ten flagged for a duplicate (lane 2), one in ten sensitive (lane 3)
         const kind = j % 10 === 3 ? 2 : j % 10 === 7 ? 3 : 1;
         // the row number in letters: five digits in a name read as a number pattern (round 5, b1)
-        const name = `Synthetic b3 chapel ${"abc"[s]}-${j.toString(26).split("").map((c) => String.fromCharCode(97 + parseInt(c, 26))).join("")}`;
+        const name = `Synthetic bf chapel ${"abc"[s]}-${noDigits(j)}`;
         rows.push({ clientRowId: `r-${j}`, placeKey: "new", placeLabel: name, countryCode: "NZ", location: here(), nearbyKnown: kind === 2 ? [`osm:n${900000000 + j}`] : [], proposal: [entry("tradition", "christian", kind === 3 ? "the source says do not publish" : "the source lists a chapel")], sourceClaim: claim(`r-${j}`, name) });
         lanes[kind] += 1;
       }
@@ -309,7 +309,7 @@ test(`b3: about ${SCALE} open changes across lanes and 3 sources read by index o
   try {
     // the candidate layer pages through every open new place with no cap
     timings.candidates = await timed(5, () => allPages((cursor) => call("kit-reviewer", "query", "placeChanges:candidates", { cursor, pageSize: 500 })));
-    const mine = timings.candidates.last.items.filter((c) => c.kind === "change" && /^Synthetic b3 chapel /.test(c.label) && c.label.includes(``));
+    const mine = timings.candidates.last.items.filter((c) => c.kind === "change" && /^Synthetic bf chapel /.test(c.label) && c.label.includes(``));
     assert.ok(mine.length >= total, `the candidate layer lists ${mine.length} of ${total}`);
     timings.candidates_first_page = await timed(10, () => call("kit-reviewer", "query", "placeChanges:candidates", { cursor: null, pageSize: 200 }));
     // the sources list: each source's open count exact, from the counter rows
@@ -333,6 +333,9 @@ test(`b3: about ${SCALE} open changes across lanes and 3 sources read by index o
     const pinnedMine = timings.prepareBatch.last.pinned.filter((p) => p.on_rules).length;
     const expected = Math.round((perSource * 2 * 8) / 10);
     assert.ok(pinnedMine >= expected - 2, `pinned ${pinnedMine} on the rules, expected about ${expected}`);
+    // round 5 repair (s5): under 500 ms at the 90th centile on the kit, so a ci
+    // runner about twice as slow stays under the backend's 1 s limit
+    if (!process.env.CI) assert.ok(timings.prepareBatch.p90 < 500, `prepareBatch p90 ${timings.prepareBatch.p90} ms at ${total} open changes (kit limit 500 ms)`);
   } finally {
     // withdraw the scale rows so the later tests' batches stay small
     for (const batch of batches) await call("kit-service", "mutation", "placeChanges:withdrawImport", { importBatchId: batch });

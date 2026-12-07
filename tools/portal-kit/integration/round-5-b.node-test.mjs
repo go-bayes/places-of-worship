@@ -11,7 +11,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
-import { awaitingRelease, untilReleased } from "../lib/names.mjs";
+import { awaitingRelease, untilReleased, noDigits } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -94,7 +94,7 @@ async function signedOffSource(source) {
   const attribution = `Synthetic source ${source}`;
   await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic source for the kit" });
   // the label an import carries is the source's own name field (round 5, b1)
-  return (row, name = `Synthetic chapel ${row}`) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
+  return (row, name = noDigits(`Synthetic chapel ${row}`)) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
 }
 async function importRows(source, n, label = "Synthetic chapel") {
   const claim = await signedOffSource(source);
@@ -102,7 +102,7 @@ async function importRows(source, n, label = "Synthetic chapel") {
   const serials = [];
   for (let i = 0; i < n; i += 100) {
     const rows = [];
-    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, `${label} ${j}`) });
+    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: noDigits(`${label} ${j}`), countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, noDigits(`${label} ${j}`)) });
     const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
     serials.push(...results.map((r) => r.serial));
   }
@@ -218,7 +218,7 @@ test("b1: the nine forms as a new place's label, a name edit or an import's labe
 test("b1: a rules-only batch publishes an import's label only when it is the source's own name; another label goes to lane 2", { skip, timeout: 300000 }, async () => {
   const source = `kit-r5s-${tag()}`;
   const claimOf = await signedOffSource(source);
-  const own = `Synthetic r5 Own Chapel ${tag()}`;
+  const own = `Synthetic rh Own Chapel ${tag()}`;
   const typed = `Synthetic r5 Typed Chapel ${tag()}`;
   const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: `${source}-b`, rows: [
     { clientRowId: "own", placeKey: "new", placeLabel: own, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists it")], sourceClaim: { ...claimOf("own"), verbatim: { name: own } } },
@@ -253,7 +253,7 @@ test("b4: the lead withdraws a source's sign-off; a pending batch of that source
   const licence = "CC BY 4.0";
   const attribution = `Synthetic source ${source}`;
   await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic" });
-  const names = [0, 1].map((j) => `Synthetic r5 Withdrawn Chapel ${tag()} ${"ab"[j]}`);
+  const names = [0, 1].map((j) => `Synthetic rh Withdrawn Chapel ${tag()} ${"ab"[j]}`);
   const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: `${source}-b`, rows: names.map((name, j) => ({ clientRowId: `w${j}`, placeKey: "new", placeLabel: name, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists it")], sourceClaim: { record_ref: `${source}:2026-12:w${j}`, release: "2026-12", licence, attribution, verbatim: { name } } })) });
   const serials = results.map((r) => r.serial);
   const prepared = await call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 });

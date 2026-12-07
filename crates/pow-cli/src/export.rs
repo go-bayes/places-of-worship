@@ -1568,30 +1568,161 @@ fn reads_as_personal_detail(text: &str) -> bool {
     false
 }
 
-/// Whether a place's name reads as an address, a care-of form, a number
-/// pattern (five or more digits, or four or more number words in a row), a
-/// household word or a person by title (convex/lib/placeNames.ts, nameScreen).
+/// A text folded as NFKC folds the forms that matter to the name screens:
+/// full-width letters, digits and signs to their plain forms, and the
+/// ideographic space to a space (convex/lib/placeNames.ts normalises with NFKC).
+fn folded(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\u{FF01}'..='\u{FF5E}' => char::from_u32(c as u32 - 0xFEE0).unwrap_or(c),
+            '\u{3000}' => ' ',
+            _ => c,
+        })
+        .collect()
+}
+
+/// Whether a place's name reads as an address (a house number or a number in
+/// words, a unit, a rural delivery), a care-of form, a number pattern (five or
+/// more digits of any script, or four or more number words in a row), a web
+/// address, a household or residence word or a person by title
+/// (convex/lib/placeNames.ts, nameScreen).
 fn name_reads_as_address_or_number(text: &str) -> bool {
     use std::sync::OnceLock;
     static PATTERNS: OnceLock<Vec<regex::Regex>> = OnceLock::new();
     let patterns = PATTERNS.get_or_init(|| {
         let street = "road|rd|street|st|avenue|ave|lane|ln|drive|dr|place|pl|crescent|cres|terrace|tce|way|close|court|ct|grove|parade|highway|hwy|boulevard|blvd|square|sq|quay|rise|heights|mews|esplanade|esp";
         let number = "zero|oh|o|one|two|three|four|five|six|seven|eight|nine|double|triple";
+        let cardinal = CARDINAL;
         [
             format!(r"(?i)\b\d{{1,5}}[a-z]?(?:[/-]\d{{1,5}}[a-z]?)?,?\s+(?:[\p{{L}}'’-]+\s+){{1,3}}(?:{street})\b"),
-            r"(?i)\b(?:flat|unit|apartment|apt|po box|p\.o\. box|private bag|rd \d{1,2}\b)".to_owned(),
+            format!(r"(?i)\b(?:{cardinal})(?:[\s-]+(?:{cardinal}|and))*\s+(?:[\p{{L}}'’-]+\s+){{1,3}}(?:{street})\b"),
+            r"(?i)\b(?:flat|unit|apartment|apt|po box|p\.o\. box|private bag|rd \d{1,2}\b|rural delivery \d{1,2}\b)".to_owned(),
             r"(?i)\bc\s*/\s*[-o]|\bcare\s+of\b".to_owned(),
             format!(r"(?i)\b(?:{number})\b(?:[\s,.-]+\b(?:{number})\b){{3,}}"),
             r"(?i)\b(?:ring|rang|call|phone|ph|tel|txt|text|mob|mobile|cell)\b\.?\s+(?:[\p{L}.]+\s+){0,2}(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine)\b".to_owned(),
-            r"(?i)\b(?:family home|family'?s (?:house|home)|(?:his|her|their|our|my) (?:house|home)|at home|lounge|garage|living room|front room|bedroom|back ?yard|sleep-?out|granny flat)\b".to_owned(),
+            r"(?i)\b(?:https?://|www\.)\S+|\b[\p{L}\p{N}-]+\.(?:com|org|net|nz|co|io|me|info|church|app|page|site)(?:\.[a-z]{2})?/\S+".to_owned(),
+            r"(?i)\b(?:family home|family'?s (?:house|home)|(?:his|her|their|our|my) (?:house|home)|at home|lounge|garage|living room|sitting room|front room|bedroom|back ?yard|sleep-?out|granny flat|residence|wh[aā]nau whare|family whare)\b".to_owned(),
             r"\b(?:Mr|Mrs|Ms|Miss|MR|MRS)\.?\s+[A-Z]|\bRev(?:d)?\.?\s+[A-Z]\.\s".to_owned(),
         ]
         .iter()
         .filter_map(|p| regex::Regex::new(p).ok())
         .collect()
     });
-    text.chars().filter(char::is_ascii_digit).count() >= 5
-        || patterns.iter().any(|p| p.is_match(text))
+    let text = folded(text);
+    digits_of_any_script(&text) >= 5 || patterns.iter().any(|p| p.is_match(&text))
+}
+
+const CARDINAL: &str = "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
+
+/// The decimal digits of every script in a text (\p{Nd}).
+fn digits_of_any_script(text: &str) -> usize {
+    use std::sync::OnceLock;
+    static ND: OnceLock<Option<regex::Regex>> = OnceLock::new();
+    ND.get_or_init(|| regex::Regex::new(r"\p{Nd}").ok())
+        .as_ref()
+        .map_or_else(
+            || text.chars().filter(char::is_ascii_digit).count(),
+            |re| re.find_iter(text).count(),
+        )
+}
+
+/// Why an import's label may not go out on the rules alone (no reviewer), or
+/// None: the second screen above, then any digit of any script, a number in
+/// words, a web address or a path, a possessive of a person (a saint's
+/// possessive is not one), a person by title or after "with", or a home or
+/// residence word in English or te reo Māori (convex/lib/placeNames.ts,
+/// rulesLabelScreen).
+fn rules_label_refusal(text: &str) -> Option<&'static str> {
+    use std::sync::OnceLock;
+    struct Screens {
+        number_word: regex::Regex,
+        url_or_path: regex::Regex,
+        title: regex::Regex,
+        with_person: regex::Regex,
+        home: regex::Regex,
+        rd: regex::Regex,
+        worship_house: regex::Regex,
+        possessive: regex::Regex,
+        saint_before: regex::Regex,
+    }
+    static SCREENS: OnceLock<Option<Screens>> = OnceLock::new();
+    let screens = SCREENS.get_or_init(|| {
+        Some(Screens {
+            number_word: regex::Regex::new(&format!(r"(?i)\b(?:{CARDINAL}|oh|double|triple)\b")).ok()?,
+            url_or_path: regex::Regex::new(r"(?i)\bdot\s+(?:com|org|net|nz|co|io)\b|://|\bwww\.|[/\\@]|\b[\p{L}\p{N}-]+\.(?:com|org|net|nz|co|io|me|info|church|app|page|site|au|uk)\b").ok()?,
+            title: regex::Regex::new(r"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Rev|Revd|Pastor|Fr|Imam|Rabbi|Sheikh|Pandit|Whaea|Matua|Koro|Kuia)\.?\s+\p{Lu}").ok()?,
+            with_person: regex::Regex::new(r"\b(?:with|hosted by|led by|run by)\s+(\p{Lu}[\p{Ll}\p{M}'’-]+)\s+\p{Lu}[\p{Ll}\p{M}'’-]+").ok()?,
+            home: regex::Regex::new(r"(?i)\b(?:homes?|residences?|residential|house|houses|lounge|sitting[- ]room|living[- ]room|front[- ]room|garage|whare|k[aā]inga|wh[aā]nau|rural delivery)\b").ok()?,
+            rd: regex::Regex::new(r"\bR\.?D\b").ok()?,
+            worship_house: regex::Regex::new(r"(?i)\b(?:meeting[- ]house|house of (?:prayer|god|worship|the lord|praise)|whare karakia|whare k[aā]rakia|whare tapu|whare wh?akapono)\b").ok()?,
+            possessive: regex::Regex::new(r"([\p{L}-]+)['’](s?)").ok()?,
+            saint_before: regex::Regex::new(r"(?i)(?:^|[\s(])(?:st|saint|sainte|ste|sts|saints|san|santa|santo|são|sankt|our lady of)\.?\s+$").ok()?,
+        })
+    });
+    if name_reads_as_address_or_number(text) || reads_as_personal_detail(text) {
+        return Some("an address, a number or a personal detail");
+    }
+    let Some(s) = screens.as_ref() else {
+        return Some("the name screens did not compile");
+    };
+    let t = folded(text);
+    if digits_of_any_script(&t) > 0 {
+        return Some("a digit");
+    }
+    if s.number_word.is_match(&t) {
+        return Some("a number in words");
+    }
+    if s.url_or_path.is_match(&t) {
+        return Some("a web address or a path");
+    }
+    const NOT_A_PERSON: &[&str] = &[
+        "god", "christ", "jesus", "jehovah", "lord", "people", "women", "woman", "men", "children",
+        "seamen", "sailors", "soldiers", "friends", "workers", "pilgrims", "martyrs", "apostles",
+        "saints", "mariners", "nurses", "miners", "citizens", "king", "shepherd", "lady",
+    ];
+    for caps in s.possessive.captures_iter(&t) {
+        let (Some(whole), Some(word), Some(s_part)) = (caps.get(0), caps.get(1), caps.get(2))
+        else {
+            continue;
+        };
+        // an apostrophe inside a word ("O'Brien", "Hawai'i") is not a possessive
+        if t[whole.end()..]
+            .chars()
+            .next()
+            .is_some_and(char::is_alphanumeric)
+        {
+            continue;
+        }
+        let w = word.as_str();
+        if s_part.as_str().is_empty() && !w.to_lowercase().ends_with('s') {
+            continue;
+        }
+        if NOT_A_PERSON.contains(&w.to_lowercase().as_str()) {
+            continue;
+        }
+        if s.saint_before.is_match(&t[..word.start()]) {
+            continue;
+        }
+        return Some("a possessive of a person");
+    }
+    if s.title.is_match(&t) {
+        return Some("a person by title");
+    }
+    if let Some(caps) = s.with_person.captures(&t) {
+        let first = caps.get(1).map_or("", |m| m.as_str());
+        if ![
+            "St", "Saint", "Holy", "Christ", "Our", "All", "The", "God", "Jesus",
+        ]
+        .contains(&first)
+        {
+            return Some("a person's name");
+        }
+    }
+    let plain = s.worship_house.replace_all(&t, " ");
+    if s.home.is_match(&plain) || s.rd.is_match(&plain) {
+        return Some("a home or residence word");
+    }
+    None
 }
 
 /// Whether a link may be published: an http(s) URL with no account part,
@@ -1648,6 +1779,18 @@ fn row_publication_refusals(
     fields(&mut found, "", Some(row), ROW_FIELDS);
     let lane = row.get("lane").and_then(Value::as_i64);
     let lane_three = lane == Some(3);
+    // an import released on the rules alone (no reviewer): its label passes the
+    // rules-label screen, or a reviewer confirms it first (round 5 repair)
+    let on_rules = row.get("author_kind").and_then(Value::as_str) == Some("import")
+        && row.get("review_state").and_then(Value::as_str) == Some("not yet reviewed");
+    let rules_refusal = |v: &str| -> Option<String> {
+        on_rules
+            .then(|| rules_label_refusal(v))
+            .flatten()
+            .map(|why| {
+                format!("an import's name released on the rules with no reviewer that holds {why}")
+            })
+    };
     fields(
         &mut found,
         "source_claim.",
@@ -1727,6 +1870,12 @@ fn row_publication_refusals(
                 found.push(
                     "a name that reads as an address, a number or a personal detail".to_owned(),
                 );
+            } else if let Some(why) = entry
+                .get("value")
+                .and_then(Value::as_str)
+                .and_then(rules_refusal)
+            {
+                found.push(why);
             }
         } else if let Some(value) = entry.get("value") {
             let ok = value
@@ -1763,6 +1912,8 @@ fn row_publication_refusals(
             found.push("a place_label that reads as a personal detail".to_owned());
         } else if label.as_str().is_some_and(name_reads_as_address_or_number) {
             found.push("a place_label that reads as an address or a number".to_owned());
+        } else if let Some(why) = label.as_str().and_then(rules_refusal) {
+            found.push(why);
         }
     }
     found
@@ -2727,6 +2878,74 @@ mod tests {
         ] {
             assert!(!name_reads_as_address_or_number(name), "{name}");
         }
+    }
+
+    #[test]
+    fn an_import_label_on_the_rules_alone_passes_the_rules_label_screen() {
+        // the round-5 verifier's ten forms: refused as an import's label released
+        // on the rules with no reviewer, in any script
+        let bad = [
+            "Bible study with Aroha Ngata",
+            "Worship at the Ngata residence on Rimu Road, Karori",
+            "Prayer meeting at twenty-three Rimu Road",
+            "Hope Chapel \u{FF10}\u{FF12}\u{FF11} \u{FF15}\u{FF15}\u{FF15} \u{FF10}\u{FF11}\u{FF19}\u{FF19}",
+            "Grace Fellowship facebook.com/hemi.tane.5",
+            "Sunday worship in the Tanes' sitting room",
+            "Hope Chapel, hemi dot tane at gmail dot com",
+            "Masjid room \u{0660}\u{0662}\u{0661}\u{0665}\u{0665}\u{0665}\u{0660}\u{0661}\u{0669}\u{0669}",
+            "Karakia at the Tane whānau whare, Rural Delivery 2 Mosgiel",
+            "Cell group -45.33260 169.03500",
+            "The Smiths' house church",
+            "Hope Chapel RD",
+        ];
+        let on_rules = |name: &str, review: &str| {
+            let mut row = public_row(10013, 1);
+            row["author_kind"] = json!("import");
+            row["review_state"] = json!(review);
+            row["place_label"] = json!(name);
+            row
+        };
+        for (i, name) in bad.iter().enumerate() {
+            assert!(rules_label_refusal(name).is_some(), "{name}");
+            let text = refusal_of(
+                on_rules(name, "not yet reviewed"),
+                10013,
+                &format!("rules-{i}"),
+            )
+            .unwrap_or_else(|| panic!("{name}: expected the label refused on the rules"));
+            assert!(
+                text.contains("place_label") || text.contains("on the rules"),
+                "{name}: {text}"
+            );
+        }
+        // ordinary names of places of worship still go out on the rules
+        for name in [
+            "St Mary's Anglican Church",
+            "Te Hāhi Ratana",
+            "Hope Chapel",
+            "Église Saint-Pierre",
+            "Iglesia de San José",
+            "Mesquita Central",
+            "Saint Paul's Cathedral",
+            "Kingdom Hall of Jehovah's Witnesses",
+            "Friends Meeting House",
+            "Te Whare Karakia o Hato Petera",
+        ] {
+            assert_eq!(rules_label_refusal(name), None, "{name}");
+            assert!(
+                refusal_of(on_rules(name, "not yet reviewed"), 10013, "rules-ok").is_none(),
+                "{name}"
+            );
+        }
+        // a reviewer confirmed it: the second screen alone applies
+        assert!(
+            refusal_of(
+                on_rules("Bible study with Aroha Ngata", "reviewed"),
+                10013,
+                "rules-reviewed"
+            )
+            .is_none()
+        );
     }
 
     #[test]

@@ -16,7 +16,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
-import { confirmingCall } from "../lib/names.mjs";
+import { confirmingCall, noDigits } from "../lib/names.mjs";
 
 const cloud = process.env.POW_KIT_CLOUD;
 const stub = process.env.POW_KIT_MODEL_STUB;
@@ -174,7 +174,7 @@ test("r1: a lane-1 batch with a signed-off import releases neither the verbatim 
     assert.equal(card.lane, 3);
   }
   // a clean import from the same source goes through the batch, carrying its licence and attribution only
-  const clean = { clientRowId: "clean", placeKey: "new", placeLabel: `Rr4 Clean Chapel ${source}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [{ facet: "tradition", value: "christian", reason: "the directory lists it (row 41)" }], sourceClaim: { record_ref: `${source}:clean`, release: "2026-12", licence, attribution, verbatim: { name: `Rr4 Clean Chapel ${source}`, note: "listed under the 1960 parish" } } };
+  const clean = { clientRowId: "clean", placeKey: "new", placeLabel: noDigits(`Rr4 Clean Chapel ${source}`), countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [{ facet: "tradition", value: "christian", reason: "the directory lists it (row 41)" }], sourceClaim: { record_ref: `${source}:clean`, release: "2026-12", licence, attribution, verbatim: { name: noDigits(`Rr4 Clean Chapel ${source}`), note: "listed under the 1960 parish" } } };
   const out = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: `${source}-c`, rows: [clean] });
   let bundleId = null;
   for (let a = 0; a < 4 && !bundleId; a++) {

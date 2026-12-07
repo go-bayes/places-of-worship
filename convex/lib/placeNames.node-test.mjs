@@ -17,7 +17,7 @@ registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { nameScreen, typedNames, namesHash, namesConfirmed, laneWithNames } = await import("./placeNames.ts");
+const { nameScreen, rulesLabelScreen, typedNames, namesHash, namesConfirmed, laneWithNames } = await import("./placeNames.ts");
 const { runChecks, laneAfter, holdsPersonalDetail } = await import("./placeChangeChecks.ts");
 const { publicRow } = await import("./placeChangePublic.ts");
 
@@ -89,4 +89,42 @@ test("b1: a confirmation holds only for the names it was given", () => {
   assert.equal(namesConfirmed({ ...row, name_confirmed: { names_hash: namesHash(["St Aidan's"]) } }), true);
   assert.equal(namesConfirmed({ ...row, name_confirmed: { names_hash: namesHash(["St Aidan"]) } }), false);
   assert.equal(namesConfirmed({ ...row, place_label: undefined }), true);
+});
+
+// round 5 repair: an import's label goes out on the rules only when it is the
+// source's own name and passes the rules-label screen; the verifier's ten forms
+// (any script) are names a reviewer confirms (lane 2) or, for a personal
+// detail, lane 3; ordinary church names, a saint's possessive included, pass
+const VERIFIER_TEN = [
+  "Bible study with Aroha Ngata",
+  "Worship at the Ngata residence on Rimu Road, Karori",
+  "Prayer meeting at twenty-three Rimu Road",
+  "Hope Chapel ０２１ ５５５ ０１９９",
+  "Grace Fellowship facebook.com/hemi.tane.5",
+  "Sunday worship in the Tanes' sitting room",
+  "Hope Chapel, hemi dot tane at gmail dot com",
+  "Masjid room ٠٢١٥٥٥٠١٩٩",
+  "Karakia at the Tane whānau whare, Rural Delivery 2 Mosgiel",
+  "Cell group -45.33260 169.03500",
+];
+const ORDINARY = ["St Mary's Anglican Church", "Te Hāhi Ratana", "Hope Chapel", "Église Saint-Pierre", "Iglesia de San José", "Mesquita Central", "St. Joseph's Catholic Church", "Saint Paul's Cathedral", "Kingdom Hall of Jehovah's Witnesses", "Friends Meeting House", "Te Whare Karakia o Hato Petera", "Our Lady's Church", "Masjid Al-Noor"];
+
+test("repair r5: the verifier's ten forms never ride the rules as an import's own name", () => {
+  assert.equal(VERIFIER_TEN.length, 10);
+  for (const name of [...VERIFIER_TEN, "The Smiths' house church", "X's house", "Hope Chapel RD", "Chapel with Mrs Ngata", "Grace Chapel 2", "Chapel of the Twelve"]) {
+    assert.ok(rulesLabelScreen(name), name);
+    assert.deepEqual(typedNames({ isNew: true, authorKind: "import", placeLabel: name, proposal: [], sourceClaim: { verbatim: { name } } }), [name], name);
+  }
+});
+
+test("repair r5: ordinary church names, a saint's possessive included, still ride the rules", () => {
+  for (const name of ORDINARY) {
+    assert.equal(rulesLabelScreen(name), null, name);
+    assert.deepEqual(typedNames({ isNew: true, authorKind: "import", placeLabel: name, proposal: [], sourceClaim: { verbatim: { name } } }), [], name);
+  }
+});
+
+test("repair r5: c8's name screen folds full-width and other scripts' digits and reads the address, web and residence forms", () => {
+  for (const name of ["Hope Chapel ０２１ ５５５ ０１９９", "Masjid room ٠٢١٥٥٥٠١٩٩", "Prayer meeting at twenty-three Rimu Road", "Grace Fellowship facebook.com/hemi.tane.5", "Sunday worship in the Tanes' sitting room", "Worship at the Ngata residence on Rimu Road, Karori", "Karakia at the Tane whānau whare, Rural Delivery 2 Mosgiel", "Cell group -45.33260 169.03500"]) assert.ok(nameScreen(name), name);
+  for (const name of ORDINARY) assert.equal(nameScreen(name), null, name);
 });

@@ -26,11 +26,14 @@ export function sourceOwnName(claim: unknown): string | null {
 }
 
 // the names a person typed, in order (a new place's label, then each proposed
-// name): an import's label or name equal to its source's own name is not
-// typed, and an existing place's label is a copy the browser sends, never
+// name): an import's label or name equal to its source's own name, where that
+// name passes rulesLabelScreen, is not typed, and an existing place's label is a copy the browser sends, never
 // published, so neither is listed
 export function typedNames(input: NameInput): string[] {
-  const own = input.authorKind === "import" ? sourceOwnName(input.sourceClaim) : null;
+  // the source's own name rides the rules only when it passes the rules-label
+  // screen (round 5 repair); otherwise it is a name a reviewer confirms (lane 2)
+  const source = input.authorKind === "import" ? sourceOwnName(input.sourceClaim) : null;
+  const own = source !== null && rulesLabelScreen(source) === null ? source : null;
   const out: string[] = [];
   const label = (input.placeLabel ?? "").trim();
   if (input.isNew && label) out.push(label);
@@ -58,7 +61,13 @@ const STREET = "road|rd|street|st|avenue|ave|lane|ln|drive|dr|place|pl|crescent|
 // a street address: a house number (or range, or flat/number) then one to
 // three words and a street word ("23 Rimu Road", "5 Kowhai St", "2/14 Tui Tce")
 const ADDRESS = new RegExp(`\\b\\d{1,5}[a-z]?(?:[/-]\\d{1,5}[a-z]?)?,?\\s+(?:[\\p{L}'’-]+\\s+){1,3}(?:${STREET})\\b`, "iu");
-const UNIT = /\b(?:flat|unit|apartment|apt|po box|p\.o\. box|private bag|rd \d{1,2}\b)/i;
+const UNIT = /\b(?:flat|unit|apartment|apt|po box|p\.o\. box|private bag|rd \d{1,2}\b|rural delivery \d{1,2}\b)/i;
+// a cardinal number in words (english)
+const CARDINAL = "zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand";
+// a street address with its number in words ("twenty-three Rimu Road")
+const ADDRESS_IN_WORDS = new RegExp(`\\b(?:${CARDINAL})(?:[\\s-]+(?:${CARDINAL}|and))*\\s+(?:[\\p{L}'’-]+\\s+){1,3}(?:${STREET})\\b`, "iu");
+// a web address with a path ("facebook.com/hemi.tane.5", "www.…", "https://…")
+const WEB_PATH = /\b(?:https?:\/\/|www\.)\S+|\b[\p{L}\p{N}-]+\.(?:com|org|net|nz|co|io|me|info|church|app|page|site)(?:\.[a-z]{2})?\/\S+/iu;
 // care of: "c/- J. Smith", "c/o", "care of"
 const CARE_OF = /\bc\s*\/\s*[-o]|\bcare\s+of\b/i;
 // a telephone number in words, or a verb that gives one ("ring Hemi", "mob.")
@@ -66,7 +75,7 @@ const NUMBER_WORD = "zero|oh|o|one|two|three|four|five|six|seven|eight|nine|doub
 const NUMBER_WORDS = new RegExp(`\\b(?:${NUMBER_WORD})\\b(?:[\\s,.-]+\\b(?:${NUMBER_WORD})\\b){3,}`, "i");
 const PHONE_VERB = /\b(?:ring|rang|call|phone|ph|tel|txt|text|mob|mobile|cell)\b\.?\s+(?:[\p{L}.]+\s+){0,2}(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine)\b/iu;
 // words about a household: a home is a private location
-const HOUSEHOLD = /\b(?:family home|family'?s (?:house|home)|(?:his|her|their|our|my) (?:house|home)|at home|lounge|garage|living room|front room|bedroom|back ?yard|sleep-?out|granny flat)\b/i;
+const HOUSEHOLD = /\b(?:family home|family'?s (?:house|home)|(?:his|her|their|our|my) (?:house|home)|at home|lounge|garage|living room|sitting room|front room|bedroom|back ?yard|sleep-?out|granny flat|residence|wh[aā]nau whare|family whare)\b/iu;
 // a person by title ("Mrs Tane's", "Mr Smith", "Rev. J. Tane")
 const TITLE = /\b(?:Mr|Mrs|Ms|Miss|MR|MRS)\.?\s+[A-Z]|\bRev(?:d)?\.?\s+[A-Z]\.\s/;
 
@@ -74,10 +83,13 @@ const TITLE = /\b(?:Mr|Mrs|Ms|Miss|MR|MRS)\.?\s+[A-Z]|\bRev(?:d)?\.?\s+[A-Z]\.\s
 // address, a care-of form, five or more digits, a number in words, a
 // household word or a person by title
 export function nameScreen(text: string): string | null {
-  const t = text.normalize("NFC");
-  if (ADDRESS.test(t) || UNIT.test(t)) return "a street address";
+  // nfkc folds full-width letters and digits to their plain forms; digits of
+  // every script are counted (\p{Nd}), so "０２１…" and "٠٢١…" are read as numbers
+  const t = text.normalize("NFKC");
+  if (ADDRESS.test(t) || UNIT.test(t) || ADDRESS_IN_WORDS.test(t)) return "a street address";
   if (CARE_OF.test(t)) return "a care-of form";
-  if ((t.match(/\d/g) ?? []).length >= 5) return "a number pattern";
+  if ((t.match(/\p{Nd}/gu) ?? []).length >= 5) return "a number pattern";
+  if (WEB_PATH.test(t)) return "a web address";
   if (NUMBER_WORDS.test(t) || PHONE_VERB.test(t)) return "a telephone number";
   if (HOUSEHOLD.test(t)) return "words about a household";
   if (TITLE.test(t)) return "a person by title";
@@ -88,3 +100,54 @@ export function nameScreen(text: string): string | null {
 // number words in a row
 const LONG_NUMBER_WORDS = new RegExp(`\\b(?:${NUMBER_WORD})\\b(?:[\\s,.-]+\\b(?:${NUMBER_WORD})\\b){4,}`, "i");
 export const holdsNumberInWords = (text: string): boolean => LONG_NUMBER_WORDS.test(text);
+
+// ---- the rules-label screen (round 5 repair) ---------------------------------
+// an import's label goes out on the rules alone (lane 1, no reviewer) only when
+// it equals the source's own published name and holds none of the forms below;
+// a label that holds one is a name a reviewer confirms (lane 2). the screen is
+// wide on purpose: a miss here publishes with no person, a hit costs only a
+// reviewer's Confirm. "St Mary's" is a saint's possessive, not a person's
+const NUMBER_WORD_ANY = new RegExp(`\\b(?:${CARDINAL}|oh|double|triple)\\b`, "i");
+const URL_OR_PATH = /\bdot\s+(?:com|org|net|nz|co|io)\b|:\/\/|\bwww\.|[/\\@]|\b[\p{L}\p{N}-]+\.(?:com|org|net|nz|co|io|me|info|church|app|page|site|au|uk)\b/iu;
+// a person by title, then a name
+const TITLE_NAME = /\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Rev|Revd|Pastor|Fr|Imam|Rabbi|Sheikh|Pandit|Whaea|Matua|Koro|Kuia)\.?\s+\p{Lu}/u;
+// a person named after "with", "hosted by", "led by" ("Bible study with Aroha Ngata")
+const WITH_PERSON = /\b(?:with|hosted by|led by|run by)\s+(?!(?:St|Saint|Holy|Christ|Our|All|The|God|Jesus)\b)\p{Lu}[\p{Ll}\p{M}'’-]+\s+\p{Lu}[\p{Ll}\p{M}'’-]+/u;
+// a home or a residence, in english or te reo maori
+const HOME_WORD = /\b(?:homes?|residences?|residential|house|houses|lounge|sitting[- ]room|living[- ]room|front[- ]room|garage|whare|k[aā]inga|wh[aā]nau|rural delivery)\b/iu;
+const RD_WORD = /\bR\.?D\b/;
+// worship phrases that hold a home word and name no home
+const WORSHIP_HOUSE = /\b(?:meeting[- ]house|house of (?:prayer|god|worship|the lord|praise)|whare karakia|whare k[aā]rakia|whare tapu|whare wh?akapono)\b/giu;
+// a possessive after a saint's title is a saint's ("St Mary's", "Saint Paul's")
+const SAINT_BEFORE = /(?:^|[\s(])(?:st|saint|sainte|ste|sts|saints|san|santa|santo|são|sankt|our lady of)\.?\s+$/iu;
+// possessors that are not a household ("Christ's", "Jehovah's Witnesses", "Women's")
+const NOT_A_PERSON = new Set(["god", "christ", "jesus", "jehovah", "lord", "people", "women", "woman", "men", "children", "seamen", "sailors", "soldiers", "friends", "workers", "pilgrims", "martyrs", "apostles", "saints", "mariners", "nurses", "miners", "citizens", "king", "shepherd", "lady"]);
+const POSSESSIVE = /([\p{L}-]+)['’](s?)(?![\p{L}\p{N}])/gu;
+
+function possessiveOfPerson(t: string): boolean {
+  for (const m of t.matchAll(POSSESSIVE)) {
+    const word = m[1]!;
+    // "Tanes'" (a plural possessive) or "Mary's": an apostrophe after a word, then s or nothing
+    if (!m[2] && !/s$/i.test(word)) continue;
+    if (NOT_A_PERSON.has(word.toLowerCase())) continue;
+    if (SAINT_BEFORE.test(t.slice(0, m.index))) continue;
+    return true;
+  }
+  return false;
+}
+
+// why an import's own label cannot go out on the rules alone, or null
+export function rulesLabelScreen(text: string): string | null {
+  const second = nameScreen(text);
+  if (second) return second;
+  const t = text.normalize("NFKC");
+  if (/\p{Nd}/u.test(t)) return "a digit";
+  if (NUMBER_WORD_ANY.test(t)) return "a number in words";
+  if (URL_OR_PATH.test(t)) return "a web address or a path";
+  if (possessiveOfPerson(t)) return "a possessive of a person";
+  if (TITLE_NAME.test(t)) return "a person by title";
+  if (WITH_PERSON.test(t)) return "a person's name";
+  const plain = t.replace(WORSHIP_HOUSE, " ");
+  if (HOME_WORD.test(plain) || RD_WORD.test(plain)) return "a home or residence word";
+  return null;
+}

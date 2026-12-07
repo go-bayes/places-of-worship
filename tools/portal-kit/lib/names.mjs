@@ -10,6 +10,11 @@
 // batch of more than forty changes; the lead's panel reads batchRelease until
 // it is released or refused, and so do these tests. a refusal is thrown with
 // the backend's reason, as the one-step release throws it
+// a fixture's label without digits: an import's label with a digit goes to
+// lane 2 for a reviewer's Confirm (round 5 repair), so a label meant to ride
+// the rules spells its numbers as consonants (0 b, 1 c, 2 d … 9 m)
+export const noDigits = (text) => String(text).replace(/\d/g, (d) => "bcdfghjklm"[Number(d)]);
+
 export function namesToConfirm(path, args, error) {
   if (path !== "placeChanges:decide" || args?.outcome !== "accepted") return null;
   const m = /Confirm the name first: "(.*)"\. A reviewer confirms/.exec(String(error?.message ?? error));
