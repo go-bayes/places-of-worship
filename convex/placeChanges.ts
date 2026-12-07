@@ -1413,6 +1413,19 @@ export const importSources = query({
   },
 });
 
+// the country a new place at this point would be registered under, before
+// it is saved: the same words c3 and the release use (the outlines; a point
+// more than NEAR_KM from every outline is ZZ). any signed-in person
+export const registration = query({
+  args: { location: v.object({ lat: v.number(), lon: v.number() }) },
+  handler: async (ctx, args) => {
+    await requireUser(ctx, SIGNED_IN);
+    const p = args.location;
+    if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon) || Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) throw new Error("The point is not on the earth.");
+    return registrationWords(p);
+  },
+});
+
 // the lead decides a lane-3 (restricted) change one by one: released at a
 // generalised location of stated precision, or withheld with a reason. never
 // in a batch. a release writes a one-change bundle carrying the generalised
