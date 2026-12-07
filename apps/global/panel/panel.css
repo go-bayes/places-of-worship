@@ -1,0 +1,153 @@
+/* signed-in panels, in the main map's tokens (apps/shared/map-shell.css):
+   every colour, type size, radius and typeface below is a token or
+   inherited; tools/portal-kit/tests/panel-tokens counts the exceptions */
+.pow-panel { margin-top: 8px; border-top: 1px solid var(--chrome-line); padding-top: 8px; }
+.pow-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.pow-btn { min-height: 44px; padding: 0 14px; border-radius: var(--r-md); border: 2px solid var(--action); background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-chrome); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.pow-btn-quiet { border-width: 1px; border-color: var(--chrome-line); }
+.pow-btn:focus-visible, .pow-link:focus-visible, .pow-change:focus-visible, .pow-field select:focus-visible, .pow-field textarea:focus-visible, .pow-field input:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-field { display: block; margin: 6px 0; font-size: var(--fs-chrome); color: var(--ink); }
+.pow-field select, .pow-field textarea, .pow-field input { display: block; width: 100%; box-sizing: border-box; font: inherit; margin-top: 2px; color: var(--ink); background: var(--chrome-wash); border: 1px solid var(--chrome-line); border-radius: var(--r-sm); min-height: 36px; }
+.pow-field option { color: var(--ink); background: var(--surface); }
+.pow-claim { border-bottom: 1px solid var(--chrome-wash); padding: 2px 0; }
+.pow-claim-name { font-weight: 600; }
+.pow-now { color: var(--muted); font-size: var(--fs-chrome-xs); }
+.pow-error, .pow-why-not { color: var(--caution); font-size: var(--fs-chrome); }
+.pow-error::before, .pow-why-not::before { content: "⚠ "; }
+.pow-muted, .pow-keys { color: var(--muted); font-size: var(--fs-chrome-xs); }
+.pow-saved { color: var(--ink); font-size: var(--fs-chrome); font-weight: 600; }
+.pow-checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--fs-chrome-xs); }
+.pow-check { padding: 1px 6px; border-radius: var(--r-sm); border: 1px solid var(--chrome-line); }
+.pow-check-fail, .pow-check-flag { border-color: var(--caution); color: var(--caution); }
+.pow-change { border: 1px solid var(--chrome-line); border-radius: var(--r-md); padding: 6px 8px; margin: 6px 0; }
+.pow-change h3, .pow-h { font-size: var(--fs-chrome-lg); margin: 4px 0; }
+.pow-state { text-transform: uppercase; font-size: var(--fs-chrome-xs); letter-spacing: .04em; }
+.pow-proposal, .pow-history, .pow-list { padding-left: 18px; margin: 4px 0; font-size: var(--fs-chrome); }
+.pow-closed > summary { cursor: pointer; color: var(--muted); font-size: var(--fs-chrome); min-height: 32px; }
+.pow-account { margin-bottom: 8px; }
+.pow-link { background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; min-height: 32px; }
+.pow-links .pow-btn { min-height: 36px; }
+.pow-candidate-line { font-weight: 600; }
+/* the one candidate mark and the one draft mark, used on every card */
+.pow-mark { display: inline-block; padding: 0 6px; border-radius: var(--r-pill); border: 1px solid var(--caution); color: var(--caution); font-size: var(--fs-chrome-xs); text-transform: uppercase; letter-spacing: .04em; }
+.pow-mark-draft { border-style: dashed; }
+.pow-hint { margin: 0 0 6px; font-size: var(--fs-chrome-xs); color: var(--caution); }
+/* provenance: one badge per source (name and licence, linking to its
+   attribution), and the review-state mark beside it, apart */
+.pow-prov-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; font-size: var(--fs-chrome-xs); }
+.pow-provenance { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.pow-prov { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 8px; border-radius: var(--r-pill); border: 1px solid var(--chrome-line); color: var(--ink); background: var(--chrome-wash); text-decoration: none; font-size: var(--fs-chrome-xs); }
+a.pow-prov:hover, a.pow-prov:focus-visible { border-color: var(--action); }
+a.pow-prov:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-prov-licence { color: var(--muted); }
+.pow-review { display: inline-block; padding: 0 6px; border-radius: var(--r-sm); border: 1px dashed var(--muted); color: var(--muted); font-size: var(--fs-chrome-xs); }
+.pow-review-done { border-style: solid; border-color: var(--action); color: var(--ink); }
+.pow-filter { border-style: dashed; }
+.pow-fold > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: var(--fs-chrome); font-weight: 600; }
+/* the session note and the nomination pin's bar sit in the map's chrome */
+.pow-session-note, .pow-pin-bar { position: fixed; left: 50%; transform: translateX(-50%); top: var(--safe-top); z-index: 50; max-width: min(92vw, 32rem); background: var(--surface-read); color: var(--ink); border: 1px solid var(--caution); border-radius: var(--r-md); padding: 8px 12px; box-shadow: var(--shadow-2); font-size: var(--fs-chrome); }
+.pow-pin-bar { border-color: var(--action); top: auto; bottom: calc(var(--safe-bottom) + 64px); }
+/* on the phone the session note sits at the foot of the screen, and an open
+   card leaves room for it, so the card's title is never covered */
+@media (max-width: 640px) {
+  .pow-session-note { top: auto; bottom: calc(var(--safe-bottom) + 8px); }
+  body.pow-has-note .place-card-popup .maplibregl-popup-content { padding-bottom: 120px; }
+}
+.pow-session-note a { color: var(--ink); }
+.pow-pin { width: 22px; height: 22px; border-radius: var(--r-pill); background: var(--caution); border: 3px solid var(--surface); box-shadow: var(--shadow-1); cursor: grab; }
+/* a card the panel opened never sits under the map's "Move Closer" hint */
+body.pow-signed-in.card-open #click-hint { visibility: hidden; }
+/* on the phone a signed-in card fills the screen: the map's attribution is
+   hidden while it is open (the card's own licence line stays), and the card
+   is opaque so nothing on the map shows through it */
+@media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
+  body.pow-signed-in.card-open .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
+  body.pow-signed-in .place-card-popup .maplibregl-popup-content { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.pow-sign-in-main { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; font-family: var(--font); }
+.pow-sign-in-main .pow-btn { margin: 4px 8px 4px 0; }
+/* the review queue: a sheet at the side on a laptop, the whole screen on a phone */
+.pow-queue { position: fixed; top: var(--safe-top); right: var(--safe-right); bottom: var(--safe-bottom); width: min(420px, 92vw); overflow-y: auto; z-index: 40; background: var(--surface-read); color: var(--ink); border: 1px solid var(--chrome-line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); padding: 10px 12px; font-size: var(--fs-chrome); }
+.pow-queue-head { justify-content: space-between; align-items: center; }
+.pow-lanes .pow-btn { min-height: 36px; font-size: var(--fs-chrome-xs); }
+/* the sample: compact rows, each one focusable for its R and W keys */
+.pow-sample { padding-left: 18px; margin: 4px 0; }
+.pow-sample > li { margin: 0 0 4px; border-radius: var(--r-md); }
+.pow-sample > li:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-sample .pow-field { margin: 0; padding: 2px 8px 4px; }
+.pow-sample .pow-field > p { margin: 2px 0; }
+.pow-sample legend { font-weight: 600; }
+.pow-sample .pow-links, .pow-sample .pow-verdict { margin: 2px 0; }
+.pow-sample .pow-links .pow-btn { min-height: 32px; padding: 0 8px; font-size: var(--fs-chrome-xs); }
+/* a group of choices, drawn in the map's tokens rather than the browser's box */
+fieldset.pow-field { border: 1px solid var(--chrome-line); border-radius: var(--r-md); padding: 4px 8px 6px; min-width: 0; }
+fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color: var(--ink); }
+@media (max-width: 640px) {
+  .pow-queue { top: 0; right: 0; bottom: 0; left: 0; width: auto; border-radius: 0; }
+  /* the signed-in card on a phone: the decisions first, the checks after them;
+     an ra's editor before the list of their changes */
+  .pow-panel { display: flex; flex-direction: column; }
+  .pow-panel > .pow-saved { order: -1; }
+  .pow-panel-ra > .pow-body { order: 0; }
+  .pow-panel-ra > .pow-changes { order: 1; }
+  .pow-panel-ra > .pow-row { order: 2; }
+  .pow-change { display: flex; flex-direction: column; }
+  .pow-change > * { order: 3; }
+  .pow-change > h3, .pow-change > .pow-prov-line, .pow-change > .pow-proposal { order: 0; }
+  .pow-change > .pow-why-not { order: 1; }
+  .pow-change > .pow-decide { order: 2; }
+  .pow-change > .pow-checks { order: 4; }
+  .pow-change > .pow-error { order: 2; }
+}
+
+/* the sample's Right and Wrong: real radio buttons, drawn as the panel's
+   buttons; the chosen one is filled, Wrong in the caution colour */
+.pow-verdict { gap: 6px; }
+.pow-choice { position: relative; display: inline-flex; }
+.pow-choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pow-choice span { min-height: 44px; min-width: 88px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-md); border: 1px solid var(--chrome-line); color: var(--ink); background: transparent; font-size: var(--fs-chrome); }
+.pow-choice input:focus-visible + span { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-choice-right input:checked + span { border: 2px solid var(--action); background: var(--chrome-wash); font-weight: 600; }
+.pow-choice-wrong input:checked + span { border: 2px solid var(--caution); color: var(--caution); background: var(--chrome-wash); font-weight: 600; }
+.pow-choice input:checked + span::before { content: "✓ "; }
+
+/* a released new place, drawn for signed-in users until the public tiles carry it */
+.pow-mark-released { border-color: var(--action); color: var(--ink); }
+.pow-counts { margin: 6px 0; font-size: var(--fs-chrome); }
+.pow-lane3 { border-top: 1px solid var(--chrome-line); margin-top: 6px; padding-top: 6px; }
+/* the denomination's list: type-ahead choices, each a 44 px target */
+.pow-listbox { list-style: none; margin: 2px 0 6px; padding: 2px; max-height: 15rem; overflow-y: auto; border: 1px solid var(--chrome-line); border-radius: var(--r-sm); background: var(--surface); }
+.pow-option { min-height: 44px; display: flex; align-items: center; padding: 0 10px; cursor: pointer; font-size: var(--fs-chrome); color: var(--ink); border-radius: var(--r-sm); }
+.pow-option:hover, .pow-option-active { background: var(--chrome-wash); outline: 2px solid var(--action); outline-offset: -2px; }
+/* a nomination's country, said before Save */
+.pow-registers-before { margin: 6px 0; font-size: var(--fs-chrome); color: var(--ink); }
+
+/* the contributor's own page: the queue's sheet, its counts, the calendar
+   of contributions by day and the milestones */
+.pow-page { z-index: 41; }
+.pow-page-name { font-size: var(--fs-chrome); }
+.pow-tallies { margin: 4px 0; display: grid; gap: 2px; font-size: var(--fs-chrome); }
+.pow-tallies > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; border-bottom: 1px solid var(--chrome-wash); padding: 2px 0; }
+.pow-tallies dt { min-width: 11rem; color: var(--ink); }
+.pow-tallies dd { margin: 0; }
+.pow-cal-scroll { overflow-x: auto; padding: 4px 2px; border-radius: var(--r-sm); }
+.pow-cal-scroll:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-cal { display: inline-flex; gap: 2px; }
+.pow-cal-week { display: inline-flex; flex-direction: column; gap: 2px; }
+.pow-cal-day { display: inline-block; width: 9px; height: 9px; border-radius: var(--r-sm); background: var(--chrome-wash); border: 1px solid var(--chrome-line); box-sizing: border-box; }
+.pow-cal-day[data-level="1"] { background: var(--action); border-color: var(--action); opacity: .35; }
+.pow-cal-day[data-level="2"] { background: var(--action); border-color: var(--action); opacity: .55; }
+.pow-cal-day[data-level="3"] { background: var(--action); border-color: var(--action); opacity: .75; }
+.pow-cal-day[data-level="4"] { background: var(--action); border-color: var(--action); }
+.pow-cal-future { visibility: hidden; }
+.pow-cal-legend { display: flex; align-items: center; gap: 3px; margin: 2px 0; }
+.pow-cal-summary { font-size: var(--fs-chrome); margin: 4px 0; }
+.pow-badges { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; font-size: var(--fs-chrome); }
+.pow-badge { padding: 2px 8px; border: 1px dashed var(--chrome-line); border-radius: var(--r-md); color: var(--muted); }
+.pow-badge-earned { border: 2px solid var(--action); color: var(--ink); font-weight: 600; }
+.pow-radio { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-chrome); color: var(--ink); }
+.pow-radio input { width: 20px; height: 20px; margin: 0; accent-color: var(--action); }
+.pow-radio input:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+/* a typed name, confirmed on its own before Accept */
+.pow-name-confirm { border: 1px solid var(--caution); border-radius: var(--r-md); padding: 4px 8px; margin: 6px 0; font-size: var(--fs-chrome); }
+.pow-name-confirm[data-name-confirm="confirmed"] { border-color: var(--action); }
