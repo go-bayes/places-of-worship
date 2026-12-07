@@ -832,14 +832,17 @@ export async function start(host) {
     /** @param {string} k */
     function loadMore(k) {
       const p = pages[k];
-      if (!p || p.done || !p.cursor || k === "blocked") return Promise.resolve();
+      // the blocked list pages on its own, from its first page (a null cursor)
+      if (!p || p.done || (!p.cursor && k !== "blocked")) return Promise.resolve();
       if (p.loading) return p.loading;
       p.loading = (async () => {
         try {
-          const res = await call("query", "placeChanges:queue", { state: "open", lane: Number(k), cursor: p.cursor });
+          const res = k === "blocked"
+            ? await call("query", "placeChanges:queue", { blocked: true, cursor: p.cursor })
+            : await call("query", "placeChanges:queue", { state: "open", lane: Number(k), cursor: p.cursor });
           const seen = new Set(byLane[k].map((c) => c.serial));
-          for (const c of res.items) if (laneOfItem(c) === k && !seen.has(c.serial)) byLane[k].push(c);
-          const next = res.pages && res.pages[`open:${k}`];
+          for (const c of res.items) if ((k === "blocked" || laneOfItem(c) === k) && !seen.has(c.serial)) byLane[k].push(c);
+          const next = res.pages && res.pages[k === "blocked" ? "blocked" : `open:${k}`];
           pages[k] = { cursor: next ? next.continue_cursor : null, done: next ? Boolean(next.is_done) : true, loading: null };
           if (res.counts && res.counts.open) counts = { ...counts, ...res.counts.open };
           renderLanes();
@@ -974,6 +977,8 @@ export async function start(host) {
         const p = res.pages && res.pages[`open:${k}`];
         pages[k] = { cursor: p ? p.continue_cursor : null, done: p ? Boolean(p.is_done) : true, loading: null };
       }
+      // blocked changes beyond those the lanes' first pages held are read from the blocked list
+      pages.blocked = { cursor: null, done: total("blocked") <= byLane.blocked.length, loading: null };
       lane = ["1", "2", "3", "blocked"].find((k) => byLane[k].length) || "1";
       renderLanes();
       renderItem();
@@ -1497,7 +1502,8 @@ export async function start(host) {
           });
           const replaced = res.withdrawn ? `, replacing change ${res.withdrawn}, which is withdrawn` : "";
           // a new place has its own key from proposal on: the card reads it
-          if (place.placeKey === "new" && res.place_key) place.placeKey = res.place_key;
+          // (a revised nomination is a new place again, under its new key)
+          if ((place.placeKey === "new" || revising) && res.place_key) place.placeKey = res.place_key;
           try { localStorage.removeItem(key); if (d.basis.trim()) localStorage.setItem(basisKey, d.basis.trim()); } catch {}
           const n = proposal.length;
           // the count is what was written: a repeat writes nothing new

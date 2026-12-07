@@ -614,7 +614,10 @@ export const propose = mutation({
     const replaced = args.revises !== undefined ? await changeOrThrow(ctx, args.revises) : null;
     if (replaced && (replaced.author_user_id !== user._id || replaced.state !== "open")) throw new Error(`Change ${args.revises} is not your open change, so it cannot be revised. Suggest a new change instead.`);
     const { expectedUserKey: _k, clientSubmissionId, ...rest } = args;
-    const placeKey = await resolvePlaceKey(ctx, args.placeKey, true);
+    // a revision of the author's own new place, not yet released, is proposed
+    // again as a new place under its own key; the one it replaces is withdrawn
+    const revisesNew = replaced !== null && isNewOrigin(replaced) && args.placeKey === replaced.place_key;
+    const placeKey = revisesNew ? "new" : await resolvePlaceKey(ctx, args.placeKey, true);
     const out = await insertChange(ctx, user, { ...rest, placeKey, submissionKey: `${user._id}:${clientSubmissionId}` });
     let withdrew: number | null = null;
     if (replaced && !out.repeated) {
