@@ -26,7 +26,7 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261208c";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261208d";
 // the renewal of a preview workos session, loaded only for such a session, so
 // no other sign-in fetches anything more than before
 const WORKOS_RENEW_MODULE = "./workos-renew.js?v=20261208a";
@@ -575,6 +575,14 @@ export async function start(host) {
     // a blur schedules as the person presses Sign out
     BOUND = null;
     purgeAllDrafts();
+    // a workos session on a preview host ends at workos too: the sign-in
+    // page's sign_out route reads the session's id, clears the session and
+    // sends the browser to workos's logout (the extensionless address, which
+    // pages serves without a redirect)
+    if (SESSION_KEY === PREVIEW_SESSION_KEY && /"provider":"workos"/.test(localStorage.getItem(SESSION_KEY) || "")) {
+      location.assign(`${new URL("../sign-in", import.meta.url).href}?sign_out=1&return=${encodeURIComponent(location.href)}`);
+      return;
+    }
     try { localStorage.removeItem(SESSION_KEY); } catch {}
     location.reload();
   };
