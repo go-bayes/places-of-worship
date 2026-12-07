@@ -8,6 +8,8 @@
 //     white ring satellite gets): gated
 //   - the open-case edge against the two strokes of the possible or former
 //     ring (slate outer, white inner): gated
+//   - the hollow centre of the unconfirmed mark against the fill of the
+//     accepted mark of each tradition, by theme: gated
 //   - the open-case edge against each tradition's fill: advisory. the
 //     unconfirmed mark is outlined in its own tradition's colour, so a
 //     tradition close to the edge colour loses the edge as a cue and needs a
@@ -16,7 +18,8 @@
 // colours are read from the sources, never copied here: the tradition
 // palette and the former ring from apps/regions/_shared/region-map.js; the
 // open-case edge from a named constant in open-cases.js or region-map.js
-// (OPEN_CASE_EDGE_COLOUR or OPEN_CASE_EDGE), else a --open-case-edge token
+// (EDGE_AMBER, OPEN_CASE_EDGE_COLOUR or OPEN_CASE_EDGE; with EDGE_DARK and
+// the CENTRE colours by theme when named), else a --open-case-edge token
 // in theme.css, else the open-case amber token --marker-unvalidated.
 // a gated pair below the floor exits 1.
 //
@@ -111,7 +114,16 @@ export function readColours(root) {
   const dotRing = /function dotRingColour\(\) \{\s*return activeBasemapId === "satellite" \? "(#[0-9a-f]{6})" : "(#[0-9a-f]{6})";/.exec(source);
   const accepted = dotRing ? { satellite: dotRing[1], other: dotRing[2] } : { satellite: "#ffffff", other: "#0b0c10" };
   const blocks = themeBlocks(css);
-  const named = constIn(openCases, ["OPEN_CASE_EDGE_COLOUR", "OPEN_CASE_EDGE"]) || constIn(source, ["OPEN_CASE_EDGE_COLOUR", "OPEN_CASE_EDGE"]);
+  const EDGE_NAMES = ["EDGE_AMBER", "OPEN_CASE_EDGE_COLOUR", "OPEN_CASE_EDGE"];
+  const named = constIn(openCases, EDGE_NAMES) || constIn(source, EDGE_NAMES);
+  // the edge's second dash colour, and the hollow centre by theme, when the
+  // module names them
+  const dash = constIn(openCases, ["EDGE_DARK"]);
+  const centreBlock = /\bCENTRE\s*=\s*\{([^}]*)\}/.exec(openCases);
+  const centreOf = (theme) => {
+    const m = centreBlock && new RegExp(theme + "\\s*:\\s*[\"'](#[0-9a-fA-F]{6})[\"']").exec(centreBlock[1]);
+    return m ? m[1].toLowerCase() : null;
+  };
   const edge = {};
   let edgeSource;
   for (const theme of ["dark", "light"]) {
@@ -123,7 +135,8 @@ export function readColours(root) {
   }
   if (!edge.dark || !edge.light) throw new Error("no open-case edge colour found");
   const surface = { dark: tokenIn(blocks.dark, "panel") || "#17202a", light: tokenIn(blocks.light, "panel") || "#ffffff" };
-  return { palette, former: { outer: ring.colour, inner: halo.colour }, accepted, edge, edgeSource, surface };
+  const centre = { dark: centreOf("dark"), light: centreOf("light") };
+  return { palette, former: { outer: ring.colour, inner: halo.colour }, accepted, edge, edgeSource, dash: dash ? dash.colour : null, centre, surface };
 }
 
 export function table(colours) {
@@ -137,11 +150,19 @@ export function table(colours) {
       ["former ring, inner stroke", colours.former.inner, true],
       ...colours.palette.map((p) => [p.key + " fill", p.color, false]),
     ];
-    for (const [name, other, gated] of pairs) {
-      const de = Object.fromEntries(VIEWS.map(([label, kind]) => [label, de2000(sim(hex2rgb(edge), kind), sim(hex2rgb(other), kind))]));
+    const row = (label, a, b, gated, close = "close: the edge does not stand out from this tradition's outline, so a second cue must carry it") => {
+      const de = Object.fromEntries(VIEWS.map(([view, kind]) => [view, de2000(sim(hex2rgb(a), kind), sim(hex2rgb(b), kind))]));
       const min = Math.min(...Object.values(de));
-      rows.push({ theme, pair: "open-case edge " + edge + " / " + name + " " + other, gated, ...de, min, ok: !gated || min >= FLOOR });
-    }
+      rows.push({ theme, pair: label, gated, ...de, min, ok: !gated || min >= FLOOR, close });
+    };
+    for (const [name, other, gated] of pairs) row("open-case edge " + edge + " / " + name + " " + other, edge, other, gated);
+    // the unconfirmed mark is hollow: its centre stands where an accepted
+    // mark of the same tradition is filled
+    const centre = colours.centre && colours.centre[theme];
+    if (centre) for (const p of colours.palette) row("open-case centre " + centre + " / accepted " + p.key + " fill " + p.color, centre, p.color, true);
+    // the edge's second dash is near the accepted ring by design; the dash
+    // pattern, not colour, carries that difference
+    if (colours.dash) row("open-case dark dash " + colours.dash + " / accepted dot ring " + colours.accepted.other, colours.dash, colours.accepted.other, false, "close by design: the dash pattern carries it");
   }
   const surfaces = ["dark", "light"].map((theme) => ({ theme, edge: colours.edge[theme], surface: colours.surface[theme], ratio: contrast(hex2rgb(colours.edge[theme]), hex2rgb(colours.surface[theme])) }));
   return { rows, surfaces };
@@ -154,7 +175,7 @@ export function render(colours, { rows, surfaces }) {
   out.push("");
   out.push("| Theme | Pair | Gated | Ordinary | Deuteranopia | Protanopia | Result |");
   out.push("| --- | --- | --- | --- | --- | --- | --- |");
-  for (const r of rows) out.push("| " + r.theme + " | " + r.pair + " | " + (r.gated ? "yes" : "advisory") + " | " + f(r.ordinary) + " | " + f(r.deuteranopia) + " | " + f(r.protanopia) + " | " + (r.min >= FLOOR ? "apart" : r.gated ? "FAIL" : "close: the edge does not stand out from this tradition's outline, so a second cue must carry it") + " |");
+  for (const r of rows) out.push("| " + r.theme + " | " + r.pair + " | " + (r.gated ? "yes" : "advisory") + " | " + f(r.ordinary) + " | " + f(r.deuteranopia) + " | " + f(r.protanopia) + " | " + (r.min >= FLOOR ? "apart" : r.gated ? "FAIL" : r.close) + " |");
   out.push("");
   for (const s of surfaces) out.push("edge " + s.edge + " on the " + s.theme + " legend surface " + s.surface + ": " + s.ratio.toFixed(2) + ":1" + (s.ratio >= 3 ? "" : " (below 3:1: the mark needs a rim)"));
   return out.join("\n");
