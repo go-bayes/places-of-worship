@@ -119,8 +119,9 @@ for (const engine of ENGINES) {
     // ---- a4: the hard gate's neighbour ---------------------------------------
     test(`a4 (${engine}, ${label}): an account change in another tab clears the queue, its note, the sample's marks and the account box at once, before any lookup; nothing is sent`, { skip: skip || absent(engine) }, async () => {
       // a scene: one open change for the queue, one accepted for the sample
-      await proposeNew("kit-ra", [entry("tradition", "christian")]);
-      const acc = await proposeNew("kit-ra", [entry("tradition", "christian")]);
+      // unnamed, so lane 1 and the sample: a typed name goes to lane 2 (round 5, b1)
+      await proposeNew("kit-ra", [entry("tradition", "christian")], "");
+      const acc = await proposeNew("kit-ra", [entry("tradition", "christian")], "");
       await as("kit-reviewer", "mutation", "placeChanges:decide", { serial: acc.serial, outcome: "accepted", note: "" });
       const t = await open(engine, size);
       await signInAs(t.page, "kit-lead");
@@ -237,7 +238,7 @@ for (const engine of ENGINES) {
 
   // ---- a1 and a3: labels, and open counted apart from accepted -----------------
   test(`a1 and a3 (${engine}, laptop): the queue and the card show labels, never codes; "Open changes" counts open changes only`, { skip: skip || absent(engine) }, async () => {
-    const coded = await proposeNew("kit-ra", [entry("worship_use", "in_use"), entry("denomination", "christian.anglican"), entry("tradition", "christian")]);
+    const coded = await proposeNew("kit-ra", [entry("worship_use", "in_use"), entry("denomination", "christian.anglican"), entry("tradition", "christian")], "");
     const t = await open(engine, LAPTOP);
     await signInAs(t.page, "kit-reviewer");
     const pane = await openQueue(t);
@@ -290,7 +291,7 @@ for (const engine of ENGINES) {
   // ---- a2: the sample ------------------------------------------------------
   test(`a2 (${engine}, laptop): sample items have the map, Directions and Street View; Right and Wrong are the panel's buttons; the release says what came back`, { skip: skip || absent(engine) }, async () => {
     for (let i = 0; i < 2; i += 1) {
-      const a = await proposeNew("kit-ra", [entry("tradition", "christian")]);
+      const a = await proposeNew("kit-ra", [entry("tradition", "christian")], "");
       await as("kit-reviewer", "mutation", "placeChanges:decide", { serial: a.serial, outcome: "accepted", note: "" });
     }
     const t = await open(engine, LAPTOP);

@@ -133,7 +133,7 @@ for (const engine of ENGINES) {
   for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     test(`a5 (${engine}, ${label}): the sample's rows are compact, R and W mark them, and the fieldsets take the map's tokens`, { skip: skip || absent(engine), timeout: 180000 }, async () => {
       for (let i = 0; i < 2; i += 1) {
-        const a = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `a5s-${randomUUID().replace(/-/g, "")}`, placeKey: "new", placeLabel: `Fixture Round4 Chapel ${randomUUID().replace(/[^a-f]/g, "").slice(0, 6)}`, location: inland(), baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: "Signboard and parish notice read so" }], nearbyKnown: [] });
+        const a = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `a5s-${randomUUID().replace(/-/g, "")}`, placeKey: "new", placeLabel: "", location: inland(), baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: "Signboard and parish notice read so" }], nearbyKnown: [] });
         await as("kit-reviewer", "mutation", "placeChanges:decide", { serial: a.serial, outcome: "accepted", note: "" });
       }
       const t = await open(engine, size);
