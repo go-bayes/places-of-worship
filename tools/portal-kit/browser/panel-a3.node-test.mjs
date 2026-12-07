@@ -460,10 +460,18 @@ for (const engine of ENGINES) {
     // read on the place itself: on a shared backend the queue's first page
     // need not hold a change just proposed
     for (const s of [one.serial, two.serial]) assert.equal((await as("kit-lead", "query", "placeChanges:forPlace", { placeKey: `change:${s}` })).changes.find((c) => c.serial === s)?.lane, 3, "a private residence is lane 3");
+    // one item per press: each press waits for the next item before the
+    // next, so presses made while a page loads cannot carry past the change
+    // (on a shared backend lane 3 runs to several pages)
     const find = async (pane, page, serial) => {
       await pane.locator('[data-lane="3"]').click({ timeout: 30000 });
-      for (let i = 0; i < 300 && !(await pane.locator(`.pow-change[data-serial="${serial}"]`).count()); i += 1) await page.keyboard.press("n");
       const item = pane.locator(`.pow-change[data-serial="${serial}"]`);
+      for (let i = 0; i < 300 && !(await item.count()); i += 1) {
+        const shown = await pane.locator(".pow-change").first().getAttribute("data-serial").catch(() => null);
+        await page.keyboard.press("n");
+        const moved = await page.waitForFunction((was) => (document.querySelector(".pow-queue .pow-change")?.getAttribute("data-serial") ?? null) !== was, shown, { timeout: 15000 }).then(() => true, () => false);
+        if (!moved) break;
+      }
       await item.waitFor({ timeout: 5000 });
       return item;
     };

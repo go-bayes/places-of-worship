@@ -52,10 +52,18 @@ async function openQueue(t) {
   await t.page.click("#pow-queue-open");
   return t.page.locator(".pow-queue");
 }
+// one item per press: each press waits for the next item before the next, so
+// presses made while a page loads cannot carry past the change (on a shared
+// backend lane 3 runs to several pages)
 async function find(pane, page, serial) {
   await pane.locator('[data-lane="3"]').click({ timeout: 30000 });
-  for (let i = 0; i < 300 && !(await pane.locator(`.pow-change[data-serial="${serial}"]`).count()); i += 1) await page.keyboard.press("n");
   const item = pane.locator(`.pow-change[data-serial="${serial}"]`);
+  for (let i = 0; i < 300 && !(await item.count()); i += 1) {
+    const shown = await pane.locator(".pow-change").first().getAttribute("data-serial").catch(() => null);
+    await page.keyboard.press("n");
+    const moved = await page.waitForFunction((was) => (document.querySelector(".pow-queue .pow-change")?.getAttribute("data-serial") ?? null) !== was, shown, { timeout: 15000 }).then(() => true, () => false);
+    if (!moved) break;
+  }
   await item.waitFor({ timeout: 5000 });
   return item;
 }
