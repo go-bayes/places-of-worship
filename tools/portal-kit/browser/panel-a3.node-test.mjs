@@ -16,6 +16,7 @@ import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from ".
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 // a denomination from the project's list (c6 checks it), a different one at each
 // call so a value never repeats the place's current one
 const DENOMINATIONS = ["Methodist", "Presbyterian", "Baptist", "Lutheran", "Salvation Army", "Brethren", "Congregational", "Reformed", "Evangelical", "Quaker"];
@@ -96,7 +97,8 @@ async function api(who, kind, path, args) {
   if (out.status !== "success") throw new Error(out.errorMessage);
   return out.value;
 }
-async function as(who, kind, path, args) {
+const as = confirmingCall(asOnce);
+async function asOnce(who, kind, path, args) {
   if (kind === "mutation" && !keys.has(who)) keys.set(who, (await api(who, "query", "placeChanges:session", {})).user_key);
   return api(who, kind, path, kind === "mutation" ? { expectedUserKey: keys.get(who), ...args } : args);
 }
@@ -106,7 +108,7 @@ function somewhereNew() {
   // inland canterbury and otago, on land for c3's outline check
   return { lat: Number((-44.5 + Math.random() * 0.8).toFixed(6)), lon: Number((170.0 + Math.random() * 1.0).toFixed(6)) };
 }
-async function proposeNew(who, proposal, label = `Fixture Round3 Chapel ${randomUUID().slice(0, 6)}`) {
+async function proposeNew(who, proposal, label = `Fixture Round3 Chapel ${randomUUID().replace(/[^a-f]/g, "").slice(0, 6)}`) {
   const location = somewhereNew();
   const r = await as(who, "mutation", "placeChanges:propose", { clientSubmissionId: `a3-${randomUUID().replace(/-/g, "")}`, placeKey: "new", placeLabel: label, location, baseVersion: "v0", basis: "https://example.org/parish-notice", proposal, nearbyKnown: [] });
   return { ...r, label, location };
@@ -491,7 +493,8 @@ for (const engine of ENGINES) {
   // ---- a3: the queue pages, with exact counts -----------------------------------
   test(`a3 (${engine}, laptop): the queue's counts are the backend's exact counts and N reads past the first page`, { skip: skip || absent(engine), timeout: 240000 }, async () => {
     const before = await as("kit-reviewer", "query", "placeChanges:queue", { state: "open", lane: 1 });
-    for (let i = Number(before.counts.open[1]); i < 60; i += 1) await proposeNew("kit-ra", [entry("tradition", "christian")]);
+    // unnamed: a typed name sends a new place to lane 2 (round 5, b1)
+    for (let i = Number(before.counts.open[1]); i < 60; i += 1) await proposeNew("kit-ra", [entry("tradition", "christian")], "");
     const now = await as("kit-reviewer", "query", "placeChanges:queue", { state: "open", lane: 1 });
     const exact = Number(now.counts.open[1]);
     assert.ok(exact >= 60);

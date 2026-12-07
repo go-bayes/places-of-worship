@@ -13,6 +13,7 @@ import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from ".
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
 const OUT = join(ROOT, "tools/portal-kit/out");
@@ -66,14 +67,15 @@ async function api(who, kind, path, args) {
   if (out.status !== "success") throw new Error(out.errorMessage);
   return out.value;
 }
-async function as(who, kind, path, args) {
+const as = confirmingCall(asOnce);
+async function asOnce(who, kind, path, args) {
   if (kind === "mutation" && !keys.has(who)) keys.set(who, (await api(who, "query", "placeChanges:session", {})).user_key);
   return api(who, kind, path, kind === "mutation" ? { expectedUserKey: keys.get(who), ...args } : args);
 }
 // a new place inland in the south island, far from the fixture's places
 const inland = () => ({ lat: Number((-44.5 + Math.random() * 0.8).toFixed(6)), lon: Number((170.0 + Math.random()).toFixed(6)) });
 async function proposeNew(reason, location) {
-  return as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `a3r4-${randomUUID().replace(/-/g, "")}`, placeKey: "new", placeLabel: `Fixture Round4 Hall ${randomUUID().slice(0, 6)}`, ...(location ? { location } : {}), baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason }], nearbyKnown: [] });
+  return as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `a3r4-${randomUUID().replace(/-/g, "")}`, placeKey: "new", placeLabel: `Fixture Round4 Hall ${randomUUID().replace(/[^a-f]/g, "").slice(0, 6)}`, ...(location ? { location } : {}), baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason }], nearbyKnown: [] });
 }
 
 for (const engine of ENGINES) {

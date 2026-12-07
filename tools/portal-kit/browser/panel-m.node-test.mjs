@@ -14,6 +14,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
 import { STUB_MODEL, STUB_VERSION } from "../lib/model-stub.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
 const OUT = join(ROOT, "tools/portal-kit/out");
@@ -69,7 +70,8 @@ async function api(who, kind, path, args) {
   if (out.status !== "success") throw new Error(out.errorMessage);
   return out.value;
 }
-async function as(who, kind, path, args) {
+const as = confirmingCall(asOnce);
+async function asOnce(who, kind, path, args) {
   if (kind === "mutation" && !keys.has(who)) keys.set(who, (await api(who, "query", "placeChanges:session", {})).user_key);
   return api(who, kind, path, kind === "mutation" ? { expectedUserKey: keys.get(who), ...args } : args);
 }
@@ -84,7 +86,7 @@ for (const engine of ENGINES) {
       let { card, placeKey } = await openCathedral(t.page);
       await as("kit-reviewer", "mutation", "judgements:setJudging", { placeKey, on: false });
       const { version } = await as("kit-reviewer", "query", "placeChanges:forPlace", { placeKey });
-      const change = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `m-${randomUUID().replace(/-/g, "")}`, placeKey, placeLabel: CATHEDRAL.name, baseVersion: version, basis: "https://example.org/m", proposal: [{ facet: "denomination", value: ["Methodist", "Presbyterian", "Baptist", "Lutheran", "Brethren"][Date.now() % 5], reason: `parish notice ${randomUUID().slice(0, 8)} [stub:flag-C4]` }] });
+      const change = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `m-${randomUUID().replace(/-/g, "")}`, placeKey, placeLabel: CATHEDRAL.name, baseVersion: version, basis: "https://example.org/m", proposal: [{ facet: "denomination", value: ["Methodist", "Presbyterian", "Baptist", "Lutheran", "Brethren"][Date.now() % 5], reason: `parish notice ${randomUUID().replace(/[^a-f]/g, "").slice(0, 8)} [stub:flag-C4]` }] });
       // a person's identical open proposal returns the first change, which an earlier engine or size may already have had read
       assert.notEqual(change.repeated, true, "the scene's change is new");
       await t.page.keyboard.press("Escape");
