@@ -918,7 +918,15 @@ export async function openBatchReview(host) {
     sending = true;
     clearTimeout(retryTimer);
     try {
-      for (const p of box.read()) {
+      // the outbox is read again before each send, so a decision made while
+      // an earlier one is in flight goes in the same pass; each entry is
+      // tried once a pass (a refusal leaves the outbox, a lost connection
+      // ends the pass and the retry timer starts another)
+      const tried = new Set();
+      for (;;) {
+        const p = box.read().find((x) => !tried.has(x.key));
+        if (!p) break;
+        tried.add(p.key);
         if (!navigator.onLine) throw new TypeError("offline");
         try {
           const res = p.op === "decide" ? await api.decide(p.args) : await api.later(p.args);
