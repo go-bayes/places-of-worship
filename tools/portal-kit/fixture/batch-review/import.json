@@ -1,0 +1,2209 @@
+{
+ "batches": [
+  {
+   "batch": {
+    "batch_id": "fx-isles:2026-01:batch-01",
+    "card_count": 5,
+    "import_digest": "sha256:8b23ef519d9b61a442a6f6bc58ca5bcca78dafc4144733e1fd18f940ea4b32c5",
+    "label": "fixture-isles",
+    "licence": {
+     "line": "fixture terms (Fixture Survey Office (fictitious)); licence status: needs_review",
+     "status": "needs_review"
+    },
+    "manifest_hash": "sha256:670fe2509471b3776a9284c52b7cbea38647da2b34e59aee0d5bb0e97469bbf2",
+    "prior_draws": 0,
+    "review_location": "preview",
+    "screen_code": {
+     "commit": "fixture-screen-code",
+     "dirty": false
+    },
+    "source_id": "fx-isles"
+   },
+   "cards": [
+    {
+     "candidate_ref": "candidate:fx-isles:R0002",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "held"
+       },
+       {
+        "label": "Holds",
+        "value": "sensitivity flag"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "access_controlled_without_agreement; publishing its exact location could cause harm (for example a marae, an urupā or a private home)"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Licence",
+        "value": "fixture terms (Fixture Survey Office (fictitious)); licence status: needs_review"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:ff3654eeed95f4f82a3da94f57dad2788990c4d3589bbe669dd1e2bceef12cee"
+       },
+       {
+        "label": "Verified by",
+        "value": "1 source: fx-isles"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Claim 1: denomination",
+        "value": "Fixture Grove Tradition (taxonomy_gap). Tern Point Grove Shrine (fixture) belongs to the community the source names. Judges: supported (medium): The register names the tradition."
+       },
+       {
+        "label": "Evidence for claim 1",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0002: (excerpt none)"
+       },
+       {
+        "label": "Claim 2: existence",
+        "value": "exists. The source lists Tern Point Grove Shrine (fixture) under worship category code W1; the claim tests whether Tern Point Grove Shrine (fixture) is a place of worship under the operational definition. Judges: supported (medium): Register and gazette agree that the grove exists."
+       },
+       {
+        "label": "Evidence for claim 2",
+        "value": "https://fixture.invalid/gazette/tern-point: Fixture gazette (fictitious): the grove at Tern Point is tended by its members, who ask visitors to keep away.\n"
+       },
+       {
+        "label": "Evidence for claim 2",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0002: (excerpt none)"
+       },
+       {
+        "label": "Claim 3: location",
+        "value": "-48.8801, -123.4102 (source_coordinates). Tern Point Grove Shrine (fixture) stands at the coordinates the source gives. Judges: plausible (low): Coordinates are the register's own; the access note asks that they not be published."
+       },
+       {
+        "label": "Evidence for claim 3",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0002: (excerpt none)"
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-01-15. The source lists Tern Point Grove Shrine (fixture) under worship category code W1 at its observation (2026-01-15); the pipeline reads this as in use for worship. Judges: likely_active (medium): Listed under the worship code at the observation date."
+       },
+       {
+        "label": "Evidence for claim 4",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0002: (excerpt none)"
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "The source lists it.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Flagged: access controlled without agreement.",
+        "Flagged: publishing its exact location could cause harm (for example a marae, an urupā or a private home)."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.8801,
+       "lon": -123.4102
+      },
+      "name": "Tern Point Grove Shrine (fixture)",
+      "tiles": "barred"
+     },
+     "card_hash": "sha256:ff3654eeed95f4f82a3da94f57dad2788990c4d3589bbe669dd1e2bceef12cee",
+     "flags": [
+      "access_controlled_without_agreement",
+      "precise_location_harm"
+     ],
+     "group": "needs_you",
+     "holds": [
+      "sensitivity_flag"
+     ],
+     "needs_evidence_on_yes": true,
+     "preview_card_digest": "sha256:59ca7821b27c02d3aeeab3372b0c1ea22a79e481526f23e91ab0132407a1b329",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 1
+    },
+    {
+     "candidate_ref": "candidate:fx-isles:R0003",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "held"
+       },
+       {
+        "label": "Holds",
+        "value": "conflict with OpenStreetMap"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Licence",
+        "value": "fixture terms (Fixture Survey Office (fictitious)); licence status: needs_review"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:0e2363f72fb17bbfaec5f7cafeb9ea2f405643a62295e57cfcae4ad142752038"
+       },
+       {
+        "label": "Verified by",
+        "value": "2 sources: fx-isles, fx-osm"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/-1003, 37 m"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Driftwood Meeting House (fixture)"
+       },
+       {
+        "label": "Conflict",
+        "value": "worship use at observation: the source says worship is active; the entry is tagged only under lifecycle prefixes (disused:amenity)"
+       },
+       {
+        "label": "Claim 1: denomination",
+        "value": "Fixture Society of Friends (provisional). Driftwood Meeting House (fixture) belongs to the community the source names. Judges: supported (medium): The register names the community; mapped provisionally to christian.quaker."
+       },
+       {
+        "label": "Evidence for claim 1",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0003: (excerpt none)"
+       },
+       {
+        "label": "Claim 2: existence",
+        "value": "exists. The source lists Driftwood Meeting House (fixture) under worship category code W1; the claim tests whether Driftwood Meeting House (fixture) is a place of worship under the operational definition. Judges: supported (medium): Register and the OpenStreetMap-shaped extract both list the house."
+       },
+       {
+        "label": "Evidence for claim 2",
+        "value": "a417ae45eaae452f0c33ec5a7db43623ab5667e684977eee6e011e17b66c1930#node/-1003: (excerpt none)"
+       },
+       {
+        "label": "Evidence for claim 2",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0003: (excerpt none)"
+       },
+       {
+        "label": "Claim 3: location",
+        "value": "-48.8655, -123.3787 (source_coordinates). Driftwood Meeting House (fixture) stands at the coordinates the source gives. Judges: plausible (medium): The two positions lie about 40 m apart."
+       },
+       {
+        "label": "Evidence for claim 3",
+        "value": "a417ae45eaae452f0c33ec5a7db43623ab5667e684977eee6e011e17b66c1930#node/-1003: (excerpt none)"
+       },
+       {
+        "label": "Evidence for claim 3",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0003: (excerpt none)"
+       },
+       {
+        "label": "Claim 4: opening",
+        "value": "in 1921, to the year. Worship at Driftwood Meeting House (fixture) began in 1921. Judges: supported (medium): The register gives the year."
+       },
+       {
+        "label": "Evidence for claim 4",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0003: (excerpt none)"
+       },
+       {
+        "label": "Claim 5: worship use at observation",
+        "value": "in use on 2026-01-15. The source lists Driftwood Meeting House (fixture) under worship category code W1 at its observation (2026-01-15); the pipeline reads this as in use for worship. Judges: unknown (low): The register lists worship use; the extract tags the feature disused. The two disagree."
+       },
+       {
+        "label": "Evidence for claim 5",
+        "value": "a417ae45eaae452f0c33ec5a7db43623ab5667e684977eee6e011e17b66c1930#node/-1003: (excerpt none)"
+       },
+       {
+        "label": "Evidence for claim 5",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0003: (excerpt none)"
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "The source lists it.",
+        "An OpenStreetMap entry lies 37 m away, named \"Driftwood Meeting House (fixture)\".",
+        "Held for your read: conflict with OpenStreetMap."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/-1003"
+       }
+      ],
+      "location": {
+       "lat": -48.8655,
+       "lon": -123.3787
+      },
+      "name": "Driftwood Meeting House (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:0e2363f72fb17bbfaec5f7cafeb9ea2f405643a62295e57cfcae4ad142752038",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [
+      "osm_conflict"
+     ],
+     "needs_evidence_on_yes": true,
+     "preview_card_digest": "sha256:296fb6e35ff69c318583acaca7c21031c2199a48f945277dc7db7bf2d76ba169",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 2
+    },
+    {
+     "candidate_ref": "candidate:fx-isles:R0005",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "unconfirmed"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Licence",
+        "value": "fixture terms (Fixture Survey Office (fictitious)); licence status: needs_review"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:50663778d3ed424db967c57833326b53008bdfa8d6f8323271568df84e8911d4"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Lantern House of Prayer (fixture); the claim tests whether Lantern House of Prayer (fixture) is a place of worship under the operational definition. Judges: unclear (low): Found by a worship term in the name only; the planned lookup was not run."
+       },
+       {
+        "label": "Evidence for claim 1",
+        "value": "web_search: Lantern House of Prayer (fixture): (excerpt none)"
+       },
+       {
+        "label": "Evidence for claim 1",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0005: (excerpt none)"
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.9012, -123.385 (source_coordinates). Lantern House of Prayer (fixture) stands at the coordinates the source gives. Judges: plausible (low): Coordinates are the register's own."
+       },
+       {
+        "label": "Evidence for claim 2",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0005: (excerpt none)"
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-01-15. The adapter's rule name_term read name in the source's record of Lantern House of Prayer (fixture) as a place of worship; the pipeline reads this as in use for worship at the source's observation (2026-01-15). Judges: unknown (low): Not listed under the worship code; nothing else was checked."
+       },
+       {
+        "label": "Evidence for claim 3",
+        "value": "web_search: Lantern House of Prayer (fixture): (excerpt none)"
+       },
+       {
+        "label": "Evidence for claim 3",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0005: (excerpt none)"
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "The source lists it.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Held for your read: judgment in doubt; low prior."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.9012,
+       "lon": -123.385
+      },
+      "name": "Lantern House of Prayer (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:50663778d3ed424db967c57833326b53008bdfa8d6f8323271568df84e8911d4",
+     "flags": [],
+     "group": "other",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:7dc735f87bf149615462fa509f38ea8b22f9933c707db9f1768892bcd0aa0913",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 3
+    },
+    {
+     "candidate_ref": "candidate:fx-isles:R0004",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "unconfirmed"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Licence",
+        "value": "fixture terms (Fixture Survey Office (fictitious)); licence status: needs_review"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:67e45293c1498a59479899aaa885a287c5c2349ed618f8996a843b9f4f51ceae"
+       },
+       {
+        "label": "Verified by",
+        "value": "1 source: fx-isles"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Claim 1: denomination",
+        "value": "Fixture Episcopal Communion (provisional). Church of Saint Nobody (fixture) belongs to the community the source names. Judges: supported (medium): The register names the communion; mapped provisionally to christian.anglican."
+       },
+       {
+        "label": "Evidence for claim 1",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0004: (excerpt none)"
+       },
+       {
+        "label": "Claim 2: existence",
+        "value": "exists. The source lists Church of Saint Nobody (fixture) under worship category code W1; the claim tests whether Church of Saint Nobody (fixture) is a place of worship under the operational definition. Judges: supported (high): Register and almanac both describe the church."
+       },
+       {
+        "label": "Evidence for claim 2",
+        "value": "https://fixture.invalid/almanac/church-of-saint-nobody: (excerpt withdrawn)"
+       },
+       {
+        "label": "Evidence for claim 2",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0004: (excerpt none)"
+       },
+       {
+        "label": "Claim 3: location",
+        "value": "-48.8933, -123.4011 (source_coordinates). Church of Saint Nobody (fixture) stands at the coordinates the source gives. Judges: plausible (medium): Coordinates are the register's own."
+       },
+       {
+        "label": "Evidence for claim 3",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0004: (excerpt none)"
+       },
+       {
+        "label": "Claim 4: opening",
+        "value": "in 1850, to the year. Worship at Church of Saint Nobody (fixture) began in 1850. Judges: not_supported (medium): The almanac dates first worship to 1873, after the register's 1850."
+       },
+       {
+        "label": "Evidence for claim 4",
+        "value": "https://fixture.invalid/almanac/church-of-saint-nobody: (excerpt withdrawn)"
+       },
+       {
+        "label": "Evidence for claim 4",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0004: (excerpt none)"
+       },
+       {
+        "label": "Claim 5: worship use at observation",
+        "value": "in use on 2026-01-15. The source lists Church of Saint Nobody (fixture) under worship category code W1 at its observation (2026-01-15); the pipeline reads this as in use for worship. Judges: likely_active (medium): Listed under the worship code at the observation date."
+       },
+       {
+        "label": "Evidence for claim 5",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0004: (excerpt none)"
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "The source lists it.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "Source page (claim 2)",
+        "url": "https://fixture.invalid/almanac/church-of-saint-nobody"
+       },
+       {
+        "label": "Source page (claim 4)",
+        "url": "https://fixture.invalid/almanac/church-of-saint-nobody"
+       }
+      ],
+      "location": {
+       "lat": -48.8933,
+       "lon": -123.4011
+      },
+      "name": "Church of Saint Nobody (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:67e45293c1498a59479899aaa885a287c5c2349ed618f8996a843b9f4f51ceae",
+     "flags": [],
+     "group": "other",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:ef6bf378d9ebce07be79db145db99fce148a624816002f59d01add8eec15049c",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 4
+    },
+    {
+     "candidate_ref": "candidate:fx-isles:R0001",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "agreed"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Licence",
+        "value": "fixture terms (Fixture Survey Office (fictitious)); licence status: needs_review"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:0c1aa058cf52c15da10f0610b4f77a4d1555ed9433c8f55e782cedb6ecf127d2"
+       },
+       {
+        "label": "Verified by",
+        "value": "1 source: fx-isles"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Claim 1: denomination",
+        "value": "Fixture Reformed Fellowship (taxonomy_gap). Chapel of the Quiet Shoal (fixture) belongs to the community the source names. Judges: supported (medium): The register names the community; the taxonomy has no code for it."
+       },
+       {
+        "label": "Evidence for claim 1",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0001: (excerpt none)"
+       },
+       {
+        "label": "Claim 2: existence",
+        "value": "exists. The source lists Chapel of the Quiet Shoal (fixture) under worship category code W1; the claim tests whether Chapel of the Quiet Shoal (fixture) is a place of worship under the operational definition. Judges: supported (medium): The register lists the chapel under the worship code."
+       },
+       {
+        "label": "Evidence for claim 2",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0001: (excerpt none)"
+       },
+       {
+        "label": "Claim 3: location",
+        "value": "-48.8712, -123.3921 (source_coordinates). Chapel of the Quiet Shoal (fixture) stands at the coordinates the source gives. Judges: plausible (medium): Coordinates are the register's own."
+       },
+       {
+        "label": "Evidence for claim 3",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0001: (excerpt none)"
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-01-15. The source lists Chapel of the Quiet Shoal (fixture) under worship category code W1 at its observation (2026-01-15); the pipeline reads this as in use for worship. Judges: likely_active (medium): Listed under the worship code at the observation date."
+       },
+       {
+        "label": "Evidence for claim 4",
+        "value": "0703f088f4d28db5b808a24e7136236b4b3689318e743a64a00148331885279e#record_id=R0001: (excerpt none)"
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "The source lists it.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.8712,
+       "lon": -123.3921
+      },
+      "name": "Chapel of the Quiet Shoal (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:0c1aa058cf52c15da10f0610b4f77a4d1555ed9433c8f55e782cedb6ecf127d2",
+     "flags": [],
+     "group": "other",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:e269b589f7e0cd71a13eedf36c82ca74e715e6cee695e517b1134264a3fe7197",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 5
+    }
+   ],
+   "counts": {
+    "needs_you": 2,
+    "other": 3,
+    "ready": 0
+   }
+  },
+  {
+   "batch": {
+    "batch_id": "fx-firstpass:2026-12:batch-01",
+    "card_count": 12,
+    "import_digest": "sha256:8b631ee9bffa2573d62204f7a774c263b11c1d4b35fe2d03156ca0ccd4b256e8",
+    "label": "fixture-first-pass",
+    "licence": {
+     "line": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted",
+     "status": "accepted"
+    },
+    "manifest_hash": "sha256:056410937ccb5fe257145fea02990213c7e20fc1d7996e594aa0379b04a2b2cf",
+    "prior_draws": 0,
+    "review_location": "preview",
+    "screen_code": {
+     "commit": "fixture-screen-code",
+     "dirty": false
+    },
+    "source_id": "fx-firstpass"
+   },
+   "cards": [
+    {
+     "candidate_ref": "candidate:fx-firstpass:F007",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "held"
+       },
+       {
+        "label": "Holds",
+        "value": "sensitivity flag"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "publishing its exact location could cause harm (for example a marae, an urupā or a private home)"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:9a4b258875cf42c0a87ed0481fd7856a0c2b6fd6a798663e79f2a9f5546d84a3"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Shrine'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Quiet Garden Shrine (fixture) under its category 'Shrine'; the claim tests whether Quiet Garden Shrine (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.83, -123.33 (source_coordinates). Quiet Garden Shrine (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Quiet Garden Shrine (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Flagged: publishing its exact location could cause harm (for example a marae, an urupā or a private home)."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.83,
+       "lon": -123.33
+      },
+      "name": "Quiet Garden Shrine (fixture)",
+      "tiles": "barred"
+     },
+     "card_hash": "sha256:9a4b258875cf42c0a87ed0481fd7856a0c2b6fd6a798663e79f2a9f5546d84a3",
+     "flags": [
+      "precise_location_harm"
+     ],
+     "group": "needs_you",
+     "holds": [
+      "sensitivity_flag"
+     ],
+     "needs_evidence_on_yes": true,
+     "preview_card_digest": "sha256:551c33b0d545dec53855fb9301dcb9dc99042afc439dc8f3e16dec159c4ac610",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 1
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F009",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "held"
+       },
+       {
+        "label": "Holds",
+        "value": "conflict with OpenStreetMap"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:68f7585e4ed9d6a62622030c08207ee898a39e93080ab1a0170efaeeb6c08bc0"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/1009, 7 m"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Crossroads Prayer House (fixture); religion: muslim"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Church'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Matched by distance and name: OpenStreetMap node/1009 lies 7 m away, name similarity 1.00."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Conflict",
+        "value": "denomination: the source's tradition is religion=christian; the entry is tagged religion=muslim"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Crossroads Prayer House (fixture) under its category 'Church'; the claim tests whether Crossroads Prayer House (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.85, -123.35 (source_coordinates). Crossroads Prayer House (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Crossroads Prayer House (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "An OpenStreetMap entry lies 7 m away, named \"Crossroads Prayer House (fixture)\".",
+        "Held for your read: conflict with OpenStreetMap."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/1009"
+       }
+      ],
+      "location": {
+       "lat": -48.85,
+       "lon": -123.35
+      },
+      "name": "Crossroads Prayer House (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:68f7585e4ed9d6a62622030c08207ee898a39e93080ab1a0170efaeeb6c08bc0",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [
+      "osm_conflict"
+     ],
+     "needs_evidence_on_yes": true,
+     "preview_card_digest": "sha256:7062ddf3773c236a4626d710ae52a9cbed14e881003e2b332ebef8289232dc26",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 2
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F008",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Read reasons",
+        "value": "the name may hold personal data"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:c8c47e35c25e5b8f1ad43dec7b36e71c80df5a4db19da45a6c35a74185f3bbbe"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Church'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Pastor Hemi Fixture Fellowship under its category 'Church'; the claim tests whether Pastor Hemi Fixture Fellowship is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.84, -123.34 (source_coordinates). Pastor Hemi Fixture Fellowship stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Pastor Hemi Fixture Fellowship as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Held for your read: the name may hold personal data."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.84,
+       "lon": -123.34
+      },
+      "name": "Pastor Hemi Fixture Fellowship",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:c8c47e35c25e5b8f1ad43dec7b36e71c80df5a4db19da45a6c35a74185f3bbbe",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:a766e4975bf7c5a4a09fffe43941a93a935dee4000b824a6ba9295330093b1a6",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 3
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F011",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Read reasons",
+        "value": "more than one OpenStreetMap entry could be this place"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:f44493876fda76cb327314a5ba94206bfa9fcb430d049bf0887c1fbf87fe9045"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unresolved osm:node/1011;osm:node/1012"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Hall'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Unresolved: 2 OpenStreetMap entries could be this place (node/1011 at 13 m; node/1012 at 13 m); none is chosen."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Hill Hall (fixture) under its category 'Hall'; the claim tests whether Hill Hall (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.8341, -123.3341 (source_coordinates). Hill Hall (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Hill Hall (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "More than one OpenStreetMap entry is nearby, and the match was left open.",
+        "Held for your read: more than one OpenStreetMap entry could be this place."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.8341,
+       "lon": -123.3341
+      },
+      "name": "Hill Hall (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:f44493876fda76cb327314a5ba94206bfa9fcb430d049bf0887c1fbf87fe9045",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:1a844ddf2f5e2c9dcba95c93b293f5aadb908930263a658f1bcd6bbd29bc759d",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 4
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F012",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Read reasons",
+        "value": "the matched OpenStreetMap entry has another name; no location yet"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:02c7a8424cfc2ac4912c17d74075c7e28bbb52316aa611d71c88a4b85ca1acbd"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/1011"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Hill Hall (fixture)"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Parish'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Matched by identifier: the source names OpenStreetMap node/1011."
+       },
+       {
+        "label": "Location state",
+        "value": "no location yet"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Saint Ana Parish (fixture) under its category 'Parish'; the claim tests whether Saint Ana Parish (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Saint Ana Parish (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "An OpenStreetMap entry lies 0 m away, named \"Hill Hall (fixture)\"; the names differ.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/1011"
+       }
+      ],
+      "name": "Saint Ana Parish (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:02c7a8424cfc2ac4912c17d74075c7e28bbb52316aa611d71c88a4b85ca1acbd",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:d09273d4d66de8a4cd2bef31b6723e7bebac78d4702d5c512ff21bab375469f8",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 5
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F005",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "unknown"
+       },
+       {
+        "label": "Read reasons",
+        "value": "possible duplicate within the source"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:8b7665bf842b0c04e194d08336e6d914ccec15e67185b9c53a04b5af58fe514f"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Chapel'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Possible duplicates",
+        "value": "candidate:fx-firstpass:F006"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Twin Grove Chapel (fixture) under its category 'Chapel'; the claim tests whether Twin Grove Chapel (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.82, -123.32 (source_coordinates). Twin Grove Chapel (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "not stated by the source on 2026-11-30. The source does not say whether Twin Grove Chapel (fixture) was in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Held for your read: possible duplicate within the source.",
+        "The source may list it twice (see Details)."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.82,
+       "lon": -123.32
+      },
+      "name": "Twin Grove Chapel (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:8b7665bf842b0c04e194d08336e6d914ccec15e67185b9c53a04b5af58fe514f",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:a032bc34b0605f686456e2e7c78aebe05c83ab923d7def04285cbc0a36e6bd3b",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 6
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F006",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "unknown"
+       },
+       {
+        "label": "Read reasons",
+        "value": "possible duplicate within the source"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:efeaeddee7ffe59fce3d0fe67d4361b62e19f626b5bf3824535275ace5c98fc6"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Chapel'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Possible duplicates",
+        "value": "candidate:fx-firstpass:F005"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Twin Grove Chapel (fixture) under its category 'Chapel'; the claim tests whether Twin Grove Chapel (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.8202, -123.3201 (source_coordinates). Twin Grove Chapel (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "not stated by the source on 2026-11-30. The source does not say whether Twin Grove Chapel (fixture) was in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map.",
+        "Held for your read: possible duplicate within the source.",
+        "The source may list it twice (see Details)."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.8202,
+       "lon": -123.3201
+      },
+      "name": "Twin Grove Chapel (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:efeaeddee7ffe59fce3d0fe67d4361b62e19f626b5bf3824535275ace5c98fc6",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:31976b0a6feb2d8ce2166bbce73970ba9d569c8ea5161944fe2ff2b975119b28",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 7
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F002",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "unknown"
+       },
+       {
+        "label": "Read reasons",
+        "value": "no location yet"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:366f02bac5b89b805e4c60d98acebcc8d53eb1a44b5c42f117ec7f5ab259af13"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Mission station'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Not attempted: no location."
+       },
+       {
+        "label": "Location state",
+        "value": "no location yet"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Inland Mission Hall (fixture) under its category 'Mission station'; the claim tests whether Inland Mission Hall (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: worship use at observation",
+        "value": "not stated by the source on 2026-11-30. The source does not say whether Inland Mission Hall (fixture) was in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "name": "Inland Mission Hall (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:366f02bac5b89b805e4c60d98acebcc8d53eb1a44b5c42f117ec7f5ab259af13",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:bed0675a1dc4f233281a8d2e75fdebb15fece94b6b6aee2d646a98b4f21b0ef5",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 8
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F010",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "unknown"
+       },
+       {
+        "label": "Read reasons",
+        "value": "no location yet"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:be8add963b1f7a71950275b7849c2fa597a2975e6a28e98c4183563b6ec1819d"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Mission station'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Not attempted: no location."
+       },
+       {
+        "label": "Location state",
+        "value": "no location yet"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Mission at Reef Bay (fixture) under its category 'Mission station'; the claim tests whether Mission at Reef Bay (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: opening",
+        "value": "no earlier bound; by 1898, to the year. The source first records worship at Mission at Reef Bay (fixture) in 1898; worship had begun by then."
+       },
+       {
+        "label": "Claim 3: worship use at observation",
+        "value": "not stated by the source on 1905. The source does not say whether Mission at Reef Bay (fixture) was in use for worship at its observation (1905)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as a past place of worship, no longer in use.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "name": "Mission at Reef Bay (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:be8add963b1f7a71950275b7849c2fa597a2975e6a28e98c4183563b6ec1819d",
+     "flags": [],
+     "group": "needs_you",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:a3807dd029e1ede84b07231079c04e005da23ea6740f4c4ed8ce73e15bbcb312",
+     "release_on_yes": false,
+     "sample": null,
+     "seq": 9
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F001",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:9c9586a8740dd6915f3542cdb5d673ec65a8a0ca30c4db0106b0af4fe51dde2f"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/1001, 36 m"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Harbour Chapel (fixture); religion: christian"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Chapel'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Matched by identifier: the source names OpenStreetMap node/1001, 36 m away."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: denomination",
+        "value": "Fixture Anglican Communion (provisional). Harbour Chapel (fixture) belongs to the community the source names."
+       },
+       {
+        "label": "Claim 2: existence",
+        "value": "exists. The source lists Harbour Chapel (fixture) under its category 'Chapel'; the claim tests whether Harbour Chapel (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 3: location",
+        "value": "-48.8, -123.3 (source_coordinates). Harbour Chapel (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 4: opening",
+        "value": "in 1921, to the year. Worship at Harbour Chapel (fixture) began in 1921."
+       },
+       {
+        "label": "Claim 5: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Harbour Chapel (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "An OpenStreetMap entry lies 36 m away, named \"Harbour Chapel (fixture)\"."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/1001"
+       }
+      ],
+      "location": {
+       "lat": -48.8,
+       "lon": -123.3
+      },
+      "name": "Harbour Chapel (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:9c9586a8740dd6915f3542cdb5d673ec65a8a0ca30c4db0106b0af4fe51dde2f",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:25906a1a676f8ee714ad412186681327f2608fcdae0c753cc91dd846cc149f06",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 10
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F003",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "medium"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "not in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:247f4d2fbe37c5329dbeebbaa79e81a505d8f099fa4cd432a76f89252ebac962"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "matched osm:node/1003, 13 m"
+       },
+       {
+        "label": "Matched entry",
+        "value": "name: Old Shore Church (fixture); religion: christian"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the source lists it under its category 'Church'."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "Matched by distance and name: OpenStreetMap node/1003 lies 13 m away, name similarity 1.00."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The source lists Old Shore Church (fixture) under its category 'Church'; the claim tests whether Old Shore Church (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: last seen",
+        "value": "from 1950; by 1962, to the year. The source last records worship at Old Shore Church (fixture) in 1950; the source says worship there had ended by 1962."
+       },
+       {
+        "label": "Claim 3: location",
+        "value": "-48.81, -123.31 (source_coordinates). Old Shore Church (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "not in use on 2026-11-30. The source records Old Shore Church (fixture) as no longer in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as a past place of worship, no longer in use.",
+        "An OpenStreetMap entry lies 13 m away, named \"Old Shore Church (fixture)\"."
+       ]
+      },
+      "kind": "standard",
+      "links": [
+       {
+        "label": "OpenStreetMap entry",
+        "url": "https://www.openstreetmap.org/node/1003"
+       }
+      ],
+      "location": {
+       "lat": -48.81,
+       "lon": -123.31
+      },
+      "name": "Old Shore Church (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:247f4d2fbe37c5329dbeebbaa79e81a505d8f099fa4cd432a76f89252ebac962",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:709a876ed21995f630a58387bcca7eabb88d52ba2b9a9caf6a482cc9f5c46bdd",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 11
+    },
+    {
+     "candidate_ref": "candidate:fx-firstpass:F004",
+     "card": {
+      "details": [
+       {
+        "label": "State",
+        "value": "undecided"
+       },
+       {
+        "label": "Holds",
+        "value": "none"
+       },
+       {
+        "label": "Sensitivity grounds",
+        "value": "none"
+       },
+       {
+        "label": "Prior",
+        "value": "low; uncertain"
+       },
+       {
+        "label": "Prepared",
+        "value": "Prepared by rules; no model has read this card."
+       },
+       {
+        "label": "Worship use",
+        "value": "in use"
+       },
+       {
+        "label": "Not judged in this batch",
+        "value": "rules"
+       },
+       {
+        "label": "Licence",
+        "value": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted"
+       },
+       {
+        "label": "Card hash",
+        "value": "sha256:6d84c8c5e05e0165401cb681f65651a3cd2fdd97412bb88810f56e2403a0d837"
+       },
+       {
+        "label": "Verified by",
+        "value": "0 sources"
+       },
+       {
+        "label": "OpenStreetMap",
+        "value": "unmatched"
+       },
+       {
+        "label": "Why a candidate",
+        "value": "A candidate because the adapter's rule name_term admitted the row."
+       },
+       {
+        "label": "Duplicate check",
+        "value": "No match: no OpenStreetMap worship entry within 50 m, and none with a similar name (similarity 0.6 or more) within 150 m."
+       },
+       {
+        "label": "Location state",
+        "value": "recorded"
+       },
+       {
+        "label": "Claim 1: existence",
+        "value": "exists. The adapter's rule name_term read name in the source's record of Far Point Meeting House (fixture); the claim tests whether Far Point Meeting House (fixture) is a place of worship under the operational definition."
+       },
+       {
+        "label": "Claim 2: location",
+        "value": "-48.9, -123.5 (source_coordinates). Far Point Meeting House (fixture) stands at the coordinates the source gives."
+       },
+       {
+        "label": "Claim 3: opening",
+        "value": "no earlier bound; by 1890-05, to the month. The source first records worship at Far Point Meeting House (fixture) in 1890-05; worship had begun by then."
+       },
+       {
+        "label": "Claim 4: worship use at observation",
+        "value": "in use on 2026-11-30. The source records Far Point Meeting House (fixture) as in use for worship at its observation (2026-11-30)."
+       }
+      ],
+      "guides": {
+       "dont": [
+        "Google Maps or business listings alone: they keep closed places and mislabel venues.",
+        "Social pages with no post in the last year, or event pages for a one-off service.",
+        "Street View imagery more than a few years old without another check (the date shows in Street View)."
+       ],
+       "how": [
+        {
+         "id": "chk-8e24ec29a6",
+         "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
+        },
+        {
+         "id": "chk-70a499b4e3",
+         "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
+        },
+        {
+         "id": "chk-edff7de00d",
+         "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
+        }
+       ],
+       "status": "draft",
+       "why": [
+        "First-pass fixture register (fictitious; tests only) lists it as in use.",
+        "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ]
+      },
+      "kind": "standard",
+      "links": [],
+      "location": {
+       "lat": -48.9,
+       "lon": -123.5
+      },
+      "name": "Far Point Meeting House (fixture)",
+      "tiles": "allowed"
+     },
+     "card_hash": "sha256:6d84c8c5e05e0165401cb681f65651a3cd2fdd97412bb88810f56e2403a0d837",
+     "flags": [],
+     "group": "ready",
+     "holds": [],
+     "needs_evidence_on_yes": false,
+     "preview_card_digest": "sha256:aae6dbcd3c0230824e87e223e7679087f03505aaf155223b3c417668c06567b2",
+     "release_on_yes": false,
+     "sample": "eligible",
+     "seq": 12
+    }
+   ],
+   "counts": {
+    "needs_you": 9,
+    "other": 0,
+    "ready": 3
+   }
+  }
+ ],
+ "note": "Synthetic: fictitious places in an invented region, built by the batch import from its fixture batches. No real source, place, person or coordinate.",
+ "schema": "batch-review-import/1"
+}
