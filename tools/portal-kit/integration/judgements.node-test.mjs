@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+    if (specifier.startsWith(".") && !/\.(ts|mjs|js|json)$/i.test(specifier)) {
       const candidate = new URL(`${specifier}.ts`, context.parentURL);
       if (existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
     }
@@ -313,6 +313,15 @@ test("m1 (round 5): a claude model named without a key is not configured, and no
 });
 
 test("m1 (round 5): a new place's typed location is sent as its country only; a known place's exactly", { skip }, async () => {
+  const known = osmKey();
+  const at = { lat: -41.28654, lon: 174.77623 };
+  const k = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: known, location: at, baseVersion: "v0", basis: "visited", proposal: [{ facet: "tradition", value: "christian", reason: "a cross on the gable" }] });
+  await toggle("kit-reviewer", known, true);
+  await readingsFor(known, 1);
+  const sentKnown = (await entries()).filter((x) => x.serial === k.serial);
+  assert.equal(sentKnown.length, 1);
+  assert.deepEqual(sentKnown[0].change.location, at);
+  assert.equal(sentKnown[0].change.location_sent, "exact");
   const lat = -41.2 - Math.random() * 0.05;
   const lon = 174.7 + Math.random() * 0.05;
   const made = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: `Lm5 Chapel ${randomUUID().slice(0, 6)}`, location: { lat, lon }, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [{ facet: "tradition", value: "christian", reason: "a cross on the gable" }] });
