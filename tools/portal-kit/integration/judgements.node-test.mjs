@@ -11,19 +11,20 @@ import { fileURLToPath } from "node:url";
 import { KEYS_PATH, setBackendEnv } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
-import { STUB_MODEL, STUB_VERSION } from "../lib/model-stub.mjs";
+import { MESSAGES_REPLY_MODEL, STUB_MODEL, STUB_VERSION } from "../lib/model-stub.mjs";
+import { createHash } from "node:crypto";
 import { confirmingCall } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+    if (specifier.startsWith(".") && !/\.(ts|mjs|js|json)$/i.test(specifier)) {
       const candidate = new URL(`${specifier}.ts`, context.parentURL);
       if (existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
     }
     return nextResolve(specifier, context);
   },
 });
-const { INSTRUCTION_HASH } = await import("../../../convex/lib/judgements.ts");
+const { ANTHROPIC_VERSION, CLAUDE_INSTRUCTION_HASH, INSTRUCTION_HASH } = await import("../../../convex/lib/judgements.ts");
 const { changeRecordRefusals } = await import("../../../convex/lib/changeRecord.ts");
 const schema = JSON.parse(readFileSync(new URL("../../../schemas/change-record.v1.schema.json", import.meta.url), "utf8"));
 
@@ -231,4 +232,112 @@ test("m3: with no model configured, turning the toggle on reports it and reads n
   } finally {
     setBackendEnv("POW_MODEL_ENDPOINT", `${stub}/judge`);
   }
+});
+
+// ---- round 5, lane m: the claude adapter against a loopback server that
+// speaks the messages api (lib/model-stub.mjs, POST /v1/messages). the key is
+// a throwaway made here; nothing leaves the machine
+
+const entries = async () => (await (await fetch(`${stub}/log`)).json());
+const CLAUDE_NAME = "claude-kit-config";
+async function withClaude(key, fn) {
+  setBackendEnv("POW_MODEL_NAME", CLAUDE_NAME);
+  setBackendEnv("POW_MODEL_ENDPOINT", `${stub}/v1/messages`);
+  if (key) setBackendEnv("POW_MODEL_KEY", key);
+  try {
+    return await fn();
+  } finally {
+    if (key) setBackendEnv("POW_MODEL_KEY", null);
+    setBackendEnv("POW_MODEL_NAME", STUB_MODEL);
+    setBackendEnv("POW_MODEL_ENDPOINT", `${stub}/judge`);
+  }
+}
+
+test("m1, m2 (round 5): with a claude model and a key, the toggle reads through the messages api; the name and version come from the reply; the hash is of the instruction sent; lane 3 is never sent", { skip }, async () => {
+  const key = `kit-throwaway-${randomUUID()}`;
+  await withClaude(key, async () => {
+    const place = osmKey();
+    const a = await propose(place, "a cross on the gable [stub:flag-C4]");
+    const hidden = await propose(place, "the caretaker is at warden@example.org");
+    assert.equal(hidden.lane, 3);
+    const state = await judging(place);
+    assert.equal(state.configured, true);
+    assert.equal(state.model, CLAUDE_NAME);
+    assert.equal((await toggle("kit-reviewer", place, true)).queued, 1);
+    const j = await readingsFor(place, 1);
+    await settle();
+    // the request: messages api format, the key in its header, the instruction hashed as sent
+    const log = (await entries()).filter((e) => e.route === "messages");
+    const sentA = log.filter((e) => e.serial === a.serial);
+    assert.equal(sentA.length, 1);
+    const e = sentA[0];
+    assert.equal(e.model, CLAUDE_NAME);
+    assert.equal(e.api_key_sha256, createHash("sha256").update(key).digest("hex"));
+    assert.equal(e.anthropic_version, ANTHROPIC_VERSION);
+    assert.deepEqual(e.keys, ["model", "max_tokens", "system", "tools", "tool_choice", "messages"]);
+    assert.equal(e.instruction_hash, CLAUDE_INSTRUCTION_HASH);
+    assert.equal(e.change.proposal[0].reason, "a cross on the gable [stub:flag-C4]");
+    assert.ok(!log.some((x) => x.serial === hidden.serial), "a lane-3 change reached the model");
+    // the record: the reply's model, not the configured one
+    const r = j.readings.find((x) => x.serial === a.serial);
+    assert.equal(r.status, "read");
+    assert.equal(r.model, MESSAGES_REPLY_MODEL);
+    assert.equal(r.version, MESSAGES_REPLY_MODEL);
+    assert.equal(r.instruction_hash, CLAUDE_INSTRUCTION_HASH);
+    const ch = await changeOf(place, a.serial);
+    const c4 = ch.checklist.find((c) => c.check === "C4");
+    assert.equal(c4.result, "flag");
+    assert.equal(c4.model.name, MESSAGES_REPLY_MODEL);
+    assert.equal(c4.model.instruction_hash, CLAUDE_INSTRUCTION_HASH);
+    assert.equal(ch.lane, 2);
+    const rec = await call("kit-reviewer", "query", "placeChanges:record", { serial: a.serial });
+    assert.deepEqual(rec.checklist.find((c) => c.check === "C4").ran_by, { kind: "model", name: MESSAGES_REPLY_MODEL, version: MESSAGES_REPLY_MODEL, instruction_hash: `sha256:${CLAUDE_INSTRUCTION_HASH}` });
+    assert.deepEqual(changeRecordRefusals(rec), []);
+    // the key is nowhere a reviewer reads
+    assert.ok(!JSON.stringify(await judging(place)).includes(key));
+    assert.ok(!JSON.stringify(rec).includes(key));
+  });
+});
+
+test("m1 (round 5): a claude model named without a key is not configured, and nothing is called", { skip }, async () => {
+  await withClaude(null, async () => {
+    const place = osmKey();
+    const a = await propose(place, "a cross on the gable");
+    const state = await judging(place);
+    assert.equal(state.configured, false);
+    assert.match(state.message, /^No model is configured/);
+    const res = await toggle("kit-reviewer", place, true);
+    assert.equal(res.queued, 0);
+    await settle();
+    assert.ok(!(await entries()).some((x) => x.serial === a.serial), "a change was sent with no key");
+    assert.deepEqual((await judging(place)).readings, []);
+  });
+});
+
+test("m1 (round 5): a new place's typed location is sent as its country only; a known place's exactly", { skip }, async () => {
+  const known = osmKey();
+  const at = { lat: -41.28654, lon: 174.77623 };
+  const k = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: known, location: at, baseVersion: "v0", basis: "visited", proposal: [{ facet: "tradition", value: "christian", reason: "a cross on the gable" }] });
+  await toggle("kit-reviewer", known, true);
+  await readingsFor(known, 1);
+  const sentKnown = (await entries()).filter((x) => x.serial === k.serial);
+  assert.equal(sentKnown.length, 1);
+  assert.deepEqual(sentKnown[0].change.location, at);
+  assert.equal(sentKnown[0].change.location_sent, "exact");
+  const lat = -41.2 - Math.random() * 0.05;
+  const lon = 174.7 + Math.random() * 0.05;
+  const made = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: `Lm5 Chapel ${randomUUID().slice(0, 6)}`, location: { lat, lon }, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [{ facet: "tradition", value: "christian", reason: "a cross on the gable" }] });
+  assert.notEqual(made.lane, 3);
+  const newKey = `change:${made.serial}`;
+  await toggle("kit-reviewer", newKey, true);
+  await readingsFor(newKey, 1);
+  await settle();
+  const sentNew = (await entries()).filter((x) => x.serial === made.serial);
+  assert.equal(sentNew.length, 1);
+  assert.equal(sentNew[0].change.location, null);
+  assert.equal(sentNew[0].change.location_sent, "country only");
+  // the typed label is not sent until a reviewer confirms it
+  assert.equal(sentNew[0].change.place_label, null);
+  assert.ok(!JSON.stringify(sentNew[0].change).includes("Lm5 Chapel"), "a typed name reached the model");
+  assert.ok(!JSON.stringify(sentNew[0].change).includes(String(lat).slice(0, 7)), "a typed location reached the model");
 });

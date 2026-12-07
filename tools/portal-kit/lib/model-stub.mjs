@@ -4,6 +4,13 @@
 // nothing committed names a model. GET /log lists what it was sent, so a test
 // can prove a change of a place without the toggle never reached it.
 //
+// round 5: POST /v1/messages answers as the anthropic messages api does,
+// through the record_judgements tool, naming its own model
+// (MESSAGES_REPLY_MODEL, not the one requested), so the claude adapter is
+// tested on loopback with a throwaway key and no outside call. a request
+// without an x-api-key header is answered 401, as the api answers it. the
+// log keeps a hash of the header, never the header itself.
+//
 // fixed answers, chosen by a marker in the change's basis or reasons:
 //   [stub:flag-C4]  C4 flag ("a place of worship 30 m away")
 //   [stub:flag-C8]  C8 flag
@@ -12,10 +19,12 @@
 //   [stub:tenth]    a check outside C1 to C9 (the reading is refused whole)
 //   [stub:slow]     the answer comes back after 2.5 s (a reading in flight)
 //   otherwise       C5 and C6 pass
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 
 export const STUB_MODEL = "kit-stub-model";
 export const STUB_VERSION = "stub-1";
+export const MESSAGES_REPLY_MODEL = "claude-kit-reply-20261207";
 
 export function stubAnswer(change) {
   const text = [change?.basis ?? "", ...((change?.proposal ?? []).map((p) => `${p.reason ?? ""} ${p.value ?? ""}`))].join(" ");
@@ -26,7 +35,7 @@ export function stubAnswer(change) {
   if (text.includes("[stub:fail-C2]")) judgements.push({ check: "C2", result: "fail", note: "the reason does not support the value" });
   if (text.includes("[stub:pass-C2]")) judgements.push({ check: "C2", result: "pass" });
   if (!judgements.length) judgements.push({ check: "C5", result: "pass" }, { check: "C6", result: "pass" });
-  return { version: STUB_VERSION, judgements };
+  return { model: STUB_MODEL, version: STUB_VERSION, judgements };
 }
 
 export function startModelStub() {
@@ -36,7 +45,7 @@ export function startModelStub() {
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(log));
       return;
     }
-    if (req.method !== "POST" || req.url !== "/judge") {
+    if (req.method !== "POST" || (req.url !== "/judge" && req.url !== "/v1/messages")) {
       res.writeHead(404).end();
       return;
     }
@@ -45,12 +54,39 @@ export function startModelStub() {
     req.on("end", () => {
       let payload = null;
       try { payload = JSON.parse(body); } catch {}
-      log.push({ serial: payload?.change?.serial ?? null, model: payload?.model ?? null, instruction_hash: payload?.instruction_hash ?? null, at: Date.now() });
+      if (req.url === "/v1/messages") return messages(req, res, payload);
+      log.push({ route: "judge", serial: payload?.change?.serial ?? null, model: payload?.model ?? null, instruction_hash: payload?.instruction_hash ?? null, change: payload?.change ?? null, at: Date.now() });
       const answer = () => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(stubAnswer(payload?.change)));
       if (JSON.stringify(payload?.change ?? {}).includes("[stub:slow]")) setTimeout(answer, 2500);
       else answer();
     });
   });
+  // the messages api's shape: the change is the user turn's json; the answer
+  // is one tool_use block of record_judgements
+  function messages(req, res, body) {
+    const key = req.headers["x-api-key"];
+    let change = null;
+    try { change = JSON.parse(body?.messages?.[0]?.content ?? "null"); } catch {}
+    const instruction = body ? JSON.stringify({ system: body.system, tools: body.tools, tool_choice: body.tool_choice }) : "";
+    log.push({
+      route: "messages",
+      serial: change?.serial ?? null,
+      model: body?.model ?? null,
+      api_key_sha256: typeof key === "string" ? createHash("sha256").update(key).digest("hex") : null,
+      anthropic_version: req.headers["anthropic-version"] ?? null,
+      instruction_hash: createHash("sha256").update(instruction).digest("hex"),
+      keys: body ? Object.keys(body) : [],
+      change,
+      at: Date.now(),
+    });
+    if (typeof key !== "string" || !key) {
+      res.writeHead(401, { "content-type": "application/json" }).end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "x-api-key header is required" } }));
+      return;
+    }
+    const judgements = stubAnswer(change).judgements.map((j) => ({ ...j, result: j.result === "flag" ? "fail" : j.result }));
+    const reply = { id: `msg_kit_${log.length}`, type: "message", role: "assistant", model: MESSAGES_REPLY_MODEL, stop_reason: "tool_use", stop_sequence: null, content: [{ type: "tool_use", id: `toolu_kit_${log.length}`, name: "record_judgements", input: { judgements } }], usage: { input_tokens: 1, output_tokens: 1 } };
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(reply));
+  }
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
