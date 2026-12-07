@@ -177,3 +177,29 @@ test("p1: no placeholder client id is left in the deploy path", () => {
 test("p1: a command naming another deployment by flag is refused before it runs", () => {
   assert.throws(() => previewCli(["env", "list", "--deployment", "some-other-123"], { spawn: never }), /other than bold-fly-61/);
 });
+
+test("p1: the passphrase switch is set only when named, and the read-back expects 403 when it is off", async () => {
+  const plain = await runDeploy({ argv: ["--dry-run", "--no-seed"], env: withWorkos, spawn: never, fetchImpl: noFetch, log: quiet });
+  assert.ok(!plain.commands.some((c) => c.args[2] === "PREVIEW_PASSPHRASE_OFF"), "left as it is when not named");
+  const off = await runDeploy({ argv: ["--dry-run", "--no-seed", "--passphrase-off"], env: withWorkos, spawn: never, fetchImpl: noFetch, log: quiet });
+  assert.deepEqual(off.commands.filter((c) => c.args[2] === "PREVIEW_PASSPHRASE_OFF").map((c) => [c.input, c.args.at(-1)]), [["1", "bold-fly-61"]]);
+  const on = await runDeploy({ argv: ["--dry-run", "--no-seed", "--passphrase-on"], env: withWorkos, spawn: never, fetchImpl: noFetch, log: quiet });
+  assert.deepEqual(on.commands.filter((c) => c.args[2] === "PREVIEW_PASSPHRASE_OFF").map((c) => c.input), ["0"]);
+  await assert.rejects(runDeploy({ argv: ["--dry-run", "--passphrase-on", "--passphrase-off"], env: withWorkos, spawn: never, fetchImpl: noFetch, log: quiet }), /name one of/);
+  // a deploy against a stand-in cli and a stand-in preview that reports the switch off
+  const dir = mkdtempSync(join(tmpdir(), "preview-off-"));
+  const ok = (cmd, args) => ({ status: 0, stdout: args[0] === "dev" ? "Developing against dev deployment bold-fly-61\n" : "", stderr: "" });
+  const seen = [];
+  const preview = (offState, tokenStatus) => async (url, init) => {
+    seen.push(`${init.method} ${new URL(url).pathname}`);
+    assert.ok(url.startsWith("https://bold-fly-61.convex.site/"), "only the preview is asked");
+    if (url.endsWith("/preview/config")) return new Response(JSON.stringify({ workos_client_id: CLIENT, passphrase: !offState }), { status: 200 });
+    return new Response(JSON.stringify({ error: "off" }), { status: tokenStatus });
+  };
+  const got = await runDeploy({ argv: ["--passphrase-file", join(dir, "pass.txt"), "--no-seed", "--passphrase-off"], env: withWorkos, spawn: ok, fetchImpl: preview(true, 403), log: quiet, overlay: join(dir, "overlay") });
+  assert.equal(got.passphrase, "off");
+  assert.deepEqual(seen, ["GET /preview/config", "POST /preview/token"]);
+  await assert.rejects(runDeploy({ argv: ["--passphrase-file", join(dir, "pass.txt"), "--no-seed"], env: withWorkos, spawn: ok, fetchImpl: preview(true, 200), log: quiet, overlay: join(dir, "overlay") }), /not 403/);
+  const wrongClient = async (url) => new Response(JSON.stringify({ workos_client_id: null, passphrase: true }), { status: 200 });
+  await assert.rejects(runDeploy({ argv: ["--passphrase-file", join(dir, "pass.txt"), "--no-seed"], env: withWorkos, spawn: ok, fetchImpl: wrongClient, log: quiet, overlay: join(dir, "overlay") }), /does not report workos sign-in/);
+});

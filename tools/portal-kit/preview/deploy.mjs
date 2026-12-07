@@ -12,6 +12,10 @@
 //                                                        the file outside every repository
 //   POW_PREVIEW_WORKOS_CLIENT_ID                         the Staging WorkOS client id (required)
 //   POW_PREVIEW_REVIEWERS_ORG_ID                         the reviewers' organisation id (required)
+//   --passphrase-off | --passphrase-on                   switch the passphrase sign-in off (the
+//                                                        route then answers 403) or back on; with
+//                                                        neither, the deployment's switch is left
+//                                                        as it is
 //   --root DIR              POW_KIT_ROOT                 the checkout whose convex/ is deployed
 //   --dry-run                                            the deploy's commands, printed with their
 //                                                        values withheld, and none run: no convex
@@ -99,6 +103,11 @@ export async function runDeploy({ argv = [], env = process.env, spawn = spawnSyn
   cli(["env", "set", "PREVIEW_SIGNING_KEY", ...target], { input: key.privateBase64 });
   if (!dryRun) cli(["env", "set", "PREVIEW_PASSPHRASE", ...target], { input: passphrase });
   else cli(["env", "set", "PREVIEW_PASSPHRASE", ...target], { input: "" });
+  // the lead's switch for the passphrase sign-in, only when named
+  const off = argv.includes("--passphrase-off");
+  const on = argv.includes("--passphrase-on");
+  if (off && on) throw new Error("preview: name one of --passphrase-off and --passphrase-on");
+  if (off || on) cli(["env", "set", "PREVIEW_PASSPHRASE_OFF", ...target], { input: off ? "1" : "0" });
   say(`environment set on ${PREVIEW.name}: workos sign-in on, with the Staging client and the reviewers' organisation (passphrase ${dryRun ? "not read in a dry run" : created ? "made and written to the named file" : "read from the named file"})`);
 
   const pushed = cli(["dev", "--once", "--typecheck", "disable", "--tail-logs", "disable", "--env-file", ".env.preview"], { mustName: true });
@@ -117,11 +126,22 @@ export async function runDeploy({ argv = [], env = process.env, spawn = spawnSyn
     return { mode: "dry-run", head, commands: record };
   }
 
-  // read back: a wrong passphrase is refused, each account gets a token, and
-  // the backend reads each token's role
+  // read back: workos sign-in is on with the client set; with the passphrase
+  // switched off the route answers 403; else a wrong passphrase is refused,
+  // each account gets a token, and the backend reads each token's role
   async function token(subject, phrase) {
     const res = await fetchImpl(`${PREVIEW.site}/preview/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ subject, passphrase: phrase }) });
     return { status: res.status, body: await res.json().catch(() => ({})) };
+  }
+  const configRes = await fetchImpl(`${PREVIEW.site}/preview/config`, { method: "GET" });
+  const config = await configRes.json().catch(() => ({}));
+  if (configRes.status !== 200 || config.workos_client_id !== workos.WORKOS_CLIENT_ID) throw new Error(`preview: the deployment does not report workos sign-in with the Staging client (${configRes.status})`);
+  say("workos sign-in reported on, with the Staging client");
+  if (config.passphrase === false) {
+    const refused = await token("kit-ra", passphrase);
+    if (refused.status !== 403) throw new Error(`preview: the passphrase sign-in is reported off but the route answered ${refused.status}, not 403`);
+    say(`passphrase sign-in off (403). deployed ${head} to ${PREVIEW.name}; done`);
+    return { mode: "deploy", head, passphrase: "off" };
   }
   const wrong = await token("kit-ra", `${passphrase}-wrong`);
   if (wrong.status !== 401) throw new Error(`preview: a wrong passphrase was answered ${wrong.status}, not 401`);
