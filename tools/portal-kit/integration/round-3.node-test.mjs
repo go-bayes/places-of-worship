@@ -11,6 +11,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -65,7 +66,8 @@ async function key(who) {
   return userKeys[who];
 }
 // a mutation names the account that opened it, unless the test says otherwise
-async function call(who, kind, path, args) {
+const call = confirmingCall(callOnce);
+async function callOnce(who, kind, path, args) {
   if (kind === "mutation" && !("expectedUserKey" in args)) args = { expectedUserKey: await key(who), ...args };
   return raw(who, kind, path, args);
 }
@@ -94,7 +96,8 @@ async function signedOffSource(source) {
   const licence = "CC BY 4.0";
   const attribution = `Synthetic source ${source}`;
   await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic source for the kit" });
-  return (row) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name: `Synthetic chapel ${row}`, kind: "chapel" } });
+  // the label an import carries is the source's own name field (round 5, b1)
+  return (row, name = `Synthetic chapel ${row}`) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
 }
 async function importRows(source, n, label = "Synthetic chapel") {
   const claim = await signedOffSource(source);
@@ -102,7 +105,7 @@ async function importRows(source, n, label = "Synthetic chapel") {
   const serials = [];
   for (let i = 0; i < n; i += 100) {
     const rows = [];
-    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`) });
+    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, `${label} ${j}`) });
     const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
     serials.push(...results.map((r) => r.serial));
   }
@@ -234,7 +237,8 @@ test("b3: a new place has its own key from proposal on, gets an identifier at re
 
 test("b4: c9 lets a church's name through and still flags a private residence", { skip }, async () => {
   const name = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: "Te Hāhi o te Wairua Tapu", countryCode: "NZ", location: here(), nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [entry("name", "Te Hāhi o te Wairua Tapu", "the sign at the gate"), entry("tradition", "christian")] });
-  assert.equal(name.lane, 1);
+  // a typed name goes to lane 2 for its confirmation (round 5, b1); c9 still lets it through
+  assert.equal(name.lane, 2);
   const home = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: osmKey(), baseVersion: "v0", basis: "visited", proposal: [entry("worship_use", "not_in_use", "it is now a private residence")] });
   assert.equal(home.lane, 3);
 });

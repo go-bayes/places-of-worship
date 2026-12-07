@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 const cloud = process.env.POW_KIT_CLOUD;
 const stub = process.env.POW_KIT_MODEL_STUB;
@@ -26,7 +27,8 @@ async function raw(who, kind, path, args) {
   if (body.status !== "success") throw new Error(body.errorMessage);
   return body.value;
 }
-async function call(who, kind, path, args) {
+const call = confirmingCall(callOnce);
+async function callOnce(who, kind, path, args) {
   if (kind === "mutation") args = { expectedUserKey: (userKeys[who] ??= (await raw(who, "query", "placeChanges:session", {})).user_key), ...args };
   return raw(who, kind, path, args);
 }

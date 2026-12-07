@@ -9,6 +9,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 const cloud = process.env.POW_KIT_CLOUD;
 const skip = !cloud ? "no local backend (POW_KIT_CLOUD unset)" : false;
@@ -16,7 +17,8 @@ const keys = loadOrCreateKeys(KEYS_PATH);
 const tokens = Object.fromEntries(["kit-ra", "kit-reviewer", "kit-lead", "kit-unlinked"].map((s) => [s, mintToken(keys, s)]));
 
 const userKeys = {};
-async function call(who, kind, path, args) {
+const call = confirmingCall(callOnce);
+async function callOnce(who, kind, path, args) {
   assertLocalBackend(cloud);
   // every proposal and decision names the account that opened it
   if (kind === "mutation" && !("expectedUserKey" in args)) {

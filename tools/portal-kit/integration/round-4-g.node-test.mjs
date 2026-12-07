@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -49,7 +50,8 @@ async function key(who) {
   userKeys[who] ??= (await raw(who, "query", "placeChanges:session", {})).user_key;
   return userKeys[who];
 }
-async function call(who, kind, path, args) {
+const call = confirmingCall(callOnce);
+async function callOnce(who, kind, path, args) {
   if (kind === "mutation" && !("expectedUserKey" in args)) args = { expectedUserKey: await key(who), ...args };
   return raw(who, kind, path, args);
 }

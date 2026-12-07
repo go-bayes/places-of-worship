@@ -16,6 +16,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 const cloud = process.env.POW_KIT_CLOUD;
 const stub = process.env.POW_KIT_MODEL_STUB;
@@ -34,7 +35,8 @@ async function raw(who, kind, path, args) {
     try { return await rawOnce(who, kind, path, args); } catch (e) { if (i >= 5 || !/Too many writes/.test(String(e.message))) throw e; await new Promise((r) => setTimeout(r, 1500)); }
   }
 }
-async function call(who, kind, path, args) {
+const call = confirmingCall(callOnce);
+async function callOnce(who, kind, path, args) {
   if (kind === "mutation") args = { expectedUserKey: (userKeys[who] ??= (await raw(who, "query", "placeChanges:session", {})).user_key), ...args };
   return raw(who, kind, path, args);
 }
@@ -114,14 +116,16 @@ test("r1: the verifier's 36 forms (12 details in a reason, the basis or a link):
 });
 
 test("r1: typed text c8 passes is not released either: reasons, the basis, notes, override reasons, earlier values and the verbatim claim (structural)", { skip, timeout: 120000 }, async () => {
-  const m = `marker${randomUUID().slice(0, 8)}`;
+  // letters only: five digits in a name read as a number pattern (round 5)
+  const m = `marker${randomUUID().replace(/[^a-f]/g, "").slice(0, 8)}`;
   const p = await propose("kit-ra", { placeKey: osmKey(), basis: `basis ${m} visited`, proposal: [{ facet: "tradition", value: "christian", reason: `reason ${m} board`, was: `was ${m}`, evidence: ["https://www.openstreetmap.org/node/1234567890"] }, { facet: "name", value: `St ${m}`, reason: `name reason ${m}` }] });
-  assert.equal(p.lane, 1);
+  // a typed name goes to lane 2, and is confirmed before acceptance (round 5, b1)
+  assert.equal(p.lane, 2);
   await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: p.serial, outcome: "accepted", note: `decision note ${m}` });
   const r = await call("kit-lead", "mutation", "placeChanges:release", { serial: p.serial, note: `release note ${m}` });
   const { text, report } = await bundleText(r.bundle_id);
   const found = (text.match(new RegExp(`[^"]*${m}[^"]*`, "g")) ?? []);
-  // the place's name is the one typed value published, in lanes 1 and 2
+  // the place's name is the one typed value published, in lanes 1 and 2, once confirmed
   assert.deepEqual([...new Set(found)], [`St ${m}`]);
   assert.ok(text.includes("https://www.openstreetmap.org/node/1234567890"), "a plain link is kept");
   assert.equal(report.valid, true, JSON.stringify(report.errors));
@@ -141,6 +145,11 @@ test("r1: a lane-3 release at a generalised location carries no label, no name, 
       ],
     });
     assert.equal(p.lane, 3, where);
+    // round 5 (b1): an address in a label or a name is a personal detail, so the change is never released
+    if (where === "label" || where === "name") {
+      await assert.rejects(call("kit-lead", "mutation", "placeChanges:decideLane3", { serial: p.serial, action: "release", precision: "10km", reason: "public gathering" }), /personal detail/);
+      continue;
+    }
     const done = await call("kit-lead", "mutation", "placeChanges:decideLane3", { serial: p.serial, action: "release", precision: "10km", reason: "public gathering" });
     const { text, report } = await bundleText(done.bundle_id);
     for (const needle of [loc.lat.toFixed(5), loc.lon.toFixed(5), addr, "Rr4 Home Fellowship", "private residence"]) assert.equal(text.includes(needle), false, `${where}: the bundle carries "${needle}"`);
@@ -149,7 +158,7 @@ test("r1: a lane-3 release at a generalised location carries no label, no name, 
 });
 
 test("r1: a lane-1 batch with a signed-off import releases neither the verbatim claim nor a reason", { skip, timeout: 120000 }, async () => {
-  const source = `rr4src-${randomUUID().slice(0, 6)}`;
+  const source = `rr4src-${randomUUID().replace(/[^a-f]/g, "").slice(0, 6)}`;
   const licence = "CC BY 4.0";
   const attribution = `Synthetic source ${source}`;
   await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "repair test" });
@@ -165,7 +174,7 @@ test("r1: a lane-1 batch with a signed-off import releases neither the verbatim 
     assert.equal(card.lane, 3);
   }
   // a clean import from the same source goes through the batch, carrying its licence and attribution only
-  const clean = { clientRowId: "clean", placeKey: "new", placeLabel: `Rr4 Clean Chapel ${source}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [{ facet: "tradition", value: "christian", reason: "the directory lists it (row 41)" }], sourceClaim: { record_ref: `${source}:clean`, release: "2026-12", licence, attribution, verbatim: { name: "Rr4 Clean Chapel", note: "listed under the 1960 parish" } } };
+  const clean = { clientRowId: "clean", placeKey: "new", placeLabel: `Rr4 Clean Chapel ${source}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [{ facet: "tradition", value: "christian", reason: "the directory lists it (row 41)" }], sourceClaim: { record_ref: `${source}:clean`, release: "2026-12", licence, attribution, verbatim: { name: `Rr4 Clean Chapel ${source}`, note: "listed under the 1960 parish" } } };
   const out = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: `${source}-c`, rows: [clean] });
   let bundleId = null;
   for (let a = 0; a < 4 && !bundleId; a++) {

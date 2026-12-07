@@ -1418,6 +1418,9 @@ export default defineSchema({
     at: v.number(),
     note: v.string(),
     signoff_hash: v.string(),
+    // the lead's withdrawal of this sign-off (b4): its imports are no longer
+    // taken on the rules; signing the source off again makes a new row
+    withdrawn: v.optional(v.object({ by: v.id("users"), at: v.number(), reason: v.string() })),
   }).index("by_source", ["source"]),
 
   place_change_events: defineTable({

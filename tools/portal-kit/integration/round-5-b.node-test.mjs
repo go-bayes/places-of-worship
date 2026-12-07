@@ -91,7 +91,8 @@ async function signedOffSource(source) {
   const licence = "CC BY 4.0";
   const attribution = `Synthetic source ${source}`;
   await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic source for the kit" });
-  return (row) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name: `Synthetic chapel ${row}`, kind: "chapel" } });
+  // the label an import carries is the source's own name field (round 5, b1)
+  return (row, name = `Synthetic chapel ${row}`) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
 }
 async function importRows(source, n, label = "Synthetic chapel") {
   const claim = await signedOffSource(source);
@@ -99,7 +100,7 @@ async function importRows(source, n, label = "Synthetic chapel") {
   const serials = [];
   for (let i = 0; i < n; i += 100) {
     const rows = [];
-    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`) });
+    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, `${label} ${j}`) });
     const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
     serials.push(...results.map((r) => r.serial));
   }
@@ -243,4 +244,41 @@ test("b1: a lane-3 place in the signed-in overlay carries its identifier as its 
   const mine = places.find((x) => x.place_id === done.place_id);
   assert.equal(mine.label, done.place_id);
   assert.equal(JSON.stringify(places).includes(label), false);
+});
+
+test("b4: the lead withdraws a source's sign-off; a pending batch of that source is refused with the reason, and nothing is released", { skip, timeout: 300000 }, async () => {
+  const source = `kit-r5w-${tag()}`;
+  const licence = "CC BY 4.0";
+  const attribution = `Synthetic source ${source}`;
+  await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic" });
+  const names = [0, 1].map((j) => `Synthetic r5 Withdrawn Chapel ${tag()} ${"ab"[j]}`);
+  const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: `${source}-b`, rows: names.map((name, j) => ({ clientRowId: `w${j}`, placeKey: "new", placeLabel: name, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists it")], sourceClaim: { record_ref: `${source}:2026-12:w${j}`, release: "2026-12", licence, attribution, verbatim: { name } } })) });
+  const serials = results.map((r) => r.serial);
+  const prepared = await call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 });
+  for (const s of serials) assert.ok(prepared.pinned.some((p) => p.serial === s && p.on_rules), `change ${s} pinned on the rules`);
+  // only the lead withdraws, with a reason
+  await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:withdrawSignOff", { source, licence, attribution, reason: "licence doubtful" }), /role does not permit/);
+  await assert.rejects(call("kit-lead", "mutation", "placeChanges:withdrawSignOff", { source, licence, attribution, reason: "" }), /needs a reason/);
+  const w = await call("kit-lead", "mutation", "placeChanges:withdrawSignOff", { source, licence, attribution, reason: "the licence does not cover reuse" });
+  assert.equal(w.withdrawn.reason, "the licence does not cover reuse");
+  assert.equal((await call("kit-lead", "mutation", "placeChanges:withdrawSignOff", { source, licence, attribution, reason: "again" })).repeated, true);
+  await assert.rejects(
+    call("kit-lead", "mutation", "placeChanges:releaseBatch", { batchId: prepared.batch_id, verdicts: prepared.sample.map((s) => ({ serial: s.serial, verdict: "right" })), note: "" }),
+    new RegExp(`withdrew the sign-off of source ${source} \\(the licence does not cover reuse\\)\\. Nothing was released`),
+  );
+  for (const r of results) {
+    const card = (await call("kit-lead", "query", "placeChanges:forPlace", { placeKey: r.place_key })).changes.find((c) => c.serial === r.serial);
+    assert.equal(card.state, "open", "nothing was released or accepted");
+  }
+  const listed = (await call("kit-lead", "query", "placeChanges:importSources", {})).sources.find((x) => x.source === source);
+  assert.equal(listed.signed_off, null);
+  assert.equal(listed.withdrawn.reason, "the licence does not cover reuse");
+  // a new batch no longer takes the source's imports on the rules
+  const again = await call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 }).catch(() => ({ pinned: [] }));
+  for (const s of serials) assert.equal(again.pinned.some((p) => p.serial === s), false);
+  // signing it off afresh makes a new sign-off, and the rules take the imports again
+  const re = await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "licence confirmed" });
+  assert.equal(re.repeated, false);
+  const third = await call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 });
+  for (const s of serials) assert.ok(third.pinned.some((p) => p.serial === s));
 });

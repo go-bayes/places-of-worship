@@ -12,6 +12,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -63,7 +64,8 @@ async function key(who) {
   return userKeys[who];
 }
 // a mutation names the account that opened it, unless the test says otherwise
-async function call(who, kind, path, args) {
+const call = confirmingCall(callOnce);
+async function callOnce(who, kind, path, args) {
   if (kind === "mutation" && !("expectedUserKey" in args)) args = { expectedUserKey: await key(who), ...args };
   return raw(who, kind, path, args);
 }
@@ -92,7 +94,8 @@ async function signedOffSource(source) {
   const licence = "CC BY 4.0";
   const attribution = `Synthetic source ${source}`;
   await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic source for the kit" });
-  return (row) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name: `Synthetic chapel ${row}`, kind: "chapel" } });
+  // the label an import carries is the source's own name field (round 5, b1)
+  return (row, name = `Synthetic chapel ${row}`) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name, kind: "chapel" } });
 }
 async function importRows(source, n, label = "Synthetic chapel") {
   const claim = await signedOffSource(source);
@@ -100,7 +103,7 @@ async function importRows(source, n, label = "Synthetic chapel") {
   const serials = [];
   for (let i = 0; i < n; i += 100) {
     const rows = [];
-    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`) });
+    for (let j = i; j < Math.min(n, i + 100); j += 1) rows.push({ clientRowId: `row-${j}`, placeKey: "new", placeLabel: `${label} ${j}`, countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim(`row-${j}`, `${label} ${j}`) });
     const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
     serials.push(...results.map((r) => r.serial));
   }
@@ -277,7 +280,8 @@ test(`b3: about ${SCALE} open changes across lanes and 3 sources read by index o
     const attribution = `Synthetic source ${source}`;
     // the first two sources are signed off, so their clean rows ride the rules into lane 1's batch
     if (i < 2) await call("kit-lead", "mutation", "placeChanges:signOffSource", { source, licence, attribution, note: "synthetic scale source" });
-    claims.push((row) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name: `Synthetic b3 chapel ${row}` } }));
+    // the label is the source's own name field (round 5, b1)
+    claims.push((row, name) => ({ record_ref: `${source}:2026-12:${row}`, release: "2026-12", licence, attribution, verbatim: { name } }));
   }
   const perSource = Math.ceil(SCALE / 3);
   const lanes = { 1: 0, 2: 0, 3: 0 };
@@ -289,7 +293,9 @@ test(`b3: about ${SCALE} open changes across lanes and 3 sources read by index o
       for (let j = i; j < Math.min(perSource, i + 100); j += 1) {
         // one in ten flagged for a duplicate (lane 2), one in ten sensitive (lane 3)
         const kind = j % 10 === 3 ? 2 : j % 10 === 7 ? 3 : 1;
-        rows.push({ clientRowId: `r-${j}`, placeKey: "new", placeLabel: `Synthetic b3 chapel ${s}-${j}`, countryCode: "NZ", location: here(), nearbyKnown: kind === 2 ? [`osm:n${900000000 + j}`] : [], proposal: [entry("tradition", "christian", kind === 3 ? "the source says do not publish" : "the source lists a chapel")], sourceClaim: claim(`r-${j}`) });
+        // the row number in letters: five digits in a name read as a number pattern (round 5, b1)
+        const name = `Synthetic b3 chapel ${"abc"[s]}-${j.toString(26).split("").map((c) => String.fromCharCode(97 + parseInt(c, 26))).join("")}`;
+        rows.push({ clientRowId: `r-${j}`, placeKey: "new", placeLabel: name, countryCode: "NZ", location: here(), nearbyKnown: kind === 2 ? [`osm:n${900000000 + j}`] : [], proposal: [entry("tradition", "christian", kind === 3 ? "the source says do not publish" : "the source lists a chapel")], sourceClaim: claim(`r-${j}`, name) });
         lanes[kind] += 1;
       }
       const batch = `${sources[s]}-${i}`;

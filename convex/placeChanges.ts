@@ -256,7 +256,7 @@ async function signoffFor(ctx: QueryCtx | MutationCtx, row: Doc<"place_changes">
     rows = await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect();
     reads?.signoffs.set(source, rows);
   }
-  return rows.find((s) => s.licence === claim.licence && s.attribution === claim.attribution) ?? null;
+  return rows.find((s) => s.licence === claim.licence && s.attribution === claim.attribution && !s.withdrawn) ?? null;
 }
 
 // an open import the lead's lane-1 batch takes without a reviewer's
@@ -648,7 +648,7 @@ export const decide = mutation({
         if (!failed.has(o.check as CheckId)) throw new Error(`${o.check} did not fail, so there is nothing to override.`);
         if (o.reason.trim().length < 3) throw new Error(`The override of ${o.check} needs a reason.`);
         assertText("override reason", o.reason);
-        if (holdsPersonalDetail(o.reason)) throw new Error(`The override reason of ${o.check} holds a personal detail (an email, a telephone number or words about a person). Write it without the detail: the reason is released with the change.`);
+        if (holdsPersonalDetail(o.reason)) throw new Error(`The override reason of ${o.check} holds a personal detail (an email, a telephone number or words about a person). Write it without the detail: override reasons are kept on the change for reviewers and the lead.`);
       }
       const named = new Set(overrides.map((o) => o.check));
       const left = [...failed].filter((c) => !named.has(c));
@@ -956,6 +956,14 @@ export const releaseBatch = mutation({
       const expected = p.on_rules ? "open" : "accepted";
       if (r.state !== expected || (p.on_rules && !signoff) || r.content_hash !== p.content_hash || r.base_version !== p.base_version || r.lane === 3 || (await staleFor(ctx, r, reads))) moved.push(p.serial);
       rows.push({ row: r, signoff, on_rules: p.on_rules === true });
+    }
+    // a source whose sign-off the lead withdrew: the batch is refused with the reason (b4)
+    for (const { row, on_rules } of rows) {
+      if (!on_rules) continue;
+      const claim = row.source_claim as { licence?: string; attribution?: string } | undefined;
+      const source = sourceOf(claim);
+      const w = source && claim ? await withdrawnSignoff(ctx, source, String(claim.licence ?? ""), String(claim.attribution ?? "")) : null;
+      if (w) throw new Error(`The lead withdrew the sign-off of source ${source} (${w.withdrawn!.reason}). Nothing was released; prepare the batch again.`);
     }
     if (moved.length) throw new Error(`${moved.length} change(s) in this batch changed after it was shown (${moved.join(", ")}). Nothing was released; prepare the batch again.`);
     const now = Date.now();
@@ -1425,7 +1433,8 @@ export const signOffSource = mutation({
     assertText("licence", licence, 500);
     assertText("attribution", attribution, 1000);
     assertText("note", args.note);
-    const earlier = (await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect()).find((s) => s.licence === licence && s.attribution === attribution);
+    // a withdrawn sign-off is history: signing the source off again makes a new one (b4)
+    const earlier = (await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect()).find((s) => s.licence === licence && s.attribution === attribution && !s.withdrawn);
     if (earlier) return { source, signoff_hash: earlier.signoff_hash, by: pseudonymOf(earlier.by), at: earlier.at, repeated: true };
     const now = Date.now();
     const signoffHash = sha256(canonicalJson({ source, licence, attribution, by: String(user._id), at: now, note: args.note.trim() }));
@@ -1433,6 +1442,37 @@ export const signOffSource = mutation({
     return { source, signoff_hash: signoffHash, by: pseudonymOf(user._id), at: now, repeated: false };
   },
 });
+
+// the lead withdraws a source's sign-off (b4): from then its imports are not
+// taken on the rules, and a prepared batch holding them is refused at release
+// with this reason. the sign-off row keeps its history; no state or verb is added
+export const withdrawSignOff = mutation({
+  args: { expectedUserKey: v.string(), source: v.string(), licence: v.string(), attribution: v.string(), reason: v.string() },
+  handler: async (ctx, args) => {
+    const user = await requireDecider(ctx, RELEASERS, args.expectedUserKey);
+    const reason = args.reason.trim();
+    assertText("reason", reason, 500);
+    if (reason.length < 3) throw new Error("A withdrawal of a sign-off needs a reason.");
+    if (holdsPersonalDetail(reason)) throw new Error("The reason holds a personal detail (an email, a telephone number or words about a person). Write it without the detail.");
+    const rows = await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", args.source.trim())).collect();
+    const current = rows.find((s) => s.licence === args.licence && s.attribution === args.attribution && !s.withdrawn);
+    if (!current) {
+      const done = rows.filter((s) => s.licence === args.licence && s.attribution === args.attribution && s.withdrawn).sort((a, b) => b.withdrawn!.at - a.withdrawn!.at)[0];
+      if (done) return { source: done.source, withdrawn: { by: pseudonymOf(done.withdrawn!.by), at: done.withdrawn!.at, reason: done.withdrawn!.reason }, repeated: true };
+      throw new Error(`Source ${args.source} has no sign-off with that licence and attribution to withdraw.`);
+    }
+    const withdrawn = { by: user._id, at: Date.now(), reason };
+    await ctx.db.patch(current._id, { withdrawn });
+    return { source: current.source, withdrawn: { by: pseudonymOf(user._id), at: withdrawn.at, reason }, repeated: false };
+  },
+});
+
+// the sign-off of this source that the lead withdrew most recently, if no sign-off stands
+async function withdrawnSignoff(ctx: QueryCtx | MutationCtx, source: string, licence: string, attribution: string): Promise<Doc<"place_change_source_signoffs"> | null> {
+  const rows = (await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect()).filter((s) => s.licence === licence && s.attribution === attribution);
+  if (rows.some((s) => !s.withdrawn)) return null;
+  return rows.filter((s) => s.withdrawn).sort((a, b) => b.withdrawn!.at - a.withdrawn!.at)[0] ?? null;
+}
 
 // the sources of open imports, for the lead's panel: each source, licence and
 // attribution with its open changes, how many the batch may take on the
@@ -1453,8 +1493,9 @@ export const importSources = query({
     for (const [k, n] of open) {
       const [source, licence, attribution] = JSON.parse(k) as [string, string, string];
       const signoffs = await ctx.db.query("place_change_source_signoffs").withIndex("by_source", (q) => q.eq("source", source)).collect();
-      const s = signoffs.find((x) => x.licence === licence && x.attribution === attribution) ?? null;
-      sources.push({ source, licence, attribution, open: n, clean: clean.get(k) ?? 0, signed_off: s ? { by: pseudonymOf(s.by), at: s.at } : null });
+      const s = signoffs.find((x) => x.licence === licence && x.attribution === attribution && !x.withdrawn) ?? null;
+      const w = s ? null : signoffs.filter((x) => x.licence === licence && x.attribution === attribution && x.withdrawn).sort((a, b) => b.withdrawn!.at - a.withdrawn!.at)[0] ?? null;
+      sources.push({ source, licence, attribution, open: n, clean: clean.get(k) ?? 0, signed_off: s ? { by: pseudonymOf(s.by), at: s.at } : null, withdrawn: w ? { by: pseudonymOf(w.withdrawn!.by), at: w.withdrawn!.at, reason: w.withdrawn!.reason } : null });
     }
     return { sources: sources.sort((a, b) => a.source.localeCompare(b.source)) };
   },

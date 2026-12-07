@@ -11,6 +11,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { confirmingCall } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -63,7 +64,8 @@ async function key(who) {
   return userKeys[who];
 }
 // a mutation names the account that opened it, unless the test says otherwise
-async function call(who, kind, path, args) {
+const call = confirmingCall(callOnce);
+async function callOnce(who, kind, path, args) {
   if (kind === "mutation" && !("expectedUserKey" in args)) args = { expectedUserKey: await key(who), ...args };
   return raw(who, kind, path, args);
 }
@@ -422,14 +424,15 @@ test("b3: the candidate layer gives a contributor no restricted task, and a revi
 test("p1: an import from a source the lead signed off, every check passing, enters the lead's lane-1 batch without a reviewer, through the sample, and is released as not yet reviewed; an ra change still needs a reviewer; a flagged import stays out", { skip }, async () => {
   const source = `kit-signed-${randomUUID().slice(0, 8)}`;
   const batch = `kit-import-${source}`;
-  const claim = (row) => ({ record_ref: `${source}:2026-12:${row}`, release: "synthetic-2026-12", licence: "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/", attribution: "Synthetic Survey (fixture)", verbatim: { name: `Fixture ${row}` } });
+  // each label is the source's own name field (round 5, b1)
+  const claim = (row, name = `Fixture ${row}`) => ({ record_ref: `${source}:2026-12:${row}`, release: "synthetic-2026-12", licence: "CC BY 4.0 https://creativecommons.org/licenses/by/4.0/", attribution: "Synthetic Survey (fixture)", verbatim: { name } });
   const here = () => ({ lat: -44.5 - Math.random() * 0.3, lon: 169.5 + Math.random() * 0.3 });
   const rows = [
-    { clientRowId: "clean", placeKey: "new", placeLabel: "Fixture Signed Chapel", countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim("clean") },
+    { clientRowId: "clean", placeKey: "new", placeLabel: "Fixture Signed Chapel", countryCode: "NZ", location: here(), nearbyKnown: [], proposal: [entry("tradition", "christian", "the source lists a chapel")], sourceClaim: claim("clean", "Fixture Signed Chapel") },
     // a plausible duplicate (an openstreetmap object within 50 m): flagged, so lane 2
-    { clientRowId: "flagged", placeKey: "new", placeLabel: "Fixture Signed Hall", countryCode: "NZ", location: here(), nearbyKnown: ["osm:n4242"], proposal: [entry("tradition", "christian", "the source lists a hall")], sourceClaim: claim("flagged") },
+    { clientRowId: "flagged", placeKey: "new", placeLabel: "Fixture Signed Hall", countryCode: "NZ", location: here(), nearbyKnown: ["osm:n4242"], proposal: [entry("tradition", "christian", "the source lists a hall")], sourceClaim: claim("flagged", "Fixture Signed Hall") },
     // c4 not checked (no edition compared): not every check passes, so not on the rules
-    { clientRowId: "unchecked", placeKey: "new", placeLabel: "Fixture Signed Room", countryCode: "NZ", location: here(), proposal: [entry("tradition", "christian", "the source lists a room")], sourceClaim: claim("unchecked") },
+    { clientRowId: "unchecked", placeKey: "new", placeLabel: "Fixture Signed Room", countryCode: "NZ", location: here(), proposal: [entry("tradition", "christian", "the source lists a room")], sourceClaim: claim("unchecked", "Fixture Signed Room") },
   ];
   const { results } = await call("kit-service", "mutation", "placeChanges:proposeFromImport", { importBatchId: batch, rows });
   const serialOf = Object.fromEntries(results.map((r) => [r.clientRowId, r.serial]));
