@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### 2026-12-07 (names confirmed before release, batches released in steps)
+
+- Change record. A name a person typed (a new place's label, a proposed name) goes to lane 2 and is confirmed by a reviewer, as its own step, before the change is accepted; only a confirmed name, or an import source's own published name, is released, and the personal-details check and `pow export verify` also refuse names that read as an address, a care-of form, a number or a household. The lead's lane-1 batch is released in scheduled steps, so batches of thousands release as one action into one frozen bundle. The lead can withdraw a source's sign-off, and a pending batch of that source is refused with the reason. A contributor can read their own page of counts, a calendar of contributions and their standing once twenty or more people contribute. See `docs/development/change-record.md`.
+- Portal kit. `run.mjs --fresh` starts from an empty local backend; the release-at-scale tests run in their own step after the browser tests.
+
 ### 2026-12-07 (stamps checked, and the lane-3 screen)
 
 - Stamps. The runtime's stamp is `20261213b` on every map page, `maplibre-flat.min.css` is at `20261213b` and the service worker's version is `20261207e`. A stamp record (`tools/portal-kit/runtime-stamps.json`, written by `tools/portal-kit/lib/stamps.mjs`) fails the kit's unit tests when a stamped file changes under its old stamp or the worker's version stays put. The runtime loads the signed-in panel under its own stamp, and the worker revalidates the panel's files with the host and never keeps them.
