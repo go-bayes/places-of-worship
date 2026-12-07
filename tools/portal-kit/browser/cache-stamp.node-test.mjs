@@ -75,10 +75,12 @@ async function context(size) {
   // other outside host refused (the page draws without a basemap)
   await ctx.route((url) => /^https?:$/.test(url.protocol) && url.hostname !== "127.0.0.1", (route) => {
     const host = new URL(route.request().url()).hostname;
-    // the place tiles draw (the worker registers once the map has loaded);
-    // the basemap host never reaches this handler: the kit's stand-in
-    // answers it (lib/maptiler-stub.mjs)
-    if (host === "tiles.placemap.org") return route.continue({ headers: { ...route.request().headers(), referer: `${process.env.POW_KIT_SITE || "http://localhost:8000"}/` } });
+    // the place tiles answer at once and empty (204, as the host answers a
+    // tile with no places), so the map loads and the worker registers without
+    // waiting on an outside host (a ci-only timeout of the first test); the
+    // basemap host never reaches this handler: the kit's stand-in answers it
+    // (lib/maptiler-stub.mjs)
+    if (host === "tiles.placemap.org") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" } });
     if (HOSTED.test(host)) attempts.push(route.request().url().split("?")[0]);
     return route.abort();
   });
@@ -108,6 +110,9 @@ async function ranRuntime(page) {
 for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
   test(`a1 (${engine}, ${label}): after a release, a worker holding the earlier runtime runs the new one once the updated worker takes control`, { timeout: 180000 }, async () => {
     phase = "old";
+    // the step under way, named in the log should the test run out of time
+    let step = "the earlier build's first load";
+    const overrun = setTimeout(() => console.log(`a1 ${engine} ${label}: still at "${step}" after 170 s`), 170000);
     const { ctx, attempts } = await context(size);
     const page = await ctx.newPage();
     const errors = [];
@@ -117,6 +122,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     // the worker takes the page and keeps the earlier runtime under its stamp
     const kept = new URL(`../regions/_shared/region-map.min.js?v=${OLD}`, url).href;
+    step = "the earlier worker keeping the earlier runtime";
     const until = Date.now() + 60000;
     for (;;) {
       const state = await page.evaluate(async (href) => ({ secure: window.isSecureContext, worker: "serviceWorker" in navigator, active: Boolean(navigator.serviceWorker && (await navigator.serviceWorker.getRegistration())?.active), kept: Boolean(window.caches && (await caches.match(href))), caches: window.caches ? await caches.keys() : null, loaded: Boolean(window.map && window.map.loaded()) }), kept);
@@ -133,9 +139,11 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     // loads. a waiting worker activates once the earlier worker's page is
     // navigated away, so the wait navigates while a worker waits (round 5 repair)
     phase = "new";
+    step = "the first load after the release";
     const ran = [];
     await load(page, url, ran);
     ran.push(await within(40000, ranRuntime(page), `the page ran no runtime after a load; ran ${ran.join(", ")}`));
+    step = "the updated worker taking control";
     const takeover = Date.now() + 90000;
     let lastCheck = 0;
     for (;;) {
@@ -160,6 +168,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     // refreshes it behind: the test loads once under the updated worker, waits
     // for the refreshed page to be kept (it names the new runtime; the worker
     // keys a directory's page by its index.html), then loads it
+    step = "the refreshed page being kept and run";
     const afterTakeover = ran.length;
     const refreshed = Date.now() + 60000;
     while (ran.at(-1) !== NEW) {
@@ -179,6 +188,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
       }
     }
     const shells = await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")));
+    clearTimeout(overrun);
     await ctx.close();
     assert.equal(ran.at(-1), NEW, `once the updated worker took control and kept the refreshed page, the next load runs the new runtime (ran: ${ran.join(", ")})`);
     assert.deepEqual(shells, [`pow-map-shell-${SW}`], "only the new worker's page cache is left");
