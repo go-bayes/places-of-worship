@@ -47,6 +47,10 @@ const OLD_DRAFT_PREFIX = "powPanelDraft:v1:";
 const BASIS_PREFIX = "powPanelBasis:v1:";
 const NOTE_KEY = "pow:session-note";
 const RETURN_KEY = "pow:return-place";
+// the open case "Can you help?" attached to the contribute panel (pow:open-case-help)
+const OPEN_CASE_ID = /^oc-[1-9][0-9]{0,9}$/;
+/** @type {string | null} */
+let HELP_CASE = null;
 const TRADITIONS = ["christian", "muslim", "hindu", "buddhist", "jewish", "sikh", "shinto", "taoist", "other", "unknown"];
 // every option and value is shown by its label (labels.js): no code on screen
 const WORSHIP_USE = Object.entries(WORSHIP_USE_LABELS);
@@ -634,6 +638,23 @@ export async function start(host) {
   const contributePanel = document.getElementById("contribute-panel");
   if (contributePanel) new MutationObserver(() => decorateContribute()).observe(contributePanel, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   decorateContribute();
+  // "Can you help?" on an open case attaches the case to the contribute
+  // panel: the signed-in contributor places it on the map, and the case's
+  // identifier rides with the nomination for the reviewer
+  document.addEventListener("pow:open-case-help", (/** @type {Event} */ e) => {
+    const id = /** @type {CustomEvent} */ (e).detail?.id;
+    if (typeof id !== "string" || !OPEN_CASE_ID.test(id)) return;
+    HELP_CASE = id;
+    const box = document.getElementById("pow-account");
+    if (!box) return;
+    box.querySelector("#pow-open-case-help")?.remove();
+    const help = document.createElement("div");
+    help.id = "pow-open-case-help";
+    help.className = "pow-row";
+    help.innerHTML = '<p class="pow-muted">Know where this place is? Place a pin on it; the reviewer sees which nominated place you are helping with.</p><button type="button" class="pow-btn" data-act="open-case-pin">Place it on the map</button>';
+    help.querySelector('[data-act="open-case-pin"]')?.addEventListener("click", () => { closeContributeSheet(); startNomination(); });
+    box.querySelector(".pow-row")?.after(help);
+  });
   function closeContributeSheet() {
     const panel = document.getElementById("contribute-panel");
     if (panel && !panel.hidden) /** @type {HTMLElement | null} */ (document.getElementById("contribute-close"))?.click();
@@ -692,7 +713,7 @@ export async function start(host) {
   /** @param {any} c @param {any} lngLat */
   function openCandidateCard(c, lngLat) {
     const where = c.location ? placeLinks(c.location) : '<p class="pow-why-not" data-why="no-location">No location yet, so there is no map, Directions or Street View for this case. To give it one, a reviewer or the author drops a pin with "Nominate missing PoW".</p>';
-    const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${esc(c.label)}</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-candidate">Candidate</span> not on the public map${c.tradition ? ` · ${esc(labelOf("tradition", c.tradition))}` : ""}${c.location ? "" : " · no location yet"}</p><p class="pow-prov-line">${provenanceHtml(c.source_claim ? [claimSource(c.source_claim)] : [PROJECT_SOURCE], "not yet reviewed")}</p>${where}<div class="pow-slot"></div></div>`;
+    const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title" dir="auto">${esc(c.label)}</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-candidate">Candidate</span> not yet checked${c.tradition ? ` · ${esc(labelOf("tradition", c.tradition))}` : ""}${c.location ? "" : " · no location yet"}</p><p class="pow-prov-line">${provenanceHtml(c.source_claim ? [claimSource(c.source_claim)] : [PROJECT_SOURCE], "not yet reviewed")}</p>${where}<div class="pow-slot"></div></div>`;
     const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
     ownPopups.push(popup);
     host.trackPlacePopup(popup, {});
@@ -808,7 +829,7 @@ export async function start(host) {
       finish();
       marker.remove();
       const loc = { lat: Number(at.lat.toFixed(6)), lon: Number(at.lng.toFixed(6)) };
-      const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title">Nominate missing PoW</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-draft">Draft</span> a nomination, not on the public map</p>${placeLinks(loc)}<div class="pow-slot"></div></div>`;
+      const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title">Nominate missing PoW</h2></div><div class="card-scroll"><p class="place-status pow-candidate-line"><span class="pow-mark pow-mark-draft">Draft</span> a nomination; once saved and through the automatic checks it shows on the map as not yet checked</p>${placeLinks(loc)}<div class="pow-slot"></div></div>`;
       const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup pow-nomination-popup" }).setLngLat(at).setHTML(html).addTo(map);
       ownPopups.push(popup);
       host.trackPlacePopup(popup, {});
@@ -1540,7 +1561,8 @@ export async function start(host) {
             ...(place.nomination && place.location ? { nearbyKnown: nearbyKnown(place.location) } : {}),
             ...(place.location ? { location: place.location } : {}),
             baseVersion: revising ? revising.base_version : version,
-            basis: d.basis,
+            // a nomination from "Can you help?" names the open case it helps with
+            basis: place.nomination && HELP_CASE ? `${d.basis.trim()} (helps with nominated place ${HELP_CASE})`.trim() : d.basis,
             proposal,
             // a revision names the change it replaces, which the backend withdraws in the same step
             ...(revising ? { revises: revising.serial } : {}),
@@ -1549,6 +1571,7 @@ export async function start(host) {
           // a new place has its own key from proposal on: the card reads it
           // (a revised nomination is a new place again, under its new key)
           if ((place.placeKey === "new" || revising) && res.place_key) place.placeKey = res.place_key;
+          if (place.nomination && !res.repeated) { HELP_CASE = null; document.getElementById("pow-open-case-help")?.remove(); }
           try { localStorage.removeItem(key); if (d.basis.trim()) localStorage.setItem(basisKey, d.basis.trim()); } catch {}
           const n = proposal.length;
           // the count is what was written: a repeat writes nothing new

@@ -94,7 +94,7 @@ function onboardStorageKey(rc) {
 // coverage as thin (thinCoverage): one line and a button into the project's
 // own nomination route, dismissed for good on this device per country
 const INVITE_ADD_WORDS = "Know a place of worship that isn't on the map?";
-const INVITE_ADD_ACTION = "Add it here";
+const INVITE_ADD_ACTION = "Nominate missing PoW";
 function inviteAddStorageKey(rc) {
   return `pow-${String(rc.countryCode || "global").toLowerCase()}-invite-add-dismissed`;
 }
@@ -2983,7 +2983,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213p", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213q", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too

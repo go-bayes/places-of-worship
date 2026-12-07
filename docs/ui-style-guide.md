@@ -444,7 +444,7 @@ On a phone the card's actions, choices and list rows take 44 px targets.
 
 ### Invitation to add a missing place
 
-A page whose config marks its coverage as thin (`thinCoverage: true`) shows one line above the action bar, at the left: "Know a place of worship that isn't on the map? Add it here", with a close button. "Add it here" opens the contribute panel at the project's own route (the signed-in "Nominate missing PoW" where the panel has drawn it, else "Report a missing place"). The line waits for the first-visit card to go, folds the credits on a phone, keeps the right-hand column of round buttons clear at 375 px, and once dismissed stays dismissed on this device for that country (`pow-<country>-invite-add-dismissed`).
+A page whose config marks its coverage as thin (`thinCoverage: true`) shows one line above the action bar, at the left: "Know a place of worship that isn't on the map? Nominate missing PoW", with a close button. "Nominate missing PoW" opens the contribute panel at the project's own route (the signed-in "Nominate missing PoW" where the panel has drawn it, else "Report a missing place"). The line waits for the first-visit card to go, folds the credits on a phone, keeps the right-hand column of round buttons clear at 375 px, and once dismissed stays dismissed on this device for that country (`pow-<country>-invite-add-dismissed`).
 
 ### The project's route before OpenStreetMap
 

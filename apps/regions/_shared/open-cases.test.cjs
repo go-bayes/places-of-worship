@@ -326,7 +326,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.equal(ctx.markup({ countryCode: "XX" }), "", "no flag, no invitation");
     const html = ctx.markup({ countryCode: "XX", thinCoverage: true });
     assert.match(html, /<div id="invite-add" class="invite-add" role="region" aria-label="Add a missing place" hidden>/);
-    assert.match(html.replace(/<[^>]+>/g, ""), /^Know a place of worship that isn't on the map\? Add it here/);
+    assert.match(html.replace(/<[^>]+>/g, ""), /^Know a place of worship that isn't on the map\? Nominate missing PoW/);
     assert.match(html, /id="invite-add-dismiss"[^>]*aria-label="Dismiss"/);
     assert.equal(ctx.key({ countryCode: "XX" }), "pow-xx-invite-add-dismissed");
     const store = {};
