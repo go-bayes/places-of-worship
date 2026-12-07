@@ -99,19 +99,20 @@ export function addPreviewToOverlay(overlay, jwks) {
 
 // the overlay for the hosted preview: convex/ from the checkout, the
 // preview route and issuer, the kit's seed, and no loopback issuer
-export function preparePreviewOverlay(root, jwks) {
-  rmSync(PREVIEW_OVERLAY, { recursive: true, force: true });
-  mkdirSync(PREVIEW_OVERLAY, { recursive: true });
-  cpSync(join(root, "convex"), join(PREVIEW_OVERLAY, "convex"), { recursive: true });
-  cpSync(join(KIT_DIR, "backend", "kitSeed.ts"), join(PREVIEW_OVERLAY, "convex", "kitSeed.ts"));
-  addPreviewToOverlay(PREVIEW_OVERLAY, jwks);
-  for (const name of ["package.json", "convex.json", "tsconfig.json"]) cpSync(join(root, name), join(PREVIEW_OVERLAY, name));
-  for (const name of ["node_modules", "scripts", "apps"]) symlinkSync(join(root, name), join(PREVIEW_OVERLAY, name));
+// (a dry run or a test prepares it in a directory of its own)
+export function preparePreviewOverlay(root, jwks, overlay = PREVIEW_OVERLAY) {
+  rmSync(overlay, { recursive: true, force: true });
+  mkdirSync(overlay, { recursive: true });
+  cpSync(join(root, "convex"), join(overlay, "convex"), { recursive: true });
+  cpSync(join(KIT_DIR, "backend", "kitSeed.ts"), join(overlay, "convex", "kitSeed.ts"));
+  addPreviewToOverlay(overlay, jwks);
+  for (const name of ["package.json", "convex.json", "tsconfig.json"]) cpSync(join(root, name), join(overlay, name));
+  for (const name of ["node_modules", "scripts", "apps"]) symlinkSync(join(root, name), join(overlay, name));
   // the one place the target is named for `convex dev`, which takes no
   // deployment flag; every other command passes --deployment
-  writeFileSync(join(PREVIEW_OVERLAY, ".env.preview"), `CONVEX_DEPLOYMENT=${PREVIEW.target}\n`);
-  assertOverlayClean(PREVIEW_OVERLAY);
-  return PREVIEW_OVERLAY;
+  writeFileSync(join(overlay, ".env.preview"), `CONVEX_DEPLOYMENT=${PREVIEW.target}\n`);
+  assertOverlayClean(overlay);
+  return overlay;
 }
 
 // nothing in the overlay's own files names the live deployment, except the
@@ -144,15 +145,41 @@ export function checkOutput(text, { mustName = false } = {}) {
 }
 
 // one convex command against the preview, from the overlay directory.
-// `input` goes to stdin (secrets never go on the command line)
-export function previewCli(args, { input, mustName = false } = {}) {
+// `input` goes to stdin (secrets never go on the command line). `spawn`
+// and `env` are there for the tests, which run the guards with a stand-in
+// for the cli; the environment is stripped of the deployment variables
+// whatever is passed. `timeout` ends a streaming command (logs) and keeps
+// what it printed; `allowTimeout` reads that end as success
+export function previewCli(args, { input, mustName = false, spawn = spawnSync, env = process.env, timeout, allowTimeout = false, cwd = PREVIEW_OVERLAY } = {}) {
   if (!args.includes("--deployment") && !args.includes("--env-file")) throw new Error("preview: every command names its target");
   if (args.some((a) => LIVE.test(a))) throw new Error("preview: an argument names the live deployment");
-  const run = spawnSync(join(PREVIEW_OVERLAY, "node_modules", ".bin", "convex"), args, { cwd: PREVIEW_OVERLAY, env: previewEnv(), encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024 });
+  const at = args.indexOf("--deployment");
+  if (at >= 0 && args[at + 1] !== PREVIEW.name) throw new Error(`preview: a command names a deployment other than ${PREVIEW.name}`);
+  const run = spawn(join(cwd, "node_modules", ".bin", "convex"), args, { cwd, env: previewEnv(env), encoding: "utf8", input, maxBuffer: 256 * 1024 * 1024, timeout });
   const out = `${run.stdout || ""}${run.stderr || ""}`;
   checkOutput(out, { mustName });
-  if (run.status !== 0) throw new Error(`preview: convex ${args[0]} failed (${run.status})\n${out.slice(-2000)}`);
+  const timedOut = run.status === null && Boolean(timeout);
+  if (run.status !== 0 && !(timedOut && allowTimeout)) throw new Error(`preview: convex ${args[0]} failed (${run.status})\n${out.slice(-2000)}`);
   return out;
+}
+
+// the sign-in settings of the preview (round 1 of the batch-review climb,
+// p1): the Staging client's id and the reviewers' organisation come from the
+// environment the lead supplies when deploying, never from this repository;
+// workos sign-in is switched on with them. a missing or malformed value stops
+// the deploy before anything is run
+export const WORKOS_INPUTS = Object.freeze({ clientId: "POW_PREVIEW_WORKOS_CLIENT_ID", organisationId: "POW_PREVIEW_REVIEWERS_ORG_ID" });
+export function workosSettings(env = process.env) {
+  const clientId = String(env[WORKOS_INPUTS.clientId] || "").trim();
+  const organisationId = String(env[WORKOS_INPUTS.organisationId] || "").trim();
+  const missing = [[WORKOS_INPUTS.clientId, clientId], [WORKOS_INPUTS.organisationId, organisationId]].filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length) {
+    throw new Error(`preview: set ${missing.join(" and ")} before deploying (the Staging WorkOS client id and the reviewers' organisation id, from the WorkOS dashboard); nothing was run`);
+  }
+  const shaped = (value, prefix) => new RegExp(`^${prefix}_[0-9A-Za-z]{10,40}$`).test(value) && !/placeholder|example|changeme|xxxx/i.test(value);
+  if (!shaped(clientId, "client")) throw new Error(`preview: ${WORKOS_INPUTS.clientId} is not a WorkOS client id (client_ followed by its identifier); nothing was run`);
+  if (!shaped(organisationId, "org")) throw new Error(`preview: ${WORKOS_INPUTS.organisationId} is not a WorkOS organisation id (org_ followed by its identifier); nothing was run`);
+  return { WORKOS_CLIENT_ID: clientId, POW_AUTH_WORKOS: "1", POW_REVIEWERS_ORG_ID: organisationId };
 }
 
 // the kit's seed with the fixture's users keyed to the preview issuer, so a
