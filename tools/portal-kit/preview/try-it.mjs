@@ -282,6 +282,22 @@ export async function runNoFallback({ site, passphrase, engine = "webkit", local
       if (typeof context.routeWebSocket === "function") await context.routeWebSocket(LIVE, (ws) => { seen(ws.url()); ws.close(); });
       context.on("request", (r) => { if (LIVE.test(r.url())) seen(r.url()); });
       if (local) await routeLocal(context, { origin: site, ...local });
+      // the control: the portals' config reads this host as the production
+      // site, the one origin where it uses the live address, so the session
+      // under the portals' key makes its attempts there and the check must see them
+      if (control) {
+        await context.route((url) => url.origin === site && /\/convex-config\.js$/.test(url.pathname), async (route) => {
+          const url = new URL(route.request().url());
+          const response = local ? await route.fetch({ url: `${local.kitSite}${url.pathname}${url.search}` }) : await route.fetch();
+          const committed = local && local.root ? readFileSync(resolve(local.root, `.${decodeURIComponent(url.pathname)}`), "utf8") : await response.text();
+          const body = committed.replace(/var production = [^;]+;/, "var production = true;");
+          if (body === committed) throw new Error("no-fallback control: the config no longer reads its origin as before");
+          const headers = { ...response.headers() };
+          delete headers["content-encoding"];
+          delete headers["content-length"];
+          return route.fulfill({ response, headers, body });
+        });
+      }
       const page = await context.newPage();
       const result = { size: label, attempts, followed: null, portalKey: null, previewKey: null, signedInAfter: false, error: null };
       try {
