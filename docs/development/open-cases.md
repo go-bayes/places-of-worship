@@ -37,7 +37,7 @@ Marae and whare karakia pass (venue types `marae` and `whare_karakia`, and names
 
 Every case stores the screen's `{ version, outcome, codes, at }`. The public query and both exports serve a case only when its stored version equals `OPEN_CASE_SCREEN_VERSION` and its outcome is `public`; a case screened under an older version stays out until it is screened again.
 
-The screen runs on: the import (`proposeFromImport` and `openCases.importLeads`), a nomination (`openCases.nominate` and `placeChanges.propose` for a new place), every edit of a case, the public query, and both exports.
+The screen runs on: the import of leads (`openCases.importLeads`; `placeChanges.proposeFromImport` makes no open case), a nomination (`openCases.nominate`, and `placeChanges.propose` for a new place, whose change becomes a linked case), every edit of a case (`openCases.edit`, and a reviewer's restore in `openCases.settle`), the public query, and both exports. A case linked to a place change leaves the layer once that change is withdrawn, declined or released.
 
 ## 2. Placement
 
@@ -84,14 +84,19 @@ Nothing else leaves the backend: no author, no account key, no evidence link, no
 ## 5. Mutations
 
 - `openCases.nominate`: any signed-in identity, invited or not. Arguments are structured only: `name`, `tradition`, `country_code`, `location`, `location_precision`, `area_label`, `venue_type`, `credit_kind` (`contributor` or `anonymous`). A case that passes the screen is public in the same transaction; a held case is invisible publicly and its author reads "Waiting for a reviewer". Limits: `nominationPerAccount` (10 an hour), `nominationGlobal` (200 an hour), and at most `OPEN_CASE_ACCOUNT_CAP` (5) unsettled public cases per account; over the cap a new nomination is held, not refused.
-- `openCases.mine`: the caller's own cases with their status words.
+- `openCases.edit`: the nominator changes a case's structured fields; the screen runs again.
+- `openCases.mine`: the caller's own cases with their status words ("On the map as not yet checked", "Waiting for a reviewer", "Hidden while a reviewer looks at a report", "Settled by a reviewer").
 - `openCases.report({ caseId, reason })`: signed in, the case is hidden pending review in the same transaction; signed out, the report only queues. Limits: `reportPerAccount` (20 an hour), `reportGlobal` (300 an hour).
 - `openCases.requestChange({ caseId, kind })`: `kind` is `mask`, `jitter` or `remove`. Anyone may ask; the request queues. A reviewer applies it with `openCases.applyRequest`, and from then on it holds on every path: the query, the card, the list, the import (a removed source reference is held on import) and both exports.
-- `openCases.settle`: a reviewer settles a case (confirmed, declined or withdrawn); a settled case leaves the layer.
+- `openCases.settle`: a reviewer settles a case (confirmed, declined or withdrawn), which takes it off the layer; restores a hidden or held case (the screen still decides); or holds it.
+- `openCases.reviewQueue`: held and hidden cases, queued reports and queued requests, for reviewers.
+- `openCases.importLeads`: the service account loads up to 100 leads a call; each is screened first, and a source reference a community asked to remove is held.
+
+Case states: `open` (public when its screen passes), `held` (waiting for a reviewer: the screen held it, its account is at the cap, or a reviewer held it), `hidden` (a signed-in report hid it), `settled`.
 
 ## 6. Exports
 
-`openCaseExportRows(cases, requests, scope)` in `convex/lib/exportEligibility.ts`:
+`openCaseExportRows(cases, requests, scope)` in `convex/lib/openCaseScreen.ts`, served to reviewers by `openCases.exportRows({ scope })`:
 
 - `scope: "analysis"` (the default) returns no open cases.
 - `scope: "full"` returns every case that passes the current screen and no removal, with `state: "open_case"` and its reason codes, masks and jitter applied.

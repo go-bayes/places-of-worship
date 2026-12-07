@@ -15,7 +15,7 @@ registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { screenOpenCase, publicCase, OPEN_CASE_PUBLIC_KEYS, OPEN_CASE_SCREEN_VERSION, drawFor, jitteredCentre } = await import("./openCaseScreen.ts");
+const { openCaseExportRows, screenOpenCase, publicCase, OPEN_CASE_PUBLIC_KEYS, OPEN_CASE_SCREEN_VERSION, drawFor, jitteredCentre } = await import("./openCaseScreen.ts");
 const fixture = JSON.parse(readFileSync(new URL("../../schemas/fixtures/open-case-screen.v1.json", import.meta.url), "utf8"));
 
 test("every shared fixture row gets its outcome and codes", () => {
@@ -78,4 +78,15 @@ test("street places are drawn as areas until the lead rules otherwise; anonymous
   assert.equal(drawFor("area"), "area");
   assert.equal(drawFor("reviewer_placed"), "point");
   assert.equal(publicCase(record({ credit: { kind: "anonymous", label: "x" } }), []).credit.label, null);
+});
+
+test("exports: the analysis scope carries no open case; the full scope marks each one open_case, with requests applied", () => {
+  const cases = [record(), record({ case_serial: 8, source_ref: "synthetic:2" }), record({ case_serial: 9, venue_type: "home" }), record({ case_serial: 10, state: "held" })];
+  assert.deepEqual(openCaseExportRows(cases, []), []);
+  assert.deepEqual(openCaseExportRows(cases, [], "analysis"), []);
+  const full = openCaseExportRows(cases, [{ kind: "remove", case_serial: 8 }, { kind: "mask", case_serial: 7 }], "full");
+  assert.deepEqual(full.map((r) => r.case_id), ["oc-7"]);
+  assert.equal(full[0].state, "open_case");
+  assert.equal(full[0].name, null);
+  assert.deepEqual(full[0].reasons, ["not_yet_checked"]);
 });

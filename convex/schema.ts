@@ -1377,6 +1377,80 @@ export default defineSchema({
     .index("by_author_state", ["author_user_id", "state"])
     .index("by_count_key", ["count_key"]),
 
+
+  // open cases (docs/development/open-cases.md): a lead or a nomination not
+  // yet checked. the public reads a case only through openCases.inBounds,
+  // which serves the allowed keys of a case that passes the current screen
+  open_cases: defineTable({
+    case_serial: v.number(),
+    origin: v.union(v.literal("lead"), v.literal("nomination")),
+    // a nomination by an invited account through placeChanges.propose names its change
+    change_serial: v.optional(v.number()),
+    // a hash of the nominator's sign-in identity; never published
+    nominator_key: v.optional(v.string()),
+    author_user_id: v.optional(v.id("users")),
+    submission_key: v.string(),
+    name: v.string(),
+    area_label: v.optional(v.string()),
+    tradition: v.string(),
+    country_code: v.string(),
+    location: v.object({ lat: v.number(), lon: v.number() }),
+    location_precision: v.union(v.literal("exact"), v.literal("street"), v.literal("area"), v.literal("reviewer_placed")),
+    radius_m: v.number(),
+    placement: v.object({ method: v.string(), by: v.string(), at: v.number(), source: v.string() }),
+    venue_type: v.optional(v.string()),
+    source_withholds: v.optional(v.boolean()),
+    sensitivity_queue: v.optional(v.string()),
+    worship_prohibited: v.optional(v.boolean()),
+    source_ref: v.optional(v.string()),
+    reasons: v.array(v.string()),
+    credit: v.object({ kind: v.union(v.literal("source"), v.literal("contributor"), v.literal("anonymous")), label: v.union(v.string(), v.null()) }),
+    screen: v.object({ version: v.string(), outcome: v.string(), codes: v.array(v.string()), at: v.number() }),
+    // open: public when its screen passes; held: waiting for a reviewer (the
+    // screen held it, or its account is at the cap); hidden: a signed-in
+    // report hid it pending review; settled: a reviewer settled it
+    state: v.union(v.literal("open"), v.literal("held"), v.literal("hidden"), v.literal("settled")),
+    hold: v.optional(v.string()),
+    settled: v.optional(v.object({ outcome: v.string(), by: v.id("users"), at: v.number() })),
+    created_at: v.number(),
+    updated_at: v.number(),
+  })
+    .index("by_serial", ["case_serial"])
+    .index("by_state", ["state"])
+    .index("by_submission_key", ["submission_key"])
+    .index("by_nominator_state", ["nominator_key", "state"])
+    .index("by_source_ref", ["source_ref"])
+    .index("by_change_serial", ["change_serial"]),
+
+  // reports on an open case: signed in, the case is hidden pending review;
+  // signed out, the report only queues
+  open_case_reports: defineTable({
+    case_serial: v.number(),
+    reporter_key: v.optional(v.string()),
+    signed_in: v.boolean(),
+    reason: v.string(),
+    state: v.union(v.literal("queued"), v.literal("resolved")),
+    resolved: v.optional(v.object({ outcome: v.string(), by: v.id("users"), at: v.number() })),
+    created_at: v.number(),
+  })
+    .index("by_state", ["state"])
+    .index("by_case", ["case_serial"]),
+
+  // a community's request to mask, jitter or remove a place; a reviewer
+  // applies it, and an applied request holds on every path
+  open_case_requests: defineTable({
+    case_serial: v.optional(v.number()),
+    source_ref: v.optional(v.string()),
+    kind: v.union(v.literal("mask"), v.literal("jitter"), v.literal("remove")),
+    requester_key: v.optional(v.string()),
+    state: v.union(v.literal("queued"), v.literal("applied"), v.literal("declined")),
+    decided: v.optional(v.object({ by: v.id("users"), at: v.number() })),
+    created_at: v.number(),
+  })
+    .index("by_state", ["state"])
+    .index("by_case", ["case_serial"])
+    .index("by_source_ref", ["source_ref"]),
+
   // exact queue counts at any size: one row for each "<state>:<lane>" (and
   // "open:blocked"), moved in the same transaction as the change it counts
   place_change_counts: defineTable({ key: v.string(), n: v.number() }).index("by_key", ["key"]),

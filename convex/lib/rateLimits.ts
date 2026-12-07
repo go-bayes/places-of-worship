@@ -56,4 +56,13 @@ export const intakeRateLimiter = new RateLimiter(components.rateLimiter, {
     rate: 60,
     period: HOUR,
   },
+  // open cases (docs/development/open-cases.md): anyone signed in may
+  // nominate, and a nomination that passes the screen is public at once, so
+  // each account and everyone together are bounded; reports and community
+  // requests are bounded the same way, signed out by the global limit alone
+  nominationPerAccount: { kind: "fixed window", rate: 10, period: HOUR },
+  nominationGlobal: { kind: "fixed window", rate: 200, period: HOUR },
+  reportPerAccount: { kind: "fixed window", rate: 20, period: HOUR },
+  reportGlobal: { kind: "fixed window", rate: 300, period: HOUR },
+  communityRequestGlobal: { kind: "fixed window", rate: 200, period: HOUR },
 });

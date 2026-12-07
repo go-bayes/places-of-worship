@@ -167,3 +167,19 @@ export function publicCase(c: OpenCaseRecord, requests: readonly CommunityReques
     opened: new Date(c.created_at).toISOString().slice(0, 10),
   };
 }
+
+// ---- exports (docs/development/open-cases.md, section 6) ---------------------
+// the default analysis export leaves open cases out; the full export carries
+// each case that passes the current screen and no community removal, marked
+// state "open_case" with its reasons, masks and jitter applied
+export type OpenCaseExportScope = "analysis" | "full";
+
+export function openCaseExportRows(cases: readonly OpenCaseRecord[], requests: readonly CommunityRequest[], scope: OpenCaseExportScope = "analysis"): Record<string, unknown>[] {
+  if (scope !== "full") return [];
+  const rows: Record<string, unknown>[] = [];
+  for (const c of cases) {
+    const shown = publicCase(c, requests);
+    if (shown) rows.push({ ...shown, state: "open_case", screen_version: c.screen.version });
+  }
+  return rows.sort((a, b) => String(a.case_id).localeCompare(String(b.case_id), "en", { numeric: true }));
+}
