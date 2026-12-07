@@ -25,6 +25,8 @@ import { readAllPages } from "./paging.js";
 const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
+// batch review of the imported batches (reviewers and the lead), stamped likewise
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261208a";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
@@ -574,7 +576,7 @@ export async function start(host) {
     const box = document.createElement("div");
     box.id = "pow-account";
     box.className = "pow-account";
-    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button><button type="button" class="pow-btn pow-btn-quiet" id="pow-contributions-open">Your contributions</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
+    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button><button type="button" class="pow-btn pow-btn-quiet" id="pow-contributions-open">Your contributions</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button><button type="button" class="pow-btn" id="pow-batch-review-open">Batch review</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
     minor.prepend(box);
     void loadOwnCounts(box);
     box.querySelector("#pow-sign-out")?.addEventListener("click", signOut);
@@ -584,6 +586,11 @@ export async function start(host) {
       const opener = /** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"));
       closeContributeSheet();
       void import(CONTRIBUTIONS_MODULE).then((/** @type {any} */ m) => m.openContributions({ call, pseudonym: session.user_key, opener })).catch((err) => console.warn("signed-in panel: the contributions page did not open", err));
+    });
+    box.querySelector("#pow-batch-review-open")?.addEventListener("click", () => {
+      const opener = /** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"));
+      closeContributeSheet();
+      void import(BATCH_REVIEW_MODULE).then((/** @type {any} */ m) => m.openBatchReview({ call, userKey: session.user_key, opener, map, maplibregl: host.maplibregl })).catch((err) => console.warn("signed-in panel: batch review did not open", err));
     });
     box.querySelector("#pow-queue-open")?.addEventListener("click", () => { closeContributeSheet(); void openQueue(/** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"))); });
     renderNoLocation();

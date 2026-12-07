@@ -1,0 +1,937 @@
+// @ts-check
+// batch review on the preview (batch-review climb, lane a): the reviewer's
+// and the lead's panel for the frozen batches imported to the preview
+// backend. one card at a time, as the local screen has it: one question
+// (is this a place of worship in use now?), y, n and u, the evidence box,
+// the name edit, the location correction, the source's checking guide with a
+// tick box for each check, and everything else under Details. a decision
+// paints the next card at once and is confirmed in the background; a save
+// that cannot reach the backend waits on this device (keyed by its
+// client_key, so it is sent once) and a refused save puts the card back
+// with its evidence and ticks. Later parks a card; Hold batch stops the
+// group sign-off. History lists the entries of a card or a batch, newest
+// first, with the chain's check. opened from Contribute by panel.js, which
+// hands over its own backend call; the backend checks the role and the
+// batch's review location on every write.
+
+const CSS_FILE = "./batch-review.css?v=20261208a";
+// decision keys are ignored this long after a card appears (as the local screen)
+export const SETTLE_MS = 300;
+// evidence of fewer characters than this is not evidence
+export const MIN_EVIDENCE = 8;
+// a sample with this many wrong or more is not signed off together
+export const WRONG_REFUSES = 3;
+// full cards fetched ahead of the one on screen
+const PREFETCH = 4;
+const OUTBOX_PREFIX = "powBatchOutbox:v1:";
+const DETAILS_KEY = "powBatchDetails:v1";
+// the backend's function names (lane b's contract, docs/development/batch-review.md)
+export const PATHS = {
+  listBatches: "batchReview:listBatches",
+  batchCards: "batchReview:batchCards",
+  card: "batchReview:card",
+  cardHistory: "batchReview:cardHistory",
+  batchHistory: "batchReview:batchHistory",
+  verifyChain: "batchReview:verifyChain",
+  sampleDraw: "batchReview:sampleDraw",
+  decide: "batchReview:decide",
+  later: "batchReview:later",
+  holdBatch: "batchReview:holdBatch",
+  signOff: "batchReview:signOff",
+};
+// the answers and the dispositions they record (the local screen's)
+export const ANSWERS = /** @type {const} */ ({ yes: "agreed", no: "disagreed", unsure: "not_considered" });
+const ANSWER_TEXT = /** @type {Record<string, string>} */ ({ yes: "Yes, a place of worship in use", no: "No, not a place of worship in use", unsure: "Can't tell", corrected: "Location corrected" });
+const DISPOSITION_TEXT = /** @type {Record<string, string>} */ ({ agreed: "Yes", disagreed: "No", not_considered: "Can't tell", corrected: "Corrected" });
+const KIND_TEXT = /** @type {Record<string, string>} */ ({ disposition: "Decision", correction: "Correction", later: "Later", later_undone: "Later undone", hold: "Batch held", hold_undone: "Hold lifted", batch_signoff: "Signed off together", sample_draw: "Sample drawn" });
+const GROUP_TEXT = /** @type {Record<string, string>} */ ({ needs_you: "Needs you", ready: "Ready", other: "Decided or signed off" });
+// the grounds a sensitivity flag names, in words
+const GROUND_TEXT = /** @type {Record<string, string>} */ ({
+  classification_uncertain: "it is unclear which place or map entry this record is, or how to classify it",
+  precise_location_harm: "publishing its exact location could cause harm (for example a marae, an urupā or a private home)",
+  personal_data: "the record may hold personal details",
+});
+// the one ground about where a place is: only it bars map tiles
+const LOCATION_GROUNDS = new Set(["precise_location_harm"]);
+const COORDINATE_IN_TEXT = /-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}/;
+
+/** @param {unknown} s */
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] || c);
+/** @param {number} n @param {string} one @param {string} many */
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** @param {string | null | undefined} h */
+const shortHash = (h) => (h ? String(h).replace(/^sha256:/, "").slice(0, 12) : "none");
+/** @param {string | number | null | undefined} at */
+const localTime = (at) => {
+  if (at === null || at === undefined || at === "") return "";
+  const d = new Date(at);
+  return Number.isNaN(d.getTime()) ? String(at) : d.toLocaleString("en-NZ", { dateStyle: "medium", timeStyle: "short" });
+};
+/** @param {string} s */
+const words = (s) => String(s || "").replace(/_/g, " ");
+
+// ---- the card, as the backend stores it ------------------------------------
+/**
+ * @typedef {{ id: string, text: string }} Check
+ * @typedef {{ ref: string, seq: number, cardHash: string, digest: string, group: string, name: string, municipality: string,
+ *   location: { latitude: number, longitude: number } | null, coordinatesPrivate: boolean, flags: string[], holds: string[],
+ *   why: string[], howToCheck: Check[], doNotRely: string[], guideStatus: string | null, guideLabel: string,
+ *   fullRelease: boolean, noFreshJudgment: boolean, licence: { status: string, line: string }, later: boolean, decision: string | null,
+ *   head: string | null, details: Record<string, unknown>, full: boolean }} Card
+ */
+
+/** a row of batchCards or card, in the panel's terms; tolerant of a slim row
+ * @param {any} row @param {any} [batch] @returns {Card} */
+export function cardView(row, batch) {
+  const c = (row && typeof row.card === "object" && row.card) || {};
+  const flagsRaw = row.flags ?? c.flags ?? [];
+  const flags = Array.isArray(flagsRaw) ? flagsRaw : (flagsRaw.sensitivity_criteria || []);
+  const guide = c.check_guide || row.check_guide || null;
+  const how = (guide && (guide.how_to_check || guide.checks)) || [];
+  const loc = c.location || row.location || null;
+  const lat = loc ? Number(loc.latitude ?? loc.lat) : NaN;
+  const lon = loc ? Number(loc.longitude ?? loc.lon) : NaN;
+  const licence = row.licence || c.licence || (batch && batch.licence) || { status: "", line: "" };
+  const shown = new Set(["name", "municipality", "location", "check_guide", "why", "plain_why", "flags", "holds", "licence", "yes_outcome"]);
+  const details = Object.fromEntries(Object.entries(c).filter(([k]) => !shown.has(k)));
+  return {
+    ref: String(row.candidate_ref),
+    seq: Number(row.seq ?? 0),
+    cardHash: String(row.card_hash || ""),
+    digest: String(row.preview_card_digest || ""),
+    group: String(row.group || "needs_you"),
+    name: String(c.name ?? row.name ?? "Unnamed place"),
+    municipality: String(c.municipality ?? row.municipality ?? ""),
+    location: Number.isFinite(lat) && Number.isFinite(lon) ? { latitude: lat, longitude: lon } : null,
+    coordinatesPrivate: Boolean(c.coordinates_private ?? row.coordinates_private ?? (batch && batch.coordinates_private)),
+    flags: flags.map(String),
+    holds: (row.holds ?? c.holds ?? []).map(String),
+    why: (c.why || c.plain_why || row.why || []).map(String),
+    howToCheck: how.map((/** @type {any} */ h, /** @type {number} */ i) => (typeof h === "string" ? { id: `check-${i + 1}`, text: h } : { id: String(h.id || `check-${i + 1}`), text: String(h.text || h.label || "") })),
+    doNotRely: ((guide && (guide.do_not_rely_on || guide.dont_rely_on)) || []).map(String),
+    guideStatus: guide ? String(guide.status || "draft") : null,
+    guideLabel: guide ? String(guide.source_label || "") : "",
+    fullRelease: Boolean(c.full_release_allowed ?? row.full_release_allowed) && licence.status !== "needs_review",
+    noFreshJudgment: Boolean(c.no_fresh_judgment ?? row.no_fresh_judgment),
+    licence: { status: String(licence.status || ""), line: String(licence.line || "") },
+    later: Boolean(row.later),
+    decision: row.decision ? String(row.decision) : null,
+    head: row.head ? String(row.head) : (row.head_hash ? String(row.head_hash) : null),
+    details,
+    full: typeof row.card === "object" && row.card !== null,
+  };
+}
+
+// evidence is needed for every no and can't tell, and for a yes on a held or
+// flagged record or one no judge of this batch read
+/** @param {Card} card */
+export const needsEvidence = (card) => card.holds.length > 0 || card.flags.length > 0 || card.noFreshJudgment;
+/** @param {Card} card @param {keyof typeof ANSWERS | "corrected"} answer */
+export const evidenceRequired = (card, answer) => answer !== "yes" || needsEvidence(card);
+
+// map tiles are barred only by a ground about the place's location, and a
+// source whose coordinates stay private has no map at all
+/** @param {Card} card */
+export function mapState(card) {
+  if (card.coordinatesPrivate) return { tiles: false, why: "No map: this source's coordinates stay private, so the card shows the name and municipality only." };
+  if (!card.location) return { tiles: false, why: "No map: the source gives no location." };
+  if (card.flags.some((f) => LOCATION_GROUNDS.has(f))) return { tiles: false, why: "No map: the place is flagged on a ground about its location." };
+  return { tiles: true, why: "" };
+}
+
+/** @param {Card} card @param {string} reviewLocation */
+export function yesOutcome(card, reviewLocation = "preview") {
+  if (reviewLocation !== "preview") return "This batch is reviewed on the local screen; nothing can be decided here.";
+  if (card.noFreshJudgment) return "y records your answer; the place stays held until a judge of a later batch reads it.";
+  if (card.licence.status === "needs_review") return "y records your answer; nothing from this source is exported while its licence needs review.";
+  if (card.fullRelease) return "y confirms it; it is released in full, marked provisional, when your decisions are returned.";
+  if (card.flags.length) return "y confirms it; it stays out of exports because of its flag.";
+  return "y confirms it.";
+}
+
+// the counts the batch list shows, from the groups the import gave each card
+/** @param {{ group: string }[]} cards */
+export function groupCounts(cards) {
+  const out = { needs_you: 0, ready: 0, other: 0 };
+  for (const c of cards) {
+    const g = /** @type {"needs_you" | "ready" | "other"} */ (c.group in out ? c.group : "other");
+    out[g] += 1;
+  }
+  return out;
+}
+
+// why the group sign-off cannot go ahead, or null when it can (option two:
+// about twenty settled cards read; three or more wrong, a hold, or a source
+// whose licence needs review stops it)
+/** @param {{ batch: any, sample: { candidate_ref: string }[], results: Record<string, string> }} s */
+export function signOffRefusal({ batch, sample, results }) {
+  if (!batch) return "No batch is open.";
+  if (batch.review_location && batch.review_location !== "preview") return "This batch is reviewed on the local screen, so it is signed off there.";
+  if (batch.hold) return `The batch is held (${batch.hold.reason || "no reason given"}). Lift the hold first.`;
+  if (batch.licence && batch.licence.status === "needs_review") return "This source's licence needs review, so its batch is never signed off together; decide its cards one by one.";
+  if (!sample.length) return "No sample is drawn: nothing in this batch is settled.";
+  const marked = sample.filter((c) => results[c.candidate_ref] === "right" || results[c.candidate_ref] === "wrong");
+  const wrong = sample.filter((c) => results[c.candidate_ref] === "wrong").length;
+  if (wrong >= WRONG_REFUSES) return `${wrong} of the ${sample.length} sampled cards are wrong; with ${WRONG_REFUSES} or more wrong the batch is not signed off together. Decide its cards one by one.`;
+  if (marked.length < sample.length) return `Read every sampled card first: ${sample.length - marked.length} still to mark right or wrong.`;
+  return null;
+}
+
+// a client key for one write; the backend writes it once however often it is sent
+export function newClientKey() {
+  const a = new Uint8Array(12);
+  crypto.getRandomValues(a);
+  return `br-${Array.from(a, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+// a failure that may not have reached the backend (offline, a dropped
+// connection, a gateway error) rather than a refusal
+/** @param {unknown} err */
+export function isTransient(err) {
+  if (err instanceof TypeError) return true;
+  const m = err instanceof Error ? err.message : String(err);
+  return /Failed to fetch|NetworkError|Load failed|network connection|backend error (0|5\d\d)\b/i.test(m);
+}
+
+// ---- the backend ------------------------------------------------------------
+/** @typedef {(kind: "query" | "mutation", path: string, args: object) => Promise<any>} Call */
+/** the backend's batch-review functions through the panel's call
+ * @param {Call} call */
+export function backendApi(call) {
+  /** @param {any} page */
+  const rowsOf = (page) => (page && (page.page || page.cards || page.rows || page.entries)) || [];
+  return {
+    listBatches: async () => { const r = await call("query", PATHS.listBatches, {}); return Array.isArray(r) ? r : (r && r.batches) || []; },
+    /** @param {string} batch_id */
+    batchCards: async (batch_id) => {
+      /** @type {any[]} */
+      const rows = [];
+      /** @type {string | null} */
+      let cursor = null;
+      for (let i = 0; i < 200; i += 1) {
+        const page = await call("query", PATHS.batchCards, { batch_id, cursor, pageSize: 500 });
+        rows.push(...rowsOf(page));
+        if (!page || page.is_done || page.isDone || !(page.continue_cursor || page.continueCursor)) return rows;
+        cursor = page.continue_cursor || page.continueCursor;
+      }
+      return rows;
+    },
+    /** @param {string} batch_id @param {string} candidate_ref */
+    card: (batch_id, candidate_ref) => call("query", PATHS.card, { batch_id, candidate_ref }),
+    /** @param {string} batch_id @param {string} candidate_ref */
+    cardHistory: async (batch_id, candidate_ref) => { const r = await call("query", PATHS.cardHistory, { batch_id, candidate_ref }); return Array.isArray(r) ? r : rowsOf(r); },
+    /** @param {string} batch_id @param {string | null} cursor */
+    batchHistory: async (batch_id, cursor) => {
+      const r = await call("query", PATHS.batchHistory, { batch_id, cursor, pageSize: 50 });
+      return { entries: Array.isArray(r) ? r : rowsOf(r), cursor: r && !r.is_done ? (r.continue_cursor || null) : null };
+    },
+    /** @param {string} batch_id */
+    verifyChain: (batch_id) => call("query", PATHS.verifyChain, { batch_id }),
+    /** @param {string} batch_id */
+    sampleDraw: (batch_id) => call("query", PATHS.sampleDraw, { batch_id }),
+    /** @param {object} args */
+    decide: (args) => call("mutation", PATHS.decide, args),
+    /** @param {object} args */
+    later: (args) => call("mutation", PATHS.later, args),
+    /** @param {object} args */
+    holdBatch: (args) => call("mutation", PATHS.holdBatch, args),
+    /** @param {object} args */
+    signOff: (args) => call("mutation", PATHS.signOff, args),
+  };
+}
+/** @typedef {ReturnType<typeof backendApi>} Api */
+
+// ---- the outbox: writes not yet confirmed, kept on this device ---------------
+/** @typedef {{ key: string, op: "decide" | "later", args: any, label: string, batch_id: string, ref: string, restore: { evidence: string, ticks: string[], name: string, lat: string, lon: string } }} Pending */
+/** @param {string} userKey */
+function outbox(userKey) {
+  const key = OUTBOX_PREFIX + userKey;
+  /** @returns {Pending[]} */
+  const read = () => { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+  /** @param {Pending[]} items */
+  const write = (items) => { try { if (items.length) localStorage.setItem(key, JSON.stringify(items)); else localStorage.removeItem(key); } catch {} };
+  return {
+    read,
+    /** @param {Pending} p */
+    add: (p) => write([...read().filter((x) => x.key !== p.key), p]),
+    /** @param {string} k */
+    remove: (k) => write(read().filter((x) => x.key !== k)),
+  };
+}
+
+// ---- markup -------------------------------------------------------------------
+/** @param {string[]} items */
+const list = (items) => (items.length ? `<ul>${items.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="pow-muted">None given.</p>');
+
+/** @param {Card} card */
+export function whyLines(card) {
+  const out = [...card.why];
+  for (const f of card.flags) out.push(`Flagged: ${GROUND_TEXT[f] || words(f)}.`);
+  const holds = card.holds.filter((h) => h !== "sensitivity_flag");
+  if (holds.length) out.push(`Held for your read: ${holds.map(words).join("; ")}.`);
+  if (card.noFreshJudgment) out.push("No judge of this batch read it.");
+  if (!out.length) out.push("The source lists it, and nothing on the record needs a read.");
+  return out;
+}
+
+/** @param {Record<string, unknown>} obj @param {number} [depth] @returns {string} */
+function detailsList(obj, depth = 0) {
+  const entries = Object.entries(obj || {});
+  if (!entries.length) return '<p class="pow-muted">Nothing more on this card.</p>';
+  return `<dl class="br-details-list">${entries.map(([k, v]) => {
+    const inner = v && typeof v === "object" && depth < 3 && !Array.isArray(v) ? detailsList(/** @type {Record<string, unknown>} */ (v), depth + 1)
+      : Array.isArray(v) ? (v.length ? `<ul>${v.map((x) => `<li>${esc(typeof x === "object" ? JSON.stringify(x) : x)}</li>`).join("")}</ul>` : "(none)")
+      : esc(v === null || v === undefined || v === "" ? "(empty)" : v);
+    return `<div><dt>${esc(words(k))}</dt><dd>${inner}</dd></div>`;
+  }).join("")}</dl>`;
+}
+
+/** @param {{ latitude: number, longitude: number }} loc */
+function mapLinks(loc) {
+  const lat = loc.latitude.toFixed(6);
+  const lon = loc.longitude.toFixed(6);
+  return `<div class="pow-row pow-links"><a class="pow-btn pow-btn-quiet" data-link="streetview" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${lat},${lon}" target="_blank" rel="noopener">Street View <span class="pow-muted">Google Maps ↗</span></a><a class="pow-btn pow-btn-quiet" data-link="osm" href="https://www.openstreetmap.org/?mlat=${lat}&amp;mlon=${lon}#map=19/${lat}/${lon}" target="_blank" rel="noopener">Map <span class="pow-muted">OpenStreetMap ↗</span></a></div>`;
+}
+
+/** the card's markup; the form's values are set after (restore)
+ * @param {Card} card @param {{ index: number, total: number, reviewLocation: string, pending: string | null }} at */
+export function cardHtml(card, at) {
+  const readOnly = at.reviewLocation !== "preview";
+  const need = needsEvidence(card);
+  const map = mapState(card);
+  const loc = card.coordinatesPrivate ? `not shown for this source${card.municipality ? `; municipality: ${esc(card.municipality)}` : ""}`
+    : card.location ? `${card.location.latitude.toFixed(5)}, ${card.location.longitude.toFixed(5)}. Wrong? <kbd>c</kbd> corrects it` : "none given. <kbd>c</kbd> adds one";
+  const licence = card.licence.line || card.licence.status ? `<p class="br-licence" data-licence-status="${esc(card.licence.status)}">Licence: ${esc(card.licence.line || words(card.licence.status))}${card.licence.status === "needs_review" ? " <strong>(needs review: never exported, never signed off together)</strong>" : ""}</p>` : "";
+  const answer = (/** @type {string} */ k, /** @type {string} */ key, /** @type {string} */ text) => `<button type="button" class="pow-btn br-answer" data-answer="${k}" aria-keyshortcuts="${key}"${readOnly ? " disabled" : ""}><kbd>${key}</kbd> ${text}</button>`;
+  const checks = card.howToCheck.length
+    ? `<fieldset class="br-checks"><legend>How to check <span class="pow-muted">(tick what you did; saved with your decision)</span></legend>${card.howToCheck.map((h) => `<label class="br-check"><input type="checkbox" name="br-tick" value="${esc(h.id)}"> <span>${esc(h.text)}</span></label>`).join("")}</fieldset>`
+    : '<p class="pow-muted">No checking guide for this source yet.</p>';
+  return `<p class="br-instruction" id="br-instruction">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell. The next card opens at once.</p>
+<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted">Card ${at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[card.group] || card.group)}${card.later ? " · Later" : ""}</span></div>
+${licence}
+${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the local screen. You can read its cards here; decide them there.</p>' : ""}
+<section class="br-ask" aria-labelledby="br-question"><p class="br-question" id="br-question"><strong>Is this a place of worship in use now?</strong></p>
+<div class="pow-row br-answers">${answer("yes", "y", "Yes")}${answer("no", "n", "No")}${answer("unsure", "u", "Can't tell")}</div>
+<label class="pow-field br-evidence-field" for="br-evidence">Evidence <kbd>t</kbd> <span class="pow-muted" id="br-evidence-need">${need ? "needed: a link or a line, eight characters or more" : "optional for yes; needed for no and can't tell"}</span>
+<textarea id="br-evidence" rows="3" aria-describedby="br-evidence-need br-evidence-hint"${readOnly ? " disabled" : ""}></textarea></label>
+<p class="pow-muted" id="br-evidence-hint">While you type here, keys type text: Esc returns to the card (the text is kept); Enter saves an answer that waits for evidence.</p>
+<p class="br-error" id="br-card-error" role="alert"></p></section>
+<dl class="br-facts">
+<div><dt>Name on the map</dt><dd><label class="br-inline" for="br-name-edit"><span class="pow-muted">Saved with your yes; <kbd>e</kbd> edits it</span><input id="br-name-edit" type="text" autocomplete="off" spellcheck="false" value="${esc(card.name)}"${readOnly ? " disabled" : ""}></label></dd></div>
+<div><dt>Location</dt><dd id="br-location-shown">${loc}</dd></div>
+<div><dt>If you say yes</dt><dd id="br-yes-outcome">${esc(yesOutcome(card, at.reviewLocation))}</dd></div>
+</dl>
+<div class="br-fix" id="br-fix" hidden>${card.coordinatesPrivate ? '<p>Locations from this source are corrected on the local screen, so no coordinate is typed here.</p>' : `<p><strong>Correct the location</strong> of ${esc(card.name)}. Give the reason in the evidence box, then save.</p>
+<div class="pow-row"><label class="pow-field" for="br-fix-lat">Latitude <span class="pow-muted">(decimal degrees, south negative)</span><input id="br-fix-lat" type="text" inputmode="decimal" autocomplete="off"></label>
+<label class="pow-field" for="br-fix-lon">Longitude <span class="pow-muted">(decimal degrees, west negative)</span><input id="br-fix-lon" type="text" inputmode="decimal" autocomplete="off"></label></div>
+<div class="pow-row"><button type="button" class="pow-btn" data-act="save-fix">Save the correction</button><button type="button" class="pow-btn pow-btn-quiet" data-act="cancel-fix">Cancel</button></div>`}</div>
+<div class="br-map" id="br-map">${map.tiles && card.location ? mapLinks(card.location) : `<p class="pow-muted" id="br-map-why">${esc(map.why)}</p>`}</div>
+<section class="br-guide" id="br-why"><h4>Why you're seeing it</h4>${list(whyLines(card))}</section>
+<section class="br-guide" id="br-how">${checks}</section>
+<section class="br-guide" id="br-dont"><h4>Don't rely on</h4>${list(card.doNotRely)}</section>
+${card.guideStatus && card.guideStatus !== "approved" ? '<p class="pow-muted br-draft" id="br-guide-draft">Checking guide: draft, not yet approved by the project lead.</p>' : ""}
+<div class="pow-row br-later-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="later" aria-keyshortcuts="l"${readOnly ? " disabled" : ""}>${card.later ? "Undo Later" : "<kbd>l</kbd> Later"}</button><span class="pow-muted">${card.later ? "This card is parked: it stays in Needs you until you decide it." : "Parks this card with no decision, and your evidence as a note; it stays in Needs you."}</span></div>
+<details class="br-details" id="br-details"><summary>Details: how the record was built, its claims, sources and hashes <kbd>i</kbd></summary>
+<p class="pow-muted">Card hash ${esc(shortHash(card.cardHash))} · preview digest ${esc(shortHash(card.digest))}${card.licence.status ? ` · licence status ${esc(words(card.licence.status))}` : ""}</p>${card.full ? detailsList(card.details) : '<p class="pow-muted">Loading the rest of the card…</p>'}</details>`;
+}
+
+/** @param {any} e */
+function entryWords(e) {
+  const p = e.payload || {};
+  if (e.kind === "disposition") return `${DISPOSITION_TEXT[p.disposition] || words(p.disposition)}${p.name_edit ? `, named ${p.name_edit}` : ""}${p.location_edit ? ", location corrected" : ""}`;
+  if (e.kind === "correction") return `Correction: replaces entry ${shortHash(p.replaces || p.supersedes)}`;
+  if (e.kind === "hold") return `Batch held: ${p.reason || ""}`;
+  if (e.kind === "batch_signoff") return `Signed off together (draw ${p.draw ?? "?"}, ${(p.sample_results || []).filter((/** @type {any} */ r) => r.result === "wrong").length} wrong)`;
+  return KIND_TEXT[e.kind] || words(e.kind);
+}
+
+/** history entries, newest first
+ * @param {any[]} entries @param {Card | null} card */
+export function historyHtml(entries, card) {
+  if (!entries.length) return '<p class="pow-muted">Nothing recorded yet.</p>';
+  const checkText = new Map((card ? card.howToCheck : []).map((h) => [h.id, h.text]));
+  const sorted = [...entries].sort((a, b) => (Number(new Date(b.at)) || 0) - (Number(new Date(a.at)) || 0));
+  return `<ol class="br-timeline">${sorted.map((e) => {
+    const p = e.payload || {};
+    const supersedes = p.replaces || p.supersedes || null;
+    const ticks = Array.isArray(p.checks_ticked) && p.checks_ticked.length ? `<div>Checks ticked: ${p.checks_ticked.map((/** @type {string} */ id) => esc(checkText.get(id) || id)).join("; ")}</div>` : "";
+    return `<li data-kind="${esc(e.kind)}" data-entry="${esc(e.entry_hash)}"><div class="br-when">${esc(localTime(e.at))} · ${esc(e.actor || "")}</div>
+<div class="br-what"><strong>${esc(entryWords(e))}</strong>${e.candidate_ref && !card ? ` <span class="pow-muted">card ${esc(e.candidate_ref)}</span>` : ""}</div>
+${p.note ? `<div>Evidence: ${esc(p.note)}</div>` : ""}${ticks}
+${supersedes ? `<div class="br-supersedes">Supersedes entry ${esc(shortHash(supersedes))}</div>` : ""}
+<div class="pow-muted br-hashes">entry ${esc(shortHash(e.entry_hash))} · parent ${esc(shortHash(e.parent_hash))}</div></li>`;
+  }).join("")}</ol>`;
+}
+
+/** @param {any} v */
+export function chainHtml(v) {
+  if (!v) return '<p class="br-chain" data-chain="unknown">Chain: not checked.</p>';
+  if (v.ok) return `<p class="br-chain" data-chain="ok"><span aria-hidden="true">✓</span> Chain verified: ${count(Number(v.count ?? v.entries ?? 0), "entry", "entries")}, each naming the one before.</p>`;
+  const at = v.first_break || v.firstBreak || {};
+  return `<p class="br-chain" data-chain="broken"><span aria-hidden="true">✗</span> Chain broken at entry ${esc(shortHash(at.entry_hash || at))}${at.reason ? `: ${esc(at.reason)}` : ""}. Nothing after it can be trusted until the lead checks it.</p>`;
+}
+
+// ---- the panel ------------------------------------------------------------------
+/**
+ * opens batch review over the map; Escape or Back to the map returns to the opener
+ * @param {{ call?: Call, api?: Api, userKey: string, opener?: HTMLElement | null, map?: any, maplibregl?: any }} host
+ */
+export async function openBatchReview(host) {
+  document.querySelector(".br-pane")?.remove();
+  if (!document.querySelector('link[data-br-css]')) {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = new URL(CSS_FILE, import.meta.url).href;
+    css.dataset.brCss = "1";
+    document.head.appendChild(css);
+  }
+  const api = host.api || backendApi(/** @type {Call} */ (host.call));
+  const box = outbox(host.userKey);
+  const pane = document.createElement("section");
+  pane.className = "pow-queue pow-page br-pane";
+  pane.setAttribute("role", "dialog");
+  pane.setAttribute("aria-modal", "true");
+  pane.setAttribute("aria-labelledby", "br-title");
+  pane.innerHTML = `<div class="br-head"><div class="pow-row pow-queue-head"><h2 class="pow-h" id="br-title" tabindex="-1">Batch review</h2><button type="button" class="pow-btn pow-btn-quiet" data-act="close">Back to the map</button></div>
+<nav class="pow-row br-views" aria-label="Batch review views"></nav>
+<p class="br-status" id="br-status" role="status" aria-live="polite"></p>
+<div class="br-hold" id="br-hold"></div></div>
+<div class="br-body" id="br-body"><p class="pow-muted" role="status">Loading the batches…</p></div>`;
+  (document.querySelector(".map-chrome") || document.body).appendChild(pane);
+  const body = /** @type {HTMLElement} */ (pane.querySelector("#br-body"));
+  const statusEl = /** @type {HTMLElement} */ (pane.querySelector("#br-status"));
+  const holdEl = /** @type {HTMLElement} */ (pane.querySelector("#br-hold"));
+  const viewsEl = /** @type {HTMLElement} */ (pane.querySelector(".br-views"));
+  /** @type {HTMLElement} */ (pane.querySelector("#br-title")).focus();
+
+  /** @type {any[]} */
+  let batches = [];
+  /** @type {any} */
+  let batch = null;
+  /** @type {Card[]} */
+  let cards = [];
+  let index = 0;
+  /** @typedef {"batches" | "card" | "card-history" | "batch-history" | "signoff"} View */
+  /** @type {View} */
+  let view = "batches";
+  /** @type {Map<string, Card>} */
+  const full = new Map();
+  /** @type {Map<string, Promise<void>>} */
+  const fetching = new Map();
+  let appearedAt = 0;
+  /** @type {string | null} */
+  let waiting = null;
+  let marker = /** @type {any} */ (null);
+  /** @type {Record<string, { evidence: string, ticks: string[], name: string, lat: string, lon: string }>} */
+  const drafts = {};
+  let sending = false;
+  /** @type {any} */
+  let retryTimer = null;
+
+  // ---- status line: saving, saved, unsent --------------------------------
+  /** @param {string} text @param {"" | "ok" | "error" | "saving"} [kind] */
+  const say = (text, kind = "") => { statusEl.textContent = text; statusEl.dataset.kind = kind; };
+  const unsentLine = () => {
+    const n = box.read().length;
+    pane.dataset.unsent = String(n);
+    return n ? `${n} unsent: kept on this device and sent when the connection returns.` : "";
+  };
+
+  // ---- close ------------------------------------------------------------------
+  /** @param {KeyboardEvent} e */
+  const onKey = (e) => handleKey(e);
+  const onOnline = () => void flush();
+  const close = () => {
+    document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("online", onOnline);
+    clearTimeout(retryTimer);
+    try { marker?.remove(); } catch {}
+    pane.remove();
+    host.opener?.focus();
+  };
+  pane.addEventListener("click", (e) => {
+    const t = /** @type {HTMLElement} */ (e.target);
+    const act = t.closest("[data-act]")?.getAttribute("data-act");
+    if (act === "close") close();
+  });
+  document.addEventListener("keydown", onKey, true);
+  window.addEventListener("online", onOnline);
+
+  // ---- views ------------------------------------------------------------------
+  function renderViews() {
+    if (!batch) { viewsEl.innerHTML = ""; holdEl.innerHTML = ""; return; }
+    const btn = (/** @type {string} */ v, /** @type {string} */ label, /** @type {string} */ key) => `<button type="button" class="pow-btn pow-btn-quiet" data-view="${v}" aria-pressed="${view === v}"${key ? ` aria-keyshortcuts="${key}"` : ""}>${label}${key ? ` <kbd>${key}</kbd>` : ""}</button>`;
+    viewsEl.innerHTML = btn("batches", "Batches", "") + btn("card", "Cards", "r") + btn("card-history", "Card history", "h") + btn("batch-history", "Batch history", "") + btn("signoff", "Sample and sign-off", "b");
+    viewsEl.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setView(/** @type {any} */ (b.getAttribute("data-view")))));
+    renderHold();
+  }
+  function renderHold() {
+    if (!batch) return;
+    const readOnly = batch.review_location !== "preview";
+    if (batch.hold) {
+      holdEl.innerHTML = `<div class="pow-row br-hold-row" data-held="true"><button type="button" class="pow-btn pow-btn-quiet" data-act="unhold"${readOnly ? " disabled" : ""}>Lift the hold</button><span>Held: ${esc(batch.hold.reason || "")}. The group sign-off is stopped; cards can still be decided one by one.</span></div>`;
+    } else {
+      holdEl.innerHTML = `<div class="pow-row br-hold-row" data-held="false"><button type="button" class="pow-btn pow-btn-quiet" data-act="hold"${readOnly ? " disabled" : ""}>Hold batch</button><span class="pow-muted">Stops the group sign-off until you lift it, with your reason; cards can still be decided one by one.</span></div>`;
+    }
+    holdEl.querySelector('[data-act="hold"]')?.addEventListener("click", askHold);
+    holdEl.querySelector('[data-act="unhold"]')?.addEventListener("click", () => void setHold(false, ""));
+  }
+  function askHold() {
+    holdEl.innerHTML = `<form class="br-hold-form"><label class="pow-field" for="br-hold-reason">Why hold this batch? <span class="pow-muted">(shown in History)</span><input id="br-hold-reason" type="text" autocomplete="off" required minlength="8"></label><div class="pow-row"><button type="submit" class="pow-btn">Hold batch</button><button type="button" class="pow-btn pow-btn-quiet" data-act="cancel-hold">Cancel</button></div></form>`;
+    const input = /** @type {HTMLInputElement} */ (holdEl.querySelector("#br-hold-reason"));
+    input.focus();
+    holdEl.querySelector('[data-act="cancel-hold"]')?.addEventListener("click", renderHold);
+    holdEl.querySelector("form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const reason = input.value.trim();
+      if (reason.length < MIN_EVIDENCE) { say("Not held: give a reason of eight characters or more.", "error"); input.focus(); return; }
+      void setHold(true, reason);
+    });
+  }
+  /** @param {boolean} on @param {string} reason */
+  async function setHold(on, reason) {
+    const before = batch.hold;
+    batch.hold = on ? { reason } : null;
+    renderHold();
+    say(on ? "Holding the batch…" : "Lifting the hold…", "saving");
+    try {
+      await api.holdBatch(on ? { batch_id: batch.batch_id, reason } : { batch_id: batch.batch_id, reason: reason || "hold lifted", undo: true });
+      say(on ? "Saved: the batch is held; the group sign-off is stopped." : "Saved: the hold is lifted.", "ok");
+    } catch (err) {
+      batch.hold = before;
+      renderHold();
+      say(`Not saved: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+    if (view === "signoff") void renderSignoff();
+  }
+
+  /** @param {View} v */
+  function setView(v) {
+    if (!batch && v !== "batches") return;
+    view = v;
+    renderViews();
+    if (v === "batches") void renderBatches();
+    else if (v === "card") renderCard();
+    else if (v === "card-history") void renderCardHistory();
+    else if (v === "batch-history") void renderBatchHistory();
+    else if (v === "signoff") void renderSignoff();
+  }
+
+  // ---- the batch list ------------------------------------------------------------
+  async function renderBatches() {
+    try {
+      if (!batches.length) batches = await api.listBatches();
+    } catch (err) {
+      body.innerHTML = `<p class="pow-error" role="alert">The batches did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
+      return;
+    }
+    if (!pane.isConnected) return;
+    if (!batches.length) { body.innerHTML = '<p class="pow-muted">No batch is on this backend yet.</p>'; return; }
+    body.innerHTML = `<p class="br-instruction">Choose a batch. Needs you counts the cards that need your read; Ready counts settled cards that the group sign-off covers.</p>
+<ul class="br-batches">${batches.map((b, i) => {
+      const c = b.counts || b.group_counts || {};
+      const where = b.review_location === "preview" ? "Reviewed here" : "Reviewed on the local screen (read only here)";
+      return `<li><button type="button" class="br-batch" data-batch="${i}" data-batch-id="${esc(b.batch_id)}"><span class="br-batch-name">${esc(b.name || b.label || b.source_id)}</span> <span class="pow-muted">${esc(b.batch_id)}</span>
+<span class="br-counts"><span data-count="needs_you">Needs you <strong>${esc(c.needs_you ?? "?")}</strong></span> <span data-count="ready">Ready <strong>${esc(c.ready ?? "?")}</strong></span> <span class="pow-muted">of ${esc(b.card_count ?? "?")} cards</span></span>
+<span class="pow-muted">${where}${b.hold ? " · held" : ""}${b.licence && b.licence.status === "needs_review" ? " · licence needs review" : ""}</span></button></li>`;
+    }).join("")}</ul>`;
+    body.querySelectorAll(".br-batch").forEach((el) => el.addEventListener("click", () => void openBatch(batches[Number(el.getAttribute("data-batch"))])));
+    /** @type {HTMLElement | null} */ (body.querySelector(".br-batch"))?.focus();
+  }
+
+  /** @param {any} b */
+  async function openBatch(b) {
+    batch = b;
+    full.clear();
+    fetching.clear();
+    body.innerHTML = '<p class="pow-muted" role="status">Loading the cards…</p>';
+    view = "card";
+    renderViews();
+    let rows;
+    try {
+      rows = await api.batchCards(b.batch_id);
+    } catch (err) {
+      body.innerHTML = `<p class="pow-error" role="alert">The cards did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
+      return;
+    }
+    const order = { needs_you: 0, ready: 1, other: 2 };
+    cards = rows.map((r) => cardView(r, b)).sort((x, y) => ((/** @type {any} */ (order))[x.group] ?? 3) - ((/** @type {any} */ (order))[y.group] ?? 3) || x.seq - y.seq);
+    for (const c of cards) if (c.full) full.set(c.ref, c);
+    // unsent writes of this batch keep their place: the card shows as decided
+    for (const p of box.read()) if (p.batch_id === b.batch_id) applyLocal(p);
+    index = 0;
+    say(unsentLine(), box.read().length ? "error" : "");
+    renderCard();
+    void flush();
+  }
+
+  // ---- cards -------------------------------------------------------------------------
+  /** @param {number} i */
+  function prefetch(i) {
+    for (let k = i; k < Math.min(cards.length, i + PREFETCH + 1); k += 1) {
+      const c = cards[k];
+      if (full.has(c.ref) || fetching.has(c.ref)) continue;
+      const ref = c.ref;
+      fetching.set(ref, api.card(batch.batch_id, ref).then((row) => {
+        const v = cardView(row, batch);
+        const now = cards.find((x) => x.ref === ref);
+        if (now) { v.group = now.group; v.later = now.later; v.decision = now.decision; v.head = v.head || now.head; }
+        full.set(ref, v);
+        if (view === "card" && cards[index] && cards[index].ref === ref) renderCard(true);
+      }).catch(() => { fetching.delete(ref); }));
+    }
+  }
+  /** @param {string} ref */
+  const cardOf = (ref) => full.get(ref) || cards.find((c) => c.ref === ref) || null;
+
+  /** @param {boolean} [refill] the same card again, now complete */
+  function renderCard(refill = false) {
+    if (!batch) return;
+    if (!cards.length) { body.innerHTML = '<p class="pow-muted">This batch has no cards.</p>'; return; }
+    index = Math.max(0, Math.min(index, cards.length - 1));
+    const slim = cards[index];
+    const card = cardOf(slim.ref) || slim;
+    const keep = refill ? snapshot() : null;
+    const focusId = refill && document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : "";
+    body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: cards.length, reviewLocation: batch.review_location, pending: waiting })}</article>`;
+    if (!refill) { appearedAt = performance.now(); waiting = null; }
+    restore(card.ref, keep || drafts[card.ref]);
+    wireCard(card);
+    showOnMap(card);
+    prefetch(index + 1);
+    if (!card.full) prefetch(index);
+    try { if (localStorage.getItem(DETAILS_KEY) === "open") /** @type {HTMLDetailsElement} */ (body.querySelector("#br-details")).open = true; } catch {}
+    if (!refill) /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"))?.focus({ preventScroll: false });
+    else if (focusId) /** @type {HTMLElement | null} */ (body.querySelector(`#${focusId}`))?.focus({ preventScroll: true });
+  }
+
+  // the main map follows the card where tiles are allowed; elsewhere it stays put
+  /** @param {Card} card */
+  function showOnMap(card) {
+    try { marker?.remove(); marker = null; } catch {}
+    const m = mapState(card);
+    if (!m.tiles || !card.location || !host.map || !host.maplibregl) return;
+    try {
+      host.map.jumpTo({ center: [card.location.longitude, card.location.latitude], zoom: Math.max(host.map.getZoom ? host.map.getZoom() : 16, 16) });
+      marker = new host.maplibregl.Marker({ color: "#e0a030" }).setLngLat([card.location.longitude, card.location.latitude]).addTo(host.map);
+    } catch {}
+  }
+
+  /** the form's state for the card on screen */
+  function snapshot() {
+    const v = (/** @type {string} */ id) => /** @type {HTMLInputElement | null} */ (body.querySelector(id))?.value ?? "";
+    return {
+      evidence: v("#br-evidence"),
+      ticks: Array.from(body.querySelectorAll('input[name="br-tick"]:checked'), (el) => /** @type {HTMLInputElement} */ (el).value),
+      name: v("#br-name-edit"),
+      lat: v("#br-fix-lat"),
+      lon: v("#br-fix-lon"),
+    };
+  }
+  /** @param {string} ref @param {{ evidence: string, ticks: string[], name: string, lat: string, lon: string } | undefined | null} s */
+  function restore(ref, s) {
+    if (!s) return;
+    const set = (/** @type {string} */ id, /** @type {string} */ value) => { const el = /** @type {HTMLInputElement | null} */ (body.querySelector(id)); if (el && value) el.value = value; };
+    set("#br-evidence", s.evidence);
+    set("#br-name-edit", s.name);
+    set("#br-fix-lat", s.lat);
+    set("#br-fix-lon", s.lon);
+    if (s.lat || s.lon) { const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix")); if (fix) fix.hidden = false; }
+    for (const el of body.querySelectorAll('input[name="br-tick"]')) /** @type {HTMLInputElement} */ (el).checked = s.ticks.includes(/** @type {HTMLInputElement} */ (el).value);
+    drafts[ref] = s;
+  }
+
+  /** @param {Card} card */
+  function wireCard(card) {
+    body.querySelectorAll("[data-answer]").forEach((b) => b.addEventListener("click", () => void answer(/** @type {any} */ (b.getAttribute("data-answer")), true)));
+    body.querySelector('[data-act="later"]')?.addEventListener("click", () => void later());
+    body.querySelector('[data-act="save-fix"]')?.addEventListener("click", () => void answer("corrected", true));
+    body.querySelector('[data-act="cancel-fix"]')?.addEventListener("click", () => { const f = /** @type {HTMLElement} */ (body.querySelector("#br-fix")); f.hidden = true; say("Correction cancelled; nothing was saved."); });
+    body.querySelector("#br-details")?.addEventListener("toggle", (e) => { try { localStorage.setItem(DETAILS_KEY, /** @type {HTMLDetailsElement} */ (e.target).open ? "open" : "closed"); } catch {} });
+    // typing is kept for the card while the reviewer moves about
+    body.querySelector(".br-card")?.addEventListener("input", () => { drafts[card.ref] = snapshot(); });
+    const ev = /** @type {HTMLTextAreaElement | null} */ (body.querySelector("#br-evidence"));
+    ev?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && waiting) { e.preventDefault(); void answer(/** @type {any} */ (waiting), true); }
+    });
+  }
+
+  /** @param {string} text */
+  function cardError(text) {
+    const el = body.querySelector("#br-card-error");
+    if (el) el.textContent = text;
+    say(text, "error");
+  }
+
+  /** record a decision on the card at once, before the backend answers
+   * @param {Pending} p */
+  function applyLocal(p) {
+    const c = cards.find((x) => x.ref === p.ref);
+    if (!c) return;
+    const f = full.get(p.ref);
+    for (const x of f ? [c, f] : [c]) {
+      if (p.op === "later") x.later = !p.args.undo;
+      else {
+        x.decision = p.args.disposition;
+        x.later = false;
+        // can't tell leaves the card to be reviewed; any other answer decides it
+        x.group = p.args.disposition === "not_considered" ? "needs_you" : "other";
+      }
+    }
+  }
+
+  /** @param {"yes" | "no" | "unsure" | "corrected"} kind @param {boolean} byHand */
+  async function answer(kind, byHand) {
+    if (!batch || view !== "card") return;
+    if (batch.review_location !== "preview") { cardError("Not saved: this batch is reviewed on the local screen."); return; }
+    if (!byHand && performance.now() - appearedAt < SETTLE_MS) return;
+    if (byHand && performance.now() - appearedAt < SETTLE_MS && !waiting) return;
+    const card = cardOf(cards[index].ref);
+    if (!card) return;
+    const s = snapshot();
+    const evidence = s.evidence.trim();
+    if (evidenceRequired(card, kind === "corrected" ? "corrected" : kind) && evidence.length < MIN_EVIDENCE) {
+      waiting = kind;
+      const ev = /** @type {HTMLTextAreaElement | null} */ (body.querySelector("#br-evidence"));
+      ev?.classList.add("br-need");
+      ev?.focus();
+      cardError(kind === "yes" ? "This record is held or flagged, so a yes needs evidence: type a link or a line (eight characters or more), then Enter. Esc returns to the card."
+        : `${ANSWER_TEXT[kind]} needs ${kind === "corrected" ? "a reason" : "evidence"}: type a link or a line (eight characters or more), then Enter. Esc returns to the card.`);
+      return;
+    }
+    /** @type {any} */
+    const args = {
+      batch_id: batch.batch_id,
+      candidate_ref: card.ref,
+      card_hash: card.cardHash,
+      preview_card_digest: card.digest,
+      disposition: kind === "corrected" ? "corrected" : ANSWERS[kind],
+      note: evidence,
+      checks_ticked: s.ticks,
+      client_key: newClientKey(),
+    };
+    if (card.head) args.replaces = card.head;
+    const name = s.name.trim();
+    if (kind === "yes" && name && name !== card.name) args.name_edit = name;
+    if (kind === "corrected") {
+      if (card.coordinatesPrivate) { cardError("Not saved: locations from this source are corrected on the local screen."); return; }
+      const num = /^-?\d{1,3}(\.\d+)?$/;
+      if (!num.test(s.lat.trim()) || !num.test(s.lon.trim()) || Math.abs(Number(s.lat)) > 90 || Math.abs(Number(s.lon)) > 180) {
+        waiting = null;
+        cardError("Not saved: give the latitude (-90 to 90) and the longitude (-180 to 180) in decimal degrees.");
+        /** @type {HTMLElement | null} */ (body.querySelector("#br-fix-lat"))?.focus();
+        return;
+      }
+      args.location_edit = { latitude: Number(s.lat), longitude: Number(s.lon) };
+    }
+    const label = `${ANSWER_TEXT[kind]}: ${card.name}${args.name_edit ? `, named ${args.name_edit}` : ""}`;
+    /** @type {Pending} */
+    const p = { key: args.client_key, op: "decide", args, label, batch_id: batch.batch_id, ref: card.ref, restore: s };
+    enqueue(p);
+  }
+
+  async function later() {
+    if (!batch || view !== "card" || batch.review_location !== "preview") return;
+    const card = cardOf(cards[index].ref);
+    if (!card) return;
+    const s = snapshot();
+    /** @type {any} */
+    const args = { batch_id: batch.batch_id, candidate_ref: card.ref, card_hash: card.cardHash, preview_card_digest: card.digest, client_key: newClientKey() };
+    if (card.later) args.undo = true;
+    else if (s.evidence.trim()) args.note = s.evidence.trim();
+    const label = card.later ? `Later undone: ${card.name}` : `Later: ${card.name}`;
+    enqueue({ key: args.client_key, op: "later", args, label, batch_id: batch.batch_id, ref: card.ref, restore: s });
+  }
+
+  // the write goes to the device's outbox, the screen moves on, and the
+  // backend is asked in the background
+  /** @param {Pending} p */
+  function enqueue(p) {
+    box.add(p);
+    applyLocal(p);
+    delete drafts[p.ref];
+    waiting = null;
+    say(`Saving… ${p.label}`, "saving");
+    const undoLater = p.op === "later" && p.args.undo;
+    if (!undoLater && index + 1 < cards.length) index += 1;
+    renderCard();
+    void flush();
+  }
+
+  // sends what waits, oldest first; a refusal puts its card back, a lost
+  // connection keeps it for later
+  async function flush() {
+    if (sending) return;
+    sending = true;
+    clearTimeout(retryTimer);
+    try {
+      for (const p of box.read()) {
+        if (!navigator.onLine) throw new TypeError("offline");
+        try {
+          if (p.op === "decide") await api.decide(p.args);
+          else await api.later(p.args);
+          box.remove(p.key);
+          const left = unsentLine();
+          say(`Saved: ${p.label}.${left ? ` ${left}` : ""}`, left ? "error" : "ok");
+          pane.dataset.saved = String(Number(pane.dataset.saved || 0) + 1);
+        } catch (err) {
+          if (isTransient(err)) throw err;
+          box.remove(p.key);
+          refused(p, err instanceof Error ? err.message : String(err));
+        }
+      }
+    } catch {
+      say(unsentLine(), "error");
+      retryTimer = setTimeout(() => void flush(), 5000);
+    } finally {
+      sending = false;
+    }
+  }
+
+  /** @param {Pending} p @param {string} reason */
+  function refused(p, reason) {
+    if (!batch || p.batch_id !== batch.batch_id) { say(`Not saved: ${p.label}: ${reason}`, "error"); return; }
+    const c = cards.find((x) => x.ref === p.ref);
+    const f = full.get(p.ref);
+    for (const x of f ? [c, f] : [c]) {
+      if (!x) continue;
+      if (p.op === "later") x.later = Boolean(p.args.undo);
+      else { x.decision = null; x.group = "needs_you"; }
+    }
+    index = Math.max(0, cards.findIndex((x) => x.ref === p.ref));
+    drafts[p.ref] = p.restore;
+    view = "card";
+    renderViews();
+    renderCard();
+    cardError(`Not saved: ${p.label}. The backend refused it: ${reason}. Your evidence and ticks are back on the card.`);
+  }
+
+  // ---- history --------------------------------------------------------------------
+  async function renderCardHistory() {
+    const slim = cards[index];
+    if (!slim) { body.innerHTML = '<p class="pow-muted">Open a card first.</p>'; return; }
+    const card = cardOf(slim.ref) || slim;
+    body.innerHTML = `<h3 class="pow-h">History: ${esc(card.name)}</h3><p class="pow-muted" role="status">Loading…</p>`;
+    try {
+      const [entries, chain] = await Promise.all([api.cardHistory(batch.batch_id, card.ref), api.verifyChain(batch.batch_id).catch(() => null)]);
+      if (view !== "card-history") return;
+      const pending = box.read().filter((p) => p.ref === card.ref).map((p) => `<li class="br-unsent">${esc(p.label)}: not yet confirmed</li>`).join("");
+      body.innerHTML = `<h3 class="pow-h" id="br-history-title" tabindex="-1">History: ${esc(card.name)}</h3>${chainHtml(chain)}<p class="pow-muted">Newest first. A correction is a new entry naming the one it supersedes; nothing is rewritten.</p>${pending ? `<ul>${pending}</ul>` : ""}${historyHtml(entries, card)}`;
+    } catch (err) {
+      body.innerHTML = `<p class="pow-error" role="alert">The history did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
+    }
+  }
+  async function renderBatchHistory() {
+    body.innerHTML = `<h3 class="pow-h">History of ${esc(batch.batch_id)}</h3><p class="pow-muted" role="status">Loading…</p>`;
+    try {
+      const [first, chain] = await Promise.all([api.batchHistory(batch.batch_id, null), api.verifyChain(batch.batch_id).catch(() => null)]);
+      if (view !== "batch-history") return;
+      let entries = first.entries;
+      let cursor = first.cursor;
+      const draw = () => {
+        body.innerHTML = `<h3 class="pow-h" id="br-history-title" tabindex="-1">History of ${esc(batch.batch_id)}</h3>${chainHtml(chain)}<p class="pow-muted">Newest first: decisions, corrections, Later, holds, samples and sign-offs.</p>${historyHtml(entries, null)}${cursor ? '<button type="button" class="pow-btn pow-btn-quiet" data-act="older">Show older entries</button>' : ""}`;
+        body.querySelector('[data-act="older"]')?.addEventListener("click", async () => {
+          const next = await api.batchHistory(batch.batch_id, cursor);
+          entries = entries.concat(next.entries);
+          cursor = next.cursor;
+          draw();
+        });
+      };
+      draw();
+    } catch (err) {
+      body.innerHTML = `<p class="pow-error" role="alert">The history did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
+    }
+  }
+
+  // ---- sample and sign-off -----------------------------------------------------------
+  /** @type {Record<string, string>} */
+  let results = {};
+  /** @type {any} */
+  let draw = null;
+  async function renderSignoff() {
+    body.innerHTML = '<h3 class="pow-h">Sample and sign-off</h3><p class="pow-muted" role="status">Drawing the sample…</p>';
+    try {
+      if (!draw || draw.batch_id !== batch.batch_id) { draw = await api.sampleDraw(batch.batch_id); draw.batch_id = batch.batch_id; results = {}; }
+    } catch (err) {
+      body.innerHTML = `<h3 class="pow-h">Sample and sign-off</h3><p class="pow-error" role="alert">The sample did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
+      return;
+    }
+    if (view !== "signoff") return;
+    /** @type {{ candidate_ref: string, name?: string }[]} */
+    const sample = (draw.cards || draw.sample || []).map((/** @type {any} */ c) => (typeof c === "string" ? { candidate_ref: c } : c));
+    const paint = () => {
+      const refusal = signOffRefusal({ batch, sample, results });
+      const wrong = sample.filter((c) => results[c.candidate_ref] === "wrong").length;
+      body.innerHTML = `<h3 class="pow-h" id="br-signoff-title" tabindex="-1">Sample and sign-off</h3>
+<p class="br-instruction">Read each sampled card and mark it right or wrong. The batch is signed off together only with two or fewer wrong and no hold.</p>
+<p class="pow-muted">Draw ${esc(draw.draw ?? 1)} of ${count(Number(draw.population ?? sample.length), "settled card", "settled cards")}; ${count(sample.length, "card", "cards")} drawn; ${wrong} wrong so far.</p>
+<ol class="br-sample">${sample.map((c) => {
+        const name = c.name || (cardOf(c.candidate_ref) || { name: c.candidate_ref }).name;
+        const r = results[c.candidate_ref] || "";
+        return `<li data-sample="${esc(c.candidate_ref)}"><span class="br-sample-name">${esc(name)}</span><span class="pow-row" role="group" aria-label="${esc(name)}"><button type="button" class="pow-btn pow-btn-quiet" data-mark="right" aria-pressed="${r === "right"}">Right</button><button type="button" class="pow-btn pow-btn-quiet" data-mark="wrong" aria-pressed="${r === "wrong"}">Wrong</button><button type="button" class="pow-btn pow-btn-quiet" data-open-card>Open the card</button></span></li>`;
+      }).join("")}</ol>
+<p class="br-refusal" id="br-signoff-why" role="status">${refusal ? esc(refusal) : "Ready: every sampled card is read and two or fewer are wrong."}</p>
+<button type="button" class="pow-btn" data-act="sign-off" aria-keyshortcuts="g" aria-describedby="br-signoff-why"${refusal ? ' aria-disabled="true"' : ""}><kbd>g</kbd> Sign off together</button>`;
+      body.querySelectorAll("[data-sample]").forEach((li) => {
+        const ref = /** @type {string} */ (li.getAttribute("data-sample"));
+        li.querySelectorAll("[data-mark]").forEach((b) => b.addEventListener("click", () => { results[ref] = /** @type {string} */ (b.getAttribute("data-mark")); paint(); /** @type {HTMLElement | null} */ (body.querySelector(`[data-sample="${CSS.escape(ref)}"] [data-mark="${results[ref]}"]`))?.focus(); }));
+        li.querySelector("[data-open-card]")?.addEventListener("click", () => { const i = cards.findIndex((c) => c.ref === ref); if (i >= 0) { index = i; setView("card"); } });
+      });
+      body.querySelector('[data-act="sign-off"]')?.addEventListener("click", () => void signOff(sample));
+    };
+    paint();
+  }
+  /** @param {{ candidate_ref: string }[]} sample */
+  async function signOff(sample) {
+    const refusal = signOffRefusal({ batch, sample, results });
+    if (refusal) { say(`Not signed off: ${refusal}`, "error"); return; }
+    say("Signing off…", "saving");
+    try {
+      await api.signOff({ batch_id: batch.batch_id, draw: draw.draw ?? 1, sample_results: sample.map((c) => ({ candidate_ref: c.candidate_ref, result: results[c.candidate_ref] })) });
+      say(`Saved: the batch is signed off together (${sample.filter((c) => results[c.candidate_ref] === "wrong").length} wrong of ${sample.length}).`, "ok");
+    } catch (err) {
+      say(`Not signed off: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  // ---- keys --------------------------------------------------------------------------
+  /** @param {KeyboardEvent} e */
+  function handleKey(e) {
+    if (!pane.isConnected) return;
+    const t = /** @type {HTMLElement} */ (e.target);
+    const typing = t instanceof HTMLInputElement && t.type !== "checkbox" || t instanceof HTMLTextAreaElement;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typing) { t.blur(); waiting = null; /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"))?.focus(); return; }
+      const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix"));
+      if (fix && !fix.hidden) { fix.hidden = true; return; }
+      if (view !== "card" && view !== "batches") { setView("card"); return; }
+      close();
+      return;
+    }
+    if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!pane.contains(t) && t !== document.body) return;
+    const k = e.key;
+    const act = (/** @type {() => void} */ f) => { e.preventDefault(); e.stopPropagation(); f(); };
+    if (view === "signoff" && k === "g") return act(() => /** @type {HTMLElement | null} */ (body.querySelector('[data-act="sign-off"]'))?.click());
+    if (k === "r" && batch) return act(() => setView("card"));
+    if (k === "h" && batch) return act(() => setView(view === "card-history" ? "card" : "card-history"));
+    if (k === "b" && batch) return act(() => setView("signoff"));
+    if (view !== "card") return;
+    if (k === "y") return act(() => void answer("yes", false));
+    if (k === "n") return act(() => void answer("no", false));
+    if (k === "u") return act(() => void answer("unsure", false));
+    if (k === "l") return act(() => { if (performance.now() - appearedAt >= SETTLE_MS) void later(); });
+    if (k === "t") return act(() => /** @type {HTMLElement | null} */ (body.querySelector("#br-evidence"))?.focus());
+    if (k === "e") return act(() => { const n = /** @type {HTMLInputElement | null} */ (body.querySelector("#br-name-edit")); n?.focus(); n?.select(); });
+    if (k === "c") return act(() => { const f = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix")); if (!f) return; f.hidden = false; /** @type {HTMLElement | null} */ (f.querySelector("input, button"))?.focus(); });
+    if (k === "i") return act(() => { const d = /** @type {HTMLDetailsElement | null} */ (body.querySelector("#br-details")); if (d) d.open = !d.open; });
+    if (k === "j" || k === "k") return act(() => { const i = index + (k === "j" ? 1 : -1); if (i >= 0 && i < cards.length) { drafts[cards[index].ref] = snapshot(); index = i; renderCard(); } });
+  }
+
+  await renderBatches();
+  say(unsentLine(), box.read().length ? "error" : "");
+  if (box.read().length) void flush();
+  return pane;
+}
