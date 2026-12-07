@@ -1,0 +1,811 @@
+{
+  "contract": "place-identifier-vectors.v1",
+  "form": "CC-DD-DD-DDDDD: country at registration, eight random digits, one Damm check digit over the country as A=01..Z=26 followed by the eight digits",
+  "known_countries": [
+    "NZ",
+    "AU",
+    "US",
+    "GB",
+    "FR",
+    "MX",
+    "BR",
+    "BS",
+    "VU",
+    "ZZ"
+  ],
+  "the_brief_example": {
+    "id": "NZ-48-27-03914",
+    "result": "valid"
+  },
+  "vectors": [
+    {
+      "id": "NZ-79-62-56885",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "NZ-73-13-95201",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "NZ-79-85-10081",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "AU-29-77-66407",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "AU-25-29-54242",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "AU-09-75-44963",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "US-74-99-12885",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "US-35-66-84800",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "US-36-42-88008",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "GB-18-03-55206",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "GB-46-46-60488",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "GB-89-42-54081",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "FR-18-11-07208",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "FR-58-11-35365",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "FR-49-43-97447",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "MX-89-03-60322",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "MX-27-48-10881",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "MX-96-11-82720",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "BR-70-29-10083",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "BR-15-64-94088",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "BR-18-63-44968",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "BS-07-60-01924",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "BS-19-35-79527",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "BS-65-36-47368",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "VU-31-10-76489",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "VU-71-07-72483",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "VU-29-48-48006",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "ZZ-71-67-28320",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "ZZ-51-62-09287",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "ZZ-38-64-24323",
+      "expect": "valid",
+      "case": "valid"
+    },
+    {
+      "id": "NZ-48-27-03914",
+      "expect": "valid",
+      "case": "valid",
+      "note": "the form's example digits 48-27-0391 with their computed check digit"
+    },
+    {
+      "id": "NY-79-62-56885",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-79-62-56885",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-79-62-56885",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-79-62-56885",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-79-62-56885",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-79-62-56885",
+      "known_countries": true
+    },
+    {
+      "id": "AU-79-62-56885",
+      "expect": "check_digit",
+      "case": "wrong_country",
+      "from": "NZ-79-62-56885",
+      "known_countries": true
+    },
+    {
+      "id": "QQ-79-62-56885",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-79-62-56885",
+      "known_countries": true
+    },
+    {
+      "id": "NY-73-13-95201",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-73-13-95201",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-73-13-95201",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-73-13-95201",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-73-13-95201",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-73-13-95201",
+      "known_countries": true
+    },
+    {
+      "id": "AU-73-13-95201",
+      "expect": "check_digit",
+      "case": "wrong_country",
+      "from": "NZ-73-13-95201",
+      "known_countries": true
+    },
+    {
+      "id": "QQ-73-13-95201",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-73-13-95201",
+      "known_countries": true
+    },
+    {
+      "id": "NY-79-85-10081",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-79-85-10081",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-79-85-10081",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-79-85-10081",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-79-85-10081",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-79-85-10081",
+      "known_countries": true
+    },
+    {
+      "id": "AU-79-85-10081",
+      "expect": "check_digit",
+      "case": "wrong_country",
+      "from": "NZ-79-85-10081",
+      "known_countries": true
+    },
+    {
+      "id": "QQ-79-85-10081",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "NZ-79-85-10081",
+      "known_countries": true
+    },
+    {
+      "id": "NY-29-77-66407",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-29-77-66407",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-29-77-66407",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-29-77-66407",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-29-77-66407",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-29-77-66407",
+      "known_countries": true
+    },
+    {
+      "id": "QQ-29-77-66407",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-29-77-66407",
+      "known_countries": true
+    },
+    {
+      "id": "NY-25-29-54242",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-25-29-54242",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-25-29-54242",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-25-29-54242",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-25-29-54242",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-25-29-54242",
+      "known_countries": true
+    },
+    {
+      "id": "QQ-25-29-54242",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-25-29-54242",
+      "known_countries": true
+    },
+    {
+      "id": "NY-09-75-44963",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-09-75-44963",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-09-75-44963",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-09-75-44963",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-09-75-44963",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-09-75-44963",
+      "known_countries": true
+    },
+    {
+      "id": "QQ-09-75-44963",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "AU-09-75-44963",
+      "known_countries": true
+    },
+    {
+      "id": "NY-74-99-12885",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-74-99-12885",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-74-99-12885",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-74-99-12885",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-74-99-12885",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-74-99-12885",
+      "known_countries": true
+    },
+    {
+      "id": "AU-74-99-12885",
+      "expect": "valid",
+      "case": "wrong_country",
+      "from": "US-74-99-12885",
+      "known_countries": true,
+      "note": "not caught by the check digit or the code table; the registry's lookup must refuse it"
+    },
+    {
+      "id": "QQ-74-99-12885",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-74-99-12885",
+      "known_countries": true
+    },
+    {
+      "id": "NY-35-66-84800",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-35-66-84800",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-35-66-84800",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-35-66-84800",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-35-66-84800",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-35-66-84800",
+      "known_countries": true
+    },
+    {
+      "id": "AU-35-66-84800",
+      "expect": "valid",
+      "case": "wrong_country",
+      "from": "US-35-66-84800",
+      "known_countries": true,
+      "note": "not caught by the check digit or the code table; the registry's lookup must refuse it"
+    },
+    {
+      "id": "QQ-35-66-84800",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-35-66-84800",
+      "known_countries": true
+    },
+    {
+      "id": "NY-36-42-88008",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-36-42-88008",
+      "known_countries": true
+    },
+    {
+      "id": "MZ-36-42-88008",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-36-42-88008",
+      "known_countries": true
+    },
+    {
+      "id": "ZN-36-42-88008",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-36-42-88008",
+      "known_countries": true
+    },
+    {
+      "id": "AU-36-42-88008",
+      "expect": "valid",
+      "case": "wrong_country",
+      "from": "US-36-42-88008",
+      "known_countries": true,
+      "note": "not caught by the check digit or the code table; the registry's lookup must refuse it"
+    },
+    {
+      "id": "QQ-36-42-88008",
+      "expect": "unknown_country",
+      "case": "wrong_country",
+      "from": "US-36-42-88008",
+      "known_countries": true
+    },
+    {
+      "id": "NZ-19-62-56885",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-74-62-56885",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-32-56885",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-60-56885",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-62-66885",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-62-58885",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-62-56185",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-62-56825",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-62-56880",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-13-13-95201",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-78-13-95201",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-83-95201",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-11-95201",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-05201",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-97201",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-95501",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-95241",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-95206",
+      "expect": "check_digit",
+      "case": "single_digit_error",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-97-62-56885",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-26-56885",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-62-65885",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-62-58685",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-79-62-56858",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-62-56885"
+    },
+    {
+      "id": "NZ-37-13-95201",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-31-95201",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-59201",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-92501",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-95021",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-73-13-95210",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-73-13-95201"
+    },
+    {
+      "id": "NZ-97-85-10081",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-85-10081"
+    },
+    {
+      "id": "NZ-79-58-10081",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-85-10081"
+    },
+    {
+      "id": "NZ-79-85-01081",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-85-10081"
+    },
+    {
+      "id": "NZ-79-85-10801",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-85-10081"
+    },
+    {
+      "id": "NZ-79-85-10018",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "NZ-79-85-10081"
+    },
+    {
+      "id": "AU-92-77-66407",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-29-77-66407"
+    },
+    {
+      "id": "AU-29-77-64607",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-29-77-66407"
+    },
+    {
+      "id": "AU-29-77-66047",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-29-77-66407"
+    },
+    {
+      "id": "AU-29-77-66470",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-29-77-66407"
+    },
+    {
+      "id": "AU-52-29-54242",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-25-29-54242"
+    },
+    {
+      "id": "AU-25-92-54242",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-25-29-54242"
+    },
+    {
+      "id": "AU-25-29-45242",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-25-29-54242"
+    },
+    {
+      "id": "AU-25-29-52442",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-25-29-54242"
+    },
+    {
+      "id": "AU-25-29-54422",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-25-29-54242"
+    },
+    {
+      "id": "AU-25-29-54224",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-25-29-54242"
+    },
+    {
+      "id": "AU-90-75-44963",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-09-75-44963"
+    },
+    {
+      "id": "AU-09-57-44963",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-09-75-44963"
+    },
+    {
+      "id": "AU-09-75-49463",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-09-75-44963"
+    },
+    {
+      "id": "AU-09-75-44693",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-09-75-44963"
+    },
+    {
+      "id": "AU-09-75-44936",
+      "expect": "check_digit",
+      "case": "adjacent_swap",
+      "from": "AU-09-75-44963"
+    },
+    {
+      "id": "nz-48-27-03914",
+      "expect": "form",
+      "case": "malformed",
+      "note": "lower-case country"
+    },
+    {
+      "id": "NZ4827039144",
+      "expect": "form",
+      "case": "malformed",
+      "note": "no separators"
+    },
+    {
+      "id": "NZ-482-703-914",
+      "expect": "form",
+      "case": "malformed",
+      "note": "wrong grouping"
+    },
+    {
+      "id": "pow-NZ-48-27-03914",
+      "expect": "form",
+      "case": "malformed",
+      "note": "old prefix"
+    },
+    {
+      "id": "NZ-48-27-0391O",
+      "expect": "form",
+      "case": "malformed",
+      "note": "letter O for zero"
+    },
+    {
+      "id": "N-48-27-03914",
+      "expect": "form",
+      "case": "malformed",
+      "note": "one-letter country"
+    },
+    {
+      "id": "NZ-48-27-03914 ",
+      "expect": "form",
+      "case": "malformed",
+      "note": "trailing space"
+    }
+  ]
+}

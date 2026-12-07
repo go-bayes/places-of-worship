@@ -1,0 +1,217 @@
+{
+  "description": "Texts a source claim's published fields may hold, and whether each reads as a contact or personal detail. crates/pow-cli/src/export.rs (reads_as_personal_detail) and convex/lib/contactDetail.ts (readsAsContactDetail) apply the same rule to these vectors; convex drops such a field from a bundle and pow export verify refuses one that remains. A vector of kind telephone is also flagged by c8 (holdsPersonalDetail) wherever a contributor or an import types it.",
+  "vectors": [
+    {
+      "text": "warden@example.org",
+      "contact": true
+    },
+    {
+      "text": "warden＠example.org",
+      "contact": true
+    },
+    {
+      "text": "warden﹫example.org",
+      "contact": true
+    },
+    {
+      "text": "office (at) example dot org",
+      "contact": true
+    },
+    {
+      "text": "office [at] example.org",
+      "contact": true
+    },
+    {
+      "text": "Photograph by @stjohnsparish",
+      "contact": true
+    },
+    {
+      "text": "Parish office, phone 021 555 0199",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "+64 4 555 0199",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(04) 555 0199",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "The vicar lives at the manse",
+      "contact": true
+    },
+    {
+      "text": "Home address on file",
+      "contact": true
+    },
+    {
+      "text": "call 0800 555 019",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "0064 4 499 1234",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "04 499 12 34",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "021 555 01 99",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "+64 (0)4 499 1234",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(555) 123-4567",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(04) 499 1234",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(09) 555 0199",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "Records held by the parish office, phone 04 499 1234 weekdays",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "ring (09) 555 0199 after 5pm",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "ISBN 04 499 12 34",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(1886-0199) 555",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(4) 499 1234",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(21) 555 0199 after hours",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "Call (800-555-0199) weekdays",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(021 555 0199)",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(04-499-1234)",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "© OpenStreetMap contributors",
+      "contact": false
+    },
+    {
+      "text": "ODbL 1.0",
+      "contact": false
+    },
+    {
+      "text": "osm:n123456789",
+      "contact": false
+    },
+    {
+      "text": "https://example.org/parish-notice",
+      "contact": false
+    },
+    {
+      "text": "NZ Gazette 1886, p. 0123",
+      "contact": false
+    },
+    {
+      "text": "release 2026-12-07",
+      "contact": false
+    },
+    {
+      "text": "location 169.03500",
+      "contact": false
+    },
+    {
+      "text": "built (1886-1890) by the parish",
+      "contact": false
+    },
+    {
+      "text": "ISBN 0 19 852663 6",
+      "contact": false
+    },
+    {
+      "text": "isbn: 0-19-852663-6",
+      "contact": false
+    },
+    {
+      "text": "built (1886 to 1890) by the parish",
+      "contact": false
+    },
+    {
+      "text": "built (1886–1890) by the parish",
+      "contact": false
+    },
+    {
+      "text": "ISBN 978-0-19-852663-6",
+      "contact": false
+    },
+    {
+      "text": "Preview trial: the noticeboard names another tradition (1796632638123)",
+      "contact": false
+    },
+    {
+      "text": "seen 2026-12-07 at 10:30",
+      "contact": false
+    },
+    {
+      "text": "place NZ-48-27-03914",
+      "contact": false
+    },
+    {
+      "text": "Saved: 1 change (change 10432) with 2 values",
+      "contact": false
+    },
+    {
+      "text": "12 Rata Street, services at 9.30 and 11",
+      "contact": false
+    },
+    {
+      "text": "opened (1886) and rebuilt 1902",
+      "contact": false
+    },
+    {
+      "text": "the place's serial (1796632638123) and (change 10432)",
+      "contact": false
+    }
+  ]
+}
