@@ -189,6 +189,12 @@ function cellsNear(p: { lat: number; lon: number }): string[] {
   return [...out];
 }
 
+// whether any released change on the place was released at a generalised location
+async function releasedGeneralised(ctx: QueryCtx | MutationCtx, placeKey: string): Promise<boolean> {
+  const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", placeKey)).collect();
+  return rows.some((r) => r.state === "released" && r.release?.generalised);
+}
+
 // the place's version: the serial of its latest released change, or v0
 export async function placeVersion(ctx: QueryCtx | MutationCtx, placeKey: string): Promise<string> {
   if (placeKey === "new") return "v0";
@@ -534,6 +540,15 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, 
     nearbyOpen: await nearbyCount(ctx, user, c, cache),
     nearbyKnown: c.nearbyKnown,
   }, now, WORLD_INTAKE_BOUNDS);
+  // a place the lead released at a generalised location stays restricted: a
+  // later change on it (a correction, an edit) is flagged by c9 and so is in
+  // lane 3, released only alone and generalised, never at its exact point
+  if (c.placeKey !== "new" && (await releasedGeneralised(ctx, c.placeKey))) {
+    const i = checklist.findIndex((x) => x.check === "C9");
+    const entry: ChecklistEntry = { check: "C9", result: "flag", by: checklist[i]?.by ?? "rules", at: now, note: "the place was released at a generalised location, so its changes stay restricted" };
+    if (i >= 0) checklist[i] = entry;
+    else checklist.push(entry);
+  }
   const last = await ctx.db.query("place_changes").withIndex("by_serial").order("desc").first();
   const serial = (last?.change_serial ?? 10000) + 1;
   // a new place is stored under its own key from proposal on
