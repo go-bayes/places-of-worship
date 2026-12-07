@@ -202,3 +202,7 @@ export const WORLD_INTAKE_BOUNDS: Record<string, GeneratedIntakeBounds> = {
   ZM: { name: "Zambia", west: 21.946, south: -18.128, east: 33.76, north: -8.221 },
   ZW: { name: "Zimbabwe", west: 25.2642, south: -22.2716, east: 32.8499, north: -15.5078 },
 };
+// the iso alpha-2 code for each page code that differs from it (the united kingdom is gb)
+export const ISO_FOR_PAGE_CODE: Record<string, string> = {
+  UK: "GB",
+};

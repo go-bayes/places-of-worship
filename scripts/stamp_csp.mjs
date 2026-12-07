@@ -53,6 +53,10 @@ const SOURCES = {
     "https://nominatim.openstreetmap.org",
     "https://api.openstreetmap.org",
     "https://pastel-goshawk-398.convex.cloud",
+    // the preview backend, reached only from cloudflare's branch preview
+    // hosts (region-map.js, powPanelBackend; the map's sign-in page)
+    "https://bold-fly-61.convex.cloud",
+    "https://bold-fly-61.convex.site",
     // attachment uploads go to presigned urls on the account's r2 host
     "https://*.r2.cloudflarestorage.com",
     "https://accounts.google.com/gsi/"

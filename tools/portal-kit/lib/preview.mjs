@@ -1,0 +1,188 @@
+// the preview deployment (project religionmap-preview, deployment
+// bold-fly-61): the kit's overlay of convex/ with the preview sign-in route
+// and its issuer, the signing key and the passphrase, and the guards every
+// command that names a hosted deployment passes through. the live
+// deployment is refused wherever a name or an output is read.
+import { spawnSync } from "node:child_process";
+import { createPublicKey, generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { KIT_DIR, OVERLAY, assertOverlayLocal, convexEnv, seedPayload } from "./backend.mjs";
+
+export const PREVIEW = Object.freeze({
+  name: "bold-fly-61",
+  target: "dev:bold-fly-61",
+  cloud: "https://bold-fly-61.convex.cloud",
+  site: "https://bold-fly-61.convex.site",
+  issuer: "https://bold-fly-61.convex.site/preview-issuer",
+  audience: "religionmap-preview",
+});
+export const LIVE = /pastel-goshawk-398/;
+export const PREVIEW_OVERLAY = join(KIT_DIR, ".state", "preview");
+export const PREVIEW_ACCOUNTS = ["kit-ra", "kit-reviewer", "kit-lead"];
+
+// a key pair made for one deploy: the private half goes only to the
+// deployment's environment, the public half into the overlay's auth config
+export function makeSigningKey() {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const kid = randomUUID();
+  const jwk = createPublicKey(privateKey).export({ format: "jwk" });
+  return {
+    kid,
+    privateBase64: privateKey.export({ type: "pkcs8", format: "der" }).toString("base64"),
+    jwks: { keys: [{ ...jwk, kid, alg: "RS256", use: "sig" }] },
+  };
+}
+
+// a passphrase a person can type on a phone: four groups of four from an
+// alphabet without look-alike characters (about 79 bits)
+export function makePassphrase() {
+  const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join("")).join("-");
+}
+
+// the passphrase file: read when present, else made with a fresh passphrase
+// (mode 600). the path comes from the command line, never from this code
+export function readOrCreatePassphrase(path) {
+  if (!path) throw new Error("preview: name the passphrase file (--passphrase-file or POW_PREVIEW_PASSPHRASE_FILE)");
+  if (existsSync(path)) {
+    const line = readFileSync(path, "utf8").split("\n").map((s) => s.trim()).find((s) => s && !s.startsWith("#"));
+    if (!line) throw new Error("preview: the passphrase file holds no passphrase");
+    return { passphrase: line, created: false };
+  }
+  const passphrase = makePassphrase();
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `# preview passphrase for the religionmap-preview backend (${PREVIEW.name}); private, never committed\n${passphrase}\n`, { mode: 0o600 });
+  chmodSync(path, 0o600);
+  return { passphrase, created: true };
+}
+
+// the provider for the preview issuer, with its keys inline so the backend
+// never fetches a key over the network
+export function previewProvider(jwks) {
+  return {
+    type: "customJwt",
+    issuer: PREVIEW.issuer,
+    algorithm: "RS256",
+    jwks: `data:text/plain;charset=utf-8;base64,${Buffer.from(JSON.stringify(jwks)).toString("base64")}`,
+    applicationID: PREVIEW.audience,
+  };
+}
+
+// an auth config with extra providers at the head of its one list
+export function authConfigWith(committed, providers, note) {
+  const anchor = "providers: [";
+  if (committed.split(anchor).length !== 2) throw new Error("preview: convex/auth.config.ts no longer has one providers list");
+  const text = providers.map((p) => `\n    // ${note}\n    ${JSON.stringify(p, null, 2).replace(/\n/g, "\n    ")} as const,`).join("");
+  return committed.replace(anchor, `${anchor}${text}`);
+}
+
+// the route's source with its constants filled in
+export function previewHttpSource() {
+  return readFileSync(join(KIT_DIR, "backend", "previewHttp.ts"), "utf8")
+    .replace("__PREVIEW_ISSUER__", PREVIEW.issuer)
+    .replace("__PREVIEW_AUDIENCE__", PREVIEW.audience);
+}
+
+// adds the preview route and issuer to an overlay directory that already
+// holds a copy of convex/. refuses when the committed backend has its own
+// http router (the integrator then joins the two)
+export function addPreviewToOverlay(overlay, jwks) {
+  const dir = join(overlay, "convex");
+  const auth = join(dir, "auth.config.ts");
+  if (existsSync(join(dir, "http.ts")) && !readFileSync(join(dir, "http.ts"), "utf8").includes("preview sign-in: copied by the portal kit")) {
+    throw new Error("preview: convex/http.ts exists in the backend; join its router with the preview route before deploying");
+  }
+  writeFileSync(join(dir, "http.ts"), previewHttpSource());
+  writeFileSync(auth, authConfigWith(readFileSync(auth, "utf8"), [previewProvider(jwks)], "preview issuer: kit overlay only, never the live backend"));
+}
+
+// the overlay for the hosted preview: convex/ from the checkout, the
+// preview route and issuer, the kit's seed, and no loopback issuer
+export function preparePreviewOverlay(root, jwks) {
+  rmSync(PREVIEW_OVERLAY, { recursive: true, force: true });
+  mkdirSync(PREVIEW_OVERLAY, { recursive: true });
+  cpSync(join(root, "convex"), join(PREVIEW_OVERLAY, "convex"), { recursive: true });
+  cpSync(join(KIT_DIR, "backend", "kitSeed.ts"), join(PREVIEW_OVERLAY, "convex", "kitSeed.ts"));
+  addPreviewToOverlay(PREVIEW_OVERLAY, jwks);
+  for (const name of ["package.json", "convex.json", "tsconfig.json"]) cpSync(join(root, name), join(PREVIEW_OVERLAY, name));
+  for (const name of ["node_modules", "scripts", "apps"]) symlinkSync(join(root, name), join(PREVIEW_OVERLAY, name));
+  // the one place the target is named for `convex dev`, which takes no
+  // deployment flag; every other command passes --deployment
+  writeFileSync(join(PREVIEW_OVERLAY, ".env.preview"), `CONVEX_DEPLOYMENT=${PREVIEW.target}\n`);
+  assertOverlayClean(PREVIEW_OVERLAY);
+  return PREVIEW_OVERLAY;
+}
+
+// nothing in the overlay's own files names the live deployment, except the
+// committed backend's own text, which is copied unchanged
+export function assertOverlayClean(overlay) {
+  for (const name of [".env.preview", "convex/http.ts"]) {
+    const path = join(overlay, name);
+    if (existsSync(path) && LIVE.test(readFileSync(path, "utf8"))) throw new Error(`preview: ${name} names the live deployment`);
+  }
+  if (existsSync(join(overlay, ".env.local"))) {
+    const text = readFileSync(join(overlay, ".env.local"), "utf8");
+    if (LIVE.test(text) || !text.includes(PREVIEW.name)) throw new Error("preview: the overlay's .env.local does not name the preview deployment");
+  }
+}
+
+// the environment of every command against the preview: no inherited
+// deployment variables, no anonymous mode
+export function previewEnv(base = process.env) {
+  const env = convexEnv(base);
+  delete env.CONVEX_AGENT_MODE;
+  return env;
+}
+
+// reads a command's output: any mention of the live deployment stops
+// everything; a command that should name the preview and does not stops too
+export function checkOutput(text, { mustName = false } = {}) {
+  if (LIVE.test(text)) throw new Error("preview: a convex command named the live deployment; stopped");
+  if (mustName && !text.includes(PREVIEW.name)) throw new Error(`preview: the command did not name ${PREVIEW.name}; stopped`);
+  return text;
+}
+
+// one convex command against the preview, from the overlay directory.
+// `input` goes to stdin (secrets never go on the command line)
+export function previewCli(args, { input, mustName = false } = {}) {
+  if (!args.includes("--deployment") && !args.includes("--env-file")) throw new Error("preview: every command names its target");
+  if (args.some((a) => LIVE.test(a))) throw new Error("preview: an argument names the live deployment");
+  const run = spawnSync(join(PREVIEW_OVERLAY, "node_modules", ".bin", "convex"), args, { cwd: PREVIEW_OVERLAY, env: previewEnv(), encoding: "utf8", input, maxBuffer: 64 * 1024 * 1024 });
+  const out = `${run.stdout || ""}${run.stderr || ""}`;
+  checkOutput(out, { mustName });
+  if (run.status !== 0) throw new Error(`preview: convex ${args[0]} failed (${run.status})\n${out.slice(-2000)}`);
+  return out;
+}
+
+// the kit's seed with the fixture's users keyed to the preview issuer, so a
+// token from the preview route reaches the same synthetic accounts
+export function previewSeedPayload(fixture, { tasks = true } = {}) {
+  const payload = seedPayload(fixture);
+  return {
+    users: fixture.users.map((u, i) => ({ ...payload.users[i], auth_subject: `${PREVIEW.issuer}|${u.subject}` })),
+    tasks: tasks ? payload.tasks : [],
+  };
+}
+
+// the simulated preview host of the kit's own runs (requests to it are
+// served from the kit's site by the browser's request routing)
+export const KIT_PREVIEW_ORIGIN = "http://kit-preview.places-of-worship.pages.dev";
+
+// the kit's loopback backend with the preview route: a throwaway passphrase
+// and key, set on the loopback backend only, and the preview accounts seeded
+export function enableLocalPreview(fixture, key, passphrase) {
+  const cli = (args, input) => {
+    assertOverlayLocal();
+    const run = spawnSync(join(OVERLAY, "node_modules", ".bin", "convex"), args, { cwd: OVERLAY, env: convexEnv(), encoding: "utf8", input });
+    const out = `${run.stdout || ""}${run.stderr || ""}`;
+    if (LIVE.test(out) || /convex\.cloud/.test(out)) throw new Error("preview (local): the convex cli named a hosted deployment; stopped");
+    if (run.status !== 0) throw new Error(`preview (local): convex ${args.join(" ").slice(0, 40)} failed\n${out.slice(-1500)}`);
+    return out;
+  };
+  cli(["env", "set", "PREVIEW_SIGNING_KEY"], key.privateBase64);
+  cli(["env", "set", "PREVIEW_KEY_ID", key.kid]);
+  cli(["env", "set", "PREVIEW_PASSPHRASE"], passphrase);
+  cli(["env", "set", "PREVIEW_EXTRA_ORIGINS", `${KIT_PREVIEW_ORIGIN},${KIT_PREVIEW_ORIGIN.replace(/^http:/, "https:")}`]);
+  return cli(["run", "kitSeed:seed", JSON.stringify(previewSeedPayload(fixture, { tasks: false }))]).trim();
+}
