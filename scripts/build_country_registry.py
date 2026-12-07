@@ -191,6 +191,14 @@ def write_convex_registry(countries):
         for key in keys:
             lines.append(f"  {key}: {entry},")
     lines.append("};")
+    # a place's country is its iso alpha-2 code, as natural earth's outlines
+    # name it (gb, never uk): a page code that differs is read as its iso code
+    lines.append("// the iso alpha-2 code for each page code that differs from it (the united kingdom is gb)")
+    lines.append("export const ISO_FOR_PAGE_CODE: Record<string, string> = {")
+    for c in countries:
+        if c["iso2"] != c["code"].upper():
+            lines.append(f'  {c["code"].upper()}: "{c["iso2"]}",')
+    lines.append("};")
     OUT_TS.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

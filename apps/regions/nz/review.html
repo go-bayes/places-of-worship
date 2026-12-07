@@ -2,15 +2,16 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>religionmap.org · New Zealand · Review evidence</title>
     <!-- connections opened early: the dots tiles (fetched by VectorGrid, so
          crossorigin), maptiler imagery (img tags, no crossorigin), the
-         backend and Google sign-in -->
+         backend (added by convex-config.js, on the production site only)
+         and Google sign-in -->
     <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
     <link rel="preconnect" href="https://api.maptiler.com">
-    <link rel="preconnect" href="https://pastel-goshawk-398.convex.cloud" crossorigin>
+    <script src="js/convex-config.js?v=20261207origin"></script>
     <link rel="preconnect" href="https://accounts.google.com">
     <link rel="stylesheet" href="../../vendor/leaflet@1.9.4/dist/leaflet.css">
     <!-- theme: the choice is applied to <html> before paint (r-u2) -->
@@ -1401,7 +1402,6 @@
     <script src="js/review-map-data.js?v=20261103a"></script>
     <script src="js/review-map.js?v=20261124f"></script>
     <script src="js/review-panes.js?v=20261103a"></script>
-    <script src="js/convex-config.js?v=20260523-vanuatu"></script>
     <script src="js/convex-task-client.js?v=20261202n"></script>
     <script src="js/claude-review-panel.js?v=20260825-ai-review"></script>
     <script src="js/confidence-panel.js?v=20261001c"></script>

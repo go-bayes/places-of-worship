@@ -1613,6 +1613,10 @@ body #census-panel { background: var(--surface-read); }
   text-underline-offset: 2px;
 }
 #onboard .onboard-about:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; border-radius: 2px; }
+/* the credits' "Sources and credits" link: a full touch target on a phone */
+@media (pointer: coarse), (max-width: 640px) {
+  #credits-sources { display: inline-flex; align-items: center; min-height: 44px; }
+}
 @media (pointer: coarse) {
   #onboard .onboard-about { min-height: 44px; margin: -12px 0; }
 }
