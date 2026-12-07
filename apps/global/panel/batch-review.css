@@ -1,30 +1,41 @@
 /* batch review on the preview (batch-review climb, lane a). the panel's own
    classes (pow-btn, pow-queue, pow-page) carry the map's tokens; these rules
    lay out the card, the batch list, history and the sample. */
-.br-pane { width: min(600px, 96vw); padding: 0; display: flex; flex-direction: column; overflow: hidden; }
-.br-head { padding: 10px 12px 6px; border-bottom: 1px solid var(--chrome-line); background: var(--surface-read); }
-.br-body { padding: 8px 12px 24px; overflow-y: auto; flex: 1 1 auto; }
+/* opaque, and above the map's bars: nothing of the map shows through */
+.br-pane { width: min(600px, 96vw); padding: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); z-index: 60; }
+.br-head { padding: 10px 12px 6px; border-bottom: 1px solid var(--chrome-line); background: var(--surface); flex: none; }
+.br-body { padding: 8px 12px 0; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.br-body::after { content: ""; display: block; height: 16px; }
+.br-short { display: none; }
 .br-views { gap: 6px; flex-wrap: wrap; margin: 4px 0; }
 .br-views .pow-btn { min-height: 36px; padding: 0 10px; font-size: var(--fs-chrome-xs); }
 .br-views .pow-btn[aria-pressed="true"] { border-color: var(--action); border-width: 2px; font-weight: 600; }
-.br-status { min-height: 1.4em; margin: 4px 0; font-size: var(--fs-chrome); color: var(--ink); }
-.br-status:empty { min-height: 0; margin: 0; }
-.br-status[data-kind="error"] { color: var(--ink); border-left: 3px solid var(--caution); padding-left: 6px; }
-.br-status[data-kind="ok"] { border-left: 3px solid var(--action); padding-left: 6px; }
-.br-hold-row { align-items: center; gap: 8px; font-size: var(--fs-chrome-xs); }
-.br-hold-row[data-held="true"] span { color: var(--ink); font-weight: 600; }
+.br-status { flex: none; min-height: 1.4em; margin: 0; padding: 4px 12px; font-size: var(--fs-chrome); color: var(--ink); background: var(--surface); border-bottom: 1px solid var(--chrome-line); }
+.br-status:empty { min-height: 0; padding: 0; border: 0; }
+.br-status[data-kind="error"] { color: var(--ink); border-left: 3px solid var(--caution); padding-left: 9px; }
+.br-status[data-kind="ok"] { border-left: 3px solid var(--action); padding-left: 9px; }
+.br-hold-row { align-items: center; gap: 8px; font-size: var(--fs-chrome-xs); flex-wrap: nowrap; }
+.br-hold-row .pow-btn { flex: none; }
+.br-hold-line { flex: 1 1 auto; min-width: 0; }
+.br-hold-line { color: var(--muted); }
+.br-hold-row[data-held="true"] .br-hold-line { color: var(--ink); font-weight: 600; }
 .br-hold-form .pow-row { gap: 8px; }
 .br-instruction { margin: 4px 0 8px; font-size: var(--fs-chrome); color: var(--ink); }
 .br-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .br-name { margin: 4px 0; font-size: 1.15rem; }
 .br-licence { margin: 2px 0 6px; font-size: var(--fs-chrome-xs); color: var(--ink); }
 .br-readonly { border: 1px dashed var(--caution); border-radius: var(--r-sm); padding: 6px 8px; }
-.br-ask { margin: 6px 0; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: var(--chrome-wash); }
+/* the question, the answers, Later and the evidence stay at the foot of the
+   card's scroll, opaque over what scrolls under them */
+.br-ask { position: sticky; bottom: 0; z-index: 1; margin: 6px 0; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: linear-gradient(var(--chrome-wash), var(--chrome-wash)), var(--surface); box-shadow: 0 -6px 12px -6px rgba(0, 0, 0, 0.6); }
+/* read to screen readers with the box; the placeholder shows it on screen,
+   so nothing in the pinned block changes height as focus moves */
+.br-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .br-question { margin: 0 0 6px; font-size: 1.05rem; }
 .br-answers { gap: 8px; flex-wrap: wrap; }
 .br-answer { min-width: 6.5rem; justify-content: center; font-weight: 600; }
 .br-answer:disabled, .pow-btn:disabled, .pow-btn[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
-.br-evidence-field textarea { min-height: 4.5rem; resize: vertical; }
+.br-evidence-field textarea { min-height: 3rem; resize: vertical; }
 .br-evidence-field textarea.br-need { outline: 2px solid var(--caution); outline-offset: 1px; }
 .br-error { margin: 4px 0 0; min-height: 0; color: var(--ink); font-weight: 600; }
 .br-error:empty { display: none; }
@@ -38,14 +49,22 @@
 .br-fix { margin: 6px 0; padding: 8px; border: 1px solid var(--action); border-radius: var(--r-md); }
 .br-fix .pow-row { gap: 8px; flex-wrap: wrap; }
 .br-fix .pow-field { flex: 1 1 10rem; }
-.br-guide h4, .br-checks legend { margin: 10px 0 4px; font-size: var(--fs-chrome); color: var(--ink); font-weight: 600; }
+.br-guides { margin: 4px 0; }
+.br-guide h4, .br-guides > h4, .br-checks legend { margin: 6px 0 2px; font-size: var(--fs-chrome); color: var(--ink); font-weight: 600; }
+.br-guide-loading { margin: 8px 0; padding: 8px; border: 1px dashed var(--chrome-line); border-radius: var(--r-sm); color: var(--ink); }
 .br-guide ul { margin: 0; padding-left: 1.2rem; }
 .br-guide li { margin: 2px 0; font-size: var(--fs-chrome); }
 .br-checks { border: 0; padding: 0; margin: 0; }
-.br-check { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 4px 0; font-size: var(--fs-chrome); color: var(--ink); cursor: pointer; }
+.br-check { display: flex; align-items: flex-start; gap: 8px; min-height: 30px; padding: 3px 0; font-size: var(--fs-chrome); color: var(--ink); cursor: pointer; }
 .br-check input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--action); }
 .br-draft { font-style: italic; }
-.br-later-row { align-items: center; gap: 8px; margin: 10px 0; font-size: var(--fs-chrome-xs); }
+.br-later-row { align-items: center; gap: 8px; margin: 6px 0; font-size: var(--fs-chrome-xs); flex-wrap: nowrap; }
+.br-later-row .pow-btn { flex: none; min-height: 36px; }
+.br-later-line { color: var(--ink); flex: 1 1 auto; min-width: 0; }
+.br-done { margin: 8px 0; }
+.br-done-acts { gap: 8px; flex-wrap: wrap; }
+.br-open-history { min-height: 32px; margin-left: 6px; padding: 0 8px; font-size: var(--fs-chrome-xs); }
+.br-sample-answer { display: block; font-size: var(--fs-chrome-xs); color: var(--ink); margin: 2px 0; }
 .br-details summary { cursor: pointer; min-height: 32px; color: var(--ink); font-size: var(--fs-chrome); }
 .br-details-list { margin: 4px 0; }
 .br-details-list > div { display: grid; grid-template-columns: 9rem 1fr; gap: 2px 8px; font-size: var(--fs-chrome-xs); }
@@ -74,19 +93,39 @@
 .br-pane kbd { font: inherit; font-size: 0.85em; padding: 0 4px; border: 1px solid var(--chrome-line); border-radius: 3px; }
 /* a touch screen has no keys to name: the key marks and the typing hint go */
 @media (hover: none) and (pointer: coarse) {
-  .br-pane kbd, #br-evidence-hint, .br-keyhint { display: none; }
+  .br-pane kbd, .br-keyhint { display: none; }
 }
 @media (max-width: 700px) {
   .br-pane { top: 0; right: 0; bottom: 0; left: 0; width: 100vw; border-radius: 0; }
-  .br-head { padding: 6px 10px 4px; }
-  /* every view and Hold batch in reach without sideways scrolling: the views
-     wrap onto a second row, and the hold row keeps its button and drops the
-     explanation (the button's title still gives it) */
-  .br-views { flex-wrap: wrap; overflow-x: visible; gap: 4px; }
-  .br-views .pow-btn { flex: 1 1 auto; min-height: 40px; padding: 0 8px; }
-  .br-hold-row { flex-wrap: wrap; gap: 6px; }
-  .br-hold-row .pow-btn { flex: none; min-height: 40px; }
-  .br-hold-row[data-held="false"] .pow-muted { display: none; }
+  /* a header of three short rows (title, views, hold), at most 120 px: the
+     views take their short labels and fit one row; Hold batch keeps a short
+     line beside it; the status line moves to the foot of the panel */
+  .br-head { padding: 4px 8px; }
+  .br-head .pow-row { margin: 0; }
+  .br-hold { margin: 0; }
+  .br-later-row { margin: 4px 0; }
+  .br-evidence-field textarea { min-height: 2.6rem; }
+  .br-head .pow-queue-head { gap: 6px; margin: 0; flex-wrap: nowrap; }
+  .br-head h2 { font-size: 1rem; margin: 0; }
+  .br-head .pow-btn { min-height: 32px; padding: 0 8px; font-size: var(--fs-chrome-xs); }
+  .br-long { display: none; }
+  .br-short { display: inline; }
+  .br-views { flex-wrap: nowrap; overflow-x: auto; gap: 4px; margin: 4px 0; scrollbar-width: none; }
+  .br-views .pow-btn { flex: 1 0 auto; min-height: 32px; padding: 0 6px; }
+  .br-views kbd { display: none; }
+  .br-hold-row { flex-wrap: nowrap; gap: 6px; line-height: 1.2; }
+  .br-hold-row .pow-btn { flex: none; }
+  .br-hold-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .br-status { order: 3; border-bottom: 0; border-top: 1px solid var(--chrome-line); font-size: var(--fs-chrome-xs); }
+  .br-body { order: 2; padding: 6px 10px 0; }
+  .br-instruction { margin: 2px 0 4px; }
+  .br-name { font-size: 1.05rem; margin: 2px 0; }
   .br-facts > div, .br-details-list > div { grid-template-columns: 1fr; }
   .br-answer { flex: 1 1 0; min-width: 0; }
+  .br-check { min-height: 44px; }
+  .br-later-row .pow-btn { min-height: 40px; }
+}
+/* a touch screen: tick rows a finger's height */
+@media (pointer: coarse) {
+  .br-check { min-height: 44px; }
 }
