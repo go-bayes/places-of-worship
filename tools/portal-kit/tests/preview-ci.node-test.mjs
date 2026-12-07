@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { checkPass, readTap, requiredTests } from "../preview/ci-check.mjs";
+import { BATCH_REVIEW_CRITERIA, checkPass, readTap, requiredTests } from "../preview/ci-check.mjs";
 
 const repo = new URL("../../../", import.meta.url);
 const ci = readFileSync(new URL(".github/workflows/ci.yml", repo), "utf8");
@@ -59,6 +59,7 @@ test("p1: the portal-kit job runs the preview tests in chromium and webkit, and 
   assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/, "the step runs even after the main step fails");
   assert.match(step, /rm -rf tools\/portal-kit\/\.state\/backend/, "a fresh loopback backend");
   assert.match(step, /POW_KIT_ONLY=preview node tools\/portal-kit\/run\.mjs [^\n]*--preview/);
+  assert.match(step, /set -o pipefail/, "a failing kit run is not hidden by the log's tee");
   assert.match(step, /--engines chromium,webkit/);
   assert.match(step, /preview\/ci-check\.mjs chromium=tools\/portal-kit\/out\/browser-chromium\.tap webkit=tools\/portal-kit\/out\/browser-webkit\.tap/);
   assert.doesNotMatch(job, /bold-fly-61|pastel-goshawk|preview\/deploy\.mjs|CONVEX_DEPLOY_KEY|secrets\./, "the job names no hosted deployment and reads no secret");
@@ -68,7 +69,56 @@ test("p1: the portal-kit job runs the preview tests in chromium and webkit, and 
 test("p1: every existing job, the main step and the push triggers stay", () => {
   assert.match(ci, /^on:\n  push:\n    branches: \[main\]\n  pull_request:\n/m);
   for (const job of ["checks", "portal-kit", "rust"]) assert.match(ci, new RegExp(`^  ${job}:\\n    runs-on: ubuntu-latest`, "m"), job);
-  assert.match(ci, /run: node tools\/portal-kit\/run\.mjs --fresh --skip-existing --no-timings\n/, "the kit's main step, on a fresh kit state");
+  const main = ci.slice(ci.indexOf("- name: kit unit tests, sign-in on the local backend and browser tests"), ci.indexOf("- name: preview browser tests"));
+  assert.match(main, /\n          node tools\/portal-kit\/run\.mjs --fresh --skip-existing --no-timings 2>&1 \| tee tools\/portal-kit\/out\/kit-main\.log\n/, "the kit's main step, on a fresh kit state");
+  assert.match(main, /shell: bash\n        run: \|\n          set -o pipefail\n/, "the main step fails when the kit fails, its log kept");
   assert.match(boundary, /^on:\n  pull_request_target:\n  push:\n    branches: \[main\]\n/m, "the public boundary check still runs on push");
   assert.match(boundary, /^  scan:\n/m);
+});
+
+// the batch-review suite (round 1 of the batch-review climb, p4)
+const brTap = (engine, extra = []) => ["TAP version 13", ...BATCH_REVIEW_CRITERIA.map((c, i) => `ok ${i + 1} - ${c} (${engine}): the criterion's test`), ...extra].join("\n");
+
+test("p4: a batch-review pass with a test for each criterion, run and passed, is accepted in each engine", () => {
+  for (const engine of ["chromium", "webkit"]) assert.deepEqual(checkPass(engine, brTap(engine), "batch-review"), []);
+  // titles in capitals, and several tests for one criterion, are read alike
+  const upper = brTap("webkit").replace("ok 1 - a1 (webkit)", "ok 1 - A1 (webkit, 375 px)") + "\nok 9 - a3 (webkit): a second test";
+  assert.deepEqual(checkPass("webkit", upper, "batch-review"), []);
+  assert.deepEqual(requiredTests("chromium", "batch-review").map((s) => s.trim()), ["a1", "a2", "a3", "a4", "a5", "a6", "a7"]);
+});
+
+test("p4: a batch-review test skipped, failed or missing fails the check; a10 does not stand in for a1", () => {
+  const skipped = brTap("webkit").replace(/^(ok 2 - .*)$/m, "$1 # SKIP no backend");
+  assert.match(checkPass("webkit", skipped, "batch-review").join("\n"), /skipped: a2 \(webkit\)/);
+  const failed = brTap("chromium").replace(/^ok 5 - /m, "not ok 5 - ");
+  assert.match(checkPass("chromium", failed, "batch-review").join("\n"), /failed: a5 \(chromium\)/);
+  const missing = brTap("chromium").split("\n").filter((l) => !l.includes("a7 (")).join("\n");
+  assert.deepEqual(checkPass("chromium", missing, "batch-review"), ["chromium: not run: a7"]);
+  const wrong = brTap("chromium").replace("ok 1 - a1 (chromium)", "ok 1 - a10 (chromium)");
+  assert.deepEqual(checkPass("chromium", wrong, "batch-review"), ["chromium: not run: a1"]);
+  assert.equal(checkPass("webkit", "", "batch-review").length, BATCH_REVIEW_CRITERIA.length);
+  assert.throws(() => requiredTests("webkit", "other"), /unknown suite/);
+});
+
+test("p4: the portal-kit job runs the batch-review tests in chromium and webkit and checks none was skipped", () => {
+  const job = ci.slice(ci.indexOf("\n  portal-kit:"), ci.indexOf("\n  rust:"));
+  const at = job.indexOf("- name: batch-review browser tests in chromium and webkit");
+  assert.ok(at > 0, "the batch-review step is in the portal-kit job");
+  const step = job.slice(at, job.indexOf("- name:", at + 10));
+  assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/);
+  assert.match(step, /set -o pipefail/);
+  assert.match(step, /rm -rf tools\/portal-kit\/\.state\/backend/);
+  assert.match(step, /POW_KIT_ONLY=batch-review node tools\/portal-kit\/run\.mjs --fresh --engines chromium,webkit --no-timings/);
+  assert.match(step, /preview\/ci-check\.mjs --suite batch-review chromium=tools\/portal-kit\/out\/browser-chromium\.tap webkit=tools\/portal-kit\/out\/browser-webkit\.tap/);
+  assert.doesNotMatch(step, /bold-fly-61|pastel-goshawk|secrets\.|--real/, "synthetic only, no hosted deployment, no secret");
+});
+
+test("p3: the leak guard reads everything the kit wrote, last, whatever came before", () => {
+  const job = ci.slice(ci.indexOf("\n  portal-kit:"), ci.indexOf("\n  rust:"));
+  const at = job.indexOf("- name: leak guard over the kit's artefacts and logs");
+  assert.ok(at > job.indexOf("- name: batch-review browser tests"), "the guard runs after every kit step");
+  const step = job.slice(at);
+  assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/);
+  assert.match(step, /run: node tools\/portal-kit\/preview\/guard\.mjs scan tools\/portal-kit\/out\n/);
+  for (const log of ["kit-main.log", "kit-preview.log", "kit-batch-review.log"]) assert.ok(job.includes(`tee tools/portal-kit/out/${log}`), `${log} is kept for the guard`);
 });
