@@ -390,7 +390,7 @@ for (const engine of ENGINES) {
       const sent = await calls(t.page, "decide");
       assert.equal(sent.length, 2);
       assert.equal(sent[1].args.disposition, "agreed");
-      assert.deepEqual(sent[1].args.location_edit, { latitude: -40.5, longitude: 170.5 });
+      assert.deepEqual(sent[1].args.location_edit, { lat: -40.5, lon: 170.5 });
       assert.equal(sent[1].args.replaces, (await t.page.evaluate(() => window.__brStubState().entries[0].entry_hash)), "the second answer names the first");
       await t.page.keyboard.press("k");
       await t.page.waitForTimeout(350);
@@ -398,7 +398,7 @@ for (const engine of ENGINES) {
       await t.page.locator(".br-timeline").waitFor();
       const kinds = await t.page.locator(".br-timeline li").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind")));
       assert.deepEqual(kinds, ["correction", "disposition", "disposition"]);
-      assert.match(await t.page.locator(".br-timeline li").first().innerText(), /supersedes entry 000000000001/);
+      assert.match(await t.page.locator(".br-timeline li").first().innerText(), /Correction: entry 000000000002 supersedes entry 000000000001/);
       // a private-coordinate card: a coordinate in the evidence is refused before it is sent
       await t.page.click('[data-view="batches"]');
       await openBatch(t.page, "synth-private batch-01");

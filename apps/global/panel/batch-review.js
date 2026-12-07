@@ -346,7 +346,7 @@ ${card.guideStatus && card.guideStatus !== "approved" ? '<p class="pow-muted br-
 function entryWords(e) {
   const p = e.payload || {};
   if (e.kind === "disposition") return `${DISPOSITION_TEXT[p.disposition] || words(p.disposition)}${p.name_edit ? `, named ${p.name_edit}` : ""}${p.location_edit ? ", location corrected" : ""}`;
-  if (e.kind === "correction") return `Correction: the decision above supersedes entry ${shortHash(p.supersedes || p.replaces)}`;
+  if (e.kind === "correction") return `Correction: entry ${shortHash(p.by)} supersedes entry ${shortHash(p.supersedes || p.replaces)}`;
   if (e.kind === "hold") return `Batch held: ${p.reason || ""}`;
   if (e.kind === "batch_signoff") return `Signed off together (draw ${p.draw ?? "?"}, ${p.wrong ?? (p.sample_results || []).filter((/** @type {any} */ r) => r.wrong).length} wrong)`;
   if (e.kind === "sample_draw") return `Sample drawn (draw ${p.draw ?? "?"}, ${count(Number(p.population_size ?? (p.refs || []).length), "card", "cards")} in the population)`;
@@ -370,7 +370,7 @@ export function historyHtml(entries, card, known = []) {
     return `<li data-kind="${esc(e.kind)}" data-entry="${esc(e.entry_hash)}"><div class="br-when">${esc(localTime(e.at))} · ${esc(actorText(e.actor))}</div>
 <div class="br-what"><strong>${esc(entryWords(e))}</strong>${e.candidate_ref && !card ? ` <span class="pow-muted">${esc(nameOf.get(e.candidate_ref) || `card ${e.candidate_ref}`)}</span>` : ""}</div>
 ${p.note ? `<div>Evidence: ${esc(p.note)}</div>` : ""}${ticks}
-${supersedes ? `<div class="br-supersedes">Supersedes entry ${esc(shortHash(supersedes))}</div>` : ""}
+${supersedes && e.kind !== "correction" ? `<div class="br-supersedes">Supersedes entry ${esc(shortHash(supersedes))}</div>` : ""}
 <div class="pow-muted br-hashes">entry ${esc(shortHash(e.entry_hash))} · parent ${esc(shortHash(e.parent_hash))}</div></li>`;
   }).join("")}</ol>`;
 }
@@ -735,7 +735,7 @@ export async function openBatchReview(host) {
         /** @type {HTMLElement | null} */ (body.querySelector("#br-fix-lat"))?.focus();
         return;
       }
-      args.location_edit = { latitude: Number(s.lat), longitude: Number(s.lon) };
+      args.location_edit = { lat: Number(s.lat), lon: Number(s.lon) };
     }
     const label = `${ANSWER_TEXT[kind]}: ${card.name}${args.name_edit ? `, named ${args.name_edit}` : ""}`;
     /** @type {Pending} */
@@ -802,8 +802,10 @@ export async function openBatchReview(host) {
     }
   }
 
-  /** @param {Pending} p @param {string} reason */
-  function refused(p, reason) {
+  /** @param {Pending} p @param {string} raw */
+  function refused(p, raw) {
+    // the backend's reason, without its request id and error class
+    const reason = raw.replace(/^\[Request ID:[^\]]*\]\s*Server Error\s*/i, "").replace(/^(Uncaught )?[A-Za-z]*Error:\s*/, "").split("\n")[0];
     if (!batch || p.batch_id !== batch.batch_id) { say(`Not saved: ${p.label}: ${reason}`, "error"); return; }
     const c = cards.find((x) => x.ref === p.ref);
     const f = full.get(p.ref);
