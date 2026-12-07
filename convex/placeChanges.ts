@@ -375,6 +375,26 @@ const confirmFirst = (names: readonly string[]): string =>
 function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale | null = null) {
   const checklist = row.checklist as ChecklistEntry[];
   const generalised = row.release?.generalised ?? null;
+  // a released lane-3 change shows another contributor what its bundle row
+  // shows: no label, basis, reasons, notes or override reasons, and the
+  // source's published fields only. reviewers, the lead and its author see it whole
+  const asBundle = row.state === "released" && row.lane === 3 && !canReview(viewer.roles) && row.author_user_id !== viewer._id;
+  if (asBundle) {
+    return {
+      ...summaryWhole(row, viewer, checklist, generalised, stale),
+      place_label: null,
+      basis: null,
+      proposal: row.proposal.map((p) => publicEntry(p, 3)).filter((p): p is Record<string, unknown> => p !== null),
+      source_claim: row.source_claim ? publicSourceClaim(row.source_claim as Record<string, unknown>) : null,
+      checklist: checklist.map((c) => ({ check: c.check, result: c.result, ...(c.override ? { overridden: true } : {}) })),
+      decision: row.decision ? { outcome: row.decision.outcome, by: pseudonymOf(row.decision.by), at: row.decision.at, note: null } : null,
+      name_to_confirm: null,
+    };
+  }
+  return summaryWhole(row, viewer, checklist, generalised, stale);
+}
+
+function summaryWhole(row: Doc<"place_changes">, viewer: Doc<"users">, checklist: ChecklistEntry[], generalised: { precision: string; location: { lat: number; lon: number } } | null, stale: Stale | null) {
   return {
     serial: row.change_serial,
     place_key: row.place_key,
