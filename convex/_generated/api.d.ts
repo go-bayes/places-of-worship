@@ -58,6 +58,7 @@ import type * as lib_placeExport from "../lib/placeExport.js";
 import type * as lib_placeRefs from "../lib/placeRefs.js";
 import type * as lib_placeChangeBundle from "../lib/placeChangeBundle.js";
 import type * as lib_placeChangeChecks from "../lib/placeChangeChecks.js";
+import type * as lib_placeChangePublic from "../lib/placeChangePublic.js";
 import type * as lib_placeRegistry from "../lib/placeRegistry.js";
 import type * as lib_portalContracts from "../lib/portalContracts.js";
 import type * as lib_probableSameAs from "../lib/probableSameAs.js";
@@ -148,6 +149,7 @@ declare const fullApi: ApiFromModules<{
   "lib/placeRefs": typeof lib_placeRefs;
   "lib/placeChangeBundle": typeof lib_placeChangeBundle;
   "lib/placeChangeChecks": typeof lib_placeChangeChecks;
+  "lib/placeChangePublic": typeof lib_placeChangePublic;
   "lib/placeRegistry": typeof lib_placeRegistry;
   "lib/portalContracts": typeof lib_portalContracts;
   "lib/probableSameAs": typeof lib_probableSameAs;

@@ -15,9 +15,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { canReview, requireUser, type ProjectRole } from "./lib/auth";
-import { countryAtPoint, failedChecks, hasFailure, holdsPersonalDetail, registrationWords, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
+import { countryAtPoint, isoCountry, failedChecks, hasFailure, holdsPersonalDetail, registrationWords, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { composePlaceChangeBundle, type ReleasedChangeRow } from "./lib/placeChangeBundle";
+import { publicRow } from "./lib/placeChangePublic";
 import { WORLD_INTAKE_BOUNDS } from "./lib/countryRegistry.generated";
 import { objectHash } from "./lib/canonicalJson";
 import { reviewerOrganisationRefusal, type OrgIdentity } from "./lib/reviewerOrganisation";
@@ -505,7 +506,7 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, 
     submission_key: c.submissionKey,
     place_key: placeKey,
     ...(c.placeLabel ? { place_label: c.placeLabel } : {}),
-    ...(c.countryCode ? { country_code: c.countryCode.toUpperCase() } : {}),
+    ...(c.countryCode ? { country_code: isoCountry(c.countryCode) } : {}),
     ...(c.location ? { location: c.location } : {}),
     ...(c.placeKey === "new" && c.location ? { grid_cell: gridCell(c.location) } : {}),
     base_version: c.baseVersion,
@@ -948,46 +949,27 @@ export const releaseBatch = mutation({
   },
 });
 
-// the fixed words a lane-3 row carries in place of a reviewer's typed override reason
-export const LANE3_OVERRIDE_REASON = "overridden by a reviewer; the reason is not released in lane 3";
-
-// a released change as its bundle row: pseudonyms for every person, hashes
-// for every decision, and no note. a lane-3 row (released at a generalised
-// location) carries the facet values and nothing typed: no reasons, basis,
-// evidence links, check notes, override reasons or the source's verbatim claim
+// a released change as its bundle row (convex/lib/placeChangePublic.ts):
+// pseudonyms for every person, hashes for every decision, facet values from
+// the vocabularies, links as urls only, and nothing a person typed but a
+// place's name in lanes 1 and 2. reasons, the basis, notes, override reasons,
+// check notes and the source's verbatim claim stay on the backend
 async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<ReleasedChangeRow> {
-  const full = await fullBundleRow(ctx, row);
-  if (row.lane !== 3) return full;
-  const claim = row.source_claim as Record<string, unknown> | undefined;
-  const { basis: _b, ...rest } = full;
-  return {
-    ...rest,
-    proposal: row.proposal.map((p) => ({ facet: p.facet, value: p.value })),
-    ...(claim ? { source_claim: Object.fromEntries(["record_ref", "release", "licence", "attribution"].filter((k) => claim[k] !== undefined).map((k) => [k, claim[k]])) } : {}),
-    checklist: (row.checklist as ChecklistEntry[]).map((c) => ({ check: c.check, result: c.result, by: c.by, at: c.at, ...(c.override ? { override: { reason: LANE3_OVERRIDE_REASON, by: pseudonymOf(c.override.by), at: c.override.at } } : {}) })),
-  };
-}
-
-async function fullBundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<ReleasedChangeRow> {
   const events = await ctx.db.query("place_change_events").withIndex("by_change", (q) => q.eq("change_serial", row.change_serial)).collect();
-  return {
+  return publicRow({
     change_serial: row.change_serial,
     place_key: row.place_key,
     ...(row.place_id ? { place_id: row.place_id } : {}),
     place_label: row.place_label ?? null,
     country_code: row.country_code ?? null,
-    // a lane-3 release carries only its generalised location and its precision
-    location: row.release?.generalised ? row.release.generalised.location : (row.location ?? null),
-    ...(row.release?.generalised ? { location_precision: row.release.generalised.precision } : {}),
+    location: row.location ?? null,
     base_version: row.base_version,
     content_hash: row.content_hash,
     author: pseudonymOf(row.author_user_id),
     author_kind: row.author_kind,
-    basis: row.basis ?? null,
-    proposal: row.proposal,
-    // a generalised release drops the source's verbatim claim, which may hold the exact location
-    ...(row.source_claim ? { source_claim: row.release?.generalised ? (({ verbatim: _v, ...rest }) => rest)(row.source_claim as Record<string, unknown>) : row.source_claim } : {}),
-    checklist: (row.checklist as ChecklistEntry[]).map((c) => (c.override ? { ...c, override: { reason: c.override.reason, by: pseudonymOf(c.override.by), at: c.override.at } } : c)),
+    proposal: row.proposal as ProposalEntry[],
+    source_claim: (row.source_claim as Record<string, unknown> | undefined) ?? null,
+    checklist: row.checklist as ChecklistEntry[],
     lane: row.lane,
     state: row.state,
     review_state: reviewStateOf(row),
@@ -996,7 +978,7 @@ async function fullBundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promi
     release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, release_hash: row.release.release_hash, ...(row.release.batch_id ? { batch_id: row.release.batch_id } : {}), ...(row.release.generalised ? { generalised: row.release.generalised } : {}) } : null,
     events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.at, event_hash: e.event_hash })),
     created_at: row.created_at,
-  };
+  });
 }
 
 // the lead reads a frozen release bundle back, file by file, to materialise it

@@ -44,7 +44,14 @@ export interface CheckInput {
   nearbyKnown?: readonly string[];
 }
 
-import { WORLD_INTAKE_BOUNDS } from "./countryRegistry.generated";
+import { ISO_FOR_PAGE_CODE, WORLD_INTAKE_BOUNDS } from "./countryRegistry.generated";
+
+// a stated country as its iso alpha-2 code, the code natural earth's outlines
+// carry: a page code that differs is read as its iso code ("UK" is "GB")
+export function isoCountry(code: string | null | undefined): string {
+  const upper = String(code ?? "").trim().toUpperCase();
+  return ISO_FOR_PAGE_CODE[upper] ?? upper;
+}
 import { countryAtOutline, hasOutline, NEAR_KM, outlineName, testOutline } from "./countries/outlines";
 import { DENOMINATION_WORDS } from "./denominations.generated";
 
@@ -97,9 +104,13 @@ export const TRADITIONS = ["christian", "muslim", "hindu", "buddhist", "jewish",
 export const WORSHIP_USE = ["in_use", "not_in_use", "unknown"] as const;
 export const RULES_VERSION = "place-change-rules.v2";
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-const PHONE = /\+\d[\d\s-]{7,}\d|\b0\d{1,2}[\s-]\d{3}[\s-]\d{4}\b/;
-const PERSONAL_WORDS = /\b(home address|lives at|his house|her house|phone number|date of birth)\b/i;
+// an address written out ("warden at example dot org", "warden[at]example.org")
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|[A-Za-z0-9._%+-]+\s*[[(]\s*at\s*[\])]\s*[A-Za-z0-9-]+|\b[A-Za-z0-9._%+-]+\s+at\s+[A-Za-z0-9-]+(?:\s+dot\s+[A-Za-z]{2,})+\b/i;
+// telephone numbers: international, and new zealand and north american forms
+// with spaces, dots, hyphens or brackets ("0215550199", "021 555 019",
+// "(04) 499 1234", "021.555.0199", "(555) 123-4567"); never inside a decimal
+const PHONE = /\+\d[\d\s.-]{7,}\d|(?<![\d.,])\b0\d{1,2}[\s.-]?\d{3}[\s.-]?\d{3,4}\b(?![.,]?\d)|\(0\d{1,2}\)\s?\d{3}[\s.-]?\d{4}\b|\(\d{3}\)\s?\d{3}[\s.-]\d{4}\b/;
+const PERSONAL_WORDS = /\b(home address|lives (?:at|in)|his (?:house|home)|her (?:house|home)|their home|phone number|mobile number|date of birth)\b/i;
 // "tapu" alone is not a hit: it is a word in many church names ("Te Hāhi o te
 // Wairua Tapu"); "wāhi tapu" (a sacred site) is
 const SENSITIVE_WORDS = /\b(restricted|w[aā]hi tapu|secret|private residence|house church in a home|do not publish|sacred site)\b/i;
@@ -107,7 +118,16 @@ const SENSITIVE_WORDS = /\b(restricted|w[aā]hi tapu|secret|private residence|ho
 // the c8 screen on any one text: an override reason is released with its
 // change in lanes 1 and 2, so a reviewer's reason is screened the same way
 export function holdsPersonalDetail(text: string): boolean {
-  return EMAIL.test(text) || PHONE.test(text) || PERSONAL_WORDS.test(text);
+  return [text, decoded(text)].some((t) => EMAIL.test(t) || PHONE.test(t) || PERSONAL_WORDS.test(t));
+}
+
+// a text as a browser would show it: percent-escapes and "+" in a link read as words
+function decoded(text: string): string {
+  try {
+    return decodeURIComponent(text.replace(/\+(?=[^\d])/g, " "));
+  } catch {
+    return text.replace(/%20|\+/g, " ").replace(/%40/gi, "@");
+  }
 }
 
 function textOf(input: CheckInput): string {
@@ -163,7 +183,7 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
   if (input.location) {
     const p = input.location;
     const ok = Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
-    const stated = (input.countryCode ?? "").toUpperCase();
+    const stated = isoCountry(input.countryCode);
     if (!ok) add("C3", "fail", "the point is not on the earth");
     else if (stated && hasOutline(stated)) {
       const name = outlineName(stated) ?? stated;
@@ -229,7 +249,7 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
   // c9 does not read the place's own name: a word in a church's name is not a
   // reason to restrict it; the reasons, the basis and the source's other words are read
   const text = textOf(input);
-  add("C8", EMAIL.test(text) || PHONE.test(text) || PERSONAL_WORDS.test(text) ? "flag" : "pass");
+  add("C8", holdsPersonalDetail(text) ? "flag" : "pass");
   add("C9", SENSITIVE_WORDS.test(withoutNames(text, namesOf(input))) ? "flag" : "pass");
   return out;
 }

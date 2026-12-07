@@ -1352,56 +1352,382 @@ fn verify_place_files(
     }
 }
 
-/// The fixed words a lane-3 row carries in place of a reviewer's typed override
-/// reason (convex/placeChanges.ts, LANE3_OVERRIDE_REASON).
-const LANE3_OVERRIDE_REASON: &str =
-    "overridden by a reviewer; the reason is not released in lane 3";
+/// The fields a released place-change row may carry, at each level
+/// (convex/lib/placeChangePublic.ts writes these and nothing else). No text a
+/// person typed is published: reasons, a basis, notes, override reasons,
+/// check notes, earlier values and a source's verbatim claim are refused by
+/// name. A place's name (`place_label`, or a proposal entry of facet
+/// `name`) is the one typed value allowed, and only outside lane 3.
+const ROW_FIELDS: &[&str] = &[
+    "change_serial",
+    "place_key",
+    "place_id",
+    "place_label",
+    "country_code",
+    "location",
+    "location_precision",
+    "base_version",
+    "content_hash",
+    "author",
+    "author_kind",
+    "proposal",
+    "source_claim",
+    "checklist",
+    "lane",
+    "state",
+    "review_state",
+    "corrects",
+    "decision",
+    "release",
+    "events",
+    "created_at",
+];
+const PROPOSAL_FIELDS: &[&str] = &["facet", "value", "value_hash", "evidence"];
+const SOURCE_CLAIM_FIELDS: &[&str] = &["record_ref", "release", "licence", "attribution"];
+const CHECK_FIELDS: &[&str] = &["check", "result", "overridden"];
+const DECISION_FIELDS: &[&str] = &["outcome", "by", "at", "decision_hash"];
+const RELEASE_FIELDS: &[&str] = &[
+    "by",
+    "at",
+    "place_version",
+    "release_hash",
+    "batch_id",
+    "generalised",
+];
+const GENERALISED_FIELDS: &[&str] = &["precision", "location"];
+const LOCATION_FIELDS: &[&str] = &["lat", "lon"];
+const EVENT_FIELDS: &[&str] = &["kind", "by", "role", "at", "event_hash"];
 
-/// The typed text a lane-3 row carries, by field: reasons, evidence links or
-/// earlier values in its proposal, a basis, the source's verbatim claim, a
-/// check's note, or an override reason other than the fixed words.
-fn lane_three_typed_fields(row: &Map<String, Value>) -> Vec<&'static str> {
+/// Facets and their vocabularies (convex/lib/placeChangeChecks.ts).
+const FACETS: &[&str] = &[
+    "tradition",
+    "denomination",
+    "worship_use",
+    "name",
+    "period",
+    "start_year",
+    "end_year",
+];
+const TRADITIONS: &[&str] = &[
+    "christian",
+    "muslim",
+    "hindu",
+    "buddhist",
+    "jewish",
+    "sikh",
+    "shinto",
+    "taoist",
+    "other",
+    "unknown",
+];
+const WORSHIP_USE: &[&str] = &["in_use", "not_in_use", "unknown"];
+
+/// The project's denomination taxonomy, as C6 reads it: every code,
+/// OpenStreetMap alias and label, lower-cased, and "unknown".
+const DENOMINATION_TAXONOMY: &str = include_str!("../../../schemas/denomination-taxonomy.json");
+
+fn denomination_words() -> BTreeSet<String> {
+    let mut words = BTreeSet::from(["unknown".to_owned()]);
+    let Ok(taxonomy) = serde_json::from_str::<Value>(DENOMINATION_TAXONOMY) else {
+        return words;
+    };
+    for d in taxonomy
+        .get("denominations")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let mut add = |v: Option<&Value>| {
+            if let Some(s) = v.and_then(Value::as_str) {
+                words.insert(s.trim().to_lowercase());
+            }
+        };
+        add(d.get("code"));
+        for alias in d
+            .get("osm_aliases")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            add(Some(alias));
+        }
+        for label in d
+            .get("labels")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            add(label.get("label"));
+        }
+    }
+    words
+}
+
+/// Whether a facet's value is one its vocabulary holds, or a year or period.
+fn vocabulary_value(facet: &str, value: &str, denominations: &BTreeSet<String>) -> bool {
+    let v = value.trim();
+    let year = |s: &str| !s.is_empty() && s.len() <= 4 && s.bytes().all(|b| b.is_ascii_digit());
+    match facet {
+        "tradition" => TRADITIONS.contains(&v),
+        "worship_use" => WORSHIP_USE.contains(&v),
+        "denomination" => denominations.contains(&v.to_lowercase()),
+        "start_year" | "end_year" => year(v),
+        "period" => match v.split_once('/') {
+            Some((a, b)) => {
+                (a.is_empty() || year(a))
+                    && (b.is_empty() || year(b))
+                    && !(a.is_empty() && b.is_empty())
+            }
+            None => false,
+        },
+        _ => false,
+    }
+}
+
+/// Percent-decoding of a link, as a browser shows it ("+" read as a space).
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 2 < bytes.len() => {
+                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+                if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                    out.push(byte);
+                    i += 3;
+                    continue;
+                }
+                out.push(b'%');
+            }
+            b'+' => out.push(b' '),
+            other => out.push(other),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Whether a text holds something that reads as a personal detail: an email
+/// address (written with "@", "[at]" or "at ... dot"), or a run of seven or
+/// more digits written as a telephone number is (spaces, dots, hyphens or
+/// brackets between them, not inside a decimal or a coordinate).
+fn reads_as_personal_detail(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    if lower.contains('@')
+        || lower.contains("[at]")
+        || lower.contains("(at)")
+        || lower.contains(" dot ")
+    {
+        return true;
+    }
+    if [
+        "lives at",
+        "lives in",
+        "home address",
+        "phone number",
+        "mobile number",
+    ]
+    .iter()
+    .any(|w| lower.contains(w))
+    {
+        return true;
+    }
+    // a telephone number: a run of 7 to 15 digits joined only by spaces,
+    // dots, hyphens or brackets, starting with 0, + or a bracket
+    let chars: Vec<char> = lower.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let start_ok = matches!(chars[i], '0' | '+' | '(')
+            && (i == 0
+                || !(chars[i - 1].is_ascii_digit() || chars[i - 1] == '.' || chars[i - 1] == ','));
+        if start_ok {
+            let mut digits = 0;
+            let mut j = i;
+            while j < chars.len()
+                && (chars[j].is_ascii_digit()
+                    || matches!(chars[j], ' ' | '.' | '-' | '(' | ')' | '+'))
+            {
+                if chars[j].is_ascii_digit() {
+                    digits += 1;
+                }
+                j += 1;
+            }
+            let whole_number = j >= chars.len() || !chars[j].is_ascii_alphanumeric();
+            let separators = chars[i..j].iter().filter(|c| !c.is_ascii_digit()).count();
+            // a plain decimal such as 169.03500 has one dot and no other mark
+            let decimal = chars[i..j].iter().filter(|c| **c == '.').count() == 1 && separators == 1;
+            if (7..=15).contains(&digits) && whole_number && !decimal {
+                return true;
+            }
+            i = j.max(i + 1);
+            continue;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether a link may be published: an http(s) URL with no account part,
+/// whose text, decoded, reads as no personal detail.
+fn publishable_link(link: &str) -> bool {
+    let lower = link.to_lowercase();
+    let rest = if let Some(r) = lower.strip_prefix("https://") {
+        r
+    } else if let Some(r) = lower.strip_prefix("http://") {
+        r
+    } else {
+        return false;
+    };
+    if link.chars().any(char::is_whitespace) || rest.is_empty() {
+        return false;
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.contains('@') {
+        return false;
+    }
+    !reads_as_personal_detail(&percent_decoded(rest))
+}
+
+/// Field names an object carries outside the allowed list.
+fn unknown_fields<'a>(object: &'a Map<String, Value>, allowed: &[&str]) -> Vec<&'a str> {
+    object
+        .keys()
+        .map(String::as_str)
+        .filter(|k| !allowed.contains(k))
+        .collect()
+}
+
+/// Every reason a row carries text that a release bundle must not hold:
+/// a field outside the published schema, at any level; a facet value outside
+/// its vocabulary; a link that is not a plain URL or reads as a personal
+/// detail; or, in lane 3, a place's name.
+fn row_publication_refusals(
+    row: &Map<String, Value>,
+    denominations: &BTreeSet<String>,
+) -> Vec<String> {
     let mut found = Vec::new();
-    if row.get("basis").is_some_and(|b| !b.is_null()) {
-        found.push("a basis");
+    fn fields(
+        found: &mut Vec<String>,
+        where_: &str,
+        object: Option<&Map<String, Value>>,
+        allowed: &[&str],
+    ) {
+        if let Some(object) = object {
+            for name in unknown_fields(object, allowed) {
+                found.push(format!("{where_}{name}"));
+            }
+        }
     }
-    let proposal = row.get("proposal").and_then(Value::as_array);
-    let entry_has =
-        |key: &str| proposal.is_some_and(|entries| entries.iter().any(|e| e.get(key).is_some()));
-    if entry_has("reason") {
-        found.push("reasons");
-    }
-    if entry_has("evidence") {
-        found.push("evidence links");
-    }
-    if entry_has("was") {
-        found.push("earlier values");
-    }
-    if row
-        .get("source_claim")
-        .and_then(|c| c.get("verbatim"))
-        .is_some()
+    fields(&mut found, "", Some(row), ROW_FIELDS);
+    let lane = row.get("lane").and_then(Value::as_i64);
+    let lane_three = lane == Some(3);
+    fields(
+        &mut found,
+        "source_claim.",
+        row.get("source_claim").and_then(Value::as_object),
+        SOURCE_CLAIM_FIELDS,
+    );
+    fields(
+        &mut found,
+        "decision.",
+        row.get("decision").and_then(Value::as_object),
+        DECISION_FIELDS,
+    );
+    fields(
+        &mut found,
+        "location.",
+        row.get("location").and_then(Value::as_object),
+        LOCATION_FIELDS,
+    );
+    let release = row.get("release").and_then(Value::as_object);
+    fields(&mut found, "release.", release, RELEASE_FIELDS);
+    let generalised = release
+        .and_then(|r| r.get("generalised"))
+        .and_then(Value::as_object);
+    fields(
+        &mut found,
+        "release.generalised.",
+        generalised,
+        GENERALISED_FIELDS,
+    );
+    fields(
+        &mut found,
+        "release.generalised.location.",
+        generalised
+            .and_then(|g| g.get("location"))
+            .and_then(Value::as_object),
+        LOCATION_FIELDS,
+    );
+    for check in row
+        .get("checklist")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
     {
-        found.push("the source's verbatim claim");
+        fields(&mut found, "checklist[].", check.as_object(), CHECK_FIELDS);
     }
-    let checks = row.get("checklist").and_then(Value::as_array);
-    if checks.is_some_and(|cs| cs.iter().any(|c| c.get("note").is_some())) {
-        found.push("check notes");
-    }
-    if checks.is_some_and(|cs| {
-        cs.iter().any(|c| {
-            c.get("override")
-                .and_then(|o| o.get("reason"))
-                .is_some_and(|r| r.as_str() != Some(LANE3_OVERRIDE_REASON))
-        })
-    }) {
-        found.push("an override reason");
-    }
-    if row.get("note").is_some()
-        || row.get("decision").and_then(|d| d.get("note")).is_some()
-        || row.get("release").and_then(|r| r.get("note")).is_some()
+    for event in row
+        .get("events")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
     {
-        found.push("notes");
+        fields(&mut found, "events[].", event.as_object(), EVENT_FIELDS);
+    }
+    for entry in row
+        .get("proposal")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let object = entry.as_object();
+        fields(&mut found, "proposal[].", object, PROPOSAL_FIELDS);
+        let facet = entry.get("facet").and_then(Value::as_str).unwrap_or("");
+        if !FACETS.contains(&facet) {
+            found.push(format!(
+                "a proposal entry of facet {facet:?}, which no vocabulary holds"
+            ));
+            continue;
+        }
+        if facet == "name" {
+            if lane_three {
+                found.push("a place's name (lane 3 publishes none)".to_owned());
+            }
+        } else if let Some(value) = entry.get("value") {
+            let ok = value
+                .as_str()
+                .is_some_and(|v| vocabulary_value(facet, v, denominations));
+            if !ok {
+                found.push(format!(
+                    "a {facet} value outside its vocabulary (publish its value_hash)"
+                ));
+            }
+        }
+        for link in entry
+            .get("evidence")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            if lane_three {
+                found.push("evidence links (lane 3 publishes none)".to_owned());
+                break;
+            }
+            if !link.as_str().is_some_and(publishable_link) {
+                found.push(
+                    "an evidence link that is not a plain URL or reads as a personal detail"
+                        .to_owned(),
+                );
+            }
+        }
+    }
+    if let Some(label) = row.get("place_label").filter(|l| !l.is_null()) {
+        if lane_three {
+            found.push("a place's name in place_label (lane 3 publishes none)".to_owned());
+        } else if label.as_str().is_some_and(reads_as_personal_detail) {
+            found.push("a place_label that reads as a personal detail".to_owned());
+        }
     }
     found
 }
@@ -1454,6 +1780,7 @@ fn verify_place_changes(
         errors,
     );
     let mut serials = BTreeSet::new();
+    let denominations = denomination_words();
     for row in &rows {
         let Some(serial) = row.get("change_serial").and_then(Value::as_i64) else {
             push_error(
@@ -1518,18 +1845,20 @@ fn verify_place_changes(
                     ),
                 );
             }
-            let typed = lane_three_typed_fields(row);
-            if !typed.is_empty() {
-                push_error(
-                    errors,
-                    "place_changes",
-                    Some(PLACE_CHANGES_FILE),
-                    format!(
-                        "change {serial} is in lane 3, whose row carries facet values and nothing typed; it carries {}",
-                        typed.join(", ")
-                    ),
-                );
-            }
+        }
+        // no text a person typed is published: every field outside the
+        // published schema is refused by name, in any lane
+        let refusals = row_publication_refusals(row, &denominations);
+        if !refusals.is_empty() {
+            push_error(
+                errors,
+                "place_changes",
+                Some(PLACE_CHANGES_FILE),
+                format!(
+                    "change {serial} carries text a release bundle never holds: {}",
+                    refusals.join(", ")
+                ),
+            );
         }
         // a personal detail (c8 flagged or failed) is never released, in any lane
         let personal = row
@@ -1559,12 +1888,9 @@ fn verify_place_changes(
                 checks.is_empty()
                     || checks.iter().any(|entry| {
                         // a failed check of c1 to c7 that a reviewer overrode
-                        // with a reason does not block the release
-                        let overridden = entry
-                            .get("override")
-                            .and_then(|o| o.get("reason"))
-                            .and_then(Value::as_str)
-                            .is_some_and(|reason| !reason.trim().is_empty())
+                        // (the reason stays on the backend) does not block the release
+                        let overridden = entry.get("overridden").and_then(Value::as_bool)
+                            == Some(true)
                             && entry
                                 .get("check")
                                 .and_then(Value::as_str)
@@ -2085,7 +2411,7 @@ mod tests {
         let dir = unique_temp_dir("place-changes-override");
         let mut overridden = released_change(10003);
         overridden["lane"] = json!(2);
-        overridden["checklist"] = json!([{"check": "C1", "result": "fail", "override": {"reason": "the reviewer visited", "by": "contributor-aaaaaa", "at": 1}}]);
+        overridden["checklist"] = json!([{"check": "C1", "result": "fail", "overridden": true}]);
         place_change_bundle(&dir, &[overridden], &[10003]);
         let report = verify_bundle(&dir).expect("verify");
         assert!(
@@ -2096,7 +2422,7 @@ mod tests {
 
         let dir = unique_temp_dir("place-changes-override-c8");
         let mut restricted = released_change(10004);
-        restricted["checklist"] = json!([{"check": "C8", "result": "fail", "override": {"reason": "no", "by": "contributor-aaaaaa", "at": 1}}]);
+        restricted["checklist"] = json!([{"check": "C8", "result": "fail", "overridden": true}]);
         place_change_bundle(&dir, &[restricted], &[10004]);
         let report = verify_bundle(&dir).expect("verify");
         assert!(!report.valid);
@@ -2128,73 +2454,203 @@ mod tests {
         assert!(format!("{:?}", report.errors).contains("lane 3"));
     }
 
-    #[test]
-    fn a_lane_three_row_carrying_typed_text_is_refused() {
-        let mut clean = released_change(10006);
-        clean["lane"] = json!(3);
-        clean["location_precision"] = json!("about 1 km (0.01 degree)");
-        clean["basis"] = Value::Null;
-        clean["proposal"] = json!([{"facet": "tradition", "value": "christian"}]);
-        clean["checklist"] = json!([{"check": "C1", "result": "pass", "by": "rules", "at": 1}]);
-        let dir = unique_temp_dir("place-changes-lane3-clean");
-        place_change_bundle(&dir, &[clean.clone()], &[10006]);
-        let report = verify_bundle(&dir).expect("verify");
-        assert!(
-            report.valid,
-            "expected valid, got errors: {:?}",
-            report.errors
-        );
+    /// A row as convex/lib/placeChangePublic.ts writes it, in the given lane.
+    fn public_row(serial: i64, lane: i64) -> Value {
+        let mut row = released_change(serial);
+        row["lane"] = json!(lane);
+        if lane == 3 {
+            row["location_precision"] = json!("about 1 km (0.01 degree)");
+            row["place_label"] = Value::Null;
+        } else {
+            row["place_label"] = json!("St Synthetic's Church");
+        }
+        row["place_key"] = json!("osm:n1");
+        row["author"] = json!("contributor-aaaaaa");
+        row["proposal"] = json!([
+            {"facet": "tradition", "value": "christian"},
+            {"facet": "denomination", "value": "christian.anglican"},
+            {"facet": "period", "value": "1890/"}
+        ]);
+        row["source_claim"] = json!({"record_ref": "src:r1", "release": "2026-12", "licence": "CC BY 4.0", "attribution": "Synthetic"});
+        row["checklist"] = json!([{"check": "C1", "result": "pass"}, {"check": "C2", "result": "fail", "overridden": true}]);
+        row
+    }
 
+    fn refusal_of(row: Value, serial: i64, name: &str) -> Option<String> {
+        let dir = unique_temp_dir(&format!("place-changes-typed-{name}"));
+        place_change_bundle(&dir, &[row], &[serial]);
+        let report = verify_bundle(&dir).expect("verify");
+        (!report.valid).then(|| format!("{:?}", report.errors))
+    }
+
+    #[test]
+    fn a_published_row_verifies_in_each_lane() {
+        for lane in [1, 2, 3] {
+            let mut row = public_row(10006, lane);
+            if lane != 3 {
+                row["proposal"][0]["evidence"] = json!([
+                    "https://www.openstreetmap.org/node/1234567890",
+                    "https://example.org/news/2019/05/12/church-opens"
+                ]);
+                row["proposal"]
+                    .as_array_mut()
+                    .unwrap()
+                    .push(json!({"facet": "name", "value": "St Synthetic's"}));
+            }
+            // a value outside its vocabulary is published as its hash only
+            row["proposal"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"facet": "denomination", "value_hash": "ab12"}));
+            assert_eq!(
+                refusal_of(row, 10006, &format!("clean-{lane}")),
+                None,
+                "lane {lane}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_row_carrying_typed_text_is_refused_in_any_lane() {
         type Tamper = fn(&mut Value);
-        let cases: [(&str, Tamper, &str); 6] = [
+        let cases: [(&str, Tamper, &str); 12] = [
             (
                 "reason",
-                |r| {
-                    r["proposal"] = json!([{"facet": "tradition", "value": "christian", "reason": "ring a@b.nz"}])
-                },
-                "reasons",
+                |r| r["proposal"][0]["reason"] = json!("ring a@example.org"),
+                "proposal[].reason",
             ),
             (
                 "basis",
                 |r| r["basis"] = json!("phone +64 21 555 0199"),
-                "a basis",
+                "basis",
             ),
+            ("null-basis", |r| r["basis"] = Value::Null, "basis"),
             (
-                "evidence",
-                |r| r["proposal"] = json!([{"facet": "tradition", "value": "christian", "evidence": ["https://maps.example/?q=-44.73214,169.63671"]}]),
-                "evidence links",
+                "was",
+                |r| r["proposal"][0]["was"] = json!("old value"),
+                "proposal[].was",
             ),
             (
                 "verbatim",
-                |r| r["source_claim"] = json!({"licence": "CC BY 4.0", "verbatim": {"name": "x"}}),
-                "verbatim",
+                |r| r["source_claim"]["verbatim"] = json!({"contact": "(03) 477 1234"}),
+                "source_claim.verbatim",
             ),
             (
                 "note",
                 |r| {
-                    r["checklist"] = json!([{"check": "C3", "result": "pass", "note": "inside NZ"}])
+                    r["checklist"][0]["note"] =
+                        json!("\"Anglican, vicar 0215550199\" is not in the list")
                 },
-                "check notes",
+                "checklist[].note",
             ),
             (
                 "override",
-                |r| r["checklist"] = json!([{"check": "C1", "result": "fail", "override": {"reason": "the reviewer rang the owner", "by": "contributor-aaaaaa", "at": 1}}]),
-                "an override reason",
+                |r| {
+                    r["checklist"][1]["override"] =
+                        json!({"reason": "confirmed by phone 0215550199"})
+                },
+                "checklist[].override",
+            ),
+            (
+                "model",
+                |r| r["checklist"][1]["model"] = json!({"note": "the warden at example dot org"}),
+                "checklist[].model",
+            ),
+            (
+                "decision-note",
+                |r| r["decision"]["note"] = json!("rang the vicar"),
+                "decision.note",
+            ),
+            (
+                "release-note",
+                |r| r["release"]["note"] = json!("batch note"),
+                "release.note",
+            ),
+            (
+                "typed-denomination",
+                |r| r["proposal"][1]["value"] = json!("Anglican, vicar 0215550199"),
+                "outside its vocabulary",
+            ),
+            (
+                "typed-tradition",
+                |r| r["proposal"][0]["value"] = json!("christian (call 021 555 019)"),
+                "outside its vocabulary",
             ),
         ];
-        for (name, tamper, words) in cases {
-            let mut row = clean.clone();
-            tamper(&mut row);
-            let dir = unique_temp_dir(&format!("place-changes-lane3-{name}"));
-            place_change_bundle(&dir, &[row], &[10006]);
-            let report = verify_bundle(&dir).expect("verify");
-            assert!(!report.valid, "{name}: expected refusal");
-            assert!(
-                format!("{:?}", report.errors).contains(words),
-                "{name}: {:?}",
-                report.errors
-            );
+        for lane in [1, 3] {
+            for (name, tamper, words) in cases {
+                let mut row = public_row(10006, lane);
+                tamper(&mut row);
+                let refused = refusal_of(row, 10006, &format!("{name}-{lane}"));
+                let text =
+                    refused.unwrap_or_else(|| panic!("{name} in lane {lane}: expected refusal"));
+                assert!(text.contains(words), "{name} in lane {lane}: {text}");
+            }
         }
+    }
+
+    #[test]
+    fn a_link_with_a_personal_detail_and_a_lane_three_name_are_refused() {
+        for (i, det) in [
+            "warden.vr4%40example.org",
+            "warden%20at%20example%20dot%20org",
+            "warden%5Bat%5Dexample.org",
+            "%2B64%2021%20555%200199",
+            "0215550199",
+            "021%205550199",
+            "(04)%20499%201234",
+            "021%20555%20019",
+            "04%20499%201234",
+            "(555)%20123-4567",
+            "021.555.0199",
+            "the%20vicar%20lives%20in%20the%20house%20at%2012%20Rata%20Street",
+            "mailto-style@example.org",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let mut row = public_row(10008, 1);
+            row["proposal"][0]["evidence"] =
+                json!([format!("https://example.org/contact?who={det}")]);
+            let text = refusal_of(row, 10008, &format!("link-{i}"))
+                .unwrap_or_else(|| panic!("{det}: expected refusal"));
+            assert!(text.contains("evidence link"), "{det}: {text}");
+        }
+        let mut row = public_row(10008, 1);
+        row["proposal"][0]["evidence"] = json!(["mailto:warden@example.org"]);
+        assert!(refusal_of(row, 10008, "mailto").is_some());
+
+        let mut row = public_row(10009, 3);
+        row["place_label"] = json!("Home fellowship at 14 Kowhai Street (-45.33260, 169.03500)");
+        assert!(
+            refusal_of(row, 10009, "lane3-label")
+                .unwrap()
+                .contains("place_label")
+        );
+        let mut row = public_row(10009, 3);
+        row["proposal"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"facet": "name", "value": "Home fellowship at 14 Kowhai Street"}));
+        assert!(
+            refusal_of(row, 10009, "lane3-name")
+                .unwrap()
+                .contains("name")
+        );
+        let mut row = public_row(10009, 3);
+        row["proposal"][0]["evidence"] = json!(["https://www.openstreetmap.org/?mlat=-45.332600"]);
+        assert!(
+            refusal_of(row, 10009, "lane3-link")
+                .unwrap()
+                .contains("evidence links")
+        );
+        let mut row = public_row(10010, 1);
+        row["place_label"] = json!("Chapel, ring 0215550199");
+        assert!(
+            refusal_of(row, 10010, "label-phone")
+                .unwrap()
+                .contains("place_label")
+        );
     }
 
     #[test]
