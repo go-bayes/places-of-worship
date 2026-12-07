@@ -139,9 +139,18 @@ const renderedCases = (page) => page.evaluate((layer) => {
     return { id: String(f.properties.id), x: p.x, y: p.y };
   });
 }, OC_POINTS);
+// waits until the open-case points are drawn (some engines take longer to
+// place symbol layers), or the timeout passes
+const casesDrawn = (page, ms = 12000) => page.waitForFunction((layer) => {
+  const m = window.map;
+  return Boolean(m && m.getLayer(layer) && m.queryRenderedFeatures({ layers: [layer] }).length > 0);
+}, OC_POINTS, { timeout: ms, polling: 100 }).catch(() => null);
 
 for (const engine of ENGINES) {
-  for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
+  // no service worker in webkit: there a worker's fetches pass the context's
+  // routes, and the backend's answers were lost
+  for (const [size, sized] of [["laptop", LAPTOP], ["phone", PHONE]]) {
+    const options = engine === "webkit" ? { ...sized, serviceWorkers: "block" } : sized;
     test(engine + " " + size + ": off on a first visit; with it off, no open-case module or query", async () => {
       const browser = await launch(engine);
       try {
@@ -172,7 +181,7 @@ for (const engine of ENGINES) {
         const before = await totalsText(page);
         await switchOn(page);
         await page.waitForFunction(() => window.map && window.map.getLayer("pow-oc-points"), null, { timeout: 15000 });
-        await page.waitForTimeout(2000);
+        await casesDrawn(page);
         assert.ok(seen.module.length >= 1, "the module did not load");
         assert.ok(seen.queries.length >= 1, "no query was made");
         // the query reaches the local backend only
@@ -207,7 +216,7 @@ for (const engine of ENGINES) {
         const page = await context.newPage();
         await openMap(page);
         await page.waitForFunction(() => window.map && window.map.getLayer("pow-oc-points"), null, { timeout: 15000 });
-        await page.waitForTimeout(2000);
+        await casesDrawn(page);
         const target = (await renderedCases(page)).find((f) => f.id === ids.marae);
         assert.ok(target, "the marae sentinel is not drawn");
         await page.mouse.click(target.x, target.y);
@@ -224,7 +233,7 @@ for (const engine of ENGINES) {
         await page.screenshot({ path: join(OUT, engine + "-" + size + "-help.png") });
         // the key, for reading at this width
         await page.evaluate(() => { const d = document.getElementById("counts-more"); if (d) d.open = true; });
-        await page.locator(TOGGLE).scrollIntoViewIfNeeded().catch(() => {});
+        await page.locator(TOGGLE).scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
         await page.screenshot({ path: join(OUT, engine + "-" + size + "-key.png") });
       } finally {
         await browser.close();
