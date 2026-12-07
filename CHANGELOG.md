@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### 2026-12-07 (the kit answers the basemap locally)
+
+- Portal kit. Every browser the kit starts (its browser tests, the timing table and `preview/try-it.mjs`) answers requests to the basemap host from a local stand-in, `tools/portal-kit/lib/maptiler-stub.mjs`: a minimal style, tile lists, empty vector tiles and glyphs, and one-pixel raster tiles. No kit browser contacts MapTiler: a test's own routes never see a basemap request, Chromium resolves no MapTiler host, and WebKit contexts go through a loopback proxy that answers the basemap host itself, including the map's service worker's requests. `browser/maptiler-stub.node-test.mjs` checks the main map and the contributor portal in Chromium and WebKit at laptop size and 375 px.
+
 ### 2026-12-07 (names confirmed before release, batches released in steps)
 
 - Change record. A name a person typed (a new place's label, a proposed name) goes to lane 2 and is confirmed by a reviewer, as its own step, before the change is accepted; only a confirmed name, or an import source's own published name, is released, and the personal-details check and `pow export verify` also refuse names that read as an address, a care-of form, a number or a household. The lead's lane-1 batch is released in scheduled steps, so batches of thousands release as one action into one frozen bundle. The lead can withdraw a source's sign-off, and a pending batch of that source is refused with the reason. A contributor can read their own page of counts, a calendar of contributions and their standing once twenty or more people contribute. See `docs/development/change-record.md`.
