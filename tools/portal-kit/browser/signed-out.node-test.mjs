@@ -41,7 +41,11 @@ for (const engine of ENGINES) {
           await page.goto(`${SITE}/apps/regions/nz/${portal}`, { waitUntil: "load" });
           await page.waitForTimeout(2000);
         }
-        assert.deepEqual(record.errors, []);
+        // the existing portals load google's sign-in library, whose frame can
+        // raise a report-only content-security message (it blocks nothing);
+        // only that message, on those two pages, is set aside
+        const googleReportOnly = (e) => e.kind === "console" && /\/apps\/regions\/nz\/(verification|review)\.html$/.test(e.url) && /report[- ]only/i.test(e.text) && /accounts\.google\.com/.test(e.text);
+        assert.deepEqual(record.errors.filter((e) => !googleReportOnly(e)), []);
         assert.deepEqual(record.liveAttempts, []);
         assert.deepEqual(record.foreignBackendCalls, []);
       } finally {
