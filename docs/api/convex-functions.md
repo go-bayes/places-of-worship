@@ -349,6 +349,26 @@ Batch review on the preview; the full contract, with argument and return shapes,
 | `importBatch` | internal mutation | deploy tools | Imports a frozen batch's redacted cards, 100 at a time; preview and kit only; idempotent. | `batch_review_batches`, `batch_review_cards` |
 | `exportEntries` | internal query | the lead's return tool | A batch's entries in chain order after a hash; preview and kit only. | None |
 
+## `openCases.ts`
+
+Open cases: leads and nominations not yet checked, drawn in the map's combined layer with possible and former places and never counted. The contract, with the screen, the public keys and the reason codes, is [open cases](../development/open-cases.md). One fail-closed screen (`convex/lib/openCaseScreen.ts`, mirrored in `pow export verify`) runs on every path.
+
+| Function | Kind | Who | Purpose | Writes |
+| --- | --- | --- | --- | --- |
+| `inBounds` | query | anyone, signed out | The open cases in a box: only the allowed keys of a case that passes the current screen, with community requests applied; at most 500. | None |
+| `nominate` | mutation | any signed-in identity, invited or not | A structured nomination, public at once when the screen passes; held ("Waiting for a reviewer") when it holds or the account has five unsettled public cases. Rate-limited per account and globally. | `open_cases` |
+| `edit` | mutation | the nominator | Changes a case's structured fields and screens it again; a held case stays held. | `open_cases` |
+| `mine` | query | any signed-in identity | The caller's own cases with their status words. | None |
+| `report` | mutation | anyone | "Report this": signed in, hides the case pending review; signed out, only queues. Rate-limited. | `open_case_reports`, `open_cases` |
+| `requestChange` | mutation | anyone | A community's request to mask, jitter or remove a place; queued. | `open_case_requests` |
+| `applyRequest` | mutation | `reviewer`, `pi` | Applies or declines a queued request; an applied one holds on the query, the import and both exports. | `open_case_requests` |
+| `settle` | mutation | `reviewer`, `pi` | Settles a case (confirmed, declined, withdrawn), restores it (the screen still decides) or holds it; resolves its reports. | `open_cases`, `open_case_reports` |
+| `reviewQueue` | query | `reviewer`, `pi` | Held and hidden cases, queued reports and queued requests. | None |
+| `exportRows` | query | `reviewer`, `pi`, `curator`, `admin` | The open cases in an export: none for the default analysis scope; for the full scope each passing case marked `open_case`. | None |
+| `importLeads` | mutation | `service` | Up to 100 leads a call, screened first; a source reference a community asked to remove is held. | `open_cases` |
+
+`placeChanges.propose` for a new place also opens a linked case under the same screen; the case leaves the layer when its change is withdrawn, declined or released.
+
 ## Update Rules
 
 When adding or changing a public Convex function:
