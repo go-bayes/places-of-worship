@@ -134,6 +134,16 @@
       "kind": "telephone"
     },
     {
+      "text": "( 800 ) 555-0199",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
+      "text": "(800-555) 0199",
+      "contact": true,
+      "kind": "telephone"
+    },
+    {
       "text": "© OpenStreetMap contributors",
       "contact": false
     },
@@ -211,6 +221,10 @@
     },
     {
       "text": "the place's serial (1796632638123) and (change 10432)",
+      "contact": false
+    },
+    {
+      "text": "( change 10432 ) and ( 1796632638123 )",
       "contact": false
     }
   ]

@@ -1535,8 +1535,9 @@ fn reads_as_personal_detail(text: &str) -> bool {
         return true;
     }
     // a telephone number: a run of 7 to 15 digits joined only by spaces,
-    // dots, hyphens or brackets, starting with 0, + or a bracket that opens on
-    // 0 or + or holds a dialling code, wherever it stands in the text; the run ends at its last digit, and the character
+    // dots, hyphens or brackets, starting with 0, + or a bracket (but not a
+    // bracketed timestamp or a bracket that opens on a word), wherever it
+    // stands in the text; the run ends at its last digit, and the character
     // after that digit is not a letter or a digit. not one: a plain decimal, a
     // bracketed year range ("(1886-1890)") and a valid ISBN after the word
     // ISBN. convex/lib/contactDetail.ts applies the same rule
@@ -1568,41 +1569,32 @@ fn reads_as_personal_detail(text: &str) -> bool {
                 }
             }
         }
-        // a bracket opens a number when it opens on 0 or + or holds a dialling
-        // or area code of one to four digits; a bracketed long number such as
-        // a timestamp does not
-        let opens = match chars[i] {
-            '0' | '+' => true,
-            '(' => {
-                let code = chars[i + 1..]
-                    .iter()
-                    .take_while(|c| c.is_ascii_digit())
-                    .count();
-                // or digit groups joined by spaces, hyphens or dots that total
-                // 7 to 15 digits, whatever the first digit; a single unbroken
-                // run is not
-                let mut inner = i + 1;
-                let (mut inner_digits, mut groups) = (0, 0);
-                while inner < chars.len()
-                    && (chars[inner].is_ascii_digit() || matches!(chars[inner], ' ' | '-' | '.'))
-                {
-                    if chars[inner].is_ascii_digit() {
-                        inner_digits += 1;
-                        if !chars[inner - 1].is_ascii_digit() {
-                            groups += 1;
-                        }
-                    }
-                    inner += 1;
-                }
-                let grouped = groups >= 2
-                    && (7..=15).contains(&inner_digits)
-                    && chars.get(inner) == Some(&')');
-                matches!(chars.get(i + 1), Some('0' | '+'))
-                    || ((1..=4).contains(&code) && chars.get(i + 1 + code) == Some(&')'))
-                    || grouped
+        // any bracket may start a number, except a bracket holding a single
+        // unbroken run of 13 or more digits that does not begin with 0 (a
+        // timestamp) and a bracket whose first non-space character is a letter
+        if chars[i] == '(' {
+            let mut k = i + 1;
+            while chars.get(k) == Some(&' ') {
+                k += 1;
             }
-            _ => false,
-        };
+            if chars.get(k).is_some_and(|c| c.is_alphabetic()) {
+                i += 1;
+                continue;
+            }
+            let mut e = k;
+            while chars.get(e).is_some_and(char::is_ascii_digit) {
+                e += 1;
+            }
+            let mut close = e;
+            while chars.get(close) == Some(&' ') {
+                close += 1;
+            }
+            if e - k >= 13 && chars.get(k) != Some(&'0') && chars.get(close) == Some(&')') {
+                i = close + 1;
+                continue;
+            }
+        }
+        let opens = matches!(chars[i], '0' | '+' | '(');
         let start_ok = opens
             && (i == 0
                 || !(chars[i - 1].is_ascii_digit() || chars[i - 1] == '.' || chars[i - 1] == ','));

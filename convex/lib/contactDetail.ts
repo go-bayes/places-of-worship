@@ -5,8 +5,8 @@
 // sides are tested against. no imports, so every module can share it
 
 // a telephone number: a run of 7 to 15 digits joined only by spaces, dots,
-// hyphens or brackets, starting with 0, + or a bracket that opens on 0 or +
-// or holds a one- to four-digit dialling code, wherever it stands in
+// hyphens or brackets, starting with 0, + or a bracket (but not a bracketed
+// timestamp or a bracket that opens on a word), wherever it stands in
 // the text: the run ends at its last digit, and the character after that digit
 // is not a letter or a digit. not a telephone number: a plain decimal
 // ("169.03500"), a bracketed year range of two years from 1000 to 2099
@@ -40,27 +40,27 @@ export function readsAsTelephone(text: string): boolean {
         continue;
       }
     }
-    // a bracket opens a number when it opens on 0 or + ("(04)", "(+64)") or
-    // holds a dialling or area code of one to four digits ("(4)", "(555)"); a
-    // bracketed long number such as a timestamp, "(1796632638123)", does not
-    let code = i + 1;
-    while (digit(chars[code])) code += 1;
-    const dialling = code - i - 1 >= 1 && code - i - 1 <= 4 && chars[code] === ")";
-    // or holds digit groups joined by spaces, hyphens or dots that total a
-    // telephone number's 7 to 15 digits, whatever the first digit ("(800-555-0199)");
-    // a single unbroken run ("(1796632638123)") is not
-    let inner = i + 1;
-    let innerDigits = 0;
-    let groups = 0;
-    while (inner < chars.length && (digit(chars[inner]) || " -.".includes(chars[inner]))) {
-      if (digit(chars[inner])) {
-        innerDigits += 1;
-        if (!digit(chars[inner - 1])) groups += 1;
+    // any bracket may start a number, except a bracket holding a single
+    // unbroken run of 13 or more digits that does not begin with 0 (a
+    // timestamp, "(1796632638123)"), and a bracket whose first non-space
+    // character is a letter ("(change 10432)")
+    if (chars[i] === "(") {
+      let k = i + 1;
+      while (chars[k] === " ") k += 1;
+      if (chars[k] !== undefined && /^\p{L}$/u.test(chars[k])) {
+        i += 1;
+        continue;
       }
-      inner += 1;
+      let e = k;
+      while (digit(chars[e])) e += 1;
+      let close = e;
+      while (chars[close] === " ") close += 1;
+      if (e - k >= 13 && chars[k] !== "0" && chars[close] === ")") {
+        i = close + 1;
+        continue;
+      }
     }
-    const grouped = groups >= 2 && innerDigits >= 7 && innerDigits <= 15 && chars[inner] === ")";
-    const opens = chars[i] === "0" || chars[i] === "+" || (chars[i] === "(" && (chars[i + 1] === "0" || chars[i + 1] === "+" || dialling || grouped));
+    const opens = chars[i] === "0" || chars[i] === "+" || chars[i] === "(";
     const startOk = opens && (i === 0 || !(digit(chars[i - 1]) || chars[i - 1] === "." || chars[i - 1] === ","));
     if (startOk) {
       let j = i;
