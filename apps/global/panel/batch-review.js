@@ -94,14 +94,14 @@ export function cardView(row, batch) {
   const licence = row.licence || (batch && batch.licence) || { status: "", line: "" };
   const flags = (row.flags || []).map(String);
   const holds = (row.holds || []).map(String);
-  const nameOnly = c.kind === "name_only" || Boolean(batch && batch.brazil);
+  const nameOnly = c.kind === "name_only" || Boolean(batch && (batch.coordinates_withheld || (batch.policy && batch.policy.coordinates_withheld)));
   const details = Array.isArray(c.details) ? c.details.map((/** @type {any} */ d) => ({ label: String(d.label ?? ""), value: String(d.value ?? "") })) : [];
   return {
     ref: String(row.candidate_ref),
     seq: Number(row.seq ?? 0),
     cardHash: String(row.card_hash || ""),
     digest: String(row.preview_card_digest || ""),
-    group: String(row.group || "needs_you"),
+    group: String(row.list_group || row.group || "needs_you"),
     name: String(c.name ?? row.name ?? "Unnamed place"),
     municipality: String(c.municipality ?? row.municipality ?? ""),
     location: !nameOnly && Number.isFinite(lat) && Number.isFinite(lon) ? { latitude: lat, longitude: lon } : null,

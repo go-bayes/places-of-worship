@@ -1,14 +1,16 @@
 // the batch review's chain and rules (docs/development/batch-review.md):
-// entry hashes, chain verification, the evidence rule, the brazil guard and
+// entry hashes, chain verification, the evidence rule, the guard for a
+// source whose coordinates are withheld, the deploy-time allow-list and
 // option two's sign-off rule. pure functions and validators, so node tests
 // load them directly
 import { v } from "convex/values";
 import { objectHash } from "./canonicalJson";
 
 export const ENTRY_SCHEMA = "batch-review-entry/1";
-export const DERBYSHIRE = "nz-anglican-derbyshire";
-export const BRAZIL = "ibge-cnefe-2022";
-export const MEXICO = "inegi-denue";
+// the deployment setting naming the batches the backend accepts (batch ids,
+// separated by commas or new lines; a batch id may hold a space); unset, it
+// accepts none
+export const ALLOW_VARIABLE = "POW_BATCH_REVIEW_ALLOW";
 export const LICENCE_NEEDS_REVIEW = "needs_review";
 export const EVIDENCE_MIN = 8;
 export const MAX_NOTE = 2000;
@@ -38,7 +40,25 @@ const guidesValidator = v.object({
 });
 const detailValidator = v.object({ label: v.string(), value: v.string() });
 const linkValidator = v.object({ label: v.string(), url: v.string() });
-// a card as shown. the name-only card (the brazilian pilot) has no
+// the private import's policy for a batch and for each card: no source id
+// decides anything on the preview
+export const policyValidator = v.object({
+  coordinates_withheld: v.boolean(),
+  group_signoff_allowed: v.boolean(),
+  release_allowed: v.boolean(),
+  licence_status: v.string(),
+});
+export type Policy = { coordinates_withheld: boolean; group_signoff_allowed: boolean; release_allowed: boolean; licence_status: string };
+
+// the allow-list: exact batch ids; a pattern ending in "*" (a prefix, or "*"
+// alone) is honoured only on a loopback backend, so the kit can import its
+// synthetic batches and the preview takes named batches only
+export function allowListed(batchId: string, setting: string | undefined, loopback: boolean): boolean {
+  const entries = (setting ?? "").split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
+  return entries.some((e) => (e.endsWith("*") ? loopback && batchId.startsWith(e.slice(0, -1)) : e === batchId));
+}
+
+// a card as shown. the name-only card (a source whose coordinates are withheld) has no
 // coordinate field at all, and no tiles
 export const standardCardValidator = v.object({
   kind: v.literal("standard"),
@@ -110,7 +130,7 @@ export function verifyEntries(entries: readonly ChainEntry[], head: string | nul
 }
 
 // a coordinate pair, a degree sign or a map link: refused in any text of a
-// brazilian card and in evidence typed on one
+// card whose coordinates are withheld and in evidence typed on one
 const COORDINATE = /-?\d{1,3}\.\d{3,}\s*[,;/\s]\s*-?\d{1,3}\.\d{3,}|\d{1,3}\s*°|-?\d{1,2}\.\d{4,}/;
 const MAP_LINK = /google\.[a-z.]+\/maps|maps\.google|goo\.gl\/maps|maps\.app\.goo\.gl|openstreetmap\.org|\bosm\.org|bing\.com\/maps|maps\.apple\.com|waze\.com|mapillary|street\s*view|streetview|\bgeo:|[?&](ll|q|mlat|mlon|query|center|cbll|viewpoint)=-?\d/i;
 
@@ -128,13 +148,13 @@ export function stringsOf(value: unknown, path = "card"): Array<[string, string]
   return [];
 }
 
-// the reason a brazilian card is refused at import, or null
+// the reason a card whose coordinates are withheld is refused at import, or null
 export function nameOnlyRefusal(card: Record<string, unknown>): string | null {
-  if (card.kind !== "name_only") return "A Brazilian card must be name-only: name and municipality, no location and no map.";
-  for (const key of ["location", "tiles", "point", "lat", "lon"]) if (key in card) return `A Brazilian card carries ${key}.`;
+  if (card.kind !== "name_only") return "A card whose coordinates are withheld must be name-only: name and municipality, no location and no map.";
+  for (const key of ["location", "tiles", "point", "lat", "lon"]) if (key in card) return `A card whose coordinates are withheld carries ${key}.`;
   for (const [path, text] of stringsOf(card)) {
     const leak = locationLeak(text);
-    if (leak) return `A Brazilian card carries ${leak} in ${path}.`;
+    if (leak) return `A card whose coordinates are withheld carries ${leak} in ${path}.`;
   }
   return null;
 }
@@ -152,13 +172,13 @@ export function hasEvidence(note: string): boolean {
 // the reason a group sign-off is refused, or null (option two)
 export function signOffRefusal(args: {
   licenceStatus: string;
-  sourceId: string;
+  groupSignoffAllowed: boolean;
   hold: { reason: string } | null;
   wrong: number;
   populationKind: string;
   alreadySigned: boolean;
 }): string | null {
-  if (args.sourceId === MEXICO || args.licenceStatus === LICENCE_NEEDS_REVIEW) return "This batch's licence still needs review, so its cards are decided one by one and never signed off together.";
+  if (!args.groupSignoffAllowed || args.licenceStatus === LICENCE_NEEDS_REVIEW) return "This batch's licence still needs review, so its cards are decided one by one and never signed off together.";
   if (args.hold) return `This batch is on hold (${args.hold.reason}). Undo the hold before signing it off.`;
   if (args.alreadySigned) return "This batch's settled cards are already signed off together.";
   if (args.populationKind !== "eligible") return "No cards in this batch can be signed off together yet.";

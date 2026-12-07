@@ -62,7 +62,12 @@ function syntheticCard(source, i, { nameOnly = false } = {}) {
   return card;
 }
 
+// the policy the private import carries on a batch and each card: no source
+// id decides anything on the backend
+const policyFor = ({ nameOnly, licence }) => ({ coordinates_withheld: nameOnly, group_signoff_allowed: licence.status !== "needs_review", release_allowed: !nameOnly && licence.status !== "needs_review", licence_status: licence.status });
+
 function syntheticBatch(batchId, source, n, { location = "preview", licence = { status: "accepted", line: "Synthetic licence line." }, nameOnly = false, needsYou = 5, priorDraws = 0 } = {}) {
+  const policy = policyFor({ nameOnly, licence });
   const cards = Array.from({ length: n }, (_, k) => {
     const i = k + 1;
     const card = syntheticCard(source, i, { nameOnly });
@@ -77,8 +82,9 @@ function syntheticBatch(batchId, source, n, { location = "preview", licence = { 
       flags: i === 1 ? ["synthetic_flag"] : [],
       holds: [],
       needs_evidence_on_yes: i === 1,
-      release_on_yes: i === 2,
+      release_on_yes: i === 2 && policy.release_allowed,
       sample: group === "ready" ? "eligible" : null,
+      policy,
     };
   });
   const batch = {
@@ -92,6 +98,7 @@ function syntheticBatch(batchId, source, n, { location = "preview", licence = { 
     review_location: location,
     prior_draws: priorDraws,
     import_digest: objectHash(cards.map((c) => c.preview_card_digest)),
+    policy,
   };
   return { batch, cards };
 }
@@ -108,8 +115,8 @@ function importAll({ batch, cards }) {
 
 const MAIN = syntheticBatch(`syn-source-${RUN} batch-01`, `syn-source-${RUN}`, 30, { priorDraws: 2 });
 const LOCAL = syntheticBatch(`syn-local-${RUN} batch-01`, `syn-local-${RUN}`, 4, { location: "local" });
-const MX = syntheticBatch(`inegi-denue-${RUN} batch-05`, "inegi-denue", 25, { licence: { status: "needs_review", line: "Synthetic: licence needs review." } });
-const BR = syntheticBatch(`ibge-cnefe-${RUN} batch-03`, "ibge-cnefe-2022", 3, { nameOnly: true });
+const MX = syntheticBatch(`syn-noreview-${RUN} batch-05`, `syn-noreview-${RUN}`, 25, { licence: { status: "needs_review", line: "Synthetic: licence needs review." } });
+const BR = syntheticBatch(`syn-withheld-${RUN} batch-03`, `syn-withheld-${RUN}`, 3, { nameOnly: true });
 
 let userKey;
 let leadKey;
@@ -125,29 +132,34 @@ test("setup: the synthetic batches import, and a second import changes nothing",
   }
 });
 
-test("the import refuses derbyshire by source id and by a card's source", () => {
-  const d = syntheticBatch(`derby-${RUN} batch-01`, "nz-anglican-derbyshire", 2);
-  const r = importAll(d);
+test("the import refuses a batch not on the deployment's allow-list, and a policy that does not hold together", () => {
+  // the kit's allow-list names the synthetic prefixes only (run.mjs)
+  const unlisted = syntheticBatch(`unlisted-${RUN} batch-01`, `unlisted-${RUN}`, 2);
+  const r = importAll(unlisted);
   assert.equal(r.ok, false);
-  assert.match(r.out, /excluded from the preview/);
-  const sneaky = syntheticBatch(`sneak-${RUN} batch-01`, `sneak-${RUN}`, 2);
-  sneaky.cards[1].candidate_ref = "cand:nz-anglican-derbyshire:0002";
-  const s = importAll(sneaky);
-  assert.equal(s.ok, false);
-  assert.match(s.out, /excluded from the preview/);
+  assert.match(r.out, /allow-list/);
+  const mixed = syntheticBatch(`syn-mixed-${RUN} batch-01`, `syn-mixed-${RUN}`, 2, { nameOnly: true });
+  mixed.cards[1].policy = { ...mixed.cards[1].policy, coordinates_withheld: false };
+  assert.match(importAll(mixed).out, /every card must/);
+  const licence = syntheticBatch(`syn-licence-${RUN} batch-01`, `syn-licence-${RUN}`, 2, { licence: { status: "needs_review", line: "Synthetic." } });
+  licence.batch.policy = { ...licence.batch.policy, group_signoff_allowed: true };
+  assert.match(importAll(licence).out, /never signed off together and never released/);
 });
 
-test("the import refuses a brazilian card with a location, a coordinate in its text or a map link", () => {
-  const withLocation = syntheticBatch(`ibge-cnefe-loc-${RUN} batch-01`, "ibge-cnefe-2022", 1);
-  assert.equal(importAll(withLocation).ok, false);
+test("the import refuses a card whose coordinates are withheld with a location, a coordinate in its text or a map link", () => {
+  const withLocation = syntheticBatch(`syn-withheld-loc-${RUN} batch-01`, `syn-withheld-loc-${RUN}`, 1);
+  withLocation.batch.policy = { ...withLocation.batch.policy, coordinates_withheld: true, release_allowed: false };
+  withLocation.cards[0].policy = { ...withLocation.batch.policy };
+  withLocation.cards[0].release_on_yes = false;
+  assert.match(importAll(withLocation).out, /must be name-only/);
   for (const text of ["-23.55052, -46.633308", "see https://www.openstreetmap.org/node/1", "https://maps.google.com/?q=-23.5,-46.6", "23° 33' S"]) {
-    const b = syntheticBatch(`ibge-cnefe-txt-${RUN}-${text.length} batch-01`, "ibge-cnefe-2022", 1, { nameOnly: true });
+    const b = syntheticBatch(`syn-withheld-txt-${RUN}-${text.length} batch-01`, `syn-withheld-txt-${RUN}`, 1, { nameOnly: true });
     b.cards[0].card.details.push({ label: "Note", value: text });
     b.cards[0].preview_card_digest = objectHash(b.cards[0].card);
     b.batch.import_digest = objectHash(b.cards.map((c) => c.preview_card_digest));
     const r = importAll(b);
     assert.equal(r.ok, false, text);
-    assert.match(r.out, /Brazilian card carries/);
+    assert.match(r.out, /coordinates are withheld carries/);
   }
 });
 
@@ -169,13 +181,13 @@ test("the batch list is for reviewers and the lead; an ra and an unlinked accoun
   const list = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer"));
   const main = list.find((b) => b.batch_id === MAIN.batch.batch_id);
   assert.deepEqual(main.counts, { needs_you: 5, ready: 25, other: 0, decided: 0, later: 0 });
-  assert.equal(list.find((b) => b.batch_id === BR.batch.batch_id).brazil, true);
+  assert.equal(list.find((b) => b.batch_id === BR.batch.batch_id).coordinates_withheld, true);
   refused(await call("query", "batchReview:listBatches", {}, "kit-ra"), /role does not permit/);
   refused(await call("query", "batchReview:listBatches", {}, "kit-unlinked"), /not active/);
   refused(await call("query", "batchReview:listBatches", {}, null), /Authentication required/);
 });
 
-test("no brazilian card served holds a coordinate field", async () => {
+test("no card whose coordinates are withheld, as served, holds a coordinate field", async () => {
   const page = ok(await call("query", "batchReview:batchCards", { batch_id: BR.batch.batch_id }, "kit-reviewer"));
   for (const c of page.cards) {
     const full = ok(await call("query", "batchReview:card", { batch_id: BR.batch.batch_id, candidate_ref: c.candidate_ref }, "kit-reviewer"));
@@ -254,7 +266,7 @@ test("later and hold are events, never dispositions, and each is undone in one c
   assert.equal(shown.decided, null);
 });
 
-test("option two: the draw is sample_settled's, and the sign-off is refused under a hold, with three wrong, and for the mexican pilot", async () => {
+test("option two: the draw is sample_settled's, and the sign-off is refused under a hold, with three wrong, and for a batch whose policy allows no group sign-off", async () => {
   const draw = ok(await call("query", "batchReview:sampleDraw", { batch_id: MAIN.batch.batch_id }, "kit-lead"));
   assert.equal(draw.draw, 3);
   assert.equal(draw.population_kind, "eligible");

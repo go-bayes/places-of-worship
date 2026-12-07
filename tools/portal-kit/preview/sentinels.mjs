@@ -3,6 +3,10 @@
 // position or a map link could travel in. no real place: the name, the
 // municipality and the numbers are invented, and the numbers sit in the
 // Brazil box so the guard must catch them.
+// synthetic source ids: the excluded sentinel the guard always refuses,
+// and a source whose coordinates are withheld
+// (the excluded sentinel is guard.mjs's EXCLUDED_SENTINEL)
+export const WITHHELD_SOURCE = "syn-withheld-source";
 export const SENTINEL = Object.freeze({ lat: -11.111117, lon: -55.555553 });
 export const SENTINEL_STRINGS = Object.freeze(["11.111117", "55.555553"]);
 const pair = `${SENTINEL.lat}, ${SENTINEL.lon}`;
@@ -12,8 +16,9 @@ const pair = `${SENTINEL.lat}, ${SENTINEL.lon}`;
 // map link, map, Street View and OpenStreetMap links
 export function sentinelCard() {
   return {
-    source_id: "ibge-cnefe-2022",
-    batch_id: "ibge-cnefe-2022-batch-synthetic",
+    source_id: WITHHELD_SOURCE,
+    batch_id: "syn-withheld-source-batch-synthetic",
+    coordinates_withheld: true,
     candidate_ref: "synthetic-br-0001",
     name: "Capela Sintetica de Teste",
     municipality: "Municipio Sintetico",
@@ -51,7 +56,7 @@ export function bareLinkCard() {
 // only, as the import is to leave it
 export function strippedCard() {
   const c = sentinelCard();
-  return { source_id: c.source_id, batch_id: c.batch_id, candidate_ref: c.candidate_ref, name: c.name, municipality: c.municipality, claims: [c.claims[2]] };
+  return { source_id: c.source_id, batch_id: c.batch_id, coordinates_withheld: true, candidate_ref: c.candidate_ref, name: c.name, municipality: c.municipality, claims: [c.claims[2]] };
 }
 
 // the same leaks shaped as the preview's import takes them

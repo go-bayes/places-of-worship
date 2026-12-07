@@ -14,7 +14,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PREVIEW, previewCli } from "../lib/preview.mjs";
-import { BRAZIL_SOURCE, report, scanText, scanValue } from "./guard.mjs";
+import { report, scanText, scanValue } from "./guard.mjs";
 
 export const TABLES = Object.freeze(["batch_review_batches", "batch_review_cards", "batch_review_entries"]);
 export const PAGE = 200;
@@ -52,7 +52,7 @@ export async function runScan({ argv = [], env = process.env, spawn = spawnSync,
   for (const table of TABLES) {
     const docs = readTable((args) => cli([...args, "--deployment", PREVIEW.name]), table);
     docs.forEach((doc, i) => {
-      if (table === "batch_review_batches" && (doc.brazil === true || String(doc.source_id || "").includes(BRAZIL_SOURCE))) brazilianBatches.add(doc.batch_id);
+      if (table === "batch_review_batches" && (doc.coordinates_withheld === true || doc.policy?.coordinates_withheld === true)) brazilianBatches.add(doc.batch_id);
       findings.push(...scanValue(doc, { where: `${table}[${doc._id ?? i}]`, brazilian: brazilianBatches.has(doc.batch_id) }));
     });
     say(`${table}: ${docs.length} document(s) read`);
@@ -68,7 +68,7 @@ export async function runScan({ argv = [], env = process.env, spawn = spawnSync,
     for (const line of report(findings)) log(line);
     throw new Error("preview scan: the preview holds what the guard refuses");
   }
-  say(`no Derbyshire source and no Brazilian coordinate in ${TABLES.length} tables or the logs of ${PREVIEW.name}`);
+  say(`no excluded source and no withheld coordinate in ${TABLES.length} tables or the logs of ${PREVIEW.name}`);
   return { findings: 0 };
 }
 

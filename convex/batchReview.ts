@@ -15,9 +15,7 @@ import { objectHash } from "./lib/canonicalJson";
 import { pseudonymOf } from "./placeChanges";
 import { drawRefs, sampleSeed, SAMPLE_SIZE } from "./lib/pyRandom";
 import {
-  BRAZIL,
   cardValidator,
-  DERBYSHIRE,
   dispositionValidator,
   entryHash,
   evidenceNeeded,
@@ -27,7 +25,10 @@ import {
   licenceValidator,
   locationLeak,
   MAX_NOTE,
-  MEXICO,
+  allowListed,
+  ALLOW_VARIABLE,
+  policyValidator,
+  type Policy,
   nameOnlyRefusal,
   pointValidator,
   reviewLocationValidator,
@@ -81,6 +82,7 @@ async function cardRow(ctx: QueryCtx | MutationCtx, batchId: string, ref: string
 async function batchForWrite(ctx: MutationCtx, batchId: string): Promise<Doc<"batch_review_batches">> {
   const batch = await batchRow(ctx, batchId);
   if (!batch || batch.imported_at === null) throw new Error("This batch is not on the preview.");
+  assertAllowed(batch.batch_id);
   if (batch.review_location !== "preview") throw new Error("This batch is being reviewed on the local screen, so it cannot be decided here.");
   return batch;
 }
@@ -135,17 +137,30 @@ function assertNote(note: string): void {
 }
 
 function assertNoLocationText(batch: Doc<"batch_review_batches">, text: string): void {
-  if (!batch.brazil) return;
+  if (!batch.policy.coordinates_withheld) return;
   const leak = locationLeak(text);
   if (leak) throw new Error(`Cards from this source cannot carry ${leak}. Describe the evidence without it.`);
 }
 
-const slim = (c: Doc<"batch_review_cards">) => ({
+// the local screen's list group (history.list_group): a yes or a no moves a
+// card out of Needs you and Ready (settled one by one, or held with a
+// decision recorded); a can't tell (not_considered) leaves it where it was,
+// as a skip does on the local screen; a card signed off together moves out
+// of Ready. "ready" is the local screen's "Settled: nothing needs a read"
+export type ListGroup = "needs_you" | "ready" | "other";
+export function listGroup(group: ListGroup, decided: Disposition | null, signed: boolean): ListGroup {
+  if (decided === "agreed" || decided === "disagreed") return "other";
+  if (signed) return "other";
+  return group;
+}
+
+const slim = (c: Doc<"batch_review_cards">, signed: Set<string> = new Set()) => ({
   candidate_ref: c.candidate_ref,
   seq: c.seq,
   name: c.card.name,
   municipality: c.card.municipality ?? null,
   group: c.group,
+  list_group: listGroup(c.group, c.decided, signed.has(c.candidate_ref)),
   flags: c.flags,
   holds: c.holds,
   card_hash: c.card_hash,
@@ -163,7 +178,8 @@ const publicBatch = (b: Doc<"batch_review_batches">) => ({
   review_location: b.review_location,
   hold: b.hold,
   signoff: b.signoff,
-  brazil: b.brazil,
+  policy: b.policy,
+  coordinates_withheld: b.policy.coordinates_withheld,
   counts: b.counts,
   head_hash: b.head_hash,
   entry_count: b.entry_count,
@@ -182,6 +198,13 @@ const publicEntry = (e: Doc<"batch_review_entries">) => ({
   client_key: e.client_key,
 });
 
+// the cards a preview sign-off signed together
+async function signedRefs(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_review_batches">): Promise<Set<string>> {
+  if (!batch.signoff) return new Set();
+  const entry = await ctx.db.query("batch_review_entries").withIndex("by_entry_hash", (q) => q.eq("entry_hash", batch.signoff!.entry_hash)).unique();
+  return new Set((entry?.payload?.candidates_signed ?? []) as string[]);
+}
+
 // queries -------------------------------------------------------------------
 
 export const listBatches = query({
@@ -189,7 +212,7 @@ export const listBatches = query({
   handler: async (ctx) => {
     await requireUser(ctx, DECIDERS);
     const rows = await ctx.db.query("batch_review_batches").collect();
-    return rows.filter((b) => b.imported_at !== null).sort((a, b) => a.label.localeCompare(b.label)).map(publicBatch);
+    return rows.filter((b) => b.imported_at !== null && allowListed(b.batch_id, process.env[ALLOW_VARIABLE], loopbackDeployment())).sort((a, b) => a.label.localeCompare(b.label)).map(publicBatch);
   },
 });
 
@@ -199,6 +222,8 @@ export const batchCards = query({
     await requireUser(ctx, DECIDERS);
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 100)));
     const after = args.after_seq ?? 0;
+    const batch = await batchRow(ctx, args.batch_id);
+    const signed = batch ? await signedRefs(ctx, batch) : new Set<string>();
     const cards: Doc<"batch_review_cards">[] = [];
     let last = after;
     let more = false;
@@ -208,7 +233,7 @@ export const batchCards = query({
       if (args.group && c.group !== args.group) continue;
       cards.push(c);
     }
-    return { cards: cards.map(slim), next_seq: more ? last : null };
+    return { cards: cards.map((c) => slim(c, signed)), next_seq: more ? last : null };
   },
 });
 
@@ -360,7 +385,7 @@ export const decide = mutation({
     }
     const locationEdit = args.location_edit ?? null;
     if (locationEdit !== null) {
-      if (batch.brazil || card.card.kind === "name_only") throw new Error("Cards from this source carry no location, so none can be corrected here.");
+      if (batch.policy.coordinates_withheld || card.policy.coordinates_withheld || card.card.kind === "name_only") throw new Error("Cards from this source carry no location, so none can be corrected here.");
       if (!(Math.abs(locationEdit.lat) <= 90 && Math.abs(locationEdit.lon) <= 180)) throw new Error("That location is not on the map.");
     }
     const replaces = args.replaces ?? null;
@@ -368,7 +393,7 @@ export const decide = mutation({
       throw new Error(replaces === null ? "This card already has a decision. Open its history to correct it." : "This card's decision changed since it was shown. Reload the card.");
     }
     if (card.standing_hash === null && replaces !== null) throw new Error("This card has no decision to correct.");
-    const mexican = batch.source_id === MEXICO || batch.licence.status === LICENCE_NEEDS_REVIEW;
+    const releaseAllowed = batch.policy.release_allowed && card.policy.release_allowed && batch.licence.status !== LICENCE_NEEDS_REVIEW && card.policy.licence_status !== LICENCE_NEEDS_REVIEW;
     const payload = {
       card_hash: card.card_hash,
       preview_card_digest: card.preview_card_digest,
@@ -379,7 +404,7 @@ export const decide = mutation({
       location_edit: locationEdit,
       replaces,
       review_state: reviewStateOf(disposition),
-      release_on_return: disposition === "agreed" && card.release_on_yes && hasEvidence(args.note) && !mexican,
+      release_on_return: disposition === "agreed" && card.release_on_yes && hasEvidence(args.note) && releaseAllowed,
       licence_status: batch.licence.status,
       surface: { name: "preview" },
     };
@@ -388,9 +413,13 @@ export const decide = mutation({
       await append(ctx, batch, { candidate_ref: card.candidate_ref, kind: "correction", payload: { supersedes: replaces, by: written.entry_hash }, actor, client_key: null, request_hash: null });
     }
     const counts = { ...batch.counts };
-    if (card.decided === null) {
-      counts.decided += 1;
-      if (card.group === "needs_you") counts.needs_you -= 1;
+    if (card.decided === null) counts.decided += 1;
+    const signed = (await signedRefs(ctx, batch)).has(card.candidate_ref);
+    const before = listGroup(card.group, card.decided, signed);
+    const after = listGroup(card.group, disposition, signed);
+    if (before !== after) {
+      counts[before] -= 1;
+      counts[after] += 1;
     }
     await ctx.db.patch(card._id, { decided: disposition, standing_hash: written.entry_hash });
     await ctx.db.patch(batch._id, { counts });
@@ -475,7 +504,7 @@ export const signOff = mutation({
       assertNoLocationText(batch, r.note ?? "");
     }
     const wrong = args.sample_results.filter((r) => r.wrong).length;
-    const refusal = signOffRefusal({ licenceStatus: batch.licence.status, sourceId: batch.source_id, hold: batch.hold, wrong, populationKind: drawn.population_kind, alreadySigned: batch.signoff !== null });
+    const refusal = signOffRefusal({ licenceStatus: batch.licence.status, groupSignoffAllowed: batch.policy.group_signoff_allowed, hold: batch.hold, wrong, populationKind: drawn.population_kind, alreadySigned: batch.signoff !== null });
     if (refusal) throw new Error(refusal);
     if (!drawn.recorded) {
       await append(ctx, batch, { candidate_ref: null, kind: "sample_draw", payload: { draw: drawn.draw, n: drawn.n, seed: drawn.seed, population_kind: drawn.population_kind, population_size: drawn.population_size, refs: drawn.refs }, actor, client_key: null, request_hash: null });
@@ -489,7 +518,19 @@ export const signOff = mutation({
       client_key: args.client_key,
       request_hash: requestHash,
     });
-    await ctx.db.patch(batch._id, { signoff: { entry_hash: written.entry_hash, at: written.at, draw: drawn.draw } });
+    // the cards signed together leave Ready, as on the local screen
+    const counts = { ...batch.counts };
+    for (const ref of population.refs) {
+      const row = await cardRow(ctx, batch.batch_id, ref);
+      if (!row) continue;
+      const before = listGroup(row.group, row.decided, false);
+      const after = listGroup(row.group, row.decided, true);
+      if (before !== after) {
+        counts[before] -= 1;
+        counts[after] += 1;
+      }
+    }
+    await ctx.db.patch(batch._id, { signoff: { entry_hash: written.entry_hash, at: written.at, draw: drawn.draw }, counts });
     return { entry_hash: written.entry_hash, seq: written.seq, duplicate: false };
   },
 });
@@ -508,6 +549,7 @@ const importCard = v.object({
   needs_evidence_on_yes: v.boolean(),
   release_on_yes: v.boolean(),
   sample: sampleValidator,
+  policy: policyValidator,
 });
 
 const importMeta = v.object({
@@ -521,29 +563,40 @@ const importMeta = v.object({
   review_location: reviewLocationValidator,
   prior_draws: v.number(),
   import_digest: v.string(),
+  policy: policyValidator,
 });
 
-const sourceOfRef = (ref: string): string => ref.split(":")[1] ?? "";
+const loopbackDeployment = (): boolean => LOOPBACK_URL.test(process.env.CONVEX_CLOUD_URL ?? "");
+
+// the deploy-time allow-list: a batch not on it is refused, and an unset
+// list refuses every batch
+function assertAllowed(batchId: string): void {
+  if (!allowListed(batchId, process.env[ALLOW_VARIABLE], loopbackDeployment())) {
+    throw new Error(`${batchId} is not on this deployment's batch allow-list, so it is refused.`);
+  }
+}
+
+const samePolicy = (a: Policy, b: Policy): boolean => a.coordinates_withheld === b.coordinates_withheld && a.group_signoff_allowed === b.group_signoff_allowed && a.release_allowed === b.release_allowed && a.licence_status === b.licence_status;
 
 export const importBatch = internalMutation({
   args: { batch: importMeta, cards: v.array(importCard), final: v.boolean() },
   handler: async (ctx, args) => {
     assertPreviewDeployment();
     const meta = args.batch;
-    if (meta.source_id === DERBYSHIRE) throw new Error(`${DERBYSHIRE} is excluded from the preview.`);
+    assertAllowed(meta.batch_id);
     if (args.cards.length > IMPORT_PAGE) throw new Error(`At most ${IMPORT_PAGE} cards a call.`);
-    if (meta.source_id === MEXICO && meta.licence.status !== LICENCE_NEEDS_REVIEW) throw new Error("The Mexican pilot's licence status must be needs_review.");
-    const brazil = meta.source_id === BRAZIL;
+    if (meta.policy.licence_status !== meta.licence.status) throw new Error("The batch's policy and its licence name different licence statuses.");
+    if (meta.licence.status === LICENCE_NEEDS_REVIEW && (meta.policy.group_signoff_allowed || meta.policy.release_allowed)) throw new Error("A batch whose licence needs review is never signed off together and never released.");
     let batch = await batchRow(ctx, meta.batch_id);
     if (batch) {
       const same = batch.source_id === meta.source_id && batch.manifest_hash === meta.manifest_hash && batch.card_count === meta.card_count
         && batch.import_digest === meta.import_digest && batch.screen_code.commit === meta.screen_code.commit
-        && batch.review_location === meta.review_location && batch.licence.status === meta.licence.status && batch.licence.line === meta.licence.line;
+        && batch.review_location === meta.review_location && batch.licence.status === meta.licence.status && batch.licence.line === meta.licence.line
+        && samePolicy(batch.policy, meta.policy);
       if (!same) throw new Error(`${meta.batch_id} is already on the preview with different contents; it is not replaced.`);
     } else {
       const id = await ctx.db.insert("batch_review_batches", {
         ...meta,
-        brazil,
         hold: null,
         signoff: null,
         imported_at: null,
@@ -557,18 +610,21 @@ export const importBatch = internalMutation({
     let unchanged = 0;
     const counts = { ...batch.counts };
     for (const c of args.cards) {
-      if (sourceOfRef(c.candidate_ref) === DERBYSHIRE) throw new Error(`${DERBYSHIRE} is excluded from the preview.`);
-      if (brazil) {
+      const withheld = meta.policy.coordinates_withheld || c.policy.coordinates_withheld;
+      if (meta.policy.coordinates_withheld && !c.policy.coordinates_withheld) throw new Error(`${c.candidate_ref}: the batch withholds coordinates, so every card must.`);
+      if (withheld) {
         const refusal = nameOnlyRefusal(c.card as Record<string, unknown>);
         if (refusal) throw new Error(`${c.candidate_ref}: ${refusal}`);
       } else if (c.card.kind !== "standard") {
-        throw new Error(`${c.candidate_ref}: only a Brazilian card is name-only.`);
+        throw new Error(`${c.candidate_ref}: only a card whose coordinates are withheld is name-only.`);
       }
+      if (c.policy.licence_status === LICENCE_NEEDS_REVIEW && (c.policy.release_allowed || c.release_on_yes)) throw new Error(`${c.candidate_ref}: a card whose licence needs review never releases.`);
+      if (!meta.policy.release_allowed && c.policy.release_allowed) throw new Error(`${c.candidate_ref}: the card allows a release its batch does not.`);
       if (objectHash(c.card) !== c.preview_card_digest) throw new Error(`${c.candidate_ref}: the card digest does not match the card.`);
       if (!Number.isInteger(c.seq) || c.seq < 1 || c.seq > meta.card_count) throw new Error(`${c.candidate_ref}: seq out of range.`);
       const existing = await cardRow(ctx, meta.batch_id, c.candidate_ref);
       if (existing) {
-        if (existing.card_hash !== c.card_hash || existing.preview_card_digest !== c.preview_card_digest || existing.seq !== c.seq) {
+        if (existing.card_hash !== c.card_hash || existing.preview_card_digest !== c.preview_card_digest || existing.seq !== c.seq || !samePolicy(existing.policy, c.policy)) {
           throw new Error(`${c.candidate_ref} is already on the preview with a different card; it is not replaced.`);
         }
         unchanged += 1;

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { DERBYSHIRE, report, scanFile, scanPaths, scanText, scanValue } from "../preview/guard.mjs";
+import { EXCLUDED_SENTINEL as DERBYSHIRE, report, scanFile, scanPaths, scanText, scanValue } from "../preview/guard.mjs";
 import { SENTINEL, SENTINEL_FIELDS, SENTINEL_STRINGS, bareLinkCard, sentinelCard, sentinelVariants, strippedCard } from "../preview/sentinels.mjs";
 
 const carries = (text) => SENTINEL_STRINGS.some((s) => String(text).includes(s));
@@ -31,8 +31,10 @@ test("p3: each field of a Brazilian card carrying the sentinel is caught on its 
 test("p3: a card that does not name its source is read as Brazilian when its batch is", () => {
   const card = { candidate_ref: "synthetic-br-0002", name: "x", location: { lat: 1, lon: 2 } };
   assert.deepEqual(scanValue(card), [], "outside the box and outside the context: not a finding");
-  assert.ok(scanValue({ batch: { source_id: "ibge-cnefe-2022" }, cards: [card] }, { brazilian: true }).length > 0);
-  assert.ok(scanValue({ batch_id: "ibge-cnefe-2022-batch-synthetic", card }).length > 0);
+  assert.ok(scanValue({ batch: { source_id: "syn-withheld-source" }, cards: [card] }, { brazilian: true }).length > 0);
+  assert.ok(scanValue({ batch_id: "syn-withheld-source-batch-synthetic", policy: { coordinates_withheld: true }, card }).length > 0);
+  assert.ok(scanValue({ batch_id: "syn-withheld-source-batch-synthetic", coordinates_withheld: true, card }).length > 0);
+  assert.deepEqual(scanValue({ batch_id: "syn-withheld-source-batch-synthetic", card }), [], "no flag, no context: a source id decides nothing");
 });
 
 test("p3: positions of the other sources pass; the box catches a bare pair either way round", () => {
@@ -42,7 +44,7 @@ test("p3: positions of the other sources pass; the box catches a bare pair eithe
     { source_id: "vu-woodberry", note: "-17.7404, 168.3210" },
     { source_id: "bs-nassau-research", point: [-77.3431, 25.0478] },
     { source_id: "fr-merimee", origin: "48.8530 2.3499" },
-    { source_id: "inegi-denue", location: { latitude: 19.4326, longitude: -99.1332 } },
+    { source_id: "mx-synthetic", location: { latitude: 19.4326, longitude: -99.1332 } },
   ];
   for (const o of others) assert.deepEqual(scanValue(o), [], o.source_id);
   assert.ok(scanText(`${SENTINEL.lat}, ${SENTINEL.lon}`).length);
@@ -51,10 +53,18 @@ test("p3: positions of the other sources pass; the box catches a bare pair eithe
   assert.deepEqual(scanText("ok 12 - a3 (webkit): 123.45 ms # duration_ms 0.55"), []);
 });
 
-test("p3: the excluded source is caught in a value, a key or a text", () => {
+test("p3: the excluded source is caught in a value, a key or a text; the lead's deny list at run time too", () => {
+  const before = process.env.POW_BATCH_REVIEW_DENY;
+  process.env.POW_BATCH_REVIEW_DENY = "syn-denied-a, syn-denied-b";
+  try {
+    assert.deepEqual(scanText("importing syn-denied-b batch-01"), ["excluded source"]);
+  } finally {
+    if (before === undefined) delete process.env.POW_BATCH_REVIEW_DENY; else process.env.POW_BATCH_REVIEW_DENY = before;
+  }
+  assert.deepEqual(scanText("importing syn-denied-b batch-01"), []);
   assert.deepEqual(scanValue({ cards: [{ source_id: DERBYSHIRE }] }).map((f) => f.where), ["$.cards[0].source_id"]);
   assert.ok(scanValue({ [`${DERBYSHIRE}:1`]: true }).length);
-  assert.deepEqual(scanText(`importing ${DERBYSHIRE} batch-01`), ["derbyshire source"]);
+  assert.deepEqual(scanText(`importing ${DERBYSHIRE} batch-01`), ["excluded source"]);
 });
 
 test("p3: no finding or report carries a matched value", () => {
@@ -89,5 +99,5 @@ test("p3: files: json lines, text logs and a binary store are read; the command 
   assert.ok(!carries(bad.stdout + bad.stderr), "the guard's output carries no sentinel");
   const ok = spawnSync(process.execPath, [guard, "scan", join(dir, "clean")], { encoding: "utf8" });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /2 file\(s\) scanned; no Derbyshire source, no Brazilian coordinate, no sentinel/);
+  assert.match(ok.stdout, /2 file\(s\) scanned; no excluded source, no withheld coordinate, no sentinel/);
 });

@@ -11,7 +11,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { MAX_ARGS_BYTES, checkDataPath, guardPlan, runImport } from "../preview/import.mjs";
 import { TABLES, runScan } from "../preview/scan.mjs";
-import { DERBYSHIRE } from "../preview/guard.mjs";
+import { EXCLUDED_SENTINEL as DERBYSHIRE } from "../preview/guard.mjs";
 import { SENTINEL_STRINGS, cleanNameOnlyCard, sentinelCard, sentinelImportCards, sentinelVariants, strippedCard } from "../preview/sentinels.mjs";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
@@ -25,7 +25,7 @@ const carries = (text) => SENTINEL_STRINGS.some((s) => String(text).includes(s))
 const nzCard = (i) => ({ candidate_ref: `synthetic-nz-${i}`, name: `Synthetic Chapel ${i}`, location: { lat: -41.2 - i / 100, lon: 174.7 }, card_hash: "a".repeat(64) });
 const call = (batch, cards) => ({ path: "batchReview:importBatch", args: { batch, cards } });
 const nzBatch = { batch_id: "nz-synthetic-batch-01", source_id: "nz-synthetic", card_count: 2 };
-const brBatch = { batch_id: "br-synthetic-batch-01", source_id: "ibge-cnefe-2022", card_count: 1 };
+const brBatch = { batch_id: "br-synthetic-batch-01", source_id: "syn-withheld-source", card_count: 1, policy: { coordinates_withheld: true, group_signoff_allowed: true, release_allowed: false, licence_status: "accepted" } };
 const cleanPlan = () => [call(nzBatch, [nzCard(1), nzCard(2)]), call(brBatch, [{ ...strippedCard(), source_id: undefined, batch_id: undefined }])];
 
 test("p2: refused without --real, with a missing path, or with a path inside this repository; nothing planned or run", async () => {
@@ -40,7 +40,7 @@ test("p2: refused without --real, with a missing path, or with a path inside thi
 
 test("p3: a planned call holding the excluded source, or any sentinel field of a Brazilian card, stops the import before anything is sent", async () => {
   const derby = [call({ ...nzBatch, source_id: DERBYSHIRE }, [nzCard(1)])];
-  await assert.rejects(runImport({ argv: ["--real", data], env: inherited, spawn: never, plan: () => derby, log: quiet }), /holds the excluded Derbyshire source/);
+  await assert.rejects(runImport({ argv: ["--real", data], env: inherited, spawn: never, plan: () => derby, log: quiet }), /holds an excluded source/);
   for (const { field, card } of sentinelVariants()) {
     // the card as the planner might send it: under a Brazilian batch, without its own source id
     const { source_id, batch_id, ...bare } = card;
@@ -110,7 +110,7 @@ test("p3: the read-back scan reads the three tables and the logs of the preview 
     return { spawn, seen };
   };
   const clean = answer({
-    batch_review_batches: [{ _id: "b1", batch_id: "br-1", source_id: "ibge-cnefe-2022" }, { _id: "b2", batch_id: "nz-1", source_id: "nz-synthetic" }, { _id: "b3", batch_id: "nz-2", source_id: "nz-synthetic" }],
+    batch_review_batches: [{ _id: "b1", batch_id: "br-1", source_id: "syn-withheld-source", policy: { coordinates_withheld: true } }, { _id: "b2", batch_id: "nz-1", source_id: "nz-synthetic" }, { _id: "b3", batch_id: "nz-2", source_id: "nz-synthetic" }],
     batch_review_cards: [{ _id: "c1", batch_id: "br-1", card: { name: "x", municipality: "y" } }, { _id: "c2", batch_id: "nz-1", card: { location: { lat: -41.3, lon: 174.8 } } }],
   }, '{"message":"imported"}\n');
   const lines = [];
@@ -124,10 +124,10 @@ test("p3: the read-back scan reads the three tables and the logs of the preview 
     for (const name of ["CONVEX_DEPLOYMENT", "CONVEX_DEPLOY_KEY", "CONVEX_URL"]) assert.equal(s.env[name], undefined, name);
   }
   assert.ok(clean.seen.find((s) => s.args[0] === "logs").timeout > 0, "the streaming logs are ended");
-  assert.match(lines.join("\n"), /no Derbyshire source and no Brazilian coordinate/);
+  assert.match(lines.join("\n"), /no excluded source and no withheld coordinate/);
   // a card of a Brazilian batch with a position, though out of the box
   const placed = answer({
-    batch_review_batches: [{ _id: "b1", batch_id: "br-1", source_id: "ibge-cnefe-2022" }],
+    batch_review_batches: [{ _id: "b1", batch_id: "br-1", source_id: "syn-withheld-source", policy: { coordinates_withheld: true } }],
     batch_review_cards: [{ _id: "c1", batch_id: "br-1", card: { name: "x", location: { lat: 1.5, lon: 2.5 } } }],
   });
   const out = [];
@@ -143,11 +143,11 @@ test("p3: the read-back scan reads the three tables and the logs of the preview 
 
 test("p3: the import's own card shapes carrying the sentinel are refused by the plan guard too; the clean name-only card passes", () => {
   for (const [place, card] of sentinelImportCards()) {
-    const problems = guardPlan([call(brBatch, [{ candidate_ref: "cand:ibge-cnefe-2022:kit-sentinel-0001", seq: 1, card }])]);
+    const problems = guardPlan([call(brBatch, [{ candidate_ref: "cand:syn-withheld-source:kit-sentinel-0001", seq: 1, card }])]);
     assert.ok(problems.length > 0, `${place} passed the plan guard`);
     assert.ok(!carries(problems.join("\n")), `${place}: the problems carry no value`);
   }
-  assert.deepEqual(guardPlan([call(brBatch, [{ candidate_ref: "cand:ibge-cnefe-2022:kit-sentinel-0001", seq: 1, card: cleanNameOnlyCard() }])]), []);
+  assert.deepEqual(guardPlan([call(brBatch, [{ candidate_ref: "cand:syn-withheld-source:kit-sentinel-0001", seq: 1, card: cleanNameOnlyCard() }])]), []);
 });
 
 test("p2: a refusal whose text quotes a value is shown as the guard's places only", async () => {

@@ -100,6 +100,9 @@ if (!noBackend) {
   cleanups.push(() => stub.close());
   setBackendEnv("POW_MODEL_ENDPOINT", `${stub.url}/judge`);
   setBackendEnv("POW_MODEL_NAME", STUB_MODEL);
+  // the batch review's allow-list on the loopback backend: the synthetic
+  // prefixes only (a trailing star is honoured on loopback alone)
+  setBackendEnv("POW_BATCH_REVIEW_ALLOW", "syn-*,kit-*");
   modelEnv.POW_KIT_MODEL_STUB = stub.url;
   console.log(`portal kit: stub model ${STUB_MODEL} at ${stub.url}`);
   if (previewKey) {

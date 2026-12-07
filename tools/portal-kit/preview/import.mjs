@@ -24,7 +24,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO } from "../lib/backend.mjs";
 import { LIVE, PREVIEW, previewCli } from "../lib/preview.mjs";
-import { BRAZIL_SOURCE, DERBYSHIRE, report, scanValue } from "./guard.mjs";
+import { excludedIds, report, scanValue } from "./guard.mjs";
 import { recordingSpawn } from "./deploy.mjs";
 
 export const PLANNER = join(REPO, "tools", "batch-review", "import.mjs");
@@ -58,10 +58,10 @@ export function guardPlan(calls) {
     const text = JSON.stringify(call?.args ?? null);
     if (LIVE.test(text) || /\.convex\.(cloud|site)/.test(text)) problems.push(`${at}: names a hosted deployment`);
     if (Buffer.byteLength(text) > MAX_ARGS_BYTES) problems.push(`${at}: arguments of ${Buffer.byteLength(text)} bytes, over ${MAX_ARGS_BYTES}; the planner splits them`);
-    if (text.includes(DERBYSHIRE)) problems.push(`${at}: holds the excluded Derbyshire source`);
-    // a call that holds the Brazilian source is read whole in the Brazilian
-    // context: its cards may not carry the source id themselves
-    for (const f of scanValue(call?.args ?? null, { where: at, brazilian: text.includes(BRAZIL_SOURCE) })) problems.push(`${f.where}: ${f.kind}`);
+    if (excludedIds().some((id) => text.includes(id))) problems.push(`${at}: holds an excluded source`);
+    // a call whose batch withholds coordinates is read whole in that context
+    const withheld = call?.args?.batch?.policy?.coordinates_withheld === true;
+    for (const f of scanValue(call?.args ?? null, { where: at, brazilian: withheld })) problems.push(`${f.where}: ${f.kind}`);
   });
   return [...new Set(problems)];
 }

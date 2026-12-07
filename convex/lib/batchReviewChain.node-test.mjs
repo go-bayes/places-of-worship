@@ -1,5 +1,5 @@
 // the batch review's pure rules (convex/lib/batchReviewChain.ts): the
-// chain's hashes and its first break, the brazil guard, the evidence rule
+// chain's hashes and its first break, the guard for withheld coordinates, the evidence rule
 // and option two's sign-off refusals. synthetic values only
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -57,7 +57,7 @@ test("every field of an entry is covered by its hash", () => {
   }
 });
 
-test("the brazil guard refuses coordinates, degrees and map links, and passes plain text", () => {
+test("the withheld-coordinates guard refuses coordinates, degrees and map links, and passes plain text", () => {
   for (const text of ["-23.55052, -46.633308", "-23.550520 -46.633308", "23° 33′ S", "https://www.google.com/maps/place/x", "maps.app.goo.gl/abc", "https://www.openstreetmap.org/way/1", "geo:-23.5,-46.6", "https://example.org/?ll=-23.5,-46.6", "Street View shows a sign", "-23.5505"]) {
     assert.notEqual(lib.locationLeak(text), null, text);
   }
@@ -80,13 +80,26 @@ test("evidence is needed for no and can't tell always, and for yes when the card
   assert.equal(lib.hasEvidence("12345678"), true);
 });
 
-test("option two: three or more wrong, a hold, a licence under review or a mexican source refuses the sign-off", () => {
-  const base = { licenceStatus: "accepted", sourceId: "syn", hold: null, wrong: 2, populationKind: "eligible", alreadySigned: false };
+test("option two: three or more wrong, a hold, a licence under review or a policy without group sign-off refuses the sign-off", () => {
+  const base = { licenceStatus: "accepted", groupSignoffAllowed: true, hold: null, wrong: 2, populationKind: "eligible", alreadySigned: false };
   assert.equal(lib.signOffRefusal(base), null);
   assert.match(lib.signOffRefusal({ ...base, wrong: 3 }), /three or more wrong/);
   assert.match(lib.signOffRefusal({ ...base, hold: { reason: "waiting" } }), /on hold/);
   assert.match(lib.signOffRefusal({ ...base, licenceStatus: "needs_review" }), /never signed off together/);
-  assert.match(lib.signOffRefusal({ ...base, sourceId: "inegi-denue" }), /never signed off together/);
+  assert.match(lib.signOffRefusal({ ...base, groupSignoffAllowed: false }), /never signed off together/);
   assert.match(lib.signOffRefusal({ ...base, populationKind: "would_be" }), /No cards/);
   assert.match(lib.signOffRefusal({ ...base, alreadySigned: true }), /already signed off/);
+});
+
+test("the allow-list: exact batch ids anywhere; a trailing star only on a loopback backend; unset refuses all", () => {
+  assert.equal(lib.allowListed("syn batch-01", undefined, true), false);
+  assert.equal(lib.allowListed("syn batch-01", "", false), false);
+  assert.equal(lib.allowListed("syn batch-01", "other, syn batch-01", false), true, "a batch id may hold a space");
+  assert.equal(lib.allowListed("syn batch-01", "syn", false), false);
+  assert.equal(lib.allowListed("syn-batch-01", "other,syn-batch-01", false), true);
+  assert.equal(lib.allowListed("syn-batch-01", "other\nsyn-batch-01", false), true);
+  assert.equal(lib.allowListed("syn-batch-01", "*", false), false);
+  assert.equal(lib.allowListed("syn-batch-01", "*", true), true);
+  assert.equal(lib.allowListed("syn-batch-01", "syn-*", true), true);
+  assert.equal(lib.allowListed("syn-batch-01", "syn-*", false), false);
 });

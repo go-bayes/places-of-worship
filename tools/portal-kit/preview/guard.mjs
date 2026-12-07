@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// the leak guard of the batch-review preview (round 1, p3): nothing from the
-// excluded Derbyshire source and no Brazilian coordinate may reach a preview
+// the leak guard of the batch-review preview (round 1, p3): nothing from an
+// excluded source and no withheld coordinate may reach a preview
 // response, an artefact or a log. the same scan runs in three places: over
 // an import's planned calls before any is sent (preview/import.mjs), over
 // the kit's artefacts and logs in continuous integration (synthetic
@@ -16,8 +16,13 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const DERBYSHIRE = "nz-anglican-derbyshire";
-export const BRAZIL_SOURCE = "ibge-cnefe-2022";
+// no real source id is written in this repository. the excluded sources are
+// named at run time by the lead (POW_BATCH_REVIEW_DENY, source or batch ids
+// separated by commas or white space); the synthetic sentinel below is always
+// refused, so the tests and continuous integration exercise the same check
+export const EXCLUDED_SENTINEL = "syn-excluded-source";
+export const excludedIds = (env = process.env) => [EXCLUDED_SENTINEL, ...String(env.POW_BATCH_REVIEW_DENY || "").split(/[\s,]+/).map((s) => s.trim()).filter(Boolean)];
+const hasExcluded = (s) => excludedIds().some((id) => s.includes(id));
 
 // the box that holds Brazil, a little widened; no other source of the first
 // batch (New Zealand, Vanuatu, the Bahamas, France, Mexico) has a place in it
@@ -56,7 +61,7 @@ export function brazilPairs(text) {
 export function scanText(text, { brazilian = false } = {}) {
   const s = String(text);
   const kinds = [];
-  if (s.includes(DERBYSHIRE)) kinds.push("derbyshire source");
+  if (hasExcluded(s)) kinds.push("excluded source");
   if (brazilPairs(s).length) kinds.push("coordinate in the Brazil box");
   if (DMS.test(s)) kinds.push("coordinate in degrees south and west");
   if (brazilian) {
@@ -66,7 +71,10 @@ export function scanText(text, { brazilian = false } = {}) {
   return kinds;
 }
 
-const isBrazilian = (o) => ["source_id", "sourceId", "source", "batch_id", "batchId"].some((k) => typeof o[k] === "string" && o[k].includes(BRAZIL_SOURCE));
+// an object whose coordinates are withheld (the import's policy flag, on a
+// batch, a card or a call's batch) puts everything under it in the withheld
+// context
+const isBrazilian = (o) => o.coordinates_withheld === true || (o.policy && typeof o.policy === "object" && o.policy.coordinates_withheld === true);
 const isNumberPair = (v) => Array.isArray(v) && v.length >= 2 && typeof v[0] === "number" && typeof v[1] === "number";
 const present = (v) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && !v.length) && !(typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
 
@@ -105,7 +113,7 @@ export function scanValue(value, { where = "$", brazilian = false } = {}) {
     if (typeof lat === "number" && typeof lon === "number" && inBrazil(lat, lon)) add("coordinate in the Brazil box", at);
     for (const [k, x] of Object.entries(v)) {
       const path = `${at}.${k}`;
-      if (k.includes(DERBYSHIRE)) add("derbyshire source", path);
+      if (hasExcluded(k)) add("excluded source", path);
       if (here && present(x) && (POSITION_KEY.test(k) || (LINK_KEY.test(k) && typeof x === "string"))) add("position or map field on a Brazilian card", path);
       walk(x, path, here);
     }
@@ -122,7 +130,7 @@ export function scanFile(path, { sentinels = [] } = {}) {
   const { findings, add } = collector();
   if (buf.includes(0)) {
     const text = buf.toString("latin1");
-    if (text.includes(DERBYSHIRE)) add("derbyshire source", path);
+    if (hasExcluded(text)) add("excluded source", path);
     if (sentinels.some((s) => text.includes(s))) add("synthetic sentinel", path);
     return findings;
   }
@@ -188,5 +196,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     for (const line of report(findings)) console.error(line);
     process.exit(1);
   }
-  console.log(`leak guard: ${files} file(s) scanned; no Derbyshire source, no Brazilian coordinate, no sentinel`);
+  console.log(`leak guard: ${files} file(s) scanned; no excluded source, no withheld coordinate, no sentinel`);
 }
