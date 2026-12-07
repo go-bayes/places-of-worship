@@ -14,9 +14,11 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261208b";
+const CSS_FILE = "./batch-review.css?v=20261208c";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
+// said when an answer is given before the card's guide has arrived; cleared when it does
+const GUIDE_WAIT = "The guide is still loading; answer when it shows.";
 // evidence of fewer characters than this is not evidence
 export const MIN_EVIDENCE = 8;
 // a sample with this many wrong or more is not signed off together (a sample of 20 or more)
@@ -368,7 +370,7 @@ ${card.guideStatus && card.guideStatus !== "approved" ? '<p class="pow-muted br-
   const parked = card.later;
   const shownGroup = effectiveGroup(card);
   return `<p class="br-instruction" id="br-instruction"><span class="br-long">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell.</span><span class="br-short">Read the card, check the place as the guide says, then answer.</span></p>
-<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[shownGroup] || shownGroup)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${parked ? " · Later" : ""}${at.signedOff ? ' · <span data-signed="true">batch signed off together</span>' : ""}</span></div>
+<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${card.seq || at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[shownGroup] || shownGroup)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${parked ? " · Later" : ""}${at.signedOff ? ' · <span data-signed="true">batch signed off together</span>' : ""}</span></div>
 ${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the local screen. You can read its cards here; decide them there.</p>' : ""}
 <div class="br-guides" id="br-guides" aria-busy="${loading}">${guide}</div>
 <section class="br-ask" aria-labelledby="br-question"><p class="br-question" id="br-question"><strong>Is this a place of worship in use now?</strong></p>
@@ -672,13 +674,32 @@ export async function openBatchReview(host) {
         const now = cards.find((x) => x.ref === ref);
         if (now) { v.group = now.group; v.later = now.later; v.decision = now.decision; v.head = v.head || now.head; }
         full.set(ref, v);
-        // the guide paints now, so the settle guard starts again from here
-        if (view === "card" && cards[index] && cards[index].ref === ref) { renderCard(true); appearedAt = performance.now(); }
+        // the guide paints now, so the settle guard starts again from here,
+        // and a line asking the reviewer to wait for it is cleared
+        if (view === "card" && cards[index] && cards[index].ref === ref) {
+          renderCard(true);
+          appearedAt = performance.now();
+          if (statusEl.textContent === GUIDE_WAIT) say("", "");
+        }
       }).catch(() => { fetching.delete(ref); }));
     }
   }
   /** @param {string} ref */
   const cardOf = (ref) => full.get(ref) || cards.find((c) => c.ref === ref) || null;
+
+  // the pinned question box covers the foot of the card's scroll, so the
+  // scroll keeps that much clear (scroll-padding): a line scrolled or
+  // focused into view, such as the end of the guide, stops above the box
+  /** @type {ResizeObserver | null} */
+  let askWatch = null;
+  function watchAsk() {
+    const ask = /** @type {HTMLElement | null} */ (body.querySelector(".br-ask"));
+    const setPad = () => { if (ask) body.style.setProperty("--br-ask-h", `${Math.ceil(ask.getBoundingClientRect().height)}px`); };
+    if (askWatch) askWatch.disconnect();
+    if (!ask) { body.style.removeProperty("--br-ask-h"); return; }
+    setPad();
+    if (typeof ResizeObserver === "function") { askWatch = new ResizeObserver(setPad); askWatch.observe(ask); }
+  }
 
   /** @param {boolean} [refill] the same card again, now complete */
   function renderCard(refill = false) {
@@ -691,6 +712,7 @@ export async function openBatchReview(host) {
     const focusId = refill && document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : "";
     body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: cards.length, reviewLocation: batch.review_location, pending: waiting, signedOff: Boolean(batch.signoff) })}</article>`;
     if (!refill) { appearedAt = performance.now(); waiting = null; }
+    watchAsk();
     restore(card.ref, keep || drafts[card.ref]);
     wireCard(card);
     showOnMap(card);
@@ -789,7 +811,7 @@ export async function openBatchReview(host) {
     if (!card) return;
     // the guide decides what to check and whether a yes needs evidence: no
     // answer is taken before it shows
-    if (!card.full) { say("The guide is still loading; answer when it shows.", "saving"); return; }
+    if (!card.full) { say(GUIDE_WAIT, "saving"); return; }
     const s = snapshot();
     const evidence = s.evidence.trim();
     // a yes with the corrected coordinates filled saves the point: it is the

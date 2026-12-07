@@ -13,7 +13,9 @@ const tracked = execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8" 
 // the batch review's surface: the panel, the backend, its contract and docs,
 // the import and preview tools, and the tests that describe them
 const SURFACE = /(^|\/)(batch-?review|batchReview)[^/]*$|^tools\/batch-review\/|^tools\/portal-kit\/preview\/|^tools\/portal-kit\/fixture\/batch-review\/|^convex\/lib\/pyRandom/i;
-const files = tracked.filter((f) => SURFACE.test(f) && !f.endsWith(".png"));
+// this file holds the patterns' own examples, so it is left out of the scan
+const SELF = "tools/portal-kit/tests/batch-review-public-wording.node-test.mjs";
+const files = tracked.filter((f) => SURFACE.test(f) && !f.endsWith(".png") && f !== SELF);
 
 // the lead's initials, spelt by character code so that this file does not
 // carry them either

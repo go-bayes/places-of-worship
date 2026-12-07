@@ -4,7 +4,7 @@
 /* opaque, and above the map's bars: nothing of the map shows through */
 .br-pane { width: min(600px, 96vw); padding: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); z-index: 60; }
 .br-head { padding: 10px 12px 6px; border-bottom: 1px solid var(--chrome-line); background: var(--surface); flex: none; }
-.br-body { padding: 8px 12px 0; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.br-body { padding: 8px 12px 0; overflow-y: auto; flex: 1 1 auto; min-height: 0; scroll-padding-bottom: calc(var(--br-ask-h, 0px) + 8px); }
 .br-body::after { content: ""; display: block; height: 16px; }
 .br-short { display: none; }
 .br-views { gap: 6px; flex-wrap: wrap; margin: 4px 0; }
