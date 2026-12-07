@@ -1,0 +1,386 @@
+{
+ "schema": "open-case-import/1",
+ "source_id": "fx-synthetic-leads",
+ "note": "synthetic leads only: no real place, name or point",
+ "cases": [
+  {
+   "source_ref": "fx-area-01",
+   "name": "Synthetic Chapel Alder",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "unknown",
+   "source_withholds": false,
+   "sensitivity_queue": "none",
+   "worship_prohibited": false,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-street-01",
+   "name": "Synthetic Chapel Birch",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "street",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "unknown",
+   "source_withholds": false,
+   "sensitivity_queue": "none",
+   "worship_prohibited": false,
+   "rating": "yes",
+   "reasons": [
+    "not_yet_checked",
+    "location_street"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-marae-01",
+   "name": "Synthetic Marae",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "marae",
+   "source_withholds": false,
+   "sensitivity_queue": "none",
+   "worship_prohibited": false,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-wharekarakia-01",
+   "name": "Te Whare Karakia o Synthetic",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "whare_karakia",
+   "source_withholds": false,
+   "sensitivity_queue": "none",
+   "worship_prohibited": false,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-home-01",
+   "name": "Synthetic Chapel Cedar",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "home",
+   "source_withholds": false,
+   "sensitivity_queue": "none",
+   "worship_prohibited": false,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-withheld-01",
+   "name": "Synthetic Chapel Daphne",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "unknown",
+   "source_withholds": true,
+   "sensitivity_queue": "none",
+   "worship_prohibited": false,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-sensitive-01",
+   "name": "Synthetic Chapel Elder",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "unknown",
+   "source_withholds": false,
+   "sensitivity_queue": "private",
+   "worship_prohibited": false,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-concealed-01",
+   "name": "Synthetic Chapel Fern",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "unknown",
+   "source_withholds": false,
+   "sensitivity_queue": "none",
+   "worship_prohibited": true,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-jurisdiction-01",
+   "name": "Synthetic Chapel Gorse",
+   "area_label": "Synthetic Bay",
+   "tradition": "christian",
+   "country_code": "AU",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "unknown",
+   "source_withholds": false,
+   "sensitivity_queue": "none",
+   "worship_prohibited": false,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  },
+  {
+   "source_ref": "fx-unclassifiable-01",
+   "name": "Synthetic Chapel Hebe",
+   "area_label": "Synthetic Bay",
+   "tradition": "not-a-tradition",
+   "country_code": "NZ",
+   "location": {
+    "lat": -41.5,
+    "lon": 173.25
+   },
+   "location_precision": "area",
+   "radius_m": 4000,
+   "placement": {
+    "method": "area_point",
+    "by": "import",
+    "at": "2026-12-08",
+    "source": "synthetic area point"
+   },
+   "venue_type": "unknown",
+   "source_withholds": false,
+   "sensitivity_queue": "none",
+   "worship_prohibited": false,
+   "rating": "probably",
+   "reasons": [
+    "not_yet_checked",
+    "location_coarse",
+    "evidence_thin"
+   ],
+   "credit": {
+    "kind": "source",
+    "label": "Synthetic source"
+   },
+   "private": {
+    "evidence_urls": [
+     "https://example.org/synthetic"
+    ]
+   }
+  }
+ ]
+}
