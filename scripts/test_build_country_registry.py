@@ -72,6 +72,9 @@ class CountryRegistryTest(unittest.TestCase):
         self.assertIn("UK", keys)
         self.assertIn("GB", keys)
         self.assertEqual(len(keys), len(self.doc["countries"]) + 1)  # uk carries gb too
+        # a place's country is its iso code: the united kingdom is gb, never uk
+        iso_for_page = dict(re.findall(r'^  ([A-Z]{2}): "([A-Z]{2})",$', text.split("ISO_FOR_PAGE_CODE", 1)[1], flags=re.M))
+        self.assertEqual(iso_for_page, {"UK": "GB"})
         fj = re.search(r"^  FJ: \{ name: \"Fiji\", west: ([-\d.]+), south: [-\d.]+, east: ([-\d.]+)", text, flags=re.M)
         self.assertIsNotNone(fj)
         west, east = float(fj.group(1)), float(fj.group(2))
