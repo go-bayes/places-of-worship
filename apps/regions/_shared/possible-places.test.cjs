@@ -315,12 +315,14 @@ function interpolate(expr, z) {
 
 // 6. the key's switch: a real checkbox row under the religion list and
 // above the total, on every page (the markup is not gated on a census),
-// unchecked by default; checked below zoom 8 its qualifier says where the
-// rings appear, otherwise that they are not counted
+// unchecked by default and remembered on this device; one switch for the
+// possible or former rings and the open cases, with a legend row for each;
+// checked below zoom 8 its qualifier says where the rings appear, otherwise
+// that they are not counted
 {
   const panel = runtime.slice(runtime.indexOf('<ul id="countsList"></ul>'), runtime.indexOf('<p id="countsFooter"'));
-  assert.match(panel, /<ul id="countsPossible">\s*<li class="count-possible">\s*<label class="legend" for="countsPossibleToggle"><span class="dot dot-possible" aria-hidden="true"><\/span>Possible or former places<\/label>\s*<input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">\s*<span class="count-possible-note" id="countsPossibleNote">not counted<\/span>/);
-  assert.doesNotMatch(panel, /checked/, "unchecked in the markup");
+  assert.match(panel, /<ul id="countsPossible">\s*<li class="count-possible">\s*<label class="legend" for="countsPossibleToggle">Places not yet confirmed<\/label>\s*<input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">\s*<span class="count-possible-note" id="countsPossibleNote">not counted<\/span>\s*<\/li>\s*<li class="count-possible-kind"><span class="dot dot-possible" aria-hidden="true"><\/span>Possible or former<\/li>\s*<li class="count-possible-kind" id="countsOpenCase" hidden><span class="dot dot-open-case" aria-hidden="true"><\/span>Nominated, not yet checked<\/li>/);
+  assert.doesNotMatch(panel, /<input[^>]*\schecked/, "unchecked in the markup");
   const chrome = runtime.slice(runtime.indexOf("root.innerHTML = `"), runtime.indexOf("`;\n})();"));
   assert.ok(chrome.includes('<ul id="countsPossible">') && !/hasCensusConfig[^\n]*countsPossible/.test(chrome), "the row renders on every page");
   // the swatch is the map's mark
@@ -350,14 +352,19 @@ function interpolate(expr, z) {
   live.countsList.style.display = "none";
   live.api.syncPossibleQualifier();
   assert.equal(row.style.display, "none", "below zoom 4 on a computer the row hides with the list");
-  // the checkbox wiring: off by default, and a change sets the state, draws
-  // or hides the rings and updates the qualifier; no toast
+  // the checkbox wiring: off by default (nothing remembered), and a change
+  // sets the state, remembers it, draws or hides the rings and the open
+  // cases and updates the qualifier; no toast
   const block = runtime.slice(runtime.indexOf("{\n  const possibleToggle"), runtime.indexOf("\n}\n", runtime.indexOf("{\n  const possibleToggle")) + 2);
   const listeners = {};
   const toggle = { checked: true, addEventListener: (type, fn) => { listeners[type] = fn; }, focus: () => {} };
   const calls = [];
   const wired = vm.createContext({
     document: { getElementById: (id) => (id === "countsPossibleToggle" ? toggle : null), activeElement: toggle },
+    unconfirmedRemembered: () => false,
+    rememberUnconfirmed: (on) => calls.push(["kept", on]),
+    syncOpenCases: (show) => calls.push(["cases", show]),
+    powPanelOn: () => false,
     placesDotState: { mode: null, future: false, possible: false },
     possibleRingsWanted: () => wired.placesDotState.possible && wired.mode === "all",
     placeSnapshotStale: () => false,
@@ -367,7 +374,7 @@ function interpolate(expr, z) {
     // a screen reader hears the change in one polite line
     announce: (text) => calls.push(["said", text]),
     possibleQualifier: () => "not counted",
-    map: { getZoom: () => 12 },
+    map: { getZoom: () => 12, once: () => calls.push(["once"]) },
     mode: "all"
   });
   vm.runInContext(block, wired);
@@ -375,14 +382,14 @@ function interpolate(expr, z) {
   toggle.checked = true;
   listeners.change();
   assert.equal(wired.placesDotState.possible, true);
-  assert.deepEqual(calls, [["rings", true], ["qualifier"], ["said", "Possible or former places shown as rings, not counted."]]);
+  assert.deepEqual(calls, [["kept", true], ["rings", true], ["cases", true], ["qualifier"], ["said", "Places not yet confirmed shown, not counted."]]);
   wired.mode = "off";
   listeners.change();
-  assert.deepEqual(calls.slice(3, 5), [["rings", false], ["qualifier"]], "points off: no rings even with the switch on");
+  assert.deepEqual(calls.slice(5, 9), [["kept", true], ["rings", false], ["cases", false], ["qualifier"]], "points off: no rings or cases even with the switch on");
   toggle.checked = false;
   wired.mode = "all";
   listeners.change();
-  assert.deepEqual(calls.slice(6), [["rings", false], ["qualifier"], ["said", "Possible or former places hidden."]]);
+  assert.deepEqual(calls.slice(10), [["kept", false], ["rings", false], ["cases", false], ["qualifier"], ["said", "Places not yet confirmed hidden."]]);
   assert.ok(!calls.some(([c]) => c === "toast"), "no toast");
   assert.doesNotMatch(runtime, /POSSIBLE_ZOOM_NOTE|showClickHint\([^)]*zoom in/, "the centre toast is gone");
   checks += 25;
@@ -512,7 +519,8 @@ function interactiveMap(rendered, isMobile) {
     isApproximatePlace: (p) => Boolean(p && p.radius_m),
     datedPlacePopupHtml: (props) => props.name, religionTags: null,
     loadPulotuData: async () => ({ data: {} }), pulotuColourExpression: () => "#fff",
-    PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false
+    PULOTU_GROUPS: [], safeHttpUrl: () => "", pulotuHandlersAttached: false,
+    unconfirmedRemembered: () => false, rememberUnconfirmed() {}, syncOpenCases() {}, powPanelOn: () => false
   });
   const mapListener = (event) => {
     const start = runtime.indexOf(`map.on("${event}", () => {`);

@@ -354,12 +354,19 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
       <details id="counts-more" class="counts-more">
         <summary>Compare and more</summary>
         <div id="counts-more-body">
+          <!-- one switch for the places not yet confirmed: possible or former
+               buildings from openstreetmap and, where the map may call the
+               backend, open cases (nominated, not yet checked). the legend
+               keeps the two apart; neither is counted. off by default and
+               remembered on this device -->
           <ul id="countsPossible">
             <li class="count-possible">
-              <label class="legend" for="countsPossibleToggle"><span class="dot dot-possible" aria-hidden="true"></span>Possible or former places</label>
+              <label class="legend" for="countsPossibleToggle">Places not yet confirmed</label>
               <input id="countsPossibleToggle" type="checkbox" aria-describedby="countsPossibleNote">
               <span class="count-possible-note" id="countsPossibleNote">not counted</span>
             </li>
+            <li class="count-possible-kind"><span class="dot dot-possible" aria-hidden="true"></span>Possible or former</li>
+            <li class="count-possible-kind" id="countsOpenCase" hidden><span class="dot dot-open-case" aria-hidden="true"></span>Nominated, not yet checked</li>
           </ul>
           <p id="countsNone" class="counts-note" hidden></p>
         </div>
@@ -4073,6 +4080,75 @@ function syncPossiblePlaces(show, stale = false) {
     map.setLayoutProperty(id, "visibility", show ? "visible" : "none");
     map.setPaintProperty(id, "circle-stroke-opacity", stale ? 0.45 : 1);
   });
+}
+// ---- open cases ----------------------------------------------------------
+// places nominated or found by discovery that no reviewer has checked
+// (open-cases.js). the module loads after the map's first idle, only while
+// the key's switch for places not yet confirmed is on, and only where the
+// development switch lets a backend through (powPanelOn): on religionmap.org
+// nothing loads and no request is made. never counted
+// var, not let: the dot mode's sync may ask before this line has run
+var openCasesLoad = null;
+var openCasesIdle = false;
+map.once("idle", () => {
+  openCasesIdle = true;
+  if (placesDotState.possible) syncOpenCases(possibleRingsWanted());
+});
+function openCasesHost() {
+  return {
+    map, maplibregl,
+    backend: powPanelBackend(),
+    traditions: countLabels.map((c) => c.key),
+    traditionColour,
+    traditionWords: (key) => traditionWords(key, countLabels),
+    radiusWords: areaRadiusWords,
+    theme: () => (document.documentElement.getAttribute("data-theme-effective") === "light" ? "light" : "dark"),
+    signedIn: powSessionSaved,
+    token: () => {
+      try { return JSON.parse(localStorage.getItem(powSessionKey()) || "{}").token || null; } catch { return null; }
+    },
+    signInHref: (caseId) => {
+      try { sessionStorage.setItem("pow:return-open-case", String(caseId)); } catch {}
+      return powSignInHref();
+    },
+    trackPopup: (popup) => trackPlacePopup(popup),
+    beforeId: () => (map.getLayer(LAYERS.places) ? LAYERS.places : undefined),
+    dotAt: (point) => {
+      if (!map.getLayer(LAYERS.places)) return false;
+      const box = [[point.x - 12, point.y - 12], [point.x + 12, point.y + 12]];
+      return map.queryRenderedFeatures(box, { layers: [LAYERS.places] }).length > 0;
+    },
+    onHelp: openCaseHelp,
+    announce
+  };
+}
+function syncOpenCases(show) {
+  if (!powPanelOn()) return;
+  if (show && !openCasesLoad) {
+    if (!openCasesIdle) return;
+    openCasesLoad = import(new URL("../regions/_shared/open-cases.js?v=20261208a", new URL(SHARED_BASE, location.href)).href)
+      .then((m) => m.start(openCasesHost()))
+      .catch((err) => { console.warn("open cases did not load", err); return null; });
+  }
+  if (openCasesLoad) openCasesLoad.then((cases) => { if (cases) cases.setOn(show); });
+}
+// "Can you help?" from an open case, signed in: the contribute panel's
+// report form opens with the case attached. the attachment is on the form
+// (data-open-case) and announced as an event, for the signed-in panel
+function openCaseHelp(c) {
+  const form = document.getElementById("contribute-report");
+  if (!form) return;
+  form.dataset.openCase = c.id;
+  let line = document.getElementById("report-open-case");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "report-open-case";
+    line.className = "invited-note report-open-case";
+    form.insertBefore(line, form.querySelector(".invited-actions"));
+  }
+  line.textContent = `About: ${c.name || "a place nominated, not yet checked"} (nominated, not yet checked).`;
+  document.dispatchEvent(new CustomEvent("pow:open-case-help", { detail: { id: c.id } }));
+  setContributeOpen(true);
 }
 // the rings are switched on, but the camera is below their first zoom
 function possibleWaitingForZoom(on, zoom) {
@@ -12073,6 +12149,7 @@ function syncPlaceDotEra() {
   }
   // the possible or former rings go with the september snapshot dots
   syncPossiblePlaces(possibleRingsWanted(mode), stale);
+  if (typeof syncOpenCases === "function") syncOpenCases(possibleRingsWanted(mode));
   syncPointsControl(mode);
   syncKeyToDots(mode);
 }
@@ -12999,22 +13076,43 @@ if (censusSourceSelect && RC.pulotuCultures) {
   }
 }
 
-// the key's possible-or-former switch (every page, the global map too): the
-// rings follow it beside the snapshot dots, and its qualifier says where
-// they appear or that they are not counted
+// the key's switch for places not yet confirmed (every page, the global map
+// too): the possible or former rings and, where the backend may be called,
+// the open cases follow it beside the snapshot dots, and its qualifier says
+// where they appear or that they are not counted. off by default; the
+// choice is remembered on this device
+const UNCONFIRMED_KEY = "pow:unconfirmed-places:v1";
+function unconfirmedRemembered() {
+  try { return localStorage.getItem(UNCONFIRMED_KEY) === "1"; } catch { return false; }
+}
+function rememberUnconfirmed(on) {
+  try { if (on) localStorage.setItem(UNCONFIRMED_KEY, "1"); else localStorage.removeItem(UNCONFIRMED_KEY); } catch {}
+}
 {
   const possibleToggle = document.getElementById("countsPossibleToggle");
   if (possibleToggle) {
-    possibleToggle.checked = false;
+    possibleToggle.checked = unconfirmedRemembered();
+    placesDotState.possible = possibleToggle.checked;
+    // a remembered switch draws once the map has its style
+    if (possibleToggle.checked) map.once("idle", () => {
+      syncPossiblePlaces(possibleRingsWanted(), placeSnapshotStale());
+      syncOpenCases(possibleRingsWanted());
+      syncPossibleQualifier();
+    });
     possibleToggle.addEventListener("change", () => {
       placesDotState.possible = possibleToggle.checked;
+      rememberUnconfirmed(possibleToggle.checked);
       syncPossiblePlaces(possibleRingsWanted(), placeSnapshotStale());
+      syncOpenCases(possibleRingsWanted());
       syncPossibleQualifier();
-      announce(possibleToggle.checked ? `Possible or former places shown as rings, ${possibleQualifier(true, map.getZoom())}.` : "Possible or former places hidden.");
+      announce(possibleToggle.checked ? `Places not yet confirmed shown, ${possibleQualifier(true, map.getZoom())}.` : "Places not yet confirmed hidden.");
       // the switch keeps focus whatever the map redraws
       if (document.activeElement !== possibleToggle && typeof possibleToggle.focus === "function") possibleToggle.focus({ preventScroll: true });
     });
   }
+  // the open-case row shows only where open cases can load
+  const openRow = document.getElementById("countsOpenCase");
+  if (openRow) openRow.hidden = !powPanelOn();
 }
 
 // a places tile arriving after the last move can turn the counts from a
