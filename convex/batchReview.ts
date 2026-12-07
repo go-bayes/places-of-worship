@@ -61,7 +61,7 @@ function assertPreviewDeployment(): void {
 
 // the caller: an active reviewer or lead, the account the page was opened
 // under, and for a workos sign-in one through the reviewers' organisation
-async function requireDecider(ctx: MutationCtx, expectedUserKey: string): Promise<{ user: Doc<"users">; actor: Actor }> {
+export async function requireDecider(ctx: MutationCtx, expectedUserKey: string): Promise<{ user: Doc<"users">; actor: Actor }> {
   const user = await requireUser(ctx, DECIDERS);
   const userKey = pseudonymOf(user._id);
   if (expectedUserKey !== userKey) throw new Error("This was opened by another account. Reload the page to continue as the account now signed in.");
