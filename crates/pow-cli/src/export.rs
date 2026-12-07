@@ -2078,6 +2078,28 @@ fn verify_place_changes(
                 );
             }
         }
+        // the release's own record of the generalised location is rounded to
+        // the precision it states, as the row's location is
+        if let Some(generalised) = row
+            .get("release")
+            .and_then(|release| release.get("generalised"))
+            .filter(|g| !g.is_null())
+        {
+            let rounded = generalised
+                .get("precision")
+                .and_then(Value::as_str)
+                .is_some_and(|p| generalised_at(generalised.get("location"), p));
+            if !rounded {
+                push_error(
+                    errors,
+                    "place_changes",
+                    Some(PLACE_CHANGES_FILE),
+                    format!(
+                        "change {serial} records a generalised location that is not rounded to its stated precision"
+                    ),
+                );
+            }
+        }
         // no text a person typed is published: every field outside the
         // published schema is refused by name, in any lane
         let refusals = row_publication_refusals(row, &denominations);
@@ -2725,6 +2747,26 @@ mod tests {
             row["location"] = location;
             let dir = unique_temp_dir(&format!("place-changes-lane3-precision-{i}"));
             place_change_bundle(&dir, &[row], &[10005]);
+            let report = verify_bundle(&dir).expect("verify");
+            assert_eq!(report.valid, valid, "case {i}: {:?}", report.errors);
+        }
+    }
+
+    #[test]
+    fn a_release_records_its_generalised_location_rounded() {
+        for (i, (location, valid)) in [
+            (json!({"lat": -41.2865, "lon": 174.7762}), false),
+            (json!({"lat": -41.29, "lon": 174.7762}), false),
+            (json!({"lat": -41.29, "lon": 174.78}), true),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut row = public_row(10009, 3);
+            row["release"]["generalised"] =
+                json!({"precision": "about 1 km (0.01 degree)", "location": location});
+            let dir = unique_temp_dir(&format!("place-changes-release-generalised-{i}"));
+            place_change_bundle(&dir, &[row], &[10009]);
             let report = verify_bundle(&dir).expect("verify");
             assert_eq!(report.valid, valid, "case {i}: {:?}", report.errors);
         }
