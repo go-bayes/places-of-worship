@@ -57,7 +57,7 @@
 .br-checks { border: 0; padding: 0; margin: 0; }
 .br-check { display: flex; align-items: flex-start; gap: 8px; min-height: 30px; padding: 3px 0; font-size: var(--fs-chrome); color: var(--ink); cursor: pointer; }
 .br-check input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--action); }
-.br-draft { font-style: italic; }
+.br-draft { font-style: italic; font-weight: 400; color: var(--muted); font-size: var(--fs-chrome-xs); }
 .br-later-row { align-items: center; gap: 8px; margin: 6px 0; font-size: var(--fs-chrome-xs); flex-wrap: nowrap; }
 .br-later-row .pow-btn { flex: none; min-height: 36px; }
 .br-later-line { color: var(--ink); flex: 1 1 auto; min-width: 0; }
@@ -104,7 +104,10 @@
   .br-head .pow-row { margin: 0; }
   .br-hold { margin: 0; }
   .br-later-row { margin: 4px 0; }
-  .br-evidence-field textarea { min-height: 2.6rem; }
+  .br-evidence-field textarea { min-height: 2.4rem; }
+  .br-ask { padding: 6px 8px; margin: 4px 0; }
+  .br-question { margin: 0 0 4px; font-size: 1rem; }
+  .br-guide h4, .br-guides > h4, .br-checks legend { margin: 4px 0 2px; }
   .br-head .pow-queue-head { gap: 6px; margin: 0; flex-wrap: nowrap; }
   .br-head h2 { font-size: 1rem; margin: 0; }
   .br-head .pow-btn { min-height: 32px; padding: 0 8px; font-size: var(--fs-chrome-xs); }

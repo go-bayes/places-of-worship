@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261208c";
+const CSS_FILE = "./batch-review.css?v=20261208d";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -31,6 +31,10 @@ export const wrongAllowed = (n) => (n >= 20 ? 2 : Math.floor(Math.max(0, n) / 10
 const allowedText = (n) => (wrongAllowed(n) === 0 ? "none" : `at most ${wrongAllowed(n)}`);
 // full cards fetched ahead of the one on screen
 const PREFETCH = 4;
+// the first page of a batch's slim cards is small, so its first card paints
+// at once; the rest load behind it in pages of PAGE_CARDS
+const FIRST_PAGE = 40;
+const PAGE_CARDS = 200;
 const OUTBOX_PREFIX = "powBatchOutbox:v1:";
 const DETAILS_KEY = "powBatchDetails:v1";
 // the sample's right and wrong marks, kept on this device until the sign-off
@@ -90,7 +94,7 @@ const words = (s) => String(s || "").replace(/_/g, " ");
  *   location: { latitude: number, longitude: number } | null, coordinatesPrivate: boolean, tiles: string | null, flags: string[], holds: string[],
  *   why: string[], howToCheck: Check[], doNotRely: string[], guideStatus: string | null, needsEvidenceOnYes: boolean | null,
  *   fullRelease: boolean, noFreshJudgment: boolean, licence: { status: string, line: string }, later: boolean, decision: string | null,
- *   head: string | null, links: { label: string, url: string }[], details: { label: string, value: string }[], full: boolean }} Card
+ *   head: string | null, links: { label: string, url: string }[], details: { label: string, value: string }[], full: boolean, signed: boolean, sampleWrong: boolean }} Card
  */
 
 /** a row of batchCards (slim) or card (full), in the panel's terms; the
@@ -113,7 +117,14 @@ export function cardView(row, batch) {
     seq: Number(row.seq ?? 0),
     cardHash: String(row.card_hash || ""),
     digest: String(row.preview_card_digest || ""),
-    group: String(row.list_group || row.group || "needs_you"),
+    // the backend's list group, less a park with Later (effectiveGroup adds
+    // that back, so undoing Later in the session returns the card to Ready)
+    group: (() => {
+      const listed = String(row.list_group || row.group || "needs_you");
+      return row.later && row.group === "ready" && listed === "needs_you" && !row.sample_wrong ? "ready" : listed;
+    })(),
+    signed: Boolean(row.signed),
+    sampleWrong: Boolean(row.sample_wrong),
     name: String(c.name ?? row.name ?? "Unnamed place"),
     municipality: String(c.municipality ?? row.municipality ?? ""),
     location: !nameOnly && Number.isFinite(lat) && Number.isFinite(lon) ? { latitude: lat, longitude: lon } : null,
@@ -265,6 +276,15 @@ export function backendApi(call) {
       }
       return rows;
     },
+    /** one page of slim cards: the rows and where the next page starts (null at the end)
+     * @param {string} batch_id @param {number | null} after @param {number} limit */
+    batchCardsPage: async (batch_id, after, limit) => {
+      /** @type {any} */
+      const args = { batch_id, limit };
+      if (after !== null) args.after_seq = after;
+      const page = await call("query", PATHS.batchCards, args);
+      return { rows: rowsOf(page), next: page && page.next_seq !== null && page.next_seq !== undefined ? Number(page.next_seq) : null };
+    },
     /** @param {string} batch_id @param {string} candidate_ref */
     card: (batch_id, candidate_ref) => call("query", PATHS.card, { batch_id, candidate_ref }),
     /** @param {string} batch_id @param {string} candidate_ref */
@@ -347,7 +367,7 @@ function mapLinks(loc) {
  * box stay pinned at the foot of the card's scroll (br-ask), so the guide,
  * its tick boxes and Later are in view when a card opens; the facts, the
  * location correction, the map links and Details follow
- * @param {Card} card @param {{ index: number, total: number, reviewLocation: string, pending: string | null, signedOff?: boolean }} at */
+ * @param {Card} card @param {{ index: number, total: number, reviewLocation: string, pending: string | null, signedOff?: boolean, remaining?: number | null }} at */
 export function cardHtml(card, at) {
   const readOnly = at.reviewLocation !== "preview";
   const loading = !card.full;
@@ -363,14 +383,19 @@ export function cardHtml(card, at) {
     : '<h4>How to check</h4><p class="pow-muted">No checking guide for this source yet.</p>';
   const guide = loading
     ? '<p class="br-guide-loading" id="br-guide-loading" role="status">Loading the guide…</p>'
-    : `<section class="br-guide" id="br-why"><h4>Why you're seeing it</h4>${list(whyLines(card))}</section>
+    : `<section class="br-guide" id="br-why"><h4>Why you're seeing it${card.guideStatus && card.guideStatus !== "approved" ? ' <span class="br-draft" id="br-guide-draft">· <span class="br-long">checking guide: draft, not yet approved by the project lead</span><span class="br-short">draft guide, not yet approved</span></span>' : ""}</h4>${list(whyLines(card))}</section>
 <section class="br-guide" id="br-how">${checks}</section>
-<section class="br-guide" id="br-dont"><h4>Don't rely on</h4>${list(card.doNotRely)}</section>
-${card.guideStatus && card.guideStatus !== "approved" ? '<p class="pow-muted br-draft" id="br-guide-draft">Checking guide: draft, not yet approved by the project lead.</p>' : ""}`;
+<section class="br-guide" id="br-dont"><h4>Don't rely on</h4>${list(card.doNotRely)}</section>`;
   const parked = card.later;
   const shownGroup = effectiveGroup(card);
-  return `<p class="br-instruction" id="br-instruction"><span class="br-long">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell.</span><span class="br-short">Read the card, check the place as the guide says, then answer.</span></p>
-<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${card.seq || at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[shownGroup] || shownGroup)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${parked ? " · Later" : ""}${at.signedOff ? ' · <span data-signed="true">batch signed off together</span>' : ""}</span></div>
+  // after a group sign-off each card says whether the sign-off covers it
+  const signed = !at.signedOff ? ""
+    : card.signed ? ' · <span data-signed="true">signed off together</span>'
+    : card.sampleWrong ? ' · <span data-signed="false">marked wrong in the sample, so not in the sign-off</span>'
+    : ' · <span data-signed="false">not in the sign-off</span>';
+  const remaining = typeof at.remaining === "number" ? ` · <span class="br-remaining" id="br-remaining" data-remaining="${at.remaining}">${remainingText(at.remaining)}</span>` : "";
+  return `<p class="br-instruction" id="br-instruction"><span class="br-long">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell.</span><span class="br-short">Check the place as the guide says, then answer.</span></p>
+<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${card.seq || at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[shownGroup] || shownGroup)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${parked ? " · Later" : ""}${signed}${remaining}</span></div>
 ${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the local screen. You can read its cards here; decide them there.</p>' : ""}
 <div class="br-guides" id="br-guides" aria-busy="${loading}">${guide}</div>
 <section class="br-ask" aria-labelledby="br-question"><p class="br-question" id="br-question"><strong>Is this a place of worship in use now?</strong></p>
@@ -456,10 +481,17 @@ ${supersedes && e.kind !== "correction" ? `<div class="br-supersedes">Supersedes
   }).join("")}</ol>`;
 }
 
-/** @param {any} v */
-export function chainHtml(v) {
+/** how many Needs you cards are left to answer, in words
+ * @param {number} n */
+export const remainingText = (n) => (n === 0 ? "Needs you: none left" : `Needs you: ${n} left`);
+
+/** the chain's check; in a card's history the count is the batch's, and says so
+ * @param {any} v @param {number | null} [cardEntries] */
+export function chainHtml(v, cardEntries = null) {
   if (!v) return '<p class="br-chain" data-chain="unknown">Chain: not checked.</p>';
-  if (v.ok) return `<p class="br-chain" data-chain="ok"><span aria-hidden="true">✓</span> Chain verified: ${count(Number(v.count ?? v.entries ?? 0), "entry", "entries")}, each naming the one before.</p>`;
+  const n = Number(v.count ?? v.entries ?? 0);
+  if (v.ok && cardEntries !== null) return `<p class="br-chain" data-chain="ok"><span aria-hidden="true">✓</span> Batch chain verified: ${count(n, "entry", "entries")} across the whole batch (${cardEntries} of them this card's), each naming the one before.</p>`;
+  if (v.ok) return `<p class="br-chain" data-chain="ok"><span aria-hidden="true">✓</span> Chain verified: ${count(n, "entry", "entries")}, each naming the one before.</p>`;
   const at = v.first_break || {};
   return `<p class="br-chain" data-chain="broken"><span aria-hidden="true">✗</span> Chain broken at entry ${esc(at.seq ?? "?")}${at.reason ? `: ${esc(at.reason)}` : ""}. Nothing after it can be trusted until the lead checks it.</p>`;
 }
@@ -636,30 +668,82 @@ export async function openBatchReview(host) {
     /** @type {HTMLElement | null} */ (body.querySelector(".br-batch"))?.focus();
   }
 
+  // the batch's slim cards: the first page paints its first actionable card
+  // (Needs you, not parked) at once; the later pages load behind it, and the
+  // card on screen keeps its place as they join the panel's order
+  let opening = 0;
+  let loadedAll = true;
+  /** @type {Promise<void>} */
+  let loaded = Promise.resolve();
   /** @param {any} b */
   async function openBatch(b) {
     batch = b;
     full.clear();
     fetching.clear();
+    draw = null;
+    results = {};
+    cards = [];
+    index = 0;
+    const token = (opening += 1);
+    loadedAll = false;
+    /** @type {() => void} */
+    let done = () => {};
+    loaded = new Promise((r) => { done = r; });
     body.innerHTML = '<p class="pow-muted" role="status">Loading the cards…</p>';
     view = "card";
     renderViews();
-    let rows;
-    try {
-      rows = await api.batchCards(b.batch_id);
-    } catch (err) {
-      body.innerHTML = `<p class="pow-error" role="alert">The cards did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
-      return;
+    let painted = false;
+    /** @type {number | null} */
+    let after = null;
+    for (;;) {
+      let page;
+      try {
+        page = await api.batchCardsPage(b.batch_id, after, painted || after !== null ? PAGE_CARDS : FIRST_PAGE);
+      } catch (err) {
+        if (token !== opening) { done(); return; }
+        const text = `The cards did not load: ${err instanceof Error ? err.message : String(err)}`;
+        if (!painted) body.innerHTML = `<p class="pow-error" role="alert">${esc(text)}</p>`;
+        else say(`${text}. Reopen the batch to load the rest.`, "error");
+        loadedAll = true;
+        done();
+        return;
+      }
+      if (token !== opening || batch !== b) { done(); return; }
+      const here = painted && cards[index] ? cards[index].ref : null;
+      const fresh = page.rows.map((r) => cardView(r, b));
+      for (const c of fresh) if (c.full) full.set(c.ref, c);
+      cards = cards.concat(fresh);
+      // unsent writes of this batch keep their place: the card shows as decided
+      for (const p of box.read()) if (p.batch_id === b.batch_id && fresh.some((c) => c.ref === p.ref)) applyLocal(p);
+      cards = sortCards(cards);
+      if (here) index = Math.max(0, cards.findIndex((c) => c.ref === here));
+      const last = page.next === null;
+      if (!painted && (last || cards.some((c) => effectiveGroup(c) === "needs_you" && !c.later))) {
+        painted = true;
+        index = 0;
+        say(unsentLine(), box.read().length ? "error" : "");
+        if (view === "card") renderCard();
+        void flush();
+      }
+      if (last) break;
+      after = page.next;
     }
-    cards = rows.map((r) => cardView(r, b));
-    for (const c of cards) if (c.full) full.set(c.ref, c);
-    // unsent writes of this batch keep their place: the card shows as decided
-    for (const p of box.read()) if (p.batch_id === b.batch_id) applyLocal(p);
-    cards = sortCards(cards);
-    index = 0;
-    say(unsentLine(), box.read().length ? "error" : "");
-    renderCard();
-    void flush();
+    loadedAll = true;
+    done();
+    if (view === "card") updateRemaining();
+  }
+  // the cards still to answer in Needs you (a can't tell stays there, as on
+  // the local screen): counted on this device once every card is loaded,
+  // the backend's count until then
+  function remaining() {
+    if (!batch) return null;
+    if (!loadedAll) return batch.counts && typeof batch.counts.needs_you === "number" ? batch.counts.needs_you : null;
+    return cards.filter((c) => effectiveGroup(c) === "needs_you" && c.decision !== ANSWERS.yes && c.decision !== ANSWERS.no).length;
+  }
+  function updateRemaining() {
+    const el = body.querySelector("#br-remaining");
+    const n = remaining();
+    if (el && n !== null) { el.textContent = remainingText(n); el.setAttribute("data-remaining", String(n)); }
   }
 
   // ---- cards -------------------------------------------------------------------------
@@ -710,7 +794,7 @@ export async function openBatchReview(host) {
     const card = cardOf(slim.ref) || slim;
     const keep = refill ? snapshot() : null;
     const focusId = refill && document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : "";
-    body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: cards.length, reviewLocation: batch.review_location, pending: waiting, signedOff: Boolean(batch.signoff) })}</article>`;
+    body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: Number(batch.card_count) || cards.length, reviewLocation: batch.review_location, pending: waiting, signedOff: Boolean(batch.signoff), remaining: remaining() })}</article>`;
     if (!refill) { appearedAt = performance.now(); waiting = null; }
     watchAsk();
     restore(card.ref, keep || drafts[card.ref]);
@@ -901,12 +985,31 @@ export async function openBatchReview(host) {
     waiting = null;
     say(`Saving… ${p.label}`, "saving");
     const undoLater = p.op === "later" && p.args.undo;
+    // a decision changes the draw's population: the next sample view draws again
+    if (p.op === "decide") draw = null;
     cards = sortCards(cards);
     const at = (/** @type {string | null} */ ref) => cards.findIndex((c) => c.ref === ref);
     if (undoLater) { index = Math.max(0, at(p.ref)); renderCard(); }
     else {
       const next = nextRef ? cards[at(nextRef)] : null;
-      if (next && (!wasNeeds || effectiveGroup(next) === "needs_you")) { index = at(nextRef); renderCard(); }
+      // while later pages load, a parked card or the end of Needs you among
+      // the cards loaded so far waits for the rest, so no card is skipped
+      if (next && (!wasNeeds || effectiveGroup(next) === "needs_you") && (loadedAll || !next.later || Boolean(here && here.later))) { index = at(nextRef); renderCard(); }
+      else if (wasNeeds && !loadedAll) {
+        index = Math.max(0, at(p.ref));
+        view = "done";
+        body.innerHTML = '<p class="pow-muted" role="status" id="br-loading-rest">Loading the rest of the batch…</p>';
+        const ref = p.ref;
+        const b = batch;
+        void loaded.then(() => {
+          if (batch !== b || view !== "done" || !body.querySelector("#br-loading-rest")) return;
+          const i = cards.findIndex((c) => c.ref === ref);
+          const following = cards[i + 1];
+          view = "card";
+          if (following && effectiveGroup(following) === "needs_you") { index = i + 1; renderCard(); }
+          else { index = Math.max(0, i); renderDone(); }
+        });
+      }
       else if (wasNeeds) { index = Math.max(0, at(p.ref)); renderDone(); }
       else { index = Math.max(0, at(p.ref)); renderCard(); }
     }
@@ -935,7 +1038,14 @@ export async function openBatchReview(host) {
 
   // sends what waits, oldest first; a refusal puts its card back, a lost
   // connection keeps it for later
-  async function flush() {
+  /** @type {Promise<void> | null} */
+  let flushing = null;
+  // one pass at a time; a caller during a pass waits for that pass
+  function flush() {
+    if (!flushing) flushing = flushPass().finally(() => { flushing = null; });
+    return flushing;
+  }
+  async function flushPass() {
     if (sending) return;
     sending = true;
     clearTimeout(retryTimer);
@@ -1029,7 +1139,7 @@ export async function openBatchReview(host) {
       if (view !== "card-history") return;
       card = cardOf(slim.ref) || card;
       const pending = box.read().filter((p) => p.ref === card.ref).map((p) => `<li class="br-unsent">${esc(p.label)}: not yet confirmed</li>`).join("");
-      body.innerHTML = `<h3 class="pow-h" id="br-history-title" tabindex="-1">History: ${esc(card.name)} <span class="pow-muted">(card ${esc(card.seq)}${card.municipality ? `, ${esc(card.municipality)}` : ""})</span></h3>${chainHtml(chain)}<p class="pow-muted">Newest first. A correction is a new entry naming the one it supersedes; nothing is rewritten.</p>${pending ? `<ul>${pending}</ul>` : ""}${historyHtml(entries, card)}`;
+      body.innerHTML = `<h3 class="pow-h" id="br-history-title" tabindex="-1">History: ${esc(card.name)} <span class="pow-muted">(card ${esc(card.seq)}${card.municipality ? `, ${esc(card.municipality)}` : ""})</span></h3>${chainHtml(chain, entries.length)}<p class="pow-muted">Newest first. A correction is a new entry naming the one it supersedes; nothing is rewritten.</p>${pending ? `<ul>${pending}</ul>` : ""}${historyHtml(entries, card)}`;
     } catch (err) {
       body.innerHTML = `<p class="pow-error" role="alert">The history did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
     }
@@ -1074,16 +1184,68 @@ export async function openBatchReview(host) {
   let results = {};
   /** @type {any} */
   let draw = null;
+  // how many cards the last sign-off sent back to Needs you (its answer's wrong_refs)
+  let wrongBack = 0;
+  // after a sign-off: the backend's groups, the signed set and the sample's
+  // wrong marks replace the panel's, without reopening the batch
+  /** @param {any} b */
+  async function regroup(b) {
+    /** @type {any[]} */
+    const rows = [];
+    /** @type {number | null} */
+    let after = null;
+    try {
+      for (let i = 0; i < 1000; i += 1) {
+        const page = await api.batchCardsPage(b.batch_id, after, PAGE_CARDS);
+        rows.push(...page.rows);
+        if (page.next === null) break;
+        after = page.next;
+      }
+    } catch { return; }
+    if (batch !== b) return;
+    const byRef = new Map(rows.map((r) => [String(r.candidate_ref), cardView(r, b)]));
+    const here = cards[index] ? cards[index].ref : null;
+    for (const c of [...cards, ...full.values()]) {
+      const v = byRef.get(c.ref);
+      if (!v) continue;
+      c.signed = v.signed;
+      c.sampleWrong = v.sampleWrong;
+      if (!box.read().some((p) => p.ref === c.ref)) c.group = v.group;
+    }
+    cards = sortCards(cards);
+    if (here) index = Math.max(0, cards.findIndex((c) => c.ref === here));
+    pane.dataset.regrouped = String(Number(pane.dataset.regrouped || 0) + 1);
+    if (view === "card") renderCard(true);
+    else if (view === "signoff") void renderSignoff();
+  }
   async function renderSignoff() {
     if (batch.signoff) {
-      // a signed-off batch offers no second draw; History holds the sign-off
+      // a signed-off batch offers no second draw; History holds the sign-off.
+      // the cards its sample marked wrong are not signed: they need you
+      const wrongCards = cards.filter((c) => c.sampleWrong && c.decision !== ANSWERS.yes && c.decision !== ANSWERS.no);
+      const n = Math.max(wrongCards.length, cards.length ? 0 : wrongBack);
       body.innerHTML = `<h3 class="pow-h" id="br-signoff-title" tabindex="-1">Sample and sign-off</h3>
 <p class="br-signed" data-signed="true"><strong>Signed off together</strong>${batch.signoff.at ? ` on ${esc(localTime(batch.signoff.at))}` : ""}${batch.signoff.draw ? ` (draw ${esc(batch.signoff.draw)})` : ""}. Nothing more to draw; the sign-off is in Batch history.</p>
-<button type="button" class="pow-btn pow-btn-quiet" data-view-go="batch-history">Open Batch history</button>`;
+${n ? `<p class="br-wrong-back" id="br-wrong-back" data-wrong-back="${n}">${esc(count(n, "card marked wrong in the sample is", "cards marked wrong in the sample are"))} not in the sign-off: ${n === 1 ? "it is" : "they are"} back in Needs you, unsigned, to decide one by one.</p>` : ""}
+<div class="pow-row br-done-acts">${wrongCards.length ? '<button type="button" class="pow-btn" data-act="decide-wrong">Decide them</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" data-view-go="batch-history">Open Batch history</button></div>`;
       body.querySelector('[data-view-go="batch-history"]')?.addEventListener("click", () => setView("batch-history"));
+      body.querySelector('[data-act="decide-wrong"]')?.addEventListener("click", () => { const i = cards.findIndex((c) => c.sampleWrong && c.decision !== ANSWERS.yes && c.decision !== ANSWERS.no); if (i >= 0) { index = i; setView("card"); } });
       return;
     }
     body.innerHTML = '<h3 class="pow-h">Sample and sign-off</h3><p class="pow-muted" role="status">Drawing the sample…</p>';
+    // the draw is taken from the batch as the backend holds it: decisions
+    // still on their way are saved first, so a card decided one by one has
+    // left the population before the sample is drawn
+    const mine = () => box.read().filter((p) => batch && p.batch_id === batch.batch_id).length;
+    if (mine()) {
+      draw = null;
+      await flush();
+      if (view !== "signoff") return;
+      if (mine()) {
+        body.innerHTML = `<h3 class="pow-h" id="br-signoff-title" tabindex="-1">Sample and sign-off</h3><p class="br-refusal" id="br-signoff-why" role="status">${esc(count(mine(), "decision is", "decisions are"))} not yet saved. The sample is drawn once they reach the backend, so it covers the batch as it stands.</p>`;
+        return;
+      }
+    }
     try {
       if (!draw || draw.batch_id !== batch.batch_id) { draw = await api.sampleDraw(batch.batch_id); draw.batch_id = batch.batch_id; results = readMarks(); }
     } catch (err) {
@@ -1142,14 +1304,29 @@ export async function openBatchReview(host) {
     if (refusal) { say(`Not signed off: ${refusal}`, "error"); return; }
     say("Signing off…", "saving");
     try {
+      const wrongRefs = sample.filter((c) => results[c.candidate_ref] === "wrong").map((c) => c.candidate_ref);
       const done = await api.signOff({ batch_id: batch.batch_id, draw: draw.draw ?? 1, sample_results: sample.map((c) => ({ candidate_ref: c.candidate_ref, wrong: results[c.candidate_ref] === "wrong" })), client_key: newClientKey() });
-      say(`Saved: the batch is signed off together (${sample.filter((c) => results[c.candidate_ref] === "wrong").length} wrong of ${sample.length}).`, "ok");
       batch.signoff = { entry_hash: done && done.entry_hash, at: Date.now(), draw: draw.draw ?? 1 };
       try { localStorage.removeItem(marksKey()); } catch {}
       draw = null;
       results = {};
+      // the open session regroups at once: the cards marked wrong are not
+      // signed and need a reviewer one by one, so they join Needs you; the
+      // backend's groups then replace the panel's, card by card
+      const backWrong = done && Array.isArray(done.wrong_refs) ? done.wrong_refs.map(String) : wrongRefs;
+      wrongBack = backWrong.length;
+      const rightRefs = sample.map((c) => c.candidate_ref).filter((ref) => !backWrong.includes(ref));
+      for (const c of [...cards, ...full.values()]) {
+        if (backWrong.includes(c.ref)) { c.sampleWrong = true; c.signed = false; if (c.group === "ready") c.group = "needs_you"; }
+        else if (rightRefs.includes(c.ref)) { c.signed = true; c.group = "other"; }
+      }
+      cards = sortCards(cards);
+      say(`Saved: the batch is signed off together (${wrongRefs.length} wrong of ${sample.length}).${backWrong.length ? ` ${count(backWrong.length, "card marked wrong in the sample now needs", "cards marked wrong in the sample now need")} you, unsigned.` : ""}`, "ok");
       if (view === "signoff") { await renderSignoff(); /** @type {HTMLElement | null} */ (body.querySelector("#br-signoff-title"))?.focus(); }
+      void regroup(batch);
     } catch (err) {
+      // a refused sign-off may mean the batch changed under the draw: the next view draws again
+      draw = null;
       say(`Not signed off: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
   }
