@@ -121,3 +121,33 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
 .pow-option:hover, .pow-option-active { background: var(--chrome-wash); outline: 2px solid var(--action); outline-offset: -2px; }
 /* a nomination's country, said before Save */
 .pow-registers-before { margin: 6px 0; font-size: var(--fs-chrome); color: var(--ink); }
+
+/* the contributor's own page: the queue's sheet, its counts, the calendar
+   of contributions by day and the milestones */
+.pow-page { z-index: 41; }
+.pow-page-name { font-size: var(--fs-chrome); }
+.pow-tallies { margin: 4px 0; display: grid; gap: 2px; font-size: var(--fs-chrome); }
+.pow-tallies > div { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; border-bottom: 1px solid var(--chrome-wash); padding: 2px 0; }
+.pow-tallies dt { min-width: 11rem; color: var(--ink); }
+.pow-tallies dd { margin: 0; }
+.pow-cal-scroll { overflow-x: auto; padding: 4px 2px; border-radius: var(--r-sm); }
+.pow-cal-scroll:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.pow-cal { display: inline-flex; gap: 2px; }
+.pow-cal-week { display: inline-flex; flex-direction: column; gap: 2px; }
+.pow-cal-day { display: inline-block; width: 9px; height: 9px; border-radius: var(--r-sm); background: var(--chrome-wash); border: 1px solid var(--chrome-line); box-sizing: border-box; }
+.pow-cal-day[data-level="1"] { background: var(--action); border-color: var(--action); opacity: .35; }
+.pow-cal-day[data-level="2"] { background: var(--action); border-color: var(--action); opacity: .55; }
+.pow-cal-day[data-level="3"] { background: var(--action); border-color: var(--action); opacity: .75; }
+.pow-cal-day[data-level="4"] { background: var(--action); border-color: var(--action); }
+.pow-cal-future { visibility: hidden; }
+.pow-cal-legend { display: flex; align-items: center; gap: 3px; margin: 2px 0; }
+.pow-cal-summary { font-size: var(--fs-chrome); margin: 4px 0; }
+.pow-badges { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; font-size: var(--fs-chrome); }
+.pow-badge { padding: 2px 8px; border: 1px dashed var(--chrome-line); border-radius: var(--r-md); color: var(--muted); }
+.pow-badge-earned { border: 2px solid var(--action); color: var(--ink); font-weight: 600; }
+.pow-radio { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-chrome); color: var(--ink); }
+.pow-radio input { width: 20px; height: 20px; margin: 0; accent-color: var(--action); }
+.pow-radio input:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+/* a typed name, confirmed on its own before Accept */
+.pow-name-confirm { border: 1px solid var(--caution); border-radius: var(--r-md); padding: 4px 8px; margin: 6px 0; font-size: var(--fs-chrome); }
+.pow-name-confirm[data-name-confirm="confirmed"] { border-color: var(--action); }

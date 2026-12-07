@@ -21,7 +21,9 @@
 // is not taken from the browser's cache
 import { labelOf, matchDenominations, resolveDenomination, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
 // the model toggle's module, stamped so a cached copy is never kept after it changes
-const JUDGING_MODULE = "./judging.js?v=20261207b";
+const JUDGING_MODULE = "./judging.js?v=20261207c";
+// the contributor's own page, stamped likewise
+const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207b";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own
@@ -65,6 +67,8 @@ const CLAIMS = [
 // years, either side empty when unknown or ongoing
 const MAX_PERIODS = 4;
 const CLAIM_LABEL = /** @type {Record<string, string>} */ ({ ...Object.fromEntries(CLAIMS.map((c) => [c.facet, c.label])), period: "Period of use", start_year: "In use from", end_year: "In use until" });
+// a card shows this many open changes, and the rest one action away
+const OPEN_SHOWN = 3;
 const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/g;
 
 /** @typedef {{ backend: string, sessionKey?: string, map: any, maplibregl: any, trackPlacePopup: Function, openPlace: Function, placesLayer: string, renderContributeRoutes: Function }} Host */
@@ -250,6 +254,83 @@ function badgesHtml(sources) {
   return `<span class="pow-provenance" role="group" aria-label="Sources">${badges}</span>`;
 }
 
+// the country a new place's identifier takes, in one form on every card:
+// "Inside New Zealand (NZ)", or the distance to the nearest outline, or ZZ.
+// read from the backend's words (registrationWords), which name the country
+/** @param {string} country @param {string} words */
+function countryLine(country, words) {
+  const w = String(words || "");
+  const inside = /^inside (.+); registered as ([A-Z]{2})$/.exec(w);
+  if (inside) return `Inside ${inside[1]} (${inside[2]})`;
+  const near = /^([\d.]+) km from (.+)'s outline \(within ([\d.]+) km\); registered as ([A-Z]{2})$/.exec(w);
+  if (near) return `${near[1]} km from ${near[2]}'s outline, within ${near[3]} km: ${near[2]} (${near[4]})`;
+  if (country === "ZZ") return "No country's outline is near the point: ZZ (no country)";
+  return w ? `${w.charAt(0).toUpperCase()}${w.slice(1)}` : country;
+}
+
+// the typed names of a change still waiting for a reviewer's confirmation
+// (b1: a new place's label and every name entry), as the backend lists them
+/** @param {any} change @returns {string[]} */
+function namesToConfirm(change) {
+  return Array.isArray(change.name_to_confirm) ? change.name_to_confirm.map(String) : [];
+}
+/** @param {any} change @param {string[]} names */
+function nameConfirmHtml(change, names) {
+  const items = names.map((n, i) => `<li data-name-index="${i}"><q dir="auto">${esc(n)}</q> <button type="button" class="pow-btn pow-btn-quiet" data-act="confirm-name" data-index="${i}" aria-pressed="false">Confirm this name</button></li>`).join("");
+  return `<section class="pow-name-confirm" data-name-confirm="pending" aria-label="${names.length === 1 ? "Name" : "Names"} to confirm for change ${change.serial}">
+    <p>${names.length === 1 ? "A person typed this name" : "A person typed these names"}. It is published only once a reviewer confirms that it names the place and holds no personal detail: no street address, care-of, telephone number, person or home. If it does, decline with a note.</p>
+    <ul class="pow-list">${items}</ul></section>`;
+}
+// a reviewer confirms each typed name on its own; once every one is
+// confirmed the backend records it (confirmName) and Accept is offered
+/** @param {HTMLElement} art @param {any} change @param {HTMLElement} button */
+async function confirmNameStep(art, change, button) {
+  const box = /** @type {HTMLElement | null} */ (art.querySelector(".pow-name-confirm"));
+  const errorEl = /** @type {HTMLElement} */ (art.querySelector(".pow-error"));
+  if (!box) return;
+  const li = /** @type {HTMLElement | null} */ (button.closest("li"));
+  if (li) li.dataset.confirmed = "true";
+  button.setAttribute("aria-pressed", "true");
+  button.textContent = "Confirmed";
+  const next = /** @type {HTMLElement | null} */ (box.querySelector('li:not([data-confirmed]) [data-act="confirm-name"]'));
+  if (next) { next.focus(); return; }
+  const names = namesToConfirm(change);
+  box.setAttribute("aria-busy", "true");
+  try {
+    await call("mutation", "placeChanges:confirmName", { serial: change.serial, names });
+    change.name_to_confirm = null;
+    box.dataset.nameConfirm = "confirmed";
+    box.querySelectorAll('[data-act="confirm-name"]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = true; });
+    art.querySelectorAll('[data-why="name"]').forEach((p) => p.remove());
+    const accept = /** @type {HTMLButtonElement | null} */ (art.querySelector('[data-act="accept"]'));
+    art.querySelectorAll('[data-act="accept"], [data-act="override"]').forEach((b) => { /** @type {HTMLButtonElement} */ (b).disabled = false; b.removeAttribute("aria-describedby"); });
+    const said = document.createElement("p");
+    said.className = "pow-muted";
+    said.setAttribute("role", "status");
+    said.dataset.nameConfirmed = String(change.serial);
+    said.textContent = `${names.length === 1 ? "Name" : "Names"} confirmed. Accept is now offered.`;
+    box.append(said);
+    (accept || art).focus();
+  } catch (err) {
+    box.querySelectorAll("li").forEach((x) => { delete /** @type {HTMLElement} */ (x).dataset.confirmed; });
+    box.querySelectorAll('[data-act="confirm-name"]').forEach((b) => { b.setAttribute("aria-pressed", "false"); b.textContent = "Confirm this name"; });
+    errorEl.textContent = err instanceof Error ? err.message : String(err);
+    errorEl.hidden = false;
+  } finally {
+    box.removeAttribute("aria-busy");
+  }
+}
+// the A key on a change whose name is not yet confirmed says so, rather than nothing
+/** @param {HTMLElement} art */
+function nameStillPending(art) {
+  const first = /** @type {HTMLElement | null} */ (art.querySelector('.pow-name-confirm[data-name-confirm="pending"] li:not([data-confirmed]) [data-act="confirm-name"]'));
+  if (!first) return false;
+  const errorEl = /** @type {HTMLElement | null} */ (art.querySelector(".pow-error"));
+  if (errorEl) { errorEl.textContent = "Confirm the name first: press C, or choose Confirm this name."; errorEl.hidden = false; }
+  first.focus();
+  return true;
+}
+
 // ---- one change ------------------------------------------------------------
 /** @param {any} change */
 function failedChecks(change) {
@@ -275,18 +356,25 @@ function changeHtml(change, session) {
   } else if (change.state === "open" && reviewer) {
     const noteId = `pow-keys-${change.serial}`;
     const overridable = failed.filter((/** @type {any} */ c) => /^C[1-7]$/.test(c.check));
+    const names = namesToConfirm(change);
+    const nameWhy = `pow-name-why-${change.serial}`;
+    const pendingAttr = names.length ? ` disabled aria-describedby="${nameWhy}"` : "";
     if (failed.length || change.blocked) {
       const why = change.blocked ? `${change.blocked.reason} ${change.blocked.remedy}` : `${failedNames.join(", ")} failed. The author can revise it (${remedy || "correct the failed check"}), or you can decline it with a note${overridable.length ? ", or accept it with an override and a reason, which sends it to lane 2" : ""}.`;
       parts.push(`<p class="pow-why-not" data-why="accept">Accept is not offered: ${esc(why)}</p>`);
       if (overridable.length && overridable.length === failed.length) {
-        parts.push(`<details class="pow-override"><summary>Accept with an override (lane 2)</summary>${overridable.map((/** @type {any} */ c) => `<label class="pow-field">Reason to override ${esc(c.check)} ${esc(CHECK_NAMES[c.check] || "")}<input type="text" name="override:${esc(c.check)}" maxlength="2000"></label>`).join("")}<div class="pow-row"><button type="button" class="pow-btn" data-act="override">Accept with override</button></div></details>`);
+        parts.push(`<details class="pow-override"><summary>Accept with an override (lane 2)</summary>${overridable.map((/** @type {any} */ c) => `<label class="pow-field">Reason to override ${esc(c.check)} ${esc(CHECK_NAMES[c.check] || "")}<input type="text" name="override:${esc(c.check)}" maxlength="2000"></label>`).join("")}<div class="pow-row"><button type="button" class="pow-btn" data-act="override"${pendingAttr}>Accept with override</button></div></details>`);
       }
     }
-    parts.push(`<label class="pow-field">Note (needed to decline)<input class="pow-note" type="text" maxlength="2000" aria-describedby="${noteId}"></label><p class="pow-keys pow-muted" id="${noteId}">Keys: ${failed.length || change.blocked ? "" : "A accepts, "}D declines, when the change is selected. In the note, letters are typed into the note; press Esc to leave it.</p>`);
-    parts.push(`<div class="pow-row pow-decide">${failed.length || change.blocked ? "" : '<button type="button" class="pow-btn" data-act="accept">Accept</button>'}<button type="button" class="pow-btn pow-btn-quiet" data-act="decline">Decline</button></div>`);
+    // a typed name (a new place's label or a name entry) is confirmed on its
+    // own, one name at a time, before Accept is offered (b1)
+    if (names.length) parts.push(nameConfirmHtml(change, names));
+    if (names.length) parts.push(`<p class="pow-why-not" data-why="name" id="${nameWhy}">Accept is offered once the name is confirmed: confirm it above, or decline with a note.</p>`);
+    parts.push(`<label class="pow-field">Note (needed to decline)<input class="pow-note" type="text" maxlength="2000" aria-describedby="${noteId}"></label><p class="pow-keys pow-muted" id="${noteId}">Keys: ${names.length ? "C confirms the name, " : ""}${failed.length || change.blocked ? "" : "A accepts, "}D declines, when the change is selected. In the note, letters are typed into the note; press Esc to leave it.</p>`);
+    parts.push(`<div class="pow-row pow-decide">${failed.length || change.blocked ? "" : `<button type="button" class="pow-btn" data-act="accept"${pendingAttr}>Accept</button>`}<button type="button" class="pow-btn pow-btn-quiet" data-act="decline">Decline</button></div>`);
   } else if (change.state === "accepted" && session.roles.includes("pi")) {
     // what a new place will be registered as, before the release mints it
-    if (change.registers_as && change.registers_as.words) parts.push(`<p class="pow-muted" data-registers="${esc(change.registers_as.country)}">${esc(change.registers_as.words)}</p>`);
+    if (change.registers_as && change.registers_as.words) parts.push(`<p class="pow-muted" data-registers="${esc(change.registers_as.country)}">Its identifier will take the country: ${esc(countryLine(change.registers_as.country, change.registers_as.words))}.</p>`);
     if (change.blocked) parts.push(`<p class="pow-why-not" data-why="release">Release is not offered: ${esc(change.blocked.reason)} ${esc(change.blocked.remedy)}</p>`);
     else if (change.lane === 3) parts.push('<p class="pow-why-not" data-why="release">Release is not offered here: the lead decides lane 3 one by one, from the queue\'s lane 3.</p>');
     else if (change.lane === 1) parts.push('<p class="pow-muted" data-why="release">Lane 1 is released in a batch from the review queue, after a sample check.</p><div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="release">Release this one now</button></div>');
@@ -374,7 +462,7 @@ export async function start(host) {
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./panel.css?v=20261213c", import.meta.url).href;
+  css.href = new URL("./panel.css?v=20261213d", import.meta.url).href;
   document.head.appendChild(css);
 
   // a note at the top of the page: what happened to the session, and the way on
@@ -481,11 +569,17 @@ export async function start(host) {
     const box = document.createElement("div");
     box.id = "pow-account";
     box.className = "pow-account";
-    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
+    box.innerHTML = `<p>Signed in as <strong>${esc(session.user_key)}</strong> (${esc(rolesText(session.roles))})</p><div class="pow-row"><button type="button" class="pow-btn" id="pow-nominate">Nominate missing PoW</button><button type="button" class="pow-btn pow-btn-quiet" id="pow-contributions-open">Your contributions</button>${isReviewer ? '<button type="button" class="pow-btn" id="pow-queue-open">Review queue</button>' : ""}<button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div><div id="pow-no-location"></div>`;
     minor.prepend(box);
     void loadOwnCounts(box);
     box.querySelector("#pow-sign-out")?.addEventListener("click", signOut);
     box.querySelector("#pow-nominate")?.addEventListener("click", () => { closeContributeSheet(); startNomination(); });
+    // the contributor's own page: counts, the calendar, milestones and standing
+    box.querySelector("#pow-contributions-open")?.addEventListener("click", () => {
+      const opener = /** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"));
+      closeContributeSheet();
+      void import(CONTRIBUTIONS_MODULE).then((/** @type {any} */ m) => m.openContributions({ call, pseudonym: session.user_key, opener })).catch((err) => console.warn("signed-in panel: the contributions page did not open", err));
+    });
     box.querySelector("#pow-queue-open")?.addEventListener("click", () => { closeContributeSheet(); void openQueue(/** @type {HTMLElement | null} */ (document.getElementById("contribute-toggle")?.offsetParent ? document.getElementById("contribute-toggle") : document.getElementById("contribute-go"))); });
     renderNoLocation();
   }
@@ -761,7 +855,11 @@ export async function start(host) {
       itemEl.innerHTML = `<p class="pow-muted">Item ${index + 1} of ${total(lane)} · ${esc(placeNameOf(c))}${c.location ? ' · <button type="button" class="pow-link" data-act="show-on-map">Show on the map</button>' : ""}</p>${where}${changeHtml(c, session)}`;
       const art = /** @type {HTMLElement} */ (itemEl.querySelector(".pow-change"));
       itemEl.querySelector('[data-act="show-on-map"]')?.addEventListener("click", () => { map.flyTo({ center: [c.location.lon, c.location.lat], zoom: 17 }); if (window.matchMedia("(max-width: 640px)").matches) close(); });
-      art.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => decide(c, /** @type {HTMLElement} */ (b).dataset.act || "", art)));
+      art.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => {
+        const a = /** @type {HTMLElement} */ (b).dataset.act || "";
+        if (a === "confirm-name") void confirmNameStep(art, c, /** @type {HTMLElement} */ (b));
+        else void decide(c, a, art);
+      }));
       art.focus();
     }
     /** @param {any} c @param {string} act @param {HTMLElement} art */
@@ -851,6 +949,9 @@ export async function start(host) {
         renderItem();
         return;
       }
+      const qArt = /** @type {HTMLElement | null} */ (itemEl.querySelector(".pow-change"));
+      if (key === "c" && qArt) { const b = /** @type {HTMLElement | null} */ (qArt.querySelector('.pow-name-confirm li:not([data-confirmed]) [data-act="confirm-name"]')); if (b) { e.preventDefault(); e.stopPropagation(); b.click(); } return; }
+      if (key === "a" && qArt && nameStillPending(qArt)) { e.preventDefault(); e.stopPropagation(); return; }
       const button = key === "a" ? itemEl.querySelector('[data-act="accept"]') : key === "d" ? itemEl.querySelector('[data-act="decline"]') : null;
       if (button) { e.preventDefault(); e.stopPropagation(); /** @type {HTMLElement} */ (button).click(); }
     }, true);
@@ -953,7 +1054,19 @@ export async function start(host) {
         go.addEventListener("click", async () => {
           go.disabled = true;
           try {
-            const res = await call("mutation", "placeChanges:releaseBatch", { batchId: batch.batch_id, verdicts: Object.entries(verdicts).map(([s, v]) => ({ serial: Number(s), verdict: v })), note: "" });
+            /** @type {any} */
+            let res = await call("mutation", "placeChanges:releaseBatch", { batchId: batch.batch_id, verdicts: Object.entries(verdicts).map(([s, v]) => ({ serial: Number(s), verdict: v })), note: "" });
+            // a large batch is released in steps on the backend: its progress
+            // is read every second until it is released or refused
+            while (res && res.status === "releasing") {
+              status.textContent = String(res.message || `Releasing ${res.done ?? 0} of ${res.total ?? batch.count} changes`);
+              status.dataset.releasing = String(res.done ?? 0);
+              await new Promise((r) => setTimeout(r, 1000));
+              if (!box.isConnected) return;
+              res = await call("query", "placeChanges:batchRelease", { batchId: batch.batch_id });
+            }
+            delete status.dataset.releasing;
+            if (res && res.status === "refused") throw new Error(String(res.refused || res.message || "The batch was refused; nothing was released."));
             // the counts are the backend's: what was released and what it returned
             const back = Number(res.returned ?? res.returned_wrong ?? (Array.isArray(res.returned_serials) ? res.returned_serials.length : 0)) || 0;
             status.textContent = `Released ${count(res.released, "change", "changes")}${back ? `; ${back} marked wrong returned to the queue` : ""}${res.repeated ? " (already released)" : ""}${res.on_rules ? `. ${res.on_rules} of them not yet reviewed` : ""}. Frozen as export bundle ${res.bundle_id}.`;
@@ -1015,10 +1128,21 @@ export async function start(host) {
         const open = res.changes.filter((/** @type {any} */ c) => c.state === "open");
         const waiting = res.changes.filter((/** @type {any} */ c) => c.state === "accepted");
         const closed = res.changes.filter((/** @type {any} */ c) => c.state !== "open" && c.state !== "accepted");
-        list.innerHTML = (open.length ? `<h3 class="pow-h" data-count="open">Open changes on this place (${open.length})</h3>${open.map((/** @type {any} */ c) => changeHtml(c, session)).join("")}` : "")
+        // more than three open changes: the first three, and the rest one action away
+        const more = open.length > OPEN_SHOWN ? open.length - OPEN_SHOWN : 0;
+        list.innerHTML = (open.length ? `<h3 class="pow-h" data-count="open">Open changes on this place (${open.length})</h3>${open.slice(0, OPEN_SHOWN).map((/** @type {any} */ c) => changeHtml(c, session)).join("")}${more ? `<div class="pow-row" data-more-open="${more}"><button type="button" class="pow-btn pow-btn-quiet" data-act="more-open" aria-expanded="false" aria-controls="pow-more-open-${esc(place.placeKey.replace(/[^A-Za-z0-9_-]/g, "-"))}">Show ${count(more, "more open change", "more open changes")}</button></div><div class="pow-more-open" id="pow-more-open-${esc(place.placeKey.replace(/[^A-Za-z0-9_-]/g, "-"))}" hidden>${open.slice(OPEN_SHOWN).map((/** @type {any} */ c) => changeHtml(c, session)).join("")}</div>` : ""}` : "")
           + (waiting.length ? `<h3 class="pow-h" data-count="accepted">Accepted, waiting for release (${waiting.length})</h3>${waiting.map((/** @type {any} */ c) => changeHtml(c, session)).join("")}` : "")
           + (closed.length ? `<details class="pow-closed"><summary>Released, declined or withdrawn (${closed.length})</summary>${closed.map((/** @type {any} */ c) => changeHtml(c, session)).join("")}</details>` : "");
         list.querySelectorAll(".pow-change").forEach((el) => wireChange(/** @type {HTMLElement} */ (el)));
+        list.querySelector('[data-act="more-open"]')?.addEventListener("click", (ev) => {
+          const btn = /** @type {HTMLButtonElement} */ (ev.currentTarget);
+          const rest = /** @type {HTMLElement | null} */ (list.querySelector(".pow-more-open"));
+          if (!rest) return;
+          rest.hidden = false;
+          btn.setAttribute("aria-expanded", "true");
+          btn.closest(".pow-row")?.remove();
+          /** @type {HTMLElement | null} */ (rest.querySelector(".pow-change"))?.focus();
+        });
         if (isReviewer) void import(JUDGING_MODULE).then((/** @type {any} */ m) => m.mountJudging(list, call, place.placeKey, refresh)).catch(() => {});
       } catch (err) {
         list.innerHTML = `<p class="pow-error" role="alert">${esc(err instanceof Error ? err.message : err)}</p>`;
@@ -1028,10 +1152,16 @@ export async function start(host) {
     function wireChange(el) {
       const serial = Number(el.dataset.serial);
       const errorEl = /** @type {HTMLElement} */ (el.querySelector(".pow-error"));
-      /** @param {string} act */
-      async function act(act) {
+      /** @param {string} act @param {HTMLElement} [pressed] the button pressed */
+      async function act(act, pressed) {
         const note = /** @type {HTMLInputElement | null} */ (el.querySelector(".pow-note"))?.value || "";
         errorEl.hidden = true;
+        if (act === "confirm-name") {
+          const change = shown.find((c) => c.serial === serial);
+          const btn = pressed || /** @type {HTMLElement | null} */ (el.querySelector('.pow-name-confirm li:not([data-confirmed]) [data-act="confirm-name"]'));
+          if (change && btn) await confirmNameStep(el, change, btn);
+          return;
+        }
         try {
           if (act === "accept" || act === "decline") {
             const res = await call("mutation", "placeChanges:decide", { serial, outcome: act === "accept" ? "accepted" : "declined", note });
@@ -1073,7 +1203,7 @@ export async function start(host) {
           errorEl.hidden = false;
         }
       }
-      el.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => act(/** @type {HTMLElement} */ (b).dataset.act || "")));
+      el.querySelectorAll("button[data-act]").forEach((b) => b.addEventListener("click", () => act(/** @type {HTMLElement} */ (b).dataset.act || "", /** @type {HTMLElement} */ (b))));
       // one key for each decision, when the change itself has focus; in the
       // note, letters are text and the hint beside it says how to leave
       el.addEventListener("keydown", (e) => {
@@ -1084,6 +1214,8 @@ export async function start(host) {
         }
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const key = e.key.toLowerCase();
+        if (key === "c") { const b = /** @type {HTMLElement | null} */ (el.querySelector('.pow-name-confirm li:not([data-confirmed]) [data-act="confirm-name"]')); if (b) { e.preventDefault(); b.click(); } return; }
+        if (key === "a" && nameStillPending(el)) { e.preventDefault(); return; }
         const button = key === "a" ? el.querySelector('[data-act="accept"]') : key === "d" ? el.querySelector('[data-act="decline"]') : null;
         if (button) { e.preventDefault(); /** @type {HTMLElement} */ (button).click(); }
       });
@@ -1293,8 +1425,7 @@ export async function start(host) {
         call("query", "placeChanges:registration", { location: at }).then((/** @type {any} */ r) => {
           if (!regEl.isConnected) return;
           regEl.dataset.registersBefore = r.country;
-          const words = String(r.words || "");
-          regEl.textContent = `Its identifier will take the country ${r.country === "ZZ" ? "ZZ (no country)" : r.country}: ${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+          regEl.textContent = `Its identifier will take the country: ${countryLine(r.country, r.words)}.`;
         }).catch(() => { if (regEl.isConnected) regEl.textContent = "The country of its identifier is read from its point when it is released."; });
       }
       // the last keystroke survives leaving or reloading at once
