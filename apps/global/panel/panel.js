@@ -21,6 +21,7 @@
 // is not taken from the browser's cache
 import { labelOf, matchDenominations, resolveDenomination, TRADITION_LABELS, WORSHIP_USE_LABELS } from "./labels.js";
 import { readAllPages } from "./paging.js";
+import { renewIfDue } from "./workos-renew.js";
 // the model toggle's module, stamped so a cached copy is never kept after it changes
 const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
@@ -156,6 +157,11 @@ function sameAccount() {
 
 /** @param {"query"|"mutation"} kind @param {string} path @param {object} args */
 async function call(kind, path, args) {
+  // a preview workos session is renewed before it lapses; sameAccount then
+  // adopts the renewed token, which names the same subject
+  if (SESSION_KEY === PREVIEW_SESSION_KEY) {
+    try { await renewIfDue({ storage: localStorage, key: SESSION_KEY }); } catch {}
+  }
   if (!sameAccount() || !BOUND) throw new Error("The account on this browser changed in another tab. Nothing was sent.");
   // every write names the account that opened the panel; the backend
   // refuses it when the token belongs to another

@@ -91,9 +91,9 @@
   function savedSession() {
     try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; }
   }
-  /** @param {{ access_token: string, refresh_token?: string }} body */
-  function saveWorkos(body) {
-    localStorage.setItem(KEY, JSON.stringify({ token: body.access_token, refresh_token: body.refresh_token || null, provider: "workos", saved_at: Date.now() }));
+  /** @param {{ access_token: string, refresh_token?: string }} body @param {string} clientId */
+  function saveWorkos(body, clientId) {
+    localStorage.setItem(KEY, JSON.stringify({ token: body.access_token, refresh_token: body.refresh_token || null, provider: "workos", client_id: clientId, saved_at: Date.now() }));
   }
   const redirectUri = () => new URL("/apps/global/callback.html", location.origin).href;
   /** @param {Record<string, string>} body */
@@ -132,7 +132,7 @@
       if (expired || params.has("refresh")) {
         state.textContent = "Renewing your sign-in…";
         try {
-          saveWorkos(await authenticate({ client_id: clientId, grant_type: "refresh_token", refresh_token: saved.refresh_token, ...(claims && claims.org_id ? { organization_id: claims.org_id } : {}) }));
+          saveWorkos(await authenticate({ client_id: clientId, grant_type: "refresh_token", refresh_token: saved.refresh_token, ...(claims && claims.org_id ? { organization_id: claims.org_id } : {}) }), clientId);
           location.replace(back);
           return;
         } catch (err) {
@@ -197,7 +197,7 @@
     if (!code || !pending || !pending.verifier) return fail("this browser did not start the sign-in, or it started too long ago");
     if (params.get("state") !== pending.state) return fail("the reply does not match the sign-in this browser started");
     try {
-      saveWorkos(await authenticate({ client_id: clientId, grant_type: "authorization_code", code, code_verifier: pending.verifier }));
+      saveWorkos(await authenticate({ client_id: clientId, grant_type: "authorization_code", code, code_verifier: pending.verifier }), clientId);
       history.replaceState(null, "", location.pathname);
       location.replace(target);
     } catch (err) {
