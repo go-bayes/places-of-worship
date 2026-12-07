@@ -57,7 +57,8 @@ async function visit(size, { unguarded = false } = {}) {
       if ((r.headers().authorization || "").includes(SENTINEL)) sentinelSent.push(r.url().split("?")[0]);
     });
     await routeLocal(context, { origin, kitSite: process.env.POW_KIT_SITE, cloud: process.env.POW_KIT_CLOUD, site: `http://127.0.0.1:${process.env.POW_KIT_SITE_PORT || 3261}`, root: ROOT });
-    await context.route(/api\.maptiler\.com|tiles\.placemap\.org/, (route) => route.continue({ headers: { ...route.request().headers(), referer: `${process.env.POW_KIT_SITE || "http://localhost:8000"}/` } }));
+    // the place tiles; the basemap host is answered by the kit's stand-in
+    await context.route(/tiles\.placemap\.org/, (route) => route.continue({ headers: { ...route.request().headers(), referer: `${process.env.POW_KIT_SITE || "http://localhost:8000"}/` } }));
     // registered last, so it answers first: the earlier runtime for the page
     let runtimeServed = 0;
     await context.route((url) => url.origin === origin && url.pathname.endsWith("/region-map.min.js"), async (route) => {

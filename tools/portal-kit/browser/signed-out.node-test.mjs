@@ -1,22 +1,25 @@
-// runs on every push: the signed-out first load reaches only the site, the
-// basemap and the places tiles; the four surfaces raise no page or console
-// error; nothing reaches a hosted backend
+// runs on every push: the signed-out first load reaches only the site and
+// the places tiles (the basemap is answered by the kit's local stand-in);
+// the four surfaces raise no page or console error; nothing reaches a hosted
+// backend
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ENGINES, LAPTOP, PHONE, SITE, findPlace, guardedContext, launch, openMainMap } from "../lib/browser.mjs";
 
-const ALLOWED = new Set([new URL(SITE).host, "api.maptiler.com", "tiles.placemap.org"]);
+// the basemap host is answered by the kit's stand-in; a request to it that
+// the stand-in did not answer is a failure
+const ALLOWED = new Set([new URL(SITE).host, "tiles.placemap.org"]);
 
 for (const engine of ENGINES) {
   for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
-    test(`${engine} ${size}: signed-out first load contacts only the site, the basemap and the places tiles`, async () => {
+    test(`${engine} ${size}: signed-out first load contacts only the site and the places tiles (the basemap answered locally)`, async () => {
       const browser = await launch(engine);
       try {
         const { context, record } = await guardedContext(browser, options);
         const page = await context.newPage();
         await openMainMap(page);
         await page.waitForTimeout(2500);
-        const hosts = [...new Set(record.requests.map((r) => r.host))];
+        const hosts = [...new Set(record.requests.filter((r) => !r.stub).map((r) => r.host))];
         assert.deepEqual(hosts.filter((h) => !ALLOWED.has(h)), [], `hosts: ${hosts.join(", ")}`);
         assert.deepEqual(record.liveAttempts, []);
         assert.deepEqual(record.foreignBackendCalls, []);

@@ -10,8 +10,9 @@
 // runtime, and the earlier version's page cache must be gone. the
 // server sends no-cache, as the host does once a page's ten-minute max-age
 // has passed. every hosted backend is blocked (dns in chromium, route and
-// websocket route in every engine) and counted, and every outside host but
-// the basemap's is refused; the page is signed out
+// websocket route in every engine) and counted, the basemap host is answered
+// by the kit's stand-in, and every other outside host but the place tiles'
+// is refused; the page is signed out
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -74,9 +75,10 @@ async function context(size) {
   // other outside host refused (the page draws without a basemap)
   await ctx.route((url) => /^https?:$/.test(url.protocol) && url.hostname !== "127.0.0.1", (route) => {
     const host = new URL(route.request().url()).hostname;
-    // the basemap draws (the worker registers once the map has loaded); its
-    // keys answer the kit's own referrer only
-    if (host === "api.maptiler.com" || host === "tiles.placemap.org") return route.continue({ headers: { ...route.request().headers(), referer: `${process.env.POW_KIT_SITE || "http://localhost:8000"}/` } });
+    // the place tiles draw (the worker registers once the map has loaded);
+    // the basemap host never reaches this handler: the kit's stand-in
+    // answers it (lib/maptiler-stub.mjs)
+    if (host === "tiles.placemap.org") return route.continue({ headers: { ...route.request().headers(), referer: `${process.env.POW_KIT_SITE || "http://localhost:8000"}/` } });
     if (HOSTED.test(host)) attempts.push(route.request().url().split("?")[0]);
     return route.abort();
   });

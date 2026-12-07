@@ -39,8 +39,8 @@ async function open(size) {
   context.on("request", (r) => { if (LIVE.test(r.url()) && !attempts.some((a) => a.url === r.url().split("?")[0])) attempts.push({ url: r.url().split("?")[0], seen: true }); });
   // the simulated preview host and the preview backend; the pages unchanged
   await routeLocal(context, { origin, kitSite: process.env.POW_KIT_SITE, cloud: process.env.POW_KIT_CLOUD, site: `http://127.0.0.1:${process.env.POW_KIT_SITE_PORT || 3261}`, root: ROOT });
-  // the basemap keys answer the kit's own referrer only
-  await context.route(/api\.maptiler\.com|tiles\.placemap\.org/, (route) => route.continue({ headers: { ...route.request().headers(), referer: `${process.env.POW_KIT_SITE || "http://localhost:8000"}/` } }));
+  // the place tiles; the basemap host is answered by the kit's stand-in
+  await context.route(/tiles\.placemap\.org/, (route) => route.continue({ headers: { ...route.request().headers(), referer: `${process.env.POW_KIT_SITE || "http://localhost:8000"}/` } }));
   const page = await context.newPage();
   return { context, page, attempts, phone: size === PHONE };
 }

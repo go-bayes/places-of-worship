@@ -13,6 +13,8 @@ import { homedir } from "node:os";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
 import { chromium } from "playwright";
+// every context answers the basemap host from the kit's stand-in
+import { servedByStub } from "../lib/maptiler-stub.mjs";
 import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
@@ -45,7 +47,7 @@ function executablePath() {
 }
 
 before(async () => {
-  browser = await chromium.launch({ executablePath: executablePath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND"] });
+  browser = await chromium.launch({ executablePath: executablePath(), args: ["--host-resolver-rules=MAP pastel-goshawk-398.convex.cloud ~NOTFOUND, MAP pastel-goshawk-398.convex.site ~NOTFOUND, MAP maptiler.com ~NOTFOUND, MAP *.maptiler.com ~NOTFOUND"] });
 });
 after(async () => {
   await browser?.close();
@@ -58,11 +60,12 @@ async function open(size = LAPTOP) {
   const errors = [];
   await ctx.route(LIVE, (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
   if (typeof ctx.routeWebSocket === "function") await ctx.routeWebSocket(LIVE, (ws) => { liveAttempts.push(ws.url()); ws.close(); });
-  ctx.on("request", (r) => requests.push(r.url()));
+  const sent = [];
+  ctx.on("request", (r) => { requests.push(r.url()); sent.push(r); });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-  return { ctx, page, requests, errors, phone: size === PHONE };
+  return { ctx, page, requests, sent, errors, phone: size === PHONE };
 }
 
 async function loadMap(page, hash) {
@@ -134,10 +137,11 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     const bad = t.requests.filter((u) => /\/apps\/global\/panel\/|sign-in|convex-config|accounts\.google|\.convex\.|127\.0\.0\.1:3270|127\.0\.0\.1:3271/.test(u));
     assert.deepEqual(bad, []);
     // webkit also reports data: and blob: requests, which have no host and reach no network
-    const hosts = new Set(t.requests.filter((u) => /^(https?|wss?):/.test(u)).map((u) => new URL(u).host));
+    // a request the basemap stand-in answered never left the machine
+    const hosts = new Set(t.sent.filter((r) => !servedByStub(r)).map((r) => r.url()).filter((u) => /^(https?|wss?):/.test(u)).map((u) => new URL(u).host));
     const schemes = new Set(t.requests.map((u) => new URL(u).protocol));
     for (const s of schemes) assert.ok(["http:", "https:", "ws:", "wss:", "data:", "blob:"].includes(s), `unexpected scheme ${s}`);
-    for (const h of hosts) assert.ok(["localhost:8000", "api.maptiler.com", "tiles.placemap.org"].includes(h) || h.startsWith("localhost:"), `unexpected host ${h}`);
+    for (const h of hosts) assert.ok(["localhost:8000", "tiles.placemap.org"].includes(h) || h.startsWith("localhost:"), `unexpected host ${h}`);
     assert.deepEqual(quietErrors(t.errors), []);
     await t.ctx.close();
   });
