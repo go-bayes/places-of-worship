@@ -326,7 +326,7 @@ test("m1 (round 5): a new place's typed location is sent as its country only; a 
   assert.equal(sentKnown[0].change.location_sent, "exact");
   const lat = -41.2 - Math.random() * 0.05;
   const lon = 174.7 + Math.random() * 0.05;
-  const made = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: `Lm5 Chapel ${randomUUID().slice(0, 6)}`, location: { lat, lon }, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [{ facet: "tradition", value: "christian", reason: "a cross on the gable" }] });
+  const made = await call("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: sid(), placeKey: "new", placeLabel: `Lm5 Chapel ${randomUUID().replace(/[^a-f]/g, "").slice(0, 6)}`, location: { lat, lon }, nearbyKnown: [], baseVersion: "v0", basis: "visited", proposal: [{ facet: "tradition", value: "christian", reason: "a cross on the gable" }] });
   assert.notEqual(made.lane, 3);
   const newKey = `change:${made.serial}`;
   await toggle("kit-reviewer", newKey, true);

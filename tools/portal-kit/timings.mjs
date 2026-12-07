@@ -145,7 +145,7 @@ async function seedQueue(n) {
   const { user_key } = await api("kit-ra", "query", "placeChanges:session", {});
   for (let i = 0; i < n; i += 1) {
     const location = { lat: Number((-45.5 + Math.random()).toFixed(6)), lon: Number((168.5 + Math.random()).toFixed(6)) };
-    await api("kit-ra", "mutation", "placeChanges:propose", { expectedUserKey: user_key, clientSubmissionId: `timing-${Date.now()}-${i}-${Math.random().toString(36).slice(2)}`, placeKey: "new", placeLabel: `Timing Chapel ${i}`, location, baseVersion: "v0", basis: "https://example.org/timing", proposal: [{ facet: "tradition", value: "christian", reason: "Cross on the roof" }], nearbyKnown: [] });
+    await api("kit-ra", "mutation", "placeChanges:propose", { expectedUserKey: user_key, clientSubmissionId: `timing-${Date.now()}-${i}-${Math.random().toString(36).slice(2)}`, placeKey: "new", placeLabel: "", location, baseVersion: "v0", basis: "https://example.org/timing", proposal: [{ facet: "tradition", value: "christian", reason: "Cross on the roof" }], nearbyKnown: [] });
   }
 }
 async function queueNextRun(browser, profile, token) {

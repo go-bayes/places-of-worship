@@ -188,11 +188,13 @@ for (const engine of engines.split(",").map((s) => s.trim()).filter(Boolean)) {
     failures[engine].push(`hosted backend attempts: ${live.split("\n").length}`);
   }
 }
+// timings are taken locally only, before the scale step (round 5 repair):
+// the scale step leaves thousands of released places and open changes, which
+// the table must not meet;: shared runners are too uneven to time on
+if (!only.length && !argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);
 // release in pages at scale (b2): a lane-1 batch of 502 and of 5,000, after
 // the browser tests so the places it releases meet no other test
 if (!noBackend && !only.length) await step("release in pages at scale", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("scale")], env);
-// timings are taken locally only: shared runners are too uneven to time on
-if (!only.length && !argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);
 
 mkdirSync(OUT, { recursive: true });
 const summary = { finished_at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000), root, site, steps, browser_failures: failures };

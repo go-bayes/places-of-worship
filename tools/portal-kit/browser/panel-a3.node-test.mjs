@@ -82,6 +82,14 @@ async function openContribute(t) {
   // the panel fills its routes just after it opens
   await t.page.waitForTimeout(400);
 }
+// the queue's first item; a time-out says what the queue showed instead (a
+// failure seen only on the ci runner, round 5: the reason is in the message)
+async function firstQueueItem(pane) {
+  await pane.locator(".pow-queue-item .pow-change").first().waitFor({ timeout: 30000 }).catch(async (error) => {
+    const shown = (await pane.innerText().catch(() => "no queue pane")).replace(/\s+/g, " ").slice(0, 400);
+    throw new Error(`waited 30 s for the queue's first item; the queue showed: ${shown} (${String(error).split("\n")[0]})`);
+  });
+}
 async function openQueue(t) {
   await openContribute(t);
   await t.page.click("#pow-queue-open");
@@ -242,7 +250,7 @@ for (const engine of ENGINES) {
     const t = await open(engine, LAPTOP);
     await signInAs(t.page, "kit-reviewer");
     const pane = await openQueue(t);
-    await pane.locator(".pow-queue-item .pow-change").first().waitFor({ timeout: 30000 });
+    await firstQueueItem(pane);
     // find the coded change by paging with N
     for (let i = 0; i < 400; i += 1) {
       if (await pane.locator(`.pow-change[data-serial="${coded.serial}"]`).count()) break;
@@ -375,7 +383,7 @@ for (const engine of ENGINES) {
     await r.page.locator("#pow-queue-open").focus();
     await r.page.keyboard.press("Enter");
     const pane = r.page.locator(".pow-queue");
-    await pane.locator(".pow-queue-item .pow-change").first().waitFor({ timeout: 30000 });
+    await firstQueueItem(pane);
     for (let i = 0; i < 400 && !(await pane.locator(`.pow-change[data-serial="${serial}"]`).count()); i += 1) await r.page.keyboard.press("n");
     const item = pane.locator(`.pow-change[data-serial="${serial}"]`);
     await item.waitFor({ timeout: 5000 });

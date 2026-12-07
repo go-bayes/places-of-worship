@@ -143,7 +143,11 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
       return { x: p.x + r.left, y: p.y + r.top };
     }, CATHEDRAL.name);
     await page.touchscreen.tap(pt.x, pt.y);
-    await card.locator(".popup-title", { hasText: CATHEDRAL.name }).waitFor({ timeout: 15000 });
+    // on a failure, say what the tap met, so a runner-only failure names its cause
+    await card.locator(".popup-title", { hasText: CATHEDRAL.name }).waitFor({ timeout: 15000 }).catch(async (error) => {
+      const at = await page.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); const cards = [...document.querySelectorAll(".maplibregl-popup .popup-title")].map((e) => e.textContent); return { element: el ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${[...el.classList].join(".")}` : null, cards, viewport: [innerWidth, innerHeight] }; }, pt).catch(() => null);
+      throw new Error(`waited 15 s for the cathedral's card after a tap at (${Math.round(pt.x)}, ${Math.round(pt.y)}); the tap met ${JSON.stringify(at)} (${String(error).split("\n")[0]})`);
+    });
   };
   const openContribute = async () => {
     await page.click("#contribute-go");

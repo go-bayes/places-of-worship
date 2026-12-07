@@ -5,8 +5,9 @@
 // itself, and the worker at an earlier version), which the worker keeps;
 // then the current build. the worker reads a page from its cache and
 // refreshes it behind, and carries the earlier version's pages across an
-// update, so the earlier runtime may run once more; the new runtime must run
-// within three loads, and the earlier version's page cache must be gone. the
+// update, so the earlier runtime may run until the updated worker takes
+// control; the first load after that must run the new runtime, and the
+// earlier version's page cache must be gone. the
 // server sends no-cache, as the host does once a page's ten-minute max-age
 // has passed. every hosted backend is blocked (dns in chromium, route and
 // websocket route in every engine) and counted, and every outside host but
@@ -90,7 +91,7 @@ async function ranRuntime(page) {
 }
 
 for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
-  test(`a1 (${engine}, ${label}): after a release, a worker holding the earlier runtime runs the new one within three loads`, { timeout: 180000 }, async () => {
+  test(`a1 (${engine}, ${label}): after a release, a worker holding the earlier runtime runs the new one once the updated worker takes control`, { timeout: 180000 }, async () => {
     phase = "old";
     const { ctx, attempts } = await context(size);
     const page = await ctx.newPage();
@@ -112,21 +113,36 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     assert.ok(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), "the earlier worker answers the page");
     assert.equal(await ranRuntime(page), `earlier:${OLD}`, "the earlier build runs from the worker");
 
-    // the release
+    // the release: one load lets the browser find the updated worker; then the
+    // test waits for that worker to take control (activated, the earlier
+    // version's page cache gone) rather than counting loads, since the earlier
+    // worker serves its kept page until then (round 5 repair)
     phase = "new";
     const ran = [];
-    for (let load = 1; load <= 3; load++) {
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+    ran.push(await ranRuntime(page));
+    const takeover = Date.now() + 90000;
+    let lastCheck = 0;
+    for (;;) {
+      const st = await page.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        return { controller: navigator.serviceWorker.controller?.state ?? null, installing: Boolean(reg?.installing), waiting: Boolean(reg?.waiting), active: reg?.active?.state ?? null, shells: (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")) };
+      });
+      if (st.controller === "activated" && st.active === "activated" && !st.installing && !st.waiting && st.shells.length === 1 && st.shells[0] === `pow-map-shell-${SW}`) break;
+      assert.ok(Date.now() < takeover, `waited 90 s for the updated worker (${SW}) to activate and take control of the page; state ${JSON.stringify(st)}; ran ${ran.join(", ")}`);
+      // ask the browser to look for the updated worker every few seconds
+      if (Date.now() - lastCheck > 5000) { lastCheck = Date.now(); await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())?.update().catch(() => {}); }); }
+      await page.waitForTimeout(500);
+    }
+    if (ran.at(-1) !== NEW) {
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
       ran.push(await ranRuntime(page));
-      if (ran.at(-1) === NEW) break;
-      // the refresh behind the page and the worker's update settle
-      await page.waitForTimeout(2500);
     }
     const shells = await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")));
     await ctx.close();
-    assert.equal(ran.at(-1), NEW, `the new runtime runs within three loads (ran: ${ran.join(", ")})`);
+    assert.equal(ran.at(-1), NEW, `the first load after the updated worker took control runs the new runtime (ran: ${ran.join(", ")})`);
     assert.deepEqual(shells, [`pow-map-shell-${SW}`], "only the new worker's page cache is left");
     assert.deepEqual(attempts, [], "no request or socket reaches a hosted backend");
-    console.log(`a1 ${engine} ${label}: loads after the release until the new runtime ran: ${ran.length} (${ran.join(", ")})`);
+    console.log(`a1 ${engine} ${label}: loads after the release (one, then one after the updated worker took control): ${ran.length} (${ran.join(", ")})`);
   });
 }

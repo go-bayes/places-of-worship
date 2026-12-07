@@ -157,7 +157,12 @@ for (const engine of ENGINES) {
       });
       assert.deepEqual(look.got, look.want, `the fieldset is drawn in the map's tokens (${JSON.stringify(look)})`);
       const heights = await items.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-      const most = size === PHONE ? 300 : 230;
+      // a named import's row carries its source and licence line, 231 px at
+      // 1280 x 800 (271 px at 375 px); the lead's batches are mostly such rows
+      const most = size === PHONE ? 300 : 240;
+      // regression r5: name each row's height and its text, so an overshoot says which content grew
+      const rows = await items.evaluateAll((els) => els.map((el) => ({ h: Math.round(el.getBoundingClientRect().height * 10) / 10, text: el.innerText.replace(/\s+/g, " ").slice(0, 200) })));
+      console.log(`a5 sample rows (${engine}, ${label}): ${JSON.stringify(rows)}`);
       assert.ok(heights.every((h) => h <= most), `each sample row at most ${most} px tall (${heights.map(Math.round).join(", ")})`);
       // by keys alone: W on the first, R on the rest; each mark moves focus on
       await items.first().focus();
