@@ -117,7 +117,7 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm ci --no-audit --no-fund --prefix tools/portal-kit
-          npx --prefix tools/portal-kit playwright install --with-deps chromium
+          npx --prefix tools/portal-kit playwright install --with-deps chromium webkit
       - name: fetch the climb's base for the signed-out budget
         # the shallow checkout lacks it; the 2 KB test compares against it
         run: git fetch --no-tags --depth=1 origin 45b037421e437cadbc0acada47b817c072694f75
@@ -125,6 +125,17 @@ jobs:
         # the kit unsets the convex deployment variables for every command and
         # refuses any backend that is not on loopback
         run: node tools/portal-kit/run.mjs --skip-existing --no-timings
+      - name: preview browser tests in chromium and webkit
+        # on a branch preview host the panel never falls back to the portals'
+        # key and nothing reaches the live backend (laptop and 375 px, with the
+        # controls that see an attempt), the preview route's refusals, and the
+        # try-it steps. a fresh loopback backend with a throwaway passphrase;
+        # the check fails the step when a preview test is skipped or missing
+        if: ${{ !cancelled() }}
+        run: |
+          rm -rf tools/portal-kit/.state/backend
+          POW_KIT_ONLY=preview node tools/portal-kit/run.mjs --fresh --preview --engines chromium,webkit --no-timings
+          node tools/portal-kit/preview/ci-check.mjs chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
 
   rust:
     runs-on: ubuntu-latest
