@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>religionmap.org · Sources and credits</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body class="definition-guide">
+  <div class="guide-band">
+    <p class="guide-band-name"><a href="../global/">religionmap.org</a><span class="guide-band-sep" aria-hidden="true">·</span><span class="guide-band-guide">Sources and credits</span></p>
+  </div>
+  <header class="page-header">
+    <div class="header-inner">
+      <h1>Sources and credits</h1>
+      <p class="purpose">The map is built from other people's work. This page lists each source the map draws on, with its licence and the attribution its licence asks for.</p>
+      <nav class="site-nav" aria-label="Guide links">
+        <a href="../global/">World map</a>
+        <a href="definition.html">Operational definition</a>
+        <a href="ra.html">RA field guide</a>
+      </nav>
+    </div>
+  </header>
+  <main class="guide-main">
+    <section aria-labelledby="sources-heading">
+      <h2 id="sources-heading">Data</h2>
+      <dl class="credits" id="credits-data">
+        <div class="credit" data-source="osm">
+          <dt>OpenStreetMap</dt>
+          <dd>Places of worship mapped by OpenStreetMap contributors, from the September 2026 edition.</dd>
+          <dd>Licence: <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence (ODbL) 1.0</a>.</dd>
+          <dd>Attribution: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</dd>
+        </div>
+        <div class="credit" data-source="mission-stations">
+          <dt>Mission stations</dt>
+          <dd>Mission station data compiled by Robert D. Woodberry.</dd>
+          <dd>Licence: used with the compiler's permission. Ask the project before reusing these records.</dd>
+          <dd>Attribution: Mission station data compiled by Robert D. Woodberry.</dd>
+        </div>
+        <div class="credit" data-source="project">
+          <dt>Project contributors</dt>
+          <dd>The project's compilation, and the corrections and nominations its contributors make and its reviewers accept.</dd>
+          <dd>Licence: <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">Creative Commons Attribution-NonCommercial-ShareAlike 4.0 (CC BY-NC-SA 4.0)</a>.</dd>
+          <dd>Attribution: Places of Worship project, religionmap.org.</dd>
+        </div>
+        <div class="credit" data-source="natural-earth">
+          <dt>Natural Earth</dt>
+          <dd>Country outlines (Admin 0 – Countries, 1:10m, version 5.1.1, simplified), used to check that a place lies in its stated country and to give a new place's identifier its country.</dd>
+          <dd>Licence: public domain (<a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth terms of use</a>).</dd>
+          <dd>Attribution: Made with <a href="https://www.naturalearthdata.com/">Natural Earth</a>.</dd>
+        </div>
+        <div class="credit" data-source="statistics">
+          <dt>Statistics on the country maps</dt>
+          <dd>Census and survey figures from national statistics offices, on the country maps that show them.</dd>
+          <dd>Licence: each office's own terms, named on that map's credit line; where an office's terms differ from the project's licence, the office's terms prevail for that product.</dd>
+        </div>
+      </dl>
+      <p>An imported source's name and licence also appear on every place card that uses it, in the card's provenance line.</p>
+    </section>
+    <section aria-labelledby="basemaps-heading">
+      <h2 id="basemaps-heading">Basemaps and software</h2>
+      <dl class="credits" id="credits-software">
+        <div class="credit" data-source="maptiler">
+          <dt>MapTiler basemaps</dt>
+          <dd>Licence: <a href="https://www.maptiler.com/copyright/">MapTiler terms</a>.</dd>
+          <dd>Attribution: © MapTiler © OpenStreetMap contributors.</dd>
+        </div>
+        <div class="credit" data-source="osm-tiles">
+          <dt>OpenStreetMap standard tiles (the fallback basemap)</dt>
+          <dd>Licence: <a href="https://operations.osmfoundation.org/policies/tiles/">OpenStreetMap tile usage policy</a>; data ODbL 1.0.</dd>
+          <dd>Attribution: © OpenStreetMap contributors.</dd>
+        </div>
+        <div class="credit" data-source="maplibre">
+          <dt>MapLibre GL JS</dt>
+          <dd>Licence: <a href="https://github.com/maplibre/maplibre-gl-js/blob/main/LICENSE.txt">BSD 3-Clause</a>.</dd>
+        </div>
+      </dl>
+    </section>
+    <p class="purpose">Something missing or credited wrongly? Tell the project through <a href="https://github.com/go-bayes/places-of-worship">its repository</a>.</p>
+  </main>
+</body>
+</html>
