@@ -84,6 +84,19 @@ async function context(size) {
   return { ctx, attempts };
 }
 
+// a step that must answer within ms, or fail with its reason
+const within = (ms, promise, why) => Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error(`${why} (no answer in ${ms / 1000} s)`)), ms))]);
+
+// a load after the release: committed is enough, as the runtime's own mark is
+// awaited next; a hang names the worker's state (a failure seen only in the
+// kit's full run, round 5 repair)
+async function load(page, url, ran) {
+  await page.goto(url, { waitUntil: "commit", timeout: 60000 }).catch(async (error) => {
+    const st = await page.evaluate(async () => { const reg = await navigator.serviceWorker.getRegistration(); return { controller: navigator.serviceWorker.controller?.state ?? null, waiting: Boolean(reg?.waiting), installing: Boolean(reg?.installing) }; }).catch(() => null);
+    throw new Error(`a load after the release did not commit in 60 s; worker ${JSON.stringify(st)}; ran ${ran.join(", ")} (${String(error).split("\n")[0]})`);
+  });
+}
+
 // which runtime the page ran: the current one marks itself with its stamp
 async function ranRuntime(page) {
   await page.waitForFunction(() => window.__POW_RUNTIME_V__ !== undefined || window.__POW_OLD_RUNTIME__ !== undefined, null, { timeout: 30000 });
@@ -119,21 +132,21 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     // navigated away, so the wait navigates while a worker waits (round 5 repair)
     phase = "new";
     const ran = [];
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-    ran.push(await ranRuntime(page));
+    await load(page, url, ran);
+    ran.push(await within(40000, ranRuntime(page), `the page ran no runtime after a load; ran ${ran.join(", ")}`));
     const takeover = Date.now() + 90000;
     let lastCheck = 0;
     for (;;) {
-      const st = await page.evaluate(async () => {
+      const st = await within(15000, page.evaluate(async () => {
         const reg = await navigator.serviceWorker.getRegistration();
         return { controller: navigator.serviceWorker.controller?.state ?? null, installing: Boolean(reg?.installing), waiting: Boolean(reg?.waiting), active: reg?.active?.state ?? null, shells: (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")) };
-      });
+      }), `the page did not report its worker's state; ran ${ran.join(", ")}`);
       if (st.controller === "activated" && st.active === "activated" && !st.installing && !st.waiting && st.shells.length === 1 && st.shells[0] === `pow-map-shell-${SW}`) break;
       assert.ok(Date.now() < takeover, `waited 90 s for the updated worker (${SW}) to activate and take control of the page; state ${JSON.stringify(st)}; ran ${ran.join(", ")}`);
       if (st.waiting) {
         // the earlier worker's page goes; the waiting worker may then activate
-        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-        ran.push(await ranRuntime(page));
+        await load(page, url, ran);
+        ran.push(await within(40000, ranRuntime(page), `the page ran no runtime after a load; ran ${ran.join(", ")}`));
       } else if (Date.now() - lastCheck > 5000) {
         // ask the browser to look for the updated worker
         lastCheck = Date.now();
@@ -149,16 +162,16 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     const refreshed = Date.now() + 60000;
     while (ran.at(-1) !== NEW) {
       if (ran.length === afterTakeover) {
-        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-        ran.push(await ranRuntime(page));
+        await load(page, url, ran);
+        ran.push(await within(40000, ranRuntime(page), `the page ran no runtime after a load; ran ${ran.join(", ")}`));
         continue;
       }
-      const kept = await page.evaluate(async ({ href, stamp }) => { const r = await caches.match(href); return r ? (await r.text()).includes(`region-map.min.js?v=${stamp}`) : null; }, { href: `${url}index.html`, stamp: NEW });
+      const kept = await within(15000, page.evaluate(async ({ href, stamp }) => { const r = await caches.match(href); return r ? (await r.text()).includes(`region-map.min.js?v=${stamp}`) : null; }, { href: `${url}index.html`, stamp: NEW }), `the page did not read the worker's kept page; ran ${ran.join(", ")}`);
       assert.ok(kept || Date.now() < refreshed, `waited 60 s for the updated worker to keep the refreshed page naming runtime ${NEW} (kept: ${kept}); ran ${ran.join(", ")}`);
       assert.ok(ran.length - afterTakeover < 3, `the updated worker kept the refreshed page and still served the earlier runtime; ran ${ran.join(", ")}`);
       if (kept) {
-        await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-        ran.push(await ranRuntime(page));
+        await load(page, url, ran);
+        ran.push(await within(40000, ranRuntime(page), `the page ran no runtime after a load; ran ${ran.join(", ")}`));
       } else {
         await page.waitForTimeout(250);
       }
