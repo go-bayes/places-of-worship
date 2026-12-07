@@ -54,6 +54,7 @@ export function isoCountry(code: string | null | undefined): string {
 }
 import { countryAtOutline, hasOutline, NEAR_KM, outlineName, testOutline } from "./countries/outlines";
 import { DENOMINATION_WORDS } from "./denominations.generated";
+import { holdsNumberInWords, nameScreen } from "./placeNames";
 
 // c6's denomination list: the taxonomy's codes, openstreetmap words and labels,
 // and "unknown" (entry stays at openstreetmap's bar: an unknown is allowed)
@@ -118,7 +119,7 @@ const SENSITIVE_WORDS = /\b(restricted|w[aā]hi tapu|secret|private residence|ho
 // the c8 screen on any one text: an override reason is released with its
 // change in lanes 1 and 2, so a reviewer's reason is screened the same way
 export function holdsPersonalDetail(text: string): boolean {
-  return [text, decoded(text)].some((t) => EMAIL.test(t) || PHONE.test(t) || PERSONAL_WORDS.test(t));
+  return [text, decoded(text)].some((t) => EMAIL.test(t) || PHONE.test(t) || PERSONAL_WORDS.test(t) || holdsNumberInWords(t));
 }
 
 // a text as a browser would show it: percent-escapes and "+" in a link read as words
@@ -249,7 +250,10 @@ export function runChecks(input: CheckInput, at: number, bounds: CountryBounds =
   // c9 does not read the place's own name: a word in a church's name is not a
   // reason to restrict it; the reasons, the basis and the source's other words are read
   const text = textOf(input);
-  add("C8", holdsPersonalDetail(text) ? "flag" : "pass");
+  // a place's own names are also read for an address, a care-of form, a
+  // number pattern, a household word or a person by title (round 5, b1)
+  const nameHit = namesOf(input).map(nameScreen).find((r) => r !== null);
+  add("C8", holdsPersonalDetail(text) || nameHit ? "flag" : "pass", nameHit ? `a name holds ${nameHit}` : undefined);
   add("C9", SENSITIVE_WORDS.test(withoutNames(text, namesOf(input))) ? "flag" : "pass");
   return out;
 }

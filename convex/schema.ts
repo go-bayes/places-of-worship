@@ -1321,6 +1321,9 @@ export default defineSchema({
     })),
     // a correction after release names the released change it corrects
     corrects: v.optional(v.number()),
+    // a reviewer's confirmation of the names a person typed, as shown (b1,
+    // convex/lib/placeNames.ts): valid only for the names it hashes
+    name_confirmed: v.optional(v.object({ by: v.id("users"), at: v.number(), names_hash: v.string() })),
     // a new place's 0.01-degree grid cell, for the duplicate check
     grid_cell: v.optional(v.string()),
     // an import's batch and its own row reference

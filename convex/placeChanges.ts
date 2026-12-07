@@ -18,13 +18,14 @@ import { canReview, requireUser, type ProjectRole } from "./lib/auth";
 import { countryAtPoint, isoCountry, failedChecks, hasFailure, holdsPersonalDetail, registrationWords, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
 import { canonicalJson, sha256 } from "./lib/sha256";
 import { composePlaceChangeBundle, type ReleasedChangeRow } from "./lib/placeChangeBundle";
-import { publicRow } from "./lib/placeChangePublic";
+import { publicName, publicRow } from "./lib/placeChangePublic";
 import { WORLD_INTAKE_BOUNDS } from "./lib/countryRegistry.generated";
 import { objectHash } from "./lib/canonicalJson";
 import { reviewerOrganisationRefusal, type OrgIdentity } from "./lib/reviewerOrganisation";
 import { drawSample, generalise, mintPlaceId, PRECISIONS, registrationCountry, type Precision } from "./lib/placeChangeRelease";
 import { checkPlaceId } from "./lib/placeIdentifier";
 import { judgeIfToggled, ranByOf } from "./lib/judgements";
+import { laneWithNames, namesConfirmed, namesHash, rowNames } from "./lib/placeNames";
 
 const SIGNED_IN: readonly ProjectRole[] = ["ra", "reviewer", "pi", "curator", "admin"];
 const PROPOSERS: readonly ProjectRole[] = ["ra", "reviewer", "pi"];
@@ -120,7 +121,9 @@ async function readCount(ctx: QueryCtx | MutationCtx, key: string): Promise<numb
 // every patch of a change's state, lane or checklist goes through here, so
 // the counters move in the same transaction
 type ChangePatch = Partial<Omit<Doc<"place_changes">, "_id" | "_creationTime">>;
-export async function patchChange(ctx: MutationCtx, row: Doc<"place_changes">, patch: ChangePatch): Promise<Doc<"place_changes">> {
+export async function patchChange(ctx: MutationCtx, row: Doc<"place_changes">, patchIn: ChangePatch): Promise<Doc<"place_changes">> {
+  // a change with a name a person typed is never in lane 1, whoever sets its lane (b1)
+  const patch = patchIn.lane === 1 && rowNames({ ...row, ...patchIn }).length ? { ...patchIn, lane: 2 } : patchIn;
   const merged = { ...row, ...patch } as Doc<"place_changes">;
   const key = countKey(merged);
   const next = (merged.count_key === key ? merged : { ...merged, count_key: key }) as Doc<"place_changes">;
@@ -357,6 +360,14 @@ function blockedFor(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stal
   return null;
 }
 
+// the typed names still waiting for a reviewer's confirmation, or null
+function nameToConfirm(row: Doc<"place_changes">): string[] | null {
+  const names = rowNames(row);
+  return names.length && !namesConfirmed(row) ? names : null;
+}
+const confirmFirst = (names: readonly string[]): string =>
+  `Confirm the name first: "${names.join('", "')}". A reviewer confirms each name a person typed, as its own step, before the change is accepted.`;
+
 function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale | null = null) {
   const checklist = row.checklist as ChecklistEntry[];
   const generalised = row.release?.generalised ?? null;
@@ -393,6 +404,10 @@ function summary(row: Doc<"place_changes">, viewer: Doc<"users">, stale: Stale |
     registers_as: isNewOrigin(row) && !row.place_id && row.location ? registrationWords(row.location) : null,
     // lane 3: why the lead may only withhold this change, with what its author can do
     withhold_only: row.lane === 3 && (row.state === "open" || row.state === "accepted") ? withholdOnly(row) : null,
+    // b1: the names a person typed, which a reviewer confirms as shown before
+    // accepting; null when there are none or they are confirmed
+    name_to_confirm: nameToConfirm(row),
+    name_confirmed: row.name_confirmed && namesConfirmed(row) ? { by: pseudonymOf(row.name_confirmed.by), at: row.name_confirmed.at } : null,
     created_at: row.created_at,
   };
 }
@@ -499,7 +514,8 @@ async function insertChange(ctx: MutationCtx, user: Doc<"users">, c: NewChange, 
   const serial = (last?.change_serial ?? 10000) + 1;
   // a new place is stored under its own key from proposal on
   const placeKey = c.placeKey === "new" ? newPlaceKey(serial) : c.placeKey;
-  const lane = laneAfter(checklist);
+  // a name a person typed (a new place's label, a proposed name) goes to lane 2 at least (b1)
+  const lane = laneWithNames(laneAfter(checklist), rowNames({ place_key: placeKey, change_serial: serial, author_kind: authorKind, place_label: c.placeLabel, proposal, source_claim: c.sourceClaim }));
   await ctx.db.insert("place_changes", {
     change_serial: serial,
     content_hash: contentHash,
@@ -637,6 +653,8 @@ export const decide = mutation({
       const named = new Set(overrides.map((o) => o.check));
       const left = [...failed].filter((c) => !named.has(c));
       if (left.length) throw new Error(`A failed check blocks acceptance: ${left.map((c) => `${c} ${CHECK_NAMES[c]}`).join(", ")}. Override it with a reason, or decline the change.`);
+      const unconfirmed = nameToConfirm(row);
+      if (unconfirmed) throw new Error(confirmFirst(unconfirmed));
       const stale = await staleFor(ctx, row);
       if (stale) throw new Error(`Change ${args.serial} was drafted against ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes. It cannot be accepted; draft it again on the current place.`);
       checklist = checklist.map((c) => {
@@ -646,12 +664,34 @@ export const decide = mutation({
     } else if (args.note.trim().length < 3) {
       throw new Error("A decline needs a note.");
     }
-    const lane = laneAfter(checklist);
+    const lane = laneWithNames(laneAfter(checklist), rowNames(row));
     if (lane === 3 && args.outcome === "accepted") throw new Error(`Change ${args.serial} is in lane 3 (restricted). The lead decides it one by one: released at a generalised location, or withheld with a reason.`);
     const decisionHash = sha256(canonicalJson({ change_serial: row.change_serial, content_hash: row.content_hash, base_version: row.base_version, outcome: args.outcome, by: String(user._id), at: now, note: args.note.trim(), overrides }));
     await patchChange(ctx, row, { state: args.outcome, checklist, lane, decision: { outcome: args.outcome, by: user._id, at: now, note: args.note.trim(), decision_hash: decisionHash }, updated_at: now });
     await appendEvent(ctx, row.change_serial, args.outcome, user, user.roles.includes("reviewer") ? "reviewer" : "pi", now, args.note.trim() || undefined);
     return { serial: row.change_serial, state: args.outcome, lane };
+  },
+});
+
+// a reviewer (or the lead) confirms the names a person typed on a change, as
+// shown on the card, before accepting it (b1). no state, event or verb is
+// added: the confirmation is a field on the change, for these names only
+export const confirmName = mutation({
+  args: { expectedUserKey: v.string(), serial: v.number(), names: v.array(v.string()) },
+  handler: async (ctx, args) => {
+    const user = await requireDecider(ctx, DECIDERS, args.expectedUserKey);
+    const row = await changeOrThrow(ctx, args.serial);
+    if (row.state !== "open" && row.state !== "accepted") throw new Error(`Change ${args.serial} is ${row.state}; a name is confirmed on an open or accepted change.`);
+    if (row.author_user_id === user._id) throw new Error("A change's name is confirmed by someone other than its author.");
+    if (hasPersonalDetail(row.checklist as ChecklistEntry[]) || row.lane === 3) throw new Error(`Change ${args.serial} is in lane 3 (restricted), which publishes no name; the lead withholds it or releases it at a generalised location.`);
+    const names = rowNames(row);
+    if (!names.length) throw new Error(`Change ${args.serial} carries no name a person typed; there is nothing to confirm.`);
+    const given = args.names.map((n) => n.trim());
+    if (JSON.stringify(given) !== JSON.stringify(names)) throw new Error("The names shown have changed; reload the card and confirm the names it shows now.");
+    const hash = namesHash(names);
+    if (row.name_confirmed?.names_hash === hash) return { serial: row.change_serial, names, confirmed: true as const, repeated: true };
+    await patchChange(ctx, row, { name_confirmed: { by: user._id, at: Date.now(), names_hash: hash }, updated_at: Date.now() });
+    return { serial: row.change_serial, names, confirmed: true as const, repeated: false };
   },
 });
 
@@ -786,6 +826,11 @@ async function releaseOne(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_
   if (hasPersonalDetail(row.checklist as ChecklistEntry[])) throw new Error(`Change ${row.change_serial}: ${PERSONAL_DETAIL.reason} ${PERSONAL_DETAIL.remedy}`);
   if (row.lane === 3 && (!generalised || batchId)) throw new Error(`Change ${row.change_serial} is in lane 3 (restricted): the lead decides it one by one, released at a generalised location or withheld.`);
   if (hasFailure(row.checklist as ChecklistEntry[])) throw new Error(`Change ${row.change_serial} has a failed check that was not overridden.`);
+  // a name a person typed goes out only once a reviewer confirmed it (b1); lane 3 publishes none
+  if (row.lane !== 3) {
+    const unconfirmed = nameToConfirm(row);
+    if (unconfirmed) throw new Error(`Change ${row.change_serial}: ${confirmFirst(unconfirmed)}`);
+  }
   const stale = await staleFor(ctx, row, reads);
   if (stale) throw new Error(`Change ${row.change_serial} was accepted on ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes. It cannot be released.`);
   const placeVersionAfter = `v${row.change_serial}`;
@@ -978,6 +1023,8 @@ async function bundleRow(ctx: MutationCtx, row: Doc<"place_changes">): Promise<R
     release: row.release ? { by: pseudonymOf(row.release.by), at: row.release.at, place_version: row.release.place_version, release_hash: row.release.release_hash, ...(row.release.batch_id ? { batch_id: row.release.batch_id } : {}), ...(row.release.generalised ? { generalised: row.release.generalised } : {}) } : null,
     events: events.sort((a, b) => a.at - b.at).map((e) => ({ kind: e.kind, by: pseudonymOf(e.actor_user_id), role: e.actor_role, at: e.at, event_hash: e.event_hash })),
     created_at: row.created_at,
+    names_cleared: namesConfirmed(row),
+    new_place: isNewOrigin(row),
   });
 }
 
@@ -1497,13 +1544,21 @@ export const releasedPlaces = query({
       const origin = rows.find((r) => r.change_serial === id.change_serial);
       if (!origin) continue;
       const value: Record<string, string> = {};
-      for (const r of rows) for (const p of r.proposal) value[p.facet] = p.value;
+      // names by the bundle's own projection: confirmed (or the source's own),
+      // screened, never from lane 3 (b1); other facets as released
+      let name: string | null = publicName(origin.place_label, origin.lane, namesConfirmed(origin));
+      for (const r of rows) {
+        for (const p of r.proposal) {
+          if (p.facet === "name") name = publicName(p.value, r.lane, namesConfirmed(r)) ?? name;
+          else value[p.facet] = p.value;
+        }
+      }
       const generalised = origin.release!.generalised ?? null;
       const sources = [...new Set(rows.map((r) => sourceOf(r.source_claim)).filter((s): s is string => !!s))];
       places.push({
         place_id: id.place_id,
         place_key: id.place_key,
-        label: value.name ?? origin.place_label ?? id.place_id,
+        label: origin.lane === 3 || generalised ? id.place_id : (name ?? id.place_id),
         tradition: value.tradition ?? null,
         denomination: value.denomination ?? null,
         worship_use: value.worship_use ?? null,

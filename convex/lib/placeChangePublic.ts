@@ -5,14 +5,18 @@
 // link is dropped), hashes, pseudonyms, each check's id and result, and the
 // decision's outcome. reasons, the basis, notes, override reasons, check
 // notes and a source's verbatim claim stay on the backend, readable by
-// reviewers and the lead only. a place's name (its label, or a proposed
-// name) is the one typed value published, in lanes 1 and 2 only, after c8
-// has screened it; a lane-3 row carries no label and no name.
+// reviewers and the lead only. a place's name (a new place's label, or a
+// proposed name) is the one typed value published: in lanes 1 and 2 only,
+// once a reviewer confirmed it (or it is an import source's own name), and
+// only when the name screens find nothing (round 5, b1; convex/lib/placeNames.ts).
+// an existing place's label is a copy the browser sent and is never published;
+// a lane-3 row carries no label and no name.
 // `pow export verify` (crates/pow-cli/src/export.rs) refuses any row field
 // this file does not write, so the two lists move together.
 import { DENOMINATION_WORDS } from "./denominations.generated";
 import { holdsPersonalDetail, PERIOD, PROPOSABLE_FACETS, TRADITIONS, WORSHIP_USE, type ChecklistEntry, type ProposalEntry } from "./placeChangeChecks";
 import { sha256 } from "./sha256";
+import { nameScreen } from "./placeNames";
 
 // every field a released row may carry, at each level (docs/development/change-record.md)
 export const PUBLIC_ROW_FIELDS = [
@@ -61,11 +65,23 @@ export function publicLink(link: string): string | null {
 // one proposal entry as it may be published, or null when it is dropped:
 // a name is published in lanes 1 and 2 only; a value outside its vocabulary
 // (a reviewer may override c6) is published as its hash, never as typed
-export function publicEntry(p: ProposalEntry, lane: number): Record<string, unknown> | null {
+// a name as it may be published, or null: outside lane 3, confirmed (or the
+// source's own) and passing every screen
+export function publicName(text: string | null | undefined, lane: number, cleared: boolean): string | null {
+  const t = (text ?? "").trim();
+  if (!t || lane === 3 || !cleared) return null;
+  if (nameScreen(t) || holdsPersonalDetail(t)) return null;
+  return t;
+}
+
+export function publicEntry(p: ProposalEntry, lane: number, namesCleared = false): Record<string, unknown> | null {
   if (!(PROPOSABLE_FACETS as readonly string[]).includes(p.facet)) return null;
   const links = lane === 3 ? [] : (p.evidence ?? []).map(publicLink).filter((l): l is string => l !== null);
   const evidence = links.length ? { evidence: links } : {};
-  if (p.facet === "name") return lane === 3 ? null : { facet: "name", value: p.value, ...evidence };
+  if (p.facet === "name") {
+    const name = publicName(p.value, lane, namesCleared);
+    return name === null ? null : { facet: "name", value: name, ...evidence };
+  }
   if (isVocabularyValue(p.facet, p.value)) return { facet: p.facet, value: p.value.trim(), ...evidence };
   return { facet: p.facet, value_hash: sha256(p.value), ...evidence };
 }
@@ -92,19 +108,23 @@ export interface PublicRowInput {
   release: { by: string; at: number; place_version: string; release_hash: string; batch_id?: string; generalised?: { precision: string; location: { lat: number; lon: number } } } | null;
   events: { kind: string; by: string; role: string; at: number; event_hash: string }[];
   created_at: number;
+  // every typed name was confirmed by a reviewer (or is the source's own)
+  names_cleared?: boolean;
+  // the change proposed a new place (its label is a name); an existing place's label is never published
+  new_place?: boolean;
 }
 
 // the released change as its bundle row, built from the allow-lists above
 export function publicRow(r: PublicRowInput): { change_serial: number; [key: string]: unknown } {
   const generalised = r.release?.generalised;
   const claim = r.source_claim ?? null;
-  const proposal = r.proposal.map((p) => publicEntry(p, r.lane)).filter((p): p is Record<string, unknown> => p !== null);
+  const proposal = r.proposal.map((p) => publicEntry(p, r.lane, r.names_cleared === true)).filter((p): p is Record<string, unknown> => p !== null);
   return {
     change_serial: r.change_serial,
     place_key: r.place_key,
     ...(r.place_id ? { place_id: r.place_id } : {}),
-    // the label is published in lanes 1 and 2 (c8 screened it); never in lane 3
-    place_label: r.lane === 3 ? null : (r.place_label ?? null),
+    // a new place's label, confirmed, screened and outside lane 3; otherwise none
+    place_label: r.new_place ? publicName(r.place_label, r.lane, r.names_cleared === true) : null,
     country_code: r.country_code ?? null,
     location: generalised ? generalised.location : (r.location ?? null),
     ...(generalised ? { location_precision: generalised.precision } : {}),

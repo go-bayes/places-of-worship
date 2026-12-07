@@ -84,7 +84,11 @@ test("r1: a lane-3 row carries no label and no name; lanes 1 and 2 carry the nam
   assert.ok(!l3.proposal.some((p) => p.facet === "name"));
   assert.deepEqual(l3.location, { lat: -45.2, lon: 168.9 });
   assert.equal(l3.location_precision, "about 10 km (0.1 degree)");
-  const l1 = publicRow(base(1, "x"));
+  // round 5 (b1): a name goes out only once confirmed (or the source's own), and a label only for a new place
+  const unconfirmed = publicRow(base(1, "x"));
+  assert.equal(unconfirmed.place_label, null);
+  assert.ok(!unconfirmed.proposal.some((p) => p.facet === "name"));
+  const l1 = publicRow({ ...base(1, "x"), names_cleared: true, new_place: true });
   assert.equal(l1.place_label, "St Synthetic's Church");
   assert.deepEqual(l1.proposal.find((p) => p.facet === "name"), { facet: "name", value: "St Synthetic's" });
   assert.deepEqual(l1.source_claim, { record_ref: "src:r1", release: "2026-12", licence: "CC BY 4.0", attribution: "Synthetic" });

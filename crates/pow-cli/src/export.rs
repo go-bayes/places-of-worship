@@ -1568,6 +1568,32 @@ fn reads_as_personal_detail(text: &str) -> bool {
     false
 }
 
+/// Whether a place's name reads as an address, a care-of form, a number
+/// pattern (five or more digits, or four or more number words in a row), a
+/// household word or a person by title (convex/lib/placeNames.ts, nameScreen).
+fn name_reads_as_address_or_number(text: &str) -> bool {
+    use std::sync::OnceLock;
+    static PATTERNS: OnceLock<Vec<regex::Regex>> = OnceLock::new();
+    let patterns = PATTERNS.get_or_init(|| {
+        let street = "road|rd|street|st|avenue|ave|lane|ln|drive|dr|place|pl|crescent|cres|terrace|tce|way|close|court|ct|grove|parade|highway|hwy|boulevard|blvd|square|sq|quay|rise|heights|mews|esplanade|esp";
+        let number = "zero|oh|o|one|two|three|four|five|six|seven|eight|nine|double|triple";
+        [
+            format!(r"(?i)\b\d{{1,5}}[a-z]?(?:[/-]\d{{1,5}}[a-z]?)?,?\s+(?:[\p{{L}}'’-]+\s+){{1,3}}(?:{street})\b"),
+            r"(?i)\b(?:flat|unit|apartment|apt|po box|p\.o\. box|private bag|rd \d{1,2}\b)".to_owned(),
+            r"(?i)\bc\s*/\s*[-o]|\bcare\s+of\b".to_owned(),
+            format!(r"(?i)\b(?:{number})\b(?:[\s,.-]+\b(?:{number})\b){{3,}}"),
+            r"(?i)\b(?:ring|rang|call|phone|ph|tel|txt|text|mob|mobile|cell)\b\.?\s+(?:[\p{L}.]+\s+){0,2}(?:\d|zero|oh|one|two|three|four|five|six|seven|eight|nine)\b".to_owned(),
+            r"(?i)\b(?:family home|family'?s (?:house|home)|(?:his|her|their|our|my) (?:house|home)|at home|lounge|garage|living room|front room|bedroom|back ?yard|sleep-?out|granny flat)\b".to_owned(),
+            r"\b(?:Mr|Mrs|Ms|Miss|MR|MRS)\.?\s+[A-Z]|\bRev(?:d)?\.?\s+[A-Z]\.\s".to_owned(),
+        ]
+        .iter()
+        .filter_map(|p| regex::Regex::new(p).ok())
+        .collect()
+    });
+    text.chars().filter(char::is_ascii_digit).count() >= 5
+        || patterns.iter().any(|p| p.is_match(text))
+}
+
 /// Whether a link may be published: an http(s) URL with no account part,
 /// whose text, decoded, reads as no personal detail.
 fn publishable_link(link: &str) -> bool {
@@ -1693,6 +1719,14 @@ fn row_publication_refusals(
         if facet == "name" {
             if lane_three {
                 found.push("a place's name (lane 3 publishes none)".to_owned());
+            } else if entry
+                .get("value")
+                .and_then(Value::as_str)
+                .is_some_and(|v| reads_as_personal_detail(v) || name_reads_as_address_or_number(v))
+            {
+                found.push(
+                    "a name that reads as an address, a number or a personal detail".to_owned(),
+                );
             }
         } else if let Some(value) = entry.get("value") {
             let ok = value
@@ -1727,6 +1761,8 @@ fn row_publication_refusals(
             found.push("a place's name in place_label (lane 3 publishes none)".to_owned());
         } else if label.as_str().is_some_and(reads_as_personal_detail) {
             found.push("a place_label that reads as a personal detail".to_owned());
+        } else if label.as_str().is_some_and(name_reads_as_address_or_number) {
+            found.push("a place_label that reads as an address or a number".to_owned());
         }
     }
     found
@@ -2651,6 +2687,46 @@ mod tests {
                 .unwrap()
                 .contains("place_label")
         );
+    }
+
+    #[test]
+    fn a_name_with_an_address_or_a_number_pattern_is_refused() {
+        // the round-4 verifier's five forms and the fable seat's four names
+        let bad = [
+            "oh two one, five five five, oh one nine nine",
+            "Prayer group at the Tane family's house, 23 Rimu Road, Karori",
+            "https://example.org/contact/warden@example.org",
+            "rang Mrs Tane at home on 021-555-0188, she lives at 23 Rimu Road",
+            "Rev. J. Tane, mob. oh two seven 555 0123, 31 Rimu Rd",
+            "Tane family home church, 23 Rimu Road",
+            "St Mary (ring Hemi 021 5550 199)",
+            "Mrs Tane's garage chapel, 5 Kowhai St",
+            "Gospel Hall c/- J. Smith",
+        ];
+        for (i, name) in bad.iter().enumerate() {
+            let mut row = public_row(10011, 1);
+            row["place_label"] = json!(name);
+            let text = refusal_of(row, 10011, &format!("label-{i}"))
+                .unwrap_or_else(|| panic!("{name}: expected the label refused"));
+            assert!(text.contains("place_label"), "{name}: {text}");
+            let mut row = public_row(10011, 2);
+            row["proposal"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({"facet": "name", "value": name}));
+            let text = refusal_of(row, 10011, &format!("name-{i}"))
+                .unwrap_or_else(|| panic!("{name}: expected the name refused"));
+            assert!(text.contains("name"), "{name}: {text}");
+        }
+        for name in [
+            "St Mary's Anglican Church",
+            "Te Hāhi o te Wairua Tapu",
+            "St Paul's Cathedral 1865",
+            "Three Kings Church",
+            "Wesley Church, Taranaki Street",
+        ] {
+            assert!(!name_reads_as_address_or_number(name), "{name}");
+        }
     }
 
     #[test]
