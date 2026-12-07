@@ -1405,8 +1405,12 @@ export const candidates = query({
     } catch {
       throw new Error("The cursor is malformed.");
     }
+    // as the portals' task lists (tasks.ts, listTasksFor): a task in a draft
+    // batch reaches no one who cannot review
+    const drafts = reviewer ? new Set<string>() : new Set((await ctx.db.query("task_batches").collect()).filter((b) => b.status === "draft").map((b) => b.batch_id));
     const taskRows = (rows: Doc<"tasks">[]) => rows
       .filter((t) => !TERMINAL_TASK.includes(String(t.status)))
+      .filter((t) => !drafts.has(t.batch_id))
       .filter((t) => reviewer || !restrictedTask(t))
       .map((t) => {
         const ctxRow = (t.source_context ?? {}) as { tradition?: unknown };
