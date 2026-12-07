@@ -1,0 +1,121 @@
+# Batch review on the preview: the API contract
+
+Status: round 1 of the batch-review climb, December 2026. Lane B owns the names in this file; the panel, the import entry and the return tool build to it. A change to a name or a shape is made here first, in the same commit as the code.
+
+The batch review lets a reviewer or the project lead read the cards of a frozen review batch in the signed-in portal on the hosted preview and decide them. The preview never exports or releases anything: decisions return to the batch's own decision record through a private tool, which recomputes everything that matters from the frozen batch.
+
+## Tables (new, additive)
+
+No existing table, field, index, validator, route, auth rule or cron changes.
+
+### `batch_review_batches`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `batch_id` | string | The frozen batch's id, for example `kit-source batch-01`. |
+| `source_id` | string | The source the batch was built from. `nz-anglican-derbyshire` is refused. |
+| `label` | string | The launcher name shown in the batch list. |
+| `manifest_hash` | string | The frozen batch manifest's hash, stored unchanged. |
+| `screen_code` | {commit: string, dirty: false} | The private code that issued the card hashes, pinned at import. |
+| `card_count` | number | Cards in the batch. |
+| `licence` | {status: string, line: string} | The licence status (`accepted`, `needs_review`, ...) and the line shown on each card. |
+| `review_location` | `"local"` or `"preview"` | Where the batch is reviewed. Every write refuses a batch claimed `local`. |
+| `hold` | {reason, entry_hash, at, actor} or null | A standing Hold batch. |
+| `prior_draws` | number | Sample draws already recorded for the batch before import; the next preview draw is numbered after them. |
+| `brazil` | boolean | Set for `ibge-cnefe-2022`: cards carry no coordinate and no map. |
+| `imported_at` | number or null | Set when the last import page arrives and the digest checks; null means the import is incomplete and the batch is not shown. |
+| `import_digest` | string | `sha256:` over the canonical JSON array of the batch's `preview_card_digest` values in `seq` order. |
+| `head_hash` | string or null | The `entry_hash` of the batch's last entry. |
+| `entry_count` | number | Entries in the batch's chain. |
+
+### `batch_review_cards`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `batch_id`, `candidate_ref`, `seq` | string, string, number | `seq` is the 1-based order of the local screen. |
+| `card_hash` | string | The private card hash, stored unchanged and echoed by every write on the card. |
+| `preview_card_digest` | string | `sha256:<hex>` over the RFC 8785 canonical JSON of `card` (the `objectHash` of `convex/lib/canonicalJson.ts`). The import recomputes and refuses a mismatch. |
+| `card` | object, below | The redacted card as shown. |
+| `group` | `"needs_you"`, `"ready"` or `"other"` | The local screen's group at import. |
+| `flags`, `holds` | string[] | As in the frozen batch. |
+| `needs_evidence_on_yes` | boolean | A yes needs evidence (a hold, a flag or no fresh judgment). |
+| `release_on_yes` | boolean | The place is held only for classification: a yes with evidence releases it in full, marked provisional, when returned. |
+| `sample` | `"eligible"`, `"would_be"` or null | Whether the card is in the sign-off population (eligible), or would be once the licence is accepted. |
+
+The `card` object:
+
+```
+{
+  name: string,
+  municipality?: string,
+  location?: { lat: number, lon: number },        // never present on a Brazilian card
+  tiles: "allowed" | "barred",                   // barred only by a ground about the place's location
+  guides: {
+    status: "draft",
+    why: string[],                                // "Why you're seeing it"
+    how: { id: string, text: string }[],          // "How to check": the ids are the tick-box ids
+    dont: string[]                                // "Don't rely on"
+  },
+  details: { label: string, value: string }[],    // everything else, folded under Details
+  links: { label: string, url: string }[]         // never a map link on a Brazilian card
+}
+```
+
+The validator for a Brazilian card is a separate object with no `location` field, and the import refuses a Brazilian card whose text holds a coordinate pattern or a map link.
+
+### `batch_review_entries`
+
+One append-only chain per batch, holding every kind of entry.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `batch_id`, `seq` | string, number | `seq` is 1-based and gapless within the batch. |
+| `candidate_ref` | string or null | Null for batch entries (hold, sign-off, draw). |
+| `kind` | see below | |
+| `payload` | object | Per kind, below. |
+| `parent_hash` | string or null | The previous entry's `entry_hash`; null only for `seq` 1. |
+| `entry_hash` | string | `objectHash({schema: "batch-review-entry/1", batch_id, seq, candidate_ref, kind, payload, parent_hash, actor, at, client_key})`. |
+| `actor` | {user_key, initials, role} | `user_key` is the portal pseudonym; the return tool maps it to the reviewer id. |
+| `at` | number | Milliseconds since the epoch, server time. |
+| `client_key` | string or null | The browser's idempotency key. |
+
+Kinds and payloads:
+
+- `disposition`: {card_hash, preview_card_digest, disposition, note, checks_ticked, name_edit|null, location_edit|null, replaces|null, review_state, release_on_return, licence_status, surface: {name: "preview"}}. `disposition` is `agreed` (y), `disagreed` (n) or `not_considered` (u), the local screen's words. `review_state` is `confirmed` for agreed and disagreed and `unconfirmed` for not_considered. `release_on_return` is true for a yes with evidence on a card with `release_on_yes`, and never on a Mexican card.
+- `correction`: {supersedes, by}: written straight after a disposition that `replaces` an earlier one, naming both entry hashes. Nothing is rewritten.
+- `later`, `later_undone`: {card_hash, preview_card_digest, note}. The card stays in Needs you.
+- `hold`, `hold_undone`: {reason}.
+- `sample_draw`: {draw, seed, population_kind, population_size, refs}.
+- `batch_signoff`: {draw, sample_results, wrong, candidates_signed}.
+
+Later and Hold are events, never dispositions.
+
+## Queries
+
+All queries need a signed-in reviewer or lead.
+
+- `batchReview:listBatches` {} → [{batch_id, source_id, label, card_count, licence, review_location, hold, brazil, counts: {needs_you, ready, other, decided, later}, head_hash, entry_count}]. `needs_you` counts cards in that group without a standing disposition (a card parked with Later still counts); `decided` counts cards with a standing disposition; `later` counts cards parked with Later.
+- `batchReview:batchCards` {batch_id, after_seq?, limit? (≤ 200, default 100), group?} → {cards: [{candidate_ref, seq, name, municipality, group, flags, holds, card_hash, preview_card_digest, decided: disposition|null, later: boolean}], next_seq|null}. Slim: no guides or details.
+- `batchReview:card` {batch_id, candidate_ref} → the stored card row with `standing` (the standing disposition entry or null) and `later` (the standing later entry or null), and `licence`.
+- `batchReview:cardHistory` {batch_id, candidate_ref} → entries for the card, newest first.
+- `batchReview:batchHistory` {batch_id, before_seq?, limit? (≤ 200, default 50)} → {entries, next_before_seq|null}, newest first.
+- `batchReview:verifyChain` {batch_id} → {ok: true, count, head_hash} or {ok: false, count, first_break: {seq, reason}}.
+- `batchReview:sampleDraw` {batch_id, draw?} → {draw, seed (decimal string), population_kind, population_size, refs (sorted)}. The rule is `sample_settled`'s: seed = int(sha256("first-batch-sample|" + batch_id)[:16], 16) + (draw − 1); Python's `random.Random(seed).sample(sorted population, min(20, size))`, ported in `convex/lib/pyRandom.ts`. The default draw is the next unrecorded one. The population is the cards marked `eligible`; after a preview sign-off, the cards it signed; with none of either, the cards marked `would_be`.
+
+## Mutations
+
+Every mutation takes `expectedUserKey` (the panel's `call` adds it) and passes `requireDecider`: the caller is an active reviewer or lead, the account the page was opened under, and, for a WorkOS sign-in, one through the reviewers' organisation. Every write refuses a batch whose `review_location` is `local`, an incomplete import, and a card hash or digest that differs from the stored card. A refused write throws an Error whose message is the reason to show.
+
+- `batchReview:decide` {batch_id, candidate_ref, card_hash, preview_card_digest, disposition, note, checks_ticked, name_edit?, location_edit?, replaces?, client_key} → {entry_hash, seq, duplicate: boolean}. Idempotent on (batch_id, client_key): the same call returns the first entry with `duplicate: true`; a different call under the same key is refused. Evidence (a note of 8 characters or more) is required for every `disagreed` and `not_considered` and for an `agreed` on a card with `needs_evidence_on_yes`. A card with a standing disposition needs `replaces` naming it. `checks_ticked` must be ids from the card's `guides.how`. `location_edit` is refused on a Brazilian card.
+- `batchReview:later` {batch_id, candidate_ref, card_hash, preview_card_digest, note?, undo?, client_key} → {entry_hash, seq, duplicate}.
+- `batchReview:holdBatch` {batch_id, reason, undo?, client_key} → {entry_hash, seq, duplicate}. A reason is required to hold.
+- `batchReview:signOff` {batch_id, draw, sample_results: [{candidate_ref, wrong, note?}], client_key} → {entry_hash, seq, duplicate}. Option two: the results must cover exactly the draw's cards; refused with three or more wrong, with a standing hold, and for a batch whose licence status is `needs_review` (the Mexican pilot is never signed off together). Records the `sample_draw` entry first when it is not yet recorded.
+
+## Internal functions (run by the deploy tools, never from a page)
+
+- `batchReview:importBatch` {batch: {batch_id, source_id, label, manifest_hash, screen_code, card_count, licence, review_location, prior_draws, import_digest}, cards: [{candidate_ref, seq, card_hash, preview_card_digest, card, group, flags, holds, needs_evidence_on_yes, release_on_yes, sample}], final: boolean} → {inserted, unchanged, complete}. At most 100 cards a call. Refuses any deployment but the preview and the loopback kit backend (read from the deployment's own URL), and refuses `nz-anglican-derbyshire` by source id. Re-importing the same batch is a no-op; a card already stored with a different hash or digest is refused. The `final` call checks the card count and `import_digest` and opens the batch.
+- `batchReview:exportEntries` {batch_id, after_hash?, limit? (≤ 500)} → {batch, entries (in chain order after `after_hash`), head_hash}. Preview and kit only.
+
+## What the return tool relies on
+
+The preview stores `card_hash`, `screen_code` and `manifest_hash` exactly as imported. Each disposition echoes the card's `preview_card_digest`. The return writes the import-time `screen_code`, rebuilds `as_shown` privately, and records the public surface separately as `surface: {name: "preview", commit}`.
