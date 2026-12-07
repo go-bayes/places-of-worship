@@ -60,7 +60,8 @@ test("a2 and a6: the evidence rule, the map rule, the counts and the sign-off's 
   const nameOnly = br.cardView({ ...base, card: { kind: "name_only", name: "Synthetic", municipality: "Synthetic Town", guides: base.card.guides, details: [], links: [] } });
   assert.equal(nameOnly.location, null);
   assert.equal(br.mapState(nameOnly).tiles, false);
-  assert.equal(br.cardView(base, { brazil: true }).location, null, "a brazilian batch drops any location the row carries");
+  assert.equal(br.cardView(base, { policy: { coordinates_withheld: true } }).location, null, "a batch whose coordinates are withheld drops any location the row carries");
+  assert.equal(br.cardView(base, { coordinates_withheld: true }).location, null);
   // a licence that needs review never releases
   assert.equal(br.cardView({ ...base, release_on_yes: true, licence: { status: "needs_review", line: "" } }).fullRelease, false);
   assert.equal(br.cardView({ ...base, release_on_yes: true, licence: { status: "accepted", line: "" } }).fullRelease, true);
@@ -102,10 +103,10 @@ const card = (i, extra = {}) => ({ kind: "standard", name: `Synthetic Chapel ${i
 const row = (seq, group, extra = {}) => ({ seq, group, holds: [], flags: [], needs_evidence_on_yes: false, release_on_yes: false, sample: group === "ready" ? "eligible" : null, decided: null, standing_hash: null, later: false, ...extra });
 const FIXTURE = {
   batches: [
-    { batch_id: "synth-a batch-01", source_id: "synth-a", label: "synthetic-a", review_location: "preview", hold: null, brazil: false, licence: { status: "accepted", line: "Synthetic licence, accepted for review" } },
-    { batch_id: "synth-local batch-01", source_id: "synth-local", label: "synthetic-local", review_location: "local", hold: null, brazil: false, licence: { status: "accepted", line: "Synthetic licence" } },
-    { batch_id: "synth-private batch-01", source_id: "synth-private", label: "synthetic-private", review_location: "preview", hold: null, brazil: true, licence: { status: "accepted", line: "Synthetic licence" } },
-    { batch_id: "synth-review batch-01", source_id: "synth-review", label: "synthetic-review", review_location: "preview", hold: null, brazil: false, licence: { status: "needs_review", line: "Synthetic licence, needs review" } },
+    { batch_id: "synth-a batch-01", source_id: "synth-a", label: "synthetic-a", review_location: "preview", hold: null, coordinates_withheld: false, policy: { coordinates_withheld: false, group_signoff_allowed: true, release_allowed: true, licence_status: "accepted" }, licence: { status: "accepted", line: "Synthetic licence, accepted for review" } },
+    { batch_id: "synth-local batch-01", source_id: "synth-local", label: "synthetic-local", review_location: "local", hold: null, coordinates_withheld: false, policy: { coordinates_withheld: false, group_signoff_allowed: true, release_allowed: true, licence_status: "accepted" }, licence: { status: "accepted", line: "Synthetic licence" } },
+    { batch_id: "synth-private batch-01", source_id: "synth-private", label: "synthetic-private", review_location: "preview", hold: null, coordinates_withheld: true, policy: { coordinates_withheld: true, group_signoff_allowed: true, release_allowed: false, licence_status: "accepted" }, licence: { status: "accepted", line: "Synthetic licence" } },
+    { batch_id: "synth-review batch-01", source_id: "synth-review", label: "synthetic-review", review_location: "preview", hold: null, coordinates_withheld: false, policy: { coordinates_withheld: false, group_signoff_allowed: false, release_allowed: false, licence_status: "needs_review" }, licence: { status: "needs_review", line: "Synthetic licence, needs review" } },
   ],
   cards: {
     "synth-a batch-01": [

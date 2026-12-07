@@ -229,10 +229,10 @@ test("count parity: Needs you and Ready are the local screen's own counts on the
   const b = parityBatches.find((x) => x.cards.filter((c) => c.group === "needs_you").length >= 2 && x.batch.review_location === "preview");
   const needs = b.cards.map((c, i) => [c, i]).filter(([c]) => c.group === "needs_you").map(([, i]) => i);
   const key = ok(await call("query", "placeChanges:session", {}, "kit-reviewer")).user_key;
-  const decide = (i, disposition, k) => call("mutation", "batchReview:decide", { expectedUserKey: key, ...cardArgs(b, i), disposition, note: "Synthetic evidence for the parity test.", checks_ticked: [], client_key: `k-${RUN}-parity-${k}` }, "kit-reviewer");
-  ok(await decide(needs[0], "not_considered", "a"));
+  const decide = (i, disposition, k, replaces) => call("mutation", "batchReview:decide", { expectedUserKey: key, ...cardArgs(b, i), disposition, note: "Synthetic evidence for the parity test.", checks_ticked: [], client_key: `k-${RUN}-parity-${k}`, ...(replaces ? { replaces } : {}) }, "kit-reviewer");
+  const unsure = ok(await decide(needs[0], "not_considered", "a"));
   assert.deepEqual((await counts(b.batch.batch_id)).needs_you, b.counts.needs_you, "a can't tell leaves the card under Needs you");
-  ok(await decide(needs[0], "agreed", "b"));
+  ok(await decide(needs[0], "agreed", "b", unsure.entry_hash));
   const after = await counts(b.batch.batch_id);
   assert.equal(after.needs_you, b.counts.needs_you - 1, "a yes moves it out");
   assert.equal(after.other, b.counts.other + 1);

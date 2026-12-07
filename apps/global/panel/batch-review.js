@@ -172,6 +172,7 @@ export function signOffRefusal({ batch, sample, results }) {
   if (!batch) return "No batch is open.";
   if (batch.review_location && batch.review_location !== "preview") return "This batch is reviewed on the local screen, so it is signed off there.";
   if (batch.hold) return `The batch is held (${batch.hold.reason || "no reason given"}). Lift the hold first.`;
+  if (batch.policy && batch.policy.group_signoff_allowed === false && !(batch.licence && batch.licence.status === "needs_review")) return "This batch is never signed off together; decide its cards one by one.";
   if (batch.licence && batch.licence.status === "needs_review") return "This source's licence needs review, so its batch is never signed off together; decide its cards one by one.";
   if (!sample.length) return "No sample is drawn: nothing in this batch is settled.";
   const marked = sample.filter((c) => results[c.candidate_ref] === "right" || results[c.candidate_ref] === "wrong");

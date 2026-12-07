@@ -28,7 +28,7 @@
 // against the loopback backend; the site is served through the local switch.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { KEYS_PATH, KIT_DIR, OVERLAY as OVERLAY_DIR, REPO, prepareOverlay, readFixture, seed, setBackendEnv, startBackend } from "./lib/backend.mjs";
 import { STUB_MODEL, startModelStub } from "./lib/model-stub.mjs";
 import { loadOrCreateKeys, mintToken } from "./lib/issuer.mjs";
@@ -163,7 +163,8 @@ const testFiles = (dir) => readdirSync(join(KIT_DIR, dir)).filter((f) => f.endsW
 // POW_KIT_ONLY=<words>: browser test files whose names hold one of the words,
 // and nothing else (a lane's quick run; the full run takes every step)
 const only = (process.env.POW_KIT_ONLY || "").split(",").map((s) => s.trim()).filter(Boolean);
-const browserFiles = () => testFiles("browser").filter((f) => !only.length || only.some((w) => f.includes(w)));
+// matched on the file's own name, so a checkout whose path holds a word does not take every file
+const browserFiles = () => testFiles("browser").filter((f) => !only.length || only.some((w) => basename(f).includes(w)));
 const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "", POW_KIT_PORT: String(port), ...previewEnv, ...modelEnv };
 if (!only.length) await step("kit unit tests", process.execPath, ["--test", ...testFiles("tests")]);
 if (!only.length && !argv.includes("--skip-existing")) {
@@ -176,7 +177,7 @@ if (!noBackend && !only.length) await step("sign-in against the local backend", 
 // its words too (POW_KIT_ONLY=batch-review: the batch review's api tests, in
 // each engine named, and tools/batch-review's own tests)
 if (!noBackend && only.length) {
-  const named = testFiles("integration").filter((f) => only.some((w) => f.includes(w)));
+  const named = testFiles("integration").filter((f) => only.some((w) => basename(f).includes(w)));
   if (named.length) await step("integration tests named by POW_KIT_ONLY", process.execPath, ["--test", "--test-concurrency=1", ...named], env);
   const toolDirs = only.map((w) => join(REPO, "tools", w)).filter((d) => existsSync(d));
   const toolTests = toolDirs.flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".node-test.mjs")).sort().map((f) => join(d, f)));
