@@ -271,7 +271,13 @@ async function openQueue29(t) {
   await t.page.waitForTimeout(400);
   await t.page.click("#pow-queue-open");
   const pane = t.page.locator(".pow-queue");
-  await pane.locator('[data-lane="1"]').click({ timeout: 30000 });
+  try {
+    await pane.locator('[data-lane="1"]').click({ timeout: 30000 });
+  } catch (error) {
+    // what the page showed instead of the lanes: the queue's own message, or no queue
+    const shown = await t.page.evaluate(() => ({ queue: document.querySelector(".pow-queue")?.innerText?.slice(0, 400) ?? null, signedIn: document.body.classList.contains("pow-signed-in"), note: document.querySelector(".pow-session-note")?.textContent ?? null })).catch(() => null);
+    throw new Error(`the queue's lanes did not show: ${JSON.stringify(shown)}; ${String(error).split("\n")[0]}`);
+  }
   return pane;
 }
 const position = (page) => page.evaluate(() => {
