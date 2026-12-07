@@ -380,6 +380,10 @@ function changeHtml(change, session) {
     else if (change.lane === 3) parts.push('<p class="pow-why-not" data-why="release">Release is not offered here: the lead decides lane 3 one by one, from the queue\'s lane 3.</p>');
     else if (change.lane === 1) parts.push('<p class="pow-muted" data-why="release">Lane 1 is released in a batch from the review queue, after a sample check.</p><div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="release">Release this one now</button></div>');
     else parts.push('<div class="pow-row"><button type="button" class="pow-btn" data-act="release">Release</button></div>');
+  } else if (change.state === "released" && !reviewer && (change.lane === 3 || change.generalised || change.place_generalised)) {
+    // a contributor's correction here could not restore the withheld values,
+    // so the card says who corrects such a place instead of offering a refusal
+    parts.push('<p class="pow-muted" data-why="correct">A reviewer handles corrections to this place, because it is shown at a generalised location.</p>');
   } else if (change.state === "released") {
     parts.push(`<details class="pow-correct"><summary>Correct this released change</summary><p class="pow-muted">A correction is a new change that restores the values shown before change ${change.serial}; it goes through review like any other.</p><label class="pow-field">What you saw or read<input type="text" name="correct-basis" maxlength="2000"></label><div class="pow-row"><button type="button" class="pow-btn" data-act="correct">Restore the earlier values</button></div></details>`);
   }
@@ -1157,7 +1161,10 @@ export async function start(host) {
         // open changes are counted apart from accepted ones waiting for release
         const open = res.changes.filter((/** @type {any} */ c) => c.state === "open");
         const waiting = res.changes.filter((/** @type {any} */ c) => c.state === "accepted");
-        const closed = res.changes.filter((/** @type {any} */ c) => c.state !== "open" && c.state !== "accepted");
+        // a place released at a generalised location: each released change on
+        // it says so, so the card offers no restore to a contributor
+        const generalisedPlace = res.changes.some((/** @type {any} */ c) => c.generalised);
+        const closed = res.changes.filter((/** @type {any} */ c) => c.state !== "open" && c.state !== "accepted").map((/** @type {any} */ c) => (generalisedPlace ? { ...c, place_generalised: true } : c));
         // more than three open changes: the first three, and the rest one action away
         const more = open.length > OPEN_SHOWN ? open.length - OPEN_SHOWN : 0;
         list.innerHTML = (open.length ? `<h3 class="pow-h" data-count="open">Open changes on this place (${open.length})</h3>${open.slice(0, OPEN_SHOWN).map((/** @type {any} */ c) => changeHtml(c, session)).join("")}${more ? `<div class="pow-row" data-more-open="${more}"><button type="button" class="pow-btn pow-btn-quiet" data-act="more-open" aria-expanded="false" aria-controls="pow-more-open-${esc(place.placeKey.replace(/[^A-Za-z0-9_-]/g, "-"))}">Show ${count(more, "more open change", "more open changes")}</button></div><div class="pow-more-open" id="pow-more-open-${esc(place.placeKey.replace(/[^A-Za-z0-9_-]/g, "-"))}" hidden>${open.slice(OPEN_SHOWN).map((/** @type {any} */ c) => changeHtml(c, session)).join("")}</div>` : ""}` : "")

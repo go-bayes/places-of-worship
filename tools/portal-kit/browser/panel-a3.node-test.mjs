@@ -500,6 +500,26 @@ for (const engine of ENGINES) {
     await t.ctx.close();
   });
 
+  // ---- r6: no restore offered on a place shown at a generalised location ----------
+  test(`r6 (${engine}, laptop): on a place released at a generalised location, a contributor's card offers no restore and says a reviewer handles corrections`, { skip: skip || absent(engine) }, async () => {
+    const r = await proposeNew("kit-ra", [entry("tradition", "christian", "Meets in a private residence on Sundays")]);
+    await as("kit-lead", "mutation", "placeChanges:decideLane3", { serial: r.serial, action: "release", precision: "1km", reason: "a home congregation, shown at about 1 km" });
+    const { places } = await as("kit-ra", "query", "placeChanges:releasedPlaces", {});
+    const placed = places.find((p) => p.place_key === r.place_key);
+    assert.ok(placed, "the released place is in the overlay");
+    const t = await open(engine, LAPTOP);
+    await signInAs(t.page, "kit-ra", `#map=16/${placed.location.lat}/${placed.location.lon}`);
+    await t.page.waitForFunction((k) => map.getLayer("pow-released-shape") && map.queryRenderedFeatures({ layers: ["pow-released-shape"] }).some((f) => f.properties.place_key === k), r.place_key, { timeout: 30000 });
+    const pt = await t.page.evaluate((loc) => { const p = map.project([loc.lon, loc.lat]); const b = map.getCanvas().getBoundingClientRect(); return { x: p.x + b.left, y: p.y + b.top }; }, placed.location);
+    await t.page.mouse.click(pt.x, pt.y);
+    const item = t.page.locator(`.pow-released-popup .pow-change[data-serial="${r.serial}"]`);
+    await item.waitFor({ state: "attached", timeout: 15000 });
+    assert.equal(await item.locator('[data-act="correct"]').count(), 0, "no restore is offered");
+    assert.match(await item.locator('[data-why="correct"]').textContent(), /A reviewer handles corrections to this place/);
+    assert.deepEqual(quietErrors(t.errors), []);
+    await t.ctx.close();
+  });
+
   // ---- a3: the queue pages, with exact counts -----------------------------------
   test(`a3 (${engine}, laptop): the queue's counts are the backend's exact counts and N reads past the first page`, { skip: skip || absent(engine), timeout: 240000 }, async () => {
     const before = await as("kit-reviewer", "query", "placeChanges:queue", { state: "open", lane: 1 });
