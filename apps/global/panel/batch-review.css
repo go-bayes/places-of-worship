@@ -79,10 +79,14 @@
 @media (max-width: 700px) {
   .br-pane { top: 0; right: 0; bottom: 0; left: 0; width: 100vw; border-radius: 0; }
   .br-head { padding: 6px 10px 4px; }
-  .br-views { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
-  .br-views .pow-btn { flex: none; }
-  .br-hold-row { flex-wrap: nowrap; }
+  /* every view and Hold batch in reach without sideways scrolling: the views
+     wrap onto a second row, and the hold row keeps its button and drops the
+     explanation (the button's title still gives it) */
+  .br-views { flex-wrap: wrap; overflow-x: visible; gap: 4px; }
+  .br-views .pow-btn { flex: 1 1 auto; min-height: 40px; padding: 0 8px; }
+  .br-hold-row { flex-wrap: wrap; gap: 6px; }
   .br-hold-row .pow-btn { flex: none; min-height: 40px; }
+  .br-hold-row[data-held="false"] .pow-muted { display: none; }
   .br-facts > div, .br-details-list > div { grid-template-columns: 1fr; }
   .br-answer { flex: 1 1 0; min-width: 0; }
 }

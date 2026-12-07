@@ -325,7 +325,7 @@ test("option two: the draw is sample_settled's, and the sign-off is refused unde
   const sign = (wrong, key, who = "kit-lead", k = leadKey) => call("mutation", "batchReview:signOff", { expectedUserKey: k, batch_id: MAIN.batch.batch_id, draw: 3, sample_results: results(wrong), client_key: key }, who);
   refused(await sign(0, `k-${RUN}-s0`), /on hold/);
   ok(await call("mutation", "batchReview:holdBatch", { expectedUserKey: leadKey, batch_id: MAIN.batch.batch_id, reason: "", undo: true, client_key: `k-${RUN}-h2` }, "kit-lead"));
-  refused(await sign(3, `k-${RUN}-s1`), /three or more wrong/);
+  refused(await sign(3, `k-${RUN}-s1`), /3 of the 20 sampled cards are wrong; a sample of 20 allows at most 2 wrong/);
   refused(await call("mutation", "batchReview:signOff", { expectedUserKey: leadKey, batch_id: MAIN.batch.batch_id, draw: 3, sample_results: results(0).slice(1), client_key: `k-${RUN}-s2` }, "kit-lead"), /exactly the cards/);
   const signed = ok(await sign(2, `k-${RUN}-s3`));
   assert.equal(signed.duplicate, false);
@@ -340,6 +340,29 @@ test("option two: the draw is sample_settled's, and the sign-off is refused unde
   assert.equal(mxCard.standing.entry_hash, mxYes.entry_hash);
   assert.equal(mxCard.standing.payload.release_on_return, false);
   assert.equal(mxCard.standing.payload.licence_status, "needs_review");
+});
+
+test("a sample of 3 allows none wrong; a signed-off batch says so and refuses another; the lead is recorded as the lead", async () => {
+  const small = syntheticBatch(`syn-small-${RUN} batch-01`, `syn-small-${RUN}`, 4, { needsYou: 1 });
+  assert.ok(importAll(small).ok);
+  const draw = ok(await call("query", "batchReview:sampleDraw", { batch_id: small.batch.batch_id }, "kit-lead"));
+  assert.equal(draw.refs.length, 3);
+  const sign = (wrongCount, key) => call("mutation", "batchReview:signOff", { expectedUserKey: leadKey, batch_id: small.batch.batch_id, draw: draw.draw, sample_results: draw.refs.map((r, i) => ({ candidate_ref: r, wrong: i < wrongCount })), client_key: key }, "kit-lead");
+  refused(await sign(1, `k-${RUN}-small1`), /1 of the 3 sampled cards are wrong; a sample of 3 allows none wrong/);
+  ok(await sign(0, `k-${RUN}-small0`));
+  const listed = ok(await call("query", "batchReview:listBatches", {}, "kit-lead")).find((b) => b.batch_id === small.batch.batch_id);
+  assert.ok(listed.signoff, "the batch list carries the sign-off");
+  assert.equal(listed.counts.ready, 0, "the signed cards leave Ready");
+  refused(await sign(0, `k-${RUN}-small2`), /already signed off/);
+  const history = ok(await call("query", "batchReview:batchHistory", { batch_id: small.batch.batch_id, limit: 1 }, "kit-lead"));
+  assert.equal(history.entries[0].kind, "batch_signoff");
+  assert.equal(history.entries[0].actor.role, "pi", "the lead's role is recorded, not reviewer");
+});
+
+test("a name or location correction goes with a yes: refused with no or can't tell", async () => {
+  for (const [disposition, edit, k] of [["disagreed", { location_edit: { lat: -41.3, lon: 174.8 } }, "x1"], ["not_considered", { name_edit: "Another name" }, "x2"]]) {
+    refused(await call("mutation", "batchReview:decide", { expectedUserKey: userKey, ...cardArgs(MAIN, 20), disposition, note: "Synthetic evidence for the answer.", checks_ticked: [], ...edit, client_key: `k-${RUN}-${k}` }, "kit-reviewer"), /correction goes with a yes/);
+  }
 });
 
 test("the chain verifies, history is newest first with parent hashes, and the export returns it in order", async () => {
@@ -425,7 +448,9 @@ async function workosStage({ passphrase = false, engine = "chromium" } = {}) {
     const url = new URL(route.request().url());
     if (url.origin === ALIAS) {
       const path = decodeURIComponent(url.pathname);
-      const file = resolve(ROOT, `.${path.endsWith("/") ? `${path}index.html` : path}`);
+      let file = resolve(ROOT, `.${path.endsWith("/") ? `${path}index.html` : path}`);
+      // as cloudflare pages: an html page is served at its extensionless address
+      if (!existsSync(file) && !extname(file) && existsSync(`${file}.html`)) file = `${file}.html`;
       if (!file.startsWith(ROOT) || !existsSync(file)) return route.fulfill({ status: 404, body: "not found" });
       return route.fulfill({ status: 200, contentType: TYPES[extname(file)] || "application/octet-stream", body: readFileSync(file) });
     }
@@ -470,7 +495,7 @@ for (const engine of B6_ENGINES) test(`b6 (${engine}): workos pkce sign-in, rene
     await Promise.all([page.waitForURL((u) => u.href.startsWith(back)), page.locator("#sign-in-workos-start").click()]);
     const [authorize] = seen.authorize;
     assert.equal(authorize.client_id, "client_synthetic_kit");
-    assert.equal(authorize.redirect_uri, `${ALIAS}/apps/global/callback.html`);
+    assert.equal(authorize.redirect_uri, `${ALIAS}/apps/global/callback`, "the extensionless address pages serves without a redirect");
     assert.equal(authorize.code_challenge_method, "S256");
     assert.equal(authorize.response_type, "code");
     const [exchange] = seen.authenticate;
@@ -484,7 +509,7 @@ for (const engine of B6_ENGINES) test(`b6 (${engine}): workos pkce sign-in, rene
     assert.equal(await page.evaluate(() => localStorage.getItem("powConvexAuth:v1")), null, "the portals' key is never written");
 
     // a callback whose state this browser did not send is refused
-    await page.goto(`${ALIAS}/apps/global/callback.html?code=code_other&state=forged`);
+    await page.goto(`${ALIAS}/apps/global/callback?code=code_other&state=forged`);
     await page.locator("#sign-in-state").filter({ hasText: "did not finish" }).waitFor();
     assert.equal(seen.authenticate.length, 1);
 
@@ -531,7 +556,7 @@ for (const engine of B6_ENGINES) test(`b6 (${engine}): with the passphrase on, b
     await page.goto(`${process.env.POW_KIT_SITE}/apps/global/sign-in.html`);
     await page.locator("#sign-in-test").waitFor({ state: "visible" });
     assert.equal(await page.locator("#sign-in-workos").isHidden(), true);
-    await page.goto(`${process.env.POW_KIT_SITE}/apps/global/callback.html?code=x&state=y`);
+    await page.goto(`${process.env.POW_KIT_SITE}/apps/global/callback?code=x&state=y`);
     await page.locator("#sign-in-state").filter({ hasText: "preview of the site only" }).waitFor();
     assert.deepEqual(workos, []);
   } finally {

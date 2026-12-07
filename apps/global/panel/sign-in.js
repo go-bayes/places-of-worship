@@ -95,7 +95,10 @@
   function saveWorkos(body, clientId) {
     localStorage.setItem(KEY, JSON.stringify({ token: body.access_token, refresh_token: body.refresh_token || null, provider: "workos", client_id: clientId, saved_at: Date.now() }));
   }
-  const redirectUri = () => new URL("/apps/global/callback.html", location.origin).href;
+  // cloudflare pages serves an html page at its extensionless address (and
+  // redirects the .html one there, which would drop the code), so workos is
+  // sent to that address
+  const redirectUri = () => new URL("/apps/global/callback", location.origin).href;
   /** @param {Record<string, string>} body */
   async function authenticate(body) {
     const res = await fetch(`${WORKOS_API}/user_management/authenticate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

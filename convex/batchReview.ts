@@ -46,7 +46,8 @@ import {
 
 declare const process: { env: Record<string, string | undefined> };
 
-const DECIDERS: readonly ProjectRole[] = ["reviewer", "pi"];
+// the lead's own role first, so the chain records the lead as the lead
+const DECIDERS: readonly ProjectRole[] = ["pi", "reviewer"];
 const IMPORT_PAGE = 100;
 const LIVE_NAME = "pastel-goshawk-398";
 const PREVIEW_URL = /^https:\/\/bold-fly-61\.convex\.cloud\/?$/;
@@ -380,6 +381,10 @@ export const decide = mutation({
     const howIds = new Set(card.card.guides.how.map((h) => h.id));
     const ticked = [...new Set(args.checks_ticked)];
     for (const id of ticked) if (!howIds.has(id)) throw new Error(`"${id}" is not one of this card's checks.`);
+    // a name or location correction says what the place is, so it goes with a yes
+    if (disposition !== "agreed" && ((args.name_edit?.trim() || null) !== null || (args.location_edit ?? null) !== null)) {
+      throw new Error("A name or location correction goes with a yes. Answer yes with the correction, or clear it to answer no or can't tell.");
+    }
     const nameEdit = args.name_edit?.trim() || null;
     if (nameEdit !== null) {
       if (nameEdit.length > 300) throw new Error("The name is longer than 300 characters.");
@@ -506,7 +511,7 @@ export const signOff = mutation({
       assertNoLocationText(batch, r.note ?? "");
     }
     const wrong = args.sample_results.filter((r) => r.wrong).length;
-    const refusal = signOffRefusal({ licenceStatus: batch.licence.status, groupSignoffAllowed: batch.policy.group_signoff_allowed, hold: batch.hold, wrong, populationKind: drawn.population_kind, alreadySigned: batch.signoff !== null });
+    const refusal = signOffRefusal({ licenceStatus: batch.licence.status, groupSignoffAllowed: batch.policy.group_signoff_allowed, hold: batch.hold, wrong, sampleSize: drawn.refs.length, populationKind: drawn.population_kind, alreadySigned: batch.signoff !== null });
     if (refusal) throw new Error(refusal);
     if (!drawn.recorded) {
       await append(ctx, batch, { candidate_ref: null, kind: "sample_draw", payload: { draw: drawn.draw, n: drawn.n, seed: drawn.seed, population_kind: drawn.population_kind, population_size: drawn.population_size, refs: drawn.refs }, actor, client_key: null, request_hash: null });

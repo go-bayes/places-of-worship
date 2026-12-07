@@ -81,9 +81,13 @@ test("evidence is needed for no and can't tell always, and for yes when the card
 });
 
 test("option two: three or more wrong, a hold, a licence under review or a policy without group sign-off refuses the sign-off", () => {
-  const base = { licenceStatus: "accepted", groupSignoffAllowed: true, hold: null, wrong: 2, populationKind: "eligible", alreadySigned: false };
+  const base = { licenceStatus: "accepted", groupSignoffAllowed: true, hold: null, wrong: 2, sampleSize: 20, populationKind: "eligible", alreadySigned: false };
   assert.equal(lib.signOffRefusal(base), null);
-  assert.match(lib.signOffRefusal({ ...base, wrong: 3 }), /three or more wrong/);
+  for (const wrong of [0, 1, 2]) assert.equal(lib.signOffRefusal({ ...base, wrong }), null, `${wrong} wrong of 20`);
+  assert.match(lib.signOffRefusal({ ...base, wrong: 3 }), /3 of the 20 sampled cards are wrong; a sample of 20 allows at most 2 wrong/);
+  assert.match(lib.signOffRefusal({ ...base, wrong: 1, sampleSize: 3 }), /1 of the 3 sampled cards are wrong; a sample of 3 allows none wrong/);
+  assert.equal(lib.signOffRefusal({ ...base, wrong: 0, sampleSize: 3 }), null);
+  assert.deepEqual([3, 9, 10, 19, 20, 50].map(lib.wrongAllowed), [0, 0, 1, 1, 2, 2]);
   assert.match(lib.signOffRefusal({ ...base, hold: { reason: "waiting" } }), /on hold/);
   assert.match(lib.signOffRefusal({ ...base, licenceStatus: "needs_review" }), /never signed off together/);
   assert.match(lib.signOffRefusal({ ...base, groupSignoffAllowed: false }), /never signed off together/);

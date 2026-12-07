@@ -157,7 +157,7 @@ jobs:
           set -o pipefail
           rm -rf tools/portal-kit/.state/backend
           mkdir -p tools/portal-kit/out
-          POW_KIT_ONLY=batch-review node tools/portal-kit/run.mjs --fresh --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-batch-review.log
+          POW_KIT_ONLY=batch-review node tools/portal-kit/run.mjs --fresh --preview --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-batch-review.log
           node tools/portal-kit/preview/ci-check.mjs --suite batch-review chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
       - name: leak guard over the kit's artefacts and logs
         # no excluded source (the synthetic sentinel), no coordinate in the

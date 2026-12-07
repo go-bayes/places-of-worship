@@ -108,7 +108,7 @@ test("p4: the portal-kit job runs the batch-review tests in chromium and webkit 
   assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/);
   assert.match(step, /set -o pipefail/);
   assert.match(step, /rm -rf tools\/portal-kit\/\.state\/backend/);
-  assert.match(step, /POW_KIT_ONLY=batch-review node tools\/portal-kit\/run\.mjs --fresh --engines chromium,webkit --no-timings/);
+  assert.match(step, /POW_KIT_ONLY=batch-review node tools\/portal-kit\/run\.mjs --fresh --preview --engines chromium,webkit --no-timings/);
   assert.match(step, /preview\/ci-check\.mjs --suite batch-review chromium=tools\/portal-kit\/out\/browser-chromium\.tap webkit=tools\/portal-kit\/out\/browser-webkit\.tap/);
   assert.doesNotMatch(step, /bold-fly-61|pastel-goshawk|secrets\.|--real/, "synthetic only, no hosted deployment, no secret");
 });

@@ -5,13 +5,13 @@
       "stamps": [
         "20261208a"
       ],
-      "sha256": "0adb3a85f06840c3e1ef4168072c23cac3a610865ca1f013be30137d5f9330ca"
+      "sha256": "2625cdd4e0642f6beecee6ed6212c3521610245d2120842ffe2b3d399b95571e"
     },
     "apps/global/panel/batch-review.js": {
       "stamps": [
-        "20261208b"
+        "20261208c"
       ],
-      "sha256": "c8201fcf84dd6d7816cd13288ae7b85c072f94aa044af7e6acec9ffe0a4dc88c"
+      "sha256": "0b348b397e8effefd784a1b5f3e20092b4d025fd243ad8652509e44bd3769490"
     },
     "apps/global/panel/contributions.js": {
       "stamps": [
@@ -35,13 +35,19 @@
       "stamps": [
         "20261213m"
       ],
-      "sha256": "2d40cfcaf39dd2cfe694ebb9952ede560cf1a05ed313d6f8a3bc634e9a1c71d0"
+      "sha256": "edaab0abfc39a630f88fbd6f022fd9f7f736b8ff791e7a5fa95a6c0c59ecebf3"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
         "20261208w"
       ],
-      "sha256": "571179cfe5c414d51d9d893072bdbd0e32dfd9a8b780cec8512970467e30d514"
+      "sha256": "47f66a6422cb19c77f9b5df1a26c206d47123eae14c837f48ad0ed7efcb913cf"
+    },
+    "apps/global/panel/workos-renew.js": {
+      "stamps": [
+        "20261208a"
+      ],
+      "sha256": "bb63dd869e645afc29f991edc67ef11dbbb705420a88270ce47db60119a14458"
     },
     "apps/global/styles/maplibre-flat.min.css": {
       "stamps": [

@@ -19,8 +19,14 @@ const CSS_FILE = "./batch-review.css?v=20261208a";
 export const SETTLE_MS = 300;
 // evidence of fewer characters than this is not evidence
 export const MIN_EVIDENCE = 8;
-// a sample with this many wrong or more is not signed off together
+// a sample with this many wrong or more is not signed off together (a sample of 20 or more)
 export const WRONG_REFUSES = 3;
+// option two as the lead reads it for small samples (recorded for JB): with a
+// sample of n cards, 2 wrong are allowed when n is 20 or more, floor(n / 10) below
+/** @param {number} n */
+export const wrongAllowed = (n) => (n >= 20 ? 2 : Math.floor(Math.max(0, n) / 10));
+/** @param {number} n */
+const allowedText = (n) => (wrongAllowed(n) === 0 ? "none" : `at most ${wrongAllowed(n)}`);
 // full cards fetched ahead of the one on screen
 const PREFETCH = 4;
 const OUTBOX_PREFIX = "powBatchOutbox:v1:";
@@ -177,7 +183,7 @@ export function signOffRefusal({ batch, sample, results }) {
   if (!sample.length) return "No sample is drawn: nothing in this batch is settled.";
   const marked = sample.filter((c) => results[c.candidate_ref] === "right" || results[c.candidate_ref] === "wrong");
   const wrong = sample.filter((c) => results[c.candidate_ref] === "wrong").length;
-  if (wrong >= WRONG_REFUSES) return `${wrong} of the ${sample.length} sampled cards are wrong; with ${WRONG_REFUSES} or more wrong the batch is not signed off together. Decide its cards one by one.`;
+  if (wrong > wrongAllowed(sample.length)) return `${wrong} of the ${sample.length} sampled cards are wrong; a sample of ${sample.length} allows ${allowedText(sample.length)} wrong, so the batch is not signed off together. Decide its cards one by one.`;
   if (marked.length < sample.length) return `Read every sampled card first: ${sample.length - marked.length} still to mark right or wrong.`;
   return null;
 }
@@ -302,7 +308,7 @@ function mapLinks(loc) {
 }
 
 /** the card's markup; the form's values are set after (restore)
- * @param {Card} card @param {{ index: number, total: number, reviewLocation: string, pending: string | null }} at */
+ * @param {Card} card @param {{ index: number, total: number, reviewLocation: string, pending: string | null, signedOff?: boolean }} at */
 export function cardHtml(card, at) {
   const readOnly = at.reviewLocation !== "preview";
   const need = needsEvidence(card);
@@ -315,7 +321,7 @@ export function cardHtml(card, at) {
     ? `<fieldset class="br-checks"><legend>How to check <span class="pow-muted">(tick what you did; saved with your decision)</span></legend>${card.howToCheck.map((h) => `<label class="br-check"><input type="checkbox" name="br-tick" value="${esc(h.id)}"> <span>${esc(h.text)}</span></label>`).join("")}</fieldset>`
     : '<p class="pow-muted">No checking guide for this source yet.</p>';
   return `<p class="br-instruction" id="br-instruction">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell. The next card opens at once.</p>
-<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[card.group] || card.group)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${card.later ? " · Later" : ""}</span></div>
+<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[card.group] || card.group)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${card.later ? " · Later" : ""}${at.signedOff ? ' · <span data-signed="true">batch signed off together</span>' : ""}</span></div>
 ${licence}
 ${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the local screen. You can read its cards here; decide them there.</p>' : ""}
 <section class="br-ask" aria-labelledby="br-question"><p class="br-question" id="br-question"><strong>Is this a place of worship in use now?</strong></p>
@@ -482,9 +488,9 @@ export async function openBatchReview(host) {
     if (!batch) return;
     const readOnly = batch.review_location !== "preview";
     if (batch.hold) {
-      holdEl.innerHTML = `<div class="pow-row br-hold-row" data-held="true"><button type="button" class="pow-btn pow-btn-quiet" data-act="unhold"${readOnly ? " disabled" : ""}>Lift the hold</button><span>Held: ${esc(batch.hold.reason || "")}. The group sign-off is stopped; cards can still be decided one by one.</span></div>`;
+      holdEl.innerHTML = `<div class="pow-row br-hold-row" data-held="true"><button type="button" class="pow-btn pow-btn-quiet" data-act="unhold"${readOnly ? " disabled" : ""}>Lift the hold</button><span>Held: ${esc(String(batch.hold.reason || "").replace(/[.\s]+$/, ""))}. The group sign-off is stopped; cards can still be decided one by one.</span></div>`;
     } else {
-      holdEl.innerHTML = `<div class="pow-row br-hold-row" data-held="false"><button type="button" class="pow-btn pow-btn-quiet" data-act="hold"${readOnly ? " disabled" : ""}>Hold batch</button><span class="pow-muted">Stops the group sign-off until you lift it, with your reason; cards can still be decided one by one.</span></div>`;
+      holdEl.innerHTML = `<div class="pow-row br-hold-row" data-held="false"><button type="button" class="pow-btn pow-btn-quiet" data-act="hold" title="Stops the group sign-off until you lift it, with your reason"${readOnly ? " disabled" : ""}>Hold batch</button><span class="pow-muted">Stops the group sign-off until you lift it, with your reason; cards can still be decided one by one.</span></div>`;
     }
     holdEl.querySelector('[data-act="hold"]')?.addEventListener("click", askHold);
     holdEl.querySelector('[data-act="unhold"]')?.addEventListener("click", () => void setHold(false, ""));
@@ -546,7 +552,7 @@ export async function openBatchReview(host) {
       const where = b.review_location === "preview" ? "Reviewed here" : "Reviewed on the local screen (read only here)";
       return `<li><button type="button" class="br-batch" data-batch="${i}" data-batch-id="${esc(b.batch_id)}"><span class="br-batch-name">${esc(b.name || b.label || b.source_id)}</span> <span class="pow-muted">${esc(b.batch_id)}</span>
 <span class="br-counts"><span data-count="needs_you">Needs you <strong>${esc(c.needs_you ?? "?")}</strong></span> <span data-count="ready">Ready <strong>${esc(c.ready ?? "?")}</strong></span> <span class="pow-muted">of ${esc(b.card_count ?? "?")} cards</span></span>
-<span class="pow-muted">${where}${b.hold ? " · held" : ""}${b.licence && b.licence.status === "needs_review" ? " · licence needs review" : ""}</span></button></li>`;
+<span class="pow-muted">${where}${b.signoff ? ' · <span data-signed="true">signed off together</span>' : ""}${b.hold ? " · held" : ""}${b.licence && b.licence.status === "needs_review" ? " · licence needs review" : ""}</span></button></li>`;
     }).join("")}</ul>`;
     body.querySelectorAll(".br-batch").forEach((el) => el.addEventListener("click", () => void openBatch(batches[Number(el.getAttribute("data-batch"))])));
     /** @type {HTMLElement | null} */ (body.querySelector(".br-batch"))?.focus();
@@ -606,7 +612,7 @@ export async function openBatchReview(host) {
     const card = cardOf(slim.ref) || slim;
     const keep = refill ? snapshot() : null;
     const focusId = refill && document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : "";
-    body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: cards.length, reviewLocation: batch.review_location, pending: waiting })}</article>`;
+    body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: cards.length, reviewLocation: batch.review_location, pending: waiting, signedOff: Boolean(batch.signoff) })}</article>`;
     if (!refill) { appearedAt = performance.now(); waiting = null; }
     restore(card.ref, keep || drafts[card.ref]);
     wireCard(card);
@@ -709,6 +715,13 @@ export async function openBatchReview(host) {
     // a source whose coordinates stay private: nothing typed may carry a coordinate or a map link
     if (card.coordinatesPrivate && (COORDINATE_IN_TEXT.test(`${evidence} ${s.name}`) || MAP_LINK.test(`${evidence} ${s.name}`))) {
       cardError("Not saved: this source's coordinates stay private, so the evidence and the name may not hold a coordinate or a map link. Describe what you found in words, or link a page that is not a map.");
+      return;
+    }
+    // a name or location correction says what the place is, so it goes with a yes
+    const fixOpen = !(/** @type {HTMLElement | null} */ (body.querySelector("#br-fix"))?.hidden ?? true);
+    if ((kind === "no" || kind === "unsure") && ((s.name.trim() && s.name.trim() !== card.name) || (fixOpen && (s.lat.trim() || s.lon.trim())))) {
+      waiting = null;
+      cardError(`Not saved: a name or location correction goes with a yes. Answer yes with the correction, or undo the correction to answer ${kind === "no" ? "no" : "can't tell"}.`);
       return;
     }
     if (evidenceRequired(card, kind === "corrected" ? "corrected" : kind) && evidence.length < MIN_EVIDENCE) {
@@ -875,6 +888,14 @@ export async function openBatchReview(host) {
   /** @type {any} */
   let draw = null;
   async function renderSignoff() {
+    if (batch.signoff) {
+      // a signed-off batch offers no second draw; History holds the sign-off
+      body.innerHTML = `<h3 class="pow-h" id="br-signoff-title" tabindex="-1">Sample and sign-off</h3>
+<p class="br-signed" data-signed="true"><strong>Signed off together</strong>${batch.signoff.at ? ` on ${esc(localTime(batch.signoff.at))}` : ""}${batch.signoff.draw ? ` (draw ${esc(batch.signoff.draw)})` : ""}. Nothing more to draw; the sign-off is in Batch history.</p>
+<button type="button" class="pow-btn pow-btn-quiet" data-view-go="batch-history">Open Batch history</button>`;
+      body.querySelector('[data-view-go="batch-history"]')?.addEventListener("click", () => setView("batch-history"));
+      return;
+    }
     body.innerHTML = '<h3 class="pow-h">Sample and sign-off</h3><p class="pow-muted" role="status">Drawing the sample…</p>';
     try {
       if (!draw || draw.batch_id !== batch.batch_id) { draw = await api.sampleDraw(batch.batch_id); draw.batch_id = batch.batch_id; results = {}; }
@@ -889,14 +910,14 @@ export async function openBatchReview(host) {
       const refusal = signOffRefusal({ batch, sample, results });
       const wrong = sample.filter((c) => results[c.candidate_ref] === "wrong").length;
       body.innerHTML = `<h3 class="pow-h" id="br-signoff-title" tabindex="-1">Sample and sign-off</h3>
-<p class="br-instruction">Read each sampled card and mark it right or wrong. The batch is signed off together only with two or fewer wrong and no hold.</p>
+<p class="br-instruction">Read each sampled card and mark it right or wrong. The batch is signed off together only with no hold and, for this sample of ${sample.length}, ${allowedText(sample.length)} wrong.</p>
 <p class="pow-muted">Draw ${esc(draw.draw ?? 1)} from ${count(Number(draw.population_size ?? sample.length), "settled card", "settled cards")}; ${count(sample.length, "card", "cards")} drawn; ${wrong} wrong so far.</p>
 <ol class="br-sample">${sample.map((c) => {
         const name = c.name || (cardOf(c.candidate_ref) || { name: c.candidate_ref }).name;
         const r = results[c.candidate_ref] || "";
         return `<li data-sample="${esc(c.candidate_ref)}"><span class="br-sample-name">${esc(name)}</span><span class="pow-row" role="group" aria-label="${esc(name)}"><button type="button" class="pow-btn pow-btn-quiet" data-mark="right" aria-pressed="${r === "right"}">Right</button><button type="button" class="pow-btn pow-btn-quiet" data-mark="wrong" aria-pressed="${r === "wrong"}">Wrong</button><button type="button" class="pow-btn pow-btn-quiet" data-open-card>Open the card</button></span></li>`;
       }).join("")}</ol>
-<p class="br-refusal" id="br-signoff-why" role="status">${refusal ? esc(refusal) : "Ready: every sampled card is read and two or fewer are wrong."}</p>
+<p class="br-refusal" id="br-signoff-why" role="status">${refusal ? esc(refusal) : `Ready: every sampled card is read and no more are wrong than a sample of ${sample.length} allows.`}</p>
 <button type="button" class="pow-btn" data-act="sign-off" aria-keyshortcuts="g" aria-describedby="br-signoff-why"${refusal ? ' aria-disabled="true"' : ""}><kbd>g</kbd> Sign off together</button>`;
       body.querySelectorAll("[data-sample]").forEach((li) => {
         const ref = /** @type {string} */ (li.getAttribute("data-sample"));
@@ -913,8 +934,12 @@ export async function openBatchReview(host) {
     if (refusal) { say(`Not signed off: ${refusal}`, "error"); return; }
     say("Signing off…", "saving");
     try {
-      await api.signOff({ batch_id: batch.batch_id, draw: draw.draw ?? 1, sample_results: sample.map((c) => ({ candidate_ref: c.candidate_ref, wrong: results[c.candidate_ref] === "wrong" })), client_key: newClientKey() });
+      const done = await api.signOff({ batch_id: batch.batch_id, draw: draw.draw ?? 1, sample_results: sample.map((c) => ({ candidate_ref: c.candidate_ref, wrong: results[c.candidate_ref] === "wrong" })), client_key: newClientKey() });
       say(`Saved: the batch is signed off together (${sample.filter((c) => results[c.candidate_ref] === "wrong").length} wrong of ${sample.length}).`, "ok");
+      batch.signoff = { entry_hash: done && done.entry_hash, at: Date.now(), draw: draw.draw ?? 1 };
+      draw = null;
+      results = {};
+      if (view === "signoff") { await renderSignoff(); /** @type {HTMLElement | null} */ (body.querySelector("#br-signoff-title"))?.focus(); }
     } catch (err) {
       say(`Not signed off: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
@@ -929,10 +954,24 @@ export async function openBatchReview(host) {
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      if (typing) { t.blur(); waiting = null; /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"))?.focus(); return; }
+      // Esc closes the innermost open thing and returns focus to what opened it;
+      // the panel closes only from the batch list (or its close control)
+      const focusOn = (/** @type {string} */ sel) => /** @type {HTMLElement | null} */ (pane.querySelector(sel))?.focus();
+      if (holdEl.querySelector("form")) { renderHold(); focusOn('[data-act="hold"]'); return; }
+      if (typing) { t.blur(); waiting = null; focusOn("#br-card-title"); return; }
       const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix"));
-      if (fix && !fix.hidden) { fix.hidden = true; return; }
-      if (view !== "card" && view !== "batches") { setView("card"); return; }
+      if (fix && !fix.hidden) { fix.hidden = true; focusOn('[data-act="open-fix"]'); return; }
+      const details = /** @type {HTMLDetailsElement | null} */ (body.querySelector("#br-details"));
+      if (details && details.open) { details.open = false; /** @type {HTMLElement | null} */ (details.querySelector("summary"))?.focus(); return; }
+      if (view === "card-history" || view === "batch-history" || view === "signoff") { setView("card"); focusOn("#br-card-title"); return; }
+      if (view === "card" && batch) {
+        const id = batch.batch_id;
+        view = "batches";
+        renderViews();
+        batches = [];
+        void renderBatches().then(() => /** @type {HTMLElement | null} */ (body.querySelector(`.br-batch[data-batch-id="${CSS.escape(id)}"]`))?.focus());
+        return;
+      }
       close();
       return;
     }

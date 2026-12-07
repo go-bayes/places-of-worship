@@ -178,12 +178,24 @@ export function hasEvidence(note: string): boolean {
   return note.trim().length >= EVIDENCE_MIN;
 }
 
+// option two as the lead reads it for small samples (recorded for JB): with
+// a sample of n cards, the number wrong allowed is 2 when n is 20 or more and
+// floor(n / 10) below that (3 cards allow none, 10 allow 1)
+export function wrongAllowed(n: number): number {
+  return n >= 20 ? 2 : Math.floor(Math.max(0, n) / 10);
+}
+export function wrongRefusal(wrong: number, n: number): string {
+  const allowed = wrongAllowed(n);
+  return `${wrong} of the ${n} sampled cards are wrong; a sample of ${n} allows ${allowed === 0 ? "none" : `at most ${allowed}`} wrong, so the batch is not signed off together. Decide its cards one by one.`;
+}
+
 // the reason a group sign-off is refused, or null (option two)
 export function signOffRefusal(args: {
   licenceStatus: string;
   groupSignoffAllowed: boolean;
   hold: { reason: string } | null;
   wrong: number;
+  sampleSize: number;
   populationKind: string;
   alreadySigned: boolean;
 }): string | null {
@@ -191,7 +203,8 @@ export function signOffRefusal(args: {
   if (args.hold) return `This batch is on hold (${args.hold.reason}). Undo the hold before signing it off.`;
   if (args.alreadySigned) return "This batch's settled cards are already signed off together.";
   if (args.populationKind !== "eligible") return "No cards in this batch can be signed off together yet.";
-  if (args.wrong >= WRONG_LIMIT) return `${args.wrong} of the sample are wrong. A batch with three or more wrong is not signed off together: decide its cards one by one.`;
+  const allowed = wrongAllowed(args.sampleSize);
+  if (args.wrong > allowed) return wrongRefusal(args.wrong, args.sampleSize);
   return null;
 }
 

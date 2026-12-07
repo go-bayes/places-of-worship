@@ -65,7 +65,7 @@ const first = await call("mutation", "batchReview:decide", { ...base(conflict), 
 await call("mutation", "batchReview:decide", { ...base(conflict), disposition: "disagreed", note: "the hall was sold in 2025, per the notice", checks_ticked: [],
   replaces: first.entry_hash, client_key: ck() });
 await call("mutation", "batchReview:decide", { ...base(card("R0002")), disposition: "not_considered", note: "cannot check without visiting", checks_ticked: [], client_key: ck() });
-await call("mutation", "batchReview:decide", { ...base(card("R0001")), disposition: "disagreed", note: "no sign of worship use since 2019", checks_ticked: [],
+await call("mutation", "batchReview:decide", { ...base(card("R0001")), disposition: "agreed", note: "services listed; the building stands across the lane", checks_ticked: [],
   location_edit: { lat: -48.871, lon: -123.392 }, client_key: ck() });
 await call("mutation", "batchReview:decide", { ...base(card("R0005")), disposition: "agreed", note: "the board names it a house of prayer", checks_ticked: [],
   name_edit: "Lantern House (fixture)", client_key: ck() });

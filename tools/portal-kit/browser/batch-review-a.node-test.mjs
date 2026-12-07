@@ -68,8 +68,14 @@ test("a2 and a6: the evidence rule, the map rule, the counts and the sign-off's 
   assert.deepEqual(br.groupCounts([{ group: "needs_you" }, { group: "ready" }, { group: "ready" }, { group: "other" }]), { needs_you: 1, ready: 2, other: 1 });
   const sample = ["a", "b", "c", "d"].map((r) => ({ candidate_ref: r }));
   const batch = { review_location: "preview", hold: null, licence: { status: "accepted" } };
-  assert.equal(br.signOffRefusal({ batch, sample, results: { a: "right", b: "right", c: "wrong", d: "wrong" } }), null, "two wrong signs off");
-  assert.match(br.signOffRefusal({ batch, sample, results: { a: "right", b: "wrong", c: "wrong", d: "wrong" } }), /3 of the 4 sampled cards are wrong/);
+  // option two for small samples: 4 cards allow none wrong; 20 allow 2
+  assert.equal(br.signOffRefusal({ batch, sample, results: { a: "right", b: "right", c: "right", d: "right" } }), null, "none wrong of 4 signs off");
+  assert.match(br.signOffRefusal({ batch, sample, results: { a: "right", b: "right", c: "right", d: "wrong" } }), /1 of the 4 sampled cards are wrong; a sample of 4 allows none wrong/);
+  const twenty = Array.from({ length: 20 }, (_, i) => ({ candidate_ref: `s${i}` }));
+  const marks = (wrong) => Object.fromEntries(twenty.map((c, i) => [c.candidate_ref, i < wrong ? "wrong" : "right"]));
+  for (const wrong of [0, 1, 2]) assert.equal(br.signOffRefusal({ batch, sample: twenty, results: marks(wrong) }), null, `${wrong} wrong of 20 signs off`);
+  assert.match(br.signOffRefusal({ batch, sample: twenty, results: marks(3) }), /3 of the 20 sampled cards are wrong; a sample of 20 allows at most 2 wrong/);
+  assert.deepEqual([3, 10, 19, 20].map(br.wrongAllowed), [0, 1, 1, 2]);
   assert.match(br.signOffRefusal({ batch, sample, results: { a: "right" } }), /3 still to mark/);
   assert.match(br.signOffRefusal({ batch: { ...batch, hold: { reason: "a synthetic reason" } }, sample, results: {} }), /held/);
   assert.match(br.signOffRefusal({ batch: { ...batch, licence: { status: "needs_review" } }, sample, results: {} }), /never signed off together/);
@@ -289,10 +295,19 @@ for (const engine of ENGINES) {
       assert.equal(sent.length, 1);
       assert.equal(sent[0].args.disposition, "agreed");
       assert.equal(sent[0].args.name_edit, "Synthetic Chapel One");
-      // an edited name on a no is not sent: the name edit is saved with a yes only
+      // an edited name on a no is refused with the reason: a correction goes with a yes
       await t.page.waitForTimeout(350);
       await t.page.locator("#br-name-edit").fill("Synthetic Chapel Two");
       await t.page.locator("#br-evidence").fill("Closed: synthetic sign seen");
+      await t.page.locator("#br-evidence").focus();
+      await t.page.keyboard.press("Escape");
+      await t.page.keyboard.press("n");
+      await t.page.waitForTimeout(150);
+      assert.match(await t.page.locator("#br-card-error").innerText(), /correction goes with a yes/);
+      assert.equal(await title(t.page), "Synthetic Chapel 2", "the card stays");
+      assert.equal((await calls(t.page, "decide")).length, 1, "nothing is sent");
+      // with the name put back, the no is sent without a name edit
+      await t.page.locator("#br-name-edit").fill("Synthetic Chapel 2");
       await t.page.locator("#br-evidence").focus();
       await t.page.keyboard.press("Escape");
       await t.page.keyboard.press("n");
@@ -475,6 +490,52 @@ for (const engine of ENGINES) {
       await openBatch(t.page, "synth-local batch-01");
       assert.equal(await t.page.locator('[data-answer="yes"]').isDisabled(), true);
       assert.match(await t.page.locator(".br-readonly").innerText(), /local screen/);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`a5 and a6 (${engine}): Esc closes the innermost view and returns focus; after a sign-off the batch shows as signed off, offers no second draw, and History holds it`, { skip: absent(engine) }, async () => {
+    const t = await open(engine);
+    try {
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      const focused = () => t.page.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName.toLowerCase()}${a.id ? "#" + a.id : ""}${a.getAttribute("data-batch-id") ? "@" + a.getAttribute("data-batch-id") : ""}` : ""; });
+      // Details, then Esc: Details folds, focus on its summary, the panel stays
+      await t.page.keyboard.press("i");
+      assert.equal(await t.page.locator("#br-details").evaluate((d) => d.open), true);
+      await t.page.keyboard.press("Escape");
+      assert.equal(await t.page.locator("#br-details").evaluate((d) => d.open), false);
+      assert.equal(await t.page.locator(".br-pane").count(), 1);
+      assert.equal(await focused(), "summary");
+      // History, then Esc: back to the card, its title focused
+      await t.page.keyboard.press("h");
+      await t.page.locator(".br-timeline").waitFor();
+      await t.page.keyboard.press("Escape");
+      await t.page.locator(".br-card").waitFor();
+      assert.equal(await focused(), "h3#br-card-title");
+      // the card, then Esc: the batch list, the batch focused; then Esc closes the panel
+      await t.page.keyboard.press("Escape");
+      await t.page.waitForFunction(() => document.activeElement?.getAttribute("data-batch-id") === "synth-a batch-01");
+      assert.equal(await t.page.locator(".br-pane").count(), 1);
+      await t.page.keyboard.press("Escape");
+      assert.equal(await t.page.locator(".br-pane").count(), 0);
+      // a sign-off: the view then says signed off, with no draw and no button
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      await t.page.keyboard.press("b");
+      await t.page.locator("#br-signoff-why").waitFor();
+      for (const li of await t.page.locator("[data-sample]").all()) await li.locator('[data-mark="right"]').click();
+      await t.page.click('[data-act="sign-off"]');
+      await t.page.locator('.br-signed[data-signed="true"]').waitFor();
+      assert.match(await t.page.locator(".br-signed").innerText(), /Signed off together/);
+      assert.equal(await t.page.locator('[data-act="sign-off"]').count(), 0, "no second sign-off is offered");
+      assert.equal(await t.page.locator("[data-sample]").count(), 0, "no second draw");
+      assert.equal((await calls(t.page, "signOff")).length, 1);
+      await t.page.click('[data-view="card"]');
+      assert.match(await t.page.locator("#br-card-state").innerText(), /batch signed off together/);
+      await t.page.click('[data-view="batch-history"]');
+      await t.page.locator('.br-timeline li[data-kind="batch_signoff"]').waitFor();
+      assert.match(await t.page.locator('.br-timeline li[data-kind="batch_signoff"]').innerText(), /Signed off together/);
+      assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
 
