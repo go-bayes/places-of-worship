@@ -142,7 +142,10 @@ export async function judgingState(ctx: QueryCtx | MutationCtx, placeKey: string
 
 // one reading is scheduled for each change, so a change is sent once even
 // when the toggle and a new proposal schedule readings at the same moment
-export const READ_CHANGES = makeFunctionReference<"action", { serials: number[] }>("judgements:readChanges");
+// `generation` names the toggle row that turned judging on: a reading is sent
+// only while that row is still the place's latest, so turning judging off
+// cancels every reading not yet sent, and off and on again starts a new one
+export const READ_CHANGES = makeFunctionReference<"action", { serials: number[]; generation: string }>("judgements:readChanges");
 
 // called when a change is proposed: if judging is on for its place and a model
 // is configured, that change is read once. nothing is scheduled otherwise, so
@@ -151,7 +154,7 @@ export async function judgeIfToggled(ctx: MutationCtx, placeKey: string, serial:
   if (!modelConfig()) return false;
   const state = await judgingState(ctx, placeKey);
   if (!state?.on) return false;
-  await ctx.scheduler.runAfter(0, READ_CHANGES, { serials: [serial] });
+  await ctx.scheduler.runAfter(0, READ_CHANGES, { serials: [serial], generation: String(state._id) });
   return true;
 }
 
@@ -182,7 +185,9 @@ export const judgementTables = {
     change_serial: v.number(),
     content_hash: v.string(),
     place_key: v.string(),
-    status: v.union(v.literal("read"), v.literal("error")),
+    // sent: claimed and on its way to the model; discarded: judging was turned
+    // off (or off and on) before the answer came back, so nothing was applied
+    status: v.union(v.literal("read"), v.literal("error"), v.literal("sent"), v.literal("discarded")),
     model: v.string(),
     version: v.optional(v.string()),
     instruction_hash: v.string(),

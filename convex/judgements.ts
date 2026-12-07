@@ -8,8 +8,8 @@
 // rule's flag would. nothing is read for a place whose toggle is off, and
 // nothing in lane 3 is sent.
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
-import { internalAction, internalMutation, internalQuery, mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { internalAction, internalMutation, mutation, query } from "./_generated/server";
 import { requireUser, type ProjectRole } from "./lib/auth";
 import { laneAfter, type ChecklistEntry } from "./lib/placeChangeChecks";
 import { reviewerOrganisationRefusal, type OrgIdentity } from "./lib/reviewerOrganisation";
@@ -21,16 +21,25 @@ const SIGNED_IN: readonly ProjectRole[] = ["ra", "reviewer", "pi", "curator", "a
 const DECIDERS: readonly ProjectRole[] = ["reviewer", "pi"];
 const READ_TIMEOUT_MS = 20000;
 
-type Unread = { serial: number; content_hash: string; payload: ReturnType<typeof readingPayload> };
-const UNREAD = makeFunctionReference<"query", { serials: number[] }, Unread[]>("judgements:unread");
-const RECORD = makeFunctionReference<"mutation", { serial: number; contentHash: string; model: string; version?: string; status: "read" | "error"; judgements: { check: string; result: "pass" | "hit"; note?: string }[]; error?: string }, { recorded: boolean }>("judgements:recordReading");
+type Claimed = { reading: Id<"place_change_readings">; serial: number; content_hash: string; payload: ReturnType<typeof readingPayload> };
+const CLAIM = makeFunctionReference<"mutation", { serial: number; generation: string }, Claimed | null>("judgements:claimReading");
+const RECORD = makeFunctionReference<"mutation", { reading: Id<"place_change_readings">; generation: string; contentHash: string; model: string; version?: string; status: "read" | "error"; judgements: { check: string; result: "pass" | "hit"; note?: string }[]; error?: string }, { recorded: boolean }>("judgements:recordReading");
 
-// a change a model may read now: open, not in lane 3, not read before
+// a change a model may read now: open, not in lane 3, and never sent before
+// (a reading sent, read or discarded is not sent again; an error may be retried)
 async function readable(ctx: { db: any }, r: Doc<"place_changes">): Promise<boolean> {
   if (r.state !== "open" || r.lane === 3) return false;
   const readings: Doc<"place_change_readings">[] = await ctx.db.query("place_change_readings").withIndex("by_change", (q: any) => q.eq("change_serial", r.change_serial)).collect();
-  return !readings.some((x) => x.status === "read");
+  return !readings.some((x) => x.status !== "error");
 }
+
+// whether judging is on for a place under the toggle row that scheduled the reading
+async function stillOn(ctx: { db: any }, placeKey: string, generation: string): Promise<boolean> {
+  const state = await judgingState(ctx as never, placeKey);
+  return !!state?.on && String(state._id) === generation;
+}
+
+export const DISCARDED = "judging was turned off while this change was being read, so the model's answer was discarded and nothing was changed";
 
 // the open changes of a place a model may read now
 async function unreadOf(ctx: { db: any }, placeKey: string): Promise<Doc<"place_changes">[]> {
@@ -81,45 +90,46 @@ export const setJudging = mutation({
     const config = modelConfig();
     const now = Date.now();
     const turnedOn = args.on && !(before?.on ?? false);
-    if ((before?.on ?? false) !== args.on) await ctx.db.insert("place_judging", { place_key: placeKey, on: args.on, by: user._id, at: now });
+    const toggled = (before?.on ?? false) !== args.on ? await ctx.db.insert("place_judging", { place_key: placeKey, on: args.on, by: user._id, at: now }) : null;
     // turning it on reads the open changes already there, once; pressing on
     // again while it is on schedules nothing more
     let queued = 0;
     if (turnedOn && config) {
       const serials = (await unreadOf(ctx, placeKey)).map((r) => r.change_serial);
       queued = serials.length;
-      if (queued) await ctx.scheduler.runAfter(0, READ_CHANGES, { serials });
+      if (queued && toggled) await ctx.scheduler.runAfter(0, READ_CHANGES, { serials, generation: String(toggled) });
     }
     return { place_key: placeKey, on: args.on, configured: config !== null, queued, message: config ? null : `${NO_MODEL}: judging is ${args.on ? "on" : "off"} for this place, and nothing is read.` };
   },
 });
 
-// of the given changes, those a model may read now: judging on for the
-// place, a model configured, open, outside lane 3 and unread
-export const unread = internalQuery({
-  args: { serials: v.array(v.number()) },
-  handler: async (ctx, args): Promise<Unread[]> => {
+// claims one change for a reading just before it is sent: judging still on
+// under the toggle row that scheduled it, a model configured, the change open,
+// outside lane 3 and never sent. the claim is written first, so turning the
+// toggle off and on again never sends the same change twice
+export const claimReading = internalMutation({
+  args: { serial: v.number(), generation: v.string() },
+  handler: async (ctx, args): Promise<Claimed | null> => {
     const config = modelConfig();
-    if (!config) return [];
-    const out: Unread[] = [];
-    for (const serial of args.serials.slice(0, 200)) {
-      const r = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", serial)).unique();
-      if (!r || !(await judgingState(ctx, r.place_key))?.on || !(await readable(ctx, r))) continue;
-      out.push({ serial: r.change_serial, content_hash: r.content_hash, payload: readingPayload(r as never, config) });
-    }
-    return out;
+    if (!config) return null;
+    const r = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", args.serial)).unique();
+    if (!r || !(await stillOn(ctx, r.place_key, args.generation)) || !(await readable(ctx, r))) return null;
+    const reading = await ctx.db.insert("place_change_readings", { change_serial: r.change_serial, content_hash: r.content_hash, place_key: r.place_key, status: "sent", model: config.name, instruction_hash: INSTRUCTION_HASH, at: Date.now(), results: [] });
+    return { reading, serial: r.change_serial, content_hash: r.content_hash, payload: readingPayload(r as never, config) };
   },
 });
 
-// reads each of the given changes once, if judging is still on for its place
+// reads each of the given changes once, each only if judging is still on for
+// its place under the same toggle row at the moment it would be sent
 export const readChanges = internalAction({
-  args: { serials: v.array(v.number()) },
+  args: { serials: v.array(v.number()), generation: v.string() },
   handler: async (ctx, args) => {
     const config = modelConfig();
     if (!config) return { read: 0 };
-    const pending = await ctx.runQuery(UNREAD, { serials: args.serials });
     let read = 0;
-    for (const p of pending) {
+    for (const serial of args.serials.slice(0, 200)) {
+      const p = await ctx.runMutation(CLAIM, { serial, generation: args.generation });
+      if (!p) continue;
       let parsed: ReturnType<typeof parseReading>;
       try {
         const controller = new AbortController();
@@ -130,20 +140,23 @@ export const readChanges = internalAction({
       } catch (error) {
         parsed = { ok: false, error: `the model's endpoint could not be reached (${error instanceof Error ? error.message.slice(0, 120) : "unknown"})` };
       }
+      const base = { reading: p.reading, generation: args.generation, contentHash: p.content_hash, model: config.name };
       const out = await ctx.runMutation(RECORD, parsed.ok
-        ? { serial: p.serial, contentHash: p.content_hash, model: config.name, version: parsed.version, status: "read", judgements: parsed.judgements }
-        : { serial: p.serial, contentHash: p.content_hash, model: config.name, status: "error", judgements: [], error: parsed.error });
+        ? { ...base, version: parsed.version, status: "read", judgements: parsed.judgements }
+        : { ...base, status: "error", judgements: [], error: parsed.error });
       if (out.recorded && parsed.ok) read += 1;
     }
     return { read };
   },
 });
 
-// records one reading. the change must still be open, unchanged, outside lane
-// 3 and unread, and judging still on for its place; otherwise nothing is written
+// records one reading on its claim. the change must still be open, unchanged
+// and outside lane 3, and judging still on under the same toggle row;
+// otherwise the claim is marked discarded and nothing is applied
 export const recordReading = internalMutation({
   args: {
-    serial: v.number(),
+    reading: v.id("place_change_readings"),
+    generation: v.string(),
     contentHash: v.string(),
     model: v.string(),
     version: v.optional(v.string()),
@@ -152,15 +165,16 @@ export const recordReading = internalMutation({
     error: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const row = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", args.serial)).unique();
-    if (!row || row.state !== "open" || row.content_hash !== args.contentHash || row.lane === 3) return { recorded: false };
-    const state = await judgingState(ctx, row.place_key);
-    if (!state?.on) return { recorded: false };
-    const earlier = await ctx.db.query("place_change_readings").withIndex("by_change", (q) => q.eq("change_serial", args.serial)).collect();
-    if (earlier.some((x) => x.status === "read")) return { recorded: false };
+    const claim = await ctx.db.get(args.reading);
+    if (!claim || claim.status !== "sent") return { recorded: false };
+    const row = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", claim.change_serial)).unique();
     const now = Date.now();
+    if (!row || row.state !== "open" || row.content_hash !== args.contentHash || row.lane === 3 || !(await stillOn(ctx, row.place_key, args.generation))) {
+      await ctx.db.patch(claim._id, { status: "discarded", at: now, error: DISCARDED });
+      return { recorded: false };
+    }
     if (args.status === "error") {
-      await ctx.db.insert("place_change_readings", { change_serial: row.change_serial, content_hash: row.content_hash, place_key: row.place_key, status: "error", model: args.model, instruction_hash: INSTRUCTION_HASH, at: now, results: [], error: args.error ?? "unknown" });
+      await ctx.db.patch(claim._id, { status: "error", at: now, error: args.error ?? "unknown" });
       return { recorded: true };
     }
     const version = args.version ?? "unknown";
@@ -169,7 +183,7 @@ export const recordReading = internalMutation({
       const m = (c as ChecklistEntry & { model?: { result: string; rule_result: string; at: number; note?: string } }).model;
       return m && m.at === now ? [{ check: c.check, result: m.result, rule_result: m.rule_result, ...(m.note ? { note: m.note } : {}) }] : [];
     });
-    await ctx.db.insert("place_change_readings", { change_serial: row.change_serial, content_hash: row.content_hash, place_key: row.place_key, status: "read", model: args.model, version, instruction_hash: INSTRUCTION_HASH, at: now, results });
+    await ctx.db.patch(claim._id, { status: "read", version, at: now, results });
     // a model's flag moves the lane as a rule's would; a model's failure blocks
     // acceptance as a rule's does (a reviewer may override c1 to c7)
     await patchChange(ctx, row, { checklist: checklist as never, lane: laneAfter(checklist), updated_at: now });

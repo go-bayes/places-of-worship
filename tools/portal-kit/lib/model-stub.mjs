@@ -10,6 +10,7 @@
 //   [stub:fail-C2]  C2 fail
 //   [stub:pass-C2]  C2 pass (to show a model cannot pass what a rule failed)
 //   [stub:tenth]    a check outside C1 to C9 (the reading is refused whole)
+//   [stub:slow]     the answer comes back after 2.5 s (a reading in flight)
 //   otherwise       C5 and C6 pass
 import { createServer } from "node:http";
 
@@ -45,7 +46,9 @@ export function startModelStub() {
       let payload = null;
       try { payload = JSON.parse(body); } catch {}
       log.push({ serial: payload?.change?.serial ?? null, model: payload?.model ?? null, instruction_hash: payload?.instruction_hash ?? null, at: Date.now() });
-      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(stubAnswer(payload?.change)));
+      const answer = () => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(stubAnswer(payload?.change)));
+      if (JSON.stringify(payload?.change ?? {}).includes("[stub:slow]")) setTimeout(answer, 2500);
+      else answer();
     });
   });
   return new Promise((resolve, reject) => {
