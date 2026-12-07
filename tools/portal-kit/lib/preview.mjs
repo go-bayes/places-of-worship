@@ -213,3 +213,62 @@ export function enableLocalPreview(fixture, key, passphrase) {
   cli(["env", "set", "PREVIEW_EXTRA_ORIGINS", `${KIT_PREVIEW_ORIGIN},${KIT_PREVIEW_ORIGIN.replace(/^http:/, "https:")}`]);
   return cli(["run", "kitSeed:seed", JSON.stringify(previewSeedPayload(fixture, { tasks: false }))]).trim();
 }
+
+// ---- the batch review's queued saves (round 2 of the batch-review climb, p7) ----
+// shared by timings.mjs and browser/preview-br-queued-save.node-test.mjs. the
+// panel's selectors (apps/global/panel/batch-review.js)
+export const SAVE_DELAY_MS = 800;
+const BR_CARD = ".br-pane article.br-card";
+const BR_EVIDENCE = "#br-evidence";
+const SETTLE_WAIT_MS = 400;
+// a yes on the card shown, with evidence typed first, once the panel's
+// 300 ms settle guard has passed since the card appeared; returns its ref
+async function decideYes(page) {
+  const ref = await page.locator(BR_CARD).first().getAttribute("data-ref");
+  await page.fill(BR_EVIDENCE, "https://example.org/kit-timing evidence line");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(SETTLE_WAIT_MS);
+  await page.keyboard.press("y");
+  await page.waitForFunction((was) => document.querySelector(".br-pane article.br-card")?.getAttribute("data-ref") !== was, ref, { polling: 16, timeout: 15000 });
+  return ref;
+}
+// every batchReview:decide held delayMs; a yes, then a yes on the next card
+// while the first is still held. brQueued: the second key to both saved, with
+// no key, click or reload after it (null when they were not both saved within
+// timeoutMs, or when the first was already saved at the second key).
+// brQueuedRefs: the two cards decided
+export async function queuedSaves(page, { delayMs = SAVE_DELAY_MS, timeoutMs = 6000 } = {}) {
+  const held = [];
+  const handler = async (route) => {
+    const body = route.request().postData() || "";
+    if (!/"batchReview:decide"/.test(body)) return route.continue();
+    held.push(Date.now());
+    await new Promise((r) => setTimeout(r, delayMs));
+    return route.continue();
+  };
+  await page.route("**/api/mutation", handler);
+  try {
+    const savedBefore = Number(await page.locator(".br-pane").getAttribute("data-saved") || 0);
+    const first = await decideYes(page);
+    await page.evaluate((target) => {
+      window.__q2 = {};
+      const pane = document.querySelector(".br-pane");
+      document.addEventListener("keydown", (e) => { if (!window.__q2.key) { window.__q2.key = e.timeStamp; window.__q2.savedAtKey = Number(pane.dataset.saved || 0); } }, { capture: true, once: true });
+      new MutationObserver((_, obs) => {
+        if (Number(pane.dataset.saved || 0) >= target && !window.__q2.saved) { window.__q2.saved = performance.now(); obs.disconnect(); }
+      }).observe(pane, { attributes: true, attributeFilter: ["data-saved"] });
+    }, savedBefore + 2);
+    const second = await decideYes(page);
+    let both = null;
+    try {
+      await page.waitForFunction((n) => Number(document.querySelector(".br-pane")?.dataset.saved || 0) >= n, savedBefore + 2, { polling: 16, timeout: timeoutMs });
+      both = await page.evaluate(() => window.__q2.saved - window.__q2.key);
+    } catch {}
+    // the first save must still be held when the second key is pressed, or the run timed no queue
+    const unsavedAtSecond = (await page.evaluate(() => window.__q2.savedAtKey)) === savedBefore;
+    if (!unsavedAtSecond) both = null;
+    return { brQueued: both, brQueuedRefs: [first, second], brQueuedUnsavedAtSecond: unsavedAtSecond, brQueuedHeld: held.length };
+  } finally {
+    await page.unroute("**/api/mutation", handler);
+  }
+}
