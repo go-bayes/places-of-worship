@@ -31,6 +31,9 @@
 // queue's, and a run without it names why. the backend's scale timings
 // (out/scale-timings.txt, written by the integration step) follow the table.
 // options: POW_KIT_RUNS, POW_KIT_PROFILES (unthrottled,throttled), POW_KIT_OUT
+// the basemap stand-in first, for every browser this table starts: no run
+// reaches maptiler, whichever command started it
+import "./lib/maptiler-stub.mjs";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { join } from "node:path";
@@ -38,9 +41,6 @@ import { KEYS_PATH, KIT_DIR } from "./lib/backend.mjs";
 import { HAS_BACKEND, LAPTOP, SITE, findPlace, guardedContext, launch, openMainMap, signInStored } from "./lib/browser.mjs";
 import { loadOrCreateKeys, mintToken } from "./lib/issuer.mjs";
 import { assertLocalBackend } from "./lib/local-switch.mjs";
-// the basemap stand-in for every browser this table starts: no run reaches
-// maptiler, whichever command started it
-import "./lib/maptiler-stub.mjs";
 
 const RUNS = Number(process.env.POW_KIT_RUNS || 20);
 const PROFILES = (process.env.POW_KIT_PROFILES || "unthrottled,throttled").split(",");

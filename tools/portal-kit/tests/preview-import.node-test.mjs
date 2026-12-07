@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { MAX_ARGS_BYTES, checkDataPath, guardPlan, runImport } from "../preview/import.mjs";
 import { TABLES, runScan } from "../preview/scan.mjs";
 import { DERBYSHIRE } from "../preview/guard.mjs";
-import { SENTINEL_STRINGS, sentinelCard, sentinelVariants, strippedCard } from "../preview/sentinels.mjs";
+import { SENTINEL_STRINGS, cleanNameOnlyCard, sentinelCard, sentinelImportCards, sentinelVariants, strippedCard } from "../preview/sentinels.mjs";
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const data = mkdtempSync(join(tmpdir(), "preview-import-data-"));
@@ -128,4 +128,18 @@ test("p3: the read-back scan reads the three tables and the logs of the preview 
   const said = [];
   await assert.rejects(runScan({ env: inherited, spawn: sentinel.spawn, log: (s) => said.push(s) }));
   assert.ok(!carries(said.join("\n")), "the scan's report carries no value");
+});
+
+test("p3: the import's own card shapes carrying the sentinel are refused by the plan guard too; the clean name-only card passes", () => {
+  for (const [place, card] of sentinelImportCards()) {
+    const problems = guardPlan([call(brBatch, [{ candidate_ref: "cand:ibge-cnefe-2022:kit-sentinel-0001", seq: 1, card }])]);
+    assert.ok(problems.length > 0, `${place} passed the plan guard`);
+    assert.ok(!carries(problems.join("\n")), `${place}: the problems carry no value`);
+  }
+  assert.deepEqual(guardPlan([call(brBatch, [{ candidate_ref: "cand:ibge-cnefe-2022:kit-sentinel-0001", seq: 1, card: cleanNameOnlyCard() }])]), []);
+});
+
+test("p2: a refusal whose text quotes a value is shown as the guard's places only", async () => {
+  const quoting = () => ({ status: 1, stdout: "", stderr: `ArgumentValidationError: Value does not match validator. Value: ${JSON.stringify(sentinelCard())}` });
+  await assert.rejects(runImport({ argv: ["--real", data, "--no-scan"], env: inherited, spawn: quoting, plan: cleanPlan, log: quiet }), (e) => /answer withheld/.test(e.message) && !carries(e.message));
 });

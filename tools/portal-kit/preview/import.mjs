@@ -29,9 +29,11 @@ import { recordingSpawn } from "./deploy.mjs";
 
 export const PLANNER = join(REPO, "tools", "batch-review", "import.mjs");
 // the functions an import may call, and the largest argument a call may
-// carry on the command line (the planner splits a batch's cards to fit)
+// carry on the command line (the planner splits a batch's cards to fit: one
+// argument stays under linux's 128 KiB limit, and the whole command under
+// macOS's 1 MiB)
 export const IMPORT_FUNCTIONS = /^batchReview:importBatch$/;
-export const MAX_ARGS_BYTES = 192 * 1024;
+export const MAX_ARGS_BYTES = 120 * 1024;
 
 // the data path: named, present, and outside this repository, so the real
 // data never sits in a tracked or ignored file of the public tree
@@ -102,7 +104,16 @@ export async function runImport({ argv = [], env = process.env, spawn = spawnSyn
   const run = dryRun ? recordingSpawn(record) : spawn;
   let sent = 0;
   for (const call of calls) {
-    const out = previewCli(["run", call.path, JSON.stringify(call.args), "--deployment", PREVIEW.name], { spawn: run, env });
+    let out;
+    try {
+      out = previewCli(["run", call.path, JSON.stringify(call.args), "--deployment", PREVIEW.name], { spawn: run, env });
+    } catch (error) {
+      // a refusal's text can quote what it refused (an argument validator
+      // prints the value): only the guard's places are shown then
+      const message = String(error.message || error);
+      const found = scanValue(message);
+      throw new Error(found.length ? `preview import: call ${sent + 1} failed, and its answer carries what the guard refuses; stopped after ${sent} call(s) (answer withheld)\n${report(found).join("\n")}` : `${message}\nstopped after ${sent} call(s)`);
+    }
     const found = scanValue(out);
     if (found.length) throw new Error(`preview import: the answer to call ${sent + 1} carries what the guard refuses; stopped after ${sent} call(s)\n${report(found).join("\n")}`);
     sent += 1;

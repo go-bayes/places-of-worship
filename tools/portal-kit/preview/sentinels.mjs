@@ -53,3 +53,30 @@ export function strippedCard() {
   const c = sentinelCard();
   return { source_id: c.source_id, batch_id: c.batch_id, candidate_ref: c.candidate_ref, name: c.name, municipality: c.municipality, claims: [c.claims[2]] };
 }
+
+// the same leaks shaped as the preview's import takes them
+// (docs/development/batch-review.md): one single-card Brazilian batch for
+// each place a position or a map link could hide in a card that passes the
+// argument validator, one batch of the excluded source, and a clean
+// name-only control. the leaks must be refused by the import's own check,
+// whose message names a path and never a value
+const guides = (extra = {}) => ({ status: "draft", why: ["Synthetic card for the leak guard."], how: [{ id: "check-name", text: "Search the name." }], dont: ["Synthetic text."], ...extra });
+const nameOnly = (extra = {}) => ({ kind: "name_only", name: "Capela Sintetica de Teste", municipality: "Municipio Sintetico", guides: guides(), details: [{ label: "Source", value: "synthetic" }], links: [], ...extra });
+export function sentinelImportCards() {
+  const full = sentinelCard();
+  return [
+    ["a standard card with a location", { ...nameOnly(), kind: "standard", location: { lat: SENTINEL.lat, lon: SENTINEL.lon }, tiles: "allowed" }],
+    ["the name", nameOnly({ name: `Capela ${pair}` })],
+    ["the municipality", nameOnly({ municipality: full.source_wording })],
+    ["a why line", nameOnly({ guides: guides({ why: [full.origin] }) })],
+    ["a check", nameOnly({ guides: guides({ how: [{ id: "check-map", text: full.excerpts[0] }] }) })],
+    ["a don't line", nameOnly({ guides: guides({ dont: [`the point ${SENTINEL.lon} ${SENTINEL.lat} is approximate`] }) })],
+    ["a detail", nameOnly({ details: [{ label: "Match point", value: JSON.stringify(full.match.point) }] })],
+    ["a detail in degrees", nameOnly({ details: [{ label: "Position", value: "11°06′40″S 55°33′20″W" }] })],
+    ["a map link", nameOnly({ links: [{ label: "Map", url: full.map_url }] })],
+    ["a Street View link", nameOnly({ links: [{ label: "Street View", url: full.street_view_url }] })],
+    ["an OpenStreetMap link", nameOnly({ links: [{ label: "Map", url: full.osm_url }] })],
+    ["a map link with no number", nameOnly({ links: [{ label: "Map", url: "https://www.openstreetmap.org/way/1" }] })],
+  ];
+}
+export const cleanNameOnlyCard = () => nameOnly();
