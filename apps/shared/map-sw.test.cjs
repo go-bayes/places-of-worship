@@ -822,6 +822,20 @@ const entries = async (t, kind) => {
     assert.deepEqual((await b.caches.keys()).filter((n) => n.startsWith("pow-map-")), [], "and the late 410 leaves no cache");
     checks += 3;
   }
+  {
+    // an updated worker waiting to take over: the warm-up asks the network
+    // for nothing more, so the worker in control ends its event and the
+    // update activates at once
+    const c = load({ network: async () => ok("<!doctype html><title>page</title>", "text/html") });
+    c.registration.waiting = { state: "installed" };
+    const warmed = await c.api.warmUrls([`${ORIGIN}/apps/guides/ra.html`, `${ORIGIN}/apps/global/`]);
+    assert.deepEqual(Array.from(warmed), [], "a warm-up under a waiting update keeps nothing");
+    assert.deepEqual(c.calls, [], "and fetches nothing");
+    delete c.registration.waiting;
+    const after = await c.api.warmUrls([`${ORIGIN}/apps/guides/ra.html`]);
+    assert.equal(after.length, 1, "with no update waiting, the warm-up runs");
+    checks += 3;
+  }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);
 })().catch((err) => {
   console.error(err);

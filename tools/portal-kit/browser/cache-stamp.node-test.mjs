@@ -68,7 +68,7 @@ after(async () => {
   if (server) server.close();
 });
 
-async function context(size) {
+async function context(size, stall) {
   const ctx = await browser.newContext({ ...size, serviceWorkers: "allow" });
   const attempts = [];
   // nothing leaves the machine: hosted backends counted and refused, every
@@ -85,7 +85,20 @@ async function context(size) {
     return route.abort();
   });
   if (typeof ctx.routeWebSocket === "function") await ctx.routeWebSocket(HOSTED, (ws) => { attempts.push(ws.url().split("?")[0]); ws.close(); });
-  return { ctx, attempts };
+  // a slow connection: after the release, the switch reads the workers make
+  // go unanswered until the context closes. a read that never answers must
+  // not hold the updated worker back (a worker activates only once the worker
+  // in control has no event still running)
+  let release = () => {};
+  const released = new Promise((r) => { release = r; });
+  if (stall) {
+    await ctx.route((url) => url.hostname === "127.0.0.1" && url.pathname.endsWith("/apps/sw-switch.json"), async (route) => {
+      if (phase !== "new" || !route.request().serviceWorker()) return route.fallback();
+      await released;
+      return route.abort().catch(() => {});
+    });
+  }
+  return { ctx, attempts, release };
 }
 
 // a step that must answer within ms, or fail with its reason
@@ -107,13 +120,24 @@ async function ranRuntime(page) {
   return page.evaluate(() => window.__POW_RUNTIME_V__ ?? `earlier:${window.__POW_OLD_RUNTIME__}`);
 }
 
-for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
+for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE, false], ["laptop, the workers' switch reads unanswered", LAPTOP, true]]) {
   test(`a1 (${engine}, ${label}): after a release, a worker holding the earlier runtime runs the new one once the updated worker takes control`, { timeout: 180000 }, async () => {
     phase = "old";
     // the step under way, named in the log should the test run out of time
     let step = "the earlier build's first load";
-    const overrun = setTimeout(() => console.log(`a1 ${engine} ${label}: still at "${step}" after 170 s`), 170000);
-    const { ctx, attempts } = await context(size);
+    const { ctx, attempts, release } = await context(size, stall);
+    // what the worker has in flight and how its registration stood, for a run
+    // that stops (a ci-only failure at laptop size)
+    const inFlight = new Map();
+    const workerLog = [];
+    const t0 = Date.now();
+    const workerHosts = {};
+    ctx.on("request", (r) => { if (r.serviceWorker()) { const h = new URL(r.url()).host; workerHosts[h] = (workerHosts[h] || 0) + 1; } });
+    ctx.on("request", (r) => { if (r.serviceWorker()) inFlight.set(r, `${Math.round((Date.now() - t0) / 1000)}s ${r.method()} ${r.url().split("?")[0].slice(0, 120)}`); });
+    ctx.on("requestfinished", (r) => inFlight.delete(r));
+    ctx.on("requestfailed", (r) => inFlight.delete(r));
+    const diagnosis = () => `worker states ${JSON.stringify(workerLog.slice(-12))}; worker requests in flight ${inFlight.size}: ${[...inFlight.values()].slice(0, 12).join(" | ")}`;
+    const overrun = setTimeout(() => console.log(`a1 ${engine} ${label}: still at "${step}" after 170 s; ${diagnosis()}`), 170000);
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
@@ -149,10 +173,12 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     for (;;) {
       const st = await within(15000, page.evaluate(async () => {
         const reg = await navigator.serviceWorker.getRegistration();
-        return { controller: navigator.serviceWorker.controller?.state ?? null, installing: Boolean(reg?.installing), waiting: Boolean(reg?.waiting), active: reg?.active?.state ?? null, shells: (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")) };
+        return { controller: navigator.serviceWorker.controller?.state ?? null, installing: reg?.installing?.state ?? false, waiting: reg?.waiting?.state ?? false, active: reg?.active?.state ?? null, shells: (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")) };
       }), `the page did not report its worker's state; ran ${ran.join(", ")}`);
+      const seen = JSON.stringify(st);
+      if (workerLog.at(-1)?.st !== seen) workerLog.push({ at: Math.round((Date.now() - t0) / 1000), st: seen });
       if (st.controller === "activated" && st.active === "activated" && !st.installing && !st.waiting && st.shells.length === 1 && st.shells[0] === `pow-map-shell-${SW}`) break;
-      assert.ok(Date.now() < takeover, `waited 90 s for the updated worker (${SW}) to activate and take control of the page; state ${JSON.stringify(st)}; ran ${ran.join(", ")}`);
+      assert.ok(Date.now() < takeover, `waited 90 s for the updated worker (${SW}) to activate and take control of the page; ran ${ran.join(", ")}; ${diagnosis()}`);
       if (st.waiting) {
         // the earlier worker's page goes; the waiting worker may then activate
         await load(page, url, ran);
@@ -160,7 +186,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
       } else if (Date.now() - lastCheck > 5000) {
         // ask the browser to look for the updated worker
         lastCheck = Date.now();
-        await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())?.update().catch(() => {}); });
+        await within(15000, page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())?.update().catch(() => {}); }), `the page's request for the updated worker did not settle; ran ${ran.join(", ")}; ${diagnosis()}`);
       }
       await page.waitForTimeout(500);
     }
@@ -189,10 +215,11 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     }
     const shells = await page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith("pow-map-shell-")));
     clearTimeout(overrun);
+    release();
     await ctx.close();
     assert.equal(ran.at(-1), NEW, `once the updated worker took control and kept the refreshed page, the next load runs the new runtime (ran: ${ran.join(", ")})`);
     assert.deepEqual(shells, [`pow-map-shell-${SW}`], "only the new worker's page cache is left");
     assert.deepEqual(attempts, [], "no request or socket reaches a hosted backend");
-    console.log(`a1 ${engine} ${label}: loads after the release until the new runtime ran: ${ran.length} (${ran.join(", ")})`);
+    console.log(`a1 ${engine} ${label}: loads after the release until the new runtime ran: ${ran.length} (${ran.join(", ")}); worker requests by host ${JSON.stringify(workerHosts)}; worker states ${JSON.stringify(workerLog)}`);
   });
 }
