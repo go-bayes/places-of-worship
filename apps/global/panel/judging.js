@@ -62,7 +62,14 @@ export async function mountJudging(list, call, placeKey, refresh) {
       box.innerHTML = `<p class="pow-muted">Model ${esc(r.model)} is reading this change (sent on ${esc(when(r.at))}).</p>`;
     } else if (r.status === "discarded") {
       box.dataset.discarded = "1";
-      box.innerHTML = `<p class="pow-muted">Judging was turned off while model ${esc(r.model)} was reading this change, on ${esc(when(r.at))}; its answer was discarded and nothing was changed. It is not sent again.</p>`;
+      // say a call was made only when the reading says so (called), and
+      // that none was only when it says that
+      box.dataset.called = r.called === true ? "yes" : r.called === false ? "no" : "unknown";
+      box.innerHTML = r.called === true
+        ? `<p class="pow-muted">Judging was turned off while model ${esc(r.model)} was reading this change, on ${esc(when(r.at))}; its answer was discarded and nothing was changed. It is not sent again.</p>`
+        : r.called === false
+          ? `<p class="pow-muted">Judging was turned off before model ${esc(r.model)} was asked about this change, on ${esc(when(r.at))}: no call was made and nothing was changed. It is not sent again.</p>`
+          : `<p class="pow-muted">Judging was turned off before model ${esc(r.model)}'s reading of this change was recorded, on ${esc(when(r.at))}. Nothing was applied, and the change is not sent again.</p>`;
     } else {
       box.dataset.error = "1";
       box.innerHTML = `<p class="pow-why-not">Model ${esc(r.model)} could not read this change on ${esc(when(r.at))}: ${esc(r.error)}. Nothing was changed; turning judging off and on again reads it again.</p>`;

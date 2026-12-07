@@ -180,7 +180,7 @@ for (const engine of ENGINES) {
       await line.waitFor({ timeout: 10000 });
       await t.page.waitForFunction(() => document.querySelector("[data-registers-before]")?.getAttribute("data-registers-before") === "NZ", null, { timeout: 10000 });
       const text = await line.innerText();
-      assert.match(text, /identifier will take the country NZ/);
+      assert.match(text, /identifier will take the country: Inside New Zealand \(NZ\)\./);
       assert.match(text, /New Zealand/);
       // above the Save button, and in view without scrolling the card on the phone
       const lineBox = await line.boundingBox();
