@@ -553,8 +553,11 @@ export const signOff = mutation({
     if (!drawn.recorded) {
       await append(ctx, batch, { candidate_ref: null, kind: "sample_draw", payload: { draw: drawn.draw, n: drawn.n, seed: drawn.seed, population_kind: drawn.population_kind, population_size: drawn.population_size, refs: drawn.refs }, actor, client_key: null, request_hash: null });
     }
+    // a card marked wrong in the sample is not signed: it goes back to one-by-one
+    // review, as the local rule holds it (signed = population less overturned)
     const population = await populationOf(ctx, batch);
-    const candidatesSigned = [...population.refs].sort();
+    const overturned = new Set(args.sample_results.filter((r) => r.wrong).map((r) => r.candidate_ref));
+    const candidatesSigned = population.refs.filter((ref) => !overturned.has(ref)).sort();
     const written = await append(ctx, batch, {
       candidate_ref: null,
       kind: "batch_signoff",
@@ -565,7 +568,7 @@ export const signOff = mutation({
     });
     // the cards signed together leave Ready, as on the local screen
     const counts = { ...batch.counts };
-    for (const ref of population.refs) {
+    for (const ref of candidatesSigned) {
       const row = await cardRow(ctx, batch.batch_id, ref);
       if (!row) continue;
       const before = listGroup(row.group, row.decided, false, row.later);

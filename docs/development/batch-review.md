@@ -92,7 +92,7 @@ Kinds and payloads:
 - `later`, `later_undone`: {card_hash, preview_card_digest, note}. The card stays in Needs you.
 - `hold`, `hold_undone`: {reason}.
 - `sample_draw`: {draw, n, seed, population_kind, population_size, refs}.
-- `batch_signoff`: {draw, sample_results, wrong, candidates_signed, signoff_key}. `signoff_key` is `objectHash({schema: "batch-review-signoff/1", batch_id, draw, candidates_signed})` with `candidates_signed` sorted: the same sign-off gives the same key however often it is sent or returned, so the return can refuse a second record for it. Earlier sign-offs without the field stay valid.
+- `batch_signoff`: {draw, sample_results, wrong, candidates_signed, signoff_key}. `candidates_signed` is the draw's population less the cards marked wrong in the sample, which go back to one-by-one review (the local rule); a card marked wrong stays in its group. `signoff_key` is `objectHash({schema: "batch-review-signoff/1", batch_id, draw, candidates_signed})` with `candidates_signed` sorted: the same sign-off gives the same key however often it is sent or returned, so the return can refuse a second record for it. Earlier sign-offs without the field stay valid.
 
 Later and Hold are events, never dispositions.
 

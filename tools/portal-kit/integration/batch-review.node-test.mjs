@@ -355,7 +355,8 @@ test("option two: the draw is sample_settled's, and the sign-off is refused unde
   const history = ok(await call("query", "batchReview:batchHistory", { batch_id: MAIN.batch.batch_id, limit: 2 }, "kit-lead"));
   assert.deepEqual(history.entries.map((e) => e.kind), ["batch_signoff", "sample_draw"]);
   assert.equal(history.entries[0].payload.wrong, 2);
-  assert.equal(history.entries[0].payload.candidates_signed.length, 25);
+  assert.equal(history.entries[0].payload.candidates_signed.length, 23, "the two cards marked wrong are not signed");
+  for (const r of results(2).filter((x) => x.wrong)) assert.ok(!history.entries[0].payload.candidates_signed.includes(r.candidate_ref));
   const mxDraw = ok(await call("query", "batchReview:sampleDraw", { batch_id: MX.batch.batch_id }, "kit-lead"));
   refused(await call("mutation", "batchReview:signOff", { expectedUserKey: leadKey, batch_id: MX.batch.batch_id, draw: mxDraw.draw, sample_results: mxDraw.refs.map((r) => ({ candidate_ref: r, wrong: false })), client_key: `k-${RUN}-s4` }, "kit-lead"), /never signed off together/);
   const mxYes = ok(await call("mutation", "batchReview:decide", { expectedUserKey: userKey, ...cardArgs(MX, 1), disposition: "agreed", note: "Synthetic evidence for a yes.", checks_ticked: [], client_key: `k-${RUN}-mx1` }, "kit-reviewer"));
@@ -422,14 +423,16 @@ test("g4: a Ready card decided one by one leaves the draw and the sign-off; a re
   const history = ok(await call("query", "batchReview:batchHistory", { batch_id: g4.batch.batch_id, limit: 2 }, "kit-reviewer"));
   const [signoff, recorded] = history.entries;
   assert.deepEqual([signoff.kind, recorded.kind], ["batch_signoff", "sample_draw"]);
-  assert.deepEqual(signoff.payload.candidates_signed, remaining, "the signed cards are the eligible ones not decided one by one");
-  assert.ok(signoff.payload.candidates_signed.includes(g4.cards[11].candidate_ref), "a can't tell stays in the population");
-  assert.equal(signoff.payload.signoff_key, objectHash({ schema: "batch-review-signoff/1", batch_id: g4.batch.batch_id, draw: draw.draw, candidates_signed: remaining }));
+  const signedExpected = remaining.filter((ref) => ref !== draw.refs[0]);
+  assert.deepEqual(signoff.payload.candidates_signed, signedExpected, "the signed cards are the eligible ones not decided one by one, less the one marked wrong");
+  assert.ok(signoff.payload.candidates_signed.includes(g4.cards[11].candidate_ref) || draw.refs[0] === g4.cards[11].candidate_ref, "a can't tell stays in the population");
+  assert.equal(signoff.payload.signoff_key, objectHash({ schema: "batch-review-signoff/1", batch_id: g4.batch.batch_id, draw: draw.draw, candidates_signed: signedExpected }));
   assert.deepEqual(recorded.payload.refs, draw.refs);
   assert.equal(recorded.payload.population_size, 24);
   assert.equal(signoff.actor.role, "reviewer", "a reviewer's sign-off is recorded as the reviewer's");
   const listed = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((b) => b.batch_id === g4.batch.batch_id);
-  assert.deepEqual({ needs_you: listed.counts.needs_you, ready: listed.counts.ready, other: listed.counts.other }, { needs_you: 5, ready: 0, other: 25 });
+  // the card marked wrong stays in Ready, unsigned, as on the local screen
+  assert.deepEqual({ needs_you: listed.counts.needs_you, ready: listed.counts.ready, other: listed.counts.other }, { needs_you: 5, ready: 1, other: 24 });
 });
 
 // b9: every read enforces the allow-list. a batch stored and then taken off
