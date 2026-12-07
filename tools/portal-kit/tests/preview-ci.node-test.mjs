@@ -84,7 +84,7 @@ test("p4: a batch-review pass with a test for each criterion, run and passed, is
   // titles in capitals, and several tests for one criterion, are read alike
   const upper = brTap("webkit").replace("ok 1 - a1 (webkit)", "ok 1 - A1 (webkit, 375 px)") + "\nok 9 - a3 (webkit): a second test";
   assert.deepEqual(checkPass("webkit", upper, "batch-review"), []);
-  assert.deepEqual(requiredTests("chromium", "batch-review").map((s) => s.trim()), ["a1", "a2", "a3", "a4", "a5", "a6", "a7"]);
+  assert.deepEqual(requiredTests("chromium", "batch-review").map((s) => s.trim()), ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15", "a16"]);
 });
 
 test("p4: a batch-review test skipped, failed or missing fails the check; a10 does not stand in for a1", () => {
@@ -130,7 +130,7 @@ test("p4: a title's criteria are read from its opening list", () => {
   assert.deepEqual(criteriaOf("a10 (chromium): later criterion"), ["a10"]);
   assert.deepEqual(criteriaOf("the card, as in a2"), []);
   // a pass whose titles list the criteria together still covers each
-  const listed = ["ok 1 - a1 and a2 (webkit): list and card", "ok 2 - a3 (webkit): optimistic", "ok 3 - a4, a5 and a6 (webkit): later, hold, history", "ok 4 - a7 (webkit, 375 px): access"].join("\n");
+  const listed = ["ok 1 - a1 and a2 (webkit): list and card", "ok 2 - a3 (webkit): optimistic", "ok 3 - a4, a5 and a6 (webkit): later, hold, history", "ok 4 - a7 (webkit, 375 px): access", "ok 5 - a8 and a9 (webkit): in view", "ok 6 - a10 and a13 (webkit): loading", "ok 7 - a11 and a12 (webkit): later on ready", "ok 8 - a14 and a15 (webkit): sample and history", "ok 9 - a16 (webkit): sign out"].join("\n");
   assert.deepEqual(checkPass("webkit", listed, "batch-review"), []);
   assert.deepEqual(checkPass("webkit", listed.replace("a4, a5 and a6", "a4 and a6"), "batch-review"), ["webkit: not run: a5"]);
 });

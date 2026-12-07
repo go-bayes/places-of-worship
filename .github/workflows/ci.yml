@@ -145,7 +145,7 @@ jobs:
           POW_KIT_ONLY=preview node tools/portal-kit/run.mjs --fresh --preview --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-preview.log
           node tools/portal-kit/preview/ci-check.mjs chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
       - name: batch-review browser tests in chromium and webkit
-        # the batch-review panel's tests (a1 to a7), the batch review's api
+        # the batch-review panel's tests (a1 to a16), the batch review's api
         # and count-parity tests, its b6 sign-in tests in both engines and
         # tools/batch-review's tests, on a fresh loopback backend with the
         # synthetic batch fixture; the check

@@ -42,7 +42,7 @@ export function requiredTests(engine, suite = "preview") {
 // test whose title opens with the criterion, alone or in a list, as
 // "a3 (chromium): ...", "a1 and a2 (webkit): ..." or "a4, a5 and a6 ...",
 // case aside
-export const BATCH_REVIEW_CRITERIA = Object.freeze(["a1", "a2", "a3", "a4", "a5", "a6", "a7"]);
+export const BATCH_REVIEW_CRITERIA = Object.freeze(["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15", "a16"]);
 export function criteriaOf(title) {
   const lead = /^\s*(a\d+(?:\s*(?:,|and|&)\s*a\d+)*)(?![0-9])\b/i.exec(title);
   return lead ? lead[1].toLowerCase().split(/\s*(?:,|and|&)\s*/) : [];
