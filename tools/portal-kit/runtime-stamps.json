@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261207n",
+  "sw_version": "20261207o",
   "files": {
     "apps/global/panel/contributions.js": {
       "stamps": [
@@ -21,9 +21,9 @@
     },
     "apps/global/panel/panel.js": {
       "stamps": [
-        "20261213j"
+        "20261213k"
       ],
-      "sha256": "1255d639267cf75ed7cf20272e48e347ad83198e12fd2065fc25092f76ea7434"
+      "sha256": "039ce842777677e99bd6566313865e563c11528eb19dc4cc0ca0dc0dedcc9a41"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
@@ -69,9 +69,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261213j"
+        "20261213k"
       ],
-      "sha256": "5e3b9812428a438865170ad25a34511ae5d9e5f3f8c5bf64b6190a81eace1a34"
+      "sha256": "b3e45adee74d410a7e53be7edb6ea2145f49f56dc5401fb264fb96b180fc246c"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [
