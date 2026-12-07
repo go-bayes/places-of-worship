@@ -73,8 +73,11 @@ test("community requests hold on the public case: mask, jitter, remove", () => {
   assert.equal(publicCase(record(), [{ kind: "remove", case_serial: 8 }]).name, "Synthetic Fellowship");
 });
 
-test("street places are drawn as areas until the lead rules otherwise; anonymous credit carries no label", () => {
-  assert.equal(drawFor("street"), "area");
+test("street places are drawn as hollow pins, area places as areas; anonymous credit carries no label", () => {
+  assert.equal(drawFor("street"), "hollow_pin");
+  assert.equal(publicCase(record({ location_precision: "street", radius_m: 400 }), []).draw, "hollow_pin");
+  assert.equal(publicCase(record({ location_precision: "street", radius_m: 400 }), []).radius_m, 400);
+  assert.equal(publicCase(record({ location_precision: "area", radius_m: 4000 }), []).draw, "area");
   assert.equal(drawFor("area"), "area");
   assert.equal(drawFor("reviewer_placed"), "point");
   assert.equal(publicCase(record({ credit: { kind: "anonymous", label: "x" } }), []).credit.label, null);

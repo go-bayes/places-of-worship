@@ -25,8 +25,9 @@ export type VenueType = (typeof VENUE_TYPES)[number];
 // sensitivity queues the screen knows; "private" (an attack report, say) holds
 export const SENSITIVITY_QUEUES = ["none", "public", "private"] as const;
 
-// a street place is drawn as an area until a street centroid may be computed
-export const STREET_DRAWN_AS = "area" as const;
+// a street place is drawn as a hollow pin at its street's centroid, which
+// shows its uncertainty circle when clicked; an area place stays an area mark
+export const STREET_DRAWN_AS = "hollow_pin" as const;
 
 export const HOLD_CODES = ["private_home", "source_withholds", "sensitivity_private", "worship_concealed", "jurisdiction_not_cleared", "unclassifiable"] as const;
 export type HoldCode = (typeof HOLD_CODES)[number];

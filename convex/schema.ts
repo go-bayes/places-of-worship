@@ -1397,7 +1397,7 @@ export default defineSchema({
     location: v.object({ lat: v.number(), lon: v.number() }),
     location_precision: v.union(v.literal("exact"), v.literal("street"), v.literal("area"), v.literal("reviewer_placed")),
     radius_m: v.number(),
-    placement: v.object({ method: v.string(), by: v.string(), at: v.number(), source: v.string() }),
+    placement: v.object({ method: v.string(), by: v.string(), at: v.number(), source: v.string(), street_source: v.optional(v.string()) }),
     venue_type: v.optional(v.string()),
     source_withholds: v.optional(v.boolean()),
     sensitivity_queue: v.optional(v.string()),

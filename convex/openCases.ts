@@ -360,51 +360,56 @@ export const reviewQueue = query({
   },
 });
 
-// leads from a source the project read (tools/open-cases/import.mjs): the
-// service account only, the screen first, and a source reference a
-// community asked to remove is held
+// leads from a source the project read (tools/open-cases/import.mjs, whose
+// planned calls this takes as they are): the service account only, the
+// screen first, and a source reference a community asked to remove is held.
+// no geocoding: an area case sits at its area's point; a street case at its
+// area's point or at a street centroid from street geometry the project holds
+const PLACEMENT_METHODS: Record<string, readonly string[]> = { exact: ["source"], area: ["area_point"], street: ["area_point", "street_centroid"] };
 export const importLeads = mutation({
   args: {
-    importBatchId: v.string(),
-    rows: v.array(v.object({
-      clientRowId: v.string(),
-      sourceRef: v.string(),
+    source_id: v.string(),
+    cases: v.array(v.object({
+      source_ref: v.string(),
       name: v.string(),
-      areaLabel: v.optional(v.string()),
+      area_label: v.optional(v.union(v.string(), v.null())),
       tradition: v.string(),
-      countryCode: v.string(),
+      country_code: v.string(),
       location: point,
-      locationPrecision: precision,
-      radiusM: v.number(),
-      venueType: v.optional(v.string()),
-      sourceWithholds: v.boolean(),
-      sensitivityQueue: v.optional(v.string()),
-      worshipProhibited: v.boolean(),
+      location_precision: v.union(v.literal("exact"), v.literal("street"), v.literal("area")),
+      radius_m: v.number(),
+      placement: v.object({ method: v.string(), by: v.string(), at: v.string(), source: v.string(), street_source: v.optional(v.string()) }),
+      venue_type: v.optional(v.union(v.string(), v.null())),
+      source_withholds: v.boolean(),
+      sensitivity_queue: v.optional(v.union(v.string(), v.null())),
+      worship_prohibited: v.boolean(),
       reasons: v.array(v.string()),
-      creditLabel: v.string(),
+      credit: v.object({ kind: v.literal("source"), label: v.string() }),
     })),
   },
   handler: async (ctx, args) => {
     await requireUser(ctx, SERVICE);
-    if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(args.importBatchId)) throw new Error("The import batch identifier is malformed.");
-    if (args.rows.length < 1 || args.rows.length > IMPORT_ROWS) throw new Error(`An import call carries between 1 and ${IMPORT_ROWS} rows.`);
+    if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(args.source_id)) throw new Error("The source identifier is malformed.");
+    if (args.cases.length < 1 || args.cases.length > IMPORT_ROWS) throw new Error(`An import call carries between 1 and ${IMPORT_ROWS} cases.`);
     const requests = await appliedRequests(ctx);
-    const results: { clientRowId: string; case_id: string; outcome: string; codes: string[]; repeated: boolean }[] = [];
-    for (const r of args.rows) {
-      if (!/^[A-Za-z0-9_.:-]{1,120}$/.test(r.clientRowId) || !/^[A-Za-z0-9_.:/-]{1,200}$/.test(r.sourceRef)) throw new Error("A row identifier or source reference is malformed.");
-      if (!Number.isFinite(r.radiusM) || r.radiusM < 0 || r.radiusM > 50000) throw new Error("A radius is out of range.");
-      const submissionKey = `import:${args.importBatchId}:${r.clientRowId}`;
+    const results: { source_ref: string; case_id: string; outcome: string; codes: string[]; repeated: boolean }[] = [];
+    for (const r of args.cases) {
+      if (!/^[A-Za-z0-9_.:/-]{1,200}$/.test(r.source_ref)) throw new Error("A source reference is malformed.");
+      if (!Number.isFinite(r.radius_m) || r.radius_m < 0 || r.radius_m > 50000 || (r.location_precision !== "exact" && r.radius_m <= 0)) throw new Error("A radius is out of range.");
+      if (!(PLACEMENT_METHODS[r.location_precision] ?? []).includes(r.placement.method)) throw new Error(`A ${r.location_precision} case cannot be placed by ${r.placement.method}.`);
+      const submissionKey = `import:${args.source_id}:${r.source_ref}`;
       const repeat = await ctx.db.query("open_cases").withIndex("by_submission_key", (q) => q.eq("submission_key", submissionKey)).unique();
       if (repeat) {
-        results.push({ clientRowId: r.clientRowId, case_id: `oc-${repeat.case_serial}`, outcome: repeat.screen.outcome, codes: repeat.screen.codes, repeated: true });
+        results.push({ source_ref: r.source_ref, case_id: `oc-${repeat.case_serial}`, outcome: repeat.screen.outcome, codes: repeat.screen.codes, repeated: true });
         continue;
       }
       const now = Date.now();
-      const input = { name: r.name.trim(), area_label: r.areaLabel?.trim() || null, tradition: r.tradition, country_code: r.countryCode.trim().toUpperCase(), location_precision: r.locationPrecision, venue_type: r.venueType ?? null, source_withholds: r.sourceWithholds, sensitivity_queue: r.sensitivityQueue ?? "none", worship_prohibited: r.worshipProhibited };
+      const input = { name: r.name.trim(), area_label: r.area_label?.trim() || null, tradition: r.tradition, country_code: r.country_code.trim().toUpperCase(), location_precision: r.location_precision, venue_type: r.venue_type ?? null, source_withholds: r.source_withholds, sensitivity_queue: r.sensitivity_queue ?? "none", worship_prohibited: r.worship_prohibited };
       const screen = screenOpenCase(input);
-      const removed = requests.some((q) => q.kind === "remove" && q.source_ref === r.sourceRef);
+      const removed = requests.some((q) => q.kind === "remove" && q.source_ref === r.source_ref);
       const outcome = removed ? "held" : screen.outcome;
       const codes = removed ? [...screen.codes, "community_removed"] : screen.codes;
+      const placedAt = Date.parse(r.placement.at);
       const serial = await nextSerial(ctx);
       await ctx.db.insert("open_cases", {
         case_serial: serial,
@@ -415,23 +420,23 @@ export const importLeads = mutation({
         tradition: input.tradition,
         country_code: input.country_code,
         location: r.location,
-        location_precision: r.locationPrecision,
-        radius_m: r.locationPrecision === "exact" ? 0 : r.radiusM,
-        placement: { method: r.locationPrecision === "area" ? "area_frame_centre" : "source", by: "import", at: now, source: r.sourceRef },
-        ...(r.venueType ? { venue_type: r.venueType } : {}),
-        source_withholds: r.sourceWithholds,
-        ...(r.sensitivityQueue ? { sensitivity_queue: r.sensitivityQueue } : {}),
-        worship_prohibited: r.worshipProhibited,
-        source_ref: r.sourceRef,
-        reasons: reasonsFor("lead", r.locationPrecision, r.reasons),
-        credit: { kind: "source", label: r.creditLabel.slice(0, 120) },
+        location_precision: r.location_precision,
+        radius_m: r.location_precision === "exact" ? 0 : r.radius_m,
+        placement: { method: r.placement.method, by: r.placement.by.slice(0, 80), at: Number.isFinite(placedAt) ? placedAt : now, source: r.placement.source.slice(0, 200), ...(r.placement.street_source ? { street_source: r.placement.street_source.slice(0, 200) } : {}) },
+        ...(r.venue_type ? { venue_type: r.venue_type } : {}),
+        source_withholds: r.source_withholds,
+        ...(r.sensitivity_queue ? { sensitivity_queue: r.sensitivity_queue } : {}),
+        worship_prohibited: r.worship_prohibited,
+        source_ref: r.source_ref,
+        reasons: reasonsFor("lead", r.location_precision, r.reasons),
+        credit: { kind: "source", label: r.credit.label.slice(0, 120) },
         screen: { version: screen.version, outcome, codes, at: now },
         state: outcome === "public" ? "open" : "held",
         ...(outcome === "public" ? {} : { hold: removed ? "community_removed" : "screen" }),
         created_at: now,
         updated_at: now,
       });
-      results.push({ clientRowId: r.clientRowId, case_id: `oc-${serial}`, outcome, codes, repeated: false });
+      results.push({ source_ref: r.source_ref, case_id: `oc-${serial}`, outcome, codes, repeated: false });
     }
     return { results };
   },
