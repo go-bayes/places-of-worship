@@ -5,7 +5,11 @@
 // run, so a step that only counted failures would pass on a run that tested
 // nothing; this check fails it instead.
 //
-//   node tools/portal-kit/preview/ci-check.mjs ENGINE=TAPFILE [ENGINE=TAPFILE ...]
+//   node tools/portal-kit/preview/ci-check.mjs [--suite preview|batch-review] ENGINE=TAPFILE [ENGINE=TAPFILE ...]
+//
+// the batch-review suite (round 1 of the batch-review climb, p4): the panel's
+// browser tests, titled by their acceptance criterion (a1 to a7), each run
+// and passed in every engine named, none skipped
 import { existsSync, readFileSync } from "node:fs";
 
 // the tests each engine's pass must run: no fallback to the portals' key on a
@@ -13,7 +17,9 @@ import { existsSync, readFileSync } from "node:fs";
 // controls that see an attempt, the preview route's refusals, and the try-it
 // steps and the hosted no-fallback check (with its control) on a simulated
 // branch preview
-export function requiredTests(engine) {
+export function requiredTests(engine, suite = "preview") {
+  if (suite === "batch-review") return BATCH_REVIEW_CRITERIA.map((c) => `${c} `);
+  if (suite !== "preview") throw new Error(`unknown suite: ${suite}`);
   return [
     `q1 (${engine}, laptop): `,
     `q1 (${engine}, 375 px): `,
@@ -30,6 +36,16 @@ export function requiredTests(engine) {
   ];
 }
 
+// the batch-review panel's criteria: each engine's pass holds at least one
+// test whose title opens with the criterion, alone or in a list, as
+// "a3 (chromium): ...", "a1 and a2 (webkit): ..." or "a4, a5 and a6 ...",
+// case aside
+export const BATCH_REVIEW_CRITERIA = Object.freeze(["a1", "a2", "a3", "a4", "a5", "a6", "a7"]);
+export function criteriaOf(title) {
+  const lead = /^\s*(a\d+(?:\s*(?:,|and|&)\s*a\d+)*)(?![0-9])\b/i.exec(title);
+  return lead ? lead[1].toLowerCase().split(/\s*(?:,|and|&)\s*/) : [];
+}
+
 // reads one pass's tap text: each test's outcome by name
 export function readTap(text) {
   const tests = [];
@@ -42,32 +58,35 @@ export function readTap(text) {
 }
 
 // the problems with one engine's pass; none means it passes
-export function checkPass(engine, text) {
+export function checkPass(engine, text, suite = "preview") {
   const tests = readTap(text);
   const problems = [];
   for (const t of tests) {
     if (t.skipped) problems.push(`${engine}: skipped: ${t.name}`);
     else if (!t.ok) problems.push(`${engine}: failed: ${t.name}`);
   }
-  for (const wanted of requiredTests(engine)) {
-    const found = tests.filter((t) => t.name.startsWith(wanted));
+  for (const wanted of requiredTests(engine, suite)) {
+    const found = suite === "batch-review" ? tests.filter((t) => criteriaOf(t.name).includes(wanted.trim())) : tests.filter((t) => t.name.startsWith(wanted));
     if (!found.length) problems.push(`${engine}: not run: ${wanted.trim()}`);
   }
   return problems;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const pairs = process.argv.slice(2).map((a) => a.split("="));
-  if (!pairs.length || pairs.some((p) => p.length !== 2)) {
-    console.error("usage: ci-check.mjs ENGINE=TAPFILE [ENGINE=TAPFILE ...]");
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--suite");
+  const suite = at >= 0 ? args[at + 1] : "preview";
+  const pairs = args.filter((a, i) => at < 0 || (i !== at && i !== at + 1)).map((a) => a.split("="));
+  if (!pairs.length || pairs.some((p) => p.length !== 2) || !["preview", "batch-review"].includes(suite)) {
+    console.error("usage: ci-check.mjs [--suite preview|batch-review] ENGINE=TAPFILE [ENGINE=TAPFILE ...]");
     process.exit(2);
   }
   const problems = [];
   for (const [engine, path] of pairs) {
     if (!existsSync(path)) problems.push(`${engine}: no tap file at ${path}`);
-    else problems.push(...checkPass(engine, readFileSync(path, "utf8")));
+    else problems.push(...checkPass(engine, readFileSync(path, "utf8"), suite));
   }
-  for (const p of problems) console.error(`preview tests: ${p}`);
+  for (const p of problems) console.error(`${suite} tests: ${p}`);
   if (problems.length) process.exit(1);
-  console.log(`preview tests: every preview test ran and passed in ${pairs.map((p) => p[0]).join(" and ")}, none skipped`);
+  console.log(`${suite} tests: every ${suite} test ran and passed in ${pairs.map((p) => p[0]).join(" and ")}, none skipped`);
 }
