@@ -11,6 +11,7 @@
 import type * as acceptances from "../acceptances.js";
 import type * as agentJudgments from "../agentJudgments.js";
 import type * as attachments from "../attachments.js";
+import type * as batchReview from "../batchReview.js";
 import type * as batchImport from "../batchImport.js";
 import type * as claudeReviews from "../claudeReviews.js";
 import type * as communities from "../communities.js";
@@ -30,6 +31,7 @@ import type * as lib_agentJudgments from "../lib/agentJudgments.js";
 import type * as lib_agentServiceUser from "../lib/agentServiceUser.js";
 import type * as lib_assignedTaskPeriods from "../lib/assignedTaskPeriods.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_batchReviewChain from "../lib/batchReviewChain.js";
 import type * as lib_bundleCodec from "../lib/bundleCodec.js";
 import type * as lib_canonicalJson from "../lib/canonicalJson.js";
 import type * as lib_countryYears from "../lib/countryYears.js";
@@ -63,6 +65,7 @@ import type * as lib_placeRegistry from "../lib/placeRegistry.js";
 import type * as lib_portalContracts from "../lib/portalContracts.js";
 import type * as lib_probableSameAs from "../lib/probableSameAs.js";
 import type * as lib_probableSameAsRecords from "../lib/probableSameAsRecords.js";
+import type * as lib_pyRandom from "../lib/pyRandom.js";
 import type * as lib_r2Presign from "../lib/r2Presign.js";
 import type * as lib_rapidEntry from "../lib/rapidEntry.js";
 import type * as lib_rateLimits from "../lib/rateLimits.js";
@@ -102,6 +105,7 @@ declare const fullApi: ApiFromModules<{
   acceptances: typeof acceptances;
   agentJudgments: typeof agentJudgments;
   attachments: typeof attachments;
+  batchReview: typeof batchReview;
   batchImport: typeof batchImport;
   claudeReviews: typeof claudeReviews;
   communities: typeof communities;
@@ -121,6 +125,7 @@ declare const fullApi: ApiFromModules<{
   "lib/agentServiceUser": typeof lib_agentServiceUser;
   "lib/assignedTaskPeriods": typeof lib_assignedTaskPeriods;
   "lib/auth": typeof lib_auth;
+  "lib/batchReviewChain": typeof lib_batchReviewChain;
   "lib/bundleCodec": typeof lib_bundleCodec;
   "lib/canonicalJson": typeof lib_canonicalJson;
   "lib/countryYears": typeof lib_countryYears;
@@ -154,6 +159,7 @@ declare const fullApi: ApiFromModules<{
   "lib/portalContracts": typeof lib_portalContracts;
   "lib/probableSameAs": typeof lib_probableSameAs;
   "lib/probableSameAsRecords": typeof lib_probableSameAsRecords;
+  "lib/pyRandom": typeof lib_pyRandom;
   "lib/r2Presign": typeof lib_r2Presign;
   "lib/rapidEntry": typeof lib_rapidEntry;
   "lib/rateLimits": typeof lib_rateLimits;

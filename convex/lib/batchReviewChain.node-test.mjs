@@ -1,0 +1,92 @@
+// the batch review's pure rules (convex/lib/batchReviewChain.ts): the
+// chain's hashes and its first break, the brazil guard, the evidence rule
+// and option two's sign-off refusals. synthetic values only
+import assert from "node:assert/strict";
+import test from "node:test";
+import { existsSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+      const candidate = new URL(`${specifier}.ts`, context.parentURL);
+      if (existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+const lib = await import("./batchReviewChain.ts");
+
+const actor = { user_key: "contributor-abc123", initials: "KV", role: "reviewer" };
+function chain(n) {
+  const out = [];
+  let parent = null;
+  for (let seq = 1; seq <= n; seq += 1) {
+    const e = { batch_id: "syn batch-01", seq, candidate_ref: seq % 2 ? `cand:syn:${seq}` : null, kind: seq % 2 ? "disposition" : "hold", payload: { n: seq }, parent_hash: parent, actor, at: 1000 + seq, client_key: `k${seq}` };
+    e.entry_hash = lib.entryHash(e);
+    parent = e.entry_hash;
+    out.push(e);
+  }
+  return out;
+}
+
+test("an intact chain verifies to its head", () => {
+  const entries = chain(5);
+  assert.deepEqual(lib.verifyEntries(entries, entries[4].entry_hash, "syn batch-01"), { ok: true, count: 5, head_hash: entries[4].entry_hash });
+  assert.deepEqual(lib.verifyEntries([], null, "syn batch-01"), { ok: true, count: 0, head_hash: null });
+});
+
+test("an altered payload, a broken parent, a gap and a stale head each give the first break", () => {
+  const altered = chain(5);
+  altered[2] = { ...altered[2], payload: { n: 99 } };
+  assert.deepEqual(lib.verifyEntries(altered, altered[4].entry_hash, "syn batch-01").first_break, { seq: 3, reason: "entry hash does not match its content" });
+  const reparented = chain(4);
+  reparented[3] = { ...reparented[3], parent_hash: reparented[1].entry_hash };
+  assert.equal(lib.verifyEntries(reparented, reparented[3].entry_hash, "syn batch-01").first_break.seq, 4);
+  const gap = chain(4).filter((e) => e.seq !== 2);
+  assert.equal(lib.verifyEntries(gap, gap.at(-1).entry_hash, "syn batch-01").first_break.seq, 2);
+  const entries = chain(3);
+  assert.equal(lib.verifyEntries(entries, entries[1].entry_hash, "syn batch-01").ok, false);
+});
+
+test("every field of an entry is covered by its hash", () => {
+  const [e] = chain(1);
+  for (const [k, value] of Object.entries({ batch_id: "x", seq: 2, candidate_ref: "y", kind: "later", payload: {}, parent_hash: "sha256:00", actor: { ...actor, role: "pi" }, at: 1, client_key: "z" })) {
+    assert.notEqual(lib.entryHash({ ...e, [k]: value }), e.entry_hash, k);
+  }
+});
+
+test("the brazil guard refuses coordinates, degrees and map links, and passes plain text", () => {
+  for (const text of ["-23.55052, -46.633308", "-23.550520 -46.633308", "23° 33′ S", "https://www.google.com/maps/place/x", "maps.app.goo.gl/abc", "https://www.openstreetmap.org/way/1", "geo:-23.5,-46.6", "https://example.org/?ll=-23.5,-46.6", "Street View shows a sign", "-23.5505"]) {
+    assert.notEqual(lib.locationLeak(text), null, text);
+  }
+  for (const text of ["Igreja Synthetic, Synthetic Town", "Opened 1998; services on Sunday at 10.30", "Rua Sintética 123"]) {
+    assert.equal(lib.locationLeak(text), null, text);
+  }
+  const card = { kind: "name_only", name: "Synthetic", guides: { status: "draft", why: [], how: [], dont: [] }, details: [], links: [] };
+  assert.equal(lib.nameOnlyRefusal(card), null);
+  assert.match(lib.nameOnlyRefusal({ ...card, location: { lat: 1, lon: 1 } }), /location/);
+  assert.match(lib.nameOnlyRefusal({ ...card, kind: "standard" }), /name-only/);
+  assert.match(lib.nameOnlyRefusal({ ...card, links: [{ label: "Map", url: "https://maps.google.com/?q=1" }] }), /map link/);
+});
+
+test("evidence is needed for no and can't tell always, and for yes when the card asks", () => {
+  assert.equal(lib.evidenceNeeded("agreed", false), false);
+  assert.equal(lib.evidenceNeeded("agreed", true), true);
+  assert.equal(lib.evidenceNeeded("disagreed", false), true);
+  assert.equal(lib.evidenceNeeded("not_considered", false), true);
+  assert.equal(lib.hasEvidence("  1234567 "), false);
+  assert.equal(lib.hasEvidence("12345678"), true);
+});
+
+test("option two: three or more wrong, a hold, a licence under review or a mexican source refuses the sign-off", () => {
+  const base = { licenceStatus: "accepted", sourceId: "syn", hold: null, wrong: 2, populationKind: "eligible", alreadySigned: false };
+  assert.equal(lib.signOffRefusal(base), null);
+  assert.match(lib.signOffRefusal({ ...base, wrong: 3 }), /three or more wrong/);
+  assert.match(lib.signOffRefusal({ ...base, hold: { reason: "waiting" } }), /on hold/);
+  assert.match(lib.signOffRefusal({ ...base, licenceStatus: "needs_review" }), /never signed off together/);
+  assert.match(lib.signOffRefusal({ ...base, sourceId: "inegi-denue" }), /never signed off together/);
+  assert.match(lib.signOffRefusal({ ...base, populationKind: "would_be" }), /No cards/);
+  assert.match(lib.signOffRefusal({ ...base, alreadySigned: true }), /already signed off/);
+});
