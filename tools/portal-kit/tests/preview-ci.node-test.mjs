@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { BATCH_REVIEW_CRITERIA, checkPass, readTap, requiredTests } from "../preview/ci-check.mjs";
+import { BATCH_REVIEW_CRITERIA, checkPass, criteriaOf, readTap, requiredTests } from "../preview/ci-check.mjs";
 
 const repo = new URL("../../../", import.meta.url);
 const ci = readFileSync(new URL(".github/workflows/ci.yml", repo), "utf8");
@@ -121,4 +121,16 @@ test("p3: the leak guard reads everything the kit wrote, last, whatever came bef
   assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/);
   assert.match(step, /run: node tools\/portal-kit\/preview\/guard\.mjs scan tools\/portal-kit\/out\n/);
   for (const log of ["kit-main.log", "kit-preview.log", "kit-batch-review.log"]) assert.ok(job.includes(`tee tools/portal-kit/out/${log}`), `${log} is kept for the guard`);
+});
+
+test("p4: a title's criteria are read from its opening list", () => {
+  assert.deepEqual(criteriaOf("a1 and a2 (chromium): the batch list's counts"), ["a1", "a2"]);
+  assert.deepEqual(criteriaOf("a4, a5 and a6 (webkit): Later and Hold batch"), ["a4", "a5", "a6"]);
+  assert.deepEqual(criteriaOf("A7 (webkit, 375 px): keyboard alone"), ["a7"]);
+  assert.deepEqual(criteriaOf("a10 (chromium): later criterion"), ["a10"]);
+  assert.deepEqual(criteriaOf("the card, as in a2"), []);
+  // a pass whose titles list the criteria together still covers each
+  const listed = ["ok 1 - a1 and a2 (webkit): list and card", "ok 2 - a3 (webkit): optimistic", "ok 3 - a4, a5 and a6 (webkit): later, hold, history", "ok 4 - a7 (webkit, 375 px): access"].join("\n");
+  assert.deepEqual(checkPass("webkit", listed, "batch-review"), []);
+  assert.deepEqual(checkPass("webkit", listed.replace("a4, a5 and a6", "a4 and a6"), "batch-review"), ["webkit: not run: a5"]);
 });

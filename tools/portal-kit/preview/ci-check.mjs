@@ -37,8 +37,14 @@ export function requiredTests(engine, suite = "preview") {
 }
 
 // the batch-review panel's criteria: each engine's pass holds at least one
-// test titled with each, as "a1 (chromium): ..." or "A1 ...", case aside
+// test whose title opens with the criterion, alone or in a list, as
+// "a3 (chromium): ...", "a1 and a2 (webkit): ..." or "a4, a5 and a6 ...",
+// case aside
 export const BATCH_REVIEW_CRITERIA = Object.freeze(["a1", "a2", "a3", "a4", "a5", "a6", "a7"]);
+export function criteriaOf(title) {
+  const lead = /^\s*(a\d+(?:\s*(?:,|and|&)\s*a\d+)*)(?![0-9])\b/i.exec(title);
+  return lead ? lead[1].toLowerCase().split(/\s*(?:,|and|&)\s*/) : [];
+}
 
 // reads one pass's tap text: each test's outcome by name
 export function readTap(text) {
@@ -60,7 +66,7 @@ export function checkPass(engine, text, suite = "preview") {
     else if (!t.ok) problems.push(`${engine}: failed: ${t.name}`);
   }
   for (const wanted of requiredTests(engine, suite)) {
-    const found = suite === "batch-review" ? tests.filter((t) => new RegExp(`^${wanted.trim()}(?![0-9])\\b`, "i").test(t.name)) : tests.filter((t) => t.name.startsWith(wanted));
+    const found = suite === "batch-review" ? tests.filter((t) => criteriaOf(t.name).includes(wanted.trim())) : tests.filter((t) => t.name.startsWith(wanted));
     if (!found.length) problems.push(`${engine}: not run: ${wanted.trim()}`);
   }
   return problems;
