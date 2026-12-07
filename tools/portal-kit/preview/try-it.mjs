@@ -159,6 +159,19 @@ export async function runTryIt({ site, passphrase, engine = "webkit", out, local
       const r = map.getCanvas().getBoundingClientRect();
       return { x: p.x + r.left, y: p.y + r.top };
     }, CATHEDRAL.name);
+    // the tap must reach the map's canvas: on the runner a sheet or a link
+    // above the point once took the tap and left for another page (the
+    // element read after the wait was the NZ review page's map). what covers
+    // the point is named, Escape closes an open sheet, and the tap waits
+    const cover = () => page.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); if (!el || el.closest(".maplibregl-canvas-container")) return null; return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${[...el.classList].join(".")}${el.closest("a[href]") ? ` (link to ${el.closest("a[href]").getAttribute("href")})` : ""}`; }, pt);
+    let covered = await cover();
+    if (covered) {
+      console.log(`try-it: the cathedral's point was covered by ${covered}; closing it`);
+      await page.keyboard.press("Escape").catch(() => {});
+      await page.waitForFunction(({ x, y }) => { const el = document.elementFromPoint(x, y); return Boolean(el && el.closest(".maplibregl-canvas-container")); }, pt, { timeout: 10000 }).catch(() => {});
+      covered = await cover();
+      if (covered) throw new Error(`the cathedral's point at (${Math.round(pt.x)}, ${Math.round(pt.y)}) is covered by ${covered}`);
+    }
     await page.touchscreen.tap(pt.x, pt.y);
     // on a failure, say what the tap met, so a runner-only failure names its cause
     await card.locator(".popup-title", { hasText: CATHEDRAL.name }).waitFor({ timeout: 15000 }).catch(async (error) => {
