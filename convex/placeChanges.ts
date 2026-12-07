@@ -13,11 +13,13 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { canReview, requireUser, type ProjectRole } from "./lib/auth";
 import { countryAtPoint, isoCountry, failedChecks, hasFailure, holdsPersonalDetail, registrationWords, laneAfter, OVERRIDABLE, runChecks, type ChecklistEntry, type CheckId, type ProposalEntry } from "./lib/placeChangeChecks";
 import { canonicalJson, sha256 } from "./lib/sha256";
-import { composePlaceChangeBundle, type ReleasedChangeRow } from "./lib/placeChangeBundle";
+import { composeBundleManifest, composePlaceChangeBundle, PLACE_CHANGES_FILE, type ReleasedChangeRow } from "./lib/placeChangeBundle";
+import { shaFinal, shaInit, shaUpdate } from "./lib/sha256Stream";
 import { publicName, publicRow } from "./lib/placeChangePublic";
 import { WORLD_INTAKE_BOUNDS } from "./lib/countryRegistry.generated";
 import { objectHash } from "./lib/canonicalJson";
@@ -26,6 +28,7 @@ import { drawSample, generalise, mintPlaceId, PRECISIONS, registrationCountry, t
 import { checkPlaceId } from "./lib/placeIdentifier";
 import { judgeIfToggled, ranByOf } from "./lib/judgements";
 import { laneWithNames, namesConfirmed, namesHash, rowNames } from "./lib/placeNames";
+import { calendarOf, standingOf } from "./lib/contributorPage";
 
 const SIGNED_IN: readonly ProjectRole[] = ["ra", "reviewer", "pi", "curator", "admin"];
 const PROPOSERS: readonly ProjectRole[] = ["ra", "reviewer", "pi"];
@@ -653,8 +656,6 @@ export const decide = mutation({
       const named = new Set(overrides.map((o) => o.check));
       const left = [...failed].filter((c) => !named.has(c));
       if (left.length) throw new Error(`A failed check blocks acceptance: ${left.map((c) => `${c} ${CHECK_NAMES[c]}`).join(", ")}. Override it with a reason, or decline the change.`);
-      const unconfirmed = nameToConfirm(row);
-      if (unconfirmed) throw new Error(confirmFirst(unconfirmed));
       const stale = await staleFor(ctx, row);
       if (stale) throw new Error(`Change ${args.serial} was drafted against ${row.base_version}, but a later release (the place is now at ${stale.current}) changed the ${facetWords(stale.facets)} it proposes. It cannot be accepted; draft it again on the current place.`);
       checklist = checklist.map((c) => {
@@ -666,6 +667,9 @@ export const decide = mutation({
     }
     const lane = laneWithNames(laneAfter(checklist), rowNames(row));
     if (lane === 3 && args.outcome === "accepted") throw new Error(`Change ${args.serial} is in lane 3 (restricted). The lead decides it one by one: released at a generalised location, or withheld with a reason.`);
+    // a name a person typed is confirmed as its own step before acceptance (b1)
+    const unconfirmed = args.outcome === "accepted" ? nameToConfirm(row) : null;
+    if (unconfirmed) throw new Error(confirmFirst(unconfirmed));
     const decisionHash = sha256(canonicalJson({ change_serial: row.change_serial, content_hash: row.content_hash, base_version: row.base_version, outcome: args.outcome, by: String(user._id), at: now, note: args.note.trim(), overrides }));
     await patchChange(ctx, row, { state: args.outcome, checklist, lane, decision: { outcome: args.outcome, by: user._id, at: now, note: args.note.trim(), decision_hash: decisionHash }, updated_at: now });
     await appendEvent(ctx, row.change_serial, args.outcome, user, user.roles.includes("reviewer") ? "reviewer" : "pi", now, args.note.trim() || undefined);
@@ -928,6 +932,74 @@ export const prepareBatch = mutation({
 const releasedMessage = (released: number, returned: number): string =>
   `Released ${released} change${released === 1 ? "" : "s"}${returned ? `; ${returned} marked wrong returned to the queue` : ""}`;
 
+// a pinned change still as it was shown, its source still signed off: the
+// reason it is not, or null; a withdrawn sign-off refuses the whole batch (b4)
+async function pinMoved(ctx: MutationCtx, p: { serial: number; content_hash: string; base_version: string; on_rules?: boolean }, reads: Reads): Promise<{ row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null; moved: boolean; withdrawn: string | null }> {
+  const r = await changeOrThrow(ctx, p.serial);
+  // an import pinned on the rules is still open, still clean and still signed off
+  const signoff = p.on_rules ? await onRulesSignoff(ctx, r, reads) : null;
+  let withdrawn: string | null = null;
+  if (p.on_rules && !signoff) {
+    const claim = r.source_claim as { licence?: string; attribution?: string } | undefined;
+    const source = sourceOf(claim);
+    const w = source && claim ? await withdrawnSignoff(ctx, source, String(claim.licence ?? ""), String(claim.attribution ?? "")) : null;
+    if (w) withdrawn = `The lead withdrew the sign-off of source ${source} (${w.withdrawn!.reason}). Nothing was released; prepare the batch again.`;
+  }
+  const expected = p.on_rules ? "open" : "accepted";
+  const moved = r.state !== expected || (p.on_rules === true && !signoff) || r.content_hash !== p.content_hash || r.base_version !== p.base_version || r.lane === 3 || !!(await staleFor(ctx, r, reads));
+  return { row: r, signoff, moved, withdrawn };
+}
+
+// one pinned change of a batch the lead releases: marked wrong, it returns to
+// its lane as open with the lead's verdict as its decision; otherwise it is
+// accepted on the rules (an import from a signed-off source) and released
+async function releasePinned(ctx: MutationCtx, user: Doc<"users">, batchId: string, row: Doc<"place_changes">, signoff: Doc<"place_change_source_signoffs"> | null, wrong: boolean, now: number, note: string, reads: Reads): Promise<Doc<"place_changes"> | null> {
+  let r = row;
+  if (wrong) {
+    const returnNote = `marked wrong in the sample of batch ${batchId}${note ? `: ${note}` : ""}`;
+    const decisionHash = sha256(canonicalJson({ change_serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, outcome: "returned", by: String(user._id), at: now, note: returnNote, batch_id: batchId }));
+    await patchChange(ctx, r, { state: "open", decision: { outcome: "returned", by: user._id, at: now, note: returnNote, decision_hash: decisionHash, returned: { batch_id: batchId } }, updated_at: now });
+    await appendEvent(ctx, r.change_serial, "returned", user, "pi", now, returnNote);
+    return null;
+  }
+  if (signoff) {
+    // the lead's batch accepts an import on the rules alone: the decision
+    // says so, and the change stays "not yet reviewed"
+    const source = sourceOf(r.source_claim) ?? "";
+    const onRulesNote = `accepted on the rules in batch ${batchId}: source ${source} signed off by the lead`;
+    const onRules = { batch_id: batchId, source, signoff_hash: signoff.signoff_hash };
+    const decisionHash = sha256(canonicalJson({ change_serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, outcome: "accepted", by: String(user._id), at: now, note: onRulesNote, on_rules: onRules }));
+    r = await patchChange(ctx, r, { state: "accepted", decision: { outcome: "accepted", by: user._id, at: now, note: onRulesNote, decision_hash: decisionHash, on_rules: onRules }, updated_at: now });
+    await appendEvent(ctx, r.change_serial, "accepted", user, "pi", now, onRulesNote);
+  }
+  return releaseOne(ctx, user, r, now, note, batchId, undefined, reads);
+}
+
+// a batch larger than this is released in scheduled steps (b2): every pin is
+// checked first, a page at a time, then released a page at a time, and the
+// one frozen bundle is written by the last step; each step stays well under
+// the backend's 1 s limit
+const BATCH_INLINE = 40;
+const CHECK_STEP = 250;
+const RELEASE_STEP = 40;
+// staged pages written into the bundle file per freeze step (about 80 KB each)
+const FREEZE_PARTS = 25;
+const batchBundleId = (batchId: string): string => `place-change-batch-${batchId}`;
+
+function batchProgress(batch: Doc<"place_change_releases">) {
+  const total = batch.pinned.length;
+  if (batch.released) {
+    const returned = batch.released.returned ?? [];
+    return { batch_id: batch.batch_id, status: "released" as const, done: total, total, released: batch.released.serials.length, returned: returned.length, returned_serials: returned, message: releasedMessage(batch.released.serials.length, returned.length), serials: batch.released.serials, bundle_id: batch.released.bundle_id, manifest_hash: batch.released.manifest_hash, skipped: batch.releasing?.skipped ?? [], ...(batch.releasing ? { on_rules: batch.releasing.on_rules ?? 0 } : {}) };
+  }
+  const rel = batch.releasing;
+  if (!rel) return { batch_id: batch.batch_id, status: "prepared" as const, done: 0, total, message: `Prepared: ${total} change${total === 1 ? "" : "s"} waiting for your release` };
+  if (rel.refused) return { batch_id: batch.batch_id, status: "refused" as const, done: 0, total, message: rel.refused, refused: rel.refused };
+  const done = rel.phase === "check" ? 0 : rel.phase === "release" ? rel.cursor : total;
+  if (rel.phase === "freeze" || rel.phase === "seal") return { batch_id: batch.batch_id, status: "releasing" as const, done, total, message: `Writing the release bundle of ${rel.released} changes` };
+  return { batch_id: batch.batch_id, status: "releasing" as const, done, total, message: rel.phase === "check" ? `Checking ${Math.min(rel.cursor, total)} of ${total} changes before release` : `Releasing ${done} of ${total} changes` };
+}
+
 export const releaseBatch = mutation({
   args: { expectedUserKey: v.string(), batchId: v.string(), verdicts: v.array(v.object({ serial: v.number(), verdict: v.union(v.literal("right"), v.literal("wrong")) })), note: v.string() },
   handler: async (ctx, args) => {
@@ -935,9 +1007,12 @@ export const releaseBatch = mutation({
     assertText("note", args.note);
     const batch = await ctx.db.query("place_change_releases").withIndex("by_batch_id", (q) => q.eq("batch_id", args.batchId)).unique();
     if (!batch) throw new Error(`Batch ${args.batchId} does not exist.`);
-    if (batch.released) {
-      const returned = batch.released.returned ?? [];
-      return { batch_id: batch.batch_id, released: batch.released.serials.length, returned: returned.length, returned_serials: returned, message: releasedMessage(batch.released.serials.length, returned.length), serials: batch.released.serials, bundle_id: batch.released.bundle_id, manifest_hash: batch.released.manifest_hash, repeated: true };
+    if (batch.released) return { ...batchProgress(batch), repeated: true };
+    // a retry while the steps run, or after they refused, reads where they are
+    if (batch.releasing) {
+      const progress = batchProgress(batch);
+      if (progress.status === "refused") throw new Error(progress.refused);
+      return { ...progress, repeated: true };
     }
     if (batch.prepared_by !== user._id) throw new Error("A batch is released by the lead who prepared it and read its sample.");
     const given = new Map(args.verdicts.map((x) => [x.serial, x.verdict]));
@@ -946,61 +1021,150 @@ export const releaseBatch = mutation({
     if (args.verdicts.some((x) => !batch.sample.includes(x.serial))) throw new Error("A verdict names a change outside the sample.");
     const wrong = batch.sample.filter((s) => given.get(s) === "wrong");
     if (wrong.length >= WRONG_LIMIT) throw new Error(`${wrong.length} of the ${batch.sample.length} sampled changes are wrong, so this batch is not released together. Release or decline its changes one by one, and prepare a new batch.`);
-    const moved: number[] = [];
-    const rows: { row: Doc<"place_changes">; signoff: Doc<"place_change_source_signoffs"> | null; on_rules: boolean }[] = [];
-    const reads = newReads();
-    for (const p of batch.pinned) {
-      const r = await changeOrThrow(ctx, p.serial);
-      // an import pinned on the rules is still open, still clean and still signed off
-      const signoff = p.on_rules ? await onRulesSignoff(ctx, r, reads) : null;
-      const expected = p.on_rules ? "open" : "accepted";
-      if (r.state !== expected || (p.on_rules && !signoff) || r.content_hash !== p.content_hash || r.base_version !== p.base_version || r.lane === 3 || (await staleFor(ctx, r, reads))) moved.push(p.serial);
-      rows.push({ row: r, signoff, on_rules: p.on_rules === true });
-    }
-    // a source whose sign-off the lead withdrew: the batch is refused with the reason (b4)
-    for (const { row, on_rules } of rows) {
-      if (!on_rules) continue;
-      const claim = row.source_claim as { licence?: string; attribution?: string } | undefined;
-      const source = sourceOf(claim);
-      const w = source && claim ? await withdrawnSignoff(ctx, source, String(claim.licence ?? ""), String(claim.attribution ?? "")) : null;
-      if (w) throw new Error(`The lead withdrew the sign-off of source ${source} (${w.withdrawn!.reason}). Nothing was released; prepare the batch again.`);
-    }
-    if (moved.length) throw new Error(`${moved.length} change(s) in this batch changed after it was shown (${moved.join(", ")}). Nothing was released; prepare the batch again.`);
+    const verdicts = batch.sample.map((s) => ({ serial: s, verdict: given.get(s)! }));
     const now = Date.now();
     const note = args.note.trim();
+    if (batch.pinned.length > BATCH_INLINE) {
+      // one lead action: the steps are scheduled now and run without him
+      await ctx.db.patch(batch._id, { releasing: { by: user._id, at: now, note, verdicts, phase: "check", cursor: 0, released: 0, returned: wrong } });
+      await ctx.scheduler.runAfter(0, internal.placeChanges.releaseBatchStep, { batchId: batch.batch_id });
+      const after = await ctx.db.get(batch._id);
+      return { ...batchProgress(after!), repeated: false };
+    }
+    const reads = newReads();
+    const pins = [];
+    for (const p of batch.pinned) pins.push(await pinMoved(ctx, p, reads));
+    const withdrawn = pins.find((x) => x.withdrawn)?.withdrawn;
+    if (withdrawn) throw new Error(withdrawn);
+    const moved = pins.filter((x) => x.moved).map((x) => x.row.change_serial);
+    if (moved.length) throw new Error(`${moved.length} change(s) in this batch changed after it was shown (${moved.join(", ")}). Nothing was released; prepare the batch again.`);
     const wrongSet = new Set(wrong);
     const released: Doc<"place_changes">[] = [];
-    for (const { row, signoff } of rows) {
-      let r = row;
-      if (wrongSet.has(r.change_serial)) {
-        // marked wrong: not released. it returns to its lane as open, and the
-        // lead's verdict is its decision; a reviewer decides it next
-        const returnNote = `marked wrong in the sample of batch ${batch.batch_id}${note ? `: ${note}` : ""}`;
-        const decisionHash = sha256(canonicalJson({ change_serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, outcome: "returned", by: String(user._id), at: now, note: returnNote, batch_id: batch.batch_id }));
-        await patchChange(ctx, r, { state: "open", decision: { outcome: "returned", by: user._id, at: now, note: returnNote, decision_hash: decisionHash, returned: { batch_id: batch.batch_id } }, updated_at: now });
-        await appendEvent(ctx, r.change_serial, "returned", user, "pi", now, returnNote);
-        continue;
-      }
-      if (signoff) {
-        // the lead's batch accepts an import on the rules alone: the decision
-        // says so, and the change stays "not yet reviewed"
-        const source = sourceOf(r.source_claim) ?? "";
-        const onRulesNote = `accepted on the rules in batch ${batch.batch_id}: source ${source} signed off by the lead`;
-        const onRules = { batch_id: batch.batch_id, source, signoff_hash: signoff.signoff_hash };
-        const decisionHash = sha256(canonicalJson({ change_serial: r.change_serial, content_hash: r.content_hash, base_version: r.base_version, outcome: "accepted", by: String(user._id), at: now, note: onRulesNote, on_rules: onRules }));
-        r = await patchChange(ctx, r, { state: "accepted", decision: { outcome: "accepted", by: user._id, at: now, note: onRulesNote, decision_hash: decisionHash, on_rules: onRules }, updated_at: now });
-        await appendEvent(ctx, r.change_serial, "accepted", user, "pi", now, onRulesNote);
-      }
-      released.push(await releaseOne(ctx, user, r, now, note, batch.batch_id, undefined, reads));
+    for (const { row, signoff } of pins) {
+      const done = await releasePinned(ctx, user, batch.batch_id, row, signoff, wrongSet.has(row.change_serial), now, note, reads);
+      if (done) released.push(done);
     }
     const serials = released.map((r) => r.change_serial);
     if (!serials.length) throw new Error("Every change in this batch was marked wrong; nothing would be released.");
-    const bundle = await freezeBundle(ctx, user, released, `place-change-batch-${batch.batch_id}`, now);
-    const verdicts = batch.sample.map((s) => ({ serial: s, verdict: given.get(s)! }));
+    const bundle = await freezeBundle(ctx, user, released, batchBundleId(batch.batch_id), now);
     await ctx.db.patch(batch._id, { released: { by: user._id, at: now, serials, verdicts, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, returned: wrong } });
-    return { batch_id: batch.batch_id, released: serials.length, returned: wrong.length, returned_serials: wrong, message: releasedMessage(serials.length, wrong.length), on_rules: released.filter((r) => r.decision?.on_rules).length, serials, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, repeated: false };
+    return { batch_id: batch.batch_id, status: "released" as const, done: batch.pinned.length, total: batch.pinned.length, released: serials.length, returned: wrong.length, returned_serials: wrong, message: releasedMessage(serials.length, wrong.length), on_rules: released.filter((r) => r.decision?.on_rules).length, serials, bundle_id: bundle.bundle_id, manifest_hash: bundle.manifest_hash, repeated: false };
   },
 });
+
+// one step of a batch release in pages (b2). check: every pin as shown, a
+// page at a time; a moved pin or a withdrawn sign-off refuses the batch
+// before anything is released. release: a page of pins released, and their
+// bundle rows staged. freeze: the staged rows joined into the one frozen
+// bundle. a step that finds the batch done or refused does nothing
+export const releaseBatchStep = internalMutation({
+  args: { batchId: v.string() },
+  handler: async (ctx, args) => {
+    const batch = await ctx.db.query("place_change_releases").withIndex("by_batch_id", (q) => q.eq("batch_id", args.batchId)).unique();
+    const rel = batch?.releasing;
+    if (!batch || !rel || rel.refused || batch.released || rel.phase === "done") return null;
+    const user = (await ctx.db.get(rel.by))!;
+    const reads = newReads();
+    const bundleId = batchBundleId(batch.batch_id);
+    const next = () => ctx.scheduler.runAfter(0, internal.placeChanges.releaseBatchStep, { batchId: batch.batch_id });
+    if (rel.phase === "check") {
+      const page = batch.pinned.slice(rel.cursor, rel.cursor + CHECK_STEP);
+      const pins = [];
+      for (const p of page) pins.push(await pinMoved(ctx, p, reads));
+      const withdrawn = pins.find((x) => x.withdrawn)?.withdrawn;
+      const moved = pins.filter((x) => x.moved).map((x) => x.row.change_serial);
+      if (withdrawn || moved.length) {
+        await ctx.db.patch(batch._id, { releasing: { ...rel, refused: withdrawn ?? `${moved.length} change(s) in this batch changed after it was shown (${moved.slice(0, 20).join(", ")}${moved.length > 20 ? ", …" : ""}). Nothing was released; prepare the batch again.` } });
+        return null;
+      }
+      const cursor = rel.cursor + page.length;
+      await ctx.db.patch(batch._id, { releasing: { ...rel, ...(cursor >= batch.pinned.length ? { phase: "release" as const, cursor: 0 } : { cursor }) } });
+      await next();
+      return null;
+    }
+    if (rel.phase === "release") {
+      const page = batch.pinned.slice(rel.cursor, rel.cursor + RELEASE_STEP);
+      const wrongSet = new Set(rel.returned);
+      const lines: string[] = [];
+      const serials: number[] = [];
+      const countries: string[] = [];
+      const skipped: number[] = [...(rel.skipped ?? [])];
+      let onRules = rel.on_rules ?? 0;
+      for (const p of page) {
+        const pin = await pinMoved(ctx, p, reads);
+        // a change someone moved in the moments since the check is left as it is
+        if (pin.moved || pin.withdrawn) {
+          skipped.push(p.serial);
+          continue;
+        }
+        const done = await releasePinned(ctx, user, batch.batch_id, pin.row, pin.signoff, wrongSet.has(p.serial), rel.at, rel.note, reads);
+        if (!done) continue;
+        if (pin.signoff) onRules += 1;
+        const withBundle = { ...done, release: { ...done.release!, bundle_id: bundleId } } as Doc<"place_changes">;
+        await ctx.db.patch(done._id, { release: withBundle.release });
+        lines.push(JSON.stringify(await bundleRow(ctx, withBundle)));
+        serials.push(done.change_serial);
+        countries.push(done.country_code ?? "ZZ");
+      }
+      if (serials.length) await ctx.db.insert("place_change_bundle_parts", { bundle_id: bundleId, seq: rel.cursor, text: lines.map((l) => l + "\n").join(""), serials, countries });
+      const cursor = rel.cursor + page.length;
+      await ctx.db.patch(batch._id, { releasing: { ...rel, released: rel.released + serials.length, released_serials: [...(rel.released_serials ?? []), ...serials], countries: [...new Set([...(rel.countries ?? []), ...countries])], skipped, on_rules: onRules, ...(cursor >= batch.pinned.length ? { phase: "freeze" as const, cursor } : { cursor }) } });
+      await next();
+      return null;
+    }
+    // freeze: the staged rows, a few pages a step, are written in serial
+    // order as place_changes.jsonl and hashed as they go
+    if (rel.phase === "freeze") {
+      const parts = await ctx.db.query("place_change_bundle_parts").withIndex("by_bundle", (q) => q.eq("bundle_id", bundleId)).take(FREEZE_PARTS);
+      let sha = rel.sha ?? shaInit();
+      let seq = rel.chunk_seq ?? 0;
+      for (const part of parts) {
+        sha = shaUpdate(sha, part.text);
+        for (let i = 0; i < part.text.length; i += CHUNK_CHARS) {
+          await ctx.db.insert("place_change_bundle_chunks", { bundle_id: bundleId, filename: PLACE_CHANGES_FILE, content_type: "application/x-ndjson", seq, text: part.text.slice(i, i + CHUNK_CHARS) });
+          seq += 1;
+        }
+        await ctx.db.delete(part._id);
+      }
+      await ctx.db.patch(batch._id, { releasing: { ...rel, sha, chunk_seq: seq, ...(parts.length < FREEZE_PARTS ? { phase: "seal" as const } : {}) } });
+      await next();
+      return null;
+    }
+    // seal: the manifest and the empty members, and the batch's result
+    const serials = rel.released_serials ?? [];
+    if (!serials.length) {
+      await ctx.db.patch(batch._id, { releasing: { ...rel, refused: "Every change in this batch was marked wrong or moved; nothing was released." } });
+      return null;
+    }
+    const countries = new Set(rel.countries ?? []);
+    const sha = rel.sha ?? shaInit();
+    if ((rel.chunk_seq ?? 0) === 0) await ctx.db.insert("place_change_bundle_chunks", { bundle_id: bundleId, filename: PLACE_CHANGES_FILE, content_type: "application/x-ndjson", seq: 0, text: "" });
+    const built = composeBundleManifest({ bundleId, countryCode: countries.size === 1 ? [...countries][0]! : "ZZ", createdAt: rel.at, frozenAt: Date.now(), serials, placeChangesSha: shaFinal(sha), placeChangesBytes: sha.length });
+    await ctx.db.insert("place_change_bundles", { bundle_id: bundleId, change_serials: serials, released_by: user._id, frozen_at: built.frozenAt, manifest_hash: built.manifestHash, chunked: true });
+    for (const f of built.files) {
+      for (let i = 0, seq = 0; i === 0 || i < f.text.length; i += CHUNK_CHARS, seq += 1) {
+        await ctx.db.insert("place_change_bundle_chunks", { bundle_id: bundleId, filename: f.filename, content_type: f.content_type, seq, text: f.text.slice(i, i + CHUNK_CHARS) });
+        if (!f.text.length) break;
+      }
+    }
+    await ctx.db.patch(batch._id, { releasing: { ...rel, phase: "done" }, released: { by: user._id, at: rel.at, serials, verdicts: rel.verdicts, bundle_id: bundleId, manifest_hash: built.manifestHash, returned: rel.returned } });
+    return null;
+  },
+});
+
+// the lead reads where a batch release stands (b2): prepared, releasing (with
+// how many are done), released (with the result releaseBatch gives), or
+// refused (nothing released, with the reason)
+export const batchRelease = query({
+  args: { batchId: v.string() },
+  handler: async (ctx, args) => {
+    await requireUser(ctx, RELEASERS);
+    const batch = await ctx.db.query("place_change_releases").withIndex("by_batch_id", (q) => q.eq("batch_id", args.batchId)).unique();
+    if (!batch) throw new Error(`Batch ${args.batchId} does not exist.`);
+    return batchProgress(batch);
+  },
+});
+
 
 // a released change as its bundle row (convex/lib/placeChangePublic.ts):
 // pseudonyms for every person, hashes for every decision, facet values from
@@ -1413,6 +1577,58 @@ export const contributorCounts = query({
   },
 });
 
+
+// the caller's own contributor page (round 5, a1): their counts with the
+// denominator, the calendar of contributions by day, their display choice,
+// how many people contribute, and their standing band once twenty or more
+// do. no other person's figures are returned
+export const contributorPage = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx, SIGNED_IN);
+    const tallies = new Map<string, Record<string, number>>();
+    for (const r of await ctx.db.query("place_change_counts").withIndex("by_key", (q) => q.gte("key", "author:").lt("key", "author;")).collect()) {
+      const m = /^author:([^:]+):([a-z_]+)$/.exec(r.key);
+      if (!m) continue;
+      const t = tallies.get(m[1]!) ?? {};
+      t[m[2]!] = r.n;
+      tallies.set(m[1]!, t);
+    }
+    // people only: an import's service account is not a contributor
+    const people: number[] = [];
+    for (const [author, t] of tallies) {
+      if (!t.proposed) continue;
+      const first = await ctx.db.query("place_changes").withIndex("by_author", (q) => q.eq("author_user_id", author as Id<"users">)).first();
+      if (first?.author_kind === "import") continue;
+      people.push(t.accepted ?? 0);
+    }
+    const t = tallies.get(String(user._id)) ?? {};
+    const accepted = t.accepted ?? 0;
+    const declined = t.declined ?? 0;
+    const mine = await ctx.db.query("place_changes").withIndex("by_author", (q) => q.eq("author_user_id", user._id)).collect();
+    const pref = await ctx.db.query("place_change_contributors").withIndex("by_user", (q) => q.eq("user_id", user._id)).unique();
+    return {
+      pseudonym: pseudonymOf(user._id),
+      display: pref?.display ?? "shown",
+      counts: { proposed: t.proposed ?? 0, accepted, declined, decided: accepted + declined, withheld: t.withheld ?? 0, accepted_after_revision: t.accepted_after_revision ?? 0, open: t.open ?? 0, withdrawn: t.withdrawn ?? 0 },
+      days: calendarOf(mine, Date.now()),
+      contributors: people.length,
+      standing: standingOf(accepted, people),
+    };
+  },
+});
+
+// the contributor chooses whether their page shows their pseudonym (a1)
+export const setContributorDisplay = mutation({
+  args: { expectedUserKey: v.string(), display: v.union(v.literal("shown"), v.literal("hidden")) },
+  handler: async (ctx, args) => {
+    const user = await requireCaller(ctx, SIGNED_IN, args.expectedUserKey);
+    const pref = await ctx.db.query("place_change_contributors").withIndex("by_user", (q) => q.eq("user_id", user._id)).unique();
+    if (pref) await ctx.db.patch(pref._id, { display: args.display, at: Date.now() });
+    else await ctx.db.insert("place_change_contributors", { user_id: user._id, display: args.display, at: Date.now() });
+    return { display: args.display };
+  },
+});
 
 // the lead signs off an import source once: an appended decision naming the
 // source, its licence and its attribution. no state, lane or verb is added;

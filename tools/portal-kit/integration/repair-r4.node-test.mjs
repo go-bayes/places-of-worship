@@ -254,7 +254,7 @@ test("r3: a reading in flight when judging goes off and on again is discarded, w
 });
 
 test("r5: a change stating UK is stored as GB and tested against the outline", { skip }, async () => {
-  const p = await propose("kit-ra", { placeKey: "new", placeLabel: `Rr4 London Chapel ${randomUUID().slice(0, 4)}`, countryCode: "uk", location: { lat: 51.5007 + Math.random() * 0.001, lon: -0.1246 }, nearbyKnown: [], proposal: [{ facet: "tradition", value: "christian", reason: "the sign" }] });
+  const p = await propose("kit-ra", { placeKey: "new", placeLabel: `Rr4 London Chapel ${randomUUID().replace(/[^a-f]/g, "").slice(0, 4)}`, countryCode: "uk", location: { lat: 51.5007 + Math.random() * 0.001, lon: -0.1246 }, nearbyKnown: [], proposal: [{ facet: "tradition", value: "christian", reason: "the sign" }] });
   const card = (await call("kit-lead", "query", "placeChanges:forPlace", { placeKey: p.place_key })).changes.find((c) => c.serial === p.serial);
   const c3 = card.checklist.find((c) => c.check === "C3");
   assert.equal(c3.result, "pass");

@@ -21,3 +21,9 @@ test("b3: --fresh (or POW_KIT_FRESH=1) removes .state/backend before the overlay
   assert.match(readFileSync(join(KIT, "lib", "backend.mjs"), "utf8"), /export const OVERLAY = join\(STATE, "backend"\)/);
   assert.ok(OVERLAY.endsWith(join(".state", "backend")));
 });
+
+test("b2: the scale release tests run in their own step, after every engine's browser tests", () => {
+  const scale = run.indexOf('testFiles("scale")');
+  assert.ok(scale > 0);
+  assert.ok(scale > run.indexOf("for (const engine of engines.split"), "after the browser tests");
+});

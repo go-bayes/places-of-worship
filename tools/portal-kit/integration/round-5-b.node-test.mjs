@@ -11,6 +11,7 @@ import { KEYS_PATH } from "../lib/backend.mjs";
 import { materialiseBundle, powExportVerify } from "../lib/bundle.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { awaitingRelease, untilReleased } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -62,7 +63,8 @@ async function key(who) {
   return userKeys[who];
 }
 // a mutation names the account that opened it, unless the test says otherwise
-async function call(who, kind, path, args) {
+const call = awaitingRelease(callOnce);
+async function callOnce(who, kind, path, args) {
   if (kind === "mutation" && !("expectedUserKey" in args)) args = { expectedUserKey: await key(who), ...args };
   return raw(who, kind, path, args);
 }
@@ -282,3 +284,26 @@ test("b4: the lead withdraws a source's sign-off; a pending batch of that source
   const third = await call("kit-lead", "mutation", "placeChanges:prepareBatch", { lane: 1 });
   for (const s of serials) assert.ok(third.pinned.some((p) => p.serial === s));
 });
+
+test("a1 (backend): a contributor reads their own page: counts with the denominator, today's calendar entry, the display choice, and no standing under twenty contributors", { skip }, async () => {
+  const before = await call("kit-ra", "query", "placeChanges:contributorPage", {});
+  const p = await propose("kit-ra", { placeKey: osmKey(), proposal: [entry("tradition", "christian")] });
+  await call("kit-reviewer", "mutation", "placeChanges:decide", { serial: p.serial, outcome: "accepted", note: "" });
+  const page = await call("kit-ra", "query", "placeChanges:contributorPage", {});
+  assert.match(page.pseudonym, /^contributor-[0-9a-f]{6}$/);
+  assert.equal(page.counts.proposed, before.counts.proposed + 1);
+  assert.equal(page.counts.accepted, before.counts.accepted + 1);
+  assert.equal(page.counts.decided, page.counts.accepted + page.counts.declined);
+  const today = new Date().toISOString().slice(0, 10);
+  const day = page.days.find((d) => d.day === today);
+  assert.ok(day && day.proposed >= 1 && day.accepted >= 1, JSON.stringify(page.days.slice(-3)));
+  assert.ok(page.contributors >= 1 && page.contributors < 20);
+  assert.equal(page.standing, null, "standing waits for twenty contributors");
+  assert.equal(JSON.stringify(page).includes("contributor-") && JSON.stringify(page).match(/contributor-[0-9a-f]{6}/g).every((x) => x === page.pseudonym), true, "no other person's pseudonym");
+  // the display choice is the contributor's own
+  assert.equal((await call("kit-ra", "mutation", "placeChanges:setContributorDisplay", { display: "hidden" })).display, "hidden");
+  assert.equal((await call("kit-ra", "query", "placeChanges:contributorPage", {})).display, "hidden");
+  await call("kit-ra", "mutation", "placeChanges:setContributorDisplay", { display: "shown" });
+  await assert.rejects(call(null, "query", "placeChanges:contributorPage", {}), /./, "signed out: refused");
+});
+

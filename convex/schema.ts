@@ -1404,6 +1404,30 @@ export default defineSchema({
       // the sampled changes the lead marked wrong, returned to their lanes
       returned: v.optional(v.array(v.number())),
     })),
+    // a release in steps under way (b2): the lead's one action, then check,
+    // release and freeze steps scheduled one after another; refused when a
+    // pin moved or a sign-off was withdrawn before anything was released
+    releasing: v.optional(v.object({
+      by: v.id("users"),
+      at: v.number(),
+      note: v.string(),
+      verdicts: v.array(v.object({ serial: v.number(), verdict: v.string() })),
+      phase: v.union(v.literal("check"), v.literal("release"), v.literal("freeze"), v.literal("seal"), v.literal("done")),
+      cursor: v.number(),
+      released: v.number(),
+      returned: v.array(v.number()),
+      // pins moved by someone between the check and their page's release: left as they are
+      skipped: v.optional(v.array(v.number())),
+      // how many were accepted on the rules (imports from a signed-off source)
+      on_rules: v.optional(v.number()),
+      // the released serials and their countries, for the bundle's manifest
+      released_serials: v.optional(v.array(v.number())),
+      countries: v.optional(v.array(v.string())),
+      // the bundle file's hash so far, and its next chunk (convex/lib/sha256Stream.ts)
+      sha: v.optional(v.object({ h: v.array(v.number()), pending: v.string(), length: v.number() })),
+      chunk_seq: v.optional(v.number()),
+      refused: v.optional(v.string()),
+    })),
   }).index("by_batch_id", ["batch_id"]),
 
   // the lead's sign-off of an import source, once: appended and never edited.
@@ -1448,6 +1472,16 @@ export default defineSchema({
     chunked: v.optional(v.boolean()),
   }).index("by_bundle_id", ["bundle_id"]),
 
+  // the rows of a batch released in steps, staged a page at a time until the
+  // last step freezes them into one bundle (b2); deleted then
+  place_change_bundle_parts: defineTable({
+    bundle_id: v.string(),
+    seq: v.number(),
+    text: v.string(),
+    serials: v.array(v.number()),
+    countries: v.array(v.string()),
+  }).index("by_bundle", ["bundle_id", "seq"]),
+
   place_change_bundle_chunks: defineTable({
     bundle_id: v.string(),
     filename: v.string(),
@@ -1455,6 +1489,14 @@ export default defineSchema({
     seq: v.number(),
     text: v.string(),
   }).index("by_bundle", ["bundle_id", "filename", "seq"]),
+
+  // a contributor's choice of how their own page shows them (round 5, a1):
+  // their pseudonym shown or hidden. a display setting, not a change
+  place_change_contributors: defineTable({
+    user_id: v.id("users"),
+    display: v.union(v.literal("shown"), v.literal("hidden")),
+    at: v.number(),
+  }).index("by_user", ["user_id"]),
 
   // the model toggle of each place and each model reading (convex/lib/judgements.ts)
   ...judgementTables,
