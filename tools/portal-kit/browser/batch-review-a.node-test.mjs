@@ -677,6 +677,38 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
+  // regression check (round 2, a13): n and u wait for the guide as y does; with
+  // evidence typed, each would otherwise be sent at once
+  test(`a13 (${engine}): while the guide loads, n and u wait as y does, with evidence typed; once it shows, n is sent`, { skip: absent(engine) }, async () => {
+    const t = await open(engine);
+    try {
+      await t.page.evaluate(() => { window.__brDelay = 20; window.__brCardDelay = 1500; });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await t.page.locator(".br-card").waitFor();
+      assert.equal(await t.page.locator("#br-guide-loading").innerText(), "Loading the guide…");
+      await t.page.fill("#br-evidence", "The synthetic notice says the chapel closed in 2019");
+      await t.page.locator("#br-card-title").focus();
+      await t.page.waitForTimeout(400);
+      for (const key of ["n", "u"]) {
+        await t.page.keyboard.press(key);
+        await t.page.waitForTimeout(100);
+        assert.match(await t.page.locator("#br-status").innerText(), /guide is still loading/, `${key} while the guide loads`);
+        assert.equal((await calls(t.page, "decide")).length, 0, `${key} sends nothing before the guide`);
+        assert.equal(await title(t.page), "Synthetic Chapel 1", `${key} keeps the card`);
+      }
+      await t.page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { polling: "raf", timeout: 5000 });
+      await t.page.waitForTimeout(400);
+      await t.page.locator("#br-card-title").focus();
+      await t.page.keyboard.press("n");
+      await t.page.waitForFunction(() => window.__brStubState().calls.some((c) => c.name === "decide"), null, { timeout: 5000 });
+      const sent = await calls(t.page, "decide");
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].args.disposition, "disagreed");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
   test(`a11 and a12 (${engine}): Later on a Ready card moves it to Needs you until undone; after the last Needs you card the panel says so and offers Sample and sign-off`, { skip: absent(engine) }, async () => {
     const t = await open(engine);
     try {
