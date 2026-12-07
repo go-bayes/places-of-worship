@@ -27,7 +27,7 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261208a";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261208b";
 
 // the session key the map hands over (region-map.js, powSessionKey): the
 // portals' key, or on a branch preview host the preview's own

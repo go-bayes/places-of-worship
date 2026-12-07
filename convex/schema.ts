@@ -8,6 +8,7 @@ import {
   kindValidator as batchReviewKind,
   licenceValidator as batchReviewLicence,
   policyValidator as batchReviewPolicy,
+  cardPolicyValidator as batchReviewCardPolicy,
   reviewLocationValidator as batchReviewLocation,
   sampleValidator as batchReviewSample,
   screenCodeValidator as batchReviewScreenCode,
@@ -1561,7 +1562,7 @@ export default defineSchema({
     needs_evidence_on_yes: v.boolean(),
     release_on_yes: v.boolean(),
     sample: batchReviewSample,
-    policy: batchReviewPolicy,
+    policy: batchReviewCardPolicy,
     // the card's standing state, kept from its entries
     decided: v.union(batchReviewDisposition, v.null()),
     standing_hash: v.union(v.string(), v.null()),

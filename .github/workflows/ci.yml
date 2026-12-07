@@ -40,7 +40,7 @@ jobs:
           git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
           node scripts/check_ruling_register.mjs --check --base origin/main
       - name: test evidence submission contract
-        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs scripts/check_ruling_register.node-test.mjs scripts/check_public_boundary.node-test.mjs scripts/check_public_text.node-test.mjs scripts/build_runtime.node-test.mjs scripts/build_styles.node-test.mjs
+        run: node --test convex/lib/*.node-test.mjs convex/*.node-test.mjs tools/batch-review/*.node-test.mjs scripts/osm_confidence_judgments.node-test.mjs scripts/stamp_csp.node-test.mjs scripts/check_ruling_register.node-test.mjs scripts/check_public_boundary.node-test.mjs scripts/check_public_text.node-test.mjs scripts/build_runtime.node-test.mjs scripts/build_styles.node-test.mjs
       - name: typecheck workbench
         working-directory: apps/workbench
         run: |
@@ -145,8 +145,10 @@ jobs:
           POW_KIT_ONLY=preview node tools/portal-kit/run.mjs --fresh --preview --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-preview.log
           node tools/portal-kit/preview/ci-check.mjs chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
       - name: batch-review browser tests in chromium and webkit
-        # the batch-review panel's tests (a1 to a7) on a fresh loopback
-        # backend with the synthetic batch fixture, in both engines; the check
+        # the batch-review panel's tests (a1 to a7), the batch review's api
+        # and count-parity tests, its b6 sign-in tests in both engines and
+        # tools/batch-review's tests, on a fresh loopback backend with the
+        # synthetic batch fixture; the check
         # fails the step when a criterion's test is skipped, missing or failed.
         # the kit's output is kept in out/ for the leak guard below
         if: ${{ !cancelled() }}
@@ -158,8 +160,8 @@ jobs:
           POW_KIT_ONLY=batch-review node tools/portal-kit/run.mjs --fresh --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-batch-review.log
           node tools/portal-kit/preview/ci-check.mjs --suite batch-review chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
       - name: leak guard over the kit's artefacts and logs
-        # no Derbyshire source id, no coordinate in the Brazil box and none of
-        # the synthetic sentinels in anything the kit wrote: tap files, run
+        # no excluded source (the synthetic sentinel), no coordinate in the
+        # Brazil box and none of the synthetic sentinels in anything the kit wrote: tap files, run
         # summaries, the logs above. the guard prints places, never values
         if: ${{ !cancelled() }}
         run: node tools/portal-kit/preview/guard.mjs scan tools/portal-kit/out

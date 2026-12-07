@@ -28,6 +28,8 @@ import {
   allowListed,
   ALLOW_VARIABLE,
   policyValidator,
+  cardPolicyValidator,
+  type CardPolicy,
   type Policy,
   nameOnlyRefusal,
   pointValidator,
@@ -549,7 +551,7 @@ const importCard = v.object({
   needs_evidence_on_yes: v.boolean(),
   release_on_yes: v.boolean(),
   sample: sampleValidator,
-  policy: policyValidator,
+  policy: cardPolicyValidator,
 });
 
 const importMeta = v.object({
@@ -576,7 +578,9 @@ function assertAllowed(batchId: string): void {
   }
 }
 
-const samePolicy = (a: Policy, b: Policy): boolean => a.coordinates_withheld === b.coordinates_withheld && a.group_signoff_allowed === b.group_signoff_allowed && a.release_allowed === b.release_allowed && a.licence_status === b.licence_status;
+// a licence that needs review overrides the flags: such a batch is never
+// signed off together and nothing of it is released, whatever they say
+const samePolicy = (a: Policy | CardPolicy, b: Policy | CardPolicy): boolean => a.coordinates_withheld === b.coordinates_withheld && a.group_signoff_allowed === b.group_signoff_allowed && a.release_allowed === b.release_allowed && a.licence_status === b.licence_status;
 
 export const importBatch = internalMutation({
   args: { batch: importMeta, cards: v.array(importCard), final: v.boolean() },
@@ -586,7 +590,6 @@ export const importBatch = internalMutation({
     assertAllowed(meta.batch_id);
     if (args.cards.length > IMPORT_PAGE) throw new Error(`At most ${IMPORT_PAGE} cards a call.`);
     if (meta.policy.licence_status !== meta.licence.status) throw new Error("The batch's policy and its licence name different licence statuses.");
-    if (meta.licence.status === LICENCE_NEEDS_REVIEW && (meta.policy.group_signoff_allowed || meta.policy.release_allowed)) throw new Error("A batch whose licence needs review is never signed off together and never released.");
     let batch = await batchRow(ctx, meta.batch_id);
     if (batch) {
       const same = batch.source_id === meta.source_id && batch.manifest_hash === meta.manifest_hash && batch.card_count === meta.card_count
@@ -618,8 +621,7 @@ export const importBatch = internalMutation({
       } else if (c.card.kind !== "standard") {
         throw new Error(`${c.candidate_ref}: only a card whose coordinates are withheld is name-only.`);
       }
-      if (c.policy.licence_status === LICENCE_NEEDS_REVIEW && (c.policy.release_allowed || c.release_on_yes)) throw new Error(`${c.candidate_ref}: a card whose licence needs review never releases.`);
-      if (!meta.policy.release_allowed && c.policy.release_allowed) throw new Error(`${c.candidate_ref}: the card allows a release its batch does not.`);
+      if (c.release_on_yes && !(meta.policy.release_allowed && c.policy.release_allowed)) throw new Error(`${c.candidate_ref}: a release where the policy allows none.`);
       if (objectHash(c.card) !== c.preview_card_digest) throw new Error(`${c.candidate_ref}: the card digest does not match the card.`);
       if (!Number.isInteger(c.seq) || c.seq < 1 || c.seq > meta.card_count) throw new Error(`${c.candidate_ref}: seq out of range.`);
       const existing = await cardRow(ctx, meta.batch_id, c.candidate_ref);

@@ -102,7 +102,7 @@ if (!noBackend) {
   setBackendEnv("POW_MODEL_NAME", STUB_MODEL);
   // the batch review's allow-list on the loopback backend: the synthetic
   // prefixes only (a trailing star is honoured on loopback alone)
-  setBackendEnv("POW_BATCH_REVIEW_ALLOW", "syn-*,kit-*");
+  setBackendEnv("POW_BATCH_REVIEW_ALLOW", "syn-*,kit-*,fx-*");
   modelEnv.POW_KIT_MODEL_STUB = stub.url;
   console.log(`portal kit: stub model ${STUB_MODEL} at ${stub.url}`);
   if (previewKey) {
@@ -172,6 +172,16 @@ if (!only.length && !argv.includes("--skip-existing")) {
 }
 // one file at a time: the files share one backend, and a batch release in one would take another's changes
 if (!noBackend && !only.length) await step("sign-in against the local backend", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("integration")], env);
+// a lane's quick run takes the integration files and the tool tests named by
+// its words too (POW_KIT_ONLY=batch-review: the batch review's api tests, in
+// each engine named, and tools/batch-review's own tests)
+if (!noBackend && only.length) {
+  const named = testFiles("integration").filter((f) => only.some((w) => f.includes(w)));
+  if (named.length) await step("integration tests named by POW_KIT_ONLY", process.execPath, ["--test", "--test-concurrency=1", ...named], env);
+  const toolDirs = only.map((w) => join(REPO, "tools", w)).filter((d) => existsSync(d));
+  const toolTests = toolDirs.flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".node-test.mjs")).sort().map((f) => join(d, f)));
+  if (toolTests.length) await step("tool tests named by POW_KIT_ONLY", process.execPath, ["--test", ...toolTests], env);
+}
 // every browser test file in each engine; the tap file of each pass names
 // the failures, and a pass in which the guard recorded a live attempt fails
 const failures = {};

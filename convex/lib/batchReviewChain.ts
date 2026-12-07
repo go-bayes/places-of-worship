@@ -49,6 +49,15 @@ export const policyValidator = v.object({
   licence_status: v.string(),
 });
 export type Policy = { coordinates_withheld: boolean; group_signoff_allowed: boolean; release_allowed: boolean; licence_status: string };
+// a card's policy: the two flags that can differ card by card; the batch's
+// group sign-off and licence status may be repeated on it
+export const cardPolicyValidator = v.object({
+  coordinates_withheld: v.boolean(),
+  release_allowed: v.boolean(),
+  group_signoff_allowed: v.optional(v.boolean()),
+  licence_status: v.optional(v.string()),
+});
+export type CardPolicy = { coordinates_withheld: boolean; release_allowed: boolean; group_signoff_allowed?: boolean; licence_status?: string };
 
 // the allow-list: exact batch ids; a pattern ending in "*" (a prefix, or "*"
 // alone) is honoured only on a loopback backend, so the kit can import its

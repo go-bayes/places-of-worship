@@ -12,6 +12,9 @@
 //                                                        the file outside every repository
 //   POW_PREVIEW_WORKOS_CLIENT_ID                         the Staging WorkOS client id (required)
 //   POW_PREVIEW_REVIEWERS_ORG_ID                         the reviewers' organisation id (required)
+//   POW_BATCH_REVIEW_ALLOW                               the batch ids the batch review accepts (comma
+//                                                        separated); set on the deployment when given,
+//                                                        else left as it is (unset there: none accepted)
 //   --passphrase-off | --passphrase-on                   switch the passphrase sign-in off (the
 //                                                        route then answers 403) or back on; with
 //                                                        neither, the deployment's switch is left
@@ -101,6 +104,16 @@ export async function runDeploy({ argv = [], env = process.env, spawn = spawnSyn
   for (const [name, value] of Object.entries(workos)) cli(["env", "set", name, ...target], { input: value });
   cli(["env", "set", "PREVIEW_KEY_ID", ...target], { input: key.kid });
   cli(["env", "set", "PREVIEW_SIGNING_KEY", ...target], { input: key.privateBase64 });
+  // the batch review's allow-list, from the lead's environment, on stdin; a
+  // star is honoured on loopback only, so it is refused here
+  if (env.POW_BATCH_REVIEW_ALLOW !== undefined) {
+    const allow = String(env.POW_BATCH_REVIEW_ALLOW).split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
+    if (allow.some((s) => s.includes("*"))) throw new Error("preview: POW_BATCH_REVIEW_ALLOW names exact batch ids only; a star is honoured on the loopback kit alone; nothing more was run");
+    cli(["env", "set", "POW_BATCH_REVIEW_ALLOW", ...target], { input: allow.join(",") });
+    say(`batch review allow-list set on ${PREVIEW.name}: ${allow.length} batch(es)`);
+  } else {
+    say(`batch review allow-list on ${PREVIEW.name} left as it is (POW_BATCH_REVIEW_ALLOW not given)`);
+  }
   if (!dryRun) cli(["env", "set", "PREVIEW_PASSPHRASE", ...target], { input: passphrase });
   else cli(["env", "set", "PREVIEW_PASSPHRASE", ...target], { input: "" });
   // the lead's switch for the passphrase sign-in, only when named

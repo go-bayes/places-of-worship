@@ -174,6 +174,19 @@ test("p1: no placeholder client id is left in the deploy path", () => {
   }
 });
 
+test("p1: the batch review's allow-list is set from the lead's environment on stdin, exact ids only; left alone when not given", async () => {
+  const allow = "syn-allow-a batch-01, syn-allow-b batch-02";
+  const got = await runDeploy({ argv: ["--dry-run", "--no-seed"], env: { ...withWorkos, POW_BATCH_REVIEW_ALLOW: allow }, spawn: never, fetchImpl: noFetch, log: quiet });
+  const set = got.commands.find((c) => c.args[0] === "env" && c.args[2] === "POW_BATCH_REVIEW_ALLOW");
+  assert.ok(set, "the allow-list is set");
+  assert.equal(set.input, "syn-allow-a batch-01,syn-allow-b batch-02");
+  assert.ok(!set.args.some((a) => a.includes("syn-allow")), "the list is on stdin, not the command line");
+  assert.deepEqual(set.args.slice(-2), ["--deployment", PREVIEW.name]);
+  const plain = await runDeploy({ argv: ["--dry-run", "--no-seed"], env: withWorkos, spawn: never, fetchImpl: noFetch, log: quiet });
+  assert.ok(!plain.commands.some((c) => c.args[2] === "POW_BATCH_REVIEW_ALLOW"), "not given: left as it is");
+  await assert.rejects(runDeploy({ argv: ["--dry-run", "--no-seed"], env: { ...withWorkos, POW_BATCH_REVIEW_ALLOW: "syn-*" }, spawn: never, fetchImpl: noFetch, log: quiet }), /exact batch ids only/);
+});
+
 test("p1: a command naming another deployment by flag is refused before it runs", () => {
   assert.throws(() => previewCli(["env", "list", "--deployment", "some-other-123"], { spawn: never }), /other than bold-fly-61/);
 });

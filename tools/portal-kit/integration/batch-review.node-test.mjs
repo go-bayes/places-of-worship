@@ -16,7 +16,7 @@ import { assertLocalBackend } from "../lib/local-switch.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
-import { launch } from "../lib/browser.mjs";
+import { engineInstalled, launch } from "../lib/browser.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -141,9 +141,9 @@ test("the import refuses a batch not on the deployment's allow-list, and a polic
   const mixed = syntheticBatch(`syn-mixed-${RUN} batch-01`, `syn-mixed-${RUN}`, 2, { nameOnly: true });
   mixed.cards[1].policy = { ...mixed.cards[1].policy, coordinates_withheld: false };
   assert.match(importAll(mixed).out, /every card must/);
-  const licence = syntheticBatch(`syn-licence-${RUN} batch-01`, `syn-licence-${RUN}`, 2, { licence: { status: "needs_review", line: "Synthetic." } });
-  licence.batch.policy = { ...licence.batch.policy, group_signoff_allowed: true };
-  assert.match(importAll(licence).out, /never signed off together and never released/);
+  const release = syntheticBatch(`syn-release-${RUN} batch-01`, `syn-release-${RUN}`, 3);
+  release.cards[1].policy = { ...release.cards[1].policy, release_allowed: false };
+  assert.match(importAll(release).out, /a release where the policy allows none/);
 });
 
 test("the import refuses a card whose coordinates are withheld with a location, a coordinate in its text or a map link", () => {
@@ -196,6 +196,54 @@ test("no card whose coordinates are withheld, as served, holds a coordinate fiel
   }
 });
 
+// count parity with the local screen (history.list_group, screen.html's
+// groups): the fixture's counts are the local screen's own for each batch,
+// and the backend's Needs you and Ready equal them after the import; a yes or
+// a no moves a card out of Needs you, a can't tell leaves it there (a skip on
+// the local screen), and the served cards' list groups add up to the counts
+const FIXTURE = JSON.parse(readFileSync(new URL("../fixture/batch-review/import.json", import.meta.url), "utf8"));
+const parityBatches = FIXTURE.batches.map((b) => ({ ...structuredClone(b), batch: { ...structuredClone(b.batch), batch_id: `fx-parity-${RUN}-${b.batch.batch_id}` } }));
+const groupTotals = (cards) => cards.reduce((n, c) => ({ ...n, [c.list_group]: (n[c.list_group] || 0) + 1 }), { needs_you: 0, ready: 0, other: 0 });
+async function servedCards(batchId) {
+  const out = [];
+  let after;
+  for (;;) {
+    const page = ok(await call("query", "batchReview:batchCards", { batch_id: batchId, ...(after === undefined ? {} : { after_seq: after }) }, "kit-reviewer"));
+    out.push(...page.cards);
+    if (page.next_seq === null) return out;
+    after = page.next_seq;
+  }
+}
+
+test("count parity: Needs you and Ready are the local screen's own counts on the fixture, and follow its rule after decisions", async () => {
+  for (const b of parityBatches) {
+    const r = importAll(b);
+    assert.ok(r.ok, r.out);
+  }
+  const counts = async (id) => ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((x) => x.batch_id === id).counts;
+  for (const b of parityBatches) {
+    const got = await counts(b.batch.batch_id);
+    assert.deepEqual({ needs_you: got.needs_you, ready: got.ready, other: got.other }, b.counts, `${b.batch.batch_id}: the local screen's counts`);
+    assert.deepEqual(groupTotals(await servedCards(b.batch.batch_id)), b.counts, `${b.batch.batch_id}: the served groups`);
+  }
+  const b = parityBatches.find((x) => x.cards.filter((c) => c.group === "needs_you").length >= 2 && x.batch.review_location === "preview");
+  const needs = b.cards.map((c, i) => [c, i]).filter(([c]) => c.group === "needs_you").map(([, i]) => i);
+  const key = ok(await call("query", "placeChanges:session", {}, "kit-reviewer")).user_key;
+  const decide = (i, disposition, k) => call("mutation", "batchReview:decide", { expectedUserKey: key, ...cardArgs(b, i), disposition, note: "Synthetic evidence for the parity test.", checks_ticked: [], client_key: `k-${RUN}-parity-${k}` }, "kit-reviewer");
+  ok(await decide(needs[0], "not_considered", "a"));
+  assert.deepEqual((await counts(b.batch.batch_id)).needs_you, b.counts.needs_you, "a can't tell leaves the card under Needs you");
+  ok(await decide(needs[0], "agreed", "b"));
+  const after = await counts(b.batch.batch_id);
+  assert.equal(after.needs_you, b.counts.needs_you - 1, "a yes moves it out");
+  assert.equal(after.other, b.counts.other + 1);
+  assert.equal(after.ready, b.counts.ready);
+  ok(await decide(needs[1], "disagreed", "c"));
+  assert.equal((await counts(b.batch.batch_id)).needs_you, b.counts.needs_you - 2, "a no moves it out");
+  const served = groupTotals(await servedCards(b.batch.batch_id));
+  const now = await counts(b.batch.batch_id);
+  assert.deepEqual(served, { needs_you: now.needs_you, ready: now.ready, other: now.other }, "the served groups add up to the counts");
+});
+
 const cardArgs = (b, i) => ({ batch_id: b.batch.batch_id, candidate_ref: b.cards[i].candidate_ref, card_hash: b.cards[i].card_hash, preview_card_digest: b.cards[i].preview_card_digest });
 
 test("every write checks the caller, the account, the review location and the card", async () => {
@@ -234,7 +282,7 @@ test("decide is idempotent on its client key; a different request under the key 
   assert.equal(shown.standing.payload.release_on_return, true);
   assert.deepEqual(shown.standing.payload.checks_ticked, ["check-notice"]);
   const list = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer"));
-  assert.deepEqual(list.find((b) => b.batch_id === MAIN.batch.batch_id).counts, { needs_you: 4, ready: 25, other: 0, decided: 1, later: 0 });
+  assert.deepEqual(list.find((b) => b.batch_id === MAIN.batch.batch_id).counts, { needs_you: 4, ready: 25, other: 1, decided: 1, later: 0 });
 });
 
 test("a correction is a new disposition naming the one it supersedes, plus a correction entry", async () => {
@@ -365,8 +413,12 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const fakeJwt = (claims) => `${b64({ alg: "RS256", typ: "JWT" })}.${b64(claims)}.c2lnbmF0dXJl`;
 
-async function workosStage({ passphrase = false } = {}) {
-  const browser = await launch("chromium");
+// the b6 browser tests run in every engine the kit was asked for (chromium
+// and webkit in continuous integration) that this machine holds
+const B6_ENGINES = (process.env.POW_KIT_ENGINES || "chromium").split(",").map((s) => s.trim()).filter((e) => e && engineInstalled(e));
+
+async function workosStage({ passphrase = false, engine = "chromium" } = {}) {
+  const browser = await launch(engine);
   const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
   const seen = { authorize: [], authenticate: [], logout: [], other: [] };
   await context.route(() => true, async (route) => {
@@ -406,8 +458,8 @@ async function workosStage({ passphrase = false } = {}) {
   return { browser, context, seen };
 }
 
-test("b6: workos pkce sign-in, renewal and sign-out on the branch alias host, with workos stood in", { timeout: 120000 }, async () => {
-  const { browser, context, seen } = await workosStage();
+for (const engine of B6_ENGINES) test(`b6 (${engine}): workos pkce sign-in, renewal and sign-out on the branch alias host, with workos stood in`, { timeout: 120000 }, async () => {
+  const { browser, context, seen } = await workosStage({ engine });
   try {
     const page = await context.newPage();
     const back = `${ALIAS}/apps/global/?from=sign-in`;
@@ -459,8 +511,8 @@ test("b6: workos pkce sign-in, renewal and sign-out on the branch alias host, wi
   }
 });
 
-test("b6: with the passphrase on, both ways show; the kit's own host offers no workos and calls nothing there", { timeout: 120000 }, async () => {
-  const { browser, context, seen } = await workosStage({ passphrase: true });
+for (const engine of B6_ENGINES) test(`b6 (${engine}): with the passphrase on, both ways show; the kit's own host offers no workos and calls nothing there`, { timeout: 120000 }, async () => {
+  const { browser, context, seen } = await workosStage({ passphrase: true, engine });
   try {
     const page = await context.newPage();
     await page.goto(`${ALIAS}/apps/global/sign-in.html`);
@@ -470,7 +522,7 @@ test("b6: with the passphrase on, both ways show; the kit's own host offers no w
     await browser.close();
   }
   if (!process.env.POW_KIT_SITE) return;
-  const plain = await launch("chromium");
+  const plain = await launch(engine);
   try {
     const ctx = await plain.newContext();
     const workos = [];
