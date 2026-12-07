@@ -11,6 +11,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { v } from "convex/values";
 import { sha256 } from "./sha256";
 import type { CheckId, CheckResult, ChecklistEntry } from "./placeChangeChecks";
+import { rulesLabelScreen, sourceOwnName } from "./placeNames";
 
 export const CHECK_IDS: readonly CheckId[] = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"];
 const CHECK_TEXT: Record<CheckId, string> = {
@@ -178,7 +179,7 @@ export function ranByOf(c: ChecklistEntry & { model?: { result: CheckResult; rul
 
 // ---- what a reading sends ------------------------------------------------------
 
-type ReadableRow = { change_serial: number; place_key: string; lane: number; author_kind?: string; name_confirmed?: unknown; place_label?: string; country_code?: string; location?: { lat: number; lon: number }; basis?: string; proposal: readonly { facet: string; value: string; reason: string; evidence?: readonly string[] }[]; source_claim?: unknown; checklist: readonly ChecklistEntry[] };
+type ReadableRow = { change_serial: number; place_key: string; lane: number; author_kind?: string; name_confirmed?: unknown; place_label?: string; stored_label?: string | null; country_code?: string; location?: { lat: number; lon: number }; basis?: string; proposal: readonly { facet: string; value: string; reason: string; evidence?: readonly string[] }[]; source_claim?: unknown; checklist: readonly ChecklistEntry[] };
 
 const ruleResultOf = (c: ChecklistEntry): CheckResult => (c as { model?: { rule_result: CheckResult } }).model?.rule_result ?? c.result;
 
@@ -207,11 +208,20 @@ const SOURCE_FIELDS = ["record_ref", "release", "licence", "attribution"] as con
 // goes to a model only once a reviewer has confirmed it (lane b's
 // name_confirmed); an import's name equal to its source's own published name
 // is not typed. an existing place's label is the known place's display name
-export function sendsName(row: Pick<ReadableRow, "place_key" | "author_kind" | "source_claim" | "name_confirmed">, name: string, isLabel: boolean): boolean {
+export function sendsName(row: Pick<ReadableRow, "place_key" | "author_kind" | "source_claim" | "name_confirmed" | "stored_label">, name: string, isLabel: boolean): boolean {
+  // an existing place's label is a copy the browser sent: it goes only when
+  // it is the name the project holds for the place (a task's name; the caller
+  // reads it as stored_label). an openstreetmap place's name is not held, so
+  // its label is not sent (closure b9)
+  if (isLabel && !row.place_key.startsWith("change:")) {
+    const stored = typeof row.stored_label === "string" ? row.stored_label.trim() : "";
+    return stored !== "" && stored === name.trim();
+  }
   if (row.name_confirmed) return true;
-  if (isLabel && !row.place_key.startsWith("change:")) return true;
-  const own = ((row.source_claim as { verbatim?: { name?: unknown } } | undefined)?.verbatim?.name);
-  return row.author_kind === "import" && typeof own === "string" && own.trim() !== "" && own.trim() === name.trim();
+  // an import's own published name, only when it passes the rules-label
+  // screen (else it waits in lane 2 for a reviewer's confirmation)
+  const own = sourceOwnName(row.source_claim);
+  return row.author_kind === "import" && own !== null && rulesLabelScreen(own) === null && own === name.trim();
 }
 
 // the change as a model sees it: its facets with their values, reasons and
@@ -223,6 +233,8 @@ export function sendsName(row: Pick<ReadableRow, "place_key" | "author_kind" | "
 export function modelChange(row: ReadableRow) {
   const exact = sendsExactLocation(row) && row.location ? { lat: row.location.lat, lon: row.location.lon } : null;
   const claim = (row.source_claim ?? null) as Record<string, unknown> | null;
+  // a source field holding a contact detail never gets here: c8 reads the
+  // source's fields, and a change it flags is not sent (sendable)
   const source = claim ? Object.fromEntries(SOURCE_FIELDS.filter((k) => typeof claim[k] === "string").map((k) => [k, claim[k] as string])) : null;
   const label = row.place_label && sendsName(row, row.place_label, true) ? row.place_label : null;
   return {

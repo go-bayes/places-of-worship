@@ -229,7 +229,10 @@ test("m1: a name a person typed is not sent until a reviewer confirms it; a know
   assert.doesNotMatch(JSON.stringify(ch), /Tane/);
   // an edit of a known place's name is typed too
   assert.equal(modelChange(raRow({ proposal: [{ facet: "name", value: "St Mary's", reason: "the sign" }] })).proposal[0].value, null);
-  assert.equal(modelChange(raRow()).place_label, "St Mary");
+  // a known place's label goes only when it is the name the project holds (closure b9)
+  assert.equal(modelChange(raRow()).place_label, null);
+  assert.equal(modelChange(raRow({ place_key: "task:t1", stored_label: "St Mary" })).place_label, "St Mary");
+  assert.equal(modelChange(raRow({ place_key: "task:t1", stored_label: "Holy Trinity" })).place_label, null);
   // once confirmed, it is sent
   assert.equal(modelChange({ ...typed, name_confirmed: { by: "contributor-r", at: 1 } }).place_label, "Tane family church");
   // an import's label equal to its source's own name field
@@ -237,4 +240,20 @@ test("m1: a name a person typed is not sent until a reviewer confirms it; a know
   assert.equal(sendsName(imp, "Tane family church", true), true);
   assert.equal(modelChange(imp).place_label, "Tane family church");
   assert.equal(sendsName(imp, "Another name", true), false);
+});
+
+test("closure b3: a change whose source field holds a contact detail is never sent to a model", () => {
+  const claim = { record_ref: "src:r1", release: "2026-12", licence: "CC BY 4.0", attribution: "warden@example.org" };
+  // c8 flags the change, so it is not sent at all
+  const checklist = runChecks({ authorKind: "import", proposal: [{ facet: "tradition", value: "christian", reason: "r" }], sourceClaim: claim, isNewPlace: false, nearbyOpen: 0 }, 1);
+  assert.equal(sendable({ lane: laneAfter(checklist), checklist }), false);
+});
+
+test("closure b9: an import's own name that fails the rules-label screen is not sent before a reviewer confirms it", () => {
+  const name = "Bible study with Aroha Ngata";
+  const imp = { change_serial: 12, place_key: "change:12", lane: 2, author_kind: "import", place_label: name, proposal: [{ facet: "tradition", value: "christian", reason: "r" }], source_claim: { record_ref: "s:1", verbatim: { name } }, checklist: rules() };
+  assert.equal(sendsName(imp, name, true), false);
+  assert.equal(modelChange(imp).place_label, null);
+  assert.ok(!JSON.stringify(modelChange(imp)).includes("Aroha"));
+  assert.equal(modelChange({ ...imp, name_confirmed: { by: "contributor-r", at: 1 } }).place_label, name);
 });

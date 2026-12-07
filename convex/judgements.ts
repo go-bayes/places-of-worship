@@ -120,7 +120,10 @@ export const claimReading = internalMutation({
     if (!r || !(await stillOn(ctx, r.place_key, args.generation)) || !(await readable(ctx, r))) return null;
     // the name requested; replaced by the name the reply gives once it answers
     const reading = await ctx.db.insert("place_change_readings", { change_serial: r.change_serial, content_hash: r.content_hash, place_key: r.place_key, status: "sent", model: config.name, instruction_hash: instructionHashOf(config), at: Date.now(), results: [] });
-    return { reading, serial: r.change_serial, content_hash: r.content_hash, change: modelChange(r as never) };
+    // the name the project holds for a task's place, against which the browser's label is read (closure b9)
+    const taskId = /^task:(.+)$/.exec(r.place_key)?.[1];
+    const task = taskId ? await ctx.db.query("tasks").withIndex("by_task_id", (q) => q.eq("task_id", taskId)).unique() : null;
+    return { reading, serial: r.change_serial, content_hash: r.content_hash, change: modelChange({ ...r, stored_label: task?.name ?? null } as never) };
   },
 });
 
