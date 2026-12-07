@@ -269,6 +269,43 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
+  test(`a2 (${engine}): the name edit (e) is sent with a yes as name_edit, and not with a no`, { skip: absent(engine) }, async () => {
+    const t = await open(engine);
+    try {
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      assert.equal(await title(t.page), "Synthetic Chapel 1");
+      // e puts the focus in the name field; the card is held, so the yes needs evidence too
+      await t.page.keyboard.press("e");
+      assert.equal(await t.page.evaluate(() => document.activeElement?.id), "br-name-edit");
+      await t.page.locator("#br-name-edit").fill("Synthetic Chapel One");
+      await t.page.locator("#br-evidence").fill("https://example.org/synthetic-name-board");
+      await t.page.locator("#br-evidence").focus();
+      await t.page.keyboard.press("Escape");
+      await t.page.keyboard.press("y");
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 2");
+      await t.page.waitForFunction(() => /Saved/.test(document.querySelector("#br-status")?.textContent || ""));
+      let sent = await calls(t.page, "decide");
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].args.disposition, "agreed");
+      assert.equal(sent[0].args.name_edit, "Synthetic Chapel One");
+      // an edited name on a no is not sent: the name edit is saved with a yes only
+      await t.page.waitForTimeout(350);
+      await t.page.locator("#br-name-edit").fill("Synthetic Chapel Two");
+      await t.page.locator("#br-evidence").fill("Closed: synthetic sign seen");
+      await t.page.locator("#br-evidence").focus();
+      await t.page.keyboard.press("Escape");
+      await t.page.keyboard.press("n");
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3");
+      await t.page.waitForFunction(() => /Saved/.test(document.querySelector("#br-status")?.textContent || ""));
+      sent = await calls(t.page, "decide");
+      assert.equal(sent.length, 2);
+      assert.equal(sent[1].args.disposition, "disagreed");
+      assert.equal(sent[1].args.name_edit, undefined);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
   test(`a3 (${engine}): a refused save puts the card back with its evidence and ticks; an offline save shows 1 unsent, survives a reload and is sent once`, { skip: absent(engine) }, async () => {
     const t = await open(engine);
     try {
