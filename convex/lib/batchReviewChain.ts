@@ -14,8 +14,8 @@ export const ALLOW_VARIABLE = "POW_BATCH_REVIEW_ALLOW";
 export const LICENCE_NEEDS_REVIEW = "needs_review";
 export const EVIDENCE_MIN = 8;
 export const MAX_NOTE = 2000;
-// option two (6 december): a batch with three or more of its sample wrong
-// is not signed off together
+// the project's rule for a sample of 20 or more: three or more wrong and the
+// batch is not signed off together (wrongAllowed gives the smaller samples)
 export const WRONG_LIMIT = 3;
 
 export const DISPOSITIONS = ["agreed", "disagreed", "not_considered"] as const;
@@ -178,15 +178,15 @@ export function hasEvidence(note: string): boolean {
   return note.trim().length >= EVIDENCE_MIN;
 }
 
-// option two as the lead reads it for small samples (recorded for JB): with
-// a sample of n cards, the number wrong allowed is 2 when n is 20 or more and
-// floor(n / 10) below that (3 cards allow none, 10 allow 1)
+// the project's rule for small samples: with a sample of n cards, the number
+// wrong allowed is 2 when n is 20 or more and floor(n / 10) below that (3
+// cards allow none, 10 allow 1)
 export function wrongAllowed(n: number): number {
   return n >= 20 ? 2 : Math.floor(Math.max(0, n) / 10);
 }
 export function wrongRefusal(wrong: number, n: number): string {
   const allowed = wrongAllowed(n);
-  return `${wrong} of the ${n} sampled cards are wrong; a sample of ${n} allows ${allowed === 0 ? "none" : `at most ${allowed}`} wrong, so the batch is not signed off together. Decide its cards one by one.`;
+  return `${wrong} of the ${n} sampled cards ${wrong === 1 ? "is" : "are"} wrong; a sample of ${n} allows ${allowed === 0 ? "none" : `at most ${allowed}`} wrong, so the batch is not signed off together. Decide its cards one by one.`;
 }
 
 // the reason a group sign-off is refused, or null (option two)
@@ -206,6 +206,19 @@ export function signOffRefusal(args: {
   const allowed = wrongAllowed(args.sampleSize);
   if (args.wrong > allowed) return wrongRefusal(args.wrong, args.sampleSize);
   return null;
+}
+
+// a card decided one by one: a yes or a no stands on it. such a card leaves
+// the sign-off population, as on the local screen (a can't tell does not)
+export function decidedOneByOne(decided: Disposition | null): boolean {
+  return decided === "agreed" || decided === "disagreed";
+}
+
+// the sign-off's stable key: the same batch, draw and signed cards give the
+// same key however often the sign-off is sent or returned
+export const SIGNOFF_SCHEMA = "batch-review-signoff/1";
+export function signoffKey(batchId: string, draw: number, candidatesSigned: readonly string[]): string {
+  return objectHash({ schema: SIGNOFF_SCHEMA, batch_id: batchId, draw, candidates_signed: [...candidatesSigned].sort() });
 }
 
 // review_state as the local screen writes it

@@ -283,6 +283,19 @@ test("decide is idempotent on its client key; a different request under the key 
   assert.deepEqual(shown.standing.payload.checks_ticked, ["check-notice"]);
   const list = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer"));
   assert.deepEqual(list.find((b) => b.batch_id === MAIN.batch.batch_id).counts, { needs_you: 4, ready: 25, other: 1, decided: 1, later: 0 });
+  // b9: the slim row carries what the panel needs to decide before the full card arrives
+  const row = ok(await call("query", "batchReview:batchCards", { batch_id: MAIN.batch.batch_id, limit: 3 }, "kit-reviewer")).cards[1];
+  assert.equal(row.candidate_ref, MAIN.cards[1].candidate_ref);
+  assert.equal(row.standing_hash, firstHash, "a correction can name the standing entry from the slim row");
+  assert.equal(row.decided, "agreed");
+  assert.equal(row.needs_evidence_on_yes, false);
+  assert.equal(row.release_on_yes, true);
+  assert.equal(row.coordinates_withheld, false);
+  assert.equal("card" in row, false, "slim: no guides or details");
+  const top = ok(await call("query", "batchReview:batchCards", { batch_id: MAIN.batch.batch_id, limit: 1 }, "kit-reviewer")).cards[0];
+  assert.deepEqual([top.standing_hash, top.needs_evidence_on_yes], [null, true]);
+  const withheld = ok(await call("query", "batchReview:batchCards", { batch_id: BR.batch.batch_id, limit: 1 }, "kit-reviewer")).cards[0];
+  assert.equal(withheld.coordinates_withheld, true);
 });
 
 test("a correction is a new disposition naming the one it supersedes, plus a correction entry", async () => {
@@ -304,6 +317,16 @@ test("later and hold are events, never dispositions, and each is undone in one c
   assert.equal(list.find((b) => b.batch_id === MAIN.batch.batch_id).counts.later, 1);
   assert.equal(list.find((b) => b.batch_id === MAIN.batch.batch_id).counts.needs_you, 4);
   ok(await call("mutation", "batchReview:later", { expectedUserKey: userKey, ...c, undo: true, client_key: `k-${RUN}-l2` }, "kit-reviewer"));
+  // later on a Ready card moves it to Needs you until it is undone
+  const ready = cardArgs(MAIN, 25);
+  const countsOf = async () => ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((b) => b.batch_id === MAIN.batch.batch_id).counts;
+  const rowOf = async () => ok(await call("query", "batchReview:batchCards", { batch_id: MAIN.batch.batch_id, after_seq: 25, limit: 1 }, "kit-reviewer")).cards[0];
+  ok(await call("mutation", "batchReview:later", { expectedUserKey: userKey, ...ready, client_key: `k-${RUN}-l3` }, "kit-reviewer"));
+  assert.deepEqual(await countsOf(), { needs_you: 5, ready: 24, other: 1, decided: 1, later: 1 });
+  assert.equal((await rowOf()).list_group, "needs_you");
+  ok(await call("mutation", "batchReview:later", { expectedUserKey: userKey, ...ready, undo: true, client_key: `k-${RUN}-l4` }, "kit-reviewer"));
+  assert.deepEqual(await countsOf(), { needs_you: 4, ready: 25, other: 1, decided: 1, later: 0 });
+  assert.equal((await rowOf()).list_group, "ready");
   ok(await call("mutation", "batchReview:holdBatch", { expectedUserKey: leadKey, batch_id: MAIN.batch.batch_id, reason: "Synthetic: waiting on a source answer.", client_key: `k-${RUN}-h1` }, "kit-lead"));
   list = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer"));
   assert.match(list.find((b) => b.batch_id === MAIN.batch.batch_id).hold.reason, /waiting/);
@@ -348,7 +371,7 @@ test("a sample of 3 allows none wrong; a signed-off batch says so and refuses an
   const draw = ok(await call("query", "batchReview:sampleDraw", { batch_id: small.batch.batch_id }, "kit-lead"));
   assert.equal(draw.refs.length, 3);
   const sign = (wrongCount, key) => call("mutation", "batchReview:signOff", { expectedUserKey: leadKey, batch_id: small.batch.batch_id, draw: draw.draw, sample_results: draw.refs.map((r, i) => ({ candidate_ref: r, wrong: i < wrongCount })), client_key: key }, "kit-lead");
-  refused(await sign(1, `k-${RUN}-small1`), /1 of the 3 sampled cards are wrong; a sample of 3 allows none wrong/);
+  refused(await sign(1, `k-${RUN}-small1`), /1 of the 3 sampled cards is wrong; a sample of 3 allows none wrong/);
   ok(await sign(0, `k-${RUN}-small0`));
   const listed = ok(await call("query", "batchReview:listBatches", {}, "kit-lead")).find((b) => b.batch_id === small.batch.batch_id);
   assert.ok(listed.signoff, "the batch list carries the sign-off");
@@ -363,6 +386,100 @@ test("a name or location correction goes with a yes: refused with no or can't te
   for (const [disposition, edit, k] of [["disagreed", { location_edit: { lat: -41.3, lon: 174.8 } }, "x1"], ["not_considered", { name_edit: "Another name" }, "x2"]]) {
     refused(await call("mutation", "batchReview:decide", { expectedUserKey: userKey, ...cardArgs(MAIN, 20), disposition, note: "Synthetic evidence for the answer.", checks_ticked: [], ...edit, client_key: `k-${RUN}-${k}` }, "kit-reviewer"), /correction goes with a yes/);
   }
+  // a location correction needs evidence of 8 characters or more, even on a card whose yes needs none
+  for (const [note, k] of [["", "x3"], ["moved", "x4"]]) {
+    refused(await call("mutation", "batchReview:decide", { expectedUserKey: userKey, ...cardArgs(MAIN, 20), disposition: "agreed", note, checks_ticked: [], location_edit: { lat: -41.3, lon: 174.8 }, client_key: `k-${RUN}-${k}` }, "kit-reviewer"), /location correction needs evidence/);
+  }
+});
+
+// g4 and decision 11: the sign-off population is the eligible settled cards
+// not decided one by one. a yes or a no on a Ready card takes it out (the
+// local plan counts it settled); a can't tell leaves it in. a sign-off sent
+// again after its append adds nothing, and its key is stable
+test("g4: a Ready card decided one by one leaves the draw and the sign-off; a retried sign-off adds nothing", async () => {
+  const g4 = syntheticBatch(`syn-g4-${RUN} batch-01`, `syn-g4-${RUN}`, 30, { needsYou: 5 });
+  assert.ok(importAll(g4).ok);
+  const eligible = g4.cards.filter((c) => c.sample === "eligible").map((c) => c.candidate_ref);
+  assert.equal(eligible.length, 25);
+  const decide = (i, disposition, k) => call("mutation", "batchReview:decide", { expectedUserKey: userKey, ...cardArgs(g4, i), disposition, note: "Synthetic evidence for the g4 test.", checks_ticked: [], client_key: `k-${RUN}-g4-${k}` }, "kit-reviewer");
+  ok(await decide(10, "agreed", "yes"));
+  ok(await decide(11, "not_considered", "unsure"));
+  const remaining = eligible.filter((ref) => ref !== g4.cards[10].candidate_ref).sort();
+  const draw = ok(await call("query", "batchReview:sampleDraw", { batch_id: g4.batch.batch_id }, "kit-reviewer"));
+  assert.equal(draw.population_kind, "eligible");
+  assert.equal(draw.population_size, 24);
+  assert.deepEqual(draw.refs, drawRefs(remaining, 20, sampleSeed(g4.batch.batch_id, 1)));
+  assert.ok(!draw.refs.includes(g4.cards[10].candidate_ref));
+  const args = { expectedUserKey: userKey, batch_id: g4.batch.batch_id, draw: draw.draw, sample_results: draw.refs.map((r, i) => ({ candidate_ref: r, wrong: i === 0 })), client_key: `k-${RUN}-g4-sign` };
+  const signed = ok(await call("mutation", "batchReview:signOff", args, "kit-reviewer"));
+  const before = ok(await call("query", "batchReview:verifyChain", { batch_id: g4.batch.batch_id }, "kit-reviewer"));
+  // the receipt was lost: the panel sends the same sign-off again
+  const again = ok(await call("mutation", "batchReview:signOff", args, "kit-reviewer"));
+  assert.deepEqual(again, { ...signed, duplicate: true });
+  const after = ok(await call("query", "batchReview:verifyChain", { batch_id: g4.batch.batch_id }, "kit-reviewer"));
+  assert.equal(after.count, before.count, "a retried sign-off adds no entry");
+  assert.equal(after.head_hash, before.head_hash);
+  const history = ok(await call("query", "batchReview:batchHistory", { batch_id: g4.batch.batch_id, limit: 2 }, "kit-reviewer"));
+  const [signoff, recorded] = history.entries;
+  assert.deepEqual([signoff.kind, recorded.kind], ["batch_signoff", "sample_draw"]);
+  assert.deepEqual(signoff.payload.candidates_signed, remaining, "the signed cards are the eligible ones not decided one by one");
+  assert.ok(signoff.payload.candidates_signed.includes(g4.cards[11].candidate_ref), "a can't tell stays in the population");
+  assert.equal(signoff.payload.signoff_key, objectHash({ schema: "batch-review-signoff/1", batch_id: g4.batch.batch_id, draw: draw.draw, candidates_signed: remaining }));
+  assert.deepEqual(recorded.payload.refs, draw.refs);
+  assert.equal(recorded.payload.population_size, 24);
+  assert.equal(signoff.actor.role, "reviewer", "a reviewer's sign-off is recorded as the reviewer's");
+  const listed = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((b) => b.batch_id === g4.batch.batch_id);
+  assert.deepEqual({ needs_you: listed.counts.needs_you, ready: listed.counts.ready, other: listed.counts.other }, { needs_you: 5, ready: 0, other: 25 });
+});
+
+// b9: every read enforces the allow-list. a batch stored and then taken off
+// the deployment's list is invisible to every read, as to listBatches
+function getEnv(name) {
+  assertOverlayLocal();
+  const run = spawnSync(join(OVERLAY, "node_modules", ".bin", "convex"), ["env", "get", name], { cwd: OVERLAY, env: convexEnv(), encoding: "utf8" });
+  return run.status === 0 && run.stdout.trim() ? run.stdout.trim() : null;
+}
+
+test("b9: a batch off the allow-list is invisible to every read", { timeout: 60000 }, async () => {
+  const name = "POW_BATCH_REVIEW_ALLOW";
+  const original = getEnv(name);
+  const off = syntheticBatch(`offlist-${RUN} batch-01`, `offlist-${RUN}`, 2);
+  const ref = off.cards[0].candidate_ref;
+  const reads = async () => ({
+    listed: ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer")).some((b) => b.batch_id === off.batch.batch_id),
+    cards: ok(await call("query", "batchReview:batchCards", { batch_id: off.batch.batch_id }, "kit-reviewer")).cards.length,
+    card: ok(await call("query", "batchReview:card", { batch_id: off.batch.batch_id, candidate_ref: ref }, "kit-reviewer")),
+    cardHistory: ok(await call("query", "batchReview:cardHistory", { batch_id: off.batch.batch_id, candidate_ref: ref }, "kit-reviewer")).length,
+    batchHistory: ok(await call("query", "batchReview:batchHistory", { batch_id: off.batch.batch_id }, "kit-reviewer")).entries.length,
+  });
+  const until = async (test) => {
+    for (let i = 0; i < 40; i += 1) {
+      const r = await reads();
+      if (test(r)) return r;
+      await new Promise((done) => setTimeout(done, 250));
+    }
+    return reads();
+  };
+  setEnv(name, [original, off.batch.batch_id].filter(Boolean).join(","));
+  try {
+    let imported = importAll(off);
+    for (let i = 0; i < 20 && !imported.ok; i += 1) {
+      await new Promise((done) => setTimeout(done, 250));
+      imported = importAll(off);
+    }
+    assert.ok(imported.ok, imported.out);
+    ok(await call("mutation", "batchReview:decide", { expectedUserKey: userKey, ...cardArgs(off, 1), disposition: "agreed", note: "", checks_ticked: [], client_key: `k-${RUN}-off1` }, "kit-reviewer"));
+    const shown = await until((r) => r.listed);
+    assert.equal(shown.cards, 2);
+    assert.ok(shown.card);
+  } finally {
+    setEnv(name, original);
+  }
+  const hidden = await until((r) => !r.listed);
+  assert.deepEqual(hidden, { listed: false, cards: 0, card: null, cardHistory: 0, batchHistory: 0 });
+  refused(await call("query", "batchReview:verifyChain", { batch_id: off.batch.batch_id }, "kit-reviewer"), /not on the preview/);
+  refused(await call("query", "batchReview:sampleDraw", { batch_id: off.batch.batch_id }, "kit-reviewer"), /not on the preview/);
+  refused(await call("mutation", "batchReview:decide", { expectedUserKey: userKey, ...cardArgs(off, 0), disposition: "agreed", note: "Synthetic evidence for a yes.", checks_ticked: [], client_key: `k-${RUN}-off2` }, "kit-reviewer"), /allow-list/);
 });
 
 test("the chain verifies, history is newest first with parent hashes, and the export returns it in order", async () => {
@@ -378,6 +495,11 @@ test("the chain verifies, history is newest first with parent hashes, and the ex
   assert.equal(all.entries.filter((e) => e.kind === "disposition").length, 2);
   const exported = runInternal("batchReview:exportEntries", { batch_id: MAIN.batch.batch_id });
   assert.ok(exported.ok, exported.out);
+  // a reviewer's evidenced yes on a card whose yes releases keeps the reviewer as its actor, in history and in the export
+  const released = exported.value.entries.find((e) => e.kind === "disposition" && e.payload.release_on_return === true);
+  assert.ok(released, "the reviewer's releasing yes is exported");
+  assert.deepEqual({ user_key: released.actor.user_key, role: released.actor.role }, { user_key: userKey, role: "reviewer" });
+  assert.deepEqual(all.entries.find((e) => e.entry_hash === released.entry_hash).actor, released.actor);
   assert.deepEqual(exported.value.entries.map((e) => e.entry_hash), [...all.entries].reverse().map((e) => e.entry_hash));
   assert.equal(exported.value.chain.ok, true);
   const after = runInternal("batchReview:exportEntries", { batch_id: MAIN.batch.batch_id, after_hash: all.entries[1].entry_hash });

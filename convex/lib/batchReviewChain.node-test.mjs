@@ -85,7 +85,7 @@ test("option two: three or more wrong, a hold, a licence under review or a polic
   assert.equal(lib.signOffRefusal(base), null);
   for (const wrong of [0, 1, 2]) assert.equal(lib.signOffRefusal({ ...base, wrong }), null, `${wrong} wrong of 20`);
   assert.match(lib.signOffRefusal({ ...base, wrong: 3 }), /3 of the 20 sampled cards are wrong; a sample of 20 allows at most 2 wrong/);
-  assert.match(lib.signOffRefusal({ ...base, wrong: 1, sampleSize: 3 }), /1 of the 3 sampled cards are wrong; a sample of 3 allows none wrong/);
+  assert.match(lib.signOffRefusal({ ...base, wrong: 1, sampleSize: 3 }), /1 of the 3 sampled cards is wrong; a sample of 3 allows none wrong/);
   assert.equal(lib.signOffRefusal({ ...base, wrong: 0, sampleSize: 3 }), null);
   assert.deepEqual([3, 9, 10, 19, 20, 50].map(lib.wrongAllowed), [0, 0, 1, 1, 2, 2]);
   assert.match(lib.signOffRefusal({ ...base, hold: { reason: "waiting" } }), /on hold/);
@@ -106,4 +106,24 @@ test("the allow-list: exact batch ids anywhere; a trailing star only on a loopba
   assert.equal(lib.allowListed("syn-batch-01", "*", true), true);
   assert.equal(lib.allowListed("syn-batch-01", "syn-*", true), true);
   assert.equal(lib.allowListed("syn-batch-01", "syn-*", false), false);
+});
+
+test("decision 11: a yes or a no takes a card out of the sign-off population; a can't tell does not", () => {
+  assert.equal(lib.decidedOneByOne("agreed"), true);
+  assert.equal(lib.decidedOneByOne("disagreed"), true);
+  assert.equal(lib.decidedOneByOne("not_considered"), false);
+  assert.equal(lib.decidedOneByOne(null), false);
+});
+
+test("the sign-off key is stable: the same batch, draw and signed cards in any order give one key", () => {
+  const a = lib.signoffKey("syn batch-01", 2, ["cand:syn:3", "cand:syn:1"]);
+  assert.equal(a, lib.signoffKey("syn batch-01", 2, ["cand:syn:1", "cand:syn:3"]));
+  assert.notEqual(a, lib.signoffKey("syn batch-01", 3, ["cand:syn:1", "cand:syn:3"]));
+  assert.notEqual(a, lib.signoffKey("syn batch-01", 2, ["cand:syn:1"]));
+  assert.match(a, /^sha256:[0-9a-f]{64}$/);
+});
+
+test("the refusal's wording agrees in number", () => {
+  assert.match(lib.wrongRefusal(1, 3), /^1 of the 3 sampled cards is wrong;/);
+  assert.match(lib.wrongRefusal(2, 3), /^2 of the 3 sampled cards are wrong;/);
 });

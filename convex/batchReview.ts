@@ -27,6 +27,8 @@ import {
   MAX_NOTE,
   allowListed,
   ALLOW_VARIABLE,
+  decidedOneByOne,
+  signoffKey,
   policyValidator,
   cardPolicyValidator,
   type CardPolicy,
@@ -80,6 +82,15 @@ async function batchRow(ctx: QueryCtx | MutationCtx, batchId: string): Promise<D
 
 async function cardRow(ctx: QueryCtx | MutationCtx, batchId: string, ref: string): Promise<Doc<"batch_review_cards"> | null> {
   return await ctx.db.query("batch_review_cards").withIndex("by_batch_ref", (q) => q.eq("batch_id", batchId).eq("candidate_ref", ref)).unique();
+}
+
+// a batch a read may show: imported in full and on the deployment's
+// allow-list. any other batch is invisible to every read, as to listBatches
+async function visibleBatch(ctx: QueryCtx | MutationCtx, batchId: string): Promise<Doc<"batch_review_batches"> | null> {
+  const batch = await batchRow(ctx, batchId);
+  if (!batch || batch.imported_at === null) return null;
+  if (!allowListed(batch.batch_id, process.env[ALLOW_VARIABLE], loopbackDeployment())) return null;
+  return batch;
 }
 
 async function batchForWrite(ctx: MutationCtx, batchId: string): Promise<Doc<"batch_review_batches">> {
@@ -149,27 +160,36 @@ function assertNoLocationText(batch: Doc<"batch_review_batches">, text: string):
 // card out of Needs you and Ready (settled one by one, or held with a
 // decision recorded); a can't tell (not_considered) leaves it where it was,
 // as a skip does on the local screen; a card signed off together moves out
-// of Ready. "ready" is the local screen's "Settled: nothing needs a read"
+// of Ready. "ready" is the local screen's "Settled: nothing needs a read".
+// a card parked with Later moves from Ready to Needs you until it is undone
 export type ListGroup = "needs_you" | "ready" | "other";
-export function listGroup(group: ListGroup, decided: Disposition | null, signed: boolean): ListGroup {
-  if (decided === "agreed" || decided === "disagreed") return "other";
+export function listGroup(group: ListGroup, decided: Disposition | null, signed: boolean, later = false): ListGroup {
+  if (decidedOneByOne(decided)) return "other";
   if (signed) return "other";
+  if (later && group === "ready") return "needs_you";
   return group;
 }
 
+// what the panel needs to decide a card from its slim row, before the full
+// card arrives: the hashes, the standing decision it would replace, and the
+// evidence and location rules
 const slim = (c: Doc<"batch_review_cards">, signed: Set<string> = new Set()) => ({
   candidate_ref: c.candidate_ref,
   seq: c.seq,
   name: c.card.name,
   municipality: c.card.municipality ?? null,
   group: c.group,
-  list_group: listGroup(c.group, c.decided, signed.has(c.candidate_ref)),
+  list_group: listGroup(c.group, c.decided, signed.has(c.candidate_ref), c.later),
   flags: c.flags,
   holds: c.holds,
   card_hash: c.card_hash,
   preview_card_digest: c.preview_card_digest,
   decided: c.decided,
+  standing_hash: c.standing_hash,
   later: c.later,
+  needs_evidence_on_yes: c.needs_evidence_on_yes,
+  release_on_yes: c.release_on_yes,
+  coordinates_withheld: c.policy.coordinates_withheld || c.card.kind === "name_only",
 });
 
 const publicBatch = (b: Doc<"batch_review_batches">) => ({
@@ -225,8 +245,9 @@ export const batchCards = query({
     await requireUser(ctx, DECIDERS);
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 100)));
     const after = args.after_seq ?? 0;
-    const batch = await batchRow(ctx, args.batch_id);
-    const signed = batch ? await signedRefs(ctx, batch) : new Set<string>();
+    const batch = await visibleBatch(ctx, args.batch_id);
+    if (!batch) return { cards: [], next_seq: null };
+    const signed = await signedRefs(ctx, batch);
     const cards: Doc<"batch_review_cards">[] = [];
     let last = after;
     let more = false;
@@ -244,8 +265,8 @@ export const card = query({
   args: { batch_id: v.string(), candidate_ref: v.string() },
   handler: async (ctx, args) => {
     await requireUser(ctx, DECIDERS);
-    const batch = await batchRow(ctx, args.batch_id);
-    const row = await cardRow(ctx, args.batch_id, args.candidate_ref);
+    const batch = await visibleBatch(ctx, args.batch_id);
+    const row = batch ? await cardRow(ctx, args.batch_id, args.candidate_ref) : null;
     if (!batch || !row) return null;
     const entries = await ctx.db.query("batch_review_entries").withIndex("by_batch_card", (q) => q.eq("batch_id", args.batch_id).eq("candidate_ref", args.candidate_ref)).collect();
     const standing = [...entries].reverse().find((e) => e.kind === "disposition") ?? null;
@@ -265,6 +286,7 @@ export const cardHistory = query({
   args: { batch_id: v.string(), candidate_ref: v.string() },
   handler: async (ctx, args) => {
     await requireUser(ctx, DECIDERS);
+    if (!(await visibleBatch(ctx, args.batch_id))) return [];
     const rows = await ctx.db.query("batch_review_entries").withIndex("by_batch_card", (q) => q.eq("batch_id", args.batch_id).eq("candidate_ref", args.candidate_ref)).order("desc").collect();
     return rows.map(publicEntry);
   },
@@ -274,6 +296,7 @@ export const batchHistory = query({
   args: { batch_id: v.string(), before_seq: v.optional(v.number()), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
     await requireUser(ctx, DECIDERS);
+    if (!(await visibleBatch(ctx, args.batch_id))) return { entries: [], next_before_seq: null };
     const limit = Math.max(1, Math.min(200, Math.floor(args.limit ?? 50)));
     const before = args.before_seq ?? Number.MAX_SAFE_INTEGER;
     const rows = await ctx.db.query("batch_review_entries").withIndex("by_batch_seq", (q) => q.eq("batch_id", args.batch_id).lt("seq", before)).order("desc").take(limit + 1);
@@ -291,15 +314,18 @@ export const verifyChain = query({
   args: { batch_id: v.string() },
   handler: async (ctx, args) => {
     await requireUser(ctx, DECIDERS);
-    const batch = await batchRow(ctx, args.batch_id);
+    const batch = await visibleBatch(ctx, args.batch_id);
     if (!batch) throw new Error("This batch is not on the preview.");
     return await chainOf(ctx, batch);
   },
 });
 
-// the draw's population: the cards marked eligible; after a preview sign-off,
-// the cards it signed; with neither, the cards that would be settled once the
-// licence is accepted
+// the draw's population: the cards marked eligible and not decided one by
+// one (a yes or a no stands on them; the local screen's sign-off plan counts
+// such a card as settled, not eligible); after a preview sign-off, the cards
+// it signed; with neither, the cards that would be settled once the licence
+// is accepted, on the same rule. a card parked with Later stays in it, as the
+// local plan does not read the preview's events
 async function populationOf(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_review_batches">): Promise<{ kind: "eligible" | "signed" | "would_be"; refs: string[] }> {
   if (batch.signoff) {
     const entry = await ctx.db.query("batch_review_entries").withIndex("by_entry_hash", (q) => q.eq("entry_hash", batch.signoff!.entry_hash)).unique();
@@ -307,9 +333,10 @@ async function populationOf(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_revie
     if (signed.length) return { kind: "signed", refs: signed };
   }
   const eligible = await ctx.db.query("batch_review_cards").withIndex("by_batch_sample", (q) => q.eq("batch_id", batch.batch_id).eq("sample", "eligible")).collect();
-  if (eligible.length) return { kind: "eligible", refs: eligible.map((c) => c.candidate_ref) };
+  const open = eligible.filter((c) => !decidedOneByOne(c.decided));
+  if (open.length) return { kind: "eligible", refs: open.map((c) => c.candidate_ref) };
   const would = await ctx.db.query("batch_review_cards").withIndex("by_batch_sample", (q) => q.eq("batch_id", batch.batch_id).eq("sample", "would_be")).collect();
-  return { kind: "would_be", refs: would.map((c) => c.candidate_ref) };
+  return { kind: "would_be", refs: would.filter((c) => !decidedOneByOne(c.decided)).map((c) => c.candidate_ref) };
 }
 
 async function recordedDraws(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_review_batches">): Promise<Doc<"batch_review_entries">[]> {
@@ -340,8 +367,8 @@ export const sampleDraw = query({
   args: { batch_id: v.string(), draw: v.optional(v.number()), n: v.optional(v.number()) },
   handler: async (ctx, args) => {
     await requireUser(ctx, DECIDERS);
-    const batch = await batchRow(ctx, args.batch_id);
-    if (!batch || batch.imported_at === null) throw new Error("This batch is not on the preview.");
+    const batch = await visibleBatch(ctx, args.batch_id);
+    if (!batch) throw new Error("This batch is not on the preview.");
     return await drawOf(ctx, batch, args.draw, args.n);
   },
 });
@@ -394,6 +421,7 @@ export const decide = mutation({
     if (locationEdit !== null) {
       if (batch.policy.coordinates_withheld || card.policy.coordinates_withheld || card.card.kind === "name_only") throw new Error("Cards from this source carry no location, so none can be corrected here.");
       if (!(Math.abs(locationEdit.lat) <= 90 && Math.abs(locationEdit.lon) <= 180)) throw new Error("That location is not on the map.");
+      if (!hasEvidence(args.note)) throw new Error("A location correction needs evidence (8 characters or more): say how you know where the place is.");
     }
     const replaces = args.replaces ?? null;
     if (card.standing_hash !== null && replaces !== card.standing_hash) {
@@ -422,8 +450,8 @@ export const decide = mutation({
     const counts = { ...batch.counts };
     if (card.decided === null) counts.decided += 1;
     const signed = (await signedRefs(ctx, batch)).has(card.candidate_ref);
-    const before = listGroup(card.group, card.decided, signed);
-    const after = listGroup(card.group, disposition, signed);
+    const before = listGroup(card.group, card.decided, signed, card.later);
+    const after = listGroup(card.group, disposition, signed, card.later);
     if (before !== after) {
       counts[before] -= 1;
       counts[after] += 1;
@@ -460,7 +488,16 @@ export const later = mutation({
     if (!undo && card.later) throw new Error("This card is already parked for later.");
     const written = await append(ctx, batch, { candidate_ref: card.candidate_ref, kind: undo ? "later_undone" : "later", payload: { card_hash: card.card_hash, preview_card_digest: card.preview_card_digest, note }, actor, client_key: args.client_key, request_hash: requestHash });
     await ctx.db.patch(card._id, { later: !undo });
-    await ctx.db.patch(batch._id, { counts: { ...batch.counts, later: batch.counts.later + (undo ? -1 : 1) } });
+    // a parked Ready card moves to Needs you until the park is undone
+    const counts = { ...batch.counts, later: batch.counts.later + (undo ? -1 : 1) };
+    const signed = (await signedRefs(ctx, batch)).has(card.candidate_ref);
+    const before = listGroup(card.group, card.decided, signed, card.later);
+    const after = listGroup(card.group, card.decided, signed, !undo);
+    if (before !== after) {
+      counts[before] -= 1;
+      counts[after] += 1;
+    }
+    await ctx.db.patch(batch._id, { counts });
     return { entry_hash: written.entry_hash, seq: written.seq, duplicate: false };
   },
 });
@@ -517,10 +554,11 @@ export const signOff = mutation({
       await append(ctx, batch, { candidate_ref: null, kind: "sample_draw", payload: { draw: drawn.draw, n: drawn.n, seed: drawn.seed, population_kind: drawn.population_kind, population_size: drawn.population_size, refs: drawn.refs }, actor, client_key: null, request_hash: null });
     }
     const population = await populationOf(ctx, batch);
+    const candidatesSigned = [...population.refs].sort();
     const written = await append(ctx, batch, {
       candidate_ref: null,
       kind: "batch_signoff",
-      payload: { draw: drawn.draw, sample_results: args.sample_results.map((r) => ({ candidate_ref: r.candidate_ref, wrong: r.wrong, note: r.note ?? "" })), wrong, candidates_signed: [...population.refs].sort() },
+      payload: { draw: drawn.draw, sample_results: args.sample_results.map((r) => ({ candidate_ref: r.candidate_ref, wrong: r.wrong, note: r.note ?? "" })), wrong, candidates_signed: candidatesSigned, signoff_key: signoffKey(batch.batch_id, drawn.draw, candidatesSigned) },
       actor,
       client_key: args.client_key,
       request_hash: requestHash,
@@ -530,8 +568,8 @@ export const signOff = mutation({
     for (const ref of population.refs) {
       const row = await cardRow(ctx, batch.batch_id, ref);
       if (!row) continue;
-      const before = listGroup(row.group, row.decided, false);
-      const after = listGroup(row.group, row.decided, true);
+      const before = listGroup(row.group, row.decided, false, row.later);
+      const after = listGroup(row.group, row.decided, true, row.later);
       if (before !== after) {
         counts[before] -= 1;
         counts[after] += 1;

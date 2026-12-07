@@ -336,16 +336,16 @@ Batch review on the preview; the full contract, with argument and return shapes,
 
 | Function | Kind | Who | Purpose | Writes |
 | --- | --- | --- | --- | --- |
-| `listBatches` | query | `reviewer`, `pi` | The imported batches with counts, licence, review location, hold and chain head. | None |
-| `batchCards` | query | `reviewer`, `pi` | A page of slim cards in the local screen's order. | None |
+| `listBatches` | query | `reviewer`, `pi` | The imported batches on the allow-list, with counts, licence, review location, hold and chain head. Every read shows nothing of a batch off the allow-list. | None |
+| `batchCards` | query | `reviewer`, `pi` | A page of slim cards in the local screen's order, each with what a decision needs (hashes, standing entry, evidence and location rules). | None |
 | `card` | query | `reviewer`, `pi` | One card as shown, with its standing decision and Later entry. | None |
 | `cardHistory`, `batchHistory` | query | `reviewer`, `pi` | Entries newest first, with parent hashes. | None |
 | `verifyChain` | query | `reviewer`, `pi` | Recomputes the batch's chain: ✓ or its first break. | None |
-| `sampleDraw` | query | `reviewer`, `pi` | The sample `sample_settled` would draw for a draw number. | None |
+| `sampleDraw` | query | `reviewer`, `pi` | The sample `sample_settled` would draw for a draw number, from the eligible cards not decided one by one. | None |
 | `decide` | mutation | `reviewer`, `pi` | A disposition, or a correction of the standing one; idempotent on its client key. | `batch_review_entries`, `batch_review_cards`, `batch_review_batches` |
 | `later` | mutation | `reviewer`, `pi` | Parks a card with no decision, or undoes it. | `batch_review_entries`, `batch_review_cards`, `batch_review_batches` |
 | `holdBatch` | mutation | `reviewer`, `pi` | Holds the batch's group sign-off with a reason, or undoes it. | `batch_review_entries`, `batch_review_batches` |
-| `signOff` | mutation | `reviewer`, `pi` | Option two's group sign-off: refused with three or more of the sample wrong, under a hold, or for a licence under review. | `batch_review_entries`, `batch_review_batches` |
+| `signOff` | mutation | `reviewer`, `pi` | Option two's group sign-off: refused with more of the sample wrong than its size allows (two at 20 or more, floor(n / 10) below), under a hold, or for a licence under review; a repeat under its client key adds nothing. | `batch_review_entries`, `batch_review_batches` |
 | `importBatch` | internal mutation | deploy tools | Imports a frozen batch's redacted cards, 100 at a time; preview and kit only; idempotent. | `batch_review_batches`, `batch_review_cards` |
 | `exportEntries` | internal query | the lead's return tool | A batch's entries in chain order after a hash; preview and kit only. | None |
 
