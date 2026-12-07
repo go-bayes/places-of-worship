@@ -179,7 +179,7 @@ export function ranByOf(c: ChecklistEntry & { model?: { result: CheckResult; rul
 
 // ---- what a reading sends ------------------------------------------------------
 
-type ReadableRow = { change_serial: number; place_key: string; lane: number; author_kind?: string; place_label?: string; country_code?: string; location?: { lat: number; lon: number }; basis?: string; proposal: readonly { facet: string; value: string; reason: string; evidence?: readonly string[] }[]; source_claim?: unknown; checklist: readonly ChecklistEntry[] };
+type ReadableRow = { change_serial: number; place_key: string; lane: number; author_kind?: string; name_confirmed?: unknown; place_label?: string; country_code?: string; location?: { lat: number; lon: number }; basis?: string; proposal: readonly { facet: string; value: string; reason: string; evidence?: readonly string[] }[]; source_claim?: unknown; checklist: readonly ChecklistEntry[] };
 
 const ruleResultOf = (c: ChecklistEntry): CheckResult => (c as { model?: { rule_result: CheckResult } }).model?.rule_result ?? c.result;
 
@@ -204,6 +204,17 @@ export function sendsExactLocation(row: Pick<ReadableRow, "place_key" | "author_
 
 const SOURCE_FIELDS = ["record_ref", "release", "licence", "attribution"] as const;
 
+// a name a person typed (a new place's label, or any entry of facet name)
+// goes to a model only once a reviewer has confirmed it (lane b's
+// name_confirmed); an import's name equal to its source's own published name
+// is not typed. an existing place's label is the known place's display name
+export function sendsName(row: Pick<ReadableRow, "place_key" | "author_kind" | "source_claim" | "name_confirmed">, name: string, isLabel: boolean): boolean {
+  if (row.name_confirmed) return true;
+  if (isLabel && !row.place_key.startsWith("change:")) return true;
+  const own = ((row.source_claim as { verbatim?: { name?: unknown } } | undefined)?.verbatim?.name);
+  return row.author_kind === "import" && typeof own === "string" && own.trim() !== "" && own.trim() === name.trim();
+}
+
 // the change as a model sees it: its facets with their values, reasons and
 // screened links, the basis, the rules' results, the place's name and
 // country, and the source's reference, release, licence and attribution.
@@ -214,16 +225,19 @@ export function modelChange(row: ReadableRow) {
   const exact = sendsExactLocation(row) && row.location ? { lat: row.location.lat, lon: row.location.lon } : null;
   const claim = (row.source_claim ?? null) as Record<string, unknown> | null;
   const source = claim ? Object.fromEntries(SOURCE_FIELDS.filter((k) => typeof claim[k] === "string").map((k) => [k, claim[k] as string])) : null;
+  const label = row.place_label && sendsName(row, row.place_label, true) ? row.place_label : null;
   return {
     serial: row.change_serial,
-    place_label: row.place_label ?? null,
+    place_label: label,
+    ...(row.place_label && !label ? { place_label_withheld: "a typed name, not yet confirmed by a reviewer" } : {}),
     country_code: row.country_code ?? null,
     location: exact,
     location_sent: exact ? "exact" : row.location ? "country only" : "none",
     basis: row.basis ?? null,
     proposal: row.proposal.map((p) => {
       const links = (p.evidence ?? []).map(publicLink).filter((l): l is string => l !== null);
-      return { facet: p.facet, value: p.value, reason: p.reason, ...(links.length ? { evidence: links } : {}) };
+      const value = p.facet === "name" && !sendsName(row, p.value, false) ? null : p.value;
+      return { facet: p.facet, value, ...(value === null ? { value_withheld: "a typed name, not yet confirmed by a reviewer" } : {}), reason: p.reason, ...(links.length ? { evidence: links } : {}) };
     }),
     source,
     rules: row.checklist.map((c) => ({ check: c.check, result: ruleResultOf(c) })),

@@ -17,7 +17,7 @@ registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { applyReading, combine, INSTRUCTION, INSTRUCTION_HASH, modelConfig, NO_MODEL, parseReading, ranByOf, readingPayload, ANTHROPIC_MESSAGES, ANTHROPIC_VERSION, CLAUDE_INSTRUCTION_HASH, CLAUDE_INSTRUCTION_TEXT, CLAUDE_SYSTEM, instructionSent, modelChange, modelRequest, readReply, sendable, sendsExactLocation } = await import("./judgements.ts");
+const { applyReading, combine, INSTRUCTION, INSTRUCTION_HASH, modelConfig, NO_MODEL, parseReading, ranByOf, readingPayload, ANTHROPIC_MESSAGES, ANTHROPIC_VERSION, CLAUDE_INSTRUCTION_HASH, CLAUDE_INSTRUCTION_TEXT, CLAUDE_SYSTEM, instructionSent, modelChange, modelRequest, readReply, sendable, sendsExactLocation, sendsName } = await import("./judgements.ts");
 const { runChecks, laneAfter, hasFailure } = await import("./placeChangeChecks.ts");
 const { sha256 } = await import("./sha256.ts");
 
@@ -219,4 +219,22 @@ test("m2: the model's name and version come from the reply, not the configuratio
   // the stub names its model and version in its reply too
   assert.deepEqual(readReply({ model: "kit-stub-model", version: "stub-1", judgements: [] }, "stub"), { ok: true, name: "kit-stub-model", version: "stub-1", judgements: [] });
   assert.equal(readReply({ version: "stub-1", judgements: [] }, "stub").ok, false);
+});
+
+test("m1: a name a person typed is not sent until a reviewer confirms it; a known place's name and an import's own published name are", () => {
+  const typed = raRow({ place_key: "change:11", place_label: "Tane family church", proposal: [{ facet: "name", value: "Tane family church", reason: "the sign" }] });
+  const ch = modelChange(typed);
+  assert.equal(ch.place_label, null);
+  assert.equal(ch.proposal[0].value, null);
+  assert.doesNotMatch(JSON.stringify(ch), /Tane/);
+  // an edit of a known place's name is typed too
+  assert.equal(modelChange(raRow({ proposal: [{ facet: "name", value: "St Mary's", reason: "the sign" }] })).proposal[0].value, null);
+  assert.equal(modelChange(raRow()).place_label, "St Mary");
+  // once confirmed, it is sent
+  assert.equal(modelChange({ ...typed, name_confirmed: { by: "contributor-r", at: 1 } }).place_label, "Tane family church");
+  // an import's label equal to its source's own name field
+  const imp = { ...typed, author_kind: "import", source_claim: { record_ref: "s:1", verbatim: { name: "Tane family church" } } };
+  assert.equal(sendsName(imp, "Tane family church", true), true);
+  assert.equal(modelChange(imp).place_label, "Tane family church");
+  assert.equal(sendsName(imp, "Another name", true), false);
 });
