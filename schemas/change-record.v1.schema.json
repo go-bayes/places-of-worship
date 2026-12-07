@@ -1,0 +1,386 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://go-bayes.github.io/places-of-worship/schemas/change-record.v1.schema.json",
+  "title": "Place of Worship — Change Record",
+  "description": "One kind of record for an import, a contributor's edit and a reviewer's decision: a proposed change to one place, with reasons, the source's own claim kept verbatim beside it, the nine checks' results, and append-only events through five states (open, accepted, released, declined, withdrawn). Rules the shape cannot state (legal moves, no edit in place, overrides, stale bases, lane 3 never in a batch) are in convex/lib/changeRecord.ts. Links point to the existing contracts: evidence_versions (evidence-version.v1), change-event.schema.json, agent-judgment.v1.1 and pow-export-bundle.v1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "change_number",
+    "content_hash",
+    "place",
+    "author",
+    "proposal",
+    "checklist",
+    "overrides",
+    "events"
+  ],
+  "properties": {
+    "contract": {
+      "const": "change-record.v1"
+    },
+    "change_number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Serial number people say aloud (\"change 10 422\")."
+    },
+    "content_hash": {
+      "$ref": "#/$defs/Hash",
+      "description": "Hash of the proposal and place; a repeated proposal returns the first change."
+    },
+    "place": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "site_id",
+        "base_version"
+      ],
+      "properties": {
+        "site_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The place's identifier, or null for a new place (identifiers are minted at first release)."
+        },
+        "base_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The version of the place the change was drafted against; null for a new place."
+        }
+      }
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "import",
+            "ra",
+            "reviewer"
+          ]
+        },
+        "contributor_id": {
+          "type": "string",
+          "description": "Pseudonymous contributor id; never a name or email."
+        },
+        "model": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version",
+            "instruction_hash"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "instruction_hash": {
+              "$ref": "#/$defs/Hash"
+            }
+          }
+        }
+      }
+    },
+    "proposal": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "facet",
+          "value"
+        ],
+        "properties": {
+          "facet": {
+            "type": "string"
+          },
+          "value": {},
+          "reason": {
+            "type": "string"
+          },
+          "evidence_links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "source_claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verbatim",
+        "source_record"
+      ],
+      "properties": {
+        "verbatim": {
+          "description": "The source's own statement, never overwritten by the project's value."
+        },
+        "source_record": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "record_ref",
+            "release",
+            "licence",
+            "attribution"
+          ],
+          "properties": {
+            "record_ref": {
+              "type": "string"
+            },
+            "release": {
+              "type": "string"
+            },
+            "licence": {
+              "type": "string"
+            },
+            "attribution": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "checklist": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check",
+          "result",
+          "ran_by",
+          "at"
+        ],
+        "properties": {
+          "check": {
+            "enum": [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7",
+              "C8",
+              "C9"
+            ]
+          },
+          "result": {
+            "enum": [
+              "pass",
+              "fail",
+              "flag",
+              "not_checked"
+            ]
+          },
+          "ran_by": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "name"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "rule",
+                  "model",
+                  "person"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "instruction_hash": {
+                "$ref": "#/$defs/Hash"
+              }
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "overrides": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check",
+          "reason",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "check": {
+            "enum": [
+              "C1",
+              "C2",
+              "C3",
+              "C4",
+              "C5",
+              "C6",
+              "C7"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "by": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "supersedes": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "links": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "type": "string"
+        },
+        "evidence_version_hashes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Hash"
+          }
+        },
+        "change_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "agent_judgment_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "export_batch_id": {
+          "type": "string"
+        }
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seq",
+          "action",
+          "at",
+          "actor",
+          "actor_role"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "action": {
+            "enum": [
+              "opened",
+              "revised",
+              "accepted",
+              "declined",
+              "withdrawn",
+              "released",
+              "returned"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "type": "string",
+            "description": "Pseudonymous id, a service account, or a model's name and version."
+          },
+          "actor_role": {
+            "type": "string"
+          },
+          "proposal_hash": {
+            "$ref": "#/$defs/Hash"
+          },
+          "place_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "batch": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "batch_id",
+              "size",
+              "lane"
+            ],
+            "properties": {
+              "batch_id": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "lane": {
+                "enum": [
+                  1,
+                  2,
+                  3
+                ]
+              }
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Hash": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    }
+  }
+}

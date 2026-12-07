@@ -21,6 +21,9 @@ const CONTRIBUTE_ROUTES = (() => {
     portal: byId("verification-link"),
     review: byId("review-link"),
     repo: links.find((link) => link && /github\.com/.test(String(link.href || ""))) || null,
+    // the sources and credits page, when the page names one: the map's
+    // credits link it, so a phone visitor reaches it after the first-visit card
+    sources: byId("wordmark-sources"),
   };
 })();
 const CONTRIBUTE_LINK_IDS = new Set(["verification-link", "review-link"]);
@@ -921,7 +924,8 @@ map.getCanvas().setAttribute("aria-describedby", "map-keys");
 // recorded in the manifests prevail where they differ (LICENSE.md)
 map.addControl(new maplibregl.AttributionControl({
   compact: true,
-  customAttribution: '<strong>Project compilation <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></strong>'
+  customAttribution: '<strong>Project compilation <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a></strong>' +
+    (CONTRIBUTE_ROUTES.sources ? ` · <a id="credits-sources" href="${String(CONTRIBUTE_ROUTES.sources.href).replace(/[&<>"']/g, "")}">Sources and credits</a>` : "")
 }), "bottom-right");
 // the credit's disc is named and says whether the credit is open, so Enter
 // or Space reads as the toggle it is (on a wide screen it starts open, and
@@ -1308,7 +1312,8 @@ function renderContributeRoutes() {
     const about = CONTRIBUTE_ROUTES.repo
       ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
       : "";
-    minorHost.innerHTML = review + about;
+    const signIn = !powPanelOn() || powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in</a>`;
+    minorHost.innerHTML = signIn + review + about;
   }
 }
 function setContributeOpen(open, opener = null) {
@@ -2877,6 +2882,70 @@ function coordsFromFeature(feature, fallbackLngLat) {
   return null;
 }
 
+// signed-in panels (one interface, roles as panels): a session saved on this
+// origin, by the contributor portal or the map's own sign-in page, loads the
+// panel module once the map is idle. signed out, nothing more loads and no
+// request is made; the card and its links stay as they are
+// development switch: the panels, the map's sign-in control and every backend
+// call stay inert unless the configured backend is the evidence kit's
+// loopback backend (the kit's server rewrites this address in the copy it
+// serves) or a backend named in POW_PANEL_BACKENDS. the committed list is
+// empty, and the live backend is refused even when listed. on cloudflare's
+// branch preview hosts alone (one label under places-of-worship.pages.dev)
+// the panel uses the preview backend, which holds synthetic places only;
+// every other host, religionmap.org included, keeps the committed backend
+const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
+const POW_PANEL_BACKENDS = [];
+// a branch alias host only: one label under places-of-worship.pages.dev that
+// is not an eight-hex deployment hash (cloudflare gives every deployment,
+// production included, such a hash host)
+const POW_PANEL_PREVIEW = { backend: "https://bold-fly-61.convex.cloud", host: /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/ };
+// the session the map's panel keeps: on a branch preview host, its own key,
+// which the contributor portals (powConvexAuth:v1) never read, so a preview
+// token never reaches a portal page and the portals open signed out there
+function powSessionKey() {
+  const host = typeof location === "undefined" ? "" : location.hostname;
+  return POW_PANEL_PREVIEW.host.test(host) ? "powConvexAuth:preview:v1" : "powConvexAuth:v1";
+}
+function powPanelBackend() {
+  const host = typeof location === "undefined" ? "" : location.hostname;
+  return POW_PANEL_PREVIEW.host.test(host) ? POW_PANEL_PREVIEW.backend : POW_PANEL_BACKEND;
+}
+function powPanelOn() {
+  const url = powPanelBackend();
+  if (/pastel-goshawk-398\./.test(url)) return false;
+  return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url) || POW_PANEL_BACKENDS.includes(url) || url === POW_PANEL_PREVIEW.backend;
+}
+function powSessionSaved() {
+  if (!powPanelOn()) return false;
+  try { return Boolean(localStorage.getItem(powSessionKey())); } catch { return false; }
+}
+let powPanelLoad = null;
+let powLastPlace = null;
+function powPanel() {
+  if (!powPanelLoad && powSessionSaved()) {
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213j", new URL(SHARED_BASE, location.href)).href)
+      .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
+      // a card already open when the panel arrives (one restored with the
+      // page, say) gets its panel too
+      .then((panel) => { if (panel && activePlacePopup && activePlaceReviseArgs) panel.onCard(activePlacePopup, activePlaceReviseArgs); return panel; })
+      .catch((err) => { console.warn("signed-in panel did not load", err); return null; });
+  }
+  return powPanelLoad;
+}
+function powSignInHref() {
+  return `${new URL("../global/sign-in.html", new URL(SHARED_BASE, location.href)).href}?return=${encodeURIComponent(location.href)}`;
+}
+// the open place rides through sign-in, so the person returns to it
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("#contribute-sign-in")) return;
+  const args = activePlaceReviseArgs || powLastPlace;
+  const props = args && args[3];
+  try {
+    if (props && props.id) sessionStorage.setItem("pow:return-place", JSON.stringify({ id: props.id, lat: Number(args[1]), lng: Number(args[2]), zoom: map.getZoom() }));
+  } catch {}
+});
+
 // only one place popup at a time: repeated opens were stacking
 // translucent copies on the same spot, each needing its own close
 let activePlacePopup = null;
@@ -2932,6 +3001,12 @@ function trackPlacePopup(popup, { possibleProps, reviseArgs = null } = {}) {
   activePossiblePopup = possibleProps ? { popup, props: possibleProps } : null;
   labelCard(popup);
   makePopupDraggable(popup);
+  // the signed-in panel, when loaded, fills its slot in the card (a test
+  // that lifts this function out of the module has neither binding)
+  if (typeof powPanelLoad !== "undefined") {
+    if (reviseArgs) powLastPlace = reviseArgs;
+    if (powPanelLoad) powPanelLoad.then((panel) => panel && panel.onCard(popup, reviseArgs));
+  }
   // a card opens whole on screen: the camera move that follows its opening
   // (a search, a list row brought into view) and a window resize keep it
   // there; a move by hand afterwards carries it with the map as before
@@ -4383,6 +4458,7 @@ function handleMapPlaceClick(e) {
 }
 
 map.on("click", handleMapPlaceClick);
+if (powSessionSaved()) map.once("idle", () => powPanel());
 
 const cityChips = document.getElementById("cityChips");
 const searchInput = document.getElementById("searchInput");
@@ -16554,6 +16630,9 @@ document.addEventListener("keydown", (event) => {
 // an unreadable switch (offline, say) registers nothing new and leaves a
 // worker already in place as it is
 const MAP_SW_SCRIPT = document.currentScript || document.querySelector('script[src*="_shared/region-map."]');
+// the stamp this runtime was loaded under, so the kit can tell which runtime
+// a page is running after an update (an older runtime leaves it unset)
+try { window.__POW_RUNTIME_V__ = new URL(MAP_SW_SCRIPT.src).searchParams.get("v"); } catch {}
 // whether the worker answered this page's own load (a repeat visit)
 const MAP_SW_CONTROLLED_AT_LOAD = typeof navigator !== "undefined" && Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
 async function withdrawMapWorker() {

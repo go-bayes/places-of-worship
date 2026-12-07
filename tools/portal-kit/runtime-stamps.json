@@ -1,0 +1,299 @@
+{
+  "sw_version": "20261207n",
+  "files": {
+    "apps/global/panel/contributions.js": {
+      "stamps": [
+        "20261207d"
+      ],
+      "sha256": "735f04055677817c121d6d2053a034b0349eecebe042c259a1d71f2ab62ea985"
+    },
+    "apps/global/panel/judging.js": {
+      "stamps": [
+        "20261207c"
+      ],
+      "sha256": "6610f88d0dab3e5a2e8c5b1c76b3ad5196bdc548aeb5381f1f0939dc85f87076"
+    },
+    "apps/global/panel/panel.css": {
+      "stamps": [
+        "20261213d"
+      ],
+      "sha256": "1d70956bb59d0633b54c1ac26223a24b320449f319d2329cc60660a87054b088"
+    },
+    "apps/global/panel/panel.js": {
+      "stamps": [
+        "20261213j"
+      ],
+      "sha256": "1255d639267cf75ed7cf20272e48e347ad83198e12fd2065fc25092f76ea7434"
+    },
+    "apps/global/panel/sign-in.js": {
+      "stamps": [
+        "20261213a"
+      ],
+      "sha256": "7887dfe6163dee56f0ba54afe90c79e1dc4708e9813ac8fa2bc1150c47794e3e"
+    },
+    "apps/global/styles/maplibre-flat.min.css": {
+      "stamps": [
+        "20261213b"
+      ],
+      "sha256": "c353064df5a1cd8f4614d232ed40b0ac77511090b4f22d3a72f0fad184b683c8"
+    },
+    "apps/regions/_shared/map-data-panel.css": {
+      "stamps": [
+        "20261103a"
+      ],
+      "sha256": "d14ec3496d80748b9e4d90feb590682dab98bc2a227e5df36777f072f4668e5c"
+    },
+    "apps/regions/_shared/overview.css": {
+      "stamps": [
+        "20260712d"
+      ],
+      "sha256": "686ce19e2ea5e3c08a2681a6ab84518ca3e84cdb1fb54c1619dc8643f5fa4c6f"
+    },
+    "apps/regions/_shared/overview.js": {
+      "stamps": [
+        "20261120a"
+      ],
+      "sha256": "c094ec53a08b3baf6b073cb1782838e322f9e14156dafb31e80b453dd959c6aa"
+    },
+    "apps/regions/_shared/portal-redirect.js": {
+      "stamps": [
+        "20261120a"
+      ],
+      "sha256": "77d140a1e2976d52617c77795a91a03d5cbaaceb355487648bba97d21639ff8b"
+    },
+    "apps/regions/_shared/region-map.min.css": {
+      "stamps": [
+        "20261212f"
+      ],
+      "sha256": "052c614f50c5955686ba3ee5b5b0d3ed35f4d528404dd04a440ed74b5486f3cb"
+    },
+    "apps/regions/_shared/region-map.min.js": {
+      "stamps": [
+        "20261213j"
+      ],
+      "sha256": "5e3b9812428a438865170ad25a34511ae5d9e5f3f8c5bf64b6190a81eace1a34"
+    },
+    "apps/regions/_shared/state.css": {
+      "stamps": [
+        "20260921a"
+      ],
+      "sha256": "e995404173dbc4cbec64095d85777ade60a3997f8bd010829ef3a144ce6cd79c"
+    },
+    "apps/regions/_shared/theme.css": {
+      "stamps": [
+        "20261202b"
+      ],
+      "sha256": "df87bcc11b24fc25bd77f944814920979521cf5ec0e648f74ecfdcd992937feb"
+    },
+    "apps/regions/_shared/theme.js": {
+      "stamps": [
+        "20261120b"
+      ],
+      "sha256": "d04c527c6d6b39c65dc39d26201e0ea6708d7cf2c512363f8fe59a70b7811afb"
+    },
+    "apps/regions/nz/js/claude-review-panel.js": {
+      "stamps": [
+        "20260825"
+      ],
+      "sha256": "f67bdad7a878d7ec3cf8aeecb10dd8e4694343adf3f2ef953fef859d9f043b33"
+    },
+    "apps/regions/nz/js/confidence-panel.js": {
+      "stamps": [
+        "20261001c"
+      ],
+      "sha256": "eee5b0c58dfb5ee2405cefb804013b2716cbf410f9257d38fa81a0fe253f2117"
+    },
+    "apps/regions/nz/js/convex-config.js": {
+      "stamps": [
+        "20261207origin"
+      ],
+      "sha256": "c07ccd2d15db70d3f7abcc857d74db29709b8a156b7c9341488e9a67d45f92b4"
+    },
+    "apps/regions/nz/js/convex-task-client.js": {
+      "stamps": [
+        "20261202n"
+      ],
+      "sha256": "8cd90efd8858530eb00733431dd6399cecffb4eb526457f70f1133f4deacf7ba"
+    },
+    "apps/regions/nz/js/date-floor.js": {
+      "stamps": [
+        "20261202j"
+      ],
+      "sha256": "09164ab8e55de7f1b19f314e70f47291c7a0abbeeb6e93921eb9d266586a0ec4"
+    },
+    "apps/regions/nz/js/definition-rules.js": {
+      "stamps": [
+        "20261202t"
+      ],
+      "sha256": "71f6ec039f59be61b9033cc7459d951a0f3999ec0dc90f9a97867b0869725df7"
+    },
+    "apps/regions/nz/js/function-chain-contract.js": {
+      "stamps": [
+        "20261202j"
+      ],
+      "sha256": "921deea25aa641efab3d5aaf8a231c8a70bc575efa8ea315fb901f66593db39c"
+    },
+    "apps/regions/nz/js/historical-claim-contract.js": {
+      "stamps": [
+        "20261202j"
+      ],
+      "sha256": "7a460f0677ba631cf238a63a543ff94e2a37d108d1fd18848de4775389c245cc"
+    },
+    "apps/regions/nz/js/location-assertion-contract.js": {
+      "stamps": [
+        "20260902a"
+      ],
+      "sha256": "2c7f9def1801811cdb7b9414898dc54ec002cee414f9d4753bdcfa5dcd9a2d64"
+    },
+    "apps/regions/nz/js/occupancy-contract.js": {
+      "stamps": [
+        "20261202t"
+      ],
+      "sha256": "ad60a758a7e50f80766d60b0b1cc97f2b488835b4afc66912e7c3346a9d8a250"
+    },
+    "apps/regions/nz/js/occupancy-review.js": {
+      "stamps": [
+        "20261202t"
+      ],
+      "sha256": "fcd552bf3d074d04d9a8f13ea7ffcc5b033d9f7760ee9b09a7cac23f5bc2f6ec"
+    },
+    "apps/regions/nz/js/osm-history.js": {
+      "stamps": [
+        "20260902c"
+      ],
+      "sha256": "f080a20fe8c1d7a2f2826299a7e2106dcc1d1c13e271f3e0dd3599847904fcba"
+    },
+    "apps/regions/nz/js/partial-date.js": {
+      "stamps": [
+        "20261125a"
+      ],
+      "sha256": "2446b155bc874d60a5b0da16f83a87d2d94489b206d92eea409d7b451a650ed6"
+    },
+    "apps/regions/nz/js/rapid-entry-contract.js": {
+      "stamps": [
+        "20261125a"
+      ],
+      "sha256": "9db6d5b3d032b8af3d08fc7e1cdcdc4d0aa677b6a36ef01fedd2e4fba22a33cd"
+    },
+    "apps/regions/nz/js/recentre-control.js": {
+      "stamps": [
+        "20261001a"
+      ],
+      "sha256": "1ba1792616915b88d188926411834f3dfc1727cfc2a1860b02fb8e4a959514bc"
+    },
+    "apps/regions/nz/js/review-map-data.js": {
+      "stamps": [
+        "20261103a"
+      ],
+      "sha256": "3ee6794ad0389a99bd711cca298f61ea5cdad4281a59dd3f188a44e59b4b3524"
+    },
+    "apps/regions/nz/js/review-map.js": {
+      "stamps": [
+        "20261124f"
+      ],
+      "sha256": "3db6e2951c2702a817f607b08f60912e9d087a02225a82fafa80b05735c36215"
+    },
+    "apps/regions/nz/js/review-panes.js": {
+      "stamps": [
+        "20261103a"
+      ],
+      "sha256": "225f9a68d814d182e934be863b91281d76d9c1bf1beb1cc6241c05bea72e8820"
+    },
+    "apps/regions/nz/js/review-portal.js": {
+      "stamps": [
+        "20261202t"
+      ],
+      "sha256": "33868095bb71daec9ad94efa9d83e27a5c02776a982df367973a8d6fdb553d95"
+    },
+    "apps/regions/nz/js/review-snapshot-content.js": {
+      "stamps": [
+        "20261001c"
+      ],
+      "sha256": "f48c71278f6a03fa796d3c6da880b3a8535e5da299e57197675fb607c035947a"
+    },
+    "apps/regions/nz/js/ruling-register.generated.js": {
+      "stamps": [
+        "20261202a"
+      ],
+      "sha256": "428886f8ae04aaa936ccb54321d44ae239d54982bb4ef664ad584a9b0945c6af"
+    },
+    "apps/regions/nz/js/source-links.js": {
+      "stamps": [
+        "20260904a"
+      ],
+      "sha256": "e68ec2d57ad0262530d4d341c0d0e2c6d547a334cc6b2f71f4a9c1fc71902e8d"
+    },
+    "apps/regions/nz/js/status-vocabulary.js": {
+      "stamps": [
+        "20261202c"
+      ],
+      "sha256": "b6155ccb178b56a3c37bb0ad678bfd69fbb35006db1a534202ab84cb204e31ac"
+    },
+    "apps/regions/nz/js/task-presentation.js": {
+      "stamps": [
+        "20261015c"
+      ],
+      "sha256": "9969a837e6e5ee638594db68c25c6ca2881779a449eb75066344e1fd2b69cbb9"
+    },
+    "apps/regions/nz/js/unvalidated-places.js": {
+      "stamps": [
+        "20261124f"
+      ],
+      "sha256": "400b9bb2934bb31b47d504fd6e2bdaa3d7d4012c2f38e4faf397919dca7a037b"
+    },
+    "apps/regions/nz/js/verification-map.js": {
+      "stamps": [
+        "20261202n"
+      ],
+      "sha256": "3dcd0acddb385f4581b7a85db8eec7d274cbea08265b461601c9f6b6d5b50a3c"
+    },
+    "apps/regions/nz/js/wide-evidence-fields.js": {
+      "stamps": [
+        "20261202b"
+      ],
+      "sha256": "8c8a7c1812462882e45d7c23ca061b22c22172fbb09b9aa6752ca1a68551ba5b"
+    },
+    "apps/shared/data/country-registry.js": {
+      "stamps": [
+        "20260903a"
+      ],
+      "sha256": "2c5b2e1e39fec49f45e5e9c44919d20321295ced4c6e56b9e50b9be4e942939f"
+    },
+    "apps/shared/data/tz-home.js": {
+      "stamps": [
+        "20261013a"
+      ],
+      "sha256": "e653ddd878dfd446bc0f9a3e889fcec2e3d369622ac9669ce77899aaae31b0b7"
+    },
+    "apps/shared/datamaps-switcher.js": {
+      "stamps": [
+        "20261211a"
+      ],
+      "sha256": "ce95c9b469a68ac5e7ff09c030c7253dc79ad4c668ca35d9eea8ac573a5d99ba"
+    },
+    "apps/shared/map-boot-home.js": {
+      "stamps": [
+        "20261210a"
+      ],
+      "sha256": "d2a7dba8470836acc6ced66b3cc826b4a8fe1a9d49d14a9360a3dce586cbb8ee"
+    },
+    "apps/shared/map-boot.js": {
+      "stamps": [
+        "20261210a"
+      ],
+      "sha256": "b412ee04b9ef5d6a88b03b1e0e45929048309daf7adb8dee671a5407ad674177"
+    },
+    "apps/shared/map-shell.min.css": {
+      "stamps": [
+        "20261212d"
+      ],
+      "sha256": "b3f3fc3f69d8364a2c5f9cf6bfac8f9dcf61633cf403f74b559144ace4751b35"
+    },
+    "apps/shared/region-resolve.js": {
+      "stamps": [
+        "20260904a"
+      ],
+      "sha256": "de042c1f29632b8347b2ef707d86a2901fb7fbf80242ada8982ef8d7cfe2c02e"
+    }
+  }
+}
