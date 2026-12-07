@@ -431,8 +431,16 @@ test("g4: a Ready card decided one by one leaves the draw and the sign-off; a re
   assert.equal(recorded.payload.population_size, 24);
   assert.equal(signoff.actor.role, "reviewer", "a reviewer's sign-off is recorded as the reviewer's");
   const listed = ok(await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((b) => b.batch_id === g4.batch.batch_id);
-  // the card marked wrong stays in Ready, unsigned, as on the local screen
-  assert.deepEqual({ needs_you: listed.counts.needs_you, ready: listed.counts.ready, other: listed.counts.other }, { needs_you: 5, ready: 1, other: 24 });
+  // the card marked wrong is not signed: it moves from Ready to Needs you, to be decided one by one
+  assert.deepEqual({ needs_you: listed.counts.needs_you, ready: listed.counts.ready, other: listed.counts.other }, { needs_you: 6, ready: 0, other: 24 });
+  const served = [];
+  for (let after = 0; after !== null;) {
+    const page = ok(await call("query", "batchReview:batchCards", { batch_id: g4.batch.batch_id, after_seq: after }, "kit-reviewer"));
+    served.push(...page.cards);
+    after = page.next_seq;
+  }
+  assert.equal(served.find((c) => c.candidate_ref === draw.refs[0]).list_group, "needs_you", "the card marked wrong is served under Needs you");
+  assert.deepEqual(groupTotals(served), { needs_you: 6, ready: 0, other: 24 }, "the served groups add up to the counts");
 });
 
 // b9: every read enforces the allow-list. a batch stored and then taken off

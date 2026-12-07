@@ -405,7 +405,13 @@ for (const engine of ENGINES) {
       await t.page.keyboard.press("j");
       await t.page.waitForTimeout(350);
       assert.equal(await title(t.page), "Synthetic Chapel 2");
-      assert.match(await t.page.locator(".br-card").innerText(), /Card 4 of 7 · Needs you · Later/);
+      // one numbering everywhere: the card's own number (its seq), not its place in the session
+      assert.match(await t.page.locator(".br-card").innerText(), /Card 2 of 7 · Needs you · Later/);
+      await t.page.keyboard.press("h");
+      await t.page.locator("#br-history-title").waitFor();
+      assert.match(await t.page.locator("#br-history-title").innerText(), /\(card 2\b/, "History numbers the card as its header does");
+      await t.page.keyboard.press("h");
+      await t.page.locator("#br-card-title").waitFor();
       await t.page.click('[data-act="later"]');
       await t.page.waitForFunction(() => /Saved: Later undone/.test(document.querySelector("#br-status")?.textContent || ""));
       // hold the batch, then lift it: always visible, one line on what it does
@@ -617,6 +623,44 @@ for (const engine of ENGINES) {
     }
   });
 
+  test(`a8 (${engine}, 375 px): a long guide scrolls fully into view above the pinned question box`, { skip: absent(engine) }, async () => {
+    // the shared stub fixture with a guide longer than the phone's screen
+    const long = structuredClone(FIXTURE);
+    for (const rows of Object.values(long.cards)) for (const r of rows) if (r.card && r.card.guides) {
+      const g = r.card.guides;
+      r.card = { ...r.card, guides: { ...g, why: [...g.why, "A second synthetic reason, long enough to wrap over two lines on a phone screen."], dont: [...g.dont, "A synthetic source that repeats an old listing without a date.", "A synthetic photograph with no date or place given.", "Last item of the synthetic guide: nothing after this line."] } };
+    }
+    const ctx = await browsers[engine].newContext(PHONE);
+    const errors = [];
+    await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+    await ctx.route(HARNESS, (route) => route.fulfill({ status: 200, contentType: "text/html", body: HARNESS_HTML }));
+    await ctx.addInitScript(installStub, long);
+    try {
+      const page = await ctx.newPage();
+      page.on("pageerror", (e) => errors.push(String(e)));
+      await page.goto(HARNESS);
+      await page.waitForFunction(() => window.__ready === true);
+      await openPanel(page);
+      await openBatch(page, "synth-a batch-01");
+      assert.match(await page.locator("#br-dont li:last-child").innerText(), /Last item of the synthetic guide/);
+      // the end of the guide, scrolled into view inside the card, stops above the box, uncovered
+      const end = await page.evaluate(async () => {
+        const el = document.querySelector("#br-dont li:last-child");
+        el.scrollIntoView({ block: "nearest" });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const r = el.getBoundingClientRect();
+        const ask = document.querySelector(".br-ask").getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + 4, r.bottom - 3);
+        return { bottom: r.bottom, askTop: ask.top, askBottom: ask.bottom, H: window.innerHeight, covered: !(hit && (hit === el || el.contains(hit))), by: hit ? hit.className || hit.tagName : "nothing" };
+      });
+      await page.screenshot({ path: join(OUT, `batch-review-a8-long-guide-375-${engine}.png`), fullPage: false });
+      assert.equal(end.covered, false, `the guide's last line is covered by ${end.by}`);
+      assert.ok(end.bottom <= end.askTop + 1, `the guide's last line (to ${Math.round(end.bottom)}) ends above the box (from ${Math.round(end.askTop)})`);
+      assert.ok(end.askBottom <= end.H, "the question box stays in view");
+      assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+
   test(`a10 and a13 (${engine}): while the guide loads the card says so and y waits; yes with the corrected coordinates filled saves the point with its reason, or keeps the form open with an instruction`, { skip: absent(engine) }, async () => {
     const t = await open(engine);
     try {
@@ -631,8 +675,9 @@ for (const engine of ENGINES) {
       assert.match(await t.page.locator("#br-status").innerText(), /guide is still loading/);
       assert.equal(await t.page.locator("#br-card-error").innerText(), "", "no evidence prompt before the guide");
       assert.equal(await title(t.page), "Synthetic Chapel 1");
-      // the guide paints; the settle guard starts again from there
+      // the guide paints; the settle guard starts again from there, and the line asking to wait is gone
       await t.page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { polling: "raf", timeout: 5000 });
+      assert.doesNotMatch(await t.page.locator("#br-status").innerText(), /guide is still loading/, "the wait line is cleared when the guide arrives");
       await t.page.keyboard.press("y");
       await t.page.waitForTimeout(100);
       assert.equal(await t.page.locator("#br-card-error").innerText(), "", "y straight after the guide paints is held by the settle guard");
@@ -673,6 +718,38 @@ for (const engine of ENGINES) {
       assert.equal(sent[0].args.disposition, "agreed");
       assert.deepEqual(sent[0].args.location_edit, { lat: -40.25, lon: 170.25 });
       assert.equal(sent[0].args.note, "The synthetic notice gives the other corner");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  // regression check (round 2, a13): n and u wait for the guide as y does; with
+  // evidence typed, each would otherwise be sent at once
+  test(`a13 (${engine}): while the guide loads, n and u wait as y does, with evidence typed; once it shows, n is sent`, { skip: absent(engine) }, async () => {
+    const t = await open(engine);
+    try {
+      await t.page.evaluate(() => { window.__brDelay = 20; window.__brCardDelay = 1500; });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await t.page.locator(".br-card").waitFor();
+      assert.equal(await t.page.locator("#br-guide-loading").innerText(), "Loading the guide…");
+      await t.page.fill("#br-evidence", "The synthetic notice says the chapel closed in 2019");
+      await t.page.locator("#br-card-title").focus();
+      await t.page.waitForTimeout(400);
+      for (const key of ["n", "u"]) {
+        await t.page.keyboard.press(key);
+        await t.page.waitForTimeout(100);
+        assert.match(await t.page.locator("#br-status").innerText(), /guide is still loading/, `${key} while the guide loads`);
+        assert.equal((await calls(t.page, "decide")).length, 0, `${key} sends nothing before the guide`);
+        assert.equal(await title(t.page), "Synthetic Chapel 1", `${key} keeps the card`);
+      }
+      await t.page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { polling: "raf", timeout: 5000 });
+      await t.page.waitForTimeout(400);
+      await t.page.locator("#br-card-title").focus();
+      await t.page.keyboard.press("n");
+      await t.page.waitForFunction(() => window.__brStubState().calls.some((c) => c.name === "decide"), null, { timeout: 5000 });
+      const sent = await calls(t.page, "decide");
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].args.disposition, "disagreed");
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });

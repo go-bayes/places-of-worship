@@ -161,25 +161,27 @@ function assertNoLocationText(batch: Doc<"batch_review_batches">, text: string):
 // decision recorded); a can't tell (not_considered) leaves it where it was,
 // as a skip does on the local screen; a card signed off together moves out
 // of Ready. "ready" is the local screen's "Settled: nothing needs a read".
-// a card parked with Later moves from Ready to Needs you until it is undone
+// a card parked with Later moves from Ready to Needs you until it is undone,
+// and a card marked wrong in a sign-off's sample, not signed, moves there to
+// be decided one by one
 export type ListGroup = "needs_you" | "ready" | "other";
-export function listGroup(group: ListGroup, decided: Disposition | null, signed: boolean, later = false): ListGroup {
+export function listGroup(group: ListGroup, decided: Disposition | null, signed: boolean, later = false, overturned = false): ListGroup {
   if (decidedOneByOne(decided)) return "other";
   if (signed) return "other";
-  if (later && group === "ready") return "needs_you";
+  if ((later || overturned) && group === "ready") return "needs_you";
   return group;
 }
 
 // what the panel needs to decide a card from its slim row, before the full
 // card arrives: the hashes, the standing decision it would replace, and the
 // evidence and location rules
-const slim = (c: Doc<"batch_review_cards">, signed: Set<string> = new Set()) => ({
+const slim = (c: Doc<"batch_review_cards">, signed: Set<string> = new Set(), overturned: Set<string> = new Set()) => ({
   candidate_ref: c.candidate_ref,
   seq: c.seq,
   name: c.card.name,
   municipality: c.card.municipality ?? null,
   group: c.group,
-  list_group: listGroup(c.group, c.decided, signed.has(c.candidate_ref), c.later),
+  list_group: listGroup(c.group, c.decided, signed.has(c.candidate_ref), c.later, overturned.has(c.candidate_ref)),
   flags: c.flags,
   holds: c.holds,
   card_hash: c.card_hash,
@@ -221,11 +223,13 @@ const publicEntry = (e: Doc<"batch_review_entries">) => ({
   client_key: e.client_key,
 });
 
-// the cards a preview sign-off signed together
-async function signedRefs(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_review_batches">): Promise<Set<string>> {
-  if (!batch.signoff) return new Set();
+// the cards a preview sign-off signed together, and those its sample marked
+// wrong (not signed: they go back to one-by-one review)
+async function signoffSets(ctx: QueryCtx | MutationCtx, batch: Doc<"batch_review_batches">): Promise<{ signed: Set<string>; overturned: Set<string> }> {
+  if (!batch.signoff) return { signed: new Set(), overturned: new Set() };
   const entry = await ctx.db.query("batch_review_entries").withIndex("by_entry_hash", (q) => q.eq("entry_hash", batch.signoff!.entry_hash)).unique();
-  return new Set((entry?.payload?.candidates_signed ?? []) as string[]);
+  const results = (entry?.payload?.sample_results ?? []) as Array<{ candidate_ref: string; wrong: boolean }>;
+  return { signed: new Set((entry?.payload?.candidates_signed ?? []) as string[]), overturned: new Set(results.filter((r) => r.wrong).map((r) => r.candidate_ref)) };
 }
 
 // queries -------------------------------------------------------------------
@@ -247,7 +251,7 @@ export const batchCards = query({
     const after = args.after_seq ?? 0;
     const batch = await visibleBatch(ctx, args.batch_id);
     if (!batch) return { cards: [], next_seq: null };
-    const signed = await signedRefs(ctx, batch);
+    const { signed, overturned } = await signoffSets(ctx, batch);
     const cards: Doc<"batch_review_cards">[] = [];
     let last = after;
     let more = false;
@@ -257,7 +261,7 @@ export const batchCards = query({
       if (args.group && c.group !== args.group) continue;
       cards.push(c);
     }
-    return { cards: cards.map((c) => slim(c, signed)), next_seq: more ? last : null };
+    return { cards: cards.map((c) => slim(c, signed, overturned)), next_seq: more ? last : null };
   },
 });
 
@@ -449,9 +453,11 @@ export const decide = mutation({
     }
     const counts = { ...batch.counts };
     if (card.decided === null) counts.decided += 1;
-    const signed = (await signedRefs(ctx, batch)).has(card.candidate_ref);
-    const before = listGroup(card.group, card.decided, signed, card.later);
-    const after = listGroup(card.group, disposition, signed, card.later);
+    const sets = await signoffSets(ctx, batch);
+    const signed = sets.signed.has(card.candidate_ref);
+    const overturned = sets.overturned.has(card.candidate_ref);
+    const before = listGroup(card.group, card.decided, signed, card.later, overturned);
+    const after = listGroup(card.group, disposition, signed, card.later, overturned);
     if (before !== after) {
       counts[before] -= 1;
       counts[after] += 1;
@@ -490,9 +496,11 @@ export const later = mutation({
     await ctx.db.patch(card._id, { later: !undo });
     // a parked Ready card moves to Needs you until the park is undone
     const counts = { ...batch.counts, later: batch.counts.later + (undo ? -1 : 1) };
-    const signed = (await signedRefs(ctx, batch)).has(card.candidate_ref);
-    const before = listGroup(card.group, card.decided, signed, card.later);
-    const after = listGroup(card.group, card.decided, signed, !undo);
+    const sets = await signoffSets(ctx, batch);
+    const signed = sets.signed.has(card.candidate_ref);
+    const overturned = sets.overturned.has(card.candidate_ref);
+    const before = listGroup(card.group, card.decided, signed, card.later, overturned);
+    const after = listGroup(card.group, card.decided, signed, !undo, overturned);
     if (before !== after) {
       counts[before] -= 1;
       counts[after] += 1;
@@ -566,17 +574,22 @@ export const signOff = mutation({
       client_key: args.client_key,
       request_hash: requestHash,
     });
-    // the cards signed together leave Ready, as on the local screen
+    // the cards signed together leave Ready, as on the local screen; the
+    // cards marked wrong, not signed, move to Needs you
     const counts = { ...batch.counts };
-    for (const ref of candidatesSigned) {
-      const row = await cardRow(ctx, batch.batch_id, ref);
-      if (!row) continue;
-      const before = listGroup(row.group, row.decided, false, row.later);
-      const after = listGroup(row.group, row.decided, true, row.later);
+    const move = (before: ListGroup, after: ListGroup) => {
       if (before !== after) {
         counts[before] -= 1;
         counts[after] += 1;
       }
+    };
+    for (const ref of candidatesSigned) {
+      const row = await cardRow(ctx, batch.batch_id, ref);
+      if (row) move(listGroup(row.group, row.decided, false, row.later), listGroup(row.group, row.decided, true, row.later));
+    }
+    for (const ref of overturned) {
+      const row = await cardRow(ctx, batch.batch_id, ref);
+      if (row && !candidatesSigned.includes(ref)) move(listGroup(row.group, row.decided, false, row.later), listGroup(row.group, row.decided, false, row.later, true));
     }
     await ctx.db.patch(batch._id, { signoff: { entry_hash: written.entry_hash, at: written.at, draw: drawn.draw }, counts });
     return { entry_hash: written.entry_hash, seq: written.seq, duplicate: false };
