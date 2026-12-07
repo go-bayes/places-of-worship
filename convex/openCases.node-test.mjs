@@ -3,7 +3,6 @@ import test from "node:test";
 import fs from "node:fs";
 import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
-import { world } from "./testing/exportWorld.node-test.mjs";
 
 // the open-case sentinels (tools/portal-kit/fixture/open-cases/sentinels.json):
 // one synthetic place per withheld category, a marae and a whare karakia that
@@ -16,6 +15,8 @@ import { world } from "./testing/exportWorld.node-test.mjs";
 // extensionless name, which the shared resolver passes over
 registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) { for (const ext of [".ts", ".js"]) { const candidate = new URL(specifier + ext, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
 
+// the shared world after the resolver above, so its own imports resolve too
+const { world } = await import("./testing/exportWorld.node-test.mjs");
 const fixture = JSON.parse(fs.readFileSync(new URL("../tools/portal-kit/fixture/open-cases/sentinels.json", import.meta.url), "utf8"));
 const SENTINELS = fixture.sentinels;
 const WITHHELD = fixture.withheld_marker;
@@ -125,4 +126,25 @@ test("query: a case settled, or screened under another version, stays out", () =
   // a stored public outcome does not let out a case the current screen holds
   const home = CASES.find(({ s }) => s.id === "home-venue").c;
   assert.equal(publicCase({ ...home, screen: { ...marae.screen } }, []), null);
+});
+
+// the map's module reads the query's answer: every case the query serves
+// reaches the map with its name (or none, masked), tradition, precision and
+// place, and the answer's envelope ({ screen_version, cases }) is read
+test("contract: the map's module keeps every case the public query serves", async () => {
+  const map = await import("../apps/regions/_shared/open-cases.js");
+  const served = CASES.map(({ c }) => publicCase(c, REQUESTS)).filter(Boolean);
+  const answer = { screen_version: OPEN_CASE_SCREEN_VERSION, cases: served };
+  const fakeFetch = async () => ({ json: async () => ({ status: "success", value: answer }) });
+  const drawn = await map.fetchCases("http://127.0.0.1:1", { west: 174.77, south: -41.285, east: 174.79, north: -41.27 }, fakeFetch);
+  assert.equal(drawn.length, served.length, "cases dropped between the query and the map");
+  for (const p of served) {
+    const d = drawn.find((x) => JSON.stringify(x).includes(p.case_id));
+    assert.ok(d, p.case_id + " is not on the map");
+    assert.equal(d.tradition, p.tradition, p.case_id);
+    assert.equal(d.location_precision, p.location_precision, p.case_id);
+    if (p.name === null) assert.ok(!d.name, p.case_id + " is masked but named");
+    else assert.equal(d.name, p.name, p.case_id);
+  }
+  assert.equal(leaks(drawn), false);
 });
