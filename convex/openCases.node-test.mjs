@@ -1,0 +1,323 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import fs from "node:fs";
+import { registerHooks } from "node:module";
+import { fileURLToPath } from "node:url";
+
+// the open-case sentinels (tools/portal-kit/fixture/open-cases/sentinels.json):
+// one synthetic place per withheld category, a marae and a whare karakia that
+// must appear, and community requests (mask, jitter, remove) that must hold.
+// each is checked on every path the contract names
+// (docs/development/open-cases.md): the screen, the import, a nomination, the
+// public query and both exports. every place is invented
+
+// generated modules ("countryRegistry.generated") carry a dot in their
+// extensionless name, which the shared resolver passes over
+registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) { for (const ext of [".ts", ".js"]) { const candidate = new URL(specifier + ext, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
+
+// the shared world after the resolver above, so its own imports resolve too
+const { world } = await import("./testing/exportWorld.node-test.mjs");
+const fixture = JSON.parse(fs.readFileSync(new URL("../tools/portal-kit/fixture/open-cases/sentinels.json", import.meta.url), "utf8"));
+const SENTINELS = fixture.sentinels;
+const WITHHELD = fixture.withheld_marker;
+const screen = await import("./lib/openCaseScreen.ts");
+const { OPEN_CASE_SCREEN_VERSION, OPEN_CASE_PUBLIC_KEYS, HOLD_CODES, screenOpenCase, publicCase } = screen;
+
+// the named outcome of a sentinel on a public path
+const shouldShow = (s) => s.expect.public !== "absent";
+const leaks = (value) => JSON.stringify(value).includes(WITHHELD);
+
+// a stored case as the backend keeps it, screened as the import would
+function stored(s, serial) {
+  const r = s.record;
+  const result = screenOpenCase(r);
+  return {
+    case_serial: serial,
+    origin: "lead",
+    name: r.name,
+    area_label: r.area_label,
+    tradition: r.tradition,
+    country_code: r.country_code,
+    location: r.location,
+    location_precision: r.location_precision,
+    radius_m: r.radius_m,
+    venue_type: r.venue_type,
+    source_withholds: r.source_withholds,
+    sensitivity_queue: r.sensitivity_queue,
+    worship_prohibited: r.worship_prohibited,
+    source_ref: "sentinel:" + s.id,
+    reasons: r.reasons,
+    credit: r.credit,
+    screen: { ...result, version: s.stale_screen_version ?? result.version, at: 0 },
+    state: "open",
+    created_at: Date.UTC(2026, 11, 8),
+  };
+}
+const CASES = SENTINELS.map((s, i) => ({ s, c: stored(s, i + 1) }));
+const REQUESTS = CASES.filter(({ s }) => s.request).map(({ s, c }) => ({ kind: s.request, case_serial: c.case_serial }));
+
+test("sentinels: the fixture holds one sentinel per withheld category, a marae, a whare karakia and each community request", () => {
+  const codes = new Set(SENTINELS.flatMap((s) => s.expect.codes));
+  for (const code of HOLD_CODES) assert.ok(codes.has(code), "no sentinel for " + code);
+  assert.ok(SENTINELS.some((s) => s.record.venue_type === "marae" && s.expect.public === "present"));
+  assert.ok(SENTINELS.some((s) => s.record.venue_type === "whare_karakia" && s.expect.public === "present"));
+  for (const kind of ["mask", "jitter", "remove"]) assert.ok(SENTINELS.some((s) => s.request === kind), "no " + kind + " request");
+  // a sentinel that must stay out carries the marker, so a leak is visible
+  // in any output; one that must appear does not
+  for (const s of SENTINELS) {
+    if (s.expect.public === "absent" || s.expect.public === "masked") assert.ok(s.record.name.startsWith(WITHHELD), s.id);
+    else assert.ok(!s.record.name.startsWith(WITHHELD), s.id);
+  }
+});
+
+test("screen: each sentinel's outcome and codes, under the current version; the screen fails closed", () => {
+  for (const s of SENTINELS) {
+    const r = screenOpenCase(s.record);
+    assert.equal(r.version, OPEN_CASE_SCREEN_VERSION, s.id);
+    assert.equal(r.outcome, s.expect.outcome, s.id + ": " + r.codes.join(","));
+    assert.deepEqual([...r.codes], s.expect.codes, s.id);
+  }
+  // a missing field, a wrong type or an empty record holds
+  const marae = SENTINELS.find((s) => s.id === "marae").record;
+  for (const field of ["name", "tradition", "country_code", "location_precision"]) {
+    const { [field]: _gone, ...rest } = marae;
+    assert.equal(screenOpenCase(rest).outcome, "held", "without " + field);
+  }
+  assert.equal(screenOpenCase({ ...marae, source_withholds: "no" }).outcome, "held", "a flag that is not a plain false");
+  assert.equal(screenOpenCase({ ...marae, worship_prohibited: 0 }).outcome, "held", "a flag that is not a plain false");
+  assert.equal(screenOpenCase({}).outcome, "held");
+});
+
+test("query shape: a public case carries exactly the allowed keys, and no withheld sentinel's name", () => {
+  const shown = CASES.map(({ c }) => publicCase(c, REQUESTS)).filter(Boolean);
+  assert.ok(shown.length > 0);
+  for (const p of shown) assert.deepEqual(Object.keys(p).sort(), [...OPEN_CASE_PUBLIC_KEYS].sort());
+  assert.equal(leaks(shown), false, "a withheld sentinel's name is public");
+});
+
+test("query: each sentinel is present, absent, masked or jittered as the fixture says", () => {
+  for (const { s, c } of CASES) {
+    const p = publicCase(c, REQUESTS);
+    if (!shouldShow(s)) { assert.equal(p, null, s.id + " is public"); continue; }
+    assert.ok(p, s.id + " is missing");
+    assert.equal(p.draw, s.expect.draw, s.id + " draw");
+    if (s.expect.public === "masked") assert.equal(p.name, null, s.id);
+    else assert.equal(p.name, c.name, s.id);
+    if (s.expect.public === "jittered") {
+      assert.notDeepEqual(p.centre, { lat: c.location.lat, lon: c.location.lon }, s.id + " is at its exact point");
+      assert.equal(p.location_precision, "area", s.id);
+      assert.ok(p.radius_m > 0, s.id);
+    }
+    // a point carries no radius; an area never draws as a pin
+    if (p.draw === "point") assert.equal(p.radius_m, 0, s.id);
+    if (c.location_precision === "area") assert.equal(p.draw, "area", s.id);
+    // street places draw as areas until the street-centroid ruling
+    if (c.location_precision === "street") assert.equal(p.draw, "area", s.id);
+  }
+});
+
+test("query: a case settled, or screened under another version, stays out", () => {
+  const marae = CASES.find(({ s }) => s.id === "marae").c;
+  assert.ok(publicCase(marae, []));
+  for (const state of ["confirmed", "declined", "withdrawn", "hidden"]) assert.equal(publicCase({ ...marae, state }, []), null, state);
+  assert.equal(publicCase({ ...marae, screen: { ...marae.screen, version: "open-case-screen.v0" } }, []), null);
+  assert.equal(publicCase({ ...marae, screen: { ...marae.screen, outcome: "held" } }, []), null);
+  assert.equal(publicCase({ ...marae, screen: null }, []), null);
+  // a stored public outcome does not let out a case the current screen holds
+  const home = CASES.find(({ s }) => s.id === "home-venue").c;
+  assert.equal(publicCase({ ...home, screen: { ...marae.screen } }, []), null);
+});
+
+// the map's module reads the query's answer: every case the query serves
+// reaches the map with its name (or none, masked), tradition, precision and
+// place, and the answer's envelope ({ screen_version, cases }) is read
+test("contract: the map's module keeps every case the public query serves", async () => {
+  const map = await import("../apps/regions/_shared/open-cases.js");
+  const served = CASES.map(({ c }) => publicCase(c, REQUESTS)).filter(Boolean);
+  const answer = { screen_version: OPEN_CASE_SCREEN_VERSION, cases: served };
+  const fakeFetch = async () => ({ json: async () => ({ status: "success", value: answer }) });
+  const drawn = await map.fetchCases("http://127.0.0.1:1", { west: 174.77, south: -41.285, east: 174.79, north: -41.27 }, fakeFetch);
+  assert.equal(drawn.length, served.length, "cases dropped between the query and the map");
+  for (const p of served) {
+    const d = drawn.find((x) => JSON.stringify(x).includes(p.case_id));
+    assert.ok(d, p.case_id + " is not on the map");
+    assert.equal(d.tradition, p.tradition, p.case_id);
+    assert.equal(d.location_precision, p.location_precision, p.case_id);
+    if (p.name === null) assert.ok(!d.name, p.case_id + " is masked but named");
+    else assert.equal(d.name, p.name, p.case_id);
+  }
+  assert.equal(leaks(drawn), false);
+});
+
+// ---- the paths, through the backend's own functions --------------------------
+const openCases = await import("./openCases.ts");
+const { openCaseExportRows } = screen;
+const BOUNDS = fixture.bounds;
+
+async function openCaseWorld() {
+  const w = world();
+  for (const table of ["open_cases", "open_case_reports", "open_case_requests", "place_changes"]) w.rows[table] ??= [];
+  w.service = await w.addUser("sentinel-service", ["service"]);
+  w.reviewer = await w.addUser("sentinel-reviewer", ["reviewer"]);
+  return w;
+}
+// a signed-in identity the project never invited: no account row
+const stranger = (n) => ({ auth_subject: "sentinel-stranger-" + n });
+const query = async (w) => (await openCases.inBounds._handler(w.anonymous(), BOUNDS)).cases;
+const byName = (cases, name) => cases.find((c) => c.name === name);
+const importRow = (s) => ({
+  clientRowId: s.id,
+  sourceRef: "sentinel/" + s.id,
+  name: s.record.name,
+  ...(s.record.area_label ? { areaLabel: s.record.area_label } : {}),
+  tradition: s.record.tradition,
+  countryCode: s.record.country_code,
+  location: s.record.location,
+  locationPrecision: s.record.location_precision,
+  radiusM: s.record.radius_m,
+  venueType: s.record.venue_type,
+  sourceWithholds: s.record.source_withholds,
+  sensitivityQueue: s.record.sensitivity_queue,
+  worshipProhibited: s.record.worship_prohibited,
+  reasons: s.record.reasons,
+  creditLabel: s.record.credit.label,
+});
+// the handler is called past the argument validator, so a value the
+// validator would refuse (an unknown precision) reaches the screen, which
+// must hold it as well
+async function importSentinels(w, batch = "sentinel-batch-1") {
+  const out = await openCases.importLeads._handler(w.as(w.service), { importBatchId: batch, rows: SENTINELS.map(importRow) });
+  // a stored case screened under an older version
+  const stale = SENTINELS.find((s) => s.stale_screen_version);
+  const row = w.rows.open_cases.find((c) => c.source_ref === "sentinel/" + stale.id);
+  row.screen = { ...row.screen, version: stale.stale_screen_version };
+  return { out };
+}
+test("import: each sentinel is screened as the fixture says; the withheld are stored held and never served", async () => {
+  const w = await openCaseWorld();
+  const { out } = await importSentinels(w);
+  for (const r of out.results) {
+    const s = SENTINELS.find((x) => x.id === r.clientRowId);
+    assert.equal(r.outcome, s.expect.outcome, s.id);
+    assert.deepEqual(r.codes, s.expect.codes, s.id);
+  }
+  for (const c of w.rows.open_cases) if (c.screen.outcome === "held") assert.equal(c.state, "held", c.name);
+  const cases = await query(w);
+  // the community sentinels are public until a reviewer applies their requests
+  const requested = new Set(SENTINELS.filter((s) => s.request).map((s) => s.record.name));
+  assert.equal(leaks(cases.filter((c) => !requested.has(c.name))), false);
+  for (const s of SENTINELS.filter((x) => x.expect.public === "absent" && !x.request)) assert.equal(byName(cases, s.record.name), undefined, s.id + " is public");
+  assert.ok(byName(cases, "Sentinel Marae"), "the marae is missing");
+  assert.ok(byName(cases, "Te Whare Karakia o Sentinel"), "the whare karakia is missing");
+  for (const c of cases) assert.deepEqual(Object.keys(c).sort(), [...OPEN_CASE_PUBLIC_KEYS].sort());
+});
+
+test("community requests: a reviewer applies mask, jitter and remove, and each holds on the query, a later import and the full export", async () => {
+  const w = await openCaseWorld();
+  await importSentinels(w);
+  // queued requests change nothing until a reviewer applies them
+  for (const s of SENTINELS.filter((x) => x.request)) {
+    const c = w.rows.open_cases.find((x) => x.source_ref === "sentinel/" + s.id);
+    await openCases.requestChange._handler(w.anonymous(), { caseId: "oc-" + c.case_serial, kind: s.request });
+  }
+  assert.ok(byName(await query(w), SENTINELS.find((s) => s.id === "community-removed").record.name), "a queued removal acted before review");
+  for (const r of w.rows.open_case_requests) await openCases.applyRequest._handler(w.as(w.reviewer), { requestId: r._id, apply: true });
+  const cases = await query(w);
+  assert.equal(leaks(cases), false, "a removed or masked sentinel's name is public");
+  for (const s of SENTINELS.filter((x) => x.request)) {
+    const c = w.rows.open_cases.find((x) => x.source_ref === "sentinel/" + s.id);
+    const p = cases.find((x) => x.case_id === "oc-" + c.case_serial);
+    if (s.request === "remove") assert.equal(p, undefined, s.id);
+    if (s.request === "mask") { assert.ok(p, s.id); assert.equal(p.name, null, s.id); }
+    if (s.request === "jitter") {
+      assert.ok(p, s.id);
+      assert.notDeepEqual(p.centre, c.location, s.id);
+      assert.equal(p.draw, "area", s.id);
+    }
+  }
+  // the removed source comes back in a later import: held
+  const removed = SENTINELS.find((s) => s.id === "community-removed");
+  const again = await openCases.importLeads._handler(w.as(w.service), { importBatchId: "sentinel-batch-3", rows: [importRow(removed)] });
+  assert.equal(again.results[0].outcome, "held");
+  assert.equal(leaks(await query(w)), false);
+  // the exports: analysis carries no open case; full carries the marae, marked, and no withheld or removed sentinel
+  const analysis = await openCases.exportRows._handler(w.as(w.reviewer), {});
+  assert.deepEqual(analysis.rows, []);
+  assert.deepEqual((await openCases.exportRows._handler(w.as(w.reviewer), { scope: "analysis" })).rows, []);
+  const full = (await openCases.exportRows._handler(w.as(w.reviewer), { scope: "full" })).rows;
+  assert.equal(leaks(full), false, "a withheld sentinel is in the full export");
+  assert.ok(full.some((r) => r.name === "Sentinel Marae"));
+  for (const r of full) {
+    assert.equal(r.state, "open_case");
+    assert.ok(Array.isArray(r.reasons));
+  }
+  // and the library form of the same rule
+  assert.deepEqual(openCaseExportRows(CASES.map(({ c }) => c), REQUESTS, "analysis"), []);
+  assert.equal(leaks(openCaseExportRows(CASES.map(({ c }) => c), REQUESTS, "full")), false);
+  // exports are not public
+  await assert.rejects(() => openCases.exportRows._handler(w.anonymous(), { scope: "full" }));
+});
+
+test("nomination: a signed-in stranger's screened nomination is public at once; a withheld one is held and its author reads Waiting for a reviewer", async () => {
+  const w = await openCaseWorld();
+  const nominable = SENTINELS.filter((s) => !s.request && !s.stale_screen_version && ["exact", "street", "area"].includes(s.record.location_precision) && !s.record.source_withholds && !s.record.worship_prohibited && s.record.sensitivity_queue === "none");
+  assert.ok(nominable.length >= 8);
+  let n = 0;
+  for (const s of nominable) {
+    const who = stranger(++n);
+    const out = await openCases.nominate._handler(w.as(who), {
+      clientSubmissionId: "sentinel-" + s.id,
+      name: s.record.name,
+      tradition: s.record.tradition,
+      countryCode: s.record.country_code,
+      location: s.record.location,
+      locationPrecision: s.record.location_precision,
+      ...(s.record.area_label ? { areaLabel: s.record.area_label } : {}),
+      venueType: s.record.venue_type,
+      creditKind: "anonymous",
+    });
+    const cases = await query(w);
+    if (s.expect.outcome === "public") {
+      assert.ok(cases.some((c) => c.case_id === out.case_id), s.id + " is not public at once");
+    } else {
+      assert.equal(cases.some((c) => c.case_id === out.case_id), false, s.id + " is public");
+      assert.equal(out.status, "Waiting for a reviewer", s.id);
+      const mine = await openCases.mine._handler(w.as(who), {});
+      assert.equal(mine.cases.find((c) => c.case_id === out.case_id).status, "Waiting for a reviewer", s.id);
+    }
+  }
+  const cases = await query(w);
+  assert.equal(leaks(cases), false);
+  // an anonymous credit names no one
+  for (const c of cases) assert.equal(c.credit.label, null);
+  // signed out, no nomination
+  await assert.rejects(() => openCases.nominate._handler(w.anonymous(), { clientSubmissionId: "sentinel-signed-out", name: "Sentinel Chapel", tradition: "christian", countryCode: "NZ", location: { lat: -41.278, lon: 174.779 }, locationPrecision: "exact", creditKind: "anonymous" }));
+});
+
+test("nomination: past the account cap a nomination is held, not public", async () => {
+  const w = await openCaseWorld();
+  const who = stranger("cap");
+  const outs = [];
+  for (let i = 0; i < openCases.OPEN_CASE_ACCOUNT_CAP + 1; i += 1) {
+    outs.push(await openCases.nominate._handler(w.as(who), { clientSubmissionId: "sentinel-cap-" + i, name: "Sentinel Chapel " + trees(i), tradition: "christian", countryCode: "NZ", location: { lat: -41.278 + i * 0.0005, lon: 174.781 }, locationPrecision: "exact", creditKind: "contributor" }));
+  }
+  const ids = new Set((await query(w)).map((c) => c.case_id));
+  assert.equal(outs.slice(0, -1).every((o) => ids.has(o.case_id)), true);
+  assert.equal(ids.has(outs.at(-1).case_id), false);
+  assert.equal(outs.at(-1).status, "Waiting for a reviewer");
+});
+const trees = (i) => ["Alder", "Birch", "Cedar", "Damson", "Elder", "Fir", "Gorse", "Hazel"][i];
+
+test("report: signed in, a case is hidden at once; signed out, the report only queues", async () => {
+  const w = await openCaseWorld();
+  await importSentinels(w);
+  const marae = (await query(w)).find((c) => c.name === "Sentinel Marae");
+  const karakia = (await query(w)).find((c) => c.name === "Te Whare Karakia o Sentinel");
+  const out = await openCases.report._handler(w.anonymous(), { caseId: karakia.case_id, reason: "wrong_place" });
+  assert.equal(out.hidden, false);
+  assert.ok((await query(w)).some((c) => c.case_id === karakia.case_id), "a signed-out report hid a case");
+  const signed = await openCases.report._handler(w.as(stranger("reporter")), { caseId: marae.case_id, reason: "private_home" });
+  assert.equal(signed.hidden, true);
+  assert.equal((await query(w)).some((c) => c.case_id === marae.case_id), false, "a signed-in report left the case public");
+  assert.equal(w.rows.open_case_reports.length, 2);
+});
