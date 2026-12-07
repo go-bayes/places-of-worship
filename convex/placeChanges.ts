@@ -189,6 +189,14 @@ function cellsNear(p: { lat: number; lon: number }): string[] {
   return [...out];
 }
 
+// the location the place was last released at, generalised, or null when no
+// released change on it was generalised
+async function generalisedLocationOf(ctx: QueryCtx | MutationCtx, placeKey: string): Promise<{ lat: number; lon: number } | null> {
+  const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", placeKey)).collect();
+  const latest = rows.filter((r) => r.state === "released" && r.release?.generalised).sort((a, b) => b.release!.at - a.release!.at)[0];
+  return latest?.release?.generalised?.location ?? null;
+}
+
 // whether any released change on the place was released at a generalised location
 async function releasedGeneralised(ctx: QueryCtx | MutationCtx, placeKey: string): Promise<boolean> {
   const rows = await ctx.db.query("place_changes").withIndex("by_place_key", (q) => q.eq("place_key", placeKey)).collect();
@@ -641,6 +649,12 @@ export const correct = mutation({
     assertSubmissionId(args.clientSubmissionId);
     const released = await changeOrThrow(ctx, args.serial);
     if (released.state !== "released") throw new Error(`Change ${args.serial} is ${released.state}; only a released change is corrected. An open change is withdrawn by its author or declined by a reviewer.`);
+    // on a place released at a generalised location, a contributor's correction
+    // carries what the bundle shows: the generalised location and no label,
+    // and it gives new values rather than restoring the withheld ones
+    const generalisedAt = await generalisedLocationOf(ctx, released.place_key);
+    const guarded = !canReview(user.roles) && (generalisedAt !== null || released.lane === 3);
+    if (guarded && !args.proposal) throw new Error(`Change ${args.serial} was released at a generalised location, so its earlier values are not restored from here. Give the corrected values instead.`);
     let proposal: ProposalEntry[] | undefined = args.proposal;
     if (!proposal) {
       const restorable = released.proposal.filter((p) => p.was !== undefined);
@@ -650,9 +664,9 @@ export const correct = mutation({
     const out = await insertChange(ctx, user, {
       submissionKey: `${user._id}:${args.clientSubmissionId}`,
       placeKey: released.place_key,
-      placeLabel: released.place_label,
+      placeLabel: guarded ? undefined : released.place_label,
       countryCode: released.country_code,
-      location: released.location,
+      location: guarded ? (generalisedAt ?? undefined) : released.location,
       baseVersion: await placeVersion(ctx, released.place_key),
       basis: args.basis,
       proposal,

@@ -78,6 +78,19 @@ test("closure b6: a correction of a place released at a generalised location sta
   await assert.rejects(call("kit-reviewer", "mutation", "placeChanges:decide", { serial: fixed.serial, outcome: "accepted", note: "" }), /lane 3/);
 });
 
+test("closure r1: a contributor's correction of a generalised place carries the generalised location, no label and no restored values", { skip }, async () => {
+  const r = await releasedRestricted();
+  const fixed = await call("kit-ra", "mutation", "placeChanges:correct", { clientSubmissionId: sid(), serial: r.serial, basis: "visited the chapel", proposal: [entry("tradition", "christian", "the board reads Anglican")] });
+  const mine = (await call("kit-ra", "query", "placeChanges:forPlace", { placeKey: r.placeKey })).changes.find((c) => c.serial === fixed.serial);
+  assert.equal(mine.mine, true);
+  assert.equal(mine.place_label, null);
+  assert.deepEqual(mine.location, { lat: Math.round(r.at.lat * 100) / 100, lon: Math.round(r.at.lon * 100) / 100 });
+  assert.ok(!JSON.stringify(mine).includes("Closure chapel"), JSON.stringify(mine));
+  assert.ok(!JSON.stringify(mine).includes(String(r.at.lat)), JSON.stringify(mine));
+  // restoring the withheld values is refused, before any other reason
+  await assert.rejects(call("kit-ra", "mutation", "placeChanges:correct", { clientSubmissionId: sid(), serial: r.serial, basis: "the old values were right" }), /generalised location/);
+});
+
 test("closure b7: a task in a draft batch is in no contributor's overlay; a reviewer still sees it", { skip }, async () => {
   const at = here();
   const taskId = `kit-draft-${randomUUID().slice(0, 8)}`;
