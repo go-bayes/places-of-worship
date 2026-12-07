@@ -68,7 +68,7 @@ test("p1: the portal-kit job runs the preview tests in chromium and webkit, and 
 test("p1: every existing job, the main step and the push triggers stay", () => {
   assert.match(ci, /^on:\n  push:\n    branches: \[main\]\n  pull_request:\n/m);
   for (const job of ["checks", "portal-kit", "rust"]) assert.match(ci, new RegExp(`^  ${job}:\\n    runs-on: ubuntu-latest`, "m"), job);
-  assert.match(ci, /run: node tools\/portal-kit\/run\.mjs --skip-existing --no-timings\n/, "the kit's main step is unchanged");
+  assert.match(ci, /run: node tools\/portal-kit\/run\.mjs --fresh --skip-existing --no-timings\n/, "the kit's main step, on a fresh kit state");
   assert.match(boundary, /^on:\n  pull_request_target:\n  push:\n    branches: \[main\]\n/m, "the public boundary check still runs on push");
   assert.match(boundary, /^  scan:\n/m);
 });

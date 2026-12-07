@@ -124,7 +124,7 @@ jobs:
       - name: kit unit tests, sign-in on the local backend and browser tests
         # the kit unsets the convex deployment variables for every command and
         # refuses any backend that is not on loopback
-        run: node tools/portal-kit/run.mjs --skip-existing --no-timings
+        run: node tools/portal-kit/run.mjs --fresh --skip-existing --no-timings
       - name: preview browser tests in chromium and webkit
         # on a branch preview host the panel never falls back to the portals'
         # key and nothing reaches the live backend (laptop and 375 px, with the
