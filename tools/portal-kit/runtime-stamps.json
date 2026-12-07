@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261213n",
+  "sw_version": "20261213o",
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
@@ -39,9 +39,9 @@
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
-        "20261208w"
+        "20261208x"
       ],
-      "sha256": "47f66a6422cb19c77f9b5df1a26c206d47123eae14c837f48ad0ed7efcb913cf"
+      "sha256": "ec84e12665d281f485d9a47b3e69c98953feb280b0875911559802d8c659278b"
     },
     "apps/global/panel/workos-renew.js": {
       "stamps": [

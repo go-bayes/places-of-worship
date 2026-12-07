@@ -119,12 +119,15 @@
     const clientId = typeof config.workos_client_id === "string" && config.workos_client_id ? config.workos_client_id : null;
     if (CALLBACK_PAGE) return void finishCallback(clientId);
     const saved = savedSession();
-    // sign out: the session on this browser ends, and a workos session ends at workos too
+    // sign out: the session on this browser ends, and a workos session ends at workos too.
+    // workos returns the browser to this preview's own sign-in page (registered as a sign-out
+    // address), never to the application's default sign-out address on the live site
     if (params.has("sign_out")) {
       try { localStorage.removeItem(KEY); } catch {}
       const sid = saved && saved.provider === "workos" ? claimsOf(saved.token)?.sid : null;
       if (sid) {
-        location.replace(`${WORKOS_API}/user_management/sessions/logout?session_id=${encodeURIComponent(sid)}`);
+        const returnTo = `${location.origin}/apps/global/sign-in`;
+        location.replace(`${WORKOS_API}/user_management/sessions/logout?session_id=${encodeURIComponent(sid)}&return_to=${encodeURIComponent(returnTo)}`);
         return;
       }
       state.textContent = "You are signed out on this browser.";

@@ -652,7 +652,7 @@ for (const engine of B6_ENGINES) test(`b6 (${engine}): workos pkce sign-in, rene
 
     // sign-out clears the session and ends it at workos
     await Promise.all([page.waitForURL((u) => u.origin === "https://api.workos.com"), page.goto(`${ALIAS}/apps/global/sign-in.html?sign_out=1`)]);
-    assert.deepEqual(seen.logout, [{ session_id: "session_synthetic" }]);
+    assert.deepEqual(seen.logout, [{ session_id: "session_synthetic", return_to: `${ALIAS}/apps/global/sign-in` }], "workos returns to the preview's own sign-in page, never the live site");
     await page.goto(`${ALIAS}/apps/global/sign-in.html`);
     assert.equal(await page.evaluate(() => localStorage.getItem("powConvexAuth:preview:v1")), null);
     assert.deepEqual([...new Set(seen.other)].filter((o) => !/maptiler|placemap|openstreetmap/.test(o)), []);
