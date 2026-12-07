@@ -1063,7 +1063,7 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   flex: none;
   box-sizing: border-box;
   background: #17202a;
-  border: 2px dashed #f59e0b;
+  border: 2px dashed #8888b0;
   box-shadow: 0 0 0 1px #17202a, inset 0 0 0 2px #a4a6aa;
 }
 :root[data-theme-effective="light"] #counts .dot.dot-open-case {
@@ -1089,7 +1089,7 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   height: 12px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 2px dashed #f59e0b;
+  border: 2px dashed #8888b0;
   box-shadow: 0 0 0 1px #17202a;
 }
 .oc-popup .oc-sub { margin: 10px 0 4px; font-size: var(--fs-chrome); font-weight: 700; }

@@ -8,7 +8,7 @@
 - Map. One checkbox shows possible, former and unconfirmed places together, off by default and remembered; the counts leave them out. Unconfirmed places draw in the tradition's colour with the open-case edge: a point, an area mark with a list, or a hollow pin at a street's centroid that shows its uncertainty circle when clicked. The card opens "Nominated, not yet checked", gives each reason with what would settle it, and offers "Can you help?", "Report this" and "Ask us to change this place". The layer loads after first idle and only when it is on; on religionmap.org it makes no backend call. Pages whose coverage is thin (Fiji and Zambia) invite visitors to nominate a missing place.
 - Signed-in panel. "Can you help?" attaches the open case to the contribute panel, and a nomination placed from it names the case for the reviewer.
 - Import. `tools/open-cases/import.mjs` plans the import of leads against the screen, with a synthetic fixture only; it names no deployment but the preview's and sends nothing in this version.
-- Stamps. The runtime and `region-map.min.css` are at `20261213q`, the signed-in panel at `20261213q`, and the service worker's version is `20261213q`.
+- Stamps. The runtime and `region-map.min.css` are at `20261213r`, the signed-in panel at `20261213q`, and the service worker's version is `20261213r`.
 
 ### 2026-12-08 (batch review backend and preview sign-in)
 

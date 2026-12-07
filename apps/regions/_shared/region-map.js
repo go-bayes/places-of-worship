@@ -4178,7 +4178,7 @@ function syncOpenCases(show) {
   if (!powPanelOn()) return;
   if (show && !openCasesLoad) {
     if (!openCasesIdle) return;
-    openCasesLoad = import(new URL("../regions/_shared/open-cases.js?v=20261208a", new URL(SHARED_BASE, location.href)).href)
+    openCasesLoad = import(new URL("../regions/_shared/open-cases.js?v=20261208b", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start(openCasesHost()))
       .catch((err) => { console.warn("open cases did not load", err); return null; });
   }

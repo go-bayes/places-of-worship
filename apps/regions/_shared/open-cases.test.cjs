@@ -266,7 +266,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.deepEqual(run({ panelOn: true, idle: true, shows: [false] }), [], "switch off: nothing loads");
     const once = run({ panelOn: true, idle: true, shows: [true, false, true] });
     assert.equal(once.length, 1, "one import at most");
-    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261208a");
+    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261208b");
     // the live backend is refused by the development switch, so on the live
     // site the open cases never load
     assert.match(lift("function powPanelOn("), /pastel-goshawk-398/);

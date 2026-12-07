@@ -40,7 +40,11 @@ export const STATUS_WORDS = "Nominated, not yet checked";
 export const NOT_COUNTED_WORDS = "Not counted in the totals until a reviewer confirms it.";
 // the open-case edge: amber dashes with dark gaps, so one of the two holds
 // against a light or a dark basemap
-export const EDGE_AMBER = "#f59e0b";
+// the open-case edge: a grey-violet dash over a dark stroke, chosen to stand at
+// least 10 (ΔE00) from every tradition's colour, the accepted dot's rings and
+// the former ring under normal vision, deuteranopia and protanopia, and 3:1
+// on both the light and the dark legend surfaces (scripts/check_open_case_marks.mjs)
+export const OPEN_CASE_EDGE = "#8888b0";
 export const EDGE_DARK = "#17202a";
 // the centre of a point mark, by theme
 export const CENTRE = { dark: "#17202a", light: "#ffffff" };
@@ -334,7 +338,7 @@ function dashedEdge(ctx, cx, cy, r, width) {
   ctx.strokeStyle = EDGE_DARK;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([width * 1.6, width * 1.2]);
-  ctx.strokeStyle = EDGE_AMBER;
+  ctx.strokeStyle = OPEN_CASE_EDGE;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   ctx.setLineDash([]);
 }
@@ -375,7 +379,7 @@ function streetPinImage(theme) {
   const ctx = /** @type {CanvasRenderingContext2D} */ (el.getContext("2d"));
   const path = () => { ctx.beginPath(); ctx.moveTo(18, 45); ctx.bezierCurveTo(8, 32, 4, 24, 4, 17); ctx.arc(18, 17, 14, Math.PI, 0); ctx.bezierCurveTo(32, 24, 28, 32, 18, 45); ctx.closePath(); };
   ctx.lineWidth = 6; ctx.strokeStyle = EDGE_DARK; path(); ctx.stroke();
-  ctx.lineWidth = 3; ctx.setLineDash([5, 3.5]); ctx.strokeStyle = EDGE_AMBER; path(); ctx.stroke();
+  ctx.lineWidth = 3; ctx.setLineDash([5, 3.5]); ctx.strokeStyle = OPEN_CASE_EDGE; path(); ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = CENTRE[theme] || CENTRE.dark;
   ctx.beginPath(); ctx.arc(18, 17, 4, 0, Math.PI * 2); ctx.fill();
@@ -434,11 +438,11 @@ export function start(host) {
     for (const id of Object.values(OC_SOURCES)) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
     const before = host.beforeId ? host.beforeId() : undefined;
     const vis = { visibility: on ? "visible" : "none" };
-    map.addLayer({ id: OC_LAYERS.areaFill, type: "fill", source: OC_SOURCES.areas, layout: vis, paint: { "fill-color": EDGE_AMBER, "fill-opacity": 0.08 } }, before);
+    map.addLayer({ id: OC_LAYERS.areaFill, type: "fill", source: OC_SOURCES.areas, layout: vis, paint: { "fill-color": OPEN_CASE_EDGE, "fill-opacity": 0.08 } }, before);
     map.addLayer({ id: OC_LAYERS.areaLineDark, type: "line", source: OC_SOURCES.areas, layout: vis, paint: { "line-color": EDGE_DARK, "line-width": 2.5, "line-opacity": 0.7 } }, before);
-    map.addLayer({ id: OC_LAYERS.areaLine, type: "line", source: OC_SOURCES.areas, layout: vis, paint: { "line-color": EDGE_AMBER, "line-width": 2, "line-dasharray": [2, 1.5] } }, before);
-    map.addLayer({ id: OC_LAYERS.circleFill, type: "fill", source: OC_SOURCES.circle, layout: vis, paint: { "fill-color": EDGE_AMBER, "fill-opacity": 0.1 } }, before);
-    map.addLayer({ id: OC_LAYERS.circleLine, type: "line", source: OC_SOURCES.circle, layout: vis, paint: { "line-color": EDGE_AMBER, "line-width": 2, "line-dasharray": [2, 1.5] } }, before);
+    map.addLayer({ id: OC_LAYERS.areaLine, type: "line", source: OC_SOURCES.areas, layout: vis, paint: { "line-color": OPEN_CASE_EDGE, "line-width": 2, "line-dasharray": [2, 1.5] } }, before);
+    map.addLayer({ id: OC_LAYERS.circleFill, type: "fill", source: OC_SOURCES.circle, layout: vis, paint: { "fill-color": OPEN_CASE_EDGE, "fill-opacity": 0.1 } }, before);
+    map.addLayer({ id: OC_LAYERS.circleLine, type: "line", source: OC_SOURCES.circle, layout: vis, paint: { "line-color": OPEN_CASE_EDGE, "line-width": 2, "line-dasharray": [2, 1.5] } }, before);
     const icon = (extra = {}) => ({ ...vis, "icon-allow-overlap": true, "icon-ignore-placement": true, ...extra });
     map.addLayer({ id: OC_LAYERS.badges, type: "symbol", source: OC_SOURCES.badges, layout: icon({ "icon-image": ["get", "icon"] }) }, before);
     map.addLayer({ id: OC_LAYERS.streets, type: "symbol", source: OC_SOURCES.streets, layout: icon({ "icon-image": "oc-street-pin", "icon-anchor": "bottom" }) }, before);
