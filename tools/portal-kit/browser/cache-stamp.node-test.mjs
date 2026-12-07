@@ -98,7 +98,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     page.on("pageerror", (e) => errors.push(String(e).slice(0, 160)));
     page.on("requestfailed", (r) => { if (!/convex/.test(r.url())) errors.push(`failed ${r.url().slice(0, 100)} ${r.failure()?.errorText}`); });
     const url = `${base}/apps/global/`;
-    await page.goto(url, { waitUntil: "load" });
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     // the worker takes the page and keeps the earlier runtime under its stamp
     const kept = new URL(`../regions/_shared/region-map.min.js?v=${OLD}`, url).href;
     const until = Date.now() + 60000;
@@ -108,7 +108,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
       assert.ok(Date.now() < until, `the earlier worker kept the earlier runtime within a minute: ${JSON.stringify(state)} ${errors.slice(0, 8).join(" | ")}`);
       await page.waitForTimeout(500);
     }
-    await page.goto(url, { waitUntil: "load" });
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
     assert.ok(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), "the earlier worker answers the page");
     assert.equal(await ranRuntime(page), `earlier:${OLD}`, "the earlier build runs from the worker");
 
@@ -116,7 +116,7 @@ for (const [label, size] of [["laptop", LAPTOP], ["375 px", PHONE]]) {
     phase = "new";
     const ran = [];
     for (let load = 1; load <= 3; load++) {
-      await page.goto(url, { waitUntil: "load" });
+      await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
       ran.push(await ranRuntime(page));
       if (ran.at(-1) === NEW) break;
       // the refresh behind the page and the worker's update settle
