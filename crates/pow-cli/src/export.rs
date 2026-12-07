@@ -1514,7 +1514,8 @@ fn percent_decoded(text: &str) -> String {
 /// brackets between them, not inside a decimal or a coordinate).
 fn reads_as_personal_detail(text: &str) -> bool {
     let lower = text.to_lowercase();
-    if lower.contains('@')
+    // the full-width and small commercial at read as "@"
+    if lower.contains(['@', '\u{FF20}', '\u{FE6B}'])
         || lower.contains("[at]")
         || lower.contains("(at)")
         || lower.contains(" dot ")
@@ -1746,6 +1747,34 @@ fn publishable_link(link: &str) -> bool {
     !reads_as_personal_detail(&percent_decoded(rest))
 }
 
+/// The decimal places each stated precision keeps (PRECISIONS in
+/// convex/lib/placeChangeRelease.ts, by its words; the two move together).
+const PRECISION_DECIMALS: &[(&str, i32)] = &[
+    ("about 1 km (0.01 degree)", 2),
+    ("about 10 km (0.1 degree)", 1),
+];
+
+/// Whether a location is rounded to the stated precision: the precision is
+/// one the release states, and both coordinates hold no more decimal places
+/// than it keeps.
+fn generalised_at(location: Option<&Value>, precision: &str) -> bool {
+    let Some(decimals) = PRECISION_DECIMALS
+        .iter()
+        .find(|(words, _)| *words == precision)
+        .map(|(_, d)| *d)
+    else {
+        return false;
+    };
+    let scale = 10f64.powi(decimals);
+    let rounded = |key: &str| {
+        location
+            .and_then(|l| l.get(key))
+            .and_then(Value::as_f64)
+            .is_some_and(|x| x.is_finite() && ((x * scale) - (x * scale).round()).abs() < 1e-6)
+    };
+    rounded("lat") && rounded("lon")
+}
+
 /// Field names an object carries outside the allowed list.
 fn unknown_fields<'a>(object: &'a Map<String, Value>, allowed: &[&str]) -> Vec<&'a str> {
     object
@@ -1797,6 +1826,22 @@ fn row_publication_refusals(
         row.get("source_claim").and_then(Value::as_object),
         SOURCE_CLAIM_FIELDS,
     );
+    // the source's record, release, licence and attribution are published as
+    // given, so none may hold an email address, a telephone number or another
+    // personal detail
+    for (name, value) in row
+        .get("source_claim")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        let publishable = matches!(value.as_str(), Some(v) if !reads_as_personal_detail(v));
+        if !publishable {
+            found.push(format!(
+                "source_claim.{name} that is not text or reads as a personal detail"
+            ));
+        }
+    }
     fields(
         &mut found,
         "decision.",
@@ -2021,7 +2066,7 @@ fn verify_place_changes(
             let generalised = row
                 .get("location_precision")
                 .and_then(Value::as_str)
-                .is_some_and(|p| !p.trim().is_empty());
+                .is_some_and(|p| generalised_at(row.get("location"), p));
             if !generalised || declared.len() != 1 {
                 push_error(
                     errors,
@@ -2625,6 +2670,7 @@ mod tests {
         assert!(!verify_bundle(&dir).expect("verify").valid);
 
         restricted["location_precision"] = json!("about 1 km (0.01 degree)");
+        restricted["location"] = json!({"lat": -41.29, "lon": 174.78});
         let dir = unique_temp_dir("place-changes-lane3-alone");
         place_change_bundle(&dir, &[restricted.clone()], &[10005]);
         let report = verify_bundle(&dir).expect("verify");
@@ -2641,12 +2687,75 @@ mod tests {
         assert!(format!("{:?}", report.errors).contains("lane 3"));
     }
 
+    #[test]
+    fn a_lane_three_location_must_be_rounded_to_its_stated_precision() {
+        let cases = [
+            (
+                "about 1 km (0.01 degree)",
+                json!({"lat": -41.2865, "lon": 174.78}),
+                false,
+            ),
+            (
+                "about 1 km (0.01 degree)",
+                json!({"lat": -41.29, "lon": 174.7762}),
+                false,
+            ),
+            (
+                "about 10 km (0.1 degree)",
+                json!({"lat": -41.29, "lon": 174.8}),
+                false,
+            ),
+            (
+                "about 10 km (0.1 degree)",
+                json!({"lat": -41.3, "lon": 174.8}),
+                true,
+            ),
+            (
+                "about 1 km (0.01 degree)",
+                json!({"lat": -41.29, "lon": 174.8}),
+                true,
+            ),
+            ("1 km", json!({"lat": -41.29, "lon": 174.78}), false),
+            ("about 1 km (0.01 degree)", Value::Null, false),
+        ];
+        for (i, (precision, location, valid)) in cases.into_iter().enumerate() {
+            let mut row = released_change(10005);
+            row["lane"] = json!(3);
+            row["location_precision"] = json!(precision);
+            row["location"] = location;
+            let dir = unique_temp_dir(&format!("place-changes-lane3-precision-{i}"));
+            place_change_bundle(&dir, &[row], &[10005]);
+            let report = verify_bundle(&dir).expect("verify");
+            assert_eq!(report.valid, valid, "case {i}: {:?}", report.errors);
+        }
+    }
+
+    #[test]
+    fn a_source_claim_holding_a_contact_detail_is_refused() {
+        for (i, attribution) in [
+            "warden@example.org",
+            "Parish office, phone 021 555 0199",
+            "office (at) example dot org",
+            "warden\u{FF20}example.org",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut row = public_row(10008, 1);
+            row["source_claim"]["attribution"] = json!(attribution);
+            let refusal = refusal_of(row, 10008, &format!("claim-contact-{i}")).expect("refused");
+            assert!(refusal.contains("source_claim.attribution"), "{refusal}");
+        }
+        assert!(refusal_of(public_row(10008, 1), 10008, "claim-clean").is_none());
+    }
+
     /// A row as convex/lib/placeChangePublic.ts writes it, in the given lane.
     fn public_row(serial: i64, lane: i64) -> Value {
         let mut row = released_change(serial);
         row["lane"] = json!(lane);
         if lane == 3 {
             row["location_precision"] = json!("about 1 km (0.01 degree)");
+            row["location"] = json!({"lat": -41.29, "lon": 174.78});
             row["place_label"] = Value::Null;
         } else {
             row["place_label"] = json!("St Synthetic's Church");
