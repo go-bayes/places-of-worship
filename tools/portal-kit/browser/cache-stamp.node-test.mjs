@@ -136,7 +136,12 @@ for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE,
     ctx.on("request", (r) => { if (r.serviceWorker()) inFlight.set(r, `${Math.round((Date.now() - t0) / 1000)}s ${r.method()} ${r.url().split("?")[0].slice(0, 120)}`); });
     ctx.on("requestfinished", (r) => inFlight.delete(r));
     ctx.on("requestfailed", (r) => inFlight.delete(r));
-    const diagnosis = () => `worker states ${JSON.stringify(workerLog.slice(-12))}; worker requests in flight ${inFlight.size}: ${[...inFlight.values()].slice(0, 12).join(" | ")}`;
+    // the events each worker holds open, as the worker counts them
+    let holding = [];
+    const readHolding = async () => {
+      holding = await Promise.all(ctx.serviceWorkers().map((w) => within(5000, w.evaluate(() => ({ version: self.__powMapSw?.version, state: self.serviceWorker?.state, holding: self.__powMapSw?.holding })), "").catch(() => ({ url: w.url().split("?")[0], read: "no answer" }))));
+    };
+    const diagnosis = () => `worker states ${JSON.stringify(workerLog.slice(-12))}; events the workers hold ${JSON.stringify(holding)}; worker requests in flight ${inFlight.size}: ${[...inFlight.values()].slice(0, 12).join(" | ")}`;
     const overrun = setTimeout(() => console.log(`a1 ${engine} ${label}: still at "${step}" after 170 s; ${diagnosis()}`), 170000);
     const page = await ctx.newPage();
     const errors = [];
@@ -170,6 +175,7 @@ for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE,
     step = "the updated worker taking control";
     const takeover = Date.now() + 90000;
     let lastCheck = 0;
+    let waitingSince = null;
     for (;;) {
       const st = await within(15000, page.evaluate(async () => {
         const reg = await navigator.serviceWorker.getRegistration();
@@ -179,10 +185,18 @@ for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE,
       if (workerLog.at(-1)?.st !== seen) workerLog.push({ at: Math.round((Date.now() - t0) / 1000), st: seen });
       if (st.controller === "activated" && st.active === "activated" && !st.installing && !st.waiting && st.shells.length === 1 && st.shells[0] === `pow-map-shell-${SW}`) break;
       assert.ok(Date.now() < takeover, `waited 90 s for the updated worker (${SW}) to activate and take control of the page; ran ${ran.join(", ")}; ${diagnosis()}`);
+      await readHolding();
       if (st.waiting) {
-        // the earlier worker's page goes; the waiting worker may then activate
-        await load(page, url, ran);
-        ran.push(await within(40000, ranRuntime(page), `the page ran no runtime after a load; ran ${ran.join(", ")}`));
+        // the browser activates the waiting worker once the earlier worker
+        // holds no event open, so the page is left idle, as a visitor's page
+        // is (a load in a tight loop keeps the earlier worker busy, a ci-only
+        // failure). should it still wait after 30 s, the page is loaded again
+        waitingSince ??= Date.now();
+        if (Date.now() - waitingSince > 30000) {
+          waitingSince = Date.now();
+          await load(page, url, ran);
+          ran.push(await within(40000, ranRuntime(page), `the page ran no runtime after a load; ran ${ran.join(", ")}`));
+        }
       } else if (Date.now() - lastCheck > 5000) {
         // ask the browser to look for the updated worker
         lastCheck = Date.now();
@@ -220,6 +234,6 @@ for (const [label, size, stall] of [["laptop", LAPTOP, false], ["375 px", PHONE,
     assert.equal(ran.at(-1), NEW, `once the updated worker took control and kept the refreshed page, the next load runs the new runtime (ran: ${ran.join(", ")})`);
     assert.deepEqual(shells, [`pow-map-shell-${SW}`], "only the new worker's page cache is left");
     assert.deepEqual(attempts, [], "no request or socket reaches a hosted backend");
-    console.log(`a1 ${engine} ${label}: loads after the release until the new runtime ran: ${ran.length} (${ran.join(", ")}); worker requests by host ${JSON.stringify(workerHosts)}; worker states ${JSON.stringify(workerLog)}`);
+    console.log(`a1 ${engine} ${label}: loads after the release until the new runtime ran: ${ran.length} (${ran.join(", ")}); worker requests by host ${JSON.stringify(workerHosts)}; worker states ${JSON.stringify(workerLog)}; events the workers hold ${JSON.stringify(holding)}`);
   });
 }

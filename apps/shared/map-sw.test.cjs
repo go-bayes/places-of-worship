@@ -56,7 +56,7 @@ function fakeCaches() {
   });
 }
 
-function load({ network, clientUrls = {} } = {}) {
+function load({ network, clientUrls = {}, quickLimit = false } = {}) {
   const listeners = {};
   const calls = [];
   const registration = { unregistered: false, async unregister() { this.unregistered = true; return true; } };
@@ -76,7 +76,9 @@ function load({ network, clientUrls = {} } = {}) {
     calls.push(url);
     return network(url, init, typeof request === "string" ? null : request);
   };
-  const sandbox = { self, caches, fetch, Request, Response, Headers, URL, console, setTimeout, clearTimeout, Promise };
+  // quickLimit: the worker's 20 s hold on an event passes in 20 ms
+  const timer = quickLimit ? (fn, ms) => setTimeout(fn, ms === 20000 ? 20 : ms) : setTimeout;
+  const sandbox = { self, caches, fetch, Request, Response, Headers, URL, console, setTimeout: timer, clearTimeout, Promise };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
   const run = async (url, opts = {}) => {
@@ -200,6 +202,10 @@ const entries = async (t, kind) => {
     await (await update.caches.open("pow-map-shell-19990101a")).put(page, ok("old"));
     await update.lifecycle("install");
     await update.lifecycle("activate");
+    // the read runs once the worker is active, outside the activate event
+    // (an activating worker answers no request, so a slow read would hold
+    // every page load)
+    await new Promise((r) => setTimeout(r, 20));
     assert.equal(reads(update), 1, "an update reads it once");
     assert.equal(update.registration.unregistered, true, "and withdraws when it says so");
     checks += 3;
@@ -834,6 +840,26 @@ const entries = async (t, kind) => {
     delete c.registration.waiting;
     const after = await c.api.warmUrls([`${ORIGIN}/apps/guides/ra.html`]);
     assert.equal(after.length, 1, "with no update waiting, the warm-up runs");
+    checks += 3;
+  }
+  {
+    // a read that never answers lets go of the event after the limit: the
+    // switch read on a page load, and the refresh behind a kept page
+    let stall = false;
+    const never = new Promise(() => {});
+    const d = load({ quickLimit: true, network: async (url) => {
+      if (url.endsWith("/apps/sw-switch.json")) return never;
+      if (stall) return never;
+      return ok("<!doctype html><title>page</title>", "text/html");
+    } });
+    const page = `${ORIGIN}/apps/global/`;
+    const first = await Promise.race([d.run(page, { navigate: true }).then(() => "settled"), new Promise((r) => setTimeout(() => r("held"), 2000))]);
+    assert.equal(first, "settled", "an unanswered switch read lets go of the page load's event");
+    stall = true;
+    d.api.keptAt.clear();
+    const second = await Promise.race([d.run(page, { navigate: true }).then((r) => (r.response ? "settled" : "no answer")), new Promise((r) => setTimeout(() => r("held"), 2000))]);
+    assert.equal(second, "settled", "a kept page answers and an unanswered refresh behind it lets go of the event");
+    assert.deepEqual({ ...d.api.holding }, { waitUntil: 0, respondWith: 0 }, "and the worker holds no event open");
     checks += 3;
   }
   console.log(`map-sw.test.cjs ok (${checks} checks)`);

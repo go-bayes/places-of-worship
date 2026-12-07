@@ -318,14 +318,14 @@ async function readFresh(route, request, event) {
     if (route.page && response.type === "opaqueredirect") {
       const follow = refreshPage(route, request.url).catch(() => {});
       if (hit) await follow;
-      else event.waitUntil(follow);
+      else extend(event, follow);
     } else {
       await settle(route, response.clone()).catch(() => {});
     }
     return response;
   });
   if (hit) {
-    event.waitUntil(network.catch(() => {}));
+    extend(event, network);
     return hit;
   }
   return network;
@@ -517,7 +517,9 @@ self.addEventListener("activate", (event) => {
     const names = await caches.keys();
     await Promise.all(names.filter((name) => name.startsWith(CACHE_PREFIX) && !current.has(name)).map((name) => caches.delete(name)));
     await self.clients.claim();
-    if (update) await checkSwitch();
+    // not awaited: an activating worker answers no request, so a slow read
+    // would hold every page load; each page load reads the switch again
+    if (update) checkSwitch().catch(() => {});
   })());
 });
 // the signed-in panel's scripts and styles: never kept, and always
@@ -536,16 +538,16 @@ function isPanelFile(request) {
 self.addEventListener("fetch", (event) => {
   if (withdrawn) return;
   if (isPanelFile(event.request)) {
-    event.respondWith(fetch(event.request, { cache: "no-cache" }));
+    answerWith(event, fetch(event.request, { cache: "no-cache" }));
     return;
   }
   const route = routeFor(event.request);
   if (!route) return;
   // an updated worker waiting to take over reads the switch itself once it
   // activates, so this worker starts no read that would hold the update back
-  if (route.page && !superseded()) event.waitUntil(checkSwitch());
-  event.waitUntil(noteRecent(event, route).catch(() => {}));
-  event.respondWith(answer(event, route));
+  if (route.page && !superseded()) extend(event, checkSwitch());
+  extend(event, noteRecent(event, route));
+  answerWith(event, answer(event, route));
 });
 // the page names what it loaded on its first visit, before this worker
 // answered for it, so that a first reload without a connection still finds
@@ -587,6 +589,27 @@ function superseded() {
 // a warm-up fetch gives up after this long, so no request that never answers
 // holds the worker's event open
 const WARM_FETCH_MS = 20000;
+// the events this worker holds open: what each extends (waitUntil) is let go
+// after WARM_FETCH_MS whatever it waits on, so an unanswered read holds
+// back an updated worker for at most that long; a page's own request
+// (respondWith) is counted, never cut short. the counts are read by the
+// portal kit's a1 test
+const holding = { waitUntil: 0, respondWith: 0 };
+function bounded(promise) {
+  let timer;
+  const limit = new Promise((resolve) => { timer = setTimeout(resolve, WARM_FETCH_MS); });
+  return Promise.race([Promise.resolve(promise).catch(() => {}), limit]).finally(() => clearTimeout(timer));
+}
+function extend(event, promise) {
+  holding.waitUntil += 1;
+  event.waitUntil(bounded(promise).finally(() => { holding.waitUntil -= 1; }));
+}
+function answerWith(event, promise) {
+  holding.respondWith += 1;
+  const done = () => { holding.respondWith -= 1; };
+  Promise.resolve(promise).then(done, done);
+  event.respondWith(promise);
+}
 function warmKeep(name, key, href, init = {}) {
   let pending = warming.get(key);
   if (!pending) {
@@ -773,12 +796,12 @@ self.addEventListener("message", (event) => {
   const data = event.data || {};
   if (withdrawn) return;
   if (data.type === "warm-pages" && Array.isArray(data.urls)) {
-    event.waitUntil(warmPages(data.urls).catch(() => {}));
+    extend(event, warmPages(data.urls));
     return;
   }
   if (data.type !== "warm" || !Array.isArray(data.urls)) return;
-  event.waitUntil(keepHeld(data.held, data.empty).then(() => warmFrom(event.source, data.urls, data.loaded)).then(() => warmOpening(data.opening)).catch(() => {}));
+  extend(event, keepHeld(data.held, data.empty).then(() => warmFrom(event.source, data.urls, data.loaded)).then(() => warmOpening(data.opening)));
 });
 
 // for the worker's tests
-self.__powMapSw = { CACHES, CAPS, RECENT, keptAt, routeFor, cacheable, withdrawsCopy, pageCopy, aliasKey, withoutRecent, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, warmUrls, isGlyphRequest, countryPageKey, pageDataFiles, loadedDataFiles, heldFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles, keptLately };
+self.__powMapSw = { version: SW_VERSION, holding, CACHES, CAPS, RECENT, keptAt, routeFor, cacheable, withdrawsCopy, pageCopy, aliasKey, withoutRecent, isMapPage, isGuidePage, pageKey, pageAssets, warmPages, warmUrls, isGlyphRequest, countryPageKey, pageDataFiles, loadedDataFiles, heldFiles, withRecentPage, withRecentFiles, heldKeys, evictable, openingFiles, keptLately };
