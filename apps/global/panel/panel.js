@@ -858,6 +858,21 @@ export async function start(host) {
     }
     function renderItem() {
       const list = byLane[lane];
+      const pending = pages[lane];
+      // an empty first page is not an empty list: the next pages are read
+      // before the panel says nothing is there
+      if (!list.length && pending && !pending.done && (pending.cursor || lane === "blocked")) {
+        const k = lane;
+        const before = pending.cursor;
+        itemEl.innerHTML = `<p class="pow-muted" data-loading="${esc(k)}">Looking for ${esc(LANE_NAMES[k].toLowerCase())}…</p>`;
+        void loadMore(k).then(() => {
+          const after = pages[k];
+          // a page that moved on (or the last page) is shown; a failed read stops here
+          if (lane === k && (byLane[k].length || !after || after.done || after.cursor !== before)) renderItem();
+          else if (lane === k) itemEl.innerHTML = `<p class="pow-muted">Could not load ${esc(LANE_NAMES[k].toLowerCase())}; choose it again to retry.</p>`;
+        });
+        return;
+      }
       if (!list.length) { itemEl.innerHTML = `<p class="pow-muted">Nothing open in ${esc(LANE_NAMES[lane].toLowerCase())}.</p>`; return; }
       index = Math.max(0, Math.min(index, list.length - 1));
       const c = list[index];

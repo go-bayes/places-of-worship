@@ -3,7 +3,8 @@
 // author can do; a release is never offered for either. the reviewer sees the
 // same reason without controls. laptop and 375 px, each engine in
 // POW_KIT_ENGINES; every browser blocks the live backend by dns (chromium),
-// route and websocket route.
+// route and websocket route. also (r4) the blocked filter reads the next
+// pages when the queue's first pages hold no blocked change.
 import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
 import { randomUUID } from "node:crypto";
@@ -116,4 +117,32 @@ for (const engine of ENGINES) {
       await t.ctx.close();
     });
   }
+}
+
+for (const engine of ENGINES) {
+  test(`r4 (${engine}, laptop): the blocked filter reads its own pages when the first pages hold no blocked change, before it says nothing is there`, { skip: skip || absent(engine), timeout: 240000 }, async () => {
+    // no source (c1 fails): blocked, in no lane
+    const made = await as("kit-ra", "mutation", "placeChanges:propose", { clientSubmissionId: `r4-${randomUUID().replace(/-/g, "")}`, placeKey: "new", placeLabel: `Fixture Blocked Hall ${randomUUID().replace(/[^a-f]/g, "").slice(0, 6)}`, location: inland(), baseVersion: "v0", basis: "", proposal: [{ facet: "tradition", value: "christian", reason: "a cross on the gable" }], nearbyKnown: [] });
+    const t = await open(engine, LAPTOP);
+    // the lanes' first pages are answered without their blocked changes, as a
+    // queue whose blocked changes all lie past the first pages would be
+    await t.ctx.route((url) => url.pathname === "/api/query" && url.port === new URL(process.env.POW_KIT_CLOUD).port, async (route) => {
+      const body = route.request().postDataJSON();
+      if (!body || body.path !== "placeChanges:queue" || body.args?.blocked) return route.continue();
+      const res = await route.fetch();
+      const out = await res.json();
+      if (out.status === "success") out.value.items = out.value.items.filter((c) => c.lane === 3 || !(c.lane == null || c.blocked));
+      return route.fulfill({ response: res, json: out });
+    });
+    await signInAs(t.page, "kit-reviewer");
+    const pane = await openQueue(t);
+    await pane.locator('[data-lane="blocked"]').click({ timeout: 30000 });
+    for (let i = 0; i < 300 && !(await pane.locator(`.pow-change[data-serial="${made.serial}"]`).count()); i += 1) {
+      assert.doesNotMatch(await pane.innerText(), /Nothing open in filter/, "the filter said nothing is there before reading its pages");
+      await t.page.keyboard.press("n");
+      await t.page.waitForTimeout(50);
+    }
+    await pane.locator(`.pow-change[data-serial="${made.serial}"]`).waitFor({ timeout: 10000 });
+    await t.ctx.close();
+  });
 }
