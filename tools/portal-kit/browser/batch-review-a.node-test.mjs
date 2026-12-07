@@ -679,7 +679,7 @@ for (const engine of ENGINES) {
       // undone, it returns to Ready
       await t.page.click('[data-act="later"]');
       await t.page.waitForFunction(() => /Saved: Later undone/.test(document.querySelector("#br-status")?.textContent || ""));
-      assert.match(await t.page.locator("#br-card-state").innerText(), /Card 5 of 7 · Ready$/);
+      assert.match(await t.page.locator("#br-card-state").innerText(), /Card 5 of 7 · Ready · Needs you: 4 left$/, "back in Ready, and the Needs you count is the four again");
       // answer the four Needs you cards; after the fourth the panel says so
       for (let i = 0; i < 4; i += 1) await t.page.keyboard.press("k");
       await settled(t.page);
