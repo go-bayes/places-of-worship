@@ -6,6 +6,22 @@ import type { Id } from "./_generated/dataModel";
 
 const role = v.union(v.literal("ra"), v.literal("reviewer"), v.literal("curator"), v.literal("admin"), v.literal("service"), v.literal("pi"));
 
+// a task in a draft batch, with no openstreetmap identity, for the overlay's
+// draft gate (closure b7): returns its task id
+export const draftTask = internalMutation({
+  args: { taskId: v.string(), lat: v.number(), lon: v.number() },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const lead = (await ctx.db.query("users").collect()).find((u) => u.auth_subject?.endsWith("|kit-lead"));
+    if (!lead) throw new Error("kit seed needs the lead");
+    if (!(await ctx.db.query("task_batches").withIndex("by_batch_id", (q) => q.eq("batch_id", "kit-batch-draft")).unique())) {
+      await ctx.db.insert("task_batches", { batch_id: "kit-batch-draft", country_code: "NZ", source_kind: "system_check", target_years: [2026], status: "draft", created_by: lead._id, created_at: now, updated_at: now, notes: "portal kit draft batch" });
+    }
+    await ctx.db.insert("tasks", { task_id: args.taskId, batch_id: "kit-batch-draft", country_code: "NZ", task_type: "missing_from_project_map", name: "Draft batch chapel", geometry: { type: "Point", coordinates: [args.lon, args.lat] }, task_brief: "Synthetic draft-batch place.", source_record_id: args.taskId, source_context: {}, priority: "medium", status: "open", target_years: [2026], created_at: now, updated_at: now, last_event_at: now });
+    return args.taskId;
+  },
+});
+
 export const seed = internalMutation({
   args: {
     users: v.array(v.object({ auth_subject: v.string(), initials: v.string(), display_name: v.string(), roles: v.array(role) })),

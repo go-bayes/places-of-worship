@@ -179,6 +179,13 @@ export function seed(fixture) {
   return run.stdout.trim();
 }
 
+// runs one of the kit seed module's internal functions on the local backend
+export function runKitFunction(name, args) {
+  const run = convexCli(["run", `kitSeed:${name}`, JSON.stringify(args)]);
+  if (run.status !== 0) throw new Error(`portal kit: kitSeed:${name} failed\n${run.stdout}${run.stderr}`);
+  return run.stdout.trim();
+}
+
 export function readFixture() {
   return JSON.parse(readFileSync(join(KIT_DIR, "fixture", "places.json"), "utf8"));
 }
