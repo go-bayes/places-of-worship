@@ -16,7 +16,7 @@
 //   first idle    navigation to the map's first idle
 //   layer drawn   (on only) first idle to the open-case layer present with
 //                 its cases loaded, or the possible rings on the base
-//   pan settle    a 400 px pan to the map's next idle (median of 5 pans)
+//   pan settle    a 400 px pan to its last frame, the tiles loaded (median of 5 pans)
 //   pan frame p90 the 90th centile frame interval during a 600 ms animated pan
 // "on" sets the remembered switch before load and ticks it after the first
 // idle if the page did not, so the base (which remembers nothing) shows its
@@ -103,12 +103,27 @@ async function oneRun(browser, condition, profile) {
     const m = window.map;
     // a map that never settles is recorded as such, not waited on
     const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r("timeout"), ms))]);
+    // settled: the last frame drawn before 300 ms with no frame, the tiles
+    // loaded and the map still (the map's idle event proved unreliable
+    // after a jump in a background page)
+    const settled = (t) => new Promise((resolve) => {
+      let lastRender = performance.now();
+      const onRender = () => { lastRender = performance.now(); };
+      m.on("render", onRender);
+      const check = () => {
+        const now = performance.now();
+        if (now - lastRender >= 300 && !m.isMoving() && m.areTilesLoaded()) { m.off("render", onRender); resolve(lastRender - t); return; }
+        if (now - t > 15000) { m.off("render", onRender); resolve("timeout"); return; }
+        setTimeout(check, 25);
+      };
+      setTimeout(check, 25);
+    });
     const settle = [];
     for (let i = 0; i < 5; i += 1) {
       const t = performance.now();
-      const idle = new Promise((r) => m.once("idle", r));
       m.panBy([i % 2 ? -400 : 400, 0], { duration: 0 });
-      settle.push((await within(idle, 15000)) === "timeout" ? Infinity : performance.now() - t);
+      const got = await settled(t);
+      settle.push(got === "timeout" ? Infinity : got);
     }
     settle.sort((a, b) => a - b);
     // frame intervals during an animated pan
