@@ -1411,6 +1411,8 @@ document.querySelectorAll("#onboard .onboard-fix").forEach((button) => {
       const card = document.getElementById("onboard");
       if (card && card.classList.contains("visible")) return;
       invite.hidden = false;
+      // on a phone the credits fold to their disc, as for the first-visit card
+      if (IS_MOBILE && typeof foldCredits === "function") foldCredits();
     };
     const go = document.getElementById("invite-add-go");
     const dismiss = document.getElementById("invite-add-dismiss");

@@ -296,14 +296,14 @@ function pointImage(colour, theme) {
 }
 // an area badge: the open-case edge round a count
 function badgeImage(label, theme) {
-  const size = 48;
+  const size = 60;
   const ctx = canvas(size);
   const c = size / 2;
   ctx.fillStyle = CENTRE[theme] || CENTRE.dark;
-  ctx.beginPath(); ctx.arc(c, c, 17, 0, Math.PI * 2); ctx.fill();
-  dashedEdge(ctx, c, c, 18, 4);
+  ctx.beginPath(); ctx.arc(c, c, 23, 0, Math.PI * 2); ctx.fill();
+  dashedEdge(ctx, c, c, 24, 5);
   ctx.fillStyle = theme === "light" ? "#17202a" : "#f8fafc";
-  ctx.font = "700 20px system-ui, sans-serif";
+  ctx.font = "700 26px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(label === "9plus" ? "9+" : label, c, c + 1);
@@ -362,8 +362,13 @@ export function start(host) {
     if (map.hasImage("oc-street-pin")) map.removeImage("oc-street-pin");
     map.addImage("oc-street-pin", streetPinImage(theme), { pixelRatio: 2 });
   }
+  let adding = false;
   function addLayers() {
-    if (map.getLayer(OC_LAYERS.points)) return;
+    if (adding || map.getLayer(OC_LAYERS.points)) return;
+    adding = true;
+    try { addLayersNow(); } finally { adding = false; }
+  }
+  function addLayersNow() {
     addImages();
     for (const id of Object.values(OC_SOURCES)) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
     const before = host.beforeId ? host.beforeId() : undefined;
@@ -527,7 +532,15 @@ export function start(host) {
   }) : null;
   if (watch) watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme-effective"] });
   // a style swap drops the layers; they come back on the next idle
-  map.on("styledata", () => { if (on && !map.getLayer(OC_LAYERS.points)) { addLayers(); draw(); } });
+  // (asked on the next frame, since adding a layer fires styledata itself)
+  let styleCheck = 0;
+  map.on("styledata", () => {
+    if (!on || adding || styleCheck) return;
+    styleCheck = setTimeout(() => {
+      styleCheck = 0;
+      if (on && !map.getLayer(OC_LAYERS.points)) { addLayers(); draw(); }
+    }, 0);
+  });
 
   return {
     setOn(next) {

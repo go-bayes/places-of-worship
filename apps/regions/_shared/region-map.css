@@ -1044,3 +1044,153 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   #census-fold-row > #census-switch { flex: 0 0 44px; min-width: 44px; justify-content: center; padding: 0; }
   #census-fold-row > #census-switch .census-switch-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+
+/* ---- open cases: places nominated, not yet checked ----------------------
+   one switch in the key covers the possible or former rings and the open
+   cases; the legend keeps the two apart, one row each under the switch.
+   the open-case swatch is the map's mark: a hollow centre, a ring, and the
+   open-case edge (amber dashes on the dark mark edge) */
+#counts li.count-possible-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: var(--fs-chrome-xs);
+}
+#counts li.count-possible-kind[hidden] { display: none; }
+#counts .dot.dot-open-case {
+  flex: none;
+  box-sizing: border-box;
+  background: #17202a;
+  border: 2px dashed #f59e0b;
+  box-shadow: 0 0 0 1px #17202a, inset 0 0 0 2px #a4a6aa;
+}
+:root[data-theme-effective="light"] #counts .dot.dot-open-case {
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #17202a, inset 0 0 0 2px #64748b;
+}
+/* the card: the status line comes first, above the name */
+.oc-popup .popup-header.oc-header { flex-direction: column; align-items: flex-start; gap: 0; }
+.oc-popup .oc-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: #fbbf24;
+  font-size: var(--fs-chrome-xs);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+:root[data-theme-effective="light"] .oc-popup .oc-status { color: #92400e; }
+.oc-popup .oc-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px dashed #f59e0b;
+  box-shadow: 0 0 0 1px #17202a;
+}
+.oc-popup .oc-sub { margin: 10px 0 4px; font-size: var(--fs-chrome); font-weight: 700; }
+.oc-popup .oc-reasons { margin: 0; padding-left: 18px; }
+.oc-popup .oc-reasons li { margin-bottom: 6px; line-height: 1.4; }
+.oc-popup .oc-reason { display: block; }
+.oc-popup .oc-settles { display: block; color: var(--muted); font-size: var(--fs-chrome-xs); }
+.oc-popup .oc-credit,
+.oc-popup .oc-note { margin: 8px 0 0; color: var(--muted); font-size: var(--fs-chrome-xs); }
+.oc-popup .oc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+.oc-popup .oc-actions .counts-link {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--action, #7fb3e6);
+  font: inherit;
+  font-size: var(--fs-chrome-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.oc-popup .oc-slot:not(:empty) { margin-top: 8px; }
+.oc-popup .oc-slot-text { margin: 0 0 6px; font-size: var(--fs-chrome-xs); }
+.oc-popup .oc-community-form fieldset { margin: 0; padding: 0; border: 0; }
+.oc-popup .oc-community-form legend { margin-bottom: 4px; font-size: var(--fs-chrome-xs); }
+.oc-popup .oc-choice { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.oc-popup .oc-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.oc-popup .oc-list-item {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--chrome-line, rgba(148, 163, 184, 0.25));
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.oc-popup .oc-list-trad { color: var(--muted); font-size: var(--fs-chrome-xs); }
+@media (max-width: 700px) {
+  .oc-popup .oc-actions .counts-link,
+  .oc-popup .oc-actions .panel-action,
+  .oc-popup .oc-choice,
+  .oc-popup .oc-list-item { min-height: 44px; }
+}
+
+/* ---- the invitation to add a missing place ------------------------------
+   one line above the action bar where a page's config marks coverage as
+   thin; dismissed for good on this device */
+.invite-add {
+  position: fixed;
+  left: calc(var(--safe-left, 0px) + 12px);
+  bottom: calc(var(--bar-clear, 80px) + 12px);
+  z-index: 13;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(440px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--r-lg);
+  background: var(--chrome-face);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-chrome);
+  line-height: 1.35;
+}
+.invite-add[hidden] { display: none; }
+.invite-add-text { margin: 0; }
+.invite-add-go {
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--action, #7fb3e6);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.invite-add-dismiss {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  /* a phone keeps the right-hand column for the map's round buttons */
+  .invite-add { width: calc(100vw - 24px - 60px); font-size: 1rem; }
+  .invite-add-go,
+  .invite-add-dismiss { min-height: 44px; }
+  .invite-add-dismiss { width: 44px; height: 44px; }
+}
