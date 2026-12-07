@@ -508,13 +508,13 @@ for (const engine of ENGINES) {
       assert.equal(await focused(), "summary");
       // History, then Esc: back to the card, its title focused
       await t.page.keyboard.press("h");
-      await t.page.locator(".br-timeline").waitFor();
+      await t.page.locator('[data-view="card-history"][aria-pressed="true"]').waitFor();
       await t.page.keyboard.press("Escape");
       await t.page.locator(".br-card").waitFor();
       assert.equal(await focused(), "h3#br-card-title");
       // the card, then Esc: the batch list, the batch focused; then Esc closes the panel
       await t.page.keyboard.press("Escape");
-      await t.page.waitForFunction(() => document.activeElement?.getAttribute("data-batch-id") === "synth-a batch-01");
+      await t.page.waitForFunction(() => document.activeElement?.getAttribute("data-batch-id") === "synth-a batch-01", null, { timeout: 5000 }).catch(async (e) => { throw new Error(`focus after Esc on the card: ${await focused()}; panes ${await t.page.locator(".br-pane").count()}; batch rows ${await t.page.locator(".br-batch").count()} (${String(e).split("\n")[0]})`); });
       assert.equal(await t.page.locator(".br-pane").count(), 1);
       await t.page.keyboard.press("Escape");
       assert.equal(await t.page.locator(".br-pane").count(), 0);

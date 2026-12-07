@@ -962,7 +962,7 @@ export async function openBatchReview(host) {
       const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix"));
       if (fix && !fix.hidden) { fix.hidden = true; focusOn('[data-act="open-fix"]'); return; }
       const details = /** @type {HTMLDetailsElement | null} */ (body.querySelector("#br-details"));
-      if (details && details.open) { details.open = false; /** @type {HTMLElement | null} */ (details.querySelector("summary"))?.focus(); return; }
+      if (details && details.open) { details.open = false; try { localStorage.setItem(DETAILS_KEY, "closed"); } catch {} /** @type {HTMLElement | null} */ (details.querySelector("summary"))?.focus(); return; }
       if (view === "card-history" || view === "batch-history" || view === "signoff") { setView("card"); focusOn("#br-card-title"); return; }
       if (view === "card" && batch) {
         const id = batch.batch_id;
