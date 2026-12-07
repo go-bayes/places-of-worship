@@ -34,13 +34,16 @@ const axeReport = [];
 
 before(async () => { for (const e of ENGINES) if (!absent(e)) browsers[e] = await launch(e); });
 after(async () => {
+  console.log(`routed: ${routed.length} (${[...new Set(routed.map((r) => r.replace(/\?.*$/, "")))].join(", ")})`);
   for (const b of Object.values(browsers)) await b.close();
   if (axeReport.length) writeFileSync(join(OUT, `round5-a-axe-${ENGINES.join("-")}.json`), JSON.stringify(axeReport, null, 2));
   assert.deepEqual(liveAttempts, [], "no request or socket may reach the live backend");
 });
 
 async function open(engine, size) {
-  const opts = { ...(engine === "firefox" ? { ...size, isMobile: undefined } : size), bypassCSP: Boolean(AXE) };
+  // the map's service worker would carry the backend's requests past the
+  // page's routes in webkit: these contexts run without it
+  const opts = { ...(engine === "firefox" ? { ...size, isMobile: undefined } : size), bypassCSP: Boolean(AXE), serviceWorkers: "block" };
   const ctx = await browsers[engine].newContext(opts);
   const requests = [];
   const errors = [];
@@ -116,8 +119,11 @@ async function axeOn(t, surface, selectors) {
   axeReport.push({ engine: t.engine, size: t.phone ? "375 px" : "laptop", surface, ...r });
   return r;
 }
-const bodyOf = (route) => { try { return JSON.parse(route.request().postData() || "{}"); } catch { return {}; } };
-const ok = (value) => ({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "success", value }) });
+const bodyOf = (route) => { routed.push(`${route.request().method()} ${route.request().url()}`); try { return JSON.parse(route.request().postData() || "{}"); } catch { return {}; } };
+// a cross-origin answer: the site and the local backend are on different ports
+const CORS = { "access-control-allow-origin": "*" };
+const ok = (value) => ({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ status: "success", value }) });
+const routed = [];
 const isoDaysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 
 for (const engine of ENGINES) {
@@ -203,7 +209,7 @@ for (const engine of ENGINES) {
           const resp = await route.fetch();
           const json = await resp.json();
           if (json.status === "success") for (const c of json.value.changes) if (c.serial === serial && c.state === "open") c.name_to_confirm = [typed];
-          return route.fulfill({ response: resp, json });
+          return route.fulfill({ response: resp, json, headers: { ...resp.headers(), ...CORS } });
         });
       }
       t.ctx.on("request", (r) => { if (/\/api\/mutation/.test(r.url()) && /placeChanges:confirmName/.test(r.postData() || "")) confirmSent.push(JSON.parse(r.postData()).args); });
