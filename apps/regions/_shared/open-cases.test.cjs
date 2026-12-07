@@ -282,5 +282,40 @@ const placedCase = { ...base, id: "oc_placed_1", location_precision: "reviewer_p
     checks += 5;
   }
 
+  // 10. the project's own route comes before openstreetmap in the
+  // contribute panel
+  {
+    const panel = runtime.slice(runtime.indexOf('<section id="contribute-panel"'), runtime.indexOf("</section>", runtime.indexOf('<section id="contribute-panel"')));
+    const at = (id) => panel.indexOf(`id="${id}"`);
+    assert.ok(at("contribute-report") > 0 && at("contribute-osm-route") > 0);
+    assert.ok(at("contribute-report") < at("contribute-routes"), "the missing-place route first");
+    assert.ok(at("contribute-routes") < at("contribute-osm-route"), "openstreetmap last");
+    checks += 3;
+  }
+
+  // 11. the invitation to add a missing place: only where the config marks
+  // coverage as thin (a synthetic config here), dismissible and remembered
+  {
+    const ctx = vm.createContext({});
+    vm.runInContext(`${runtime.match(/^const INVITE_ADD_WORDS = .*;$/m)[0]}\n${runtime.match(/^const INVITE_ADD_ACTION = .*;$/m)[0]}\n${lift("function inviteAddStorageKey(")}\n${lift("function inviteAddMarkup(")}\n${lift("function inviteAddDismissed(")}\nthis.markup = inviteAddMarkup; this.key = inviteAddStorageKey; this.dismissed = inviteAddDismissed;`, ctx);
+    assert.equal(ctx.markup({ countryCode: "XX" }), "", "no flag, no invitation");
+    const html = ctx.markup({ countryCode: "XX", thinCoverage: true });
+    assert.match(html, /<div id="invite-add" class="invite-add" role="region" aria-label="Add a missing place" hidden>/);
+    assert.match(html.replace(/<[^>]+>/g, ""), /^Know a place of worship that isn't on the map\? Add it here/);
+    assert.match(html, /id="invite-add-dismiss"[^>]*aria-label="Dismiss"/);
+    assert.equal(ctx.key({ countryCode: "XX" }), "pow-xx-invite-add-dismissed");
+    const store = {};
+    ctx.localStorage = { getItem: (k) => store[k] ?? null };
+    assert.equal(ctx.dismissed({ countryCode: "XX" }), false);
+    store["pow-xx-invite-add-dismissed"] = "1";
+    assert.equal(ctx.dismissed({ countryCode: "XX" }), true, "dismissed is remembered");
+    // the button opens the contribute panel at the project's own route
+    const wiring = runtime.slice(runtime.indexOf('const invite = document.getElementById("invite-add");'), runtime.indexOf("// ---- measuring point"));
+    assert.match(wiring, /setContributeOpen\(true/);
+    assert.match(wiring, /localStorage\.setItem\(inviteAddStorageKey\(RC\), "1"\)/);
+    assert.match(wiring, /card\.classList\.contains\("visible"\)\) return;/, "never over the first-visit card");
+    checks += 10;
+  }
+
   console.log(`open cases: ${checks} checks passed`);
 })().catch((err) => { console.error(err); process.exit(1); });

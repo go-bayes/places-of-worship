@@ -90,6 +90,23 @@ function onboardCopy(onboarding) {
 function onboardStorageKey(rc) {
   return rc.onboardStorageKey || `pow-${String(rc.countryCode || "").toLowerCase()}-onboard-dismissed`;
 }
+// the invitation to add a missing place, on a page whose config marks its
+// coverage as thin (thinCoverage): one line and a button into the project's
+// own nomination route, dismissed for good on this device per country
+const INVITE_ADD_WORDS = "Know a place of worship that isn't on the map?";
+const INVITE_ADD_ACTION = "Add it here";
+function inviteAddStorageKey(rc) {
+  return `pow-${String(rc.countryCode || "global").toLowerCase()}-invite-add-dismissed`;
+}
+function inviteAddMarkup(rc) {
+  if (!rc.thinCoverage) return "";
+  return `<div id="invite-add" class="invite-add" role="region" aria-label="Add a missing place" hidden>` +
+    `<p class="invite-add-text">${INVITE_ADD_WORDS} <button type="button" id="invite-add-go" class="invite-add-go">${INVITE_ADD_ACTION}</button></p>` +
+    `<button type="button" id="invite-add-dismiss" class="invite-add-dismiss" aria-label="Dismiss"><span aria-hidden="true">×</span></button></div>`;
+}
+function inviteAddDismissed(rc) {
+  try { return localStorage.getItem(inviteAddStorageKey(rc)) === "1"; } catch { return false; }
+}
 // the first-visit card. config copy is author-controlled html, as elsewhere
 // in this file. the boot copy is the same card, shown at once and inert
 // until the runtime replaces it
@@ -289,6 +306,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     <button type="button" id="report-cancel">Cancel</button>
   </div>
   ${onboardCardMarkup(RC)}
+  ${inviteAddMarkup(RC)}
   <div id="wordmark" class="shell-pill shell-top-right shell-divided">
     ${wordmarkLinks}
     <button id="contribute-toggle" type="button" aria-expanded="false" aria-controls="contribute-panel" title="Correct or add a place">Contribute</button>
@@ -302,15 +320,17 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
       <h2 id="contribute-heading" tabindex="-1">Correct or add a place</h2>
       <button type="button" id="contribute-close" class="panel-close" aria-label="Close"><span aria-hidden="true">×</span></button>
     </div>
-    <div id="contribute-osm-route"></div>
-    <div id="contribute-routes"></div>
-    <!-- a missing place: the invitation comes first, before any pin -->
+    <!-- the project's own route comes first, openstreetmap second: a missing
+         place (the invitation comes first, before any pin), then evidence to
+         the project, then the openstreetmap editor -->
     <div id="contribute-report" class="panel-invited">
       <h3 id="report-missing-heading" class="panel-sub">Report a missing place</h3>
       <p id="report-missing-note" class="invited-note">Sending a missing place to the project needs an invitation. You can place a pin to try it first.</p>
       <div class="invited-actions"><span id="report-missing-join"></span><button type="button" id="report-missing" class="panel-action" aria-describedby="report-missing-note">Try placing a pin</button></div>
     </div>
+    <div id="contribute-routes"></div>
     <p class="panel-note">A reviewer checks each submission against evidence before the record changes.</p>
+    <div id="contribute-osm-route"></div>
     <div id="contribute-minor"></div>
   </section>
   <button id="corner-reset" class="shell-pill shell-top-right" type="button" aria-label="Set North">
@@ -1379,6 +1399,36 @@ document.querySelectorAll("#onboard .onboard-fix").forEach((button) => {
     setContributeOpen(true, contributeGo && contributeGo.getClientRects().length ? contributeGo : contributeToggle);
   });
 });
+
+// the invitation to add a missing place: shown once the map is idle and the
+// first-visit card is away; its button opens the contribute panel, whose
+// first route is the project's own; dismissing it is remembered
+{
+  const invite = document.getElementById("invite-add");
+  if (invite) {
+    const showInvite = () => {
+      if (inviteAddDismissed(RC)) return;
+      const card = document.getElementById("onboard");
+      if (card && card.classList.contains("visible")) return;
+      invite.hidden = false;
+    };
+    const go = document.getElementById("invite-add-go");
+    const dismiss = document.getElementById("invite-add-dismiss");
+    if (go) go.addEventListener("click", () => {
+      setContributeOpen(true, contributeGo && contributeGo.getClientRects().length ? contributeGo : contributeToggle);
+      const nominate = document.getElementById("pow-nominate");
+      const first = nominate || document.getElementById("report-missing");
+      if (first && typeof first.focus === "function") first.focus();
+    });
+    if (dismiss) dismiss.addEventListener("click", () => {
+      invite.hidden = true;
+      try { localStorage.setItem(inviteAddStorageKey(RC), "1"); } catch {}
+      announce("Invitation dismissed.");
+    });
+    map.once("idle", showInvite);
+    document.querySelectorAll("#onboard-dismiss").forEach((b) => b.addEventListener("click", () => setTimeout(showInvite, 0)));
+  }
+}
 
 // ---- measuring point ---------------------------------------------------
 // every distance answers from one reference: the planning pin when down
