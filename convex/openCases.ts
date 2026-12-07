@@ -395,8 +395,7 @@ export const importLeads = mutation({
     const results: { source_ref: string; case_id: string; outcome: string; codes: string[]; repeated: boolean }[] = [];
     for (const r of args.cases) {
       if (!/^[A-Za-z0-9_.:/-]{1,200}$/.test(r.source_ref)) throw new Error("A source reference is malformed.");
-      if (!Number.isFinite(r.radius_m) || r.radius_m < 0 || r.radius_m > 50000 || (r.location_precision !== "exact" && r.radius_m <= 0)) throw new Error("A radius is out of range.");
-      if (!(PLACEMENT_METHODS[r.location_precision] ?? []).includes(r.placement.method)) throw new Error(`A ${r.location_precision} case cannot be placed by ${r.placement.method}.`);
+      if (!Number.isFinite(r.radius_m) || r.radius_m < 0 || r.radius_m > 50000) throw new Error("A radius is out of range.");
       const submissionKey = `import:${args.source_id}:${r.source_ref}`;
       const repeat = await ctx.db.query("open_cases").withIndex("by_submission_key", (q) => q.eq("submission_key", submissionKey)).unique();
       if (repeat) {
@@ -406,9 +405,12 @@ export const importLeads = mutation({
       const now = Date.now();
       const input = { name: r.name.trim(), area_label: r.area_label?.trim() || null, tradition: r.tradition, country_code: r.country_code.trim().toUpperCase(), location_precision: r.location_precision, venue_type: r.venue_type ?? null, source_withholds: r.source_withholds, sensitivity_queue: r.sensitivity_queue ?? "none", worship_prohibited: r.worship_prohibited };
       const screen = screenOpenCase(input);
+      // a placement method that does not suit the precision, or an area or
+      // street case with no radius, cannot be classified: held
+      const placedBy = (PLACEMENT_METHODS[r.location_precision] ?? []).includes(r.placement?.method) && (r.location_precision === "exact" || r.radius_m > 0);
       const removed = requests.some((q) => q.kind === "remove" && q.source_ref === r.source_ref);
-      const outcome = removed ? "held" : screen.outcome;
-      const codes = removed ? [...screen.codes, "community_removed"] : screen.codes;
+      const outcome = removed || !placedBy ? "held" : screen.outcome;
+      const codes = [...screen.codes, ...(!placedBy && !screen.codes.includes("unclassifiable") ? ["unclassifiable"] : []), ...(removed ? ["community_removed"] : [])];
       const placedAt = Date.parse(r.placement.at);
       const serial = await nextSerial(ctx);
       await ctx.db.insert("open_cases", {

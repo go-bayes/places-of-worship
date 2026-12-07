@@ -111,8 +111,8 @@ test("query: each sentinel is present, absent, masked or jittered as the fixture
     // a point carries no radius; an area never draws as a pin
     if (p.draw === "point") assert.equal(p.radius_m, 0, s.id);
     if (c.location_precision === "area") assert.equal(p.draw, "area", s.id);
-    // street places draw as areas until the street-centroid ruling
-    if (c.location_precision === "street") assert.equal(p.draw, "area", s.id);
+    // street places draw as hollow pins at their street's centroid
+    if (c.location_precision === "street") assert.equal(p.draw, "hollow_pin", s.id);
   }
 });
 
@@ -165,28 +165,29 @@ async function openCaseWorld() {
 const stranger = (n) => ({ auth_subject: "sentinel-stranger-" + n });
 const query = async (w) => (await openCases.inBounds._handler(w.anonymous(), BOUNDS)).cases;
 const byName = (cases, name) => cases.find((c) => c.name === name);
+const PLACED_BY = { exact: "source", area: "area_point", street: "street_centroid" };
 const importRow = (s) => ({
-  clientRowId: s.id,
-  sourceRef: "sentinel/" + s.id,
+  source_ref: "sentinel/" + s.id,
   name: s.record.name,
-  ...(s.record.area_label ? { areaLabel: s.record.area_label } : {}),
+  ...(s.record.area_label ? { area_label: s.record.area_label } : {}),
   tradition: s.record.tradition,
-  countryCode: s.record.country_code,
+  country_code: s.record.country_code,
   location: s.record.location,
-  locationPrecision: s.record.location_precision,
-  radiusM: s.record.radius_m,
-  venueType: s.record.venue_type,
-  sourceWithholds: s.record.source_withholds,
-  sensitivityQueue: s.record.sensitivity_queue,
-  worshipProhibited: s.record.worship_prohibited,
+  location_precision: s.record.location_precision,
+  radius_m: s.record.radius_m,
+  placement: { method: PLACED_BY[s.record.location_precision] ?? "area_point", by: "sentinel import", at: "2026-12-08", source: "synthetic sentinel source" },
+  venue_type: s.record.venue_type,
+  source_withholds: s.record.source_withholds,
+  sensitivity_queue: s.record.sensitivity_queue,
+  worship_prohibited: s.record.worship_prohibited,
   reasons: s.record.reasons,
-  creditLabel: s.record.credit.label,
+  credit: { kind: "source", label: s.record.credit.label },
 });
 // the handler is called past the argument validator, so a value the
 // validator would refuse (an unknown precision) reaches the screen, which
 // must hold it as well
 async function importSentinels(w, batch = "sentinel-batch-1") {
-  const out = await openCases.importLeads._handler(w.as(w.service), { importBatchId: batch, rows: SENTINELS.map(importRow) });
+  const out = await openCases.importLeads._handler(w.as(w.service), { source_id: batch, cases: SENTINELS.map(importRow) });
   // a stored case screened under an older version
   const stale = SENTINELS.find((s) => s.stale_screen_version);
   const row = w.rows.open_cases.find((c) => c.source_ref === "sentinel/" + stale.id);
@@ -197,7 +198,7 @@ test("import: each sentinel is screened as the fixture says; the withheld are st
   const w = await openCaseWorld();
   const { out } = await importSentinels(w);
   for (const r of out.results) {
-    const s = SENTINELS.find((x) => x.id === r.clientRowId);
+    const s = SENTINELS.find((x) => "sentinel/" + x.id === r.source_ref);
     assert.equal(r.outcome, s.expect.outcome, s.id);
     assert.deepEqual(r.codes, s.expect.codes, s.id);
   }
@@ -237,7 +238,7 @@ test("community requests: a reviewer applies mask, jitter and remove, and each h
   }
   // the removed source comes back in a later import: held
   const removed = SENTINELS.find((s) => s.id === "community-removed");
-  const again = await openCases.importLeads._handler(w.as(w.service), { importBatchId: "sentinel-batch-3", rows: [importRow(removed)] });
+  const again = await openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-batch-3", cases: [importRow(removed)] });
   assert.equal(again.results[0].outcome, "held");
   assert.equal(leaks(await query(w)), false);
   // the exports: analysis carries no open case; full carries the marae, marked, and no withheld or removed sentinel

@@ -92,7 +92,7 @@ Nothing else leaves the backend: no author, no account key, no evidence link, no
 - `openCases.requestChange({ caseId, kind })`: `kind` is `mask`, `jitter` or `remove`. Anyone may ask; the request queues. A reviewer applies it with `openCases.applyRequest`, and from then on it holds on every path: the query, the card, the list, the import (a removed source reference is held on import) and both exports.
 - `openCases.settle`: a reviewer settles a case (confirmed, declined or withdrawn), which takes it off the layer; restores a hidden or held case (the screen still decides); or holds it.
 - `openCases.reviewQueue`: held and hidden cases, queued reports and queued requests, for reviewers.
-- `openCases.importLeads({ source_id, cases })`: the service account loads up to 100 leads a call, in the shape `tools/open-cases/import.mjs` plans; each is screened first, its placement method must suit its precision (`exact`: `source`; `area`: `area_point`; `street`: `area_point` or `street_centroid`), and a source reference a community asked to remove is held.
+- `openCases.importLeads({ source_id, cases })`: the service account loads up to 100 leads a call, in the shape `tools/open-cases/import.mjs` plans; each is screened first, its placement method must suit its precision (`exact`: `source`; `area`: `area_point`; `street`: `area_point` or `street_centroid`), or it is held as unclassifiable, and a source reference a community asked to remove is held.
 
 Case states: `open` (public when its screen passes), `held` (waiting for a reviewer: the screen held it, its account is at the cap, or a reviewer held it), `hidden` (a signed-in report hid it), `settled`. A held case stays held until a reviewer settles or restores it; an edit never moves it onto the layer.
 

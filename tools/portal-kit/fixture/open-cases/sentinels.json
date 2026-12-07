@@ -591,12 +591,12 @@
     {
       "id": "street-lead",
       "category": "placement",
-      "note": "street cases draw as areas until the street-centroid ruling",
+      "note": "street cases draw as hollow pins at their street's centroid",
       "expect": {
         "outcome": "public",
         "codes": [],
         "public": "present",
-        "draw": "area"
+        "draw": "hollow_pin"
       },
       "record": {
         "name": "Sentinel street lead",
