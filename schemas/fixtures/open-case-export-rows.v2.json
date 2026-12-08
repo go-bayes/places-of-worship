@@ -1,0 +1,350 @@
+{
+  "version": "open-case-screen.v2",
+  "note": "synthetic records only; rows are what convex/lib/openCaseContract.ts exports under the area_only policy, and pow-cli must accept each",
+  "policy": {
+    "unknown_venue": "area_only"
+  },
+  "requests": [
+    {
+      "kind": "mask",
+      "case_serial": 1
+    },
+    {
+      "kind": "jitter",
+      "case_serial": 1
+    },
+    {
+      "kind": "jitter",
+      "case_serial": 4
+    }
+  ],
+  "records": [
+    {
+      "origin": "lead",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "location_precision": "area",
+      "radius_m": 4000,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic"
+      },
+      "screen": {
+        "version": "open-case-screen.v2",
+        "outcome": "public",
+        "codes": [],
+        "at": 0
+      },
+      "state": "open",
+      "created_at": 1796688000000,
+      "case_serial": 1
+    },
+    {
+      "origin": "nomination",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "location_precision": "exact",
+      "radius_m": 0,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "reasons": [
+        "not_yet_checked"
+      ],
+      "credit": {
+        "kind": "contributor"
+      },
+      "screen": {
+        "version": "open-case-screen.v2",
+        "outcome": "public",
+        "codes": [],
+        "at": 0
+      },
+      "state": "open",
+      "created_at": 1796688000000,
+      "case_serial": 2
+    },
+    {
+      "origin": "nomination",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "location_precision": "street",
+      "radius_m": 400,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "reasons": [
+        "location_street"
+      ],
+      "credit": {
+        "kind": "anonymous"
+      },
+      "screen": {
+        "version": "open-case-screen.v2",
+        "outcome": "public",
+        "codes": [],
+        "at": 0
+      },
+      "state": "open",
+      "created_at": 1796688000000,
+      "case_serial": 3
+    },
+    {
+      "origin": "lead",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "location_precision": "area",
+      "radius_m": 4000,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "public",
+      "worship_prohibited": false,
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic"
+      },
+      "screen": {
+        "version": "open-case-screen.v2",
+        "outcome": "public",
+        "codes": [],
+        "at": 0
+      },
+      "state": "open",
+      "created_at": 1796688000000,
+      "case_serial": 4
+    },
+    {
+      "origin": "lead",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "location_precision": "exact",
+      "radius_m": 0,
+      "venue_type": "unknown",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic"
+      },
+      "screen": {
+        "version": "open-case-screen.v2",
+        "outcome": "public",
+        "codes": [],
+        "at": 0
+      },
+      "state": "open",
+      "created_at": 1796688000000,
+      "case_serial": 5
+    }
+  ],
+  "rows": [
+    {
+      "case_id": "oc-1",
+      "state": "open_case",
+      "screen_version": "open-case-screen.v2",
+      "origin": "lead",
+      "name": null,
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location_precision": "area",
+      "centre": {
+        "lat": -41.225,
+        "lon": 174.775
+      },
+      "radius_m": 5000,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "community_requests": [
+        "jitter",
+        "mask"
+      ],
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic",
+        "label": "a synthetic test source"
+      },
+      "opened": "2026-12-08"
+    },
+    {
+      "case_id": "oc-2",
+      "state": "open_case",
+      "screen_version": "open-case-screen.v2",
+      "origin": "nomination",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location_precision": "exact",
+      "centre": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "radius_m": 0,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "community_requests": [],
+      "reasons": [
+        "not_yet_checked"
+      ],
+      "credit": {
+        "kind": "contributor",
+        "key": null,
+        "label": "a contributor"
+      },
+      "opened": "2026-12-08"
+    },
+    {
+      "case_id": "oc-3",
+      "state": "open_case",
+      "screen_version": "open-case-screen.v2",
+      "origin": "nomination",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location_precision": "street",
+      "centre": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "radius_m": 400,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "community_requests": [],
+      "reasons": [
+        "location_street"
+      ],
+      "credit": {
+        "kind": "anonymous",
+        "key": null,
+        "label": null
+      },
+      "opened": "2026-12-08"
+    },
+    {
+      "case_id": "oc-4",
+      "state": "open_case",
+      "screen_version": "open-case-screen.v2",
+      "origin": "lead",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location_precision": "area",
+      "centre": {
+        "lat": -41.225,
+        "lon": 174.775
+      },
+      "radius_m": 5000,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "public",
+      "worship_prohibited": false,
+      "community_requests": [
+        "jitter"
+      ],
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic",
+        "label": "a synthetic test source"
+      },
+      "opened": "2026-12-08"
+    },
+    {
+      "case_id": "oc-5",
+      "state": "open_case",
+      "screen_version": "open-case-screen.v2",
+      "origin": "lead",
+      "name": "Synthetic Fellowship",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location_precision": "area",
+      "centre": {
+        "lat": -41.225,
+        "lon": 174.775
+      },
+      "radius_m": 5000,
+      "venue_type": "unknown",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "community_requests": [],
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse",
+        "venue_unknown"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic",
+        "label": "a synthetic test source"
+      },
+      "opened": "2026-12-08"
+    }
+  ]
+}

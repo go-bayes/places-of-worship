@@ -159,3 +159,9 @@ test("the full export is built from the stored case: its withholding fields and 
   assert.deepEqual(openCaseExportRows([record({ sensitivity_queue: "private" })], [], "full"), []);
   assert.deepEqual(openCaseExportRows([record({ country_code: "XX" })], [], "full"), []);
 });
+
+test("the shared export rows: these records export exactly these rows (pow-cli accepts each, in crates/pow-cli/src/export.rs)", () => {
+  const shared = JSON.parse(readFileSync(new URL("../../schemas/fixtures/open-case-export-rows.v2.json", import.meta.url), "utf8"));
+  assert.equal(shared.version, OPEN_CASE_SCREEN_VERSION);
+  assert.deepEqual(openCaseExportRows(shared.records, shared.requests, "full", shared.policy), shared.rows);
+});

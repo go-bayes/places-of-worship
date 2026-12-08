@@ -2468,24 +2468,25 @@ const OPEN_CASE_TRADITIONS: [&str; 10] = [
     "unknown",
 ];
 const OPEN_CASE_PRECISIONS: [&str; 4] = ["exact", "street", "area", "reviewer_placed"];
-const OPEN_CASE_VENUES: [&str; 6] = [
+const OPEN_CASE_VENUES: [&str; 5] = [
     "worship_building",
     "marae",
     "whare_karakia",
     "shared_venue",
     "home",
-    "unknown",
 ];
-const OPEN_CASE_QUEUES: [&str; 3] = ["none", "public", "private"];
-const OPEN_CASE_HOLD_ORDER: [&str; 6] = [
+/// The sensitivity queues that let a case out; a missing queue holds.
+const OPEN_CASE_OPEN_QUEUES: [&str; 2] = ["none", "public"];
+const OPEN_CASE_HOLD_ORDER: [&str; 7] = [
     "private_home",
     "source_withholds",
     "sensitivity_private",
     "worship_concealed",
     "jurisdiction_not_cleared",
+    "venue_unknown",
     "unclassifiable",
 ];
-const OPEN_CASE_REASONS: [&str; 7] = [
+const OPEN_CASE_REASONS: [&str; 8] = [
     "not_yet_checked",
     "location_coarse",
     "location_street",
@@ -2493,61 +2494,119 @@ const OPEN_CASE_REASONS: [&str; 7] = [
     "name_unconfirmed",
     "status_unknown",
     "identity_unresolved",
+    "venue_unknown",
 ];
-const OPEN_CASE_EXPORT_KEYS: [&str; 15] = [
+/// The credit table (convex/lib/openCaseContract.ts, SOURCE_CREDIT_LABELS):
+/// a source is credited by a key, and its public label comes from here only.
+const OPEN_CASE_SOURCE_CREDITS: [(&str, &str); 6] = [
+    ("public_directory", "a public directory"),
+    ("denomination_list", "a denomination's own list"),
+    ("news_report", "a news report"),
+    ("community_listing", "a community listing"),
+    ("project_search", "the project's own search"),
+    ("synthetic", "a synthetic test source"),
+];
+const OPEN_CASE_CONTRIBUTOR_LABEL: &str = "a contributor";
+const OPEN_CASE_JITTER_RADIUS_M: f64 = 5000.0;
+const OPEN_CASE_EXPORT_KEYS: [&str; 19] = [
     "case_id",
-    "name",
-    "tradition",
-    "location_precision",
-    "draw",
-    "centre",
-    "radius_m",
-    "area_label",
-    "reasons",
-    "credit",
-    "origin",
-    "opened",
     "state",
     "screen_version",
+    "origin",
+    "name",
+    "area_label",
+    "tradition",
     "country_code",
+    "location_precision",
+    "centre",
+    "radius_m",
+    "venue_type",
+    "source_withholds",
+    "sensitivity_queue",
+    "worship_prohibited",
+    "community_requests",
+    "reasons",
+    "credit",
+    "opened",
 ];
 
-/// The c9 words (convex/lib/placeChangeChecks.ts, holdsSensitiveWords).
+/// The c9 words (convex/lib/placeChangeChecks.ts, holdsSensitiveWords),
+/// read in the text as given and after NFKC normalisation, as TypeScript does.
 fn open_case_sensitive_words(text: &str) -> bool {
     use std::sync::OnceLock;
+    use unicode_normalization::UnicodeNormalization;
     static WORDS: OnceLock<regex::Regex> = OnceLock::new();
     let words = WORDS.get_or_init(|| {
         regex::Regex::new(r"(?i)\b(restricted|w[aā]hi tapu|secret|private residence|house church in a home|do not publish|sacred site)\b")
             .expect("the sensitive-word pattern compiles")
     });
-    words.is_match(text)
+    let normal: String = text.nfkc().collect();
+    words.is_match(text) || words.is_match(&normal)
 }
 
-/// Whether a name or a label reads as a home, a household, an address or a person.
+/// Whether a name or a label reads as a home, a household, an address or a
+/// person, in the text as given or after NFKC normalisation.
 fn open_case_text_holds(text: &str) -> bool {
-    rules_label_refusal(text).is_some() || reads_as_personal_detail(text)
+    use unicode_normalization::UnicodeNormalization;
+    let normal: String = text.nfkc().collect();
+    [text, normal.as_str()]
+        .iter()
+        .any(|t| rules_label_refusal(t).is_some() || reads_as_personal_detail(t))
 }
 
-/// A flag holds unless it is absent, null or plainly false.
+/// A flag holds unless it is plainly false: a missing or null flag holds.
 fn open_case_flag_holds(value: Option<&Value>) -> bool {
-    !matches!(value, None | Some(Value::Null) | Some(Value::Bool(false)))
+    !matches!(value, Some(Value::Bool(false)))
 }
 
-/// The open-case screen: `(public, hold codes in their fixed order)`.
+/// A venue nobody classified: missing, null or "unknown".
+fn open_case_venue_unknown(value: Option<&Value>) -> bool {
+    match value {
+        None | Some(Value::Null) => true,
+        Some(Value::String(v)) => v == "unknown",
+        Some(_) => false,
+    }
+}
+
+/// The screen's policy for a venue nobody classified (convex/lib/openCaseContract.ts,
+/// ScreenPolicy): held by default; `area_only` lets it out at area precision only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OpenCaseVenuePolicy {
+    Hold,
+    AreaOnly,
+}
+
+#[cfg(test)]
+impl OpenCaseVenuePolicy {
+    fn from_value(policy: Option<&Value>) -> Self {
+        match policy
+            .and_then(|p| p.get("unknown_venue"))
+            .and_then(Value::as_str)
+        {
+            Some("area_only") => Self::AreaOnly,
+            _ => Self::Hold,
+        }
+    }
+}
+
+/// The open-case screen under the default policy.
+#[cfg(test)]
 fn open_case_screen(input: &Map<String, Value>) -> (bool, Vec<&'static str>) {
+    let (public, codes, _) = open_case_screen_with(input, OpenCaseVenuePolicy::Hold);
+    (public, codes)
+}
+
+/// The open-case screen: `(public, hold codes in their fixed order, area only)`.
+fn open_case_screen_with(
+    input: &Map<String, Value>,
+    policy: OpenCaseVenuePolicy,
+) -> (bool, Vec<&'static str>, bool) {
     let mut codes: BTreeSet<&'static str> = BTreeSet::new();
     let text = |key: &str| -> Option<String> {
         match input.get(key) {
             None | Some(Value::Null) => Some(String::new()),
             Some(Value::String(s)) => Some(s.trim().to_owned()),
             Some(_) => None,
-        }
-    };
-    let in_list = |key: &str, list: &[&str], absent: &str| -> bool {
-        match input.get(key) {
-            None | Some(Value::Null) => list.contains(&absent),
-            Some(Value::String(s)) => list.contains(&s.as_str()),
-            Some(_) => false,
         }
     };
     let name = text("name");
@@ -2569,7 +2628,11 @@ fn open_case_screen(input: &Map<String, Value>) -> (bool, Vec<&'static str>) {
     {
         codes.insert("unclassifiable");
     }
-    if !in_list("venue_type", &OPEN_CASE_VENUES, "unknown") {
+    let venue = input.get("venue_type");
+    let venue_unknown = open_case_venue_unknown(venue);
+    if !venue_unknown
+        && !matches!(venue, Some(Value::String(v)) if OPEN_CASE_VENUES.contains(&v.as_str()))
+    {
         codes.insert("unclassifiable");
     }
     let country = match input.get("country_code") {
@@ -2581,7 +2644,7 @@ fn open_case_screen(input: &Map<String, Value>) -> (bool, Vec<&'static str>) {
     } else if !OPEN_CASE_COUNTRIES.contains(&country.as_str()) {
         codes.insert("jurisdiction_not_cleared");
     }
-    let home_venue = matches!(input.get("venue_type"), Some(Value::String(v)) if v == "home");
+    let home_venue = matches!(venue, Some(Value::String(v)) if v == "home");
     let name_holds = name
         .as_deref()
         .is_some_and(|n| !n.is_empty() && open_case_text_holds(n));
@@ -2591,15 +2654,18 @@ fn open_case_screen(input: &Map<String, Value>) -> (bool, Vec<&'static str>) {
     if home_venue || name_holds || label_holds {
         codes.insert("private_home");
     }
+    let area_only = venue_unknown && policy == OpenCaseVenuePolicy::AreaOnly;
+    if venue_unknown && !area_only {
+        codes.insert("venue_unknown");
+    }
     if open_case_flag_holds(input.get("source_withholds")) {
         codes.insert("source_withholds");
     }
     if open_case_flag_holds(input.get("worship_prohibited")) {
         codes.insert("worship_concealed");
     }
-    let queue_private =
-        matches!(input.get("sensitivity_queue"), Some(Value::String(q)) if q == "private");
-    if !in_list("sensitivity_queue", &OPEN_CASE_QUEUES, "none") || queue_private {
+    if !matches!(input.get("sensitivity_queue"), Some(Value::String(q)) if OPEN_CASE_OPEN_QUEUES.contains(&q.as_str()))
+    {
         codes.insert("sensitivity_private");
     }
     let sensitive = name.as_deref().is_some_and(open_case_sensitive_words)
@@ -2612,12 +2678,40 @@ fn open_case_screen(input: &Map<String, Value>) -> (bool, Vec<&'static str>) {
         .copied()
         .filter(|c| codes.contains(c))
         .collect();
-    (ordered.is_empty(), ordered)
+    let public = ordered.is_empty();
+    (public, ordered, public && area_only)
 }
 
-/// Why an exported open-case row may not go out: an unknown key, a state
-/// other than open_case, an old screen version, or a name, label,
-/// tradition, precision or reason the screen would not let out.
+/// Why a row's credit may not go out: a source must name a key from the
+/// credit table and carry that key's label; a contributor carries the
+/// contributor label; an anonymous credit carries none. No other text.
+fn open_case_credit_refusal(credit: Option<&Value>) -> Option<String> {
+    let Some(Value::Object(credit)) = credit else {
+        return Some("has no structured credit".to_owned());
+    };
+    if let Some(key) = unknown_fields(credit, &["kind", "key", "label"]).first() {
+        return Some(format!(
+            "has a credit field {key} outside kind, key and label"
+        ));
+    }
+    let key = credit.get("key").unwrap_or(&Value::Null);
+    let label = credit.get("label").unwrap_or(&Value::Null);
+    let ok = match credit.get("kind").and_then(Value::as_str) {
+        Some("source") => OPEN_CASE_SOURCE_CREDITS
+            .iter()
+            .any(|(k, l)| key.as_str() == Some(*k) && label.as_str() == Some(*l)),
+        Some("contributor") => key.is_null() && label.as_str() == Some(OPEN_CASE_CONTRIBUTOR_LABEL),
+        Some("anonymous") => key.is_null() && label.is_null(),
+        _ => false,
+    };
+    (!ok).then(|| "has a credit that is not a key and label from the credit table".to_owned())
+}
+
+/// Why an exported open-case row may not go out: an unknown or missing key,
+/// a state other than open_case, an old screen version, a withholding field
+/// that is not clear, a name, label, tradition, precision or reason the
+/// screen would not let out, a community request not applied as recorded,
+/// or a credit outside the credit table.
 fn open_case_row_refusals(row: &Map<String, Value>) -> Vec<String> {
     let mut out = Vec::new();
     for key in unknown_fields(row, &OPEN_CASE_EXPORT_KEYS) {
@@ -2625,20 +2719,52 @@ fn open_case_row_refusals(row: &Map<String, Value>) -> Vec<String> {
             "carries the field {key}, which an open-case row never holds"
         ));
     }
+    for key in OPEN_CASE_EXPORT_KEYS {
+        if !row.contains_key(key) {
+            out.push(format!("lacks the field {key}"));
+        }
+    }
     if row.get("state").and_then(Value::as_str) != Some("open_case") {
         out.push("is not marked state open_case".to_owned());
     }
     if row.get("screen_version").and_then(Value::as_str) != Some(OPEN_CASE_SCREEN_VERSION) {
         out.push(format!("was not screened under {OPEN_CASE_SCREEN_VERSION}"));
     }
-    // the row's own fields through the mirrored screen: a name or a label it
-    // holds, an unknown tradition or precision, or a country not cleared
-    let screened: Map<String, Value> = [
+    // the community requests applied: mask and jitter only (a removed case
+    // is never exported), each once, in order
+    let requests: Option<Vec<&str>> = match row.get("community_requests") {
+        Some(Value::Array(items)) => items.iter().map(Value::as_str).collect(),
+        _ => None,
+    };
+    let requests = match requests {
+        Some(list)
+            if list.iter().all(|k| *k == "mask" || *k == "jitter")
+                && list.windows(2).all(|w| w[0] < w[1]) =>
+        {
+            list
+        }
+        _ => {
+            out.push("has community requests other than mask and jitter, once each".to_owned());
+            Vec::new()
+        }
+    };
+    let masked = requests.contains(&"mask");
+    let jittered = requests.contains(&"jitter");
+    let venue_unknown = open_case_venue_unknown(row.get("venue_type"));
+    // the row's own fields through the mirrored screen. a masked case
+    // carries name null, and is screened on its label and fields alone; a
+    // venue nobody classified is screened under the area_only policy and
+    // must then be at area precision with the reason venue_unknown
+    let mut screened: Map<String, Value> = [
         "name",
         "area_label",
         "tradition",
         "location_precision",
         "country_code",
+        "venue_type",
+        "source_withholds",
+        "sensitivity_queue",
+        "worship_prohibited",
     ]
     .iter()
     .filter_map(|key| {
@@ -2646,19 +2772,52 @@ fn open_case_row_refusals(row: &Map<String, Value>) -> Vec<String> {
             .map(|value| ((*key).to_owned(), value.clone()))
     })
     .collect();
-    let (public, codes) = open_case_screen(&screened);
+    match row.get("name") {
+        Some(Value::Null) if masked => {
+            screened.insert("name".to_owned(), Value::String("masked".to_owned()));
+        }
+        Some(Value::Null) => out.push("has name null but no mask request".to_owned()),
+        Some(Value::String(_)) if masked => {
+            out.push("names a case its community asked to mask".to_owned());
+        }
+        _ => {}
+    }
+    let policy = if venue_unknown {
+        OpenCaseVenuePolicy::AreaOnly
+    } else {
+        OpenCaseVenuePolicy::Hold
+    };
+    let (public, codes, _) = open_case_screen_with(&screened, policy);
     if !public {
         out.push(format!(
             "is held by the open-case screen ({})",
             codes.join(", ")
         ));
     }
+    let precision = row.get("location_precision").and_then(Value::as_str);
+    let radius = row.get("radius_m").and_then(Value::as_f64).unwrap_or(0.0);
+    if (jittered || venue_unknown)
+        && (precision != Some("area") || radius < OPEN_CASE_JITTER_RADIUS_M)
+    {
+        out.push(format!(
+            "is jittered or of unknown venue but not at area precision of {OPEN_CASE_JITTER_RADIUS_M} m or more"
+        ));
+    }
     match row.get("reasons") {
         Some(Value::Array(reasons))
             if reasons
                 .iter()
-                .all(|r| r.as_str().is_some_and(|r| OPEN_CASE_REASONS.contains(&r))) => {}
+                .all(|r| r.as_str().is_some_and(|r| OPEN_CASE_REASONS.contains(&r))) =>
+        {
+            let carries = reasons.iter().any(|r| r.as_str() == Some("venue_unknown"));
+            if venue_unknown && !carries {
+                out.push("is of unknown venue without the reason venue_unknown".to_owned());
+            }
+        }
         _ => out.push("has a reason outside the open-case codes".to_owned()),
+    }
+    if let Some(refusal) = open_case_credit_refusal(row.get("credit")) {
+        out.push(refusal);
     }
     out
 }
@@ -2725,8 +2884,12 @@ mod tests {
         for row in fixture["rows"].as_array().expect("rows") {
             let label = row["label"].as_str().expect("label");
             let input = row["input"].as_object().expect("input");
-            let (public, codes) = open_case_screen(input);
+            let policy = OpenCaseVenuePolicy::from_value(row.get("policy"));
+            let (public, codes, area_only) = open_case_screen_with(input, policy);
             assert_eq!(public, row["outcome"] == "public", "{label}");
+            if let Some(expected) = row.get("area_only").and_then(Value::as_bool) {
+                assert_eq!(area_only, expected, "{label}");
+            }
             let expected: Vec<&str> = row["codes"]
                 .as_array()
                 .expect("codes")
@@ -2769,7 +2932,7 @@ mod tests {
 
     #[test]
     fn an_open_case_row_is_refused_outside_its_contract() {
-        let good = json!({"case_id": "oc-1", "name": "Synthetic Fellowship", "tradition": "christian", "location_precision": "area", "draw": "area", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 1500, "area_label": "Kahurangi Valley", "reasons": ["location_coarse"], "credit": {"kind": "source", "label": "a synthetic source"}, "origin": "lead", "opened": "2026-12-08", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "country_code": "NZ"});
+        let good = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "lead", "name": "Synthetic Fellowship", "area_label": "Kahurangi Valley", "tradition": "christian", "country_code": "NZ", "location_precision": "area", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 1500, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": ["location_coarse"], "credit": {"kind": "source", "key": "synthetic", "label": "a synthetic test source"}, "opened": "2026-12-08"});
         assert!(open_case_row_refusals(good.as_object().unwrap()).is_empty());
         let mut home = good.as_object().unwrap().clone();
         home.insert(
@@ -2781,10 +2944,148 @@ mod tests {
         assert_eq!(open_case_row_refusals(&home).len(), 3);
     }
 
+    fn open_case_row_with(changes: Value) -> Map<String, Value> {
+        let mut row = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "lead", "name": "Synthetic Fellowship", "area_label": "Kahurangi Valley", "tradition": "christian", "country_code": "NZ", "location_precision": "area", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 1500, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": ["location_coarse"], "credit": {"kind": "source", "key": "synthetic", "label": "a synthetic test source"}, "opened": "2026-12-08"}).as_object().unwrap().clone();
+        for (k, v) in changes.as_object().unwrap() {
+            row.insert(k.clone(), v.clone());
+        }
+        row
+    }
+
+    #[test]
+    fn an_open_case_row_must_carry_clear_withholding_fields() {
+        for (field, value) in [
+            ("source_withholds", json!(true)),
+            ("source_withholds", Value::Null),
+            ("worship_prohibited", json!(true)),
+            ("sensitivity_queue", json!("private")),
+            ("sensitivity_queue", Value::Null),
+            ("venue_type", json!("home")),
+        ] {
+            let row = open_case_row_with(json!({ field: value }));
+            assert!(!open_case_row_refusals(&row).is_empty(), "{field}");
+        }
+        let mut missing = open_case_row_with(json!({}));
+        missing.remove("source_withholds");
+        assert!(!open_case_row_refusals(&missing).is_empty());
+    }
+
+    #[test]
+    fn an_open_case_row_holds_its_community_requests() {
+        let masked = open_case_row_with(json!({"name": null, "community_requests": ["mask"]}));
+        assert!(
+            open_case_row_refusals(&masked).is_empty(),
+            "{:?}",
+            open_case_row_refusals(&masked)
+        );
+        let unmasked = open_case_row_with(json!({"community_requests": ["mask"]}));
+        assert!(
+            !open_case_row_refusals(&unmasked).is_empty(),
+            "a masked case names itself"
+        );
+        let null_name = open_case_row_with(json!({"name": null}));
+        assert!(
+            !open_case_row_refusals(&null_name).is_empty(),
+            "name null without a mask"
+        );
+        let jitter =
+            open_case_row_with(json!({"community_requests": ["jitter"], "radius_m": 5000}));
+        assert!(
+            open_case_row_refusals(&jitter).is_empty(),
+            "{:?}",
+            open_case_row_refusals(&jitter)
+        );
+        let tight = open_case_row_with(json!({"community_requests": ["jitter"], "radius_m": 400}));
+        assert!(
+            !open_case_row_refusals(&tight).is_empty(),
+            "a jittered case drawn tight"
+        );
+        let removed = open_case_row_with(json!({"community_requests": ["remove"]}));
+        assert!(
+            !open_case_row_refusals(&removed).is_empty(),
+            "a removed case exported"
+        );
+        let unknown = open_case_row_with(
+            json!({"venue_type": "unknown", "radius_m": 5000, "reasons": ["location_coarse", "venue_unknown"]}),
+        );
+        assert!(
+            open_case_row_refusals(&unknown).is_empty(),
+            "{:?}",
+            open_case_row_refusals(&unknown)
+        );
+        let unknown_point = open_case_row_with(
+            json!({"venue_type": "unknown", "location_precision": "exact", "radius_m": 0, "reasons": ["venue_unknown"]}),
+        );
+        assert!(
+            !open_case_row_refusals(&unknown_point).is_empty(),
+            "an unknown venue as a point"
+        );
+    }
+
+    #[test]
+    fn an_open_case_row_credit_comes_from_the_table() {
+        let url = "https://social.example/u/synthetic-person";
+        for credit in [
+            json!({"kind": "source", "key": "synthetic", "label": url}),
+            json!({"kind": "source", "key": url, "label": "a synthetic test source"}),
+            json!({"kind": "source", "label": "a synthetic test source"}),
+            json!({"kind": "contributor", "key": null, "label": url}),
+            json!({"kind": "anonymous", "key": null, "label": "x"}),
+            json!({"kind": "source", "key": "synthetic", "label": "a synthetic test source", "url": url}),
+            json!(url),
+        ] {
+            let row = open_case_row_with(json!({ "credit": credit }));
+            assert!(!open_case_row_refusals(&row).is_empty(), "{credit}");
+        }
+        for credit in [
+            json!({"kind": "contributor", "key": null, "label": "a contributor"}),
+            json!({"kind": "anonymous", "key": null, "label": null}),
+        ] {
+            let row = open_case_row_with(json!({ "credit": credit }));
+            assert!(open_case_row_refusals(&row).is_empty(), "{credit}");
+        }
+    }
+
+    #[test]
+    fn pow_cli_accepts_every_row_convex_exports_for_the_shared_records() {
+        let shared: Value = serde_json::from_str(include_str!(
+            "../../../schemas/fixtures/open-case-export-rows.v2.json"
+        ))
+        .expect("the shared export rows are JSON");
+        let rows = shared["rows"].as_array().expect("rows");
+        assert_eq!(rows.len(), 5);
+        let mut bytes = Vec::new();
+        for row in rows {
+            let refusals = open_case_row_refusals(row.as_object().expect("row"));
+            assert!(refusals.is_empty(), "{}: {refusals:?}", row["case_id"]);
+            bytes.extend(format!("{row}\n").into_bytes());
+        }
+        let listed: BTreeSet<String> = [OPEN_CASES_FILE.to_owned()].into_iter().collect();
+        let files: BTreeMap<String, Vec<u8>> =
+            [(OPEN_CASES_FILE.to_owned(), bytes)].into_iter().collect();
+        let mut errors = Vec::new();
+        verify_open_cases(
+            json!({"open_case_scope": "full"}).as_object().unwrap(),
+            &listed,
+            &files,
+            &mut errors,
+        );
+        assert!(errors.is_empty());
+    }
+
+    #[test]
+    fn the_open_case_screen_reads_text_after_nfkc() {
+        let row = json!({"name": "Ｓｅｃｒｅｔ Synthetic Chapel", "tradition": "christian", "country_code": "NZ", "location_precision": "area", "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false});
+        assert_eq!(
+            open_case_screen(row.as_object().unwrap()).1,
+            vec!["sensitivity_private"]
+        );
+    }
+
     #[test]
     fn an_analysis_export_carries_no_open_cases() {
         let listed: BTreeSet<String> = [OPEN_CASES_FILE.to_owned()].into_iter().collect();
-        let row = json!({"case_id": "oc-1", "name": "Synthetic Fellowship", "tradition": "christian", "location_precision": "exact", "draw": "point", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 0, "area_label": null, "reasons": [], "credit": {"kind": "anonymous", "label": null}, "origin": "nomination", "opened": "2026-12-08", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "country_code": "NZ"});
+        let row = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "nomination", "name": "Synthetic Fellowship", "area_label": null, "tradition": "christian", "country_code": "NZ", "location_precision": "exact", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 0, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": [], "credit": {"kind": "anonymous", "key": null, "label": null}, "opened": "2026-12-08"});
         let bytes: BTreeMap<String, Vec<u8>> =
             [(OPEN_CASES_FILE.to_owned(), format!("{row}\n").into_bytes())]
                 .into_iter()
