@@ -102,6 +102,23 @@
 @media (hover: none) and (pointer: coarse) {
   .br-pane kbd, .br-keyhint { display: none; }
 }
+/* a laptop's panel: Later and its line sit beside the three answers, so the
+   box at the foot is a row shorter and the guide above it has that room */
+@media (min-width: 701px) {
+  .br-ask { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; }
+  .br-ask > * { grid-column: 1 / -1; }
+  .br-ask > .br-answers { grid-column: 1; }
+  .br-ask > .br-later-row { grid-column: 2; line-height: 1.25; }
+  .br-ask > .br-later-row .br-long { display: none; }
+  .br-ask > .br-later-row .br-short { display: inline; }
+  .br-ask .br-evidence-field { display: grid; grid-template-columns: 11rem 1fr; align-items: center; column-gap: 8px; }
+  .br-ask .br-evidence-label { font-size: var(--fs-chrome-xs); line-height: 1.25; }
+  .br-ask .br-evidence-label .br-long { display: none; }
+  .br-ask .br-evidence-label .br-short { display: inline; }
+  /* the views keep one row: a second row would take the guide's room */
+  .br-views { flex-wrap: nowrap; gap: 4px; }
+  .br-views .pow-btn { flex: none; padding: 0 7px; }
+}
 @media (max-width: 700px) {
   .br-pane { top: 0; right: 0; bottom: 0; left: 0; width: 100vw; border-radius: 0; }
   /* a header of three short rows (title, views, hold), at most 120 px: the
