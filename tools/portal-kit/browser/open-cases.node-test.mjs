@@ -214,6 +214,23 @@ for (const engine of ENGINES) {
         for (const s of FIXTURE.sentinels.filter((x) => x.expect.public === "absent" && ids[x.id])) assert.equal(drawn.has(ids[s.id]), false, s.id + " is drawn");
         assert.equal((await page.content()).includes(WITHHELD), false, "a withheld sentinel's name is in the page");
         assert.equal(await totalsText(page), before, "the totals changed with the layer on");
+        // the key open: each row's label sits beside its swatch (within 12 px), at 375 px as at 1280
+        await page.evaluate(() => { const t = document.getElementById("counts-toggle"); if (t && t.getAttribute("aria-expanded") !== "true") t.click(); const d = document.getElementById("counts-more"); if (d) d.open = true; });
+        await page.waitForTimeout(300);
+        const keyRows = await page.evaluate(() => [...document.querySelectorAll("#counts li.count-possible-kind:not([hidden])")].map((li) => {
+          const dot = li.querySelector(".dot");
+          const text = [...li.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+          if (!dot || !text) return { label: li.textContent.trim(), gap: null, shown: false };
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const d = dot.getBoundingClientRect();
+          return { label: text.textContent.trim(), gap: Math.round(range.getBoundingClientRect().left - d.right), shown: d.width > 0 && d.height > 0 };
+        }));
+        assert.deepEqual(keyRows.map((r) => r.label), ["Possible or former", "Nominated, not yet checked"]);
+        for (const r of keyRows) {
+          assert.ok(r.shown, r.label + " is not shown with the key open");
+          assert.ok(r.gap !== null && r.gap >= 0 && r.gap <= 12, r.label + ": " + r.gap + " px from its swatch");
+        }
         assert.equal(await page.evaluate((k) => localStorage.getItem(k), STORE_KEY), "1");
         await page.reload({ waitUntil: "load" });
         await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true, null, { timeout: 30000, polling: 50 });

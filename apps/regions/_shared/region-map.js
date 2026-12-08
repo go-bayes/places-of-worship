@@ -7737,8 +7737,11 @@ function renderCounts(summary) {
   // on a short screen (a phone on its side, or 200 per cent and more) the
   // coverage sentence folds behind "About these counts", so the rows show
   const folded = summaryFoldsScope();
-  // possible or former rings on the map are never in the total, and it says so
-  const ringsWords = ready && total && typeof possibleRingsWanted === "function" && possibleRingsWanted() ? "; possible or former places shown, not counted" : "";
+  // possible or former rings on the map are never in the total, and it says
+  // so; where the places not yet confirmed can load (their key row shows),
+  // it names them too
+  const openCasesKeyed = !document.getElementById("countsOpenCase")?.hidden;
+  const ringsWords = ready && total && typeof possibleRingsWanted === "function" && possibleRingsWanted() ? (openCasesKeyed ? "; possible, former and not yet confirmed places shown, not counted" : "; possible or former places shown, not counted") : "";
   countsTotal.innerHTML = totalWords
     ? `<span class="count-total-figure">${escText(totalWords + ringsWords)}</span>${coverageWords && !folded ? `<span class="count-scope">${escText(coverageWords)}</span>` : ""}`
     : "";

@@ -1052,6 +1052,8 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
    open-case edge (amber dashes on the dark mark edge) */
 #counts li.count-possible-kind {
   display: flex;
+  /* each label beside its swatch, not across the row as a count is */
+  justify-content: flex-start;
   align-items: center;
   gap: 8px;
   min-height: 24px;

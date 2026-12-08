@@ -106,7 +106,10 @@ assert.match(constant("SUMMARY_SHORT_QUERY"), /\(max-height: 480px\)/);
 assert.match(flat, /@media \(max-height: 480px\) \{\n  \.counts-footer \{ position: static;/);
 assert.match(lift("renderCountsAbout"), /<summary>About these counts<\/summary>/);
 assert.match(source, /possible or former places shown, not counted/);
-checks += 4;
+// where the places not yet confirmed can load, the qualifier names them too
+assert.match(source, /openCasesKeyed \? "; possible, former and not yet confirmed places shown, not counted" : "; possible or former places shown, not counted"/);
+assert.match(source, /const openCasesKeyed = !document\.getElementById\("countsOpenCase"\)\?\.hidden;/);
+checks += 6;
 
 // the pill keeps to two lines
 assert.match(constant("PILL_MAX_LINES"), /= 2;/);
