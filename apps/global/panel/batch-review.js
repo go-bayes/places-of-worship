@@ -756,7 +756,7 @@ export async function openBatchReview(host) {
       fetching.set(ref, api.card(batch.batch_id, ref).then((row) => {
         const v = cardView(row, batch);
         const now = cards.find((x) => x.ref === ref);
-        if (now) { v.group = now.group; v.later = now.later; v.decision = now.decision; v.head = v.head || now.head; }
+        if (now) { v.group = now.group; v.later = now.later; v.decision = now.decision; v.head = v.head || now.head; v.signed = v.signed || now.signed; v.sampleWrong = v.sampleWrong || now.sampleWrong; }
         full.set(ref, v);
         // the guide paints now, so the settle guard starts again from here,
         // and a line asking the reviewer to wait for it is cleared
@@ -803,8 +803,29 @@ export async function openBatchReview(host) {
     prefetch(index + 1);
     if (!card.full) prefetch(index);
     try { if (localStorage.getItem(DETAILS_KEY) === "open") /** @type {HTMLDetailsElement} */ (body.querySelector("#br-details")).open = true; } catch {}
+    const scrolled = body.scrollTop;
     if (!refill) /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"))?.focus({ preventScroll: false });
     else if (focusId) /** @type {HTMLElement | null} */ (body.querySelector(`#${focusId}`))?.focus({ preventScroll: true });
+    // a card opening, or its guide arriving before the reviewer has scrolled
+    if (card.full && (!refill || scrolled === 0)) liftGuideEnd();
+  }
+
+  // the guide's last line is never under the pinned question box when a card
+  // opens: the box's height is measured now (the body keeps that much clear
+  // as its scroll padding), and the card scrolls just enough to lift the line
+  // above the box, as far as the guide's first heading stays in view
+  function liftGuideEnd() {
+    const ask = /** @type {HTMLElement | null} */ (body.querySelector(".br-ask"));
+    const last = /** @type {HTMLElement | null} */ (body.querySelector("#br-dont li:last-child"));
+    const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-why"));
+    if (!ask || !last) return;
+    const boxH = Math.ceil(ask.getBoundingClientRect().height);
+    body.style.setProperty("--br-ask-h", `${boxH}px`);
+    const view = body.getBoundingClientRect();
+    const need = last.getBoundingClientRect().bottom + 8 - (view.bottom - boxH);
+    if (need <= 0) return;
+    const room = first ? first.getBoundingClientRect().top - view.top : need;
+    body.scrollTop += Math.max(0, Math.min(need, room));
   }
 
   // the main map follows the card where tiles are allowed; elsewhere it stays put
@@ -1114,7 +1135,7 @@ export async function openBatchReview(host) {
         try {
           const v = cardView(await api.card(batch.batch_id, ref), batch);
           const now = cards.find((x) => x.ref === ref);
-          if (now) { v.group = now.group; v.later = now.later; v.decision = now.decision; v.head = v.head || now.head; }
+          if (now) { v.group = now.group; v.later = now.later; v.decision = now.decision; v.head = v.head || now.head; v.signed = v.signed || now.signed; v.sampleWrong = v.sampleWrong || now.sampleWrong; }
           full.set(ref, v);
         } catch {}
       }));
