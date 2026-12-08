@@ -23,6 +23,7 @@
 // the backend's function names (docs/development/open-cases.md, section 5)
 export const CONTRACT = {
   query: "openCases:inBounds",
+  epoch: "openCases:epoch",
   report: "openCases:report",
   request: "openCases:requestChange"
 };
@@ -287,18 +288,47 @@ export function reportFormHtml(caseId, signedIn) {
     `<p class="oc-slot-text">${after}</p><div class="oc-row"><button type="submit" class="panel-action">Send report</button></div></form>`;
 }
 
-// the public query: bounds in, cases out, each kept to the public keys
-export async function fetchCases(backend, bounds, fetchImpl = fetch) {
+async function sendQuery(backend, path, args, fetchImpl) {
   const res = await fetchImpl(`${backend}/api/query`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ path: CONTRACT.query, args: bounds, format: "json" })
+    body: JSON.stringify({ path, args, format: "json" })
   });
   const body = await res.json().catch(() => ({}));
-  const value = body.status === "success" ? body.value : null;
-  if (!value || !Array.isArray(value.cases)) throw new Error("open cases did not load");
-  return value.cases.map(sanitiseCase).filter(Boolean);
+  return body.status === "success" ? body.value : null;
 }
+// the public query: bounds in, cases out, each kept to the public keys, with
+// the epoch they were drawn at (the screen version and a digest of every
+// public case, so any change to what is public changes it)
+export async function fetchWorld(backend, bounds, fetchImpl = fetch) {
+  const value = await sendQuery(backend, CONTRACT.query, bounds, fetchImpl);
+  if (!value || !Array.isArray(value.cases)) throw new Error("open cases did not load");
+  return { cases: value.cases.map(sanitiseCase).filter(Boolean), epoch: typeof value.epoch === "string" ? value.epoch : null };
+}
+export async function fetchCases(backend, bounds, fetchImpl = fetch) {
+  return (await fetchWorld(backend, bounds, fetchImpl)).cases;
+}
+// the current epoch alone, to learn whether the cases in hand are stale
+export async function fetchEpoch(backend, fetchImpl = fetch) {
+  const value = await sendQuery(backend, CONTRACT.epoch, {}, fetchImpl);
+  return value && typeof value.epoch === "string" ? value.epoch : null;
+}
+// what an open card or list should do once the cases are fetched again:
+// "keep" (unchanged), "redraw" (its case or list changed) or "close" (its
+// case, or every case of its list, is no longer public)
+export function reconcileShown(shown, cases) {
+  if (!shown) return "keep";
+  if (shown.kind === "case") {
+    const now = cases.get(shown.id);
+    if (!now) return "close";
+    return JSON.stringify(now) === shown.sig ? "keep" : "redraw";
+  }
+  const now = shown.ids.map((id) => cases.get(id)).filter(Boolean);
+  if (!now.length) return "close";
+  return now.length === shown.ids.length && JSON.stringify(now) === shown.sig ? "keep" : "redraw";
+}
+// how often, at most, the layer asks whether its cases are stale
+export const FRESH_CHECK_MS = 60000;
 async function sendMutation(backend, path, args, token, fetchImpl = fetch) {
   const headers = { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
@@ -536,6 +566,10 @@ export function start(host) {
   const { map } = host;
   let on = false;
   let loaded = null;        // the bounds the cases in hand cover
+  let epoch = null;         // the epoch the cases in hand were drawn at
+  let shown = null;         // the card or list open: { kind, id | ids, key, sig }
+  let checkedAt = 0;
+  let freshTimer = 0;
   let inFlight = 0;
   let cases = new Map();
   let groups = [];
@@ -611,14 +645,51 @@ export function start(host) {
     const want = queryBounds(view);
     const ticket = ++inFlight;
     try {
-      const got = await fetchCases(host.backend, want);
+      const got = await fetchWorld(host.backend, want);
       if (ticket !== inFlight) return;
-      cases = new Map(got.map((c) => [c.id, c]));
+      cases = new Map(got.cases.map((c) => [c.id, c]));
       loaded = want;
+      epoch = got.epoch;
+      checkedAt = Date.now();
       draw();
+      settleShown();
       if (returnTo && cases.has(returnTo)) { const id = returnTo; returnTo = null; openCase(id); }
     } catch (err) {
       console.warn("open cases did not load", err);
+    }
+  }
+  // a card or list left open over a case that changed or left the layer:
+  // redrawn from the fresh cases, or closed with a word to a screen reader
+  function settleShown() {
+    const what = reconcileShown(shown, cases);
+    if (what === "keep") return;
+    const was = shown;
+    if (what === "close") {
+      closePopup();
+      if (host.announce) host.announce("That place is no longer shown on the map.");
+      return;
+    }
+    if (was.kind === "case") openCase(was.id);
+    else {
+      const g = groups.find((x) => x.key === was.key) || groups.find((x) => was.ids.some((id) => x.ids.includes(id)));
+      const list = g ? g.ids.map((id) => cases.get(id)).filter(Boolean) : [];
+      if (!g || !list.length) { closePopup(); if (host.announce) host.announce("That place is no longer shown on the map."); return; }
+      if (list.length === 1) openCase(list[0].id, g.centre);
+      else showList(g, list);
+    }
+  }
+  // asks whether the cases in hand are stale; if the epoch moved (a request
+  // applied, a withholding edit, a new screen version), drops the cached
+  // bounds and fetches again
+  async function checkFresh(force = false) {
+    if (!on || !loaded) return;
+    if (!force && Date.now() - checkedAt < FRESH_CHECK_MS) return;
+    checkedAt = Date.now();
+    try {
+      const now = await fetchEpoch(host.backend);
+      if (now && now !== epoch) { loaded = null; await load(); }
+    } catch (err) {
+      console.warn("open cases: freshness check failed", err);
     }
   }
   function setVisible(show) {
@@ -626,12 +697,12 @@ export function start(host) {
     if (!show) closePopup();
   }
   function clearCircle() { map.getSource(OC_SOURCES.circle)?.setData(EMPTY); }
-  function closePopup() { if (popup) popup.remove(); popup = null; clearCircle(); }
+  function closePopup() { if (popup) popup.remove(); popup = null; shown = null; clearCircle(); }
   function show(html, lngLat) {
     closePopup();
     popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup oc-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
     const mine = popup;
-    mine.on("close", () => { if (popup === mine) { popup = null; clearCircle(); } });
+    mine.on("close", () => { if (popup === mine) { popup = null; shown = null; clearCircle(); } });
     if (host.trackPopup) host.trackPopup(mine);
     wire(mine);
     return mine;
@@ -642,7 +713,12 @@ export function start(host) {
     if (!c) return;
     const at = lngLat || (placementOf(c) === "area" ? groupOf(id)?.centre : [c.lng, c.lat]) || [c.lng, c.lat];
     show(caseCardHtml(c, cardCtx()), at);
+    shown = { kind: "case", id, sig: JSON.stringify(c) };
     if (placementOf(c) === "street") map.getSource(OC_SOURCES.circle)?.setData({ type: "FeatureCollection", features: [{ type: "Feature", geometry: circlePolygon(c.lng, c.lat, c.radius_m), properties: {} }] });
+  }
+  function showList(g, list) {
+    show(areaListHtml(g, list, cardCtx()), g.centre);
+    shown = { kind: "list", key: g.key, ids: list.map((x) => x.id), sig: JSON.stringify(list) };
   }
   function groupOf(id) { return groups.find((g) => g.ids.includes(id)); }
   function openFeature(layer, f) {
@@ -652,7 +728,7 @@ export function start(host) {
       if (!g) return;
       const list = g.ids.map((id) => cases.get(id)).filter(Boolean);
       if (list.length === 1) { openCase(list[0].id, g.centre); return; }
-      show(areaListHtml(g, list, cardCtx()), g.centre);
+      showList(g, list);
       return;
     }
     openCase(String(p.id), f.geometry && f.geometry.coordinates);
@@ -723,9 +799,25 @@ export function start(host) {
   function onMove() {
     if (!on) return;
     clearTimeout(moveTimer);
-    moveTimer = setTimeout(() => { void load(); }, 250);
+    moveTimer = setTimeout(() => {
+      const b = map.getBounds();
+      const view = { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() };
+      // inside the bounds in hand: no new cases, but perhaps stale ones
+      if (boundsInside(view, loaded)) void checkFresh();
+      else void load();
+    }, 250);
   }
   map.on("moveend", onMove);
+  // back to a hidden tab, and once a minute while the layer is on and seen
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void checkFresh(true); });
+  }
+  function tick() {
+    clearInterval(freshTimer);
+    freshTimer = on ? setInterval(() => { if (typeof document === "undefined" || document.visibilityState === "visible") void checkFresh(); }, FRESH_CHECK_MS) : 0;
+    // outside a page (the unit tests) the timer does not hold the process open
+    if (freshTimer && typeof freshTimer === "object" && typeof freshTimer.unref === "function") freshTimer.unref();
+  }
   // a theme change redraws the marks' centres
   const watch = typeof MutationObserver === "function" ? new MutationObserver(() => {
     const now = host.theme();
@@ -748,8 +840,16 @@ export function start(host) {
   return {
     setOn(next) {
       on = Boolean(next);
-      if (on) { addLayers(); setVisible(true); void load(); } else setVisible(false);
+      tick();
+      if (on) {
+        addLayers();
+        setVisible(true);
+        // back on over cases in hand: ask whether they are stale
+        if (loaded) void checkFresh(true);
+        else void load();
+      } else setVisible(false);
     },
+    checkFresh: () => checkFresh(true),
     openCase,
     count: () => cases.size
   };

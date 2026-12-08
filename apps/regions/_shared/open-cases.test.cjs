@@ -197,19 +197,28 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
       getCanvas: () => ({ style: {} })
     };
     const ctxStub = new Proxy({}, { get: (t, k) => (k === "getImageData" ? () => ({}) : typeof k === "string" && /Style|font|lineWidth|textAlign|textBaseline/.test(k) ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
-    globalThis.document = { createElement: () => ({ getContext: () => ctxStub }), documentElement: {} };
+    globalThis.document = { createElement: () => ({ getContext: () => ctxStub }), documentElement: {}, visibilityState: "visible", addEventListener() {} };
     // back from sign-in with a case to return to
     const session = { "pow:return-open-case": "oc-4" };
     globalThis.sessionStorage = { getItem: (k) => session[k] ?? null, removeItem: (k) => { delete session[k]; } };
     let fetched = 0;
+    let epochAsked = 0;
+    let world = { epoch: "open-case-screen.v2:aaaa", cases: [areaCase, exactCase] };
     const realFetch = globalThis.fetch;
-    globalThis.fetch = async () => { fetched += 1; return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v2", cases: [areaCase, exactCase] } }) }; };
+    globalThis.fetch = async (url, init) => {
+      const { path: fn } = JSON.parse(init.body);
+      if (fn === oc.CONTRACT.epoch) { epochAsked += 1; return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v2", epoch: world.epoch } }) }; }
+      fetched += 1;
+      return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v2", epoch: world.epoch, cases: world.cases } }) };
+    };
     let opened = 0;
+    let removed = 0;
+    const said = [];
     const host = {
-      map, maplibregl: { Popup: class { setLngLat() { return this; } setHTML() { return this; } addTo() { opened += 1; return this; } on() {} remove() {} getElement() { return null; } } },
+      map, maplibregl: { Popup: class { setLngLat() { return this; } setHTML(h) { this.html = h; return this; } addTo() { opened += 1; return this; } on() {} remove() { removed += 1; } getElement() { return null; } } },
       backend: "http://127.0.0.1:3210", traditions: ["christian", "hindu"], traditionColour: () => "#c8143a", traditionWords: (k) => k, radiusWords: (m) => `${m} m`,
       theme: () => "dark", signedIn: () => false, token: () => null, signInHref: () => "#", beforeId: () => undefined,
-      dotAt: () => dotUnder, onHelp() {}, announce() {}
+      dotAt: () => dotUnder, onHelp() {}, announce(t) { said.push(t); }
     };
     let dotUnder = false;
     const ctl = oc.start(host);
@@ -235,13 +244,60 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.equal(opened, 1);
     ctl.setOn(false);
     assert.ok(Object.values(oc.OC_LAYERS).every((id) => layers[id].layout.visibility === "none"));
-    // switching on again inside the loaded bounds asks for nothing new
+    // switching on again inside the loaded bounds asks only whether the
+    // cases are stale; the epoch is unchanged, so nothing is fetched again
     ctl.setOn(true);
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(fetched, 1);
+    assert.equal(epochAsked, 1, "back on: the epoch is asked");
     assert.equal(handlers.filter(([type]) => type === "click").length, 3, "click handlers added once");
+    // freshness: a community request applied on the server (the exact case
+    // masked) moves the epoch; the cached bounds are dropped, the cases are
+    // fetched again and the open card is drawn again without the name
+    click({ point: { x: 1, y: 1 }, features: [{ properties: { id: "oc-4" }, geometry: { coordinates: [174.78, -41.3] } }] });
+    opened = 0;
+    world = { epoch: "open-case-screen.v2:bbbb", cases: [areaCase, { ...exactCase, name: null }] };
+    await ctl.checkFresh();
+    assert.equal(fetched, 2, "a moved epoch fetches the cases again");
+    assert.equal(opened, 1, "the open card is drawn again");
+    assert.equal(said.length, 0);
+    // the same epoch again: nothing more is fetched
+    await ctl.checkFresh();
+    assert.equal(fetched, 2);
+    // the case removed on the server: the open card closes and says so
+    const removedBefore = removed;
+    world = { epoch: "open-case-screen.v2:cccc", cases: [areaCase] };
+    await ctl.checkFresh();
+    assert.equal(fetched, 3);
+    assert.ok(removed > removedBefore, "the card of a case no longer public is closed");
+    assert.deepEqual(said, ["That place is no longer shown on the map."]);
+    assert.equal(ctl.count(), 1);
+    // a new screen version moves the epoch too
+    world = { epoch: "open-case-screen.v3:cccc", cases: [] };
+    await ctl.checkFresh();
+    assert.equal(fetched, 4, "a screen-version change fetches again");
+    assert.equal(ctl.count(), 0);
+    // the client checks on a pan inside its bounds, on a return to the tab and once a minute
+    assert.match(source, /if \(boundsInside\(view, loaded\)\) void checkFresh\(\);/);
+    assert.match(source, /document\.addEventListener\("visibilitychange"/);
+    assert.match(source, /setInterval\([^\n]*FRESH_CHECK_MS\)/);
     globalThis.fetch = realFetch;
-    checks += 12;
+    checks += 22;
+  }
+
+  // 6b. the shown card or list after a refresh: kept, drawn again or closed
+  {
+    const a = { id: "oc-1", name: "A" };
+    const b = { id: "oc-2", name: "B" };
+    const m = (...xs) => new Map(xs.map((x) => [x.id, x]));
+    assert.equal(oc.reconcileShown(null, m(a)), "keep");
+    assert.equal(oc.reconcileShown({ kind: "case", id: "oc-1", sig: JSON.stringify(a) }, m(a)), "keep");
+    assert.equal(oc.reconcileShown({ kind: "case", id: "oc-1", sig: JSON.stringify(a) }, m({ ...a, name: null })), "redraw");
+    assert.equal(oc.reconcileShown({ kind: "case", id: "oc-1", sig: JSON.stringify(a) }, m(b)), "close");
+    assert.equal(oc.reconcileShown({ kind: "list", ids: ["oc-1", "oc-2"], sig: JSON.stringify([a, b]) }, m(a, b)), "keep");
+    assert.equal(oc.reconcileShown({ kind: "list", ids: ["oc-1", "oc-2"], sig: JSON.stringify([a, b]) }, m(a)), "redraw");
+    assert.equal(oc.reconcileShown({ kind: "list", ids: ["oc-1", "oc-2"], sig: JSON.stringify([a, b]) }, m()), "close");
+    checks += 7;
   }
 
   // 7. the loader in region-map.js: no import on religionmap.org (the
@@ -266,7 +322,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.deepEqual(run({ panelOn: true, idle: true, shows: [false] }), [], "switch off: nothing loads");
     const once = run({ panelOn: true, idle: true, shows: [true, false, true] });
     assert.equal(once.length, 1, "one import at most");
-    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261208c");
+    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261213u");
     // the live backend is refused by the development switch, so on the live
     // site the open cases never load
     assert.match(lift("function powPanelOn("), /pastel-goshawk-398/);
@@ -340,6 +396,60 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.match(wiring, /localStorage\.setItem\(inviteAddStorageKey\(RC\), "1"\)/);
     assert.match(wiring, /card\.classList\.contains\("visible"\)\) return;/, "never over the first-visit card");
     checks += 10;
+  }
+
+  // 12. the key keeps former and unconfirmed apart: two rows, two marks,
+  // two wordings; neither row's words belong to the other, and neither is counted
+  {
+    const key = runtime.slice(runtime.indexOf('<ul id="countsPossible">'), runtime.indexOf("</ul>", runtime.indexOf('<ul id="countsPossible">')));
+    const rows = key.match(/<li class="count-possible-kind"[^>]*>[\s\S]*?<\/li>/g) || [];
+    assert.equal(rows.length, 2, "one row each for possible or former, and for nominated");
+    assert.match(rows[0], /class="dot dot-possible"[\s\S]*>Possible or former<\/li>$/);
+    assert.match(rows[1], /id="countsOpenCase"[\s\S]*class="dot dot-open-case"[\s\S]*>Nominated, not yet checked<\/li>$/);
+    const words = (html) => html.replace(/<[^>]+>/g, "");
+    assert.doesNotMatch(words(rows[0]), /nominat|not yet checked/i);
+    assert.doesNotMatch(words(rows[1]), /former|possible/i);
+    // the two marks differ in the stylesheets: a solid slate ring with a
+    // white inner ring, against a dashed edge on a filled centre
+    const flat = fs.readFileSync(path.join(__dirname, "../../global/styles/maplibre-flat.css"), "utf8");
+    const css = flat + fs.readFileSync(path.join(__dirname, "region-map.css"), "utf8");
+    const rule = (sel) => (css.match(new RegExp(sel.replace(/\./g, "\\.") + "\\s*\\{([^}]*)\\}")) || [])[1] || "";
+    const possible = rule("#counts .dot.dot-possible");
+    const open = rule("#counts .dot.dot-open-case");
+    assert.match(possible, /border:\s*2px solid/);
+    assert.match(open, /border:\s*2px dashed/);
+    assert.notEqual(/background:\s*([^;]+)/.exec(possible)[1].trim(), /background:\s*([^;]+)/.exec(open)[1].trim(), "the two marks share a fill");
+    // the open-case card never calls a case former; the possible popup never calls one nominated
+    const card = oc.caseCardHtml(oc.sanitiseCase(areaCase), { traditionWords: (k) => k, radiusWords: (m) => m + " m" });
+    assert.doesNotMatch(card.replace(/<[^>]+>/g, " "), /\bformer\b|possible or former/i);
+    const possibleWords = runtime.match(/^const POSSIBLE_KIND_(LABEL|NOTE) = .*$/gm).join("\n");
+    assert.doesNotMatch(possibleWords, /nominat|not yet checked/i);
+    // the open-case layers sit apart from the possible rings: their own ids and sources
+    for (const id of [...Object.values(oc.OC_LAYERS), ...Object.values(oc.OC_SOURCES)]) assert.match(id, /^pow-oc-/);
+    checks += 10;
+  }
+
+  // 13. the tiles carry no open cases: no tile builder reads them, no tile
+  // manifest lists an open-case layer, and the map reads none from its tiles
+  {
+    const repo = path.join(__dirname, "../../..");
+    const tileDir = path.join(repo, "tools/tiles-r2");
+    const builders = fs.readdirSync(tileDir).filter((f) => /\.(py|sh)$/.test(f));
+    assert.ok(builders.length >= 3, "the tile builders are where this test looks");
+    for (const f of builders) assert.doesNotMatch(fs.readFileSync(path.join(tileDir, f), "utf8"), /open[_ -]?cases?|openCases|oc-\d/i, f + " names open cases");
+    for (const f of fs.readdirSync(path.join(tileDir, "manifests")).filter((x) => x.endsWith(".json"))) {
+      assert.doesNotMatch(fs.readFileSync(path.join(tileDir, "manifests", f), "utf8"), /open[_-]?case|openCases/i, f + " lists open cases");
+    }
+    // every tile layer the map reads is a configured place layer, none an open case
+    const defaults = runtime.slice(runtime.indexOf("layerDefaults: {"), runtime.indexOf("}", runtime.indexOf("layerDefaults: {")));
+    assert.doesNotMatch(defaults, /open/i);
+    const sourceLayers = [...runtime.matchAll(/"source-layer":\s*([A-Z_]+)/g)].map((m) => m[1]);
+    assert.ok(sourceLayers.length >= 5);
+    for (const name of sourceLayers) assert.match(name, /^(OVERVIEW|PLACES|POSSIBLE|POLYGONS|BUILDINGS)_LAYER$/);
+    // the open cases reach the map through the module's geojson sources only
+    assert.doesNotMatch(source, /type: "vector"|\.pbf|\.pmtiles|tiles\.placemap/);
+    assert.match(source, /map\.addSource\(id, \{ type: "geojson", data: EMPTY \}\)/);
+    checks += 6;
   }
 
   console.log(`open cases: ${checks} checks passed`);
