@@ -93,6 +93,7 @@ async function seed() {
     worship_prohibited: s.record.worship_prohibited,
     reasons: s.record.reasons,
     credit: { kind: "source", key: s.record.credit.key },
+    status: s.record.status ?? "unverified",
   }));
   const out = await call("kit-service", "mutation", "openCases:importLeads", { source_id: batch, cases });
   const ids = Object.fromEntries(out.results.map((r) => [r.source_ref.slice(ref("").length), r.case_id]));
@@ -200,6 +201,13 @@ for (const engine of ENGINES) {
         const drawn = new Set((await renderedCases(page)).map((f) => f.id));
         assert.ok(drawn.has(ids.marae), "the marae sentinel is not drawn");
         assert.ok(drawn.has(ids["whare-karakia"]), "the whare karakia sentinel is not drawn");
+        // the historic sentinel is an area drawn with the former ring, apart from the open-case edge
+        const historicDrawn = await page.waitForFunction(() => {
+          const m = window.map;
+          return Boolean(m.getLayer("pow-oc-historic-line") && m.queryRenderedFeatures({ layers: ["pow-oc-historic-line"] }).length > 0);
+        }, null, { timeout: 8000, polling: 100 }).then(() => true).catch(() => false);
+        assert.ok(historicDrawn, "the historic sentinel is not drawn with the former ring");
+        assert.equal(await page.evaluate(() => window.map.queryRenderedFeatures({ layers: ["pow-oc-area-line"] }).some((f) => f.properties.historic === true)), false, "a historic area carries the open-case edge");
         for (const s of FIXTURE.sentinels.filter((x) => x.expect.public === "absent" && ids[x.id])) assert.equal(drawn.has(ids[s.id]), false, s.id + " is drawn");
         assert.equal((await page.content()).includes(WITHHELD), false, "a withheld sentinel's name is in the page");
         assert.equal(await totalsText(page), before, "the totals changed with the layer on");
@@ -295,7 +303,7 @@ async function importFresh(engine) {
     location: { lat, lon }, location_precision: "exact", radius_m: 0,
     placement: { method: "source", by: "kit import", at: "2026-12-08", source: "synthetic sentinel source" },
     venue_type: "worship_building", source_withholds: false, sensitivity_queue: "none", worship_prohibited: false,
-    reasons: ["not_yet_checked"], credit: { kind: "source", key: "synthetic" },
+    reasons: ["not_yet_checked"], credit: { kind: "source", key: "synthetic" }, status: "unverified",
   });
   const out = await call("kit-service", "mutation", "openCases:importLeads", { source_id: batch, cases: [mk("Rowan", -41.2756), mk("Holly", -41.2744)] });
   const id = (word) => out.results.find((r) => r.source_ref.endsWith("/" + word)).case_id;

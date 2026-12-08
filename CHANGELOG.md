@@ -8,10 +8,11 @@
 - Credit is a key from a fixed table, labelled from the table; no free text or address is accepted.
 - Freshness. `openCases.epoch` and the map's checks (a pan, a return to the tab, once a minute) refetch the layer when anything public changes, and an open card is redrawn or closed.
 - Full export. `createExportBatch({ openCaseScope: "full" })` freezes `open_cases.jsonl`, built from the stored cases; `pow export verify` checks the withholding fields, the applied requests and the credit, accepts `name: null` for a masked case, and normalises text (NFKC) before matching sensitive words. A shared fixture of exported rows runs on both sides.
+- Status. Each case carries `status` (`unverified`, `uncertain` or `historic`) from the import, on the public query and in the full export; nominations are unverified. A historic case is at area precision only (the import and `importLeads` refuse any other) and is drawn with the former ring under the same switch; `pow export verify` checks the status.
 - Import. `importLeads` needs `OPEN_CASE_IMPORT_ENABLED=1` (the preview and the kit only); `import.mjs --apply` is wired to the preview and checks every deployment indicator.
 - Panel. A signed-in account the project has not invited is offered "Nominate missing PoW" and reads its nomination's status; "Can you help?" lands a signed-in account in the report form with the case attached and "Place it on the map"; the map's "Move closer" hint stays hidden while an open-case card is open.
 - CI. The open-case, committed-configuration (k3) and signed-out browser tests run in Chromium and WebKit, and a check fails the step when one is skipped; the open-case mark table runs in the checks job; static tests cover the legend, tiles carrying no open cases and main-site pages making no backend call on religionmap.org.
-- Stamps. The runtime and the service worker are at `20261213x` (with the batch review's latest), the signed-in panel at `20261213x`, its style at `20261213w`, and the open-case module at `20261213v`.
+- Stamps. The runtime and the service worker are at `20261213y`, the signed-in panel at `20261213x`, its style at `20261213w`, and the open-case module at `20261213y`.
 
 ### 2026-12-08 (places not yet confirmed, as open cases)
 

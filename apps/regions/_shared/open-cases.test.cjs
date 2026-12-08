@@ -34,11 +34,11 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
 
   // 1. only the public keys survive; anything unreadable is left off (fails closed)
   {
-    assert.deepEqual([...oc.OPEN_CASE_KEYS].sort(), ["area_label", "case_id", "centre", "credit", "draw", "location_precision", "name", "opened", "origin", "radius_m", "reasons", "tradition"], "the contract's public key set");
+    assert.deepEqual([...oc.OPEN_CASE_KEYS].sort(), ["area_label", "case_id", "centre", "credit", "draw", "location_precision", "name", "opened", "origin", "radius_m", "reasons", "status", "tradition"], "the contract's public key set");
     const leaky = { ...areaCase, address: "1 Example Road", contact: "someone@example.org", notes: "free text", author: "user_1", sensitivity: { queue: "private" } };
     const c = oc.sanitiseCase(leaky);
     assert.ok(c);
-    assert.deepEqual(Object.keys(c).sort(), ["area_label", "credit", "draw", "id", "lat", "lng", "location_precision", "name", "opened", "origin", "radius_m", "reasons", "tradition"]);
+    assert.deepEqual(Object.keys(c).sort(), ["area_label", "credit", "draw", "id", "lat", "lng", "location_precision", "name", "opened", "origin", "radius_m", "reasons", "status", "tradition"]);
     assert.equal(JSON.stringify(c).includes("Example Road"), false, "no address survives");
     assert.equal(JSON.stringify(c).includes("example.org"), false, "no contact survives");
     assert.equal(JSON.stringify(c).includes("free text"), false);
@@ -332,7 +332,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.deepEqual(run({ panelOn: true, idle: true, shows: [false] }), [], "switch off: nothing loads");
     const once = run({ panelOn: true, idle: true, shows: [true, false, true] });
     assert.equal(once.length, 1, "one import at most");
-    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261213v");
+    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261213y");
     // the live backend is refused by the development switch, so on the live
     // site the open cases never load
     assert.match(lift("function powPanelOn("), /pastel-goshawk-398/);
@@ -460,6 +460,35 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.doesNotMatch(source, /type: "vector"|\.pbf|\.pmtiles|tiles\.placemap/);
     assert.match(source, /map\.addSource\(id, \{ type: "geojson", data: EMPTY \}\)/);
     checks += 6;
+  }
+
+  // 14. a case's status: unverified when none comes; a historic case is an
+  // area only, grouped apart and drawn with the former ring, and its card says so
+  {
+    assert.equal(oc.sanitiseCase(areaCase).status, "unverified");
+    assert.equal(oc.sanitiseCase({ ...areaCase, status: "uncertain" }).status, "uncertain");
+    assert.equal(oc.sanitiseCase({ ...areaCase, status: "possible" }).status, "unverified");
+    const hist = oc.sanitiseCase({ ...areaCase2, case_id: "oc-9", status: "historic" });
+    assert.equal(hist.status, "historic");
+    assert.equal(oc.sanitiseCase({ ...streetCase, status: "historic" }), null, "a historic street case is left off");
+    assert.equal(oc.sanitiseCase({ ...exactCase, status: "historic" }), null, "a historic point is left off");
+    const f = oc.caseFeatures([oc.sanitiseCase(areaCase), hist]);
+    assert.equal(f.groups.length, 2, "a historic area groups apart from an open case at the same spot");
+    assert.deepEqual(f.areas.features.map((x) => x.properties.historic).sort(), [false, true]);
+    const hg = f.groups.find((g) => g.historic);
+    assert.deepEqual(hg.ids, ["oc-9"]);
+    // the open-case edge for the rest; the former ring's two strokes for a historic area
+    assert.ok(typeof oc.OC_LAYERS.historicLine === "string");
+    assert.match(source, /id: OC_LAYERS\.historicLine, type: "line", source: OC_SOURCES\.areas, filter: HISTORIC/);
+    assert.match(source, /id: OC_LAYERS\.areaLine, type: "line", source: OC_SOURCES\.areas, filter: NOT_HISTORIC/);
+    assert.equal(oc.FORMER_RING, runtime.match(/const POSSIBLE_RING_COLOUR = "(#[0-9a-f]{6})"/)[1]);
+    assert.equal(oc.FORMER_HALO, runtime.match(/const POSSIBLE_HALO_COLOUR = "(#[0-9a-f]{6})"/)[1]);
+    const card = oc.caseCardHtml(hist);
+    assert.match(card, /Worship here in the past, not yet checked/);
+    assert.match(card, /oc-swatch oc-historic/);
+    assert.doesNotMatch(oc.caseCardHtml(oc.sanitiseCase(areaCase)), /in the past|oc-historic/);
+    assert.match(oc.areaListHtml(hg, [hist]), /Worship here in the past/);
+    checks += 17;
   }
 
   console.log(`open cases: ${checks} checks passed`);

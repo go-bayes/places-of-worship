@@ -31,13 +31,22 @@ export const CONTRACT = {
 // anything else is dropped before it is read
 export const OPEN_CASE_KEYS = Object.freeze([
   "case_id", "name", "tradition", "location_precision", "draw", "centre",
-  "radius_m", "area_label", "reasons", "credit", "origin", "opened"
+  "radius_m", "area_label", "reasons", "credit", "origin", "status", "opened"
 ]);
+// a case's status: a historic case (worship here in the past) is drawn with
+// the former and possible places, as an area only
+export const STATUSES = Object.freeze(["unverified", "uncertain", "historic"]);
 export const DRAWS = Object.freeze(["point", "area", "hollow_pin"]);
 export const PRECISIONS = Object.freeze(["exact", "street", "area", "reviewer_placed"]);
 // street cases draw as hollow pins; off, they draw as the area their radius gives
 export const STREET_PINS = true;
 export const STATUS_WORDS = "Nominated, not yet checked";
+export const HISTORIC_WORDS = "Worship here in the past, not yet checked";
+export const statusWords = (c) => (c && c.status === "historic" ? HISTORIC_WORDS : STATUS_WORDS);
+// a historic area's edge: the possible or former ring's two strokes
+// (apps/regions/_shared/region-map.js, POSSIBLE_RING_COLOUR and POSSIBLE_HALO_COLOUR)
+export const FORMER_RING = "#334155";
+export const FORMER_HALO = "#ffffff";
 export const NOT_COUNTED_WORDS = "Not counted in the totals until a reviewer confirms it.";
 // the open-case edge: amber dashes with dark gaps, so one of the two holds
 // against a light or a dark basemap
@@ -118,10 +127,13 @@ export function sanitiseCase(raw) {
     reasons: Array.isArray(r.reasons) ? r.reasons.filter((x) => typeof x === "string" && CODE_RX.test(x)).slice(0, 8) : [],
     credit: r.credit && typeof r.credit === "object" && CREDIT_KINDS.includes(r.credit.kind) ? { kind: r.credit.kind, label: text(r.credit.label) } : { kind: "anonymous", label: null },
     origin: r.origin === "lead" || r.origin === "nomination" ? r.origin : null,
+    status: STATUSES.includes(r.status) ? r.status : "unverified",
     opened: typeof r.opened === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.opened) ? r.opened : null
   };
   // a place known only to an area or a street needs its radius to be drawn
   if (c.draw !== "point" && !c.radius_m) c.radius_m = AREA_FALLBACK_RADIUS_M;
+  // a historic case finer than an area is left off, as the backend leaves it
+  if (c.status === "historic" && c.location_precision !== "area") return null;
   return c;
 }
 
@@ -171,13 +183,15 @@ export function caseFeatures(cases, streetPins = STREET_PINS) {
     } else {
       const radius = Math.max(AREA_MIN_RADIUS_M, c.radius_m || AREA_FALLBACK_RADIUS_M);
       const centre = publishedCentre(c.lng, c.lat, radius);
-      const key = `${centre[0]},${centre[1]},${radius}`;
-      if (!groups.has(key)) groups.set(key, { key, centre, radius, ids: [], area_label: c.area_label });
+      // historic areas group apart, drawn with the former ring
+      const historic = c.status === "historic";
+      const key = `${historic ? "h" : "o"},${centre[0]},${centre[1]},${radius}`;
+      if (!groups.has(key)) groups.set(key, { key, centre, radius, ids: [], area_label: c.area_label, historic });
       groups.get(key).ids.push(c.id);
     }
   }
   const areaGroups = [...groups.values()];
-  const areas = areaGroups.map((g) => ({ type: "Feature", geometry: circlePolygon(g.centre[0], g.centre[1], g.radius), properties: { key: g.key, count: g.ids.length } }));
+  const areas = areaGroups.map((g) => ({ type: "Feature", geometry: circlePolygon(g.centre[0], g.centre[1], g.radius), properties: { key: g.key, count: g.ids.length, historic: g.historic } }));
   const badges = areaGroups.map((g) => ({ type: "Feature", geometry: { type: "Point", coordinates: g.centre }, properties: { key: g.key, count: g.ids.length, icon: `oc-area-${badgeLabel(g.ids.length)}` } }));
   const fc = (features) => ({ type: "FeatureCollection", features });
   return { points: fc(points), areas: fc(areas), badges: fc(badges), streets: fc(streets), groups: areaGroups };
@@ -201,7 +215,7 @@ export function caseCardHtml(c, ctx = {}) {
     `<li><span class="oc-reason">${esc(r.words)}</span> <span class="oc-settles">What would settle it: ${esc(r.settles)}</span></li>`).join("");
   const credit = creditWords(c);
   return `<div class="popup-header oc-header" data-drag-handle="true">` +
-    `<p class="oc-status"><span class="oc-swatch" aria-hidden="true"></span>${STATUS_WORDS}</p>` +
+    `<p class="oc-status"><span class="oc-swatch${c.status === "historic" ? " oc-historic" : ""}" aria-hidden="true"></span>${statusWords(c)}</p>` +
     `<h2 class="popup-title">${esc(name)}</h2></div>` +
     `<div class="card-scroll oc-card" data-open-case="${esc(c.id)}">` +
     `<dl class="place-attrs place-facts">` +
@@ -246,7 +260,7 @@ export function areaListHtml(group, cases, ctx = {}) {
     return `<li><button type="button" class="oc-list-item" data-oc-open="${esc(c.id)}"><span class="oc-list-name">${esc(caseName(c))}</span> <span class="oc-list-trad">${esc(tradition)}</span></button></li>`;
   }).join("");
   return `<div class="popup-header oc-header" data-drag-handle="true">` +
-    `<p class="oc-status"><span class="oc-swatch" aria-hidden="true"></span>${STATUS_WORDS}</p>` +
+    `<p class="oc-status"><span class="oc-swatch${group.historic ? " oc-historic" : ""}" aria-hidden="true"></span>${group.historic ? HISTORIC_WORDS : STATUS_WORDS}</p>` +
     `<h2 class="popup-title">${n === 1 ? "1 place" : `${n} places`} ${where}</h2></div>` +
     `<div class="card-scroll oc-card"><p class="oc-note">The project knows the area, not the exact spot, so no pin is shown. ${NOT_COUNTED_WORDS}</p>` +
     `<ul class="oc-list">${items}</ul></div>`;
@@ -420,8 +434,11 @@ export const OC_SOURCES = { points: "pow-oc-points", areas: "pow-oc-areas", badg
 export const OC_LAYERS = {
   areaFill: "pow-oc-area-fill", areaLine: "pow-oc-area-line", areaLineDark: "pow-oc-area-line-dark",
   badges: "pow-oc-badges", points: "pow-oc-points", streets: "pow-oc-streets",
-  circleFill: "pow-oc-circle-fill", circleLine: "pow-oc-circle-line"
+  circleFill: "pow-oc-circle-fill", circleLine: "pow-oc-circle-line",
+  historicFill: "pow-oc-historic-fill", historicHalo: "pow-oc-historic-halo", historicLine: "pow-oc-historic-line"
 };
+const HISTORIC = ["==", ["get", "historic"], true];
+const NOT_HISTORIC = ["!=", ["get", "historic"], true];
 const EMPTY = { type: "FeatureCollection", features: [] };
 
 // the card's own rules, added once when the module first starts: the module
@@ -451,6 +468,7 @@ export const CARD_CSS = `body.oc-card-open #click-hint { visibility: hidden; }
   border: 2px dashed #8888b0;
   box-shadow: 0 0 0 1px #17202a;
 }
+.oc-popup .oc-swatch.oc-historic { border: 1.5px solid #334155; box-shadow: inset 0 0 0 1.25px #ffffff; }
 .oc-popup .oc-sub { margin: 10px 0 4px; font-size: var(--fs-chrome); font-weight: 700; }
 .oc-popup .oc-reasons { margin: 0; padding-left: 18px; }
 .oc-popup .oc-reasons li { margin-bottom: 6px; line-height: 1.4; }
@@ -608,9 +626,13 @@ export function start(host) {
     for (const id of Object.values(OC_SOURCES)) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
     const before = host.beforeId ? host.beforeId() : undefined;
     const vis = { visibility: on ? "visible" : "none" };
-    map.addLayer({ id: OC_LAYERS.areaFill, type: "fill", source: OC_SOURCES.areas, layout: vis, paint: { "fill-color": OPEN_CASE_EDGE, "fill-opacity": 0.08 } }, before);
-    map.addLayer({ id: OC_LAYERS.areaLineDark, type: "line", source: OC_SOURCES.areas, layout: vis, paint: { "line-color": EDGE_DARK, "line-width": 2.5, "line-opacity": 0.7 } }, before);
-    map.addLayer({ id: OC_LAYERS.areaLine, type: "line", source: OC_SOURCES.areas, layout: vis, paint: { "line-color": OPEN_CASE_EDGE, "line-width": 2, "line-dasharray": [2, 1.5] } }, before);
+    map.addLayer({ id: OC_LAYERS.areaFill, type: "fill", source: OC_SOURCES.areas, filter: NOT_HISTORIC, layout: vis, paint: { "fill-color": OPEN_CASE_EDGE, "fill-opacity": 0.08 } }, before);
+    map.addLayer({ id: OC_LAYERS.areaLineDark, type: "line", source: OC_SOURCES.areas, filter: NOT_HISTORIC, layout: vis, paint: { "line-color": EDGE_DARK, "line-width": 2.5, "line-opacity": 0.7 } }, before);
+    map.addLayer({ id: OC_LAYERS.areaLine, type: "line", source: OC_SOURCES.areas, filter: NOT_HISTORIC, layout: vis, paint: { "line-color": OPEN_CASE_EDGE, "line-width": 2, "line-dasharray": [2, 1.5] } }, before);
+    // a historic area: the possible or former ring's slate stroke over its white one
+    map.addLayer({ id: OC_LAYERS.historicFill, type: "fill", source: OC_SOURCES.areas, filter: HISTORIC, layout: vis, paint: { "fill-color": FORMER_RING, "fill-opacity": 0.06 } }, before);
+    map.addLayer({ id: OC_LAYERS.historicHalo, type: "line", source: OC_SOURCES.areas, filter: HISTORIC, layout: vis, paint: { "line-color": FORMER_HALO, "line-width": 3.5 } }, before);
+    map.addLayer({ id: OC_LAYERS.historicLine, type: "line", source: OC_SOURCES.areas, filter: HISTORIC, layout: vis, paint: { "line-color": FORMER_RING, "line-width": 1.5 } }, before);
     map.addLayer({ id: OC_LAYERS.circleFill, type: "fill", source: OC_SOURCES.circle, layout: vis, paint: { "fill-color": OPEN_CASE_EDGE, "fill-opacity": 0.1 } }, before);
     map.addLayer({ id: OC_LAYERS.circleLine, type: "line", source: OC_SOURCES.circle, layout: vis, paint: { "line-color": OPEN_CASE_EDGE, "line-width": 2, "line-dasharray": [2, 1.5] } }, before);
     const icon = (extra = {}) => ({ ...vis, "icon-allow-overlap": true, "icon-ignore-placement": true, ...extra });
