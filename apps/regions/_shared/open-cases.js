@@ -428,7 +428,8 @@ const EMPTY = { type: "FeatureCollection", features: [] };
 // loads only with the layer, on the global map and the country pages alike,
 // so neither page's first load carries them (style-src allows a style
 // element on both)
-export const CARD_CSS = `.oc-popup .popup-header.oc-header { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding-right: 32px; }
+export const CARD_CSS = `body.oc-card-open #click-hint { visibility: hidden; }
+.oc-popup .popup-header.oc-header { display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding-right: 32px; }
 .oc-popup h2.popup-title { margin: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .oc-popup .oc-status {
   display: flex;
@@ -534,7 +535,8 @@ export function hostFrom(p) {
       return map.queryRenderedFeatures(box, { layers: [placesLayer] }).length > 0;
     },
     onHelp: (c) => helpWithCase(c, p.setContributeOpen),
-    announce: p.announce
+    announce: p.announce,
+    hideClickHint: p.hideClickHint
   };
 }
 
@@ -697,12 +699,20 @@ export function start(host) {
     if (!show) closePopup();
   }
   function clearCircle() { map.getSource(OC_SOURCES.circle)?.setData(EMPTY); }
-  function closePopup() { if (popup) popup.remove(); popup = null; shown = null; clearCircle(); }
+  // while a card is open the map's "Move closer" hint stays hidden: the
+  // map's own click handler shows it for a press that found no tile place
+  function cardOpen(open) {
+    if (typeof document === "undefined" || !document.body || !document.body.classList) return;
+    document.body.classList.toggle("oc-card-open", open);
+    if (open && host.hideClickHint) setTimeout(() => host.hideClickHint(), 0);
+  }
+  function closePopup() { if (popup) popup.remove(); popup = null; shown = null; clearCircle(); cardOpen(false); }
   function show(html, lngLat) {
     closePopup();
     popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup oc-popup" }).setLngLat(lngLat).setHTML(html).addTo(map);
     const mine = popup;
-    mine.on("close", () => { if (popup === mine) { popup = null; shown = null; clearCircle(); } });
+    mine.on("close", () => { if (popup === mine) { popup = null; shown = null; clearCircle(); cardOpen(false); } });
+    cardOpen(true);
     if (host.trackPopup) host.trackPopup(mine);
     wire(mine);
     return mine;

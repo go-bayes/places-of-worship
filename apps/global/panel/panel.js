@@ -125,6 +125,46 @@ let BOUND = null;
 let leave = () => {};
 /** @type {(message: string) => void} */
 let sessionProblem = () => {};
+// while the session is first read: an account the project never invited is
+// still signed in, and is offered the nomination anyone signed in may make
+let PROBING = false;
+const UNINVITED = /not active in this project/i;
+// the report form's nomination for the signed-in mode in use
+/** @type {null | (() => void)} */
+let REPORT_NOMINATE = null;
+
+// signed in, the report form is the person's own route: the note and the
+// links for someone without an account give way to "Nominate missing PoW",
+// and a case attached by "Can you help?" gets its "Place it on the map" row.
+// idempotent, since the contribute panel's observer calls it on every change
+function claimReportForm() {
+  const form = document.getElementById("contribute-report");
+  if (!form || !REPORT_NOMINATE) return;
+  for (const id of ["report-missing-note", "report-missing-join", "report-missing"]) {
+    const el = document.getElementById(id);
+    if (el && !el.hidden) el.hidden = true;
+  }
+  if (!form.querySelector("#pow-report-signed-in")) {
+    const own = document.createElement("div");
+    own.id = "pow-report-signed-in";
+    own.innerHTML = '<p class="invited-note">Signed in, you can nominate a missing place. It shows on the map as nominated, not yet checked, until a reviewer looks at it.</p><div class="invited-actions"><button type="button" class="panel-action" id="pow-report-nominate">Nominate missing PoW</button></div>';
+    own.querySelector("#pow-report-nominate")?.addEventListener("click", () => REPORT_NOMINATE && REPORT_NOMINATE());
+    form.appendChild(own);
+  }
+  const attached = form.dataset.openCase && OPEN_CASE_ID.test(form.dataset.openCase) ? form.dataset.openCase : null;
+  if (attached && HELP_CASE !== attached) HELP_CASE = attached;
+  const help = form.querySelector("#pow-open-case-help");
+  if (!HELP_CASE) { help?.remove(); return; }
+  if (help && help.getAttribute("data-case") === HELP_CASE) return;
+  help?.remove();
+  const row = document.createElement("div");
+  row.id = "pow-open-case-help";
+  row.setAttribute("data-case", HELP_CASE);
+  row.innerHTML = '<p class="invited-note">Know where this place is? Place a pin on it, and a reviewer compares it with the nominated place.</p><div class="invited-actions"><button type="button" class="panel-action" data-act="open-case-pin">Place it on the map</button></div>';
+  row.querySelector('[data-act="open-case-pin"]')?.addEventListener("click", () => REPORT_NOMINATE && REPORT_NOMINATE());
+  const about = form.querySelector("#report-open-case");
+  if (about) about.after(row); else form.appendChild(row);
+}
 
 /** @param {string} token @param {"query"|"mutation"} kind @param {string} path @param {object} args */
 async function send(token, kind, path, args) {
@@ -141,7 +181,7 @@ async function send(token, kind, path, args) {
   // convex wraps a thrown error as "[Request ID: ...] Server Error\nUncaught Error: <message>\n at ..."
   const m = /Uncaught Error: ([^\n]*)/.exec(message);
   const err = new Error(m ? m[1] : message);
-  if (/Authentication required|not active in this project|Unauthenticated|expired|Could not verify/i.test(err.message)) sessionProblem(err.message);
+  if (!(PROBING && UNINVITED.test(err.message)) && /Authentication required|not active in this project|Unauthenticated|expired|Could not verify/i.test(err.message)) sessionProblem(err.message);
   throw err;
 }
 
@@ -466,6 +506,118 @@ async function lane3Decide(serial, act, art) {
     : `Withheld: 1 change (change ${res.serial}), with your reason.`;
 }
 
+// ---- an account the project never invited: the nomination anyone signed in
+// may make (openCases.nominate), its status, and sign-out; no other tool
+/** @param {{ token: string, host: any, map: any, signInHref: () => string, showNote: (html: string) => void }} ctx */
+function startNominator({ token, host, map }) {
+  document.body.classList.add("pow-signed-in", "pow-nominator");
+  const close = () => {
+    const panel = document.getElementById("contribute-panel");
+    if (panel && !panel.hidden) /** @type {HTMLElement | null} */ (document.getElementById("contribute-close"))?.click();
+  };
+  const hideHint = () => {
+    const hint = document.getElementById("click-hint");
+    if (hint) { hint.classList.remove("visible"); hint.textContent = ""; }
+  };
+  REPORT_NOMINATE = () => { close(); dropPin(); };
+  function decorate() {
+    claimReportForm();
+    const minor = document.getElementById("contribute-minor");
+    if (!minor || minor.querySelector("#pow-account")) return;
+    const box = document.createElement("div");
+    box.id = "pow-account";
+    box.className = "pow-account";
+    box.innerHTML = '<p>Signed in. The project has not invited this account, so it can nominate missing places; reviewing and other changes need an invitation.</p><div class="pow-row"><button type="button" class="pow-btn pow-btn-quiet" id="pow-sign-out">Sign out</button></div>';
+    box.querySelector("#pow-sign-out")?.addEventListener("click", () => {
+      try { localStorage.removeItem(SESSION_KEY); } catch {}
+      location.reload();
+    });
+    minor.prepend(box);
+  }
+  const panel = document.getElementById("contribute-panel");
+  if (panel) new MutationObserver(() => decorate()).observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  decorate();
+  document.addEventListener("pow:open-case-help", (/** @type {Event} */ e) => {
+    const id = /** @type {CustomEvent} */ (e).detail?.id;
+    if (typeof id !== "string" || !OPEN_CASE_ID.test(id)) return;
+    HELP_CASE = id;
+    claimReportForm();
+  });
+  // the pin: a press on the map places it and opens the form
+  function dropPin() {
+    document.querySelector(".pow-pin-bar")?.remove();
+    const el = document.createElement("div");
+    el.className = "pow-pin";
+    el.setAttribute("aria-hidden", "true");
+    const marker = new host.maplibregl.Marker({ element: el, draggable: true }).setLngLat(map.getCenter()).addTo(map);
+    const bar = document.createElement("div");
+    bar.className = "pow-pin-bar";
+    bar.setAttribute("role", "dialog");
+    bar.setAttribute("aria-label", "Place the pin for a missing place of worship");
+    bar.innerHTML = '<p>Click or tap the map at the place: the pin goes there and the form opens. Or drag the pin and choose Place pin here. Esc stops.</p><div class="pow-row"><button type="button" class="pow-btn" data-act="pin-here">Place pin here</button><button type="button" class="pow-btn pow-btn-quiet" data-act="pin-cancel">Stop</button></div>';
+    (document.querySelector(".map-chrome") || document.body).appendChild(bar);
+    const here = /** @type {HTMLButtonElement} */ (bar.querySelector('[data-act="pin-here"]'));
+    here.focus();
+    /** @param {any} e */
+    const onMapClick = (e) => { marker.setLngLat(e.lngLat); here.click(); setTimeout(hideHint, 0); };
+    /** @param {KeyboardEvent} e */
+    const onKey = (e) => { if (e.key === "Escape" && bar.isConnected) { e.preventDefault(); finish(); marker.remove(); } };
+    const finish = () => { map.off("click", onMapClick); bar.remove(); document.removeEventListener("keydown", onKey, true); };
+    map.on("click", onMapClick);
+    document.addEventListener("keydown", onKey, true);
+    bar.querySelector('[data-act="pin-cancel"]')?.addEventListener("click", () => { finish(); marker.remove(); });
+    here.addEventListener("click", () => {
+      const at = marker.getLngLat();
+      finish();
+      marker.remove();
+      openForm({ lat: Number(at.lat.toFixed(6)), lon: Number(at.lng.toFixed(6)) }, at);
+    });
+  }
+  /** @param {{ lat: number, lon: number }} loc @param {any} at */
+  function openForm(loc, at) {
+    const traditions = TRADITIONS.map((t) => `<option value="${t}">${esc(TRADITION_LABELS[t] || t)}</option>`).join("");
+    const venues = [["worship_building", "A place of worship (a building)"], ["marae", "A marae"], ["whare_karakia", "A whare karakia"], ["shared_venue", "A shared or hired venue"], ["home", "A home"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+    const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title">Nominate missing PoW</h2></div><div class="card-scroll"><form class="pow-form pow-nominator-form" novalidate aria-label="Nominate missing PoW">
+      <label class="pow-label">Name<input name="name" type="text" maxlength="200" required autocomplete="off"></label>
+      <label class="pow-label">Tradition<select name="tradition">${traditions}</select></label>
+      <label class="pow-label">Kind of place<select name="venue">${venues}</select></label>
+      <label class="pow-label">Country<select name="country"><option value="NZ">New Zealand</option><option value="XX">Another country</option></select></label>
+      <p class="pow-muted">Only places in New Zealand show on the map for now; elsewhere a nomination waits for a reviewer. A home is never shown.</p>
+      <fieldset class="pow-fieldset"><legend>Credit</legend><label><input type="radio" name="credit" value="contributor" checked> Credit me as a contributor</label><label><input type="radio" name="credit" value="anonymous"> Do not credit me</label></fieldset>
+      <div class="pow-row"><button type="submit" class="pow-btn">Send nomination</button></div>
+      <p class="pow-saved" role="status"></p></form></div>`;
+    const popup = new host.maplibregl.Popup({ closeButton: true, maxWidth: "360px", className: "place-popup pow-candidate-popup pow-nomination-popup" }).setLngLat(at).setHTML(html).addTo(map);
+    host.trackPlacePopup(popup, {});
+    const form = /** @type {HTMLFormElement} */ (popup.getElement().querySelector("form"));
+    const status = /** @type {HTMLElement} */ (form.querySelector(".pow-saved"));
+    /** @type {HTMLInputElement} */ (form.querySelector('input[name="name"]')).focus();
+    const submissionId = (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)).replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const data = new FormData(form);
+      const name = String(data.get("name") || "").trim();
+      if (!name) { status.textContent = "Give the place's name."; return; }
+      const button = /** @type {HTMLButtonElement} */ (form.querySelector('button[type="submit"]'));
+      button.disabled = true;
+      try {
+        const res = await send(token, "mutation", "openCases:nominate", {
+          clientSubmissionId: submissionId, name, tradition: String(data.get("tradition")), countryCode: String(data.get("country")),
+          location: loc, locationPrecision: "exact", venueType: String(data.get("venue")), creditKind: data.get("credit") === "anonymous" ? "anonymous" : "contributor",
+        });
+        // the author reads the nomination's status at once
+        status.textContent = `Sent. ${res.status}.`;
+        form.setAttribute("data-status", String(res.status));
+        HELP_CASE = null;
+        document.getElementById("pow-open-case-help")?.remove();
+      } catch (err) {
+        status.textContent = `Not sent: ${err instanceof Error ? err.message : String(err)}`;
+        button.disabled = false;
+      }
+    });
+  }
+  return { nominator: true };
+}
+
 /** @param {Host} host */
 export async function start(host) {
   let backendHost = "";
@@ -513,11 +665,17 @@ export async function start(host) {
   /** @type {{ user_key: string, roles: string[] }} */
   let session;
   try {
+    PROBING = true;
     session = await send(token, "query", "placeChanges:session", {});
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // signed in, but not invited: anyone signed in may nominate
+    if (UNINVITED.test(message)) return startNominator({ token, host, map, signInHref, showNote });
     console.warn("signed-in panel: the backend refused this session", err);
-    sessionProblem(err instanceof Error ? err.message : String(err));
+    sessionProblem(message);
     return null;
+  } finally {
+    PROBING = false;
   }
   BOUND = { token, userKey: session.user_key, subject: tokenSubject(token) };
   const isReviewer = session.roles.includes("reviewer") || session.roles.includes("pi");
@@ -590,7 +748,9 @@ export async function start(host) {
     try { localStorage.removeItem(SESSION_KEY); } catch {}
     location.reload();
   };
+  REPORT_NOMINATE = () => { closeContributeSheet(); startNomination(); };
   function decorateContribute() {
+    if (BOUND) claimReportForm();
     const minor = document.getElementById("contribute-minor");
     if (!minor || minor.querySelector("#pow-account") || !BOUND) return;
     const box = document.createElement("div");
@@ -645,15 +805,7 @@ export async function start(host) {
     const id = /** @type {CustomEvent} */ (e).detail?.id;
     if (typeof id !== "string" || !OPEN_CASE_ID.test(id)) return;
     HELP_CASE = id;
-    const box = document.getElementById("pow-account");
-    if (!box) return;
-    box.querySelector("#pow-open-case-help")?.remove();
-    const help = document.createElement("div");
-    help.id = "pow-open-case-help";
-    help.className = "pow-row";
-    help.innerHTML = '<p class="pow-muted">Know where this place is? Place a pin on it; the reviewer sees which nominated place you are helping with.</p><button type="button" class="pow-btn" data-act="open-case-pin">Place it on the map</button>';
-    help.querySelector('[data-act="open-case-pin"]')?.addEventListener("click", () => { closeContributeSheet(); startNomination(); });
-    box.querySelector(".pow-row")?.after(help);
+    if (BOUND) claimReportForm();
   });
   function closeContributeSheet() {
     const panel = document.getElementById("contribute-panel");
