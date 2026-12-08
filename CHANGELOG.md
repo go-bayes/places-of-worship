@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 2026-12-08 (open cases: fail closed, freshness, structured credit, full export)
+
+- Screen `open-case-screen.v2`. A missing or null venue, withholding flag or sensitivity queue holds a case; an unclassified venue is held (`venue_unknown`) unless the deployment sets `OPEN_CASE_UNKNOWN_VENUE=area_only`, which publishes it at area precision only. A linked change's case also needs its C8 and C9 checks to pass, and a revision keeps its place's case, so applied community requests carry over. Cases screened under v1 stay out until screened again.
+- Credit is a key from a fixed table, labelled from the table; no free text or address is accepted.
+- Freshness. `openCases.epoch` and the map's checks (a pan, a return to the tab, once a minute) refetch the layer when anything public changes, and an open card is redrawn or closed.
+- Full export. `createExportBatch({ openCaseScope: "full" })` freezes `open_cases.jsonl`, built from the stored cases; `pow export verify` checks the withholding fields, the applied requests and the credit, accepts `name: null` for a masked case, and normalises text (NFKC) before matching sensitive words. A shared fixture of exported rows runs on both sides.
+- Import. `importLeads` needs `OPEN_CASE_IMPORT_ENABLED=1` (the preview and the kit only); `import.mjs --apply` is wired to the preview and checks every deployment indicator.
+- Panel. A signed-in account the project has not invited is offered "Nominate missing PoW" and reads its nomination's status; "Can you help?" lands a signed-in account in the report form with the case attached and "Place it on the map"; the map's "Move closer" hint stays hidden while an open-case card is open.
+- CI. The open-case, committed-configuration (k3) and signed-out browser tests run in Chromium and WebKit, and a check fails the step when one is skipped; the open-case mark table runs in the checks job; static tests cover the legend, tiles carrying no open cases and main-site pages making no backend call on religionmap.org.
+- Stamps. The runtime and the service worker are at `20261213w`, the signed-in panel and its style at `20261213w`, and the open-case module at `20261213v`.
+
 ### 2026-12-08 (places not yet confirmed, as open cases)
 
 - Open cases. New tables `open_cases`, `open_case_reports` and `open_case_requests` and the functions in `convex/openCases.ts` hold places someone has put forward and nobody has checked: leads from a source the project read, and nominations. One fail-closed screen (`convex/lib/openCaseScreen.ts`, mirrored in `pow export verify` and checked against the shared synthetic table `schemas/fixtures/open-case-screen.v2.json`) holds private homes, places a source withholds, places with a private sensitivity flag, places where worship is prohibited or concealed, countries not yet cleared, and anything it cannot classify; marae and whare karakia pass. The public query `openCases.inBounds` returns a fixed set of keys, with each case's location precision (exact, street, area or placed by a reviewer). Any signed-in account may nominate; a nomination that passes the screen is public at once, with per-account and global limits and a cap on unsettled public cases. A signed-in report hides a case pending review; a signed-out one queues. A community may ask to mask, jitter or remove a place, and a reviewer's applied request holds on the query, the import and the exports. The default analysis export carries no open case; the full export marks each `open_case` with its reasons. The contract is `docs/development/open-cases.md`.

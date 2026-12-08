@@ -96,14 +96,26 @@ Nothing else leaves the backend: no author, no account key, no evidence link, no
 
 Case states: `open` (public when its screen passes), `held` (waiting for a reviewer: the screen held it, its account is at the cap, or a reviewer held it), `hidden` (a signed-in report hid it), `settled`. A held case stays held until a reviewer settles or restores it; an edit never moves it onto the layer.
 
+## 5a. Failing closed, revisions, freshness, credit and the import gate
+
+- Fields. A missing or null `venue_type`, `source_withholds`, `worship_prohibited` or `sensitivity_queue` holds the case. A flag lets a case out only when it is plainly `false`; a queue only when it is `none` or `public`.
+- Unknown venue. The screen's policy `unknown_venue` is `"hold"` by default: a venue that is missing, null or `unknown` is held with the code `venue_unknown`. Under `"area_only"` (the deployment setting `OPEN_CASE_UNKNOWN_VENUE=area_only`) such a case is public at area precision only, jittered, with a radius of at least 5 km and the reason `venue_unknown`; it is never a point or a street pin. A home is held under either policy.
+- Linked changes. `placeChanges.propose` opens its case only when the change's location and sensitivity checks (C8, C9) pass as well as the screen; otherwise the case is held. A revision keeps its place's case (the same case serial), so every applied community request carries over to the revised change.
+- Freshness. `openCases.epoch()` and `inBounds` return an epoch: the screen version and a digest of every public case. The map asks for it on a pan inside the bounds it holds, on a return to the tab, when the layer is switched back on and once a minute; when it has moved, the map drops its cached bounds, fetches again, and redraws or closes (with a word to a screen reader) a card or list whose case changed or left the layer.
+- Credit. A source is credited by a key from a fixed table (`SOURCE_CREDIT_LABELS` in `convex/lib/openCaseContract.ts`: `public_directory`, `denomination_list`, `news_report`, `community_listing`, `project_search`, `synthetic`), and its public label comes from the table only. No free text or address is accepted at import, at nomination or in the projection.
+- Import gate. `openCases.importLeads` refuses unless the deployment's environment sets `OPEN_CASE_IMPORT_ENABLED=1`, which is set on the preview deployment and the kit's loopback backend only. `tools/open-cases/import.mjs --apply` sends the planned calls to the preview only: every deployment indicator (each `--deployment` and `--url` flag, `CONVEX_URL` and `CONVEX_DEPLOYMENT`) must be present and name it, and the service token is read from `OPEN_CASE_SERVICE_TOKEN`.
+- Uninvited accounts. A signed-in account the project has not invited is offered "Nominate missing PoW" in the contribute panel (a pin, then a structured form calling `openCases.nominate`), reads its nomination's status at once, and has no other tool.
+
 ## 6. Exports
 
-`openCaseExportRows(cases, requests, scope)` in `convex/lib/openCaseScreen.ts`, served to reviewers by `openCases.exportRows({ scope })`:
+`openCaseExportRows(cases, requests, scope, policy)` in `convex/lib/openCaseContract.ts`, served to reviewers by `openCases.exportRows({ scope })`:
 
 - `scope: "analysis"` (the default) returns no open cases.
-- `scope: "full"` returns every case that passes the current screen and no removal: the public keys of section 3 plus `state: "open_case"`, `screen_version` and `country_code`, with masks and jitter applied.
+- `scope: "full"` is built from the stored case, not the public projection: each open case whose stored screen is current and public, whose withholding fields are clear and that no community asked to remove, with `state: "open_case"`, its reasons, its withholding fields, the community requests applied to it (`community_requests`), its credit key and label, and masks and jitter applied (a masked case has `name: null`). The keys are `OPEN_CASE_EXPORT_KEYS`.
 
-`pow export verify` refuses an analysis bundle that holds a row with state `open_case`, and refuses any open-case row the mirrored screen holds.
+A frozen batch created with `createExportBatch({ openCaseScope: "full" })` carries `open_cases.jsonl` and `open_case_scope: "full"` in its manifest; any other batch neither declares nor serves the member.
+
+`pow export verify` refuses an analysis bundle that lists `open_cases.jsonl`, and in a full bundle refuses a row the mirrored screen holds (after NFKC normalisation, as in TypeScript), a withholding field that is not clear, a community request other than mask and jitter, a masked case that is named, a jittered or unknown-venue case not at area precision of 5 km or more, and a credit outside the table. `schemas/fixtures/open-case-export-rows.v2.json` holds rows the TypeScript exporter writes, which `pow export verify` must accept; the shared screen table and the kit's sentinels run on both sides.
 
 ## 7. Tables (additive)
 
