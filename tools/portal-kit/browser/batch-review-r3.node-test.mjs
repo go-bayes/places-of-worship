@@ -81,6 +81,12 @@ async function settled(page) {
   await page.waitForTimeout(350);
 }
 const title = (page) => page.locator("#br-card-title").innerText();
+
+// History is one view with a switch for the card and the batch
+async function batchHistory(page) {
+  if (!(await page.locator('.br-seg-sub [data-view="batch-history"]').count())) await page.click('[data-view="history"]');
+  await page.click('.br-seg-sub [data-view="batch-history"]');
+}
 const state = (page) => page.locator("#br-card-state").innerText();
 const status = (page) => page.locator("#br-status").innerText();
 
@@ -348,7 +354,7 @@ for (const engine of ENGINES) {
         await t.page.keyboard.press("h");
         await t.page.locator("#br-history-title").waitFor();
         found.cardHistory = await run();
-        await t.page.click('[data-view="batch-history"]');
+        await batchHistory(t.page);
         await t.page.locator("#br-history-title").waitFor();
         found.batchHistory = await run();
         await t.page.click('[data-view="signoff"]');
@@ -560,7 +566,8 @@ for (const engine of ENGINES) {
     try {
       await openKitBatch(t.page, id);
       assert.equal(await title(t.page), held.card.name);
-      assert.match(await t.page.locator("#br-yes-outcome").innerText(), /released in full, marked provisional, when your decisions are returned/);
+      // what a yes does sits behind More
+      assert.match(await t.page.locator("#br-yes-outcome").textContent(), /released in full, marked provisional, when your decisions are returned/);
       // a yes needs evidence on a held card
       await t.page.keyboard.press("y");
       assert.match(await t.page.locator("#br-card-error").innerText(), /needs evidence/);
@@ -572,7 +579,7 @@ for (const engine of ENGINES) {
       before = await savedCount(t.page);
       await t.page.keyboard.press("y");
       await untilSaved(t.page, before + 1);
-      await t.page.click('[data-view="batch-history"]');
+      await batchHistory(t.page);
       await t.page.locator(".br-open-history").first().waitFor({ timeout: 15000 });
       const rows = await t.page.locator(".br-open-history").allInnerTexts();
       assert.ok(rows.includes(`Card 1: ${held.card.name}, ${held.card.municipality}`), rows.join(" | "));

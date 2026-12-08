@@ -241,6 +241,9 @@ for (const engine of ENGINES) {
       assert.equal(sent[0].args.name_edit, "Synthetic Chapel One");
       // an edited name on a no is refused with the reason: a correction goes with a yes
       await t.page.waitForTimeout(350);
+      // the name field is behind More: e opens it on this card too
+      await t.page.locator("#br-card-title").focus();
+      await t.page.keyboard.press("e");
       await t.page.locator("#br-name-edit").fill("Synthetic Chapel Two");
       await t.page.locator("#br-evidence").fill("Closed: synthetic sign seen");
       await t.page.locator("#br-evidence").focus();

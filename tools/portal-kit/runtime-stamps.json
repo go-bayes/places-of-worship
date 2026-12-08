@@ -1,17 +1,17 @@
 {
-  "sw_version": "20261213z",
+  "sw_version": "20261214a",
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
-        "20261208r4b"
+        "20261208r4c"
       ],
       "sha256": "37c1a672260b2b892978b8bf50b10ab980014e09b138de13b8b7c3d3e2d22e63"
     },
     "apps/global/panel/batch-review.js": {
       "stamps": [
-        "20261208r4b"
+        "20261208r4c"
       ],
-      "sha256": "3bb8670495c6d36041c6e2c41569620b19b11ed3b3ecbc5342e00de3f0fccb9d"
+      "sha256": "813c17d8df3400a4789ebb2fa35bf06886651cd0dc0fdd23223d361b5ad6e42f"
     },
     "apps/global/panel/contributions.js": {
       "stamps": [
@@ -33,15 +33,15 @@
     },
     "apps/global/panel/panel.js": {
       "stamps": [
-        "20261213z"
+        "20261214a"
       ],
-      "sha256": "4dce4deb30c91b973a71df7b2b5225e1b00dda2cecd29f87a856c9c5a92aac78"
+      "sha256": "e0b9287c0203849cc53c32e233ea5a6241e8233b5ff873c772e3c538961e4af0"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
-        "20261208r4"
+        "20261208r4b"
       ],
-      "sha256": "9e31c1c2c6dfaa1da8efa7ddcbd295534146032fca0d087627fe9ed02a1f75e1"
+      "sha256": "c1c96efca1d8f2772854b805bcdf36b2942db6a322c349af44d6842f03b7d1c3"
     },
     "apps/global/panel/workos-renew.js": {
       "stamps": [
@@ -87,9 +87,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261213z"
+        "20261214a"
       ],
-      "sha256": "ce2b61afe3825bec431aa8cda42b788332cb15c779e7ae8a97ca09631049c601"
+      "sha256": "25502458fff300518f6728c281901edb3e954ba6f07dfa94bf860e69eaca3bfe"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [

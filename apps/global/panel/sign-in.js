@@ -153,8 +153,8 @@
       if (!state.textContent) state.textContent = "Sign-in is not available: this preview's backend did not answer. Reload the page to try again.";
       return;
     }
-    // one way in: WorkOS when it is on; the passphrase only when WorkOS is
-    // off and the deployment's passphrase sign-in is on
+    // WorkOS when it is on; the passphrase only while the deployment's
+    // passphrase switch is on (the lead's fallback, so it may show beside WorkOS)
     if (clientId) {
       const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-workos"));
       const button = /** @type {HTMLButtonElement} */ (document.getElementById("sign-in-workos-start"));
@@ -169,7 +169,7 @@
         location.assign(url.href);
       });
     }
-    if (clientId || config.passphrase !== true) {
+    if (config.passphrase !== true) {
       if (!clientId && !state.textContent) state.textContent = "Sign-in is switched off on this preview.";
       return;
     }

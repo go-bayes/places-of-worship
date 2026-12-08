@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261208r4b";
+const CSS_FILE = "./batch-review.css?v=20261208r4c";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -723,7 +723,7 @@ export async function openBatchReview(host) {
     body.innerHTML = `<p class="br-intro">Needs you: cards to read. Ready: settled cards a group sign-off covers.</p>
 <ul class="br-batches">${batches.map((b, i) => {
       const c = b.counts || b.group_counts || {};
-      const notes = [b.review_location === "preview" ? "" : "read only here", b.signoff ? '<span data-signed="true">signed off together</span>' : "", b.hold ? "held" : "", b.licence && b.licence.status === "needs_review" ? "licence needs review" : "", Number(c.later) > 0 ? `<span data-count="later">${esc(Number(c.later))} later</span>` : ""].filter(Boolean);
+      const notes = [b.review_location === "preview" ? "" : "read only here", b.signoff ? '<span data-signed="true">signed off together</span>' : "", b.hold ? "held" : "", b.licence && b.licence.status === "needs_review" ? "licence needs review" : "", Number(c.later) > 0 ? `<span data-count="later">${esc(Number(c.later))} ${Number(c.later) === 1 ? "card" : "cards"} parked with Later</span>` : ""].filter(Boolean);
       return `<li><button type="button" class="place-row br-batch" data-batch="${i}" data-batch-id="${esc(b.batch_id)}"><span class="place-row-name br-batch-name">${esc(b.name || b.label || b.source_id)}</span>
 <span class="place-row-meta br-batch-meta">${esc(b.card_count ?? "?")} ${b.card_count === 1 ? "card" : "cards"}${notes.length ? ` · ${notes.join(" · ")}` : ""}</span>
 <span class="place-row-distance br-counts"><span data-count="needs_you"><strong>${esc(c.needs_you ?? "?")}</strong> need you</span><span data-count="ready"><strong>${esc(c.ready ?? "?")}</strong> ready</span></span></button></li>`;

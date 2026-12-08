@@ -306,7 +306,7 @@ const visibleGo = (page) => page.locator(".pow-sign-in-go").evaluateAll((els) =>
 const shown = (page, sel) => page.locator(sel).isVisible();
 
 for (const engine of ENGINES) {
-  test(`d5 (${engine}): on a preview with WorkOS on, the page shows one Sign in and one sentence, and never the passphrase or test accounts, even when the backend allows the passphrase`, { skip: absent(engine), timeout: 120000 }, async () => {
+  test(`d5 (${engine}): on a preview with WorkOS on, the page shows one Sign in and one sentence; the passphrase shows beside it only while the passphrase switch is on, and the kit's test accounts never`, { skip: absent(engine), timeout: 120000 }, async () => {
     for (const config of [{ workos_client_id: "client_synthetic_kit", passphrase: false }, { workos_client_id: "client_synthetic_kit", passphrase: true }]) {
       for (const size of [LAPTOP, PHONE]) {
         const t = await previewSignIn(engine, size, config);
@@ -314,9 +314,8 @@ for (const engine of ENGINES) {
           await t.page.locator("#sign-in-workos").waitFor();
           assert.deepEqual(await visibleGo(t.page), ["Sign in"], "one Sign in");
           assert.equal(await t.page.locator("h1").innerText(), "Sign in");
-          assert.equal(await shown(t.page, "#sign-in-preview"), false, "no passphrase on a WorkOS path");
-          assert.equal(await shown(t.page, "#sign-in-test"), false, "no test accounts on a WorkOS path");
-          assert.equal(await t.page.locator("#sign-in-preview-passphrase").isVisible(), false);
+          assert.equal(await shown(t.page, "#sign-in-preview"), config.passphrase, "the passphrase only while its switch is on");
+          assert.equal(await shown(t.page, "#sign-in-test"), false, "no kit test accounts on a preview");
           const lede = (await t.page.locator("#sign-in-lede").innerText()).trim();
           assert.equal(lede.split(/(?<=[.!?])\s+/).length, 1, `one sentence (${lede})`);
           if (size === LAPTOP && config.passphrase === false) {
@@ -334,7 +333,7 @@ for (const engine of ENGINES) {
     }
   });
 
-  test(`d5 (${engine}): on a preview with WorkOS off, the passphrase shows only when the backend allows it; a backend that does not answer says so and offers no passphrase`, { skip: absent(engine), timeout: 120000 }, async () => {
+  test(`d5 (${engine}): on a preview with WorkOS off, the passphrase shows only while its switch is on; a backend that does not answer says so and offers no passphrase`, { skip: absent(engine), timeout: 120000 }, async () => {
     {
       const t = await previewSignIn(engine, LAPTOP, { workos_client_id: null, passphrase: true });
       try {
