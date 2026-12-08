@@ -824,5 +824,47 @@
         "status": "historic"
       }
     }
-  ]
+  ],
+  "worship_names": {
+    "about": "synthetic names in the pattern of real ones: a name with a worship term passes the open-case screen despite number words, digits, possessives or \"house\"; an address, a dwelling phrase, a telephone number or a person by title still holds. TypeScript (convex/lib/openCaseScreen.node-test.mjs) and pow-cli (crates/pow-cli/src/export.rs) read the same table",
+    "pass": [
+      "Three Kings Congregational Church",
+      "One Church",
+      "Church of the Twelve Apostles",
+      "Nine Mile Chapel",
+      "Father's House Church",
+      "Kowhai Valley Ward 2",
+      "Kingdom Hall 2",
+      "First Church of Kowhai",
+      "Second Baptist Church Totara",
+      "Two Rivers Community Church",
+      "Seven Oaks Gospel Hall",
+      "Three Kings Marae",
+      "Te Whare Karakia o Rangi",
+      "Saint Mary's Catholic Church",
+      "St John's Anglican Church Kowhai",
+      "Kowhai Masjid",
+      "Sri Ganesh Mandir Totara",
+      "Gurdwara Sahib Kowhai",
+      "Kingdom Hall of Jehovah's Witnesses",
+      "Kowhai Valley Stake Centre",
+      "House of Prayer Fellowship",
+      "Ten Mile Creek Chapel",
+      "Church of the Four Evangelists",
+      "Kowhai Buddhist Temple",
+      "Twelve Tribes Meeting House",
+      "Ward 14 Chapel"
+    ],
+    "held": [
+      "Church at 23 Example Road",
+      "Fellowship in our family home",
+      "Chapel in a private home",
+      "Kowhai Church, phone 021 555 0199",
+      "Prayer group c/o Kowhai Store",
+      "Home church at 14 Totara Street",
+      "Pastor Rowan Example's church",
+      "23 Example Road",
+      "family home"
+    ]
+  }
 }

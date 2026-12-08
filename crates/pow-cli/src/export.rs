@@ -2553,9 +2553,51 @@ fn open_case_sensitive_words(text: &str) -> bool {
 fn open_case_text_holds(text: &str) -> bool {
     use unicode_normalization::UnicodeNormalization;
     let normal: String = text.nfkc().collect();
+    if open_case_worship_name(&normal) {
+        return open_case_worship_name_holds(&normal);
+    }
     [text, normal.as_str()]
         .iter()
         .any(|t| rules_label_refusal(t).is_some() || reads_as_personal_detail(t))
+}
+
+/// The open-case screen's worship-name rule (convex/lib/openCaseScreen.ts,
+/// WORSHIP_TERM, DWELLING, PERSON_TITLE): a name that carries a worship term
+/// is not held for its number words, digits, possessives or "house", only for
+/// an address, a care-of form, a long number, a web address, a telephone
+/// number, a household, a personal detail, a dwelling phrase or a person by title.
+struct OpenCaseWorshipScreens {
+    worship: regex::Regex,
+    dwelling: regex::Regex,
+    title: regex::Regex,
+}
+
+fn open_case_worship_screens() -> Option<&'static OpenCaseWorshipScreens> {
+    use std::sync::OnceLock;
+    static SCREENS: OnceLock<Option<OpenCaseWorshipScreens>> = OnceLock::new();
+    SCREENS
+        .get_or_init(|| {
+            Some(OpenCaseWorshipScreens {
+                worship: regex::Regex::new(r"(?i)\b(?:church|chapel|cathedral|basilica|minster|abbey|priory|monastery|convent|friary|oratory|kirk|tabernacle|parish|congregation|fellowship|assembly|temple|mosque|masjid|musalla|gurdwara|gurudwara|mandir|synagogue|shul|marae|whare\s+karakia|whare\s+k[aā]rakia|meeting[- ]house|kingdom\s+hall|gospel\s+hall|mission\s+hall|church\s+hall|ward|stake|corps|citadel|vihara|pagoda|shrine|ashram)\b").ok()?,
+                dwelling: regex::Regex::new(r"(?i)\b(?:family|private|our|my|his|her|their)\s+(?:homes?|houses?|residences?|flat|apartment|lounge|garage)\b|\bhome\s+(?:church|group|fellowship|meeting)\b|\bhouse\s+group\b").ok()?,
+                title: regex::Regex::new(r"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Rev|Revd|Pastor|Fr|Imam|Rabbi|Sheikh|Pandit|Whaea|Matua|Koro|Kuia)\.?\s+\p{Lu}").ok()?,
+            })
+        })
+        .as_ref()
+}
+
+fn open_case_worship_name(text: &str) -> bool {
+    open_case_worship_screens().is_some_and(|s| s.worship.is_match(text))
+}
+
+fn open_case_worship_name_holds(text: &str) -> bool {
+    let Some(s) = open_case_worship_screens() else {
+        return true;
+    };
+    name_reads_as_address_or_number(text)
+        || reads_as_personal_detail(text)
+        || s.dwelling.is_match(text)
+        || s.title.is_match(text)
 }
 
 /// A flag holds unless it is plainly false: a missing or null flag holds.
@@ -2970,6 +3012,30 @@ mod tests {
             row.insert(k.clone(), v.clone());
         }
         row
+    }
+
+    #[test]
+    fn the_worship_names_read_as_typescript_reads_them() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tools/portal-kit/fixture/open-cases/sentinels.json"
+        ))
+        .expect("the sentinel table is JSON");
+        let names = &fixture["worship_names"];
+        let screen = |name: &str| {
+            let row = json!({"name": name, "tradition": "christian", "country_code": "NZ", "location_precision": "area", "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false});
+            open_case_screen_with(row.as_object().unwrap(), OpenCaseVenuePolicy::Hold).1
+        };
+        let pass = names["pass"].as_array().expect("pass");
+        let held = names["held"].as_array().expect("held");
+        assert!(pass.len() + held.len() >= 30);
+        for name in pass {
+            let name = name.as_str().unwrap();
+            assert!(screen(name).is_empty(), "{name}: {:?}", screen(name));
+        }
+        for name in held {
+            let name = name.as_str().unwrap();
+            assert!(screen(name).contains(&"private_home"), "{name}");
+        }
     }
 
     #[test]

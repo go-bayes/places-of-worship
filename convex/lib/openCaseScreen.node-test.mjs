@@ -201,3 +201,11 @@ test("the full export screens each case's text again: a stored clearance alone i
   assert.equal(screenOpenCase(c).outcome, "held");
   assert.deepEqual(openCaseExportRows([c], [], "full"), []);
 });
+
+test("worship names: number words, digits, possessives and \"house\" in a name with a worship term pass; an address, a dwelling phrase, a telephone number or a person by title still holds (the shared table, run in pow-cli too)", () => {
+  const table = JSON.parse(readFileSync(new URL("../../tools/portal-kit/fixture/open-cases/sentinels.json", import.meta.url), "utf8")).worship_names;
+  assert.ok(table.pass.length + table.held.length >= 30);
+  const screen = (name) => screenOpenCase({ name, tradition: "christian", country_code: "NZ", location_precision: "area", venue_type: "worship_building", source_withholds: false, sensitivity_queue: "none", worship_prohibited: false });
+  for (const name of table.pass) assert.deepEqual(screen(name).codes, [], name);
+  for (const name of table.held) assert.ok(screen(name).codes.includes("private_home"), name);
+});

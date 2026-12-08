@@ -8,7 +8,7 @@
 // schemas/fixtures/open-case-screen.v2.json and the kit's sentinels and must
 // agree on each
 import { holdsPersonalDetail, holdsSensitiveWords, TRADITIONS } from "./placeChangeChecks";
-import { rulesLabelScreen } from "./placeNames";
+import { nameScreen, rulesLabelScreen } from "./placeNames";
 import {
   caseStatus, creditLabel, drawFor, openCaseExportRowsWith, type OpenCaseExportScope, HOLD_CODES, JITTER_RADIUS_M, jitteredCentre, LOCATION_PRECISIONS, OPEN_CASE_COUNTRIES, OPEN_CASE_SCREEN_POLICY,
   OPEN_CASE_SCREEN_VERSION, OPEN_SENSITIVITY_QUEUES, REASON_CODES, requestsFor, screenedPublic, venueUnknown, VENUE_TYPES,
@@ -39,8 +39,22 @@ export interface ScreenResult {
 
 const has = (list: readonly string[], value: unknown): boolean => typeof value === "string" && list.includes(value);
 
+// a name that carries a worship term ("Three Kings Congregational Church",
+// "Ward 2", "Kingdom Hall 2", "Father's House Church") is not held for its
+// number words, digits, possessives or "house": it is held only for a street
+// address, a care-of form, a long number, a web address, a telephone number,
+// a household, a person by title, a personal detail, or a dwelling phrase
+// ("family home", "private home", "home church")
+export const WORSHIP_TERM = /\b(?:church|chapel|cathedral|basilica|minster|abbey|priory|monastery|convent|friary|oratory|kirk|tabernacle|parish|congregation|fellowship|assembly|temple|mosque|masjid|musalla|gurdwara|gurudwara|mandir|synagogue|shul|marae|whare\s+karakia|whare\s+k[aā]rakia|meeting[- ]house|kingdom\s+hall|gospel\s+hall|mission\s+hall|church\s+hall|ward|stake|corps|citadel|vihara|pagoda|shrine|ashram)\b/iu;
+export const DWELLING = /\b(?:family|private|our|my|his|her|their)\s+(?:homes?|houses?|residences?|flat|apartment|lounge|garage)\b|\bhome\s+(?:church|group|fellowship|meeting)\b|\bhouse\s+group\b/iu;
+export const PERSON_TITLE = /\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Rev|Revd|Pastor|Fr|Imam|Rabbi|Sheikh|Pandit|Whaea|Matua|Koro|Kuia)\.?\s+\p{Lu}/u;
+export function worshipNameHolds(text: string): boolean {
+  const t = text.normalize("NFKC");
+  return nameScreen(t) !== null || holdsPersonalDetail(t) || DWELLING.test(t) || PERSON_TITLE.test(t);
+}
 // why a name or a label reads as a home, a household, an address, a person or a sensitive place
 function textHolds(text: string): boolean {
+  if (WORSHIP_TERM.test(text.normalize("NFKC"))) return worshipNameHolds(text);
   return rulesLabelScreen(text) !== null || holdsPersonalDetail(text);
 }
 
