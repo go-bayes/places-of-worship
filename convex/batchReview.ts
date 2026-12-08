@@ -287,8 +287,14 @@ export const card = query({
     const standing = [...entries].reverse().find((e) => e.kind === "disposition") ?? null;
     const laterRow = [...entries].reverse().find((e) => e.kind === "later" || e.kind === "later_undone") ?? null;
     const { _id, _creationTime, ...stored } = row;
+    // the sign-off's sets, as the slim rows carry them: a full card that
+    // replaces its slim row keeps whether it was signed or marked wrong
+    const { signed, overturned } = await signoffSets(ctx, batch);
     return {
       ...stored,
+      signed: signed.has(row.candidate_ref),
+      sample_wrong: overturned.has(row.candidate_ref),
+      list_group: listGroup(row.group, row.decided, signed.has(row.candidate_ref), row.later, overturned.has(row.candidate_ref)),
       licence: batch.licence,
       review_location: batch.review_location,
       standing: standing ? publicEntry(standing) : null,
