@@ -52,6 +52,7 @@ export function openCaseTests(engine) {
     ...sized("on religionmap.org the map is inert"),
     `${engine} laptop: freshness: `,
     `${engine} laptop: signed in, Can you help? hands the case`,
+    `${engine} laptop: an uninvited signed-in account is offered Nominate missing PoW`,
     `k3 (${engine}): on the committed configuration a signed-out visitor`,
     `k3 (${engine}): on the committed configuration a portal user`,
     ...sized("signed-out first load"),

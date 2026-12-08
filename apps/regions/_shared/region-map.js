@@ -2983,7 +2983,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213t", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261213v", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too
@@ -4149,13 +4149,13 @@ map.once("idle", () => {
 // the runtime's own parts, handed raw: the open-case module builds its host
 // from them (hostFrom), so the first load carries only this loader
 function openCasesHost() {
-  return { map, maplibregl, backend: powPanelBackend(), countLabels, traditionColour, traditionWords, areaRadiusWords, powSessionSaved, powSessionKey, powSignInHref, trackPlacePopup, placesLayer: LAYERS.places, setContributeOpen, announce };
+  return { map, maplibregl, backend: powPanelBackend(), countLabels, traditionColour, traditionWords, areaRadiusWords, powSessionSaved, powSessionKey, powSignInHref, trackPlacePopup, placesLayer: LAYERS.places, setContributeOpen, announce, hideClickHint };
 }
 function syncOpenCases(show) {
   if (!powPanelOn()) return;
   if (show && !openCasesLoad) {
     if (!openCasesIdle) return;
-    openCasesLoad = import(new URL("../regions/_shared/open-cases.js?v=20261213u", new URL(SHARED_BASE, location.href)).href)
+    openCasesLoad = import(new URL("../regions/_shared/open-cases.js?v=20261213v", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start(m.hostFrom(openCasesHost())))
       .catch((err) => { console.warn("open cases did not load", err); return null; });
   }

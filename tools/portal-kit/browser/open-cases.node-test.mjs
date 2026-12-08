@@ -233,6 +233,9 @@ for (const engine of ENGINES) {
         await card.waitFor({ state: "visible", timeout: 10000 });
         const first = await card.locator(".oc-status, p, h2").first().textContent();
         assert.match(first || "", /Nominated, not yet checked/);
+        // the map's "Move closer" hint stays hidden while the card is open
+        await page.waitForTimeout(400);
+        assert.equal(await page.locator("#click-hint").evaluate((el) => getComputedStyle(el).visibility === "hidden" || !el.classList.contains("visible") || !el.textContent), true, "the click hint shows over the card");
         await page.screenshot({ path: join(OUT, engine + "-" + size + "-card.png") });
         const boxed = await card.boundingBox();
         const vw = options.viewport.width;
@@ -351,7 +354,8 @@ for (const engine of ENGINES) {
     const browser = await launch(engine);
     try {
       const { context, record } = await guardedContext(browser, options);
-      await signInStored(context, mintToken(loadOrCreateKeys(KEYS_PATH), "kit-reviewer"));
+      // an invited contributor: never told to ask to join, and given the row to place the case
+      await signInStored(context, mintToken(loadOrCreateKeys(KEYS_PATH), "kit-ra"));
       await context.addInitScript((k) => { try { localStorage.setItem(k, "1"); } catch {} }, STORE_KEY);
       const page = await context.newPage();
       await openMap(page);
@@ -362,6 +366,56 @@ for (const engine of ENGINES) {
       const about = await page.locator("#report-open-case").textContent();
       assert.match(about || "", /^About: .+ \(nominated, not yet checked\)\.$/);
       assert.equal(await page.locator("#contribute-report").getAttribute("data-open-case"), ids.marae);
+      // the report form is the signed-in route: no invitation note, no "Ask to join", and the case's own row
+      const help = page.locator("#contribute-report #pow-open-case-help");
+      await help.waitFor({ state: "visible", timeout: 10000 });
+      assert.equal(await help.getAttribute("data-case"), ids.marae);
+      for (const id of ["#report-missing-note", "#report-missing-join", "#report-missing"]) assert.equal(await page.locator(id).isVisible(), false, id + " shows to a signed-in contributor");
+      assert.equal(await page.locator("#contribute-report").getByText(/needs an invitation|Ask to join/).count(), 0);
+      await page.screenshot({ path: join(OUT, engine + "-laptop-help-signed-in.png") });
+      await help.locator('[data-act="open-case-pin"]').click();
+      await page.locator(".pow-pin-bar").waitFor({ state: "visible", timeout: 5000 });
+      assert.deepEqual(record.liveAttempts, []);
+      assert.deepEqual(record.foreignBackendCalls, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+// a signed-in account the project never invited may nominate: the panel offers "Nominate missing PoW", refuses nothing, and the
+// author reads the nomination's status at once
+for (const engine of ENGINES) {
+  const options = engine === "webkit" ? { ...LAPTOP, serviceWorkers: "block" } : LAPTOP;
+  test(engine + " laptop: an uninvited signed-in account is offered Nominate missing PoW, nominates with a pin and reads its status", { skip: noBackend }, async () => {
+    await seed();
+    const browser = await launch(engine);
+    try {
+      const { context, record } = await guardedContext(browser, options);
+      await signInStored(context, mintToken(loadOrCreateKeys(KEYS_PATH), "kit-unlinked"));
+      const page = await context.newPage();
+      await openMap(page);
+      await page.waitForFunction(() => document.body.classList.contains("pow-nominator"), null, { timeout: 15000 });
+      assert.equal(await page.locator(".pow-session-note").count(), 0, "the sign-in is called refused");
+      await page.click("#contribute-toggle");
+      await page.locator("#contribute-panel").waitFor({ state: "visible" });
+      const nominate = page.locator("#pow-report-nominate");
+      await nominate.waitFor({ state: "visible", timeout: 10000 });
+      assert.equal(await page.locator("#report-missing-note").isVisible(), false, "the invitation note shows");
+      await page.screenshot({ path: join(OUT, engine + "-laptop-uninvited-panel.png") });
+      await nominate.click();
+      await page.locator(".pow-pin-bar").waitFor({ state: "visible", timeout: 5000 });
+      const size = page.viewportSize();
+      await page.mouse.click(Math.round(size.width * 0.3), Math.round(size.height * 0.7));
+      const form = page.locator(".pow-nominator-form");
+      await form.waitFor({ state: "visible", timeout: 10000 });
+      await form.locator('input[name="name"]').fill("Synthetic Chapel Juniper " + randomUUID().slice(0, 4));
+      await form.locator('select[name="tradition"]').selectOption("christian");
+      await form.locator('select[name="venue"]').selectOption("worship_building");
+      await form.locator('button[type="submit"]').click();
+      await page.waitForFunction(() => document.querySelector(".pow-nominator-form")?.getAttribute("data-status"), null, { timeout: 15000 });
+      assert.match(await form.locator(".pow-saved").textContent(), /^Sent\. On the map as not yet checked\.$/);
+      await page.screenshot({ path: join(OUT, engine + "-laptop-uninvited-sent.png") });
       assert.deepEqual(record.liveAttempts, []);
       assert.deepEqual(record.foreignBackendCalls, []);
     } finally {

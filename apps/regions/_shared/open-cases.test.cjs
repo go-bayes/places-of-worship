@@ -285,6 +285,16 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     checks += 22;
   }
 
+  // 6a. a card open hides the map's "Move closer" hint, and closing it lets the hint show again
+  {
+    assert.match(oc.CARD_CSS, /^body\.oc-card-open #click-hint \{ visibility: hidden; \}/);
+    assert.match(source, /document\.body\.classList\.toggle\("oc-card-open", open\)/);
+    assert.match(source, /if \(open && host\.hideClickHint\) setTimeout\(\(\) => host\.hideClickHint\(\), 0\);/);
+    assert.match(source, /hideClickHint: p\.hideClickHint/);
+    assert.match(lift("function openCasesHost("), /setContributeOpen, announce, hideClickHint \}/);
+    checks += 5;
+  }
+
   // 6b. the shown card or list after a refresh: kept, drawn again or closed
   {
     const a = { id: "oc-1", name: "A" };
@@ -322,7 +332,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.deepEqual(run({ panelOn: true, idle: true, shows: [false] }), [], "switch off: nothing loads");
     const once = run({ panelOn: true, idle: true, shows: [true, false, true] });
     assert.equal(once.length, 1, "one import at most");
-    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261213u");
+    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261213v");
     // the live backend is refused by the development switch, so on the live
     // site the open cases never load
     assert.match(lift("function powPanelOn("), /pastel-goshawk-398/);

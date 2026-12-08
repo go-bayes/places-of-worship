@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261213u",
+  "sw_version": "20261213v",
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
@@ -33,9 +33,9 @@
     },
     "apps/global/panel/panel.js": {
       "stamps": [
-        "20261213t"
+        "20261213v"
       ],
-      "sha256": "64abf5e0f1713c342d0e48eda16bde3b1cfb47d3032c6cabda449cd8c1fef69d"
+      "sha256": "1419daa10d39d13c5dd13beb31630e6269a3c404d0b5205be3d013717624fc0a"
     },
     "apps/global/panel/sign-in.js": {
       "stamps": [
@@ -63,9 +63,9 @@
     },
     "apps/regions/_shared/open-cases.js": {
       "stamps": [
-        "20261213u"
+        "20261213v"
       ],
-      "sha256": "28496739767cf295c0add6309f65c19b29e5a449d6962206b2ce91b712116c1d"
+      "sha256": "7ff98f4664635138a1663cc83d793cf0731575dc107517cf44a393b376b18c6d"
     },
     "apps/regions/_shared/overview.css": {
       "stamps": [
@@ -93,9 +93,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261213u"
+        "20261213v"
       ],
-      "sha256": "d515df541cce6e9fdce9b030edeb2f7db75fb173248095bd3b679a49f16b406a"
+      "sha256": "b12a41d457108cb266b1e962531024e13e1b411a54acd6e44556610c45b752d9"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [
