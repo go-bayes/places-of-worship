@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { LAPTOP, findPlace, guardedContext, launch, openMainMap, signInStored } from "../lib/browser.mjs";
+import { ENGINES, LAPTOP, findPlace, guardedContext, launch, openMainMap, signInStored } from "../lib/browser.mjs";
 
 const ROOT = process.env.POW_KIT_ROOT || process.cwd();
 const BASE = process.env.POW_KIT_BUDGET_BASE || "45b037421e437cadbc0acada47b817c072694f75";
@@ -21,8 +21,8 @@ const runtimes = {
 };
 const PANEL_OR_BACKEND = /\/apps\/global\/panel\/|sign-in|convex-config|accounts\.google|\.convex\.|127\.0\.0\.1:32\d\d/;
 
-async function observe(which, signedIn) {
-  const browser = await launch("chromium");
+async function observe(engine, which, signedIn) {
+  const browser = await launch(engine);
   try {
     const { context, record } = await guardedContext(browser, LAPTOP);
     // the runtime goes to the browser byte for byte, unrewritten
@@ -67,10 +67,10 @@ async function observe(which, signedIn) {
   }
 }
 
-for (const [label, signedIn] of [["a signed-out visitor", false], ["a portal user with a saved session", true]]) {
-  test(`k3: on the committed configuration ${label} sees exactly the base's map`, async () => {
-    const now = await observe("committed", signedIn);
-    const base = await observe("base", signedIn);
+for (const engine of ENGINES) for (const [label, signedIn] of [["a signed-out visitor", false], ["a portal user with a saved session", true]]) {
+  test(`k3 (${engine}): on the committed configuration ${label} sees exactly the base's map`, async () => {
+    const now = await observe(engine, "committed", signedIn);
+    const base = await observe(engine, "base", signedIn);
     assert.equal(now.signIn, 0, "no sign-in control");
     assert.equal(now.panel, 0, "no panel");
     assert.equal(now.signedInClass, false);

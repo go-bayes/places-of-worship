@@ -14,14 +14,19 @@
 // - on religionmap.org the map is inert: with the switch remembered on, no
 //   open-case module, query or backend call is made, and no open-case row
 //   shows in the key
-// the backend-dependent checks skip under --no-backend (continuous integration)
+// - freshness: with a card open, a community request applied on the backend
+//   reaches the page (removed, the card closes and says so; masked, the card
+//   is drawn again without the name)
+// - signed in, "Can you help?" hands the case to the contribute panel's report
+//   form, naming it
+// the backend-dependent checks skip under --no-backend
 import assert from "node:assert/strict";
 import test from "node:test";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { KEYS_PATH, KIT_DIR, REPO } from "../lib/backend.mjs";
-import { ENGINES, HAS_BACKEND, LAPTOP, PHONE, SITE, guardedContext, launch } from "../lib/browser.mjs";
+import { ENGINES, HAS_BACKEND, LAPTOP, PHONE, SITE, guardedContext, launch, signInStored } from "../lib/browser.mjs";
 import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
 import { assertLocalBackend } from "../lib/local-switch.mjs";
 
@@ -87,7 +92,7 @@ async function seed() {
     sensitivity_queue: s.record.sensitivity_queue,
     worship_prohibited: s.record.worship_prohibited,
     reasons: s.record.reasons,
-    credit: { kind: "source", label: s.record.credit.label },
+    credit: { kind: "source", key: s.record.credit.key },
   }));
   const out = await call("kit-service", "mutation", "openCases:importLeads", { source_id: batch, cases });
   const ids = Object.fromEntries(out.results.map((r) => [r.source_ref.slice(ref("").length), r.case_id]));
@@ -273,6 +278,96 @@ for (const engine of ENGINES) {
       }
     });
   }
+}
+
+// a pair of synthetic cases of their own for the freshness test, so the
+// requests it applies touch no other test's sentinel
+async function importFresh() {
+  const batch = "kit-fresh-" + randomUUID().slice(0, 8);
+  const mk = (word, lat) => ({
+    source_ref: "kit-fresh/" + batch + "/" + word, name: "Synthetic Chapel " + word, area_label: "Synthetic Bay", tradition: "christian", country_code: "NZ",
+    location: { lat, lon: 174.7835 }, location_precision: "exact", radius_m: 0,
+    placement: { method: "source", by: "kit import", at: "2026-12-08", source: "synthetic sentinel source" },
+    venue_type: "worship_building", source_withholds: false, sensitivity_queue: "none", worship_prohibited: false,
+    reasons: ["not_yet_checked"], credit: { kind: "source", key: "synthetic" },
+  });
+  const out = await call("kit-service", "mutation", "openCases:importLeads", { source_id: batch, cases: [mk("Rowan", -41.2756), mk("Holly", -41.2744)] });
+  const id = (word) => out.results.find((r) => r.source_ref.endsWith("/" + word)).case_id;
+  return { rowan: id("Rowan"), holly: id("Holly") };
+}
+async function applyRequest(caseId, kind) {
+  await call(null, "mutation", "openCases:requestChange", { caseId, kind });
+  const queue = await call("kit-reviewer", "query", "openCases:reviewQueue", {});
+  for (const r of queue.requests.filter((q) => q.case_id === caseId)) await call("kit-reviewer", "mutation", "openCases:applyRequest", { requestId: r.request_id, apply: true });
+}
+async function clickCase(page, id) {
+  await page.waitForFunction(([layer, want]) => {
+    const m = window.map;
+    return Boolean(m && m.getLayer(layer) && m.queryRenderedFeatures({ layers: [layer] }).some((f) => String(f.properties.id) === want));
+  }, [OC_POINTS, id], { timeout: 15000, polling: 100 });
+  const target = (await renderedCases(page)).find((f) => f.id === id);
+  await page.mouse.click(target.x, target.y);
+  const card = page.locator(".oc-popup").first();
+  await card.waitFor({ state: "visible", timeout: 10000 });
+  return card;
+}
+
+for (const engine of ENGINES) {
+  const options = engine === "webkit" ? { ...LAPTOP, serviceWorkers: "block" } : LAPTOP;
+  test(engine + " laptop: freshness: a request applied on the backend reaches the open card (removed, it closes and says so; masked, it is drawn again without the name)", { skip: noBackend }, async () => {
+    await seed();
+    const fresh = await importFresh();
+    const browser = await launch(engine);
+    try {
+      const { context, record } = await guardedContext(browser, options);
+      await context.addInitScript((k) => { try { localStorage.setItem(k, "1"); } catch {} }, STORE_KEY);
+      const page = await context.newPage();
+      await openMap(page);
+      let card = await clickCase(page, fresh.rowan);
+      assert.match(await card.textContent(), /Synthetic Chapel Rowan/);
+      await applyRequest(fresh.rowan, "remove");
+      // the tab comes back into view: the layer asks whether it is stale
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.locator(".oc-popup").waitFor({ state: "detached", timeout: 15000 });
+      await page.waitForFunction(() => /no longer shown on the map/.test(document.getElementById("map-status")?.textContent || ""), null, { timeout: 5000 });
+      assert.equal((await renderedCases(page)).some((f) => f.id === fresh.rowan), false, "the removed case is still drawn");
+      card = await clickCase(page, fresh.holly);
+      assert.match(await card.textContent(), /Synthetic Chapel Holly/);
+      await applyRequest(fresh.holly, "mask");
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForFunction(() => {
+        const el = document.querySelector(".oc-popup");
+        return Boolean(el) && !/Synthetic Chapel Holly/.test(el.textContent || "");
+      }, null, { timeout: 15000, polling: 100 });
+      assert.deepEqual(record.liveAttempts, []);
+      assert.deepEqual(record.foreignBackendCalls, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test(engine + " laptop: signed in, Can you help? hands the case to the contribute panel's report form, naming it", { skip: noBackend }, async () => {
+    const { ids } = await seed();
+    const browser = await launch(engine);
+    try {
+      const { context, record } = await guardedContext(browser, options);
+      await signInStored(context, mintToken(loadOrCreateKeys(KEYS_PATH), "kit-reviewer"));
+      await context.addInitScript((k) => { try { localStorage.setItem(k, "1"); } catch {} }, STORE_KEY);
+      const page = await context.newPage();
+      await openMap(page);
+      const card = await clickCase(page, ids.marae);
+      await card.locator("[data-oc-act=help]").click();
+      await page.locator("#contribute-panel").waitFor({ state: "visible", timeout: 10000 });
+      assert.equal(await card.locator(".oc-sign-in").count(), 0, "signed in, sign-in is offered");
+      const about = await page.locator("#report-open-case").textContent();
+      assert.match(about || "", /^About: .+ \(nominated, not yet checked\)\.$/);
+      assert.equal(await page.locator("#contribute-report").getAttribute("data-open-case"), ids.marae);
+      assert.deepEqual(record.liveAttempts, []);
+      assert.deepEqual(record.foreignBackendCalls, []);
+    } finally {
+      await browser.close();
+    }
+  });
 }
 
 // the source as committed: the map's backend is the live one, which the

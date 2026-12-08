@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
-import { BATCH_REVIEW_CRITERIA, checkPass, criteriaOf, readTap, requiredTests } from "../preview/ci-check.mjs";
+import { BATCH_REVIEW_CRITERIA, checkPass, criteriaOf, openCaseTests, readTap, requiredTests } from "../preview/ci-check.mjs";
 
 const repo = new URL("../../../", import.meta.url);
 const ci = readFileSync(new URL(".github/workflows/ci.yml", repo), "utf8");
@@ -134,4 +134,31 @@ test("p4: a title's criteria are read from its opening list", () => {
   const listed = ["ok 1 - a1 and a2 (webkit): list and card", "ok 2 - a3 (webkit): optimistic", "ok 3 - a4, a5 and a6 (webkit): later, hold, history", "ok 4 - a7 (webkit, 375 px): access", "ok 5 - a8 and a9 (webkit): in view", "ok 6 - a10 and a13 (webkit): loading", "ok 7 - a11 and a12 (webkit): later on ready", "ok 8 - a14 and a15 (webkit): sample and history", "ok 9 - a16 (webkit): sign out", "ok 10 - c1 (webkit): first page", "ok 11 - c3 and c2 (webkit): the draw", "ok 12 - c4 (webkit): later", "ok 13 - c5 (webkit): in view", "ok 14 - c6 (webkit): axe", "ok 15 - c7 and c2 (webkit): wording", "ok 16 - c8 (webkit): release", "ok 17 - c9 (webkit): portal hints"].join("\n");
   assert.deepEqual(checkPass("webkit", listed, "batch-review"), []);
   assert.deepEqual(checkPass("webkit", listed.replace("a4, a5 and a6", "a4 and a6"), "batch-review"), ["webkit: not run: a5"]);
+});
+
+// the open-cases suite (round 1 repair of the open-cases climb): the layer's
+// tests, k3 and the signed-out tests in each engine, none skipped
+test("open cases: each engine's pass must run and pass the layer's, k3's and the signed-out tests; a skip fails it", () => {
+  for (const engine of ["chromium", "webkit"]) {
+    const tap = ["TAP version 13", ...openCaseTests(engine).map((t, i) => `ok ${i + 1} - ${t}the rest of the title`)].join("\n");
+    assert.deepEqual(checkPass(engine, tap, "open-cases"), []);
+    const skipped = tap.replace(/^(ok 9 - .*)$/m, "$1 # SKIP no local backend");
+    assert.match(checkPass(engine, skipped, "open-cases").join("\n"), new RegExp(engine + ": skipped: " + engine + " laptop: freshness"));
+    const missing = tap.split("\n").filter((l) => !l.includes("k3 (")).join("\n");
+    assert.equal(checkPass(engine, missing, "open-cases").filter((p) => /not run: k3/.test(p)).length, 2);
+  }
+  assert.ok(openCaseTests("webkit").every((t) => t.includes("webkit")));
+});
+
+test("open cases: the portal-kit job runs the open-case, k3 and signed-out tests in chromium and webkit, and the checks job runs the mark table", () => {
+  const job = ci.slice(ci.indexOf("\n  portal-kit:"), ci.indexOf("\n  rust:"));
+  const at = job.indexOf("- name: open-case, committed-configuration and signed-out browser tests in chromium and webkit");
+  assert.ok(at > 0, "the open-case step is in the portal-kit job");
+  const step = job.slice(at, job.indexOf("- name:", at + 10));
+  assert.match(step, /if: \$\{\{ !cancelled\(\) \}\}/);
+  assert.match(step, /set -o pipefail/);
+  assert.match(step, /rm -rf tools\/portal-kit\/\.state\/backend/);
+  assert.match(step, /POW_KIT_ONLY=open-cases,committed-config,signed-out node tools\/portal-kit\/run\.mjs --fresh --engines chromium,webkit --no-timings/);
+  assert.match(step, /preview\/ci-check\.mjs --suite open-cases chromium=tools\/portal-kit\/out\/browser-chromium\.tap webkit=tools\/portal-kit\/out\/browser-webkit\.tap/);
+  assert.match(ci, /run: node scripts\/check_open_case_marks\.mjs\n/);
 });

@@ -5,7 +5,7 @@
 // run, so a step that only counted failures would pass on a run that tested
 // nothing; this check fails it instead.
 //
-//   node tools/portal-kit/preview/ci-check.mjs [--suite preview|batch-review] ENGINE=TAPFILE [ENGINE=TAPFILE ...]
+//   node tools/portal-kit/preview/ci-check.mjs [--suite preview|batch-review|open-cases] ENGINE=TAPFILE [ENGINE=TAPFILE ...]
 //
 // the batch-review suite (round 1 of the batch-review climb, p4): the panel's
 // browser tests, titled by their acceptance criterion (a1 to a7), each run
@@ -20,6 +20,7 @@ import { existsSync, readFileSync } from "node:fs";
 // batch-review climb)
 export function requiredTests(engine, suite = "preview") {
   if (suite === "batch-review") return BATCH_REVIEW_CRITERIA.map((c) => `${c} `);
+  if (suite === "open-cases") return openCaseTests(engine);
   if (suite !== "preview") throw new Error(`unknown suite: ${suite}`);
   return [
     `q1 (${engine}, laptop): `,
@@ -35,6 +36,26 @@ export function requiredTests(engine, suite = "preview") {
     `p6: the hosted no-fallback check at laptop and 375 px on a simulated branch preview (${engine})`,
     `p6 control (${engine}, laptop): `,
     `p7: two decisions, the second made while the first's save is held 800 ms, both reach History once without further input (${engine})`,
+  ];
+}
+
+// the open-case layer's browser tests, the committed configuration (k3) and
+// the signed-out tests, each run and passed in every engine named (round 1
+// repair of the open-cases climb): a webkit pass that could not reach the
+// kit's backend would skip them, and this check fails it instead
+export function openCaseTests(engine) {
+  const sized = (words) => ["laptop", "phone"].map((size) => `${engine} ${size}: ${words}`);
+  return [
+    ...sized("off on a first visit"),
+    ...sized("switched on, the marae shows"),
+    ...sized("a case's card opens"),
+    ...sized("on religionmap.org the map is inert"),
+    `${engine} laptop: freshness: `,
+    `${engine} laptop: signed in, Can you help? hands the case`,
+    `k3 (${engine}): on the committed configuration a signed-out visitor`,
+    `k3 (${engine}): on the committed configuration a portal user`,
+    ...sized("signed-out first load"),
+    ...sized("no page or console error"),
   ];
 }
 
@@ -80,8 +101,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const at = args.indexOf("--suite");
   const suite = at >= 0 ? args[at + 1] : "preview";
   const pairs = args.filter((a, i) => at < 0 || (i !== at && i !== at + 1)).map((a) => a.split("="));
-  if (!pairs.length || pairs.some((p) => p.length !== 2) || !["preview", "batch-review"].includes(suite)) {
-    console.error("usage: ci-check.mjs [--suite preview|batch-review] ENGINE=TAPFILE [ENGINE=TAPFILE ...]");
+  if (!pairs.length || pairs.some((p) => p.length !== 2) || !["preview", "batch-review", "open-cases"].includes(suite)) {
+    console.error("usage: ci-check.mjs [--suite preview|batch-review|open-cases] ENGINE=TAPFILE [ENGINE=TAPFILE ...]");
     process.exit(2);
   }
   const problems = [];

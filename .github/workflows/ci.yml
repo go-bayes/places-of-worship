@@ -93,6 +93,8 @@ jobs:
         run: bash scripts/validate_area_summaries.sh
       - name: published text carries no internal process wording
         run: node scripts/check_public_text.mjs
+      - name: open-case marks stay apart from the counted and former marks (colour difference table)
+        run: node scripts/check_open_case_marks.mjs
       - name: columnar area-summary transport round trip
         run: |
           python3 -m unittest scripts/test_area_summary_columns.py
@@ -159,6 +161,19 @@ jobs:
           mkdir -p tools/portal-kit/out
           POW_KIT_ONLY=batch-review node tools/portal-kit/run.mjs --fresh --preview --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-batch-review.log
           node tools/portal-kit/preview/ci-check.mjs --suite batch-review chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
+      - name: open-case, committed-configuration and signed-out browser tests in chromium and webkit
+        # the open-case layer at laptop and 375 px (with its freshness and
+        # signed-in hand-off tests), k3 and the signed-out tests in both
+        # engines, on a fresh loopback backend seeded with the synthetic
+        # sentinels; the check fails the step when one is skipped or missing
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -o pipefail
+          rm -rf tools/portal-kit/.state/backend
+          mkdir -p tools/portal-kit/out
+          POW_KIT_ONLY=open-cases,committed-config,signed-out node tools/portal-kit/run.mjs --fresh --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-open-cases.log
+          node tools/portal-kit/preview/ci-check.mjs --suite open-cases chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
       - name: leak guard over the kit's artefacts and logs
         # no excluded source (the synthetic sentinel), no coordinate in the
         # Brazil box and none of the synthetic sentinels in anything the kit wrote: tap files, run
