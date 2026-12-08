@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // extensionless resolution rule as evidenceSubmissionMutation.node-test
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+    if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) {
       for (const extension of [".js", ".ts"]) {
         const candidate = new URL(`${specifier}${extension}`, context.parentURL);
         if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);

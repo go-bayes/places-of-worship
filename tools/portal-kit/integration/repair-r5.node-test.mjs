@@ -17,7 +17,7 @@ import { awaitingRelease, untilReleased, noDigits } from "../lib/names.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+    if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) {
       const candidate = new URL(`${specifier}.ts`, context.parentURL);
       if (existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
     }

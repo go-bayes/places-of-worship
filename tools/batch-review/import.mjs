@@ -49,7 +49,7 @@ const CARD_FLAGS = ["coordinates_withheld", "release_allowed"];
 // the repository's typescript modules import without extensions
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+    if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) {
       const candidate = new URL(`${specifier}.ts`, context.parentURL);
       if (existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context);
     }

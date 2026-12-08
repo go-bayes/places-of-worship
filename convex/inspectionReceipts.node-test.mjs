@@ -5,7 +5,7 @@ import path from "node:path";
 import { registerHooks } from "node:module";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
+registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
 const { adaptInspectionCase, validateInspectionCase, validateInspectionCollection, restoreInspectionCollection, ADAPTER_VERSION } = await import("./lib/inspectionCollection.ts");
 const { ingestInspectionObject, getInspectionReceipt, getInspectionObjectForRecovery } = await import("./inspectionReceipts.ts");
 const { canonicalWireJson } = await import("./lib/wireJson.ts");

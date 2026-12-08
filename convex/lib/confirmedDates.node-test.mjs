@@ -19,7 +19,7 @@ import { agentConfirmedDates, validateAgentReviewBundle } from "./agentIntake.ts
 
 // evidenceVersions.ts imports extensionless local modules, which convex
 // resolves when bundling; resolve them here as evidenceVersions.node-test.mjs does
-registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
+registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
 const { evidenceContentFromRow, occupancyContentFromRow } = await import("./evidenceVersions.ts");
 
 const NZ = dateFloorYear("NZ");

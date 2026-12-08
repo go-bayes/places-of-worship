@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 // Convex resolves extensionless local TypeScript imports during bundling. The
 // same rule is supplied here so these tests drive the registered handlers
 // rather than a parallel copy of the rules.
-registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
+registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
 
 const { saveEvidenceDraft, submitEvidenceDraft, submitEvidenceDraftWithOccupancies, submitUnresolvedNote, reviseEvidenceDraft, importSubmittedEvidenceDrafts, withdrawEvidenceDraft, restoreEvidenceDraft } = await import("./evidence.ts");
 const { getEvidenceVersion, listEvidenceVersions, listEvidenceHeadChanges, recordMigrationVersion, verifyDraftAgainstVersion } = await import("./evidenceVersions.ts");

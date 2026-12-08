@@ -25,7 +25,9 @@ import { getFunctionName } from "convex/server";
 // Convex resolves extensionless local TypeScript imports during bundling;
 // the same rule is supplied here so a dynamic `import("./foo.ts")` from any
 // consumer of this module resolves correctly.
-registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
+// a generated module ("countryRegistry.generated") carries a dot in its
+// extensionless name, so only a real extension is passed over
+registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) { for (const ext of [".js", ".ts"]) { const candidate = new URL(`${specifier}${ext}`, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
 
 const exportsModule = await import("../exports.ts");
 
