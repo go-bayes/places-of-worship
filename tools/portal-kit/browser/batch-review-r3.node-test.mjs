@@ -101,6 +101,27 @@ function bigFixture() {
   return f;
 }
 
+// a stand-in batch of every distinct card the kit's fixtures hold (their
+// guides, flags and holds as imported), so c5 opens the longest guides the
+// preview is given, not the stand-in's short ones
+function fixtureCards() {
+  const seen = new Set();
+  const rows = [];
+  for (const name of ["import.json", "release.json", "signoff-25.json"]) {
+    for (const b of JSON.parse(readFileSync(join(FIXTURE_DIR, name), "utf8")).batches) {
+      for (const c of b.cards) {
+        const key = JSON.stringify([c.card.guides, c.flags, c.holds, c.needs_evidence_on_yes, c.release_on_yes, c.card.kind]);
+        if (!seen.has(key)) { seen.add(key); rows.push(c); }
+      }
+    }
+  }
+  const f = structuredClone(FIXTURE);
+  const id = "synth-a batch-01";
+  f.cards[id] = rows.map((c, k) => ({ ...c, seq: k + 1, group: "needs_you", sample: null, decided: null, standing_hash: null, later: false }));
+  f.batches[0] = { ...f.batches[0], card_count: rows.length };
+  return f;
+}
+
 // ---- the kit's backend ----------------------------------------------------------
 // a copy of a kit fixture under batch ids of its own, loaded through the
 // import entry (each engine's pass decides in its own batches)
@@ -188,14 +209,20 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
-  test(`c5 (${engine}): at 1280×800 and 375×812, when a card opens, the point at each tick, at the guide's draft line and at the guide's last line is that element (nothing covers it)`, { skip: absent(engine) }, async () => {
+  test(`c5 (${engine}): at 1280×800 and 375×812, when each card of the kit's fixtures opens, the point at each tick, at the guide's draft line and at the guide's last line is that element (nothing covers it)`, { skip: absent(engine), timeout: 180000 }, async () => {
+    const fx = fixtureCards();
+    const n = fx.cards["synth-a batch-01"].length;
     for (const [label, size] of SIZES) {
-      const t = await openStub(engine, size);
+      const t = await openStub(engine, size, fx);
       try {
         await openPanel(t.page);
         await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+        const problems = [];
+        for (let i = 0; i < n; i += 1) {
+        if (i) await t.page.keyboard.press("j");
         await settled(t.page);
-        const problems = await t.page.evaluate(() => {
+        const name = await title(t.page);
+        problems.push(...(await t.page.evaluate(() => {
           const out = [];
           const H = window.innerHeight;
           const W = window.innerWidth;
@@ -215,8 +242,10 @@ for (const engine of ENGINES) {
           if (!last) out.push("the guide's last line is missing");
           else { const r = lastLine(last); probe(last, "the guide's last line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); probe(last, "the guide's last line (its end)", r.right - 2, r.top + r.height / 2); }
           return out;
-        });
-        await t.page.screenshot({ path: join(OUT, `batch-review-c5-${size.viewport.width}-${engine}.png`) });
+        })).map((p) => `${name}: ${p}`));
+        if (i === 0) await t.page.screenshot({ path: join(OUT, `batch-review-c5-${size.viewport.width}-${engine}.png`) });
+        }
+        assert.ok(n >= 10, "the kit's fixtures give at least ten distinct cards");
         assert.deepEqual(problems, [], label);
         assert.deepEqual(t.errors, []);
       } finally { await t.ctx.close(); }
@@ -387,6 +416,23 @@ for (const engine of ENGINES) {
       const listed = (await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((b) => b.batch_id === id);
       assert.equal(listed.counts.needs_you, needs + 2);
       assert.equal(listed.counts.ready, 0);
+      // reopened (a new session of the batch): every card's full row still
+      // says whether the sign-off covers it
+      await backToBatches(t.page);
+      await openKitBatch(t.page, id);
+      const said = {};
+      for (let i = 0; i < data.batches[0].cards.length; i += 1) {
+        if (i) await t.page.keyboard.press("j");
+        await t.page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
+        said[await t.page.locator(".br-card").getAttribute("data-ref")] = await state(t.page);
+      }
+      for (const ref of wrong) assert.match(said[ref] || "", /marked wrong in the sample, so not in the sign-off/, `${ref} after reopening`);
+      for (const ref of refs.slice(2)) assert.match(said[ref] || "", /· signed off together/, `${ref} after reopening`);
+      assert.match(said[first] || "", /· not in the sign-off/, "the card decided one by one is not in the sign-off");
+      // the full card says so itself, so a card that loads after its slim row keeps it
+      const full = (ref) => call("query", "batchReview:card", { batch_id: id, candidate_ref: ref }, "kit-reviewer");
+      assert.deepEqual([(await full(wrong[0])).signed, (await full(wrong[0])).sample_wrong], [false, true]);
+      assert.deepEqual([(await full(refs[2])).signed, (await full(refs[2])).sample_wrong], [true, false]);
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
