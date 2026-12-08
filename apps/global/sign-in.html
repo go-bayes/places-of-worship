@@ -7,41 +7,38 @@
   <meta name="robots" content="noindex">
   <title>Sign in · religionmap.org</title>
   <link href="../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
-  <link href="panel/panel.css?v=20261213d" rel="stylesheet">
-  <!-- the map's colour tokens live on .map-chrome; without them the page fell
-       back to the shell's pale map text on its pale page background -->
-  <style>
-    body.pow-sign-in { height: auto; min-height: 100%; background: var(--surface); color: var(--ink); }
-    .pow-sign-in a { color: var(--ink); }
-  </style>
+  <link href="panel/panel.css?v=20261208r4" rel="stylesheet">
+  <!-- the map's colour tokens live on .map-chrome; the page's own layout is
+       in panel.css (.pow-sign-in-*), drawn as the site's sheet -->
 </head>
 <body class="pow-sign-in map-chrome">
   <main class="pow-sign-in-main">
-    <h1>Sign in</h1>
-    <p>For invited contributors. Signing in returns you to the map where you were.</p>
-    <p id="sign-in-state" role="status"></p>
-    <p id="sign-in-portal-row"><a id="sign-in-portal" class="pow-btn" href="../regions/nz/verification.html">Sign in through the contributor portal</a></p>
-    <section id="sign-in-workos" hidden aria-labelledby="sign-in-workos-heading">
-      <h2 id="sign-in-workos-heading">Reviewers and the project lead</h2>
-      <p>Sign in with Google, Microsoft, a code sent to your email or a passkey. Reviewers are asked for a second step.</p>
-      <p><button type="button" class="pow-btn" id="sign-in-workos-start">Sign in</button></p>
+    <a class="pow-sign-in-mark" href="./">religionmap.org</a>
+    <section class="pow-sign-in-card" aria-labelledby="sign-in-heading">
+      <h1 id="sign-in-heading">Sign in</h1>
+      <p id="sign-in-lede" class="pow-sign-in-lede">For invited contributors and reviewers of the map.</p>
+      <p id="sign-in-state" class="pow-sign-in-state" role="status"></p>
+      <p id="sign-in-portal-row"><a id="sign-in-portal" class="pow-sign-in-go" href="../regions/nz/verification.html">Sign in</a></p>
+      <section id="sign-in-workos" hidden aria-label="Sign in with your account">
+        <p><button type="button" class="pow-sign-in-go" id="sign-in-workos-start">Sign in</button></p>
+        <p class="pow-sign-in-note">With Google, Microsoft, an emailed code or a passkey.</p>
+      </section>
+      <section id="sign-in-preview" hidden aria-labelledby="sign-in-preview-heading">
+        <h2 id="sign-in-preview-heading" class="pow-sign-in-sub">Preview passphrase</h2>
+        <label class="pow-field" for="sign-in-preview-passphrase"><span class="pow-sign-in-note">Enter it, then choose who to sign in as.</span>
+          <input id="sign-in-preview-passphrase" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+        </label>
+        <div id="sign-in-preview-users" class="pow-sign-in-accounts"></div>
+      </section>
+      <section id="sign-in-test" hidden aria-labelledby="sign-in-test-heading">
+        <h2 id="sign-in-test-heading" class="pow-sign-in-sub">Test accounts</h2>
+        <p class="pow-sign-in-note">This copy of the site runs against a local test backend.</p>
+        <div id="sign-in-test-users" class="pow-sign-in-accounts"></div>
+      </section>
+      <p class="pow-sign-in-back"><a id="sign-in-return" href="./">Back to the map</a></p>
     </section>
-    <section id="sign-in-preview" hidden aria-labelledby="sign-in-preview-heading">
-      <h2 id="sign-in-preview-heading">Preview accounts</h2>
-      <p>This preview of the site runs against a preview backend that holds real batches for review, shown to signed-in reviewers only. Nothing done here reaches religionmap.org. Enter the preview passphrase, then choose an account.</p>
-      <label class="pow-field" for="sign-in-preview-passphrase">Preview passphrase
-        <input id="sign-in-preview-passphrase" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false">
-      </label>
-      <div id="sign-in-preview-users"></div>
-    </section>
-    <section id="sign-in-test" hidden aria-labelledby="sign-in-test-heading">
-      <h2 id="sign-in-test-heading">Local test accounts</h2>
-      <p>This copy of the site runs against a local test backend. Choose a synthetic account.</p>
-      <div id="sign-in-test-users"></div>
-    </section>
-    <p><a id="sign-in-return" href="./">Back to the map</a></p>
   </main>
   <script src="../regions/nz/js/convex-config.js"></script>
-  <script src="panel/sign-in.js?v=20261208x"></script>
+  <script src="panel/sign-in.js?v=20261208r4"></script>
 </body>
 </html>

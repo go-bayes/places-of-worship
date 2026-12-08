@@ -106,17 +106,19 @@
     if (!res.ok || !json.access_token) throw new Error(json.error_description || json.message || json.error || `WorkOS refused the sign-in (${res.status})`);
     return json;
   }
+  // the preview backend's sign-in switches; null when it does not answer
+  // (then no way in is offered, rather than a guess)
   async function previewConfig() {
     try {
       const res = await fetch(`${PREVIEW_SITE}/preview/config`, { cache: "no-store" });
       if (res.ok) return await res.json();
     } catch {}
-    return { workos_client_id: null, passphrase: true };
+    return null;
   }
 
   async function preview() {
     const config = await previewConfig();
-    const clientId = typeof config.workos_client_id === "string" && config.workos_client_id ? config.workos_client_id : null;
+    const clientId = config && typeof config.workos_client_id === "string" && config.workos_client_id ? config.workos_client_id : null;
     if (CALLBACK_PAGE) return void finishCallback(clientId);
     const saved = savedSession();
     // sign out: the session on this browser ends, and a workos session ends at workos too.
@@ -147,6 +149,12 @@
         }
       }
     }
+    if (!config) {
+      if (!state.textContent) state.textContent = "Sign-in is not available: this preview's backend did not answer. Reload the page to try again.";
+      return;
+    }
+    // one way in: WorkOS when it is on; the passphrase only when WorkOS is
+    // off and the deployment's passphrase sign-in is on
     if (clientId) {
       const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-workos"));
       const button = /** @type {HTMLButtonElement} */ (document.getElementById("sign-in-workos-start"));
@@ -161,7 +169,10 @@
         location.assign(url.href);
       });
     }
-    if (config.passphrase === false) return;
+    if (clientId || config.passphrase !== true) {
+      if (!clientId && !state.textContent) state.textContent = "Sign-in is switched off on this preview.";
+      return;
+    }
     const section = /** @type {HTMLElement} */ (document.getElementById("sign-in-preview"));
     const input = /** @type {HTMLInputElement} */ (document.getElementById("sign-in-preview-passphrase"));
     section.hidden = false;
@@ -214,6 +225,8 @@
   if (PREVIEW_HOST) {
     const portalRow = document.getElementById("sign-in-portal-row");
     if (portalRow) portalRow.hidden = true;
+    const lede = document.getElementById("sign-in-lede");
+    if (lede) lede.textContent = "This preview of the map is for invited reviewers; nothing done here reaches religionmap.org.";
     void preview();
     return;
   }
