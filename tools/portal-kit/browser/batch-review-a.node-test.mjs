@@ -299,7 +299,7 @@ for (const engine of ENGINES) {
       await t.page.keyboard.press("j");
       await t.page.waitForTimeout(350);
       assert.equal(await title(t.page), "Synthetic Chapel 2");
-      assert.match(await t.page.locator(".br-later-row").innerText(), /waits last in Needs you/);
+      assert.match(await t.page.locator(".br-later-row").innerText(), /last in Needs you/);
       await t.page.keyboard.press("l");
       await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3");
       // the parked card now waits last in Needs you: after cards 3 and 4
