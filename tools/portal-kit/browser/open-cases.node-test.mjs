@@ -150,11 +150,13 @@ const renderedCases = (page) => page.evaluate((layer) => {
   });
 }, OC_POINTS);
 // waits until the open-case points are drawn (some engines take longer to
-// place symbol layers), or the timeout passes
-const casesDrawn = (page, ms = 12000) => page.waitForFunction((layer) => {
+// place symbol layers, and a refetch redraws them), with the given case among
+// them when one is named, or the timeout passes
+const casesDrawn = (page, want = null, ms = 15000) => page.waitForFunction(([layer, id]) => {
   const m = window.map;
-  return Boolean(m && m.getLayer(layer) && m.queryRenderedFeatures({ layers: [layer] }).length > 0);
-}, OC_POINTS, { timeout: ms, polling: 100 }).catch(() => null);
+  const drawn = m && m.getLayer(layer) ? m.queryRenderedFeatures({ layers: [layer] }) : [];
+  return id ? drawn.some((f) => String(f.properties.id) === id) : drawn.length > 0;
+}, [OC_POINTS, want], { timeout: ms, polling: 100 }).catch(() => null);
 
 for (const engine of ENGINES) {
   // no service worker in webkit: there a worker's fetches pass the context's
@@ -191,7 +193,7 @@ for (const engine of ENGINES) {
         const before = await totalsText(page);
         await switchOn(page);
         await page.waitForFunction(() => window.map && window.map.getLayer("pow-oc-points"), null, { timeout: 15000 });
-        await casesDrawn(page);
+        await casesDrawn(page, ids.marae);
         assert.ok(seen.module.length >= 1, "the module did not load");
         assert.ok(seen.queries.length >= 1, "no query was made");
         // the query reaches the local backend only
@@ -233,7 +235,7 @@ for (const engine of ENGINES) {
         const page = await context.newPage();
         await openMap(page);
         await page.waitForFunction(() => window.map && window.map.getLayer("pow-oc-points"), null, { timeout: 15000 });
-        await casesDrawn(page);
+        await casesDrawn(page, ids.marae);
         const target = (await renderedCases(page)).find((f) => f.id === ids.marae);
         assert.ok(target, "the marae sentinel is not drawn");
         await page.mouse.click(target.x, target.y);
