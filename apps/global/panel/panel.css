@@ -64,8 +64,27 @@ body.pow-signed-in.card-open #click-hint { visibility: hidden; }
   body.pow-signed-in.card-open .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
   body.pow-signed-in .place-card-popup .maplibregl-popup-content { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-.pow-sign-in-main { max-width: 32rem; margin: 3rem auto; padding: 0 1rem; font-family: var(--font); }
-.pow-sign-in-main .pow-btn { margin: 4px 8px 4px 0; }
+/* the sign-in page: one card in the site's sheet, one pale Sign in */
+body.pow-sign-in { margin: 0; min-height: 100vh; height: auto; background: var(--surface); color: var(--ink); font-family: var(--font); }
+.pow-sign-in-main { box-sizing: border-box; max-width: 26rem; margin: 0 auto; padding: 12vh 16px 32px; }
+.pow-sign-in-mark { display: inline-block; margin: 0 0 10px 4px; color: var(--muted); font-size: var(--fs-chrome); font-weight: 600; text-decoration: none; }
+.pow-sign-in-mark:hover { color: var(--ink); }
+.pow-sign-in-card { padding: 20px 20px 14px; border: 1px solid var(--chrome-line); border-radius: var(--r-lg); background: var(--chrome-wash); box-shadow: var(--shadow-2); }
+.pow-sign-in-card h1 { margin: 0 0 6px; font-size: var(--fs-chrome-xl); font-weight: 600; }
+.pow-sign-in-card p { margin: 0 0 12px; }
+.pow-sign-in-lede { font-size: var(--fs-chrome); color: var(--ink); line-height: 1.4; }
+.pow-sign-in-state { font-size: var(--fs-chrome); font-weight: 600; }
+.pow-sign-in-state:empty { display: none; }
+.pow-sign-in-go { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; padding: 0 16px; border: 1px solid var(--ink); border-radius: var(--r-md); background: var(--ink); color: var(--surface); font: inherit; font-size: var(--fs-chrome-lg); font-weight: 600; text-decoration: none; cursor: pointer; }
+.pow-sign-in-go:hover { background: var(--muted); border-color: var(--muted); }
+.pow-sign-in-go:disabled { cursor: progress; }
+.pow-sign-in-note { font-size: var(--fs-chrome-xs); color: var(--muted); }
+.pow-sign-in-sub { margin: 4px 0 6px; font-size: var(--fs-chrome); font-weight: 600; }
+.pow-sign-in-accounts { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.pow-sign-in-accounts .pow-btn { border-width: 1px; border-color: var(--chrome-line); background: var(--chrome-wash); font-weight: 600; }
+.pow-sign-in-back { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--chrome-line); font-size: var(--fs-chrome); }
+.pow-sign-in a#sign-in-return { color: var(--ink); }
+.pow-sign-in-card :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
 /* the review queue: a sheet at the side on a laptop, the whole screen on a phone */
 .pow-queue { position: fixed; top: var(--safe-top); right: var(--safe-right); bottom: var(--safe-bottom); width: min(420px, 92vw); overflow-y: auto; z-index: 40; background: var(--surface-read); color: var(--ink); border: 1px solid var(--chrome-line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); padding: 10px 12px; font-size: var(--fs-chrome); }
 .pow-queue-head { justify-content: space-between; align-items: center; }

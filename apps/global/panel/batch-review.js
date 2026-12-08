@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261208h";
+const CSS_FILE = "./batch-review.css?v=20261208r4";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -355,69 +355,114 @@ function detailsList(rows) {
   return `<dl class="br-details-list">${rows.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${esc(d.value || "(empty)")}</dd></div>`).join("")}</dl>`;
 }
 
+/** Street View at the point: a plain link out built from its coordinates
+ * (no lookup, no api call), in the place card's link idiom
+ * @param {{ latitude: number, longitude: number }} loc */
+export function streetViewUrl(loc) {
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${loc.latitude.toFixed(6)},${loc.longitude.toFixed(6)}`;
+}
 /** @param {{ latitude: number, longitude: number }} loc */
-function mapLinks(loc) {
+function osmUrl(loc) {
   const lat = loc.latitude.toFixed(6);
   const lon = loc.longitude.toFixed(6);
-  return `<div class="pow-row pow-links"><a class="pow-btn pow-btn-quiet" data-link="streetview" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=${lat},${lon}" target="_blank" rel="noopener">Street View <span class="pow-muted">Google Maps ↗</span></a><a class="pow-btn pow-btn-quiet" data-link="osm" href="https://www.openstreetmap.org/?mlat=${lat}&amp;mlon=${lon}#map=19/${lat}/${lon}" target="_blank" rel="noopener">Map <span class="pow-muted">OpenStreetMap ↗</span></a></div>`;
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=19/${lat}/${lon}`;
 }
 
-/** the card's markup; the form's values are set after (restore). the
- * guide comes first, and the question, the answers, Later and the evidence
- * box stay pinned at the foot of the card's scroll (br-ask), so the guide,
- * its tick boxes and Later are in view when a card opens; the facts, the
- * location correction, the map links and Details follow
- * @param {Card} card @param {{ index: number, total: number, reviewLocation: string, pending: string | null, signedOff?: boolean, remaining?: number | null }} at */
+// a check's first sentence, its label on the card; the whole wording is under More
+/** @param {string} text */
+export function firstSentence(text) {
+  const t = String(text || "").trim();
+  const m = t.match(/^(.+?[.!?])(\s+)(?=[A-Z0-9"'(])/);
+  return m ? m[1] : t;
+}
+
+// the place's one line: the municipality, and where the map cannot show the point, why
+/** @param {Card} card */
+export function placeLine(card) {
+  const where = card.municipality || "";
+  const map = mapState(card);
+  const note = card.coordinatesPrivate ? "Location withheld" : !card.location ? "No exact location" : !map.tiles ? "Location flagged: no map" : "";
+  return [where, note].filter(Boolean).join(" · ");
+}
+
+// the card's position: "3 of 91 · 70 need you", with its group only when it is not Needs you
+/** @param {Card} card @param {{ index: number, total: number, signedOff?: boolean, remaining?: number | null }} at */
+function stateHtml(card, at) {
+  const shownGroup = effectiveGroup(card);
+  const parts = [`${esc(card.seq || at.index + 1)} of ${esc(at.total)}`];
+  if (card.later) parts.push("Later");
+  else if (shownGroup !== "needs_you") parts.push(esc(GROUP_TEXT[shownGroup] || shownGroup));
+  if (card.decision) parts.push(`Decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}`);
+  // after a group sign-off each card says whether the sign-off covers it
+  if (at.signedOff) parts.push(card.signed ? '<span data-signed="true">signed off together</span>' : card.sampleWrong ? '<span data-signed="false">marked wrong in the sample, so not in the sign-off</span>' : '<span data-signed="false">not in the sign-off</span>');
+  if (typeof at.remaining === "number") parts.push(`<span class="br-remaining" id="br-remaining" data-remaining="${at.remaining}">${remainingText(at.remaining)}</span>`);
+  return parts.join(" · ");
+}
+
+/** the card's markup; the form's values are set after (restore). the first
+ * view holds the name, the place's line, the card's position, Street View,
+ * at most two why lines, the ticks and the pinned question; everything else
+ * is behind "More about this card" (#br-details)
+ * @param {Card} card @param {{ index: number, total: number, reviewLocation: string, pending: string | null, signedOff?: boolean, remaining?: number | null, satellite?: boolean | null }} at */
 export function cardHtml(card, at) {
   const readOnly = at.reviewLocation !== "preview";
   const loading = !card.full;
   const need = needsEvidence(card);
   const map = mapState(card);
   const loc = card.coordinatesPrivate ? `not shown for this source${card.municipality ? `; municipality: ${esc(card.municipality)}` : ""}`
-    : `${card.location ? `${card.location.latitude.toFixed(5)}, ${card.location.longitude.toFixed(5)}.` : "None given."} <button type="button" class="pow-btn pow-btn-quiet br-fix-open" data-act="open-fix" aria-keyshortcuts="c"${readOnly ? " disabled" : ""}><kbd>c</kbd> ${card.location ? "Correct the location" : "Add a location"}</button>`;
+    : `${card.location ? `${card.location.latitude.toFixed(5)}, ${card.location.longitude.toFixed(5)}.` : "None given."} <button type="button" class="br-action br-fix-open" data-act="open-fix" aria-keyshortcuts="c"${readOnly ? " disabled" : ""}>${card.location ? "Correct the location" : "Add a location"}</button>`;
   const licence = card.licence.line || card.licence.status ? `<p class="br-licence" data-licence-status="${esc(card.licence.status)}">Licence: ${esc(card.licence.line || words(card.licence.status))}${card.licence.status === "needs_review" ? " <strong>(needs review: never exported, never signed off together)</strong>" : ""}</p>` : "";
   // while the guide loads, the answers wait (a key or a tap says so)
-  const answer = (/** @type {string} */ k, /** @type {string} */ key, /** @type {string} */ text) => `<button type="button" class="pow-btn br-answer" data-answer="${k}" aria-keyshortcuts="${key}"${readOnly ? " disabled" : loading ? ' aria-disabled="true"' : ""}><kbd>${key}</kbd> ${text}</button>`;
-  const checks = card.howToCheck.length
-    ? `<fieldset class="br-checks"><legend>How to check <span class="pow-muted">(tick what you did<span class="br-long">; saved with your decision</span>)</span></legend>${card.howToCheck.map((h) => `<label class="br-check"><input type="checkbox" name="br-tick" value="${esc(h.id)}"> <span>${esc(h.text)}</span></label>`).join("")}</fieldset>`
-    : '<h4>How to check</h4><p class="pow-muted">No checking guide for this source yet.</p>';
+  const answer = (/** @type {string} */ k, /** @type {string} */ key, /** @type {string} */ text) => `<button type="button" class="br-action br-answer" data-answer="${k}" aria-keyshortcuts="${key}"${readOnly ? " disabled" : loading ? ' aria-disabled="true"' : ""}>${text}</button>`;
+  const why = whyLines(card);
+  const shortChecks = card.howToCheck.map((h) => ({ ...h, short: firstSentence(h.text) }));
+  const cut = shortChecks.some((h) => h.short !== h.text);
+  const draft = card.guideStatus && card.guideStatus !== "approved" ? ' <span class="br-draft" id="br-guide-draft">Draft guide</span>' : "";
+  const checks = shortChecks.length
+    ? `<fieldset class="br-checks"><legend>How to check <span class="br-legend-note">(tick what you did)</span></legend>${shortChecks.map((h) => `<label class="br-check"><input type="checkbox" name="br-tick" value="${esc(h.id)}"> <span>${esc(h.short)}</span></label>`).join("")}</fieldset>`
+    : '<p class="pow-muted br-no-guide">No checking guide for this source yet.</p>';
   const guide = loading
     ? '<p class="br-guide-loading" id="br-guide-loading" role="status">Loading the guide…</p>'
-    : `<section class="br-guide" id="br-why"><h4>Why you're seeing it${card.guideStatus && card.guideStatus !== "approved" ? ' <span class="br-draft" id="br-guide-draft">· <span class="br-long">checking guide: draft, not yet approved by the project lead</span><span class="br-short">draft guide, not yet approved</span></span>' : ""}</h4>${list(whyLines(card))}</section>
-<section class="br-guide" id="br-how">${checks}</section>
-<section class="br-guide" id="br-dont"><h4>Don't rely on</h4>${list(card.doNotRely)}</section>`;
+    : `<section class="br-guide" id="br-why"><h4>Why you're seeing it${draft}</h4>${list(why.slice(0, 2))}</section>
+<section class="br-guide" id="br-how">${checks}</section>`;
   const parked = card.later;
-  const shownGroup = effectiveGroup(card);
-  // after a group sign-off each card says whether the sign-off covers it
-  const signed = !at.signedOff ? ""
-    : card.signed ? ' · <span data-signed="true">signed off together</span>'
-    : card.sampleWrong ? ' · <span data-signed="false">marked wrong in the sample, so not in the sign-off</span>'
-    : ' · <span data-signed="false">not in the sign-off</span>';
-  const remaining = typeof at.remaining === "number" ? ` · <span class="br-remaining" id="br-remaining" data-remaining="${at.remaining}">${remainingText(at.remaining)}</span>` : "";
-  return `<div class="br-card-top" id="br-card-top"><p class="br-instruction" id="br-instruction"><span class="br-long">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell.</span><span class="br-short">Check the place as the guide says, then answer.</span></p>
-<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${card.seq || at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[shownGroup] || shownGroup)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${parked ? " · Later" : ""}${signed}${remaining}</span></div></div>
-${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the local screen. You can read its cards here; decide them there.</p>' : ""}
+  // Street View and Satellite where the map may show the point
+  const go = map.tiles && card.location
+    ? `<div class="br-go" id="br-go"><a class="br-action br-link" data-link="streetview" href="${esc(streetViewUrl(card.location))}" target="_blank" rel="noopener noreferrer">Street View <span class="link-dest">Google ↗</span></a>${at.satellite === null || at.satellite === undefined ? "" : `<button type="button" class="br-action br-link" data-act="satellite" aria-pressed="${at.satellite}">Satellite</button>`}</div>`
+    : "";
+  const more = [
+    why.length > 2 ? `<section class="br-guide"><h4>Also why</h4>${list(why.slice(2))}</section>` : "",
+    cut ? `<section class="br-guide" id="br-how-full"><h4>How to check, in full</h4>${list(card.howToCheck.map((h) => h.text))}</section>` : "",
+    loading ? "" : `<section class="br-guide" id="br-dont"><h4>Don't rely on</h4>${list(card.doNotRely)}</section>`,
+  ].join("");
+  return `<div class="br-card-top" id="br-card-top"><h3 class="br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3>
+${placeLine(card) ? `<p class="br-place" id="br-place">${esc(placeLine(card))}</p>` : ""}
+<p class="br-state" id="br-card-state">${stateHtml(card, at)}</p></div>
+${readOnly ? '<p class="br-readonly" role="note">Reviewed on the local screen: read only here.</p>' : ""}
+${go}
 <div class="br-guides" id="br-guides" aria-busy="${loading}">${guide}</div>
-<section class="br-ask" aria-labelledby="br-question"><p class="br-question" id="br-question"><strong>Is this a place of worship in use now?</strong></p>
-<div class="pow-row br-answers">${answer("yes", "y", "Yes")}${answer("no", "n", "No")}${answer("unsure", "u", "Can't tell")}</div>
-<div class="pow-row br-later-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="later" aria-keyshortcuts="l"${readOnly ? " disabled" : ""}>${parked ? "Undo Later" : "<kbd>l</kbd> Later"}</button><span class="br-later-line" id="br-later-line">${parked ? '<span class="br-long">Parked: last in Needs you until you decide it or undo Later.</span><span class="br-short">Parked, last in Needs you.</span>' : '<span class="br-long">Parks this card with no decision, your evidence as a note; it waits last in Needs you.</span><span class="br-short">Parks it, undecided, last in Needs you.</span>'}</span></div>
-<label class="pow-field br-evidence-field" for="br-evidence"><span class="br-evidence-label">Evidence <kbd>t</kbd> <span class="pow-muted" id="br-evidence-need">${need ? '<span class="br-long">needed: a link or a line, eight characters or more</span><span class="br-short">needed, eight characters or more</span>' : '<span class="br-long">optional for yes; needed for no and can\'t tell</span><span class="br-short">needed for no and can\'t tell</span>'}</span></span>
-<textarea id="br-evidence" rows="2" aria-describedby="br-evidence-need br-evidence-hint" placeholder="${typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches ? "A link, or a line on what you found" : "A link, or a line on what you found. Esc returns to the card; Enter saves an answer waiting for evidence."}"${readOnly ? " disabled" : ""}></textarea></label>
-<p class="br-sr" id="br-evidence-hint">While you type here, keys type text: Esc returns to the card (the text is kept); Enter saves an answer that waits for evidence.</p>
+<section class="br-ask" aria-labelledby="br-question"><p class="br-question" id="br-question">Is this a place of worship in use now?</p>
+<div class="br-answers">${answer("yes", "y", "Yes")}${answer("no", "n", "No")}${answer("unsure", "u", "Can't tell")}<button type="button" class="br-action br-quiet br-later" data-act="later" aria-keyshortcuts="l" aria-describedby="br-later-line"${readOnly ? " disabled" : ""}>${parked ? "Undo Later" : "Later"}</button></div>
+<p class="br-sr" id="br-later-line">${parked ? "Parked: last in Needs you until you decide it or undo Later." : "Later parks this card with no decision, your evidence as a note; it waits last in Needs you."}</p>
+<label class="br-evidence-field" for="br-evidence"><span class="br-evidence-label">Evidence <span class="br-need-note" id="br-evidence-need">${need ? "needed" : "for No and Can't tell"}</span></span>
+<textarea id="br-evidence" rows="1" aria-describedby="br-evidence-need br-evidence-hint" placeholder="A link, or a line on what you found"${readOnly ? " disabled" : ""}></textarea></label>
+<p class="br-sr" id="br-evidence-hint">${need ? "Evidence is needed for every answer on this card, eight characters or more." : "Evidence of eight characters or more is needed for No and Can't tell."} While you type here, keys type text: Esc returns to the card (the text is kept); Enter saves an answer that waits for evidence.</p>
 <p class="br-error" id="br-card-error" role="alert"></p></section>
-${licence}
+<details class="br-more" id="br-details"><summary>More about this card <span class="br-more-what">guide, source, name, location, keys</span></summary>
+<div class="br-more-body">${more}
 <dl class="br-facts">
-<div><dt>Name on the map</dt><dd><label class="br-inline" for="br-name-edit"><span class="pow-muted">Saved with your yes<span class="br-keyhint">; <kbd>e</kbd> edits it</span></span><input id="br-name-edit" type="text" autocomplete="off" spellcheck="false" value="${esc(card.name)}"${readOnly ? " disabled" : ""}></label></dd></div>
-<div><dt>Location</dt><dd id="br-location-shown">${loc}</dd></div>
 <div><dt>If you say yes</dt><dd id="br-yes-outcome">${esc(yesOutcome(card, at.reviewLocation))}</dd></div>
+<div><dt>Name on the map</dt><dd><label class="br-inline" for="br-name-edit"><span class="br-hint">Saved with your yes</span><input id="br-name-edit" type="text" autocomplete="off" spellcheck="false" value="${esc(card.name)}"${readOnly ? " disabled" : ""}></label></dd></div>
+<div><dt>Location</dt><dd id="br-location-shown">${loc}</dd></div>
 </dl>
 <div class="br-fix" id="br-fix" hidden>${card.coordinatesPrivate ? '<p>Locations from this source are corrected on the local screen, so no coordinate is typed here.</p>' : `<p><strong>Correct the location</strong> of ${esc(card.name)}. Saving, or answering yes with both coordinates filled, records a yes at the corrected point; give the reason in the evidence box.</p>
-<div class="pow-row"><label class="pow-field" for="br-fix-lat">Latitude <span class="pow-muted">(decimal degrees, south negative)</span><input id="br-fix-lat" type="text" inputmode="decimal" autocomplete="off"></label>
-<label class="pow-field" for="br-fix-lon">Longitude <span class="pow-muted">(decimal degrees, west negative)</span><input id="br-fix-lon" type="text" inputmode="decimal" autocomplete="off"></label></div>
-<div class="pow-row"><button type="button" class="pow-btn" data-act="save-fix">Save the correction</button><button type="button" class="pow-btn pow-btn-quiet" data-act="cancel-fix">Cancel</button></div>`}</div>
-<div class="br-map" id="br-map">${map.tiles && card.location ? mapLinks(card.location) : `<p class="pow-muted" id="br-map-why">${esc(map.why)}</p>`}${card.links.length ? `<div class="pow-row pow-links">${card.links.map((l) => `<a class="pow-btn pow-btn-quiet" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} <span class="pow-muted">↗</span></a>`).join("")}</div>` : ""}</div>
-<details class="br-details" id="br-details"><summary>Details: how the record was built, its claims, sources and hashes <kbd>i</kbd></summary>
-<p class="pow-muted">Card hash ${esc(shortHash(card.cardHash))} · preview digest ${esc(shortHash(card.digest))}${card.licence.status ? ` · licence status ${esc(words(card.licence.status))}` : ""}</p>${card.full ? detailsList(card.details) : '<p class="pow-muted">Loading the rest of the card…</p>'}</details>`;
+<div class="br-row"><label class="pow-field" for="br-fix-lat">Latitude <span class="br-hint">(decimal degrees, south negative)</span><input id="br-fix-lat" type="text" inputmode="decimal" autocomplete="off"></label>
+<label class="pow-field" for="br-fix-lon">Longitude <span class="br-hint">(decimal degrees, west negative)</span><input id="br-fix-lon" type="text" inputmode="decimal" autocomplete="off"></label></div>
+<div class="br-row"><button type="button" class="br-action br-primary" data-act="save-fix">Save the correction</button><button type="button" class="br-action" data-act="cancel-fix">Cancel</button></div>`}</div>
+<div class="br-map" id="br-map">${map.tiles && card.location ? `<div class="br-row"><a class="br-action br-link" data-link="osm" href="${esc(osmUrl(card.location))}" target="_blank" rel="noopener noreferrer">Map <span class="link-dest">OpenStreetMap ↗</span></a></div>` : `<p class="br-hint" id="br-map-why">${esc(map.why)}</p>`}${card.links.length ? `<div class="br-row">${card.links.map((l) => `<a class="br-action br-link" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} <span class="link-dest">↗</span></a>`).join("")}</div>` : ""}</div>
+${licence}
+<p class="br-hint">Card hash ${esc(shortHash(card.cardHash))} · preview digest ${esc(shortHash(card.digest))}${card.licence.status ? ` · licence status ${esc(words(card.licence.status))}` : ""}</p>${card.full ? detailsList(card.details) : '<p class="br-hint">Loading the rest of the card…</p>'}
+<p class="br-keys">Keys: <kbd>y</kbd> Yes, <kbd>n</kbd> No, <kbd>u</kbd> Can't tell, <kbd>l</kbd> Later, <kbd>t</kbd> evidence, <kbd>e</kbd> name, <kbd>c</kbd> location, <kbd>j</kbd> and <kbd>k</kbd> next and previous card, <kbd>h</kbd> history, <kbd>b</kbd> sign-off, <kbd>i</kbd> this section, <kbd>Esc</kbd> back.</p></div></details>`;
 }
 
 /** an entry in words; a later answer on a card says what it replaced
@@ -483,7 +528,7 @@ ${supersedes && e.kind !== "correction" ? `<div class="br-supersedes">Supersedes
 
 /** how many Needs you cards are left to answer, in words
  * @param {number} n */
-export const remainingText = (n) => (n === 0 ? "Needs you: none left" : `Needs you: ${n} left`);
+export const remainingText = (n) => (n === 0 ? "none need you" : `${n} need you`);
 
 /** the chain's check; in a card's history the count is the batch's, and says so
  * @param {any} v @param {number | null} [cardEntries] */
@@ -513,21 +558,23 @@ export async function openBatchReview(host) {
   const api = host.api || backendApi(/** @type {Call} */ (host.call));
   const box = outbox(host.userKey);
   const pane = document.createElement("section");
-  pane.className = "pow-queue pow-page br-pane";
+  pane.className = "shell-sheet br-pane";
   pane.setAttribute("role", "dialog");
   pane.setAttribute("aria-modal", "true");
   pane.setAttribute("aria-labelledby", "br-title");
   // the status line follows the header; on a phone it sits at the foot of
   // the panel (batch-review.css), so the header stays short
-  pane.innerHTML = `<div class="br-head"><div class="pow-row pow-queue-head"><h2 class="pow-h" id="br-title" tabindex="-1">Batch review</h2><button type="button" class="pow-btn pow-btn-quiet" data-act="close">Back to the map</button></div>
-<nav class="pow-row br-views" aria-label="Batch review views"></nav>
-<div class="br-hold" id="br-hold"></div></div>
+  pane.innerHTML = `<div class="sheet-head br-head"><div class="sheet-titles"><h2 id="br-title" tabindex="-1">Batch review</h2><p class="br-sub" id="br-sub">Choose a batch</p></div><button type="button" class="panel-close" data-act="close" aria-label="Back to the map" title="Back to the map"><span aria-hidden="true">×</span></button></div>
+<nav class="br-views" aria-label="Batch review views" hidden></nav>
+<div class="br-hold" id="br-hold" hidden></div>
 <p class="br-status" id="br-status" role="status" aria-live="polite"></p>
 <div class="br-body" id="br-body"><p class="pow-muted" role="status">Loading the batches…</p></div>`;
   (document.querySelector(".map-chrome") || document.body).appendChild(pane);
   const body = /** @type {HTMLElement} */ (pane.querySelector("#br-body"));
   const statusEl = /** @type {HTMLElement} */ (pane.querySelector("#br-status"));
-  const holdEl = /** @type {HTMLElement} */ (pane.querySelector("#br-hold"));
+  const subEl = /** @type {HTMLElement} */ (pane.querySelector("#br-sub"));
+  // Hold batch lives in the batch's own view (Sign-off)
+  const holdBox = () => /** @type {HTMLElement | null} */ (pane.querySelector("#br-hold"));
   const viewsEl = /** @type {HTMLElement} */ (pane.querySelector(".br-views"));
   /** @type {HTMLElement} */ (pane.querySelector("#br-title")).focus();
 
@@ -572,7 +619,7 @@ export async function openBatchReview(host) {
     document.removeEventListener("keydown", onKey, true);
     window.removeEventListener("online", onOnline);
     clearTimeout(retryTimer);
-    try { marker?.remove(); } catch {}
+    leaveMap();
     pane.remove();
     host.opener?.focus();
   };
@@ -585,31 +632,42 @@ export async function openBatchReview(host) {
   window.addEventListener("online", onOnline);
 
   // ---- views ------------------------------------------------------------------
+  // the views: All batches as the way back, then a segmented control (the
+  // site's basemap switch idiom: the view in force pressed); the header's
+  // line names the batch and says when it is held
   function renderViews() {
-    if (!batch) { viewsEl.innerHTML = ""; holdEl.innerHTML = ""; return; }
-    // a phone shows the shorter label (br-short), so the views fit one row
-    const btn = (/** @type {string} */ v, /** @type {string} */ label, /** @type {string} */ key, short = "") => `<button type="button" class="pow-btn pow-btn-quiet" data-view="${v}" aria-pressed="${view === v || (v === "card" && view === "done")}"${key ? ` aria-keyshortcuts="${key}"` : ""}>${short ? `<span class="br-long">${label}</span><span class="br-short">${short}</span>` : label}${key ? ` <kbd>${key}</kbd>` : ""}</button>`;
-    viewsEl.innerHTML = btn("batches", "Batches", "") + btn("card", "Cards", "r") + btn("card-history", "Card history", "h", "History") + btn("batch-history", "Batch history", "") + btn("signoff", "Sample and sign-off", "b", "Sign-off");
+    const hold = holdBox();
+    if (!batch) { viewsEl.innerHTML = ""; viewsEl.hidden = true; subEl.textContent = "Choose a batch"; if (hold) hold.hidden = true; return; }
+    viewsEl.hidden = false;
+    // Hold batch shows in the batch's own view, Sign-off
+    if (hold) { hold.hidden = view !== "signoff"; if (!hold.hidden && !hold.querySelector("form")) renderHold(); }
+    const name = String(batch.name || batch.label || batch.source_id || batch.batch_id);
+    subEl.innerHTML = `${esc(name)}${batch.hold ? ' · <span class="br-held" id="br-held">Held</span>' : ""}`;
+    const pressed = (/** @type {string} */ v) => (v === "card" ? view === "card" || view === "done" : v === "history" ? view === "card-history" || view === "batch-history" : view === v);
+    const seg = (/** @type {string} */ v, /** @type {string} */ label, /** @type {string} */ key) => `<button type="button" class="br-seg-btn" data-view="${v}" aria-pressed="${pressed(v)}"${key ? ` aria-keyshortcuts="${key}"` : ""}>${label}</button>`;
+    viewsEl.innerHTML = `<button type="button" class="br-back" data-view="batches"><span aria-hidden="true">‹</span> Batches</button><div class="br-seg" role="group" aria-label="View">${seg("card", "Cards", "r")}${seg("history", "History", "h")}${seg("signoff", "Sign-off", "b")}</div>`;
     viewsEl.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => setView(/** @type {any} */ (b.getAttribute("data-view")))));
-    renderHold();
   }
   function renderHold() {
-    if (!batch) return;
+    const el = holdBox();
+    if (!batch || !el) return;
     const readOnly = batch.review_location !== "preview";
     if (batch.hold) {
-      holdEl.innerHTML = `<div class="pow-row br-hold-row" data-held="true"><button type="button" class="pow-btn pow-btn-quiet" data-act="unhold"${readOnly ? " disabled" : ""}>Lift the hold</button><span class="br-hold-line">Held: ${esc(String(batch.hold.reason || "").replace(/[.\s]+$/, ""))}. <span class="br-long">The group sign-off is stopped; cards can still be decided one by one.</span><span class="br-short">No group sign-off until lifted.</span></span></div>`;
+      el.innerHTML = `<div class="br-hold-row" data-held="true"><button type="button" class="br-action" data-act="unhold"${readOnly ? " disabled" : ""}>Lift the hold</button><span class="br-hold-line">Held: ${esc(String(batch.hold.reason || "").replace(/[.\s]+$/, ""))}. No group sign-off until lifted.</span></div>`;
     } else {
-      holdEl.innerHTML = `<div class="pow-row br-hold-row" data-held="false"><button type="button" class="pow-btn pow-btn-quiet" data-act="hold" title="Stops the group sign-off until you lift it, with your reason"${readOnly ? " disabled" : ""}>Hold batch</button><span class="br-hold-line"><span class="br-long">Stops the group sign-off until you lift it, with your reason; cards can still be decided one by one.</span><span class="br-short">Stops the group sign-off until you lift it.</span></span></div>`;
+      el.innerHTML = `<div class="br-hold-row" data-held="false"><button type="button" class="br-action" data-act="hold"${readOnly ? " disabled" : ""}>Hold batch</button><span class="br-hold-line">Stops the group sign-off until you lift it; cards can still be decided.</span></div>`;
     }
-    holdEl.querySelector('[data-act="hold"]')?.addEventListener("click", askHold);
-    holdEl.querySelector('[data-act="unhold"]')?.addEventListener("click", () => void setHold(false, ""));
+    el.querySelector('[data-act="hold"]')?.addEventListener("click", askHold);
+    el.querySelector('[data-act="unhold"]')?.addEventListener("click", () => void setHold(false, ""));
   }
   function askHold() {
-    holdEl.innerHTML = `<form class="br-hold-form"><label class="pow-field" for="br-hold-reason">Why hold this batch? <span class="pow-muted">(shown in History)</span><input id="br-hold-reason" type="text" autocomplete="off" required minlength="8"></label><div class="pow-row"><button type="submit" class="pow-btn">Hold batch</button><button type="button" class="pow-btn pow-btn-quiet" data-act="cancel-hold">Cancel</button></div></form>`;
-    const input = /** @type {HTMLInputElement} */ (holdEl.querySelector("#br-hold-reason"));
+    const el = holdBox();
+    if (!el) return;
+    el.innerHTML = `<form class="br-hold-form"><label class="pow-field" for="br-hold-reason">Why hold this batch? <span class="br-hint">(shown in History)</span><input id="br-hold-reason" type="text" autocomplete="off" required minlength="8"></label><div class="br-row"><button type="submit" class="br-action br-primary">Hold batch</button><button type="button" class="br-action" data-act="cancel-hold">Cancel</button></div></form>`;
+    const input = /** @type {HTMLInputElement} */ (el.querySelector("#br-hold-reason"));
     input.focus();
-    holdEl.querySelector('[data-act="cancel-hold"]')?.addEventListener("click", renderHold);
-    holdEl.querySelector("form")?.addEventListener("submit", (e) => {
+    el.querySelector('[data-act="cancel-hold"]')?.addEventListener("click", renderHold);
+    el.querySelector("form")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const reason = input.value.trim();
       if (reason.length < MIN_EVIDENCE) { say("Not held: give a reason of eight characters or more.", "error"); input.focus(); return; }
@@ -621,6 +679,7 @@ export async function openBatchReview(host) {
     const before = batch.hold;
     batch.hold = on ? { reason } : null;
     renderHold();
+    renderViews();
     say(on ? "Holding the batch…" : "Lifting the hold…", "saving");
     try {
       await api.holdBatch(on ? { batch_id: batch.batch_id, reason, client_key: newClientKey() } : { batch_id: batch.batch_id, reason: reason || "hold lifted", undo: true, client_key: newClientKey() });
@@ -628,6 +687,7 @@ export async function openBatchReview(host) {
     } catch (err) {
       batch.hold = before;
       renderHold();
+      renderViews();
       say(`Not saved: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
     if (view === "signoff") void renderSignoff();
@@ -636,9 +696,11 @@ export async function openBatchReview(host) {
   /** @param {View} v */
   function setView(v) {
     if (!batch && v !== "batches") return;
+    // History opens the card's history when a card is at hand, else the batch's
+    if (/** @type {string} */ (v) === "history") v = cards[index] ? "card-history" : "batch-history";
     view = v;
     renderViews();
-    if (v === "batches") { batches = []; void renderBatches(); }
+    if (v === "batches") { leaveMap(); batches = []; void renderBatches(); }
     else if (v === "card") renderCard();
     else if (v === "done") renderDone();
     else if (v === "card-history") void renderCardHistory();
@@ -656,13 +718,15 @@ export async function openBatchReview(host) {
     }
     if (!pane.isConnected) return;
     if (!batches.length) { body.innerHTML = '<p class="pow-muted">No batch is on this backend yet.</p>'; return; }
-    body.innerHTML = `<p class="br-instruction">Choose a batch. Needs you counts the cards that need your read; Ready counts settled cards that the group sign-off covers.</p>
+    // one row a batch, in the Places list's idiom: the name over one muted
+    // line, the counts at the right
+    body.innerHTML = `<p class="br-intro">Needs you: cards to read. Ready: settled cards a group sign-off covers.</p>
 <ul class="br-batches">${batches.map((b, i) => {
       const c = b.counts || b.group_counts || {};
-      const where = b.review_location === "preview" ? "Reviewed here" : "Reviewed on the local screen (read only here)";
-      return `<li><button type="button" class="br-batch" data-batch="${i}" data-batch-id="${esc(b.batch_id)}"><span class="br-batch-name">${esc(b.name || b.label || b.source_id)}</span> <span class="pow-muted">${esc(b.batch_id)}</span>
-<span class="br-counts"><span data-count="needs_you">Needs you <strong>${esc(c.needs_you ?? "?")}</strong></span> <span data-count="ready">Ready <strong>${esc(c.ready ?? "?")}</strong></span> <span class="pow-muted">of ${esc(b.card_count ?? "?")} cards${Number(c.later) > 0 ? ` · <span data-count="later">${count(Number(c.later), "card", "cards")} parked with Later</span>` : ""}</span></span>
-<span class="pow-muted">${where}${b.signoff ? ' · <span data-signed="true">signed off together</span>' : ""}${b.hold ? " · held" : ""}${b.licence && b.licence.status === "needs_review" ? " · licence needs review" : ""}</span></button></li>`;
+      const notes = [b.review_location === "preview" ? "" : "read only here", b.signoff ? '<span data-signed="true">signed off together</span>' : "", b.hold ? "held" : "", b.licence && b.licence.status === "needs_review" ? "licence needs review" : "", Number(c.later) > 0 ? `<span data-count="later">${esc(Number(c.later))} later</span>` : ""].filter(Boolean);
+      return `<li><button type="button" class="place-row br-batch" data-batch="${i}" data-batch-id="${esc(b.batch_id)}"><span class="place-row-name br-batch-name">${esc(b.name || b.label || b.source_id)}</span>
+<span class="place-row-meta br-batch-meta">${esc(b.card_count ?? "?")} cards${notes.length ? ` · ${notes.join(" · ")}` : ""}</span>
+<span class="place-row-distance br-counts"><span data-count="needs_you"><strong>${esc(c.needs_you ?? "?")}</strong> need you</span><span data-count="ready"><strong>${esc(c.ready ?? "?")}</strong> ready</span></span></button></li>`;
     }).join("")}</ul>`;
     body.querySelectorAll(".br-batch").forEach((el) => el.addEventListener("click", () => void openBatch(batches[Number(el.getAttribute("data-batch"))])));
     /** @type {HTMLElement | null} */ (body.querySelector(".br-batch"))?.focus();
@@ -796,7 +860,7 @@ export async function openBatchReview(host) {
     const card = cardOf(slim.ref) || slim;
     const keep = refill ? snapshot() : null;
     const focusId = refill && document.activeElement && body.contains(document.activeElement) ? document.activeElement.id : "";
-    body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: Number(batch.card_count) || cards.length, reviewLocation: batch.review_location, pending: waiting, signedOff: Boolean(batch.signoff), remaining: remaining() })}</article>`;
+    body.innerHTML = `<article class="br-card" data-ref="${esc(card.ref)}" data-full="${card.full}">${cardHtml(card, { index, total: Number(batch.card_count) || cards.length, reviewLocation: batch.review_location, pending: waiting, signedOff: Boolean(batch.signoff), remaining: remaining(), satellite: satelliteState() })}</article>`;
     if (!refill) { appearedAt = performance.now(); waiting = null; }
     watchAsk();
     restore(card.ref, keep || drafts[card.ref]);
@@ -847,7 +911,7 @@ export async function openBatchReview(host) {
   let liftToken = 0;
   function liftGuideEnd() {
     const ask = /** @type {HTMLElement | null} */ (body.querySelector(".br-ask"));
-    const last = /** @type {HTMLElement | null} */ (body.querySelector("#br-dont li:last-child"));
+    const last = /** @type {HTMLElement | null} */ (body.querySelector("#br-how .br-check:last-of-type") || body.querySelector("#br-why li:last-child"));
     const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-why"));
     const tick = /** @type {HTMLElement | null} */ (body.querySelector(".br-check"));
     const top = /** @type {HTMLElement | null} */ (body.querySelector(".br-card-top"));
@@ -864,16 +928,99 @@ export async function openBatchReview(host) {
     body.scrollTop += Math.max(0, Math.min(need, need <= room ? room : Math.max(room, below(tick))));
   }
 
-  // the main map follows the card where tiles are allowed; elsewhere it stays put
+  // ---- the map follows the card -------------------------------------------------
+  // a card with a point flies the map there at street zoom with a selected
+  // marker, padded so the panel never covers it (beside the panel on a
+  // laptop, in the strip above it on a phone); a card with no point fits the
+  // located cards of its municipality this device holds, or leaves the map;
+  // a card whose point must not reach the tile host (a location flag, or a
+  // source whose coordinates stay private) never moves the map. leaving the
+  // cards returns the map, and its backdrop, to where they were
+  /** @type {{ center: any, zoom: number, bearing: number, pitch: number, padding: any } | null} */
+  let camera = null;
+  /** @type {string | null} */
+  let backdropWas = null;
+  const STREET_ZOOM = 17;
+  const backdropSelect = () => /** @type {HTMLSelectElement | null} */ (document.getElementById("basemapSelect"));
+  const hasBackdrop = (/** @type {string} */ id) => Boolean(backdropSelect() && Array.from(/** @type {HTMLSelectElement} */ (backdropSelect()).options).some((o) => o.value === id));
+  /** @param {string} id */
+  function setBackdrop(id) {
+    const sel = backdropSelect();
+    if (!sel || sel.value === id || !hasBackdrop(id)) return;
+    sel.value = id;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  // whether Satellite is on (null when the site offers no satellite backdrop)
+  const satelliteState = () => (hasBackdrop("satellite") && host.map ? backdropSelect()?.value === "satellite" : null);
+  function cameraPadding() {
+    const r = pane.getBoundingClientRect();
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    // the panel at the right: the map's open part is to its left
+    if (r.left > W * 0.3) return { top: 70, bottom: 90, left: 40, right: Math.max(40, Math.round(W - r.left + 24)) };
+    // the panel below a strip of map: the strip, under the site's top pill
+    return { top: Math.min(64, Math.max(8, Math.round(r.top / 3))), left: 24, right: 24, bottom: Math.max(16, Math.round(H - r.top + 12)) };
+  }
+  function keepCamera() {
+    if (camera || !host.map) return;
+    const m = host.map;
+    try {
+      camera = { center: m.getCenter(), zoom: m.getZoom(), bearing: m.getBearing ? m.getBearing() : 0, pitch: m.getPitch ? m.getPitch() : 0, padding: m.getPadding ? m.getPadding() : undefined };
+    } catch { camera = null; }
+    // streets and labels at card zoom, from the site's own backdrops
+    const sel = backdropSelect();
+    if (sel && backdropWas === null && sel.value !== "streets" && sel.value !== "satellite" && hasBackdrop("streets")) { backdropWas = sel.value; setBackdrop("streets"); }
+  }
+  function dropMarker() { try { marker?.remove(); } catch {} marker = null; }
+  // the map back where it was before the first card moved it
+  function leaveMap() {
+    dropMarker();
+    if (backdropWas !== null) { setBackdrop(backdropWas); backdropWas = null; }
+    if (!camera || !host.map) { camera = null; return; }
+    try { host.map.jumpTo(camera); } catch {}
+    camera = null;
+  }
   /** @param {Card} card */
   function showOnMap(card) {
-    try { marker?.remove(); marker = null; } catch {}
-    const m = mapState(card);
-    if (!m.tiles || !card.location || !host.map || !host.maplibregl) return;
+    dropMarker();
+    const m = host.map;
+    if (!m) return;
+    const state = mapState(card);
     try {
-      host.map.jumpTo({ center: [card.location.longitude, card.location.latitude], zoom: Math.max(host.map.getZoom ? host.map.getZoom() : 16, 16) });
-      marker = new host.maplibregl.Marker({ color: "#e0a030" }).setLngLat([card.location.longitude, card.location.latitude]).addTo(host.map);
+      if (state.tiles && card.location) {
+        keepCamera();
+        const at = [card.location.longitude, card.location.latitude];
+        const maxZoom = typeof m.getMaxZoom === "function" ? Number(m.getMaxZoom()) : STREET_ZOOM;
+        m.jumpTo({ center: at, zoom: Math.min(STREET_ZOOM, Number.isFinite(maxZoom) ? maxZoom : STREET_ZOOM), bearing: 0, pitch: 0, padding: cameraPadding() });
+        if (host.maplibregl && host.maplibregl.Marker) {
+          const el = document.createElement("div");
+          el.className = "br-marker";
+          el.setAttribute("aria-hidden", "true");
+          el.dataset.ref = card.ref;
+          marker = new host.maplibregl.Marker({ element: el, anchor: "center" }).setLngLat(at).addTo(m);
+        }
+        return;
+      }
+      // no point: the municipality's located cards, where the map may show them
+      if (!card.location && !card.coordinatesPrivate && state.why.includes("no location") && card.municipality) {
+        const near = [...full.values()].filter((c) => c.municipality === card.municipality && c.location && mapState(c).tiles).map((c) => /** @type {{ latitude: number, longitude: number }} */ (c.location));
+        if (near.length && typeof m.fitBounds === "function") {
+          keepCamera();
+          const lons = near.map((p) => p.longitude);
+          const lats = near.map((p) => p.latitude);
+          const pad = 0.01;
+          m.fitBounds([[Math.min(...lons) - pad, Math.min(...lats) - pad], [Math.max(...lons) + pad, Math.max(...lats) + pad]], { padding: cameraPadding(), maxZoom: 14, duration: 0 });
+        }
+      }
     } catch {}
+  }
+  // Satellite: the site's satellite backdrop on, or back to streets
+  function toggleSatellite() {
+    const on = backdropSelect()?.value === "satellite";
+    if (!on && backdropWas === null) { const sel = backdropSelect(); if (sel) backdropWas = sel.value; }
+    setBackdrop(on ? "streets" : "satellite");
+    const btn = body.querySelector('[data-act="satellite"]');
+    if (btn) btn.setAttribute("aria-pressed", String(!on));
   }
 
   /** the form's state for the card on screen */
@@ -895,7 +1042,7 @@ export async function openBatchReview(host) {
     set("#br-name-edit", s.name);
     set("#br-fix-lat", s.lat);
     set("#br-fix-lon", s.lon);
-    if (s.lat || s.lon) { const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix")); if (fix) fix.hidden = false; }
+    if (s.lat || s.lon) { const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix")); if (fix) { fix.hidden = false; openMore(); } }
     for (const el of body.querySelectorAll('input[name="br-tick"]')) /** @type {HTMLInputElement} */ (el).checked = s.ticks.includes(/** @type {HTMLInputElement} */ (el).value);
     drafts[ref] = s;
   }
@@ -906,6 +1053,7 @@ export async function openBatchReview(host) {
     body.querySelector('[data-act="later"]')?.addEventListener("click", () => void later());
     body.querySelector('[data-act="save-fix"]')?.addEventListener("click", () => void answer("corrected", true));
     body.querySelector('[data-act="open-fix"]')?.addEventListener("click", () => openFix());
+    body.querySelector('[data-act="satellite"]')?.addEventListener("click", () => toggleSatellite());
     body.querySelector('[data-act="cancel-fix"]')?.addEventListener("click", () => { const f = /** @type {HTMLElement} */ (body.querySelector("#br-fix")); f.hidden = true; say("Correction cancelled; nothing was saved."); });
     body.querySelector("#br-details")?.addEventListener("toggle", (e) => { try { localStorage.setItem(DETAILS_KEY, /** @type {HTMLDetailsElement} */ (e.target).open ? "open" : "closed"); } catch {} });
     // typing is kept for the card while the reviewer moves about
@@ -920,8 +1068,14 @@ export async function openBatchReview(host) {
   function openFix() {
     const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix"));
     if (!fix) return;
+    openMore();
     fix.hidden = false;
     /** @type {HTMLElement | null} */ (fix.querySelector("input, button"))?.focus();
+  }
+  // "More about this card", opened for a key that reaches into it (e, c)
+  function openMore() {
+    const d = /** @type {HTMLDetailsElement | null} */ (body.querySelector("#br-details"));
+    if (d && !d.open) d.open = true;
   }
   /** @param {string} text */
   function cardError(text) {
@@ -1088,7 +1242,7 @@ export async function openBatchReview(host) {
   function renderDone() {
     view = "done";
     renderViews();
-    try { marker?.remove(); marker = null; } catch {}
+    dropMarker();
     const parked = cards.filter((c) => c.later && effectiveGroup(c) === "needs_you").length;
     const open = cards.filter((c) => effectiveGroup(c) === "needs_you" && !c.later && !c.decision).length;
     const ready = cards.filter((c) => effectiveGroup(c) === "ready").length;
@@ -1192,6 +1346,7 @@ export async function openBatchReview(host) {
   const tickedRefs = (entries) => entries.filter((e) => e.candidate_ref && e.payload && Array.isArray(e.payload.checks_ticked) && e.payload.checks_ticked.length).map((e) => String(e.candidate_ref));
   // a card entry in a batch's history opens that card's history
   function wireHistory() {
+    body.querySelectorAll(".br-seg-sub [data-view]").forEach((b) => b.addEventListener("click", () => setView(/** @type {any} */ (b.getAttribute("data-view")))));
     body.querySelectorAll(".br-open-history").forEach((el) => el.addEventListener("click", () => {
       const i = cards.findIndex((c) => c.ref === el.getAttribute("data-ref"));
       if (i >= 0) { index = i; setView("card-history"); }
@@ -1207,7 +1362,8 @@ export async function openBatchReview(host) {
       if (view !== "card-history") return;
       card = cardOf(slim.ref) || card;
       const pending = box.read().filter((p) => p.ref === card.ref).map((p) => `<li class="br-unsent">${esc(p.label)}: not yet confirmed</li>`).join("");
-      body.innerHTML = `<h3 class="pow-h" id="br-history-title" tabindex="-1">History: ${esc(card.name)} <span class="pow-muted">(card ${esc(card.seq)}${card.municipality ? `, ${esc(card.municipality)}` : ""})</span></h3>${chainHtml(chain, entries.length)}<p class="pow-muted">Newest first. A correction is a new entry naming the one it supersedes; nothing is rewritten.</p>${pending ? `<ul>${pending}</ul>` : ""}${historyHtml(entries, card)}`;
+      body.innerHTML = `<div class="br-seg br-seg-sub" role="group" aria-label="History of"><button type="button" class="br-seg-btn" data-view="card-history" aria-pressed="true">This card</button><button type="button" class="br-seg-btn" data-view="batch-history" aria-pressed="false">Whole batch</button></div><h3 class="pow-h" id="br-history-title" tabindex="-1">History: ${esc(card.name)} <span class="pow-muted">(card ${esc(card.seq)}${card.municipality ? `, ${esc(card.municipality)}` : ""})</span></h3>${chainHtml(chain, entries.length)}<p class="pow-muted">Newest first. A correction is a new entry naming the one it supersedes; nothing is rewritten.</p>${pending ? `<ul>${pending}</ul>` : ""}${historyHtml(entries, card)}`;
+      wireHistory();
     } catch (err) {
       body.innerHTML = `<p class="pow-error" role="alert">The history did not load: ${esc(err instanceof Error ? err.message : err)}</p>`;
     }
@@ -1231,7 +1387,7 @@ export async function openBatchReview(host) {
       await fill(entries);
       if (view !== "batch-history") return;
       const draw = () => {
-        body.innerHTML = `<h3 class="pow-h" id="br-history-title" tabindex="-1">History of ${esc(batch.batch_id)}</h3>${chainHtml(chain)}<p class="pow-muted">Newest first: decisions, corrections, Later, holds, samples and sign-offs. Each card's entry opens its history.</p>${historyHtml(entries, null, [...cards.map((c) => full.get(c.ref) || c)], lookup)}${cursor ? '<button type="button" class="pow-btn pow-btn-quiet" data-act="older">Show older entries</button>' : ""}`;
+        body.innerHTML = `<div class="br-seg br-seg-sub" role="group" aria-label="History of"><button type="button" class="br-seg-btn" data-view="card-history" aria-pressed="false">This card</button><button type="button" class="br-seg-btn" data-view="batch-history" aria-pressed="true">Whole batch</button></div><h3 class="pow-h" id="br-history-title" tabindex="-1">History of ${esc(batch.batch_id)}</h3>${chainHtml(chain)}<p class="pow-muted">Newest first: decisions, corrections, Later, holds, samples and sign-offs. Each card's entry opens its history.</p>${historyHtml(entries, null, [...cards.map((c) => full.get(c.ref) || c)], lookup)}${cursor ? '<button type="button" class="pow-btn pow-btn-quiet" data-act="older">Show older entries</button>' : ""}`;
         wireHistory();
         body.querySelector('[data-act="older"]')?.addEventListener("click", async () => {
           const next = await api.batchHistory(batch.batch_id, cursor);
@@ -1423,7 +1579,7 @@ ${n ? `<p class="br-wrong-back" id="br-wrong-back" data-wrong-back="${n}">${esc(
       // Esc closes the innermost open thing and returns focus to what opened it;
       // the panel closes only from the batch list (or its close control)
       const focusOn = (/** @type {string} */ sel) => /** @type {HTMLElement | null} */ (pane.querySelector(sel))?.focus();
-      if (holdEl.querySelector("form")) { renderHold(); focusOn('[data-act="hold"]'); return; }
+      if (holdBox()?.querySelector("form")) { renderHold(); focusOn('[data-act="hold"]'); return; }
       if (typing) { t.blur(); waiting = null; focusOn("#br-card-title"); return; }
       const fix = /** @type {HTMLElement | null} */ (body.querySelector("#br-fix"));
       if (fix && !fix.hidden) { fix.hidden = true; focusOn('[data-act="open-fix"]'); return; }
@@ -1434,6 +1590,7 @@ ${n ? `<p class="br-wrong-back" id="br-wrong-back" data-wrong-back="${n}">${esc(
         const id = batch.batch_id;
         view = "batches";
         renderViews();
+        leaveMap();
         batches = [];
         void renderBatches().then(() => /** @type {HTMLElement | null} */ (body.querySelector(`.br-batch[data-batch-id="${CSS.escape(id)}"]`))?.focus());
         return;
@@ -1455,7 +1612,7 @@ ${n ? `<p class="br-wrong-back" id="br-wrong-back" data-wrong-back="${n}">${esc(
     if (k === "u") return act(() => void answer("unsure", false));
     if (k === "l") return act(() => { if (performance.now() - appearedAt >= SETTLE_MS) void later(); });
     if (k === "t") return act(() => /** @type {HTMLElement | null} */ (body.querySelector("#br-evidence"))?.focus());
-    if (k === "e") return act(() => { const n = /** @type {HTMLInputElement | null} */ (body.querySelector("#br-name-edit")); n?.focus(); n?.select(); });
+    if (k === "e") return act(() => { openMore(); const n = /** @type {HTMLInputElement | null} */ (body.querySelector("#br-name-edit")); n?.focus(); n?.select(); });
     if (k === "c") return act(() => openFix());
     if (k === "i") return act(() => { const d = /** @type {HTMLDetailsElement | null} */ (body.querySelector("#br-details")); if (d) d.open = !d.open; });
     if (k === "j" || k === "k") return act(() => { const i = index + (k === "j" ? 1 : -1); if (i >= 0 && i < cards.length) { drafts[cards[index].ref] = snapshot(); index = i; renderCard(); } });

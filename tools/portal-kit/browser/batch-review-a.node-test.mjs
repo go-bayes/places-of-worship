@@ -148,6 +148,11 @@ async function settled(page) {
 }
 const calls = (page, name) => page.evaluate((n) => window.__brStubState().calls.filter((c) => c.name === n), name);
 const title = (page) => page.locator("#br-card-title").innerText();
+// History is one view with a switch for the card and the batch
+async function batchHistory(page) {
+  if (!(await page.locator('.br-seg-sub [data-view="batch-history"]').count())) await page.click('[data-view="history"]');
+  await page.click('.br-seg-sub [data-view="batch-history"]');
+}
 
 for (const engine of ENGINES) {
   test(`a1 and a2 (${engine}): the batch list's counts, and the card: one instruction, the question, the evidence rule, ticks saved with the decision, the settle guard`, { skip: absent(engine) }, async () => {
@@ -157,7 +162,7 @@ for (const engine of ENGINES) {
       const a = t.page.locator('.br-batch[data-batch-id="synth-a batch-01"]');
       assert.equal(await a.locator('[data-count="needs_you"] strong').innerText(), "4");
       assert.equal(await a.locator('[data-count="ready"] strong').innerText(), "2");
-      assert.match(await t.page.locator('.br-batch[data-batch-id="synth-local batch-01"]').innerText(), /local screen/);
+      assert.match(await t.page.locator('.br-batch[data-batch-id="synth-local batch-01"]').innerText(), /read only here/);
       await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
       await t.page.locator('.br-card[data-full="true"]').waitFor();
       // the settle guard: y at once does nothing
@@ -166,13 +171,19 @@ for (const engine of ENGINES) {
       assert.equal(await title(t.page), "Synthetic Chapel 1");
       assert.equal((await calls(t.page, "decide")).length, 0);
       const text = await t.page.locator(".br-card").innerText();
-      assert.match(text, /Read the card and check the place/);
+      assert.match(text, /1 of 7 · 4 need you/);
       assert.match(text, /Is this a place of worship in use now\?/);
       assert.match(text, /Why you're seeing it/);
-      assert.match(text, /Don't rely on/);
-      assert.match(text, /draft, not yet approved/);
-      assert.match(text, /released in full, marked provisional, when your decisions are returned/);
-      assert.equal(await t.page.locator("#br-details").evaluate((d) => d.open), false, "Details is folded");
+      assert.match(text, /Draft guide/);
+      // Don't rely on, the outcome of a yes and the keys are behind More
+      assert.doesNotMatch(text, /Don't rely on/);
+      assert.equal(await t.page.locator("#br-details").evaluate((d) => d.open), false, "More is folded");
+      await t.page.keyboard.press("i");
+      const more = await t.page.locator("#br-details").innerText();
+      assert.match(more, /Don't rely on/);
+      assert.match(more, /released in full, marked provisional, when your decisions are returned/);
+      await t.page.keyboard.press("i");
+      assert.equal(await t.page.locator("#br-details").evaluate((d) => d.open), false);
       // a yes on a held record needs evidence; nothing is sent without it
       await t.page.keyboard.press("y");
       await t.page.waitForTimeout(100);
@@ -201,7 +212,9 @@ for (const engine of ENGINES) {
       await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3");
       // a location ground bars the map; no link to tiles
       assert.equal(await t.page.locator('[data-link="osm"]').count(), 0);
-      assert.match(await t.page.locator("#br-map-why").innerText(), /ground about its location/);
+      assert.equal(await t.page.locator('[data-link="streetview"]').count(), 0, "no Street View for a flagged location");
+      assert.match(await t.page.locator("#br-place").innerText(), /Location flagged: no map/);
+      assert.match(await t.page.locator("#br-map-why").textContent(), /ground about its location/);
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
@@ -299,7 +312,7 @@ for (const engine of ENGINES) {
       await t.page.keyboard.press("j");
       await t.page.waitForTimeout(350);
       assert.equal(await title(t.page), "Synthetic Chapel 2");
-      assert.match(await t.page.locator(".br-later-row").innerText(), /last in Needs you/);
+      assert.match(await t.page.locator("#br-later-line").textContent(), /last in Needs you/);
       await t.page.keyboard.press("l");
       await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3");
       // the parked card now waits last in Needs you: after cards 3 and 4
@@ -308,7 +321,7 @@ for (const engine of ENGINES) {
       await t.page.waitForTimeout(350);
       assert.equal(await title(t.page), "Synthetic Chapel 2");
       // one numbering everywhere: the card's own number (its seq), not its place in the session
-      assert.match(await t.page.locator(".br-card").innerText(), /Card 2 of 7 · Needs you · Later/);
+      assert.match(await t.page.locator(".br-card").innerText(), /2 of 7 · Later · /);
       await t.page.keyboard.press("h");
       await t.page.locator("#br-history-title").waitFor();
       assert.match(await t.page.locator("#br-history-title").innerText(), /\(card 2\b/, "History numbers the card as its header does");
@@ -316,12 +329,16 @@ for (const engine of ENGINES) {
       await t.page.locator("#br-card-title").waitFor();
       await t.page.click('[data-act="later"]');
       await t.page.waitForFunction(() => /Saved: Later undone/.test(document.querySelector("#br-status")?.textContent || ""));
-      // hold the batch, then lift it: always visible, one line on what it does
+      // hold the batch, then lift it: in the batch's own view (Sign-off), one line on what it does
+      assert.equal(await t.page.locator("#br-hold").isVisible(), false, "Hold batch is not on the card");
+      await t.page.keyboard.press("b");
+      await t.page.locator("#br-signoff-why").waitFor();
       assert.match(await t.page.locator("#br-hold").innerText(), /Stops the group sign-off/);
       await t.page.click('[data-act="hold"]');
       await t.page.fill("#br-hold-reason", "Synthetic reason to hold");
       await t.page.click('.br-hold-form button[type="submit"]');
       await t.page.waitForFunction(() => /batch is held/.test(document.querySelector("#br-status")?.textContent || ""));
+      assert.match(await t.page.locator("#br-sub").innerText(), /Held/, "the header says the batch is held");
       await t.page.keyboard.press("b");
       await t.page.locator("#br-signoff-why").waitFor();
       assert.match(await t.page.locator("#br-signoff-why").innerText(), /held/);
@@ -332,7 +349,7 @@ for (const engine of ENGINES) {
       for (const li of await t.page.locator("[data-sample]").all()) await li.locator('[data-mark="right"]').click();
       assert.match(await t.page.locator("#br-signoff-why").innerText(), /Ready/);
       // batch history: newest first, the chain verified, Later and Hold both there
-      await t.page.click('[data-view="batch-history"]');
+      await batchHistory(t.page);
       await t.page.locator(".br-timeline").waitFor();
       assert.match(await t.page.locator(".br-chain").innerText(), /✓ Chain verified: 4 entries/);
       const kinds = await t.page.locator(".br-timeline li").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind")));
@@ -412,12 +429,13 @@ for (const engine of ENGINES) {
       const text = await t.page.locator(".br-pane").innerText();
       assert.match(text, /Synthetic Hall 9/);
       assert.match(text, /Synthetic Municipality/);
-      assert.match(text, /coordinates stay private/);
+      assert.match(text, /Location withheld/);
+      assert.match(await t.page.locator("#br-map-why").textContent(), /coordinates stay private/);
       assert.doesNotMatch(await t.page.locator(".br-pane").innerHTML(), /-?\d{1,3}\.\d{4,}/, "no coordinate on the card");
       assert.equal(await t.page.locator("#br-fix-lat").count(), 0, "no coordinate field");
       await t.page.click('[data-view="batches"]');
       await openBatch(t.page, "synth-review batch-01");
-      assert.match(await t.page.locator(".br-licence").innerText(), /needs review/);
+      assert.match(await t.page.locator(".br-licence").textContent(), /needs review/);
       await t.page.keyboard.press("b");
       await t.page.locator("#br-signoff-why").waitFor();
       for (const li of await t.page.locator("[data-sample]").all()) await li.locator('[data-mark="right"]').click();
@@ -474,14 +492,14 @@ for (const engine of ENGINES) {
       // the card on screen is a Needs you card: the sign-off does not cover it, and it says so
       assert.match(await t.page.locator("#br-card-state").innerText(), /not in the sign-off/);
       assert.doesNotMatch(await t.page.locator("#br-card-state").innerText(), /signed off together/);
-      await t.page.click('[data-view="batch-history"]');
+      await batchHistory(t.page);
       await t.page.locator('.br-timeline li[data-kind="batch_signoff"]').waitFor();
       assert.match(await t.page.locator('.br-timeline li[data-kind="batch_signoff"]').innerText(), /Signed off together/);
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
 
-  test(`a8 and a9 (${engine}): at 1280×800 and 375×812 the guides, every tick box, the answers and Later with its line are in view when a card opens; at 375 px the header is at most 120 px, Hold batch's line shows and the panel is opaque`, { skip: absent(engine) }, async () => {
+  test(`a8 and a9 (${engine}, d3): at 1280×800 and 375×812 the card's first view shows its name, place line and position, at most two why lines, every tick, the question and the answers with Later, without scrolling and uncovered; Don't rely on, the licence and the keys are behind More; at 375 px the header is at most 120 px and the panel is opaque`, { skip: absent(engine) }, async () => {
     for (const size of [LAPTOP, PHONE]) {
       const t = await open(engine, size);
       try {
@@ -490,7 +508,7 @@ for (const engine of ENGINES) {
         // in view and on top: the box lies inside the viewport, and the
         // point at its centre is the element itself (nothing covers it)
         const seen = await t.page.evaluate(() => {
-          const sel = ["#br-why h4", "#br-how legend", "#br-dont h4", "#br-dont li:last-child", ...Array.from(document.querySelectorAll('input[name="br-tick"]'), (_, i) => `.br-check:nth-of-type(${i + 1}) input`), '[data-answer="yes"]', '[data-answer="unsure"]', '[data-act="later"]', "#br-later-line"];
+          const sel = ["#br-card-title", "#br-place", "#br-card-state", "#br-why h4", ...Array.from(document.querySelectorAll("#br-why li"), (_, i) => `#br-why li:nth-of-type(${i + 1})`), "#br-how legend", ...Array.from(document.querySelectorAll('input[name="br-tick"]'), (_, i) => `.br-check:nth-of-type(${i + 1}) input`), ...Array.from(document.querySelectorAll(".br-check"), (_, i) => `.br-check:nth-of-type(${i + 1}) span`), "#br-question", '[data-answer="yes"]', '[data-answer="no"]', '[data-answer="unsure"]', '[data-act="later"]'];
           const W = window.innerWidth;
           const H = window.innerHeight;
           return sel.map((s) => {
@@ -504,14 +522,18 @@ for (const engine of ENGINES) {
         });
         await t.page.screenshot({ path: join(OUT, `batch-review-a8-${size.viewport.width}-${engine}.png`), fullPage: false });
         assert.deepEqual(seen, [], `${size.viewport.width}×${size.viewport.height}`);
+        // the first view, and nothing more: two why lines at most, the rest behind More
+        assert.ok(await t.page.locator("#br-why li").count() <= 2, "at most two why lines");
+        for (const s of ["#br-dont", ".br-licence", ".br-keys", "#br-yes-outcome"]) assert.equal(await t.page.locator(s).first().isVisible(), false, `${s} is behind More`);
+        assert.equal(await t.page.locator("#br-details > summary").innerText().then((x) => /More about this card/.test(x)), true);
+        // no line of the first view repeats another
+        const lines = (await t.page.locator(".br-card").innerText()).split("\n").map((s) => s.trim()).filter((s) => s.length > 12);
+        assert.deepEqual(lines.filter((s, i) => lines.indexOf(s) !== i), [], "no line repeats another");
         if (size === PHONE) {
           const head = await t.page.locator(".br-head").boundingBox();
-          assert.ok(head.height <= 120, `the header is ${head.height} px tall`);
-          const line = t.page.locator("#br-hold .br-hold-line");
-          assert.equal(await line.isVisible(), true, "Hold batch's line shows");
-          assert.match(await line.innerText(), /Stops the group sign-off/);
-          const lineBox = await line.boundingBox();
-          assert.ok(lineBox.bottom === undefined && lineBox.y + lineBox.height <= head.y + head.height + 1, "the line lies inside the header");
+          const views = await t.page.locator(".br-views").boundingBox();
+          assert.ok(head.height + views.height <= 120, `the header and the views are ${head.height + views.height} px tall`);
+          assert.equal(await t.page.locator("#br-hold").isVisible(), false, "Hold batch is in the Sign-off view, not the header");
           // opaque: the panel's own colour has no transparency, and the point
           // where the map's bottom bar sits is the panel's
           const paint = await t.page.evaluate(() => {
@@ -532,7 +554,7 @@ for (const engine of ENGINES) {
     const long = structuredClone(FIXTURE);
     for (const rows of Object.values(long.cards)) for (const r of rows) if (r.card && r.card.guides) {
       const g = r.card.guides;
-      r.card = { ...r.card, guides: { ...g, why: [...g.why, "A second synthetic reason, long enough to wrap over two lines on a phone screen."], dont: [...g.dont, "A synthetic source that repeats an old listing without a date.", "A synthetic photograph with no date or place given.", "Last item of the synthetic guide: nothing after this line."] } };
+      r.card = { ...r.card, guides: { ...g, why: [...g.why, "A second synthetic reason, long enough to wrap over two lines on a phone screen."], how: [...g.how, { id: "extra-1", text: "A fourth synthetic check, long enough to wrap over two lines on a phone screen of this width." }, { id: "extra-2", text: "A fifth synthetic check on the synthetic movement's own list of halls and chapels in the region." }, { id: "last", text: "Last item of the synthetic guide: nothing after this line." }] } };
     }
     const ctx = await browsers[engine].newContext(PHONE);
     const errors = [];
@@ -546,10 +568,10 @@ for (const engine of ENGINES) {
       await page.waitForFunction(() => window.__ready === true);
       await openPanel(page);
       await openBatch(page, "synth-a batch-01");
-      assert.match(await page.locator("#br-dont li:last-child").innerText(), /Last item of the synthetic guide/);
+      assert.match(await page.locator("#br-how .br-check:last-of-type").innerText(), /Last item of the synthetic guide/);
       // the end of the guide, scrolled into view inside the card, stops above the box, uncovered
       const end = await page.evaluate(async () => {
-        const el = document.querySelector("#br-dont li:last-child");
+        const el = document.querySelector("#br-how .br-check:last-of-type");
         el.scrollIntoView({ block: "nearest" });
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         const r = el.getBoundingClientRect();
@@ -675,11 +697,11 @@ for (const engine of ENGINES) {
       await t.page.keyboard.press("k");
       await settled(t.page);
       assert.equal(await title(t.page), "Synthetic Chapel 5");
-      assert.match(await t.page.locator("#br-card-state").innerText(), /Card 5 of 7 · Needs you · Later/, "a parked Ready card shows in Needs you, last");
+      assert.match(await t.page.locator("#br-card-state").innerText(), /^5 of 7 · Later · 5 need you$/, "a parked Ready card shows in Needs you, last");
       // undone, it returns to Ready
       await t.page.click('[data-act="later"]');
       await t.page.waitForFunction(() => /Saved: Later undone/.test(document.querySelector("#br-status")?.textContent || ""));
-      assert.match(await t.page.locator("#br-card-state").innerText(), /Card 5 of 7 · Ready · Needs you: 4 left$/, "back in Ready, and the Needs you count is the four again");
+      assert.match(await t.page.locator("#br-card-state").innerText(), /^5 of 7 · Ready · 4 need you$/, "back in Ready, and the Needs you count is the four again");
       // answer the four Needs you cards; after the fourth the panel says so
       for (let i = 0; i < 4; i += 1) await t.page.keyboard.press("k");
       await settled(t.page);
@@ -746,7 +768,7 @@ for (const engine of ENGINES) {
       await t.page.waitForFunction(() => window.__ready === true);
       await openPanel(t.page);
       await openBatch(t.page, "synth-a batch-01");
-      await t.page.click('[data-view="batch-history"]');
+      await batchHistory(t.page);
       await t.page.locator(".br-timeline").waitFor();
       const text = await t.page.locator(".br-timeline").innerText();
       assert.match(text, /No \(was Yes\)/);
@@ -762,7 +784,7 @@ for (const engine of ENGINES) {
       assert.match(await t.page.locator(".br-timeline").innerText(), /No \(was Yes\)/);
       // a broken chain shows ✗ and the first break
       await t.page.evaluate(() => { window.__brBroken = { seq: 2, reason: "the parent hash does not match" }; });
-      await t.page.click('[data-view="batch-history"]');
+      await batchHistory(t.page);
       await t.page.locator('.br-chain[data-chain="broken"]').waitFor();
       assert.match(await t.page.locator(".br-chain").innerText(), /✗ Chain broken at entry 2: the parent hash does not match/);
       assert.deepEqual(t.errors, []);
@@ -783,7 +805,8 @@ for (const engine of ENGINES) {
       await t.page.waitForTimeout(350);
       await t.page.keyboard.press("y");
       await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3");
-      // touch has no c: the button opens the correction
+      // touch has no c: More, then the button, opens the correction
+      await t.page.locator("#br-details > summary").tap();
       await t.page.locator('[data-act="open-fix"]').tap();
       assert.equal(await t.page.locator("#br-fix").isVisible(), true);
       await t.page.locator('[data-act="cancel-fix"]').tap();
@@ -917,7 +940,7 @@ for (const engine of ENGINES) {
       await page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
       assert.match(await page.locator(".br-card").innerText(), /Is this a place of worship in use now\?/);
       assert.equal(await page.locator("#br-card-title").innerText(), first.cards.slice().sort((a, b) => a.seq - b.seq).find((c) => c.group === "needs_you")?.card.name ?? first.cards[0].card.name);
-      await page.click('[data-view="batch-history"]');
+      await batchHistory(page);
       await page.locator(".br-chain").waitFor({ timeout: 15000 });
       assert.match(await page.locator(".br-chain").innerText(), /✓ Chain verified/);
     } finally { await ctx.close(); }

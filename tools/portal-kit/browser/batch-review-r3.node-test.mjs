@@ -190,7 +190,7 @@ for (const engine of ENGINES) {
       await t.page.locator(".br-card").waitFor();
       assert.equal(await t.page.evaluate(() => window.__brPagesAnswered), 1, "the card painted on the first page alone");
       assert.equal(await title(t.page), "Synthetic Chapel 1");
-      assert.match(await state(t.page), /^Card 1 of 7 · Needs you/);
+      assert.match(await state(t.page), /^1 of 7 · \d+ need you/);
       // the last Needs you card of the first page decided while the rest load:
       // the panel waits for them, and opens the next Needs you card, not the end
       await settled(t.page);
@@ -229,7 +229,7 @@ for (const engine of ENGINES) {
       await t.page.keyboard.press("y");
       // the parked card waits behind the cards that arrived, still in Needs you
       await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 2", null, { timeout: 15000 });
-      assert.match(await state(t.page), /Needs you · Later/);
+      assert.match(await state(t.page), / of \d+ · Later · /);
       assert.equal(await t.page.evaluate(() => window.__brDone), false, "the end of Needs you never showed while a card needed a reviewer");
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
@@ -258,7 +258,7 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
-  test(`c5 (${engine}): at 1280×800 and 375×812, when each card of the kit's fixtures opens, the instruction, the card's name and its state (at their centres and edges), each tick, the guide's draft line and the guide's last line are each the element at their point (nothing covers them)`, { skip: absent(engine), timeout: 180000 }, async () => {
+  test(`c5 (${engine}): at 1280×800 and 375×812, when each card of the kit's fixtures opens, the card's name, its place line and its state (at their centres and edges), each tick, the guide's draft line and the guide's last line are each the element at their point (nothing covers them)`, { skip: absent(engine), timeout: 180000 }, async () => {
     const fx = fixtureCards();
     const n = fx.cards["synth-a batch-01"].length;
     for (const [label, size] of SIZES) {
@@ -301,14 +301,15 @@ for (const engine of ENGINES) {
               probe(el, `${name} (left edge)`, r.left + 2, cy);
               probe(el, `${name} (right edge)`, r.right - 2, cy);
             };
-            whole("#br-instruction", "the instruction");
+            // the place line shows when the card has a municipality or a location note
+            if (document.querySelector("#br-place")) whole("#br-place", "the place's line");
             whole("#br-card-title", "the card's name");
             whole("#br-card-state", "the card's state");
             document.querySelectorAll('input[name="br-tick"]').forEach((el, i) => { const r = el.getBoundingClientRect(); probe(el, `tick ${i + 1}`, r.left + r.width / 2, r.top + r.height / 2); });
             const draft = document.querySelector("#br-guide-draft");
             if (!draft) out.push({ name: "the draft line", why: "missing" });
             else { const r = lastLine(draft); probe(draft, "the draft line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); }
-            const last = document.querySelector("#br-dont li:last-child");
+            const last = document.querySelector("#br-how .br-check:last-of-type span") || document.querySelector("#br-why li:last-child");
             if (!last) out.push({ name: "the guide's last line", why: "missing" });
             else { const r = lastLine(last); probe(last, "the guide's last line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); probe(last, "the guide's last line (its end)", r.right - 2, r.top + r.height / 2); }
             return out;
@@ -367,13 +368,13 @@ for (const engine of ENGINES) {
       await t.page.click('.br-batch[data-batch-id="synth-big batch-01"]');
       await settled(t.page);
       await t.page.waitForFunction(() => document.querySelector("#br-remaining")?.getAttribute("data-remaining") === "2");
-      assert.match(await state(t.page), /Card 1 of 22 · Needs you · Needs you: 2 left/);
+      assert.match(await state(t.page), /^1 of 22 · 2 need you$/);
       // a decision: one left, and the card's history names the batch's chain
       await t.page.fill("#br-evidence", "https://example.org/stub-evidence line");
       await t.page.keyboard.press("Escape");
       await t.page.keyboard.press("y");
       await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 2");
-      assert.match(await state(t.page), /Needs you: 1 left/);
+      assert.match(await state(t.page), / 1 need you$/);
       await t.page.waitForFunction(() => Number(document.querySelector(".br-pane")?.dataset.saved || 0) >= 1);
       await t.page.keyboard.press("k");
       await t.page.keyboard.press("h");
@@ -395,14 +396,14 @@ for (const engine of ENGINES) {
       await t.page.locator(".br-card").waitFor();
       assert.equal(await t.page.locator(".br-card").getAttribute("data-ref"), refs[3]);
       const wrongState = await state(t.page);
-      assert.match(wrongState, /· Needs you ·/);
+      assert.doesNotMatch(wrongState, /· (Ready|Decided or signed off) ·/, "in Needs you");
       assert.match(wrongState, /marked wrong in the sample, so not in the sign-off/);
       assert.doesNotMatch(wrongState, /signed off together/);
-      assert.match(wrongState, /Needs you: 2 left/, "the card that came back is counted");
+      assert.match(wrongState, / 2 need you$/, "the card that came back is counted");
       // a Needs you card the sample never held is not in the sign-off either
       await t.page.keyboard.press("k");
       assert.equal(await title(t.page), "Synthetic Chapel 2");
-      assert.match(await state(t.page), /· Needs you · not in the sign-off/);
+      assert.match(await state(t.page), /^\d+ of 22 · not in the sign-off/);
       assert.doesNotMatch(await state(t.page), /signed off together/);
       // a signed Ready card says it is signed (once the backend's groups are in)
       await t.page.waitForFunction(() => Number(document.querySelector(".br-pane")?.dataset.regrouped || 0) >= 1);
@@ -487,9 +488,9 @@ for (const engine of ENGINES) {
       await t.page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
       assert.ok(wrong.includes(await t.page.locator(".br-card").getAttribute("data-ref")));
       const s = await state(t.page);
-      assert.match(s, /· Needs you ·/);
+      assert.doesNotMatch(s, /· (Ready|Decided or signed off) ·/, "in Needs you");
       assert.match(s, /marked wrong in the sample, so not in the sign-off/);
-      assert.match(s, new RegExp(`Needs you: ${needs + 2} left`));
+      assert.match(s, new RegExp(` ${needs + 2} need you$`));
       // the backend agrees: Needs you holds the batch's own and the two sent back
       const listed = (await call("query", "batchReview:listBatches", {}, "kit-reviewer")).find((b) => b.batch_id === id);
       assert.equal(listed.counts.needs_you, needs + 2);

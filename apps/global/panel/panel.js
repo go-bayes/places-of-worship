@@ -26,7 +26,7 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261208m";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261208r4";
 // the renewal of a preview workos session, loaded only for such a session, so
 // no other sign-in fetches anything more than before
 const WORKOS_RENEW_MODULE = "./workos-renew.js?v=20261208a";
@@ -477,7 +477,7 @@ export async function start(host) {
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./panel.css?v=20261213d", import.meta.url).href;
+  css.href = new URL("./panel.css?v=20261208r4", import.meta.url).href;
   document.head.appendChild(css);
 
   // a note at the top of the page: what happened to the session, and the way on
