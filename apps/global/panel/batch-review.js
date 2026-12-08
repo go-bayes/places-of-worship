@@ -815,23 +815,31 @@ export async function openBatchReview(host) {
   // lifted now, and again once layout settles (a late font or focus scroll
   // can move the guide after the first measure), unless the reviewer has
   // scrolled or moved on since
+  // (the lift is kept for each frame of the card's first second: an engine
+  // may restore or move the scroll after the card paints; a wheel, touch,
+  // press or key on the card ends it, so a reviewer's own scroll is never undone)
   function liftSoon(/** @type {string} */ ref) {
-    liftGuideEnd();
-    let top = body.scrollTop;
-    const again = () => {
-      if (view !== "card" || !cards[index] || cards[index].ref !== ref || body.scrollTop !== top) return;
-      liftGuideEnd();
-      top = body.scrollTop;
+    const token = (liftToken += 1);
+    const until = performance.now() + 1000;
+    const kinds = ["wheel", "touchstart", "pointerdown", "keydown"];
+    let mine = true;
+    const stop = () => { mine = false; };
+    for (const type of kinds) body.addEventListener(type, stop, { passive: true });
+    const frame = () => {
+      if (mine && token === liftToken && view === "card" && cards[index] && cards[index].ref === ref) {
+        liftGuideEnd();
+        if (performance.now() < until) { requestAnimationFrame(frame); return; }
+      }
+      for (const type of kinds) body.removeEventListener(type, stop);
     };
-    requestAnimationFrame(() => requestAnimationFrame(again));
-    setTimeout(again, 150);
-    setTimeout(again, 400);
+    frame();
   }
 
   // the guide's last line is never under the pinned question box when a card
   // opens: the box's height is measured now (the body keeps that much clear
   // as its scroll padding), and the card scrolls just enough to lift the line
   // above the box, as far as the card's title stays in view
+  let liftToken = 0;
   function liftGuideEnd() {
     const ask = /** @type {HTMLElement | null} */ (body.querySelector(".br-ask"));
     const last = /** @type {HTMLElement | null} */ (body.querySelector("#br-dont li:last-child"));
