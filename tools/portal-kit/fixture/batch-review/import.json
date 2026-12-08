@@ -4,7 +4,7 @@
    "batch": {
     "batch_id": "fx-isles:2026-01:batch-01",
     "card_count": 5,
-    "import_digest": "sha256:8b23ef519d9b61a442a6f6bc58ca5bcca78dafc4144733e1fd18f940ea4b32c5",
+    "import_digest": "sha256:69054d9fdd9938d2a14f08cffcd554339b49d744df3ef344c1d316cc3cdc47e6",
     "label": "fixture-isles",
     "licence": {
      "line": "fixture terms (Fixture Survey Office (fictitious)); licence status: needs_review",
@@ -108,14 +108,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -125,6 +128,12 @@
         "No OpenStreetMap entry was found nearby, so it may be new to the map.",
         "Flagged: access controlled without agreement.",
         "Flagged: publishing its exact location could cause harm (for example a marae, an urupā or a private home)."
+       ],
+       "why_short": [
+        "The source lists it.",
+        "No OpenStreetMap entry nearby: may be new.",
+        "Flagged: access controlled without agreement.",
+        "Flagged: its exact location could cause harm."
        ]
       },
       "kind": "standard",
@@ -150,7 +159,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:59ca7821b27c02d3aeeab3372b0c1ea22a79e481526f23e91ab0132407a1b329",
+     "preview_card_digest": "sha256:a6f68c2bdabdfac917f78a590b789f0475ef696693ff69da9b9235a75fc4d41a",
      "release_on_yes": false,
      "sample": null,
      "seq": 1
@@ -261,14 +270,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -276,6 +288,11 @@
        "why": [
         "The source lists it.",
         "An OpenStreetMap entry lies 37 m away, named \"Driftwood Meeting House (fixture)\".",
+        "Held for your read: conflict with OpenStreetMap."
+       ],
+       "why_short": [
+        "The source lists it.",
+        "OpenStreetMap entry 37 m away.",
         "Held for your read: conflict with OpenStreetMap."
        ]
       },
@@ -304,7 +321,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:296fb6e35ff69c318583acaca7c21031c2199a48f945277dc7db7bf2d76ba169",
+     "preview_card_digest": "sha256:4507c989156f61081383bc4cdf571092a92915b19c824aa529f3d32926ac7d63",
      "release_on_yes": false,
      "sample": null,
      "seq": 2
@@ -387,14 +404,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -403,6 +423,11 @@
         "The source lists it.",
         "No OpenStreetMap entry was found nearby, so it may be new to the map.",
         "Held for your read: judgment in doubt; low prior."
+       ],
+       "why_short": [
+        "The source lists it.",
+        "No OpenStreetMap entry nearby: may be new.",
+        "Held for your read (2 reasons; see More)."
        ]
       },
       "kind": "standard",
@@ -423,7 +448,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:7dc735f87bf149615462fa509f38ea8b22f9933c707db9f1768892bcd0aa0913",
+     "preview_card_digest": "sha256:9b12b3abb5fae86e17269e9ba0cd232f13721b1e5c693979af587bf9ffdc3ff8",
      "release_on_yes": false,
      "sample": "eligible",
      "seq": 3
@@ -522,14 +547,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -537,6 +565,10 @@
        "why": [
         "The source lists it.",
         "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ],
+       "why_short": [
+        "The source lists it.",
+        "No OpenStreetMap entry nearby: may be new."
        ]
       },
       "kind": "standard",
@@ -566,7 +598,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:ef6bf378d9ebce07be79db145db99fce148a624816002f59d01add8eec15049c",
+     "preview_card_digest": "sha256:4e376934b890fc37cd7a2bba36e313ea9a0d83e812816101563453229f91fbac",
      "release_on_yes": false,
      "sample": "eligible",
      "seq": 4
@@ -649,14 +681,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -664,6 +699,10 @@
        "why": [
         "The source lists it.",
         "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ],
+       "why_short": [
+        "The source lists it.",
+        "No OpenStreetMap entry nearby: may be new."
        ]
       },
       "kind": "standard",
@@ -684,7 +723,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:e269b589f7e0cd71a13eedf36c82ca74e715e6cee695e517b1134264a3fe7197",
+     "preview_card_digest": "sha256:5991548c392c3846f0356ee87ac6f8e6676226ced0ee691ce033103c7fe4ddb7",
      "release_on_yes": false,
      "sample": null,
      "seq": 5
@@ -700,7 +739,7 @@
    "batch": {
     "batch_id": "fx-firstpass:2026-12:batch-01",
     "card_count": 12,
-    "import_digest": "sha256:8b631ee9bffa2573d62204f7a774c263b11c1d4b35fe2d03156ca0ccd4b256e8",
+    "import_digest": "sha256:0d8ab966eeeebdf536fd251ed6618c5aeeba79ec47c9ec6db60b3ecca082594a",
     "label": "fixture-first-pass",
     "licence": {
      "line": "Fixture Licence 1.0 (fictitious) (Fixture Survey Office (fictitious)); licence status: accepted",
@@ -804,14 +843,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -820,6 +862,11 @@
         "First-pass fixture register (fictitious; tests only) lists it as in use.",
         "No OpenStreetMap entry was found nearby, so it may be new to the map.",
         "Flagged: publishing its exact location could cause harm (for example a marae, an urupā or a private home)."
+       ],
+       "why_short": [
+        "Listed as in use.",
+        "No OpenStreetMap entry nearby: may be new.",
+        "Flagged: its exact location could cause harm."
        ]
       },
       "kind": "standard",
@@ -844,7 +891,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:551c33b0d545dec53855fb9301dcb9dc99042afc439dc8f3e16dec159c4ac610",
+     "preview_card_digest": "sha256:7ce6267a60297e52da0908b221764124cf58d57fddf38c46e0da6f3283e83423",
      "release_on_yes": false,
      "sample": null,
      "seq": 1
@@ -939,14 +986,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -954,6 +1004,11 @@
        "why": [
         "First-pass fixture register (fictitious; tests only) lists it as in use.",
         "An OpenStreetMap entry lies 7 m away, named \"Crossroads Prayer House (fixture)\".",
+        "Held for your read: conflict with OpenStreetMap."
+       ],
+       "why_short": [
+        "Listed as in use.",
+        "OpenStreetMap entry 7 m away.",
         "Held for your read: conflict with OpenStreetMap."
        ]
       },
@@ -982,7 +1037,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:7062ddf3773c236a4626d710ae52a9cbed14e881003e2b332ebef8289232dc26",
+     "preview_card_digest": "sha256:4e3f1e599d044fcdcf951d568c56eee432fd0cd0e9b626cd323250efe2ae26cc",
      "release_on_yes": false,
      "sample": null,
      "seq": 2
@@ -1073,14 +1128,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -1089,6 +1147,11 @@
         "First-pass fixture register (fictitious; tests only) lists it as in use.",
         "No OpenStreetMap entry was found nearby, so it may be new to the map.",
         "Held for your read: the name may hold personal data."
+       ],
+       "why_short": [
+        "Listed as in use.",
+        "No OpenStreetMap entry nearby: may be new.",
+        "Held for your read (1 reason; see More)."
        ]
       },
       "kind": "standard",
@@ -1109,7 +1172,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:a766e4975bf7c5a4a09fffe43941a93a935dee4000b824a6ba9295330093b1a6",
+     "preview_card_digest": "sha256:137202832a40d27b6f79f403f37caecb07dc07863e35bfd106b753c15a9ee9fa",
      "release_on_yes": false,
      "sample": null,
      "seq": 3
@@ -1200,14 +1263,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -1216,6 +1282,11 @@
         "First-pass fixture register (fictitious; tests only) lists it as in use.",
         "More than one OpenStreetMap entry is nearby, and the match was left open.",
         "Held for your read: more than one OpenStreetMap entry could be this place."
+       ],
+       "why_short": [
+        "Listed as in use.",
+        "Several OpenStreetMap entries nearby; match left open.",
+        "Held for your read (1 reason; see More)."
        ]
       },
       "kind": "standard",
@@ -1236,7 +1307,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:1a844ddf2f5e2c9dcba95c93b293f5aadb908930263a658f1bcd6bbd29bc759d",
+     "preview_card_digest": "sha256:80c794a486366f181c828a808f3d0693af879416748b02b0e06f74841a93e748",
      "release_on_yes": false,
      "sample": null,
      "seq": 4
@@ -1327,14 +1398,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -1342,6 +1416,12 @@
        "why": [
         "First-pass fixture register (fictitious; tests only) lists it as in use.",
         "An OpenStreetMap entry lies 0 m away, named \"Hill Hall (fixture)\"; the names differ.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ],
+       "why_short": [
+        "Listed as in use.",
+        "OpenStreetMap entry 0 m away; names differ.",
         "The source gives no location.",
         "Held for your read: no location yet."
        ]
@@ -1365,7 +1445,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:d09273d4d66de8a4cd2bef31b6723e7bebac78d4702d5c512ff21bab375469f8",
+     "preview_card_digest": "sha256:7c1b9b360c10d3071b14cb07cb11f2fb125cff48e8ea9b7a2bf6bac7e07ab5cc",
      "release_on_yes": false,
      "sample": null,
      "seq": 5
@@ -1460,14 +1540,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -1477,6 +1560,12 @@
         "No OpenStreetMap entry was found nearby, so it may be new to the map.",
         "Held for your read: possible duplicate within the source.",
         "The source may list it twice (see Details)."
+       ],
+       "why_short": [
+        "The source lists it.",
+        "No OpenStreetMap entry nearby: may be new.",
+        "Held for your read (1 reason; see More).",
+        "The source may list it twice."
        ]
       },
       "kind": "standard",
@@ -1497,7 +1586,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:a032bc34b0605f686456e2e7c78aebe05c83ab923d7def04285cbc0a36e6bd3b",
+     "preview_card_digest": "sha256:b0072497083c5bc7229a9186d2919e847c03056d0a6618f616d360150d5ce0eb",
      "release_on_yes": false,
      "sample": null,
      "seq": 6
@@ -1592,14 +1681,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -1609,6 +1701,12 @@
         "No OpenStreetMap entry was found nearby, so it may be new to the map.",
         "Held for your read: possible duplicate within the source.",
         "The source may list it twice (see Details)."
+       ],
+       "why_short": [
+        "The source lists it.",
+        "No OpenStreetMap entry nearby: may be new.",
+        "Held for your read (1 reason; see More).",
+        "The source may list it twice."
        ]
       },
       "kind": "standard",
@@ -1629,7 +1727,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:31976b0a6feb2d8ce2166bbce73970ba9d569c8ea5161944fe2ff2b975119b28",
+     "preview_card_digest": "sha256:8b9f0574fefbb3c96917d7247100caaf26dcd5381510339fc342ad6eac990fac",
      "release_on_yes": false,
      "sample": null,
      "seq": 7
@@ -1716,20 +1814,28 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
        "status": "draft",
        "why": [
         "First-pass fixture register (fictitious; tests only) lists it.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ],
+       "why_short": [
+        "The source lists it.",
         "The source gives no location.",
         "Held for your read: no location yet."
        ]
@@ -1748,7 +1854,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:bed0675a1dc4f233281a8d2e75fdebb15fece94b6b6aee2d646a98b4f21b0ef5",
+     "preview_card_digest": "sha256:0095ee94e778a79c553aee63a86a3f5db9ea9d2b42e99c6efb6286bc3ee0ed82",
      "release_on_yes": false,
      "sample": null,
      "seq": 8
@@ -1839,20 +1945,28 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
        "status": "draft",
        "why": [
         "First-pass fixture register (fictitious; tests only) lists it as a past place of worship, no longer in use.",
+        "The source gives no location.",
+        "Held for your read: no location yet."
+       ],
+       "why_short": [
+        "Listed as a past place of worship.",
         "The source gives no location.",
         "Held for your read: no location yet."
        ]
@@ -1871,7 +1985,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:a3807dd029e1ede84b07231079c04e005da23ea6740f4c4ed8ce73e15bbcb312",
+     "preview_card_digest": "sha256:07312d49c17fe8658e2c63c4eab680914c93a0820c27e6293d0ec4790f6b07b2",
      "release_on_yes": false,
      "sample": null,
      "seq": 9
@@ -1970,14 +2084,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -1985,6 +2102,10 @@
        "why": [
         "First-pass fixture register (fictitious; tests only) lists it as in use.",
         "An OpenStreetMap entry lies 36 m away, named \"Harbour Chapel (fixture)\"."
+       ],
+       "why_short": [
+        "Listed as in use.",
+        "OpenStreetMap entry 36 m away."
        ]
       },
       "kind": "standard",
@@ -2010,7 +2131,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:25906a1a676f8ee714ad412186681327f2608fcdae0c753cc91dd846cc149f06",
+     "preview_card_digest": "sha256:783f8778e63f2934a64b9ea79a817b27a3dbba0c2f973f134052ba0f877ac8e5",
      "release_on_yes": false,
      "sample": "eligible",
      "seq": 10
@@ -2105,14 +2226,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -2120,6 +2244,10 @@
        "why": [
         "First-pass fixture register (fictitious; tests only) lists it as a past place of worship, no longer in use.",
         "An OpenStreetMap entry lies 13 m away, named \"Old Shore Church (fixture)\"."
+       ],
+       "why_short": [
+        "Listed as a past place of worship.",
+        "OpenStreetMap entry 13 m away."
        ]
       },
       "kind": "standard",
@@ -2145,7 +2273,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:709a876ed21995f630a58387bcca7eabb88d52ba2b9a9caf6a482cc9f5c46bdd",
+     "preview_card_digest": "sha256:d225dc0f075f5764e8c26d001815c6f676435d3cb7b565bdb0b212b16e76f16a",
      "release_on_yes": false,
      "sample": "eligible",
      "seq": 11
@@ -2236,14 +2364,17 @@
        "how": [
         {
          "id": "chk-8e24ec29a6",
+         "short": "Search name and town for current services",
          "text": "Search the name with the suburb or town. A current website or social page with service times from the last year confirms use."
         },
         {
          "id": "chk-70a499b4e3",
+         "short": "Street View: signage or a building in use",
          "text": "Open Street View at the point and look for signage, a noticeboard, or a building in use as a church, temple, mosque or hall."
         },
         {
          "id": "chk-edff7de00d",
+         "short": "Check the denomination's directory of congregations",
          "text": "Check the denomination's own directory of congregations (a diocese, conference or union's 'find a church' page)."
         }
        ],
@@ -2251,6 +2382,10 @@
        "why": [
         "First-pass fixture register (fictitious; tests only) lists it as in use.",
         "No OpenStreetMap entry was found nearby, so it may be new to the map."
+       ],
+       "why_short": [
+        "Listed as in use.",
+        "No OpenStreetMap entry nearby: may be new."
        ]
       },
       "kind": "standard",
@@ -2271,7 +2406,7 @@
       "coordinates_withheld": false,
       "release_allowed": true
      },
-     "preview_card_digest": "sha256:aae6dbcd3c0230824e87e223e7679087f03505aaf155223b3c417668c06567b2",
+     "preview_card_digest": "sha256:335526c288e01897c366467c626a3aedac15e5d6c808b9d75844b2c6f9a763f0",
      "release_on_yes": false,
      "sample": "eligible",
      "seq": 12

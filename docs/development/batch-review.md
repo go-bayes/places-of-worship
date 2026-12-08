@@ -57,7 +57,8 @@ The `card` object:
   guides: {
     status: "draft",
     why: string[],                                // "Why you're seeing it"
-    how: { id: string, text: string }[],          // "How to check": the ids are the tick-box ids
+    why_short?: string[],                         // each why line's short label (at most 8 words), at the same place
+    how: { id: string, text: string, short?: string }[], // "How to check": the ids are the tick-box ids; short: the card's label
     dont: string[]                                // "Don't rely on"
   },
   details: { label: string, value: string }[],    // everything else, folded under "More about this card"

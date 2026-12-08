@@ -537,15 +537,18 @@ for (const engine of ENGINES) {
           const views = await t.page.locator(".br-views").boundingBox();
           assert.ok(head.height + views.height <= 120, `the header and the views are ${head.height + views.height} px tall`);
           assert.equal(await t.page.locator("#br-hold").isVisible(), false, "Hold batch is in the Sign-off view, not the header");
-          // opaque: the panel's own colour has no transparency, and the point
-          // where the map's bottom bar sits is the panel's
+          // opaque: the panel's own colour has no transparency; and it ends
+          // above the site's bottom bar (the tab bar stays visible, as beside
+          // the Places panel)
           const paint = await t.page.evaluate(() => {
-            const bg = getComputedStyle(document.querySelector(".br-pane")).backgroundColor;
+            const pane = document.querySelector(".br-pane");
+            const bg = getComputedStyle(pane).backgroundColor;
             const hit = document.elementFromPoint(window.innerWidth - 30, window.innerHeight - 20);
-            return { bg, inPane: Boolean(hit && hit.closest(".br-pane")) };
+            return { bg, inPane: Boolean(hit && hit.closest(".br-pane")), bottom: pane.getBoundingClientRect().bottom };
           });
           assert.match(paint.bg, /^rgb\(/, `the panel's background is opaque (${paint.bg})`);
-          assert.equal(paint.inPane, true);
+          assert.equal(paint.inPane, false, "the bottom bar's place is clear of the panel");
+          assert.ok(paint.bottom <= size.viewport.height - 64, `the panel ends above the bottom bar (at ${paint.bottom} px)`);
         }
         assert.deepEqual(t.errors, []);
       } finally { await t.ctx.close(); }

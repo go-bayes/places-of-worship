@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261208r4c";
+const CSS_FILE = "./batch-review.css?v=20261209r4d";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -89,10 +89,10 @@ const words = (s) => String(s || "").replace(/_/g, " ");
 
 // ---- the card, as the backend stores it ------------------------------------
 /**
- * @typedef {{ id: string, text: string }} Check
+ * @typedef {{ id: string, text: string, short: string }} Check
  * @typedef {{ ref: string, seq: number, cardHash: string, digest: string, group: string, name: string, municipality: string,
  *   location: { latitude: number, longitude: number } | null, coordinatesPrivate: boolean, tiles: string | null, flags: string[], holds: string[],
- *   why: string[], howToCheck: Check[], doNotRely: string[], guideStatus: string | null, needsEvidenceOnYes: boolean | null,
+ *   why: string[], whyShort: string[], howToCheck: Check[], doNotRely: string[], guideStatus: string | null, needsEvidenceOnYes: boolean | null,
  *   fullRelease: boolean, noFreshJudgment: boolean, licence: { status: string, line: string }, later: boolean, decision: string | null,
  *   head: string | null, links: { label: string, url: string }[], details: { label: string, value: string }[], full: boolean, signed: boolean, sampleWrong: boolean }} Card
  */
@@ -133,7 +133,11 @@ export function cardView(row, batch) {
     flags,
     holds,
     why: (guides.why || c.why || []).map(String),
-    howToCheck: how.map((/** @type {any} */ h, /** @type {number} */ i) => (typeof h === "string" ? { id: `check-${i + 1}`, text: h } : { id: String(h.id || `check-${i + 1}`), text: String(h.text || "") })),
+    // the guide's short labels (optional): the why line's at the same place,
+    // the check's on the check; the card shows them and keeps the whole
+    // wording under More
+    whyShort: Array.isArray(guides.why_short) ? guides.why_short.map((/** @type {any} */ s) => String(s || "")) : [],
+    howToCheck: how.map((/** @type {any} */ h, /** @type {number} */ i) => (typeof h === "string" ? { id: `check-${i + 1}`, text: h, short: "" } : { id: String(h.id || `check-${i + 1}`), text: String(h.text || ""), short: String(h.short || "") })),
     doNotRely: (guides.dont || guides.do_not_rely_on || []).map(String),
     guideStatus: row.card ? String(guides.status || "draft") : null,
     needsEvidenceOnYes: typeof row.needs_evidence_on_yes === "boolean" ? row.needs_evidence_on_yes : null,
@@ -337,16 +341,20 @@ const list = (items) => (items.length ? `<ul>${items.map((t) => `<li>${esc(t)}</
 
 /** @param {Card} card */
 export function whyLines(card) {
-  // the import writes the whole list (flags and holds in words); a card
-  // without one is described from its flags and holds here
-  if (card.why.length) return [...new Set(card.why)];
+  // the import writes the whole list (flags and holds in words), each line
+  // with its short label where the guide gives one; a card without one is
+  // described from its flags and holds here
+  if (card.why.length) {
+    const seen = new Set();
+    return card.why.flatMap((text, i) => (seen.has(text) ? [] : (seen.add(text), [{ text, short: card.whyShort[i] || text }])));
+  }
   const out = [];
   for (const f of card.flags) out.push(`Flagged: ${GROUND_TEXT[f] || words(f)}.`);
   const holds = card.holds.filter((h) => h !== "sensitivity_flag");
   if (holds.length) out.push(`Held for your read: ${holds.map(words).join("; ")}.`);
   if (card.noFreshJudgment) out.push("No judge of this batch read it.");
   if (!out.length) out.push("The source lists it, and nothing on the record needs a read.");
-  return out;
+  return out.map((text) => ({ text, short: text }));
 }
 
 /** @param {{ label: string, value: string }[]} rows */
@@ -415,7 +423,9 @@ export function cardHtml(card, at) {
   // while the guide loads, the answers wait (a key or a tap says so)
   const answer = (/** @type {string} */ k, /** @type {string} */ key, /** @type {string} */ text) => `<button type="button" class="br-action br-answer" data-answer="${k}" aria-keyshortcuts="${key}"${readOnly ? " disabled" : loading ? ' aria-disabled="true"' : ""}>${text}</button>`;
   const why = whyLines(card);
-  const shortChecks = card.howToCheck.map((h) => ({ ...h, short: firstSentence(h.text) }));
+  // a check's short label from its guide, else its first sentence
+  const shortChecks = card.howToCheck.map((h) => ({ ...h, short: h.short || firstSentence(h.text) }));
+  const whyCut = why.slice(0, 2).some((w) => w.short !== w.text);
   const cut = shortChecks.some((h) => h.short !== h.text);
   const draft = card.guideStatus && card.guideStatus !== "approved" ? ' <span class="br-draft" id="br-guide-draft">Draft guide</span>' : "";
   const checks = shortChecks.length
@@ -423,7 +433,7 @@ export function cardHtml(card, at) {
     : '<p class="pow-muted br-no-guide">No checking guide for this source yet.</p>';
   const guide = loading
     ? '<p class="br-guide-loading" id="br-guide-loading" role="status">Loading the guide…</p>'
-    : `<section class="br-guide" id="br-why"><h4>Why you're seeing it${draft}</h4>${list(why.slice(0, 2))}</section>
+    : `<section class="br-guide" id="br-why"><h4>Why you're seeing it${draft}</h4>${list(why.slice(0, 2).map((w) => w.short))}</section>
 <section class="br-guide" id="br-how">${checks}</section>`;
   const parked = card.later;
   // Street View and Satellite where the map may show the point
@@ -431,7 +441,7 @@ export function cardHtml(card, at) {
     ? `<div class="br-go" id="br-go"><a class="br-action br-link" data-link="streetview" href="${esc(streetViewUrl(card.location))}" target="_blank" rel="noopener noreferrer">Street View <span class="link-dest">Google ↗</span></a>${at.satellite === null || at.satellite === undefined ? "" : `<button type="button" class="br-action br-link" data-act="satellite" aria-pressed="${at.satellite}">Satellite</button>`}</div>`
     : "";
   const more = [
-    why.length > 2 ? `<section class="br-guide"><h4>Also why</h4>${list(why.slice(2))}</section>` : "",
+    whyCut ? `<section class="br-guide" id="br-why-full"><h4>Why, in full</h4>${list(why.map((w) => w.text))}</section>` : why.length > 2 ? `<section class="br-guide"><h4>Also why</h4>${list(why.slice(2).map((w) => w.text))}</section>` : "",
     cut ? `<section class="br-guide" id="br-how-full"><h4>How to check, in full</h4>${list(card.howToCheck.map((h) => h.text))}</section>` : "",
     loading ? "" : `<section class="br-guide" id="br-dont"><h4>Don't rely on</h4>${list(card.doNotRely)}</section>`,
   ].join("");
@@ -570,6 +580,8 @@ export async function openBatchReview(host) {
 <p class="br-status" id="br-status" role="status" aria-live="polite"></p>
 <div class="br-body" id="br-body"><p class="pow-muted" role="status">Loading the batches…</p></div>`;
   (document.querySelector(".map-chrome") || document.body).appendChild(pane);
+  // the map's controls step aside while the panel is open (batch-review.css)
+  document.body.classList.add("br-open");
   const body = /** @type {HTMLElement} */ (pane.querySelector("#br-body"));
   const statusEl = /** @type {HTMLElement} */ (pane.querySelector("#br-status"));
   const subEl = /** @type {HTMLElement} */ (pane.querySelector("#br-sub"));
@@ -615,19 +627,32 @@ export async function openBatchReview(host) {
   /** @param {KeyboardEvent} e */
   const onKey = (e) => handleKey(e);
   const onOnline = () => void flush();
+  // a card opened by a pointer focuses its name with no drawn ring (the ring
+  // is the keyboard's); a screen reader hears the same name either way
+  let byPointer = false;
+  const onPointer = () => { byPointer = true; };
+  const onAnyKey = () => { byPointer = false; pane.querySelectorAll(".br-focus-quiet").forEach((el) => el.classList.remove("br-focus-quiet")); };
   const close = () => {
     document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("keydown", onAnyKey, true);
+    document.removeEventListener("pointerdown", onPointer, true);
     window.removeEventListener("online", onOnline);
     clearTimeout(retryTimer);
     leaveMap();
     pane.remove();
+    document.body.classList.remove("br-open");
     host.opener?.focus();
   };
+  // sign-out or an account change in another tab (panel.js) closes the panel,
+  // its marker and its keys at once
+  pane.addEventListener("pow-leave", () => close());
   pane.addEventListener("click", (e) => {
     const t = /** @type {HTMLElement} */ (e.target);
     const act = t.closest("[data-act]")?.getAttribute("data-act");
     if (act === "close") close();
   });
+  document.addEventListener("keydown", onAnyKey, true);
+  document.addEventListener("pointerdown", onPointer, true);
   document.addEventListener("keydown", onKey, true);
   window.addEventListener("online", onOnline);
 
@@ -706,6 +731,8 @@ export async function openBatchReview(host) {
     else if (v === "card-history") void renderCardHistory();
     else if (v === "batch-history") void renderBatchHistory();
     else if (v === "signoff") void renderSignoff();
+    // history and the sample show the batch, not the last card's street
+    if (v === "card-history" || v === "batch-history" || v === "signoff") showBatch();
   }
 
   // ---- the batch list ------------------------------------------------------------
@@ -872,7 +899,11 @@ export async function openBatchReview(host) {
     const scrolled = body.scrollTop;
     // a new card opens at its top, its title focused where it stands (no
     // engine's own focus scroll, which WebKit makes after this returns)
-    if (!refill) { body.scrollTop = 0; /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"))?.focus({ preventScroll: true }); }
+    // the name keeps the quiet focus while the last input was a pointer (a
+    // refill redraws it with the full card)
+    const name = /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"));
+    name?.classList.toggle("br-focus-quiet", byPointer);
+    if (!refill) { body.scrollTop = 0; name?.focus({ preventScroll: true }); }
     else if (focusId) /** @type {HTMLElement | null} */ (body.querySelector(`#${focusId}`))?.focus({ preventScroll: true });
     // a card opening, or its guide arriving before the reviewer has scrolled
     if (card.full && (!refill || scrolled === 0)) liftSoon(card.ref);
@@ -1004,14 +1035,33 @@ export async function openBatchReview(host) {
       // no point: the municipality's located cards, where the map may show them
       if (!card.location && !card.coordinatesPrivate && state.why.includes("no location") && card.municipality) {
         const near = [...full.values()].filter((c) => c.municipality === card.municipality && c.location && mapState(c).tiles).map((c) => /** @type {{ latitude: number, longitude: number }} */ (c.location));
-        if (near.length && typeof m.fitBounds === "function") {
-          keepCamera();
-          const lons = near.map((p) => p.longitude);
-          const lats = near.map((p) => p.latitude);
-          const pad = 0.01;
-          m.fitBounds([[Math.min(...lons) - pad, Math.min(...lats) - pad], [Math.max(...lons) + pad, Math.max(...lats) + pad]], { padding: cameraPadding(), maxZoom: 14, duration: 0 });
-        }
+        if (near.length && typeof m.fitBounds === "function") { keepCamera(); fitPoints(near); return; }
       }
+    } catch {}
+    // a point the map may not show, or no place to fit: the batch view, so
+    // the map never stays on an earlier card's street
+    showBatch();
+  }
+  /** @param {{ latitude: number, longitude: number }[]} pts */
+  function fitPoints(pts) {
+    const lons = pts.map((p) => p.longitude);
+    const lats = pts.map((p) => p.latitude);
+    const pad = 0.01;
+    host.map.fitBounds([[Math.min(...lons) - pad, Math.min(...lats) - pad], [Math.max(...lons) + pad, Math.max(...lats) + pad]], { padding: cameraPadding(), maxZoom: 14, duration: 0 });
+  }
+  // the batch view: the batch's located cards this device holds (those the
+  // map may show), fitted at zoom 14 or wider; with none, the camera from
+  // before the batch moved the map. History, Sign-off, the end of Needs you
+  // and a card whose point may not be shown all show it
+  function showBatch() {
+    dropMarker();
+    const m = host.map;
+    if (!m) return;
+    try {
+      const refs = new Set(cards.map((c) => c.ref));
+      const pts = [...full.values()].filter((c) => refs.has(c.ref) && c.location && mapState(c).tiles).map((c) => /** @type {{ latitude: number, longitude: number }} */ (c.location));
+      if (pts.length && typeof m.fitBounds === "function") { keepCamera(); fitPoints(pts); return; }
+      if (camera) m.jumpTo(camera);
     } catch {}
   }
   // Satellite: the site's satellite backdrop on, or back to streets
@@ -1223,12 +1273,17 @@ export async function openBatchReview(host) {
           // the Needs you cards that arrived while the rest loaded come
           // first, in the panel's order (a card parked here waits behind
           // them); then the card that followed this one before it moved
-          const arrived = cards.findIndex((c) => known && !known.has(c.ref) && needs(c) && !c.later && !c.decision);
+          // an arriving Needs you card counts whatever its decision (a Can't
+          // tell card is Needs you); the end of Needs you shows only when no
+          // Needs you card but the parked ones is left after this one
+          const arrived = cards.findIndex((c) => known && !known.has(c.ref) && needs(c) && !c.later);
           const after = nextRef ? cards.findIndex((c) => c.ref === nextRef) : -1;
+          const rest = cards.findIndex((c, k) => k > i && needs(c) && !c.later);
           view = "card";
           if (arrived >= 0) { index = arrived; renderCard(); }
           else if (after >= 0 && needs(cards[after])) { index = after; renderCard(); }
           else if (needs(cards[i + 1])) { index = i + 1; renderCard(); }
+          else if (rest >= 0) { index = rest; renderCard(); }
           else { index = Math.max(0, i); renderDone(); }
         });
       }
@@ -1242,7 +1297,7 @@ export async function openBatchReview(host) {
   function renderDone() {
     view = "done";
     renderViews();
-    dropMarker();
+    showBatch();
     const parked = cards.filter((c) => c.later && effectiveGroup(c) === "needs_you").length;
     const open = cards.filter((c) => effectiveGroup(c) === "needs_you" && !c.later && !c.decision).length;
     const ready = cards.filter((c) => effectiveGroup(c) === "ready").length;

@@ -6,9 +6,13 @@
    .br-pane, in the same tokens. no colour, type size or radius here is
    anything but a token */
 
-/* the sheet: at the right on a laptop, below a strip of map on a phone;
-   opaque, and above the map's own bars */
-.br-pane { position: fixed; top: var(--safe-top); right: var(--safe-right); bottom: var(--safe-bottom); width: min(420px, calc(100vw - 24px)); z-index: 60; background: var(--surface); font-size: var(--fs-chrome); }
+/* the sheet: at the right on a laptop, where the Places panel sits (under
+   the top bar, above the bottom bar, the map's controls stepped left of it);
+   below a strip of map on a phone, above the tab bar. opaque */
+.br-pane { position: fixed; top: calc(var(--safe-top) + 60px); right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); width: min(420px, calc(100vw - 24px)); z-index: 60; background: var(--surface); font-size: var(--fs-chrome); }
+@media (min-width: 701px) {
+  body.br-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(420px, calc(100vw - 24px)) + var(--safe-right) + 4px); }
+}
 .br-head { padding: 6px 4px 6px 14px; align-items: center; }
 .br-head h2 { margin: 0; font-size: var(--fs-chrome-lg); font-weight: 600; color: var(--ink); }
 .br-head h2:focus { outline: none; }
@@ -59,6 +63,10 @@
 .br-quiet { background: transparent; }
 .br-pane .pow-btn[aria-pressed="true"] { border: 2px solid var(--action); }
 .br-action:disabled, .br-action[aria-disabled="true"], .br-pane .pow-btn:disabled, .br-pane .pow-btn[aria-disabled="true"] { color: var(--muted); cursor: not-allowed; }
+/* a disabled primary drops its pale fill for the action's wash and hairline,
+   so its muted words keep 4.5:1 (as on every other disabled button) */
+.br-primary:disabled, .br-primary[aria-disabled="true"], .br-pane .pow-btn:not(.pow-btn-quiet):disabled, .br-pane .pow-btn:not(.pow-btn-quiet)[aria-disabled="true"],
+.br-primary:disabled:hover, .br-primary[aria-disabled="true"]:hover, .br-pane .pow-btn:not(.pow-btn-quiet):disabled:hover, .br-pane .pow-btn:not(.pow-btn-quiet)[aria-disabled="true"]:hover { background: var(--chrome-wash); border-color: var(--chrome-line); color: var(--muted); }
 .br-pane button kbd { display: none; }
 .br-link { min-height: 40px; padding: 0 12px; }
 .br-link .link-dest { font-weight: 400; font-size: var(--fs-chrome-xs); color: var(--muted); }
@@ -71,6 +79,8 @@
 .br-name { margin: 0; font-size: var(--fs-chrome-xl); font-weight: 600; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
 .br-name:focus { outline: none; }
 .br-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+/* a card opened by a pointer: its name takes focus with no ring (batch-review.js) */
+.br-pane .br-name.br-focus-quiet:focus-visible { outline: none; }
 .br-place { margin: 2px 0 0; font-size: var(--fs-chrome); color: var(--muted); }
 .br-state { margin: 2px 0 0; font-size: var(--fs-chrome-xs); color: var(--ink); font-variant-numeric: tabular-nums; }
 .br-readonly { margin: 6px 0; padding: 6px 8px; border: 1px dashed var(--caution); border-radius: var(--r-sm); font-size: var(--fs-chrome-xs); }
@@ -167,7 +177,8 @@
 }
 /* a phone: the sheet below a strip of map, its status line at the foot */
 @media (max-width: 700px) {
-  .br-pane { top: 168px; right: 0; bottom: 0; left: 0; width: auto; border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: 0; }
+  .br-pane { top: 168px; right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 4px); left: var(--safe-left); width: auto; }
+  body.br-open #corner-refresh, body.br-open .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
   .br-head { padding: 4px 4px 4px 12px; }
   .br-views { padding: 4px 8px; gap: 4px; }
   .br-seg-btn { padding: 0 10px; }

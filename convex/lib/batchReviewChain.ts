@@ -32,10 +32,13 @@ export const screenCodeValidator = v.object({ commit: v.string(), dirty: v.liter
 export const licenceValidator = v.object({ status: v.string(), line: v.string() });
 export const pointValidator = v.object({ lat: v.number(), lon: v.number() });
 export const actorValidator = v.object({ user_key: v.string(), initials: v.string(), role: v.string() });
+// a guide's short labels are optional: why_short holds the short form of
+// the why line at the same place (empty where none), and a check its own
 const guidesValidator = v.object({
   status: v.literal("draft"),
   why: v.array(v.string()),
-  how: v.array(v.object({ id: v.string(), text: v.string() })),
+  why_short: v.optional(v.array(v.string())),
+  how: v.array(v.object({ id: v.string(), text: v.string(), short: v.optional(v.string()) })),
   dont: v.array(v.string()),
 });
 const detailValidator = v.object({ label: v.string(), value: v.string() });

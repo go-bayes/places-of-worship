@@ -13,8 +13,10 @@ window.__ready = true;
 </script></body></html>`;
 
 // ---- the synthetic batches, in lane b's shapes (docs/development/batch-review.md)
-// guides as long as a real source's (three checks of two or three lines on a phone), synthetic text
-export const guides = (i) => ({ status: "draft", why: [`The synthetic source lists it (${i}) as in use at its last observation, with no later record.`, "A synthetic map entry lies 40 m away under a similar name."], how: [{ id: "web", text: "Search the name with the town. A current website or social page with service times from the last year confirms use." }, { id: "street", text: "Look at the street imagery at the point for signage, a noticeboard, or a building in use for worship." }, { id: "chk-0a1b2c3d4e", text: "Check the synthetic movement's own directory of congregations for this name and town." }], dont: ["Business listings alone: they keep closed places and mislabel venues.", "Social pages with no post in the last year, or event pages for a one-off service.", "Street imagery more than a few years old without another check."] });
+// guides as long as a real source's (three checks of two or three lines on a phone), synthetic text,
+// with the guide's short labels (labelled false: a guide without them, as before the labels)
+const SHORT = { why: ["The synthetic source lists it as in use.", "A synthetic map entry lies 40 m away."], how: { web: "Search name and town for current services", street: "Street imagery: signage or a building in use", "chk-0a1b2c3d4e": "Check the movement's directory of congregations" } };
+export const guides = (i, labelled = true) => ({ status: "draft", why: [`The synthetic source lists it (${i}) as in use at its last observation, with no later record.`, "A synthetic map entry lies 40 m away under a similar name."], ...(labelled ? { why_short: SHORT.why } : {}), how: [{ id: "web", text: "Search the name with the town. A current website or social page with service times from the last year confirms use." }, { id: "street", text: "Look at the street imagery at the point for signage, a noticeboard, or a building in use for worship." }, { id: "chk-0a1b2c3d4e", text: "Check the synthetic movement's own directory of congregations for this name and town." }].map((h) => (labelled ? { ...h, short: SHORT.how[h.id] } : h)), dont: ["Business listings alone: they keep closed places and mislabel venues.", "Social pages with no post in the last year, or event pages for a one-off service.", "Street imagery more than a few years old without another check."] });
 export const card = (i, extra = {}) => ({ kind: "standard", name: `Synthetic Chapel ${i}`, municipality: `Synthetic Town ${String.fromCharCode(64 + i)}`, location: { lat: -40 - i / 100, lon: 170 + i / 100 }, tiles: "allowed", guides: guides(i), details: [{ label: "State", value: "undecided" }, { label: "Worship use", value: i === 6 ? "not in use" : "in use" }, { label: "Built by", value: "the kit's fixture" }], links: [], ...extra });
 export const row = (seq, group, extra = {}) => ({ seq, group, holds: [], flags: [], needs_evidence_on_yes: false, release_on_yes: false, sample: group === "ready" ? "eligible" : null, decided: null, standing_hash: null, later: false, ...extra });
 export const FIXTURE = {
@@ -35,7 +37,7 @@ export const FIXTURE = {
       { ...row(7, "other"), card: card(7) },
     ],
     "synth-local batch-01": [{ ...row(1, "needs_you"), card: card(8) }],
-    "synth-private batch-01": [{ ...row(1, "needs_you"), card: { kind: "name_only", name: "Synthetic Hall 9", municipality: "Synthetic Municipality", guides: guides(9), details: [], links: [] } }],
+    "synth-private batch-01": [{ ...row(1, "needs_you"), card: { kind: "name_only", name: "Synthetic Hall 9", municipality: "Synthetic Municipality", guides: guides(9, false), details: [], links: [] } }],
     "synth-review batch-01": [{ ...row(1, "ready", { sample: "would_be" }), card: card(10) }, { ...row(2, "ready", { sample: "would_be" }), card: card(11) }],
   },
 };
@@ -99,7 +101,7 @@ export function installStub(fixture) {
       return { cards: page.map(({ card, ...slim }) => {
         const signed = so.signed.includes(slim.candidate_ref);
         const wrong = so.wrong.includes(slim.candidate_ref);
-        return { ...slim, name: card.name, municipality: card.municipality, decided: null, signed, sample_wrong: wrong, list_group: signed ? "other" : wrong && slim.group === "ready" ? "needs_you" : slim.group };
+        return { ...slim, name: card.name, municipality: card.municipality, decided: slim.decided ?? null, signed, sample_wrong: wrong, list_group: signed ? "other" : wrong && slim.group === "ready" ? "needs_you" : slim.group };
       }), next_seq: all.length > 2 ? page[page.length - 1].seq : null };
     },
     "batchReview:card": async (a) => { await wait(window.__brCardDelay ?? 60); const b = fixture.batches.find((x) => x.batch_id === a.batch_id); return { ...rowsOf(a.batch_id).find((r) => r.candidate_ref === a.candidate_ref), licence: b.licence, review_location: b.review_location, standing: null, later_entry: null }; },

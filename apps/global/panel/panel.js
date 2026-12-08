@@ -26,7 +26,7 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261208r4c";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261209r4d";
 // the renewal of a preview workos session, loaded only for such a session, so
 // no other sign-in fetches anything more than before
 const WORKOS_RENEW_MODULE = "./workos-renew.js?v=20261208a";
@@ -533,7 +533,9 @@ export async function start(host) {
     // every account-bound surface goes at once: editors and the changes on
     // cards, the review queue with its notes and the sample's marks, the
     // nomination pin, the account box, and the layers drawn for this role
-    document.querySelectorAll(".pow-panel, #pow-account, .pow-queue, .pow-pin-bar, .pow-pin, .pow-counts").forEach((el) => el.remove());
+    // the batch review closes itself first, so its keys and map marker go with it
+    document.querySelectorAll(".br-pane").forEach((el) => { try { el.dispatchEvent(new CustomEvent("pow-leave")); } catch {} });
+    document.querySelectorAll(".pow-panel, #pow-account, .pow-queue, .br-pane, .br-marker, .pow-pin-bar, .pow-pin, .pow-counts").forEach((el) => el.remove());
     for (const p of ownPopups) { try { p.remove(); } catch {} }
     for (const id of ["pow-candidates-ring", "pow-candidates-shape", "pow-released-ring", "pow-released-shape"]) { try { if (map.getLayer(id)) map.removeLayer(id); } catch {} }
     for (const id of ["pow-candidates", "pow-released"]) { try { if (map.getSource(id)) map.removeSource(id); } catch {} }

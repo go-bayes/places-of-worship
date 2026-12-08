@@ -264,6 +264,29 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
+  test(`c10 (${engine}): while later pages load, Later on the last loaded Needs you card opens an arriving Needs you card that already says Can't tell, not the end of Needs you`, { skip: absent(engine) }, async () => {
+    const fx = structuredClone(FIXTURE);
+    const rows = fx.cards["synth-a batch-01"];
+    // cards 3 and 4 arrive on the later pages, each in Needs you with a Can't tell on it
+    for (const k of [2, 3]) rows[k] = { ...rows[k], decided: "not_considered" };
+    const t = await openStub(engine, LAPTOP, fx);
+    try {
+      await t.page.evaluate(() => { window.__brPageDelay = 3000; window.__brDone = false; new MutationObserver(() => { if (document.querySelector("#br-done")) window.__brDone = true; }).observe(document.body, { childList: true, subtree: true }); });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await settled(t.page);
+      await t.page.keyboard.press("j");
+      await settled(t.page);
+      assert.equal(await title(t.page), "Synthetic Chapel 2");
+      assert.equal(await t.page.evaluate(() => window.__brPagesAnswered), 1, "Later is pressed on the last Needs you card of the first page");
+      await t.page.keyboard.press("l");
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3", null, { timeout: 15000 });
+      assert.match(await state(t.page), /Decided: Can't tell/);
+      assert.equal(await t.page.evaluate(() => window.__brDone), false, "the end of Needs you never showed while a Can't tell card was left");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
   test(`c5 (${engine}): at 1280×800 and 375×812, when each card of the kit's fixtures opens, the card's name, its place line and its state (at their centres and edges), each tick, the guide's draft line and the guide's last line are each the element at their point (nothing covers them)`, { skip: absent(engine), timeout: 180000 }, async () => {
     const fx = fixtureCards();
     const n = fx.cards["synth-a batch-01"].length;

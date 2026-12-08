@@ -85,6 +85,36 @@ function noPointFixture() {
   r4.card = { ...r4.card, location: null, municipality: rows.find((r) => r.seq === 2).card.municipality };
   return fx;
 }
+// the guides the kit's import fixture carries (with their short labels), on the stand-in's cards
+function kitGuidesFixture() {
+  const kit = JSON.parse(readFileSync(join(ROOT, "tools/portal-kit/fixture/batch-review/import.json"), "utf8"));
+  const seen = new Set();
+  const rows = [];
+  for (const b of kit.batches) for (const c of b.cards) {
+    const key = JSON.stringify([c.card.guides, c.flags, c.holds, c.card.kind]);
+    if (!seen.has(key)) { seen.add(key); rows.push(c); }
+  }
+  const fx = structuredClone(FIXTURE);
+  fx.cards["synth-a batch-01"] = rows.map((c, k) => ({ ...c, seq: k + 1, group: "needs_you", sample: null, decided: null, standing_hash: null, later: false }));
+  fx.batches[0] = { ...fx.batches[0], card_count: rows.length };
+  return fx;
+}
+// a control's contrast against what lies under it (its own fill over its
+// ancestors', down to the first opaque one)
+function contrastOf(locator) {
+  return locator.evaluate((el) => {
+    const parse = (c) => { const p = (c.match(/rgba?\(([^)]+)\)/) || [, "0 0 0 0"])[1].split(/[\s,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+    const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+    const layers = [];
+    for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c.a > 0) layers.push(c); if (c.a >= 1) break; }
+    let bg = { r: 255, g: 255, b: 255, a: 1 };
+    for (const c of layers.reverse()) bg = over(c, bg);
+    const fg = over(parse(getComputedStyle(el).color), bg);
+    const lum = (c) => { const f = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+    const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  });
+}
 async function open(engine, size = LAPTOP, fixture = FIXTURE) {
   const ctx = await browsers[engine].newContext(size);
   const errors = [];
@@ -111,6 +141,15 @@ async function openBatch(page, id) {
   await settled(page);
 }
 const mapCalls = (page) => page.evaluate(() => window.__mapCalls.slice());
+// the batch view: the last map call fits the batch's located cards (cards 1
+// and 2 of synth-a at least) at zoom 14 or wider, never a card's street
+function assertBatchView(calls, what) {
+  const last = calls.at(-1);
+  assert.equal(last.kind, "fitBounds", `${what}: the map shows the batch view (${JSON.stringify(last)})`);
+  assert.ok(last.maxZoom <= 14, `${what}: zoom 14 or wider`);
+  const [[w, s], [e, n]] = last.bounds;
+  for (const [lon, lat] of [[170.01, -40.01], [170.02, -40.02]]) assert.ok(w <= lon && e >= lon && s <= lat && n >= lat, `${what}: the batch view holds ${lon}, ${lat}`);
+}
 const backdrop = (page) => page.locator("#basemapSelect").inputValue();
 const title = (page) => page.locator("#br-card-title").innerText();
 
@@ -163,15 +202,30 @@ for (const engine of ENGINES) {
         assert.deepEqual((await mapCalls(t.page)).filter((c) => c.kind === "jumpTo").at(-1).center, [170.02, -40.02]);
         assert.equal(await t.page.locator(".br-marker").count(), 1);
         assert.equal(await t.page.locator('.br-marker[data-ref="synth-a:c2"]').count(), 1);
-        // card 3's location is flagged: the map does not move, no marker, no Street View
-        const before3 = (await mapCalls(t.page)).length;
+        // card 3's location is flagged: no marker, no Street View, and the map
+        // leaves card 2's street for the batch view (its located cards, zoom 14 or wider)
         await t.page.keyboard.press("j");
         await settled(t.page);
         assert.equal(await title(t.page), "Synthetic Chapel 3");
-        assert.equal((await mapCalls(t.page)).length, before3, "a flagged location never moves the map");
+        assertBatchView(await mapCalls(t.page), "a card whose point may not be shown");
         assert.equal(await t.page.locator(".br-marker").count(), 0);
         assert.equal(await t.page.locator('[data-link="streetview"]').count(), 0);
         await t.page.screenshot({ path: join(OUT, `batch-review-r4-map-${size.viewport.width}-${engine}.png`) });
+        // History and Sign-off show the batch view, not the last card's street
+        await t.page.keyboard.press("k");
+        await settled(t.page);
+        assert.equal((await mapCalls(t.page)).at(-1).zoom, 17, "card 2 at street zoom");
+        await t.page.keyboard.press("h");
+        await t.page.waitForTimeout(300);
+        assertBatchView(await mapCalls(t.page), "History");
+        assert.equal(await t.page.locator(".br-marker").count(), 0);
+        await t.page.keyboard.press("r");
+        await settled(t.page);
+        assert.equal((await mapCalls(t.page)).at(-1).zoom, 17, "back on card 2's street");
+        await t.page.keyboard.press("b");
+        await t.page.locator("#br-signoff-why").waitFor();
+        assertBatchView(await mapCalls(t.page), "Sign-off");
+        assert.equal(await t.page.locator(".br-marker").count(), 0);
         // Batches: the map and the backdrop as they were
         await t.page.click('[data-view="batches"]');
         await t.page.locator(".br-batch").first().waitFor();
@@ -217,6 +271,87 @@ for (const engine of ENGINES) {
       assert.ok(w <= 170.02 && e >= 170.02 && s <= -40.02 && n >= -40.02, "the bounds hold card 2, in the same municipality");
       assert.equal(await t.page.locator(".br-marker").count(), 0);
       assert.equal(await t.page.locator('[data-link="streetview"]').count(), 0);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`d1 (${engine}): a card with no point and no located card in its municipality shows the batch view, never the last card's street`, { skip: absent(engine) }, async () => {
+    const fx = structuredClone(FIXTURE);
+    const r4 = fx.cards["synth-a batch-01"].find((r) => r.seq === 4);
+    r4.card = { ...r4.card, location: null, municipality: "Synthetic Town Nowhere" };
+    const t = await open(engine, LAPTOP, fx);
+    try {
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      for (let i = 0; i < 3; i += 1) { await t.page.locator("#br-card-title").focus(); await t.page.keyboard.press("j"); await settled(t.page); }
+      assert.equal(await title(t.page), "Synthetic Chapel 4");
+      assert.match(await t.page.locator("#br-place").innerText(), /No exact location/);
+      assertBatchView(await mapCalls(t.page), "a card with no point and no located neighbour");
+      assert.equal(await t.page.locator(".br-marker").count(), 0);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`r4 repair (${engine}): every disabled button in the panel, "Sign off together" among them, keeps 4.5:1 contrast against what lies under it`, { skip: absent(engine) }, async () => {
+    const t = await open(engine, LAPTOP);
+    try {
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      await t.page.click('[data-view="signoff"]');
+      await t.page.locator("#br-signoff-why").waitFor();
+      const signOff = t.page.locator('[data-act="sign-off"]');
+      assert.equal(await signOff.getAttribute("aria-disabled"), "true", "Sign off together waits for the sample");
+      const ratio = await contrastOf(signOff);
+      assert.ok(ratio >= 4.5, `Sign off together, disabled: ${ratio.toFixed(2)}:1`);
+      // the read-only batch's answers are disabled too
+      await t.page.click('[data-view="batches"]');
+      await openBatch(t.page, "synth-local batch-01");
+      const ratios = [];
+      for (const b of await t.page.locator('.br-pane button:disabled, .br-pane button[aria-disabled="true"]').all()) if (await b.isVisible()) ratios.push([await b.innerText(), await contrastOf(b)]);
+      assert.ok(ratios.length >= 3, "the read-only card's answers are disabled");
+      for (const [name, r] of ratios) assert.ok(r >= 4.5, `${name}, disabled: ${r.toFixed(2)}:1`);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`r4 repair (${engine}): a card opened by a pointer focuses its name with no drawn ring; one opened from the keyboard draws the ring`, { skip: absent(engine) }, async () => {
+    const t = await open(engine, LAPTOP);
+    try {
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await settled(t.page);
+      const ring = () => t.page.evaluate(() => { const el = document.activeElement; return { id: el && el.id, outline: el ? getComputedStyle(el).outlineStyle : "" }; });
+      assert.deepEqual(await ring(), { id: "br-card-title", outline: "none" }, "focus on the name, no ring, after a click");
+      await t.page.click('.br-answers [data-answer="unsure"]');
+      await t.page.fill("#br-evidence", "Synthetic evidence line for a pointer");
+      await t.page.click('.br-answers [data-answer="unsure"]');
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 2", null, { timeout: 10000 });
+      await settled(t.page);
+      assert.deepEqual(await ring(), { id: "br-card-title", outline: "none" }, "the next card opened by a tap: no ring");
+      await t.page.keyboard.press("j");
+      await settled(t.page);
+      assert.deepEqual(await ring(), { id: "br-card-title", outline: "solid" }, "a card opened from the keyboard: the ring");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`r4 repair (${engine}): at 375×812 the kit fixture's ticks and why lines each take one line or two, from the guide's short labels; the whole wording stays under More`, { skip: absent(engine) }, async () => {
+    const t = await open(engine, PHONE, kitGuidesFixture());
+    try {
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      const total = Number((await t.page.locator("#br-card-state").innerText()).match(/of (\d+)/)[1]);
+      let ticks = 0;
+      for (let i = 0; i < total; i += 1) {
+        if (i) { await t.page.locator("#br-card-title").focus(); await t.page.keyboard.press("j"); await settled(t.page); }
+        const lines = await t.page.evaluate(() => [...document.querySelectorAll(".br-check > span, #br-why li")].map((el) => { const r = el.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(el).lineHeight); return [el.textContent, Math.round(r.height / lh)]; }));
+        for (const [text, n] of lines) assert.ok(n <= 2, `"${text}" takes ${n} lines at 375 px`);
+        ticks += await t.page.locator(".br-check").count();
+        // each label is its guide's, and the whole check is under More
+        if (await t.page.locator(".br-check").count()) assert.equal(await t.page.locator("#br-how-full li").count(), await t.page.locator(".br-check").count());
+      }
+      assert.ok(ticks > 0);
+      await t.page.screenshot({ path: join(OUT, `batch-review-r4-short-labels-375-${engine}.png`) });
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
@@ -395,12 +530,13 @@ for (const engine of ENGINES) {
 // is), its marker lies clear of the panel, and closing the panel puts the map
 // back. read only: nothing is decided. tiles are the kit's basemap stand-in
 for (const engine of ENGINES) {
-  test(`d1 on the map (${engine}): on the global map a card with a point centres the map on it at zoom 17, its marker clear of the panel, and closing the panel puts the map back`, { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+  for (const [label, size] of [["1280×800", LAPTOP], ["375×812", PHONE]]) {
+  test(`d1 on the map (${engine}, ${label}): on the global map a card with a point centres the map on it at zoom 17, its marker clear of the panel; the panel leaves the top bar, the bottom bar and the map's controls uncovered; closing the panel puts the map back`, { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
     const loaded = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", FIXTURE_FILE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
     assert.equal(loaded.status, 0, loaded.stdout + loaded.stderr);
     const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
     const located = new Map(fixture.batches.flatMap((b) => b.cards).filter((c) => c.card && c.card.location && c.card.tiles === "allowed" && !(c.flags || []).length).map((c) => [c.candidate_ref, c.card.location]));
-    const ctx = await browsers[engine].newContext(LAPTOP);
+    const ctx = await browsers[engine].newContext(size);
     await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
     try {
       const page = await ctx.newPage();
@@ -413,7 +549,7 @@ for (const engine of ENGINES) {
       if (await note.isVisible().catch(() => false)) await note.click();
       const where = () => page.evaluate(() => { const m = /map=([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(location.hash); return m ? { z: Number(m[1]), lat: Number(m[2]), lon: Number(m[3]) } : null; });
       const before = await where();
-      await page.click("#contribute-toggle");
+      await page.click(size === PHONE ? "#contribute-go" : "#contribute-toggle");
       await page.locator("#pow-batch-review-open").click();
       await page.locator(".br-batch").first().waitFor({ timeout: 15000 });
       // the batch whose cards include one the map may show
@@ -436,12 +572,85 @@ for (const engine of ENGINES) {
       assert.ok(Math.abs(now.z - 17) < 0.5, `street zoom (${now.z})`);
       const m = await marker.boundingBox();
       const pane = await page.locator(".br-pane").boundingBox();
-      assert.ok(m && m.x + m.width <= pane.x, `the marker (to ${m && Math.round(m.x + m.width)} px) is left of the panel (from ${Math.round(pane.x)} px)`);
-      assert.ok(m.y >= 0 && m.y + m.height <= LAPTOP.viewport.height, "the marker is on the screen");
-      await page.screenshot({ path: join(OUT, `batch-review-r4-on-map-${engine}.png`) });
+      if (size === LAPTOP) assert.ok(m && m.x + m.width <= pane.x, `the marker (to ${m && Math.round(m.x + m.width)} px) is left of the panel (from ${Math.round(pane.x)} px)`);
+      else assert.ok(m && m.y + m.height <= pane.y, `the marker (to ${m && Math.round(m.y + m.height)} px) is above the panel (from ${Math.round(pane.y)} px)`);
+      assert.ok(m.y >= 0 && m.y + m.height <= size.viewport.height, "the marker is on the screen");
+      // the site's top bar, its bottom bar and the map's controls are each the element at their points
+      const checked = await uncoveredChrome(page);
+      for (const [what, ok] of checked) assert.ok(ok, `${what} is covered by the panel`);
+      assert.ok(checked.some(([w]) => w.startsWith("bottom bar")), "the bottom bar shows");
+      assert.ok(checked.some(([w]) => w.startsWith("top bar")), "the top bar shows");
+      if (size === LAPTOP) assert.ok(checked.some(([w]) => w.startsWith("map controls")), "the zoom controls show");
+      await page.screenshot({ path: join(OUT, `batch-review-r4-on-map-${size.viewport.width}-${engine}.png`) });
       await page.click('.br-head [data-act="close"]');
       await page.waitForFunction((b) => { const m = /map=([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(location.hash); return m && Math.abs(Number(m[1]) - b.z) < 0.05 && Math.abs(Number(m[2]) - b.lat) < 0.001 && Math.abs(Number(m[3]) - b.lon) < 0.001; }, before, { timeout: 10000 });
       assert.equal(await page.locator(".br-marker").count(), 0);
+    } finally { await ctx.close(); }
+  });
+  }
+}
+
+// the site's chrome a sheet must leave clear (the Places panel's rule): each
+// visible piece of the top bar, the bottom bar and the map's controls is the
+// element at its centre and near both its ends
+function uncoveredChrome(page) {
+  return page.evaluate(() => {
+    const out = [];
+    const targets = [...document.querySelectorAll("#top-center-controls > *, #counts-bar, #basemapSelect, #bottom-actions > *, .maplibregl-ctrl-bottom-right .maplibregl-ctrl-zoom-in, .maplibregl-ctrl-bottom-right .maplibregl-ctrl-zoom-out")];
+    for (const el of targets) {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      if (r.width < 8 || r.height < 8 || cs.visibility === "hidden" || cs.display === "none" || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) continue;
+      const group = el.closest("#bottom-actions") ? "bottom bar" : el.closest(".maplibregl-ctrl-bottom-right") ? "map controls" : "top bar";
+      const name = `${group}: ${el.id ? `#${el.id}` : el.className ? `.${String(el.className).split(" ")[0]}` : el.tagName.toLowerCase()}`;
+      const y = r.top + r.height / 2;
+      const ok = [r.left + 4, r.left + r.width / 2, r.right - 4].every((x) => { const at = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, x)), y); return Boolean(at && (at === el || el.contains(at) || at.contains(el))); });
+      out.push([name, ok]);
+    }
+    return out;
+  });
+}
+
+// ---- sign-out in another tab closes the batch review (panel.js leave) --------------
+for (const engine of ENGINES) {
+  test(`r4 repair (${engine}): sign-out in another tab closes the batch review at once: its sheet, its marker and its keys go`, { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+    const loaded = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", FIXTURE_FILE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
+    assert.equal(loaded.status, 0, loaded.stdout + loaded.stderr);
+    const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
+    const ctx = await browsers[engine].newContext(LAPTOP);
+    await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+    try {
+      const page = await ctx.newPage();
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      await page.goto(`${SITE}/apps/global/sign-in.html?return=${encodeURIComponent(`${SITE}/apps/global/#map=16/-41.2780/174.7790`)}`);
+      await page.click('button[data-subject="kit-lead"]');
+      await page.waitForURL(/\/apps\/global\//);
+      await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+      const note = page.locator("#onboard-dismiss");
+      if (await note.isVisible().catch(() => false)) await note.click();
+      await page.click("#contribute-toggle");
+      await page.locator("#pow-batch-review-open").click();
+      await page.locator(".br-batch").first().waitFor({ timeout: 15000 });
+      const batch = fixture.batches.find((b) => b.cards.some((c) => c.card && c.card.location && c.card.tiles === "allowed" && !(c.flags || []).length));
+      await page.click(`.br-batch[data-batch-id="${batch.batch.batch_id}"]`);
+      await page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
+      for (let i = 0; i < batch.cards.length && !(await page.locator(".br-marker").count()); i += 1) {
+        await page.locator("#br-card-title").focus();
+        await page.keyboard.press("j");
+        await page.waitForTimeout(400);
+      }
+      await page.locator(".br-marker").waitFor({ timeout: 10000 });
+      await page.evaluate(() => { window.__brKeysAfter = 0; document.addEventListener("keydown", () => { window.__brKeysAfter += 1; }); });
+      const second = await ctx.newPage();
+      await second.goto(`${SITE}/apps/global/sign-in.html`);
+      await second.evaluate(() => localStorage.removeItem("powConvexAuth:v1"));
+      await page.waitForFunction(() => !document.querySelector(".br-pane") && !document.querySelector(".br-marker") && !document.body.classList.contains("br-open"), null, { timeout: 1500, polling: "raf" });
+      // a key after the sheet has gone reaches no batch-review handler (none
+      // throws, none acts on the removed card)
+      await page.keyboard.press("j").catch(() => {});
+      assert.deepEqual(errors, []);
+      await second.close();
     } finally { await ctx.close(); }
   });
 }
