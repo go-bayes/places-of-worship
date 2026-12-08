@@ -330,6 +330,9 @@ test("a3 check (laptop): the lane-1 count the reviewer sees equals the items N c
   // one lane-1 change the reviewer proposed: open in lane 1, but not one the
   // reviewer may decide
   await proposeNew29("kit-reviewer");
+  // lane 1 holds a change the reviewer may decide, whatever earlier runs
+  // released (a release empties lane 1, and an empty lane has no item to reach)
+  if (!(await laneOne("kit-reviewer")).items.some((c) => !c.blocked)) await proposeNew29("kit-ra");
   const { count, items } = await laneOne("kit-reviewer");
   const decidable = items.filter((c) => !c.blocked).length;
   assert.equal(decidable, items.length, "a lane read lists only what the reviewer can decide");
