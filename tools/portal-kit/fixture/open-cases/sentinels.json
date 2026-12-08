@@ -660,14 +660,13 @@
       "id": "venue-missing",
       "category": "venue_unknown",
       "expect": {
-        "outcome": "held",
-        "codes": [
-          "venue_unknown"
-        ],
-        "public": "absent"
+        "outcome": "public",
+        "codes": [],
+        "public": "jittered",
+        "draw": "area"
       },
       "record": {
-        "name": "Withheld sentinel venue missing",
+        "name": "Sentinel venue missing",
         "area_label": null,
         "tradition": "christian",
         "country_code": "NZ",
@@ -687,20 +686,20 @@
           "kind": "source",
           "key": "synthetic"
         }
-      }
+      },
+      "note": "a venue nobody classified: public at area precision only (5 km or more) under the default policy; held under OPEN_CASE_UNKNOWN_VENUE=hold"
     },
     {
       "id": "venue-unknown",
       "category": "venue_unknown",
       "expect": {
-        "outcome": "held",
-        "codes": [
-          "venue_unknown"
-        ],
-        "public": "absent"
+        "outcome": "public",
+        "codes": [],
+        "public": "jittered",
+        "draw": "area"
       },
       "record": {
-        "name": "Withheld sentinel venue unknown",
+        "name": "Sentinel venue unknown",
         "area_label": null,
         "tradition": "christian",
         "country_code": "NZ",
@@ -721,7 +720,8 @@
           "kind": "source",
           "key": "synthetic"
         }
-      }
+      },
+      "note": "a venue nobody classified: public at area precision only (5 km or more) under the default policy; held under OPEN_CASE_UNKNOWN_VENUE=hold"
     },
     {
       "id": "flags-missing",

@@ -95,10 +95,6 @@ function onboardStorageKey(rc) {
 // own nomination route, dismissed for good on this device per country
 const INVITE_ADD_WORDS = "Know a place of worship that isn't on the map?";
 const INVITE_ADD_ACTION = "Nominate missing PoW";
-// the missing-place note: where only invited accounts send (the live site),
-// and where any signed-in account can nominate
-const REPORT_MISSING_INVITED = "Sending a missing place to the project needs an invitation. You can place a pin to try it first.";
-const REPORT_MISSING_SIGN_IN = "Sign in to nominate a missing place. It shows on the map as nominated, not yet checked, until a reviewer looks at it.";
 function inviteAddStorageKey(rc) {
   return `pow-${String(rc.countryCode || "global").toLowerCase()}-invite-add-dismissed`;
 }
@@ -329,7 +325,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
          the project, then the openstreetmap editor -->
     <div id="contribute-report" class="panel-invited">
       <h3 id="report-missing-heading" class="panel-sub">Report a missing place</h3>
-      <p id="report-missing-note" class="invited-note">${REPORT_MISSING_INVITED}</p>
+      <p id="report-missing-note" class="invited-note">Sending a missing place to the project needs an invitation. You can place a pin to try it first.</p>
       <div class="invited-actions"><span id="report-missing-join"></span><button type="button" id="report-missing" class="panel-action" aria-describedby="report-missing-note">Try placing a pin</button></div>
     </div>
     <div id="contribute-routes"></div>
@@ -1332,16 +1328,11 @@ function renderContributeRoutes() {
   if (routesHost) routesHost.innerHTML = contributePortalMarkup(decision, "contribute");
   // "Ask to join" sits beside the report button, before any pin is placed;
   // where a signed-in account can nominate (the development backends), a
-  // signed-out person is asked to sign in to nominate instead
+  // signed-out person reads "Sign in to nominate" instead of the invitation
   const joinHost = document.getElementById("report-missing-join");
-  const nominateSignedOut = powPanelOn() && !powSessionSaved();
-  const missingNote = document.getElementById("report-missing-note");
-  if (missingNote) missingNote.textContent = nominateSignedOut ? REPORT_MISSING_SIGN_IN : REPORT_MISSING_INVITED;
   if (joinHost) {
     const portal = decision.kind === "config" || decision.kind === "country" ? decision.portal : "";
-    joinHost.innerHTML = nominateSignedOut
-      ? `<a id="report-missing-sign-in" class="panel-action" href="${escText(powSignInHref())}">Sign in to nominate</a>`
-      : portal ? `<a id="report-missing-join-link" href="${escText(portal)}">Ask to join</a>` : "";
+    joinHost.innerHTML = portal ? `<a id="report-missing-join-link" href="${escText(portal)}">Ask to join</a>` : "";
   }
   if (minorHost) {
     const review = (decision.kind === "config" || decision.kind === "country") && decision.review
@@ -1350,7 +1341,9 @@ function renderContributeRoutes() {
     const about = CONTRIBUTE_ROUTES.repo
       ? `<a id="contribute-about" class="shell-panel-minor" href="${escText(CONTRIBUTE_ROUTES.repo.href)}" target="_blank" rel="noopener">About the project</a>`
       : "";
-    const signIn = !powPanelOn() || powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in</a>`;
+    const signIn = !powPanelOn() || powSessionSaved() ? "" : `<a id="contribute-sign-in" class="shell-panel-minor" href="${escText(powSignInHref())}">Sign in to nominate</a>`;
+    const note = document.getElementById("report-missing-note");
+    if (signIn && note) note.textContent = "Sign in to nominate a missing place.";
     minorHost.innerHTML = signIn + review + about;
   }
 }
@@ -7751,8 +7744,7 @@ function renderCounts(summary) {
   // possible or former rings on the map are never in the total, and it says
   // so; where the places not yet confirmed can load (their key row shows),
   // it names them too
-  const openCasesKeyed = !document.getElementById("countsOpenCase")?.hidden;
-  const ringsWords = ready && total && typeof possibleRingsWanted === "function" && possibleRingsWanted() ? (openCasesKeyed ? "; possible, former and not yet confirmed places shown, not counted" : "; possible or former places shown, not counted") : "";
+  const ringsWords = ready && total && typeof possibleRingsWanted === "function" && possibleRingsWanted() ? `; possible${document.getElementById("countsOpenCase")?.hidden ? " or former" : ", former and not yet confirmed"} places shown, not counted` : "";
   countsTotal.innerHTML = totalWords
     ? `<span class="count-total-figure">${escText(totalWords + ringsWords)}</span>${coverageWords && !folded ? `<span class="count-scope">${escText(coverageWords)}</span>` : ""}`
     : "";

@@ -18,9 +18,9 @@ import { AREA_RADIUS_M, HOLD_CODES, OPEN_CASE_SCREEN_VERSION, openCaseExportRows
 declare const process: { env: Record<string, string | undefined> };
 
 // the screen's policy for a venue nobody classified, from the deployment's
-// environment: OPEN_CASE_UNKNOWN_VENUE=area_only publishes such a case at
-// area precision only; anything else (the default) holds it for a reviewer
-export const screenPolicy = (): ScreenPolicy => ({ unknown_venue: process.env.OPEN_CASE_UNKNOWN_VENUE === "area_only" ? "area_only" : "hold" });
+// environment: area precision only by default (5 km or more, never a point
+// or a street pin); OPEN_CASE_UNKNOWN_VENUE=hold holds it for a reviewer
+export const screenPolicy = (): ScreenPolicy => ({ unknown_venue: process.env.OPEN_CASE_UNKNOWN_VENUE === "hold" ? "hold" : "area_only" });
 
 const DECIDERS: readonly ProjectRole[] = ["reviewer", "pi"];
 const SERVICE: readonly ProjectRole[] = ["service"];

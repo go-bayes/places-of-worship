@@ -862,7 +862,7 @@ async function openCaseBundleRows(ctx: any, countryCode: string): Promise<Record
     }
     live.push(c as unknown as OpenCaseRecord);
   }
-  return openCaseExportRows(live, requests, "full", { unknown_venue: process.env.OPEN_CASE_UNKNOWN_VENUE === "area_only" ? "area_only" : "hold" });
+  return openCaseExportRows(live, requests, "full", { unknown_venue: process.env.OPEN_CASE_UNKNOWN_VENUE === "hold" ? "hold" : "area_only" });
 }
 
 async function buildBundle(

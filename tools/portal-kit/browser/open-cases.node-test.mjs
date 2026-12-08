@@ -276,7 +276,7 @@ for (const engine of ENGINES) {
         await page.evaluate(() => { document.querySelector(".oc-popup .maplibregl-popup-close-button, .oc-popup ~ * .maplibregl-popup-close-button")?.click(); document.getElementById("contribute-toggle")?.click(); });
         await page.locator("#contribute-panel").waitFor({ state: "visible", timeout: 5000 });
         assert.match(await page.locator("#report-missing-note").textContent(), /^Sign in to nominate a missing place\./);
-        assert.equal((await page.locator("#report-missing-sign-in").textContent()).trim(), "Sign in to nominate");
+        assert.equal((await page.locator("#contribute-sign-in").textContent()).trim(), "Sign in to nominate");
         assert.equal(await page.locator("#contribute-panel").evaluate((p) => [...p.querySelectorAll("*")].some((el) => el.children.length === 0 && /needs an invitation/.test(el.textContent || "") && el.getClientRects().length > 0)), false, "signed out, the panel says a nomination needs an invitation");
         await page.evaluate(() => document.getElementById("contribute-close")?.click());
         // the key, for reading at this width

@@ -18,6 +18,8 @@ registerHooks({
 const { openCaseExportRows, screenOpenCase, publicCase, OPEN_CASE_PUBLIC_KEYS, OPEN_CASE_SCREEN_VERSION, OPEN_CASE_EXPORT_KEYS, SOURCE_CREDIT_LABELS, drawFor, jitteredCentre } = await import("./openCaseScreen.ts");
 const fixture = JSON.parse(readFileSync(new URL("../../schemas/fixtures/open-case-screen.v2.json", import.meta.url), "utf8"));
 
+// the deployment choice that keeps a venue nobody classified for a reviewer
+const HOLD = { unknown_venue: "hold" };
 test("every shared fixture row gets its outcome and codes", () => {
   assert.equal(fixture.version, OPEN_CASE_SCREEN_VERSION);
   for (const row of fixture.rows) {
@@ -100,12 +102,17 @@ test("fail closed: a missing or null venue, missing withholding flags and a miss
   assert.equal(screenOpenCase(ok).outcome, "public");
   for (const [field, code] of [["venue_type", "venue_unknown"], ["source_withholds", "source_withholds"], ["worship_prohibited", "worship_concealed"], ["sensitivity_queue", "sensitivity_private"]]) {
     const { [field]: _gone, ...rest } = ok;
-    assert.deepEqual(screenOpenCase(rest).codes, [code], "without " + field);
-    assert.deepEqual(screenOpenCase({ ...ok, [field]: null }).codes, [code], field + " null");
+    // a venue nobody classified holds under the hold policy; the default lets it out at area precision only
+    const policy = field === "venue_type" ? HOLD : undefined;
+    assert.deepEqual(screenOpenCase(rest, policy).codes, [code], "without " + field);
+    assert.deepEqual(screenOpenCase({ ...ok, [field]: null }, policy).codes, [code], field + " null");
   }
-  assert.deepEqual(screenOpenCase({ ...ok, venue_type: "unknown" }).codes, ["venue_unknown"]);
-  // a stored case with no venue is never served under the default policy
-  assert.equal(publicCase(record({ venue_type: undefined }), []), null);
+  assert.deepEqual(screenOpenCase({ ...ok, venue_type: "unknown" }, HOLD).codes, ["venue_unknown"]);
+  assert.deepEqual(screenOpenCase({ ...ok, venue_type: "unknown" }).codes, [], "the default policy is area_only");
+  assert.equal(screenOpenCase({ ...ok, venue_type: "unknown" }).area_only, true);
+  // a stored case with no venue is never served under the hold policy
+  assert.equal(publicCase(record({ venue_type: undefined }), [], HOLD), null);
+  assert.equal(publicCase(record({ venue_type: undefined }), []).location_precision, "area", "the default serves it at area precision only");
   assert.equal(publicCase(record({ source_withholds: undefined }), []), null);
   assert.equal(publicCase(record({ sensitivity_queue: undefined }), []), null);
 });
@@ -114,7 +121,8 @@ test("the area_only policy publishes an unclassified venue at area precision onl
   const policy = { unknown_venue: "area_only" };
   for (const precision of ["exact", "street", "area"]) {
     const c = record({ venue_type: "unknown", location_precision: precision, radius_m: precision === "exact" ? 0 : 400 });
-    assert.equal(publicCase(c, []), null, precision + " is public under the default policy");
+    assert.equal(publicCase(c, [], HOLD), null, precision + " is public under the hold policy");
+    assert.deepEqual(publicCase(c, []), publicCase(c, [], policy), precision + ": the default policy is area_only");
     const p = publicCase(c, [], policy);
     assert.ok(p, precision);
     assert.equal(p.location_precision, "area", precision);
@@ -127,7 +135,8 @@ test("the area_only policy publishes an unclassified venue at area precision onl
     const [row] = openCaseExportRows([c], [], "full", policy);
     assert.equal(row.location_precision, "area", precision);
     assert.ok(row.reasons.includes("venue_unknown"), precision);
-    assert.deepEqual(openCaseExportRows([c], [], "full"), [], precision + " exported under the default policy");
+    assert.deepEqual(openCaseExportRows([c], [], "full", HOLD), [], precision + " exported under the hold policy");
+    assert.deepEqual(openCaseExportRows([c], [], "full"), [row], precision + ": the default policy exports it as area_only does");
   }
   // a home is held under either policy
   assert.equal(publicCase(record({ venue_type: "home" }), [], policy), null);

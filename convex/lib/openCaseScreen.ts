@@ -72,7 +72,7 @@ export function screenOpenCase(input: ScreenInput, policy: ScreenPolicy = OPEN_C
   else if (!OPEN_CASE_COUNTRIES.includes(country)) codes.add("jurisdiction_not_cleared");
   if (venue === "home" || (name && textHolds(name)) || (label && textHolds(label))) codes.add("private_home");
   // a venue nobody classified: held, unless the policy publishes it at area precision only
-  const areaOnly = venueUnknown(venue) && policy?.unknown_venue === "area_only";
+  const areaOnly = venueUnknown(venue) && (policy ?? OPEN_CASE_SCREEN_POLICY).unknown_venue === "area_only";
   if (venueUnknown(venue) && !areaOnly) codes.add("venue_unknown");
   // a flag that is not a plain false holds, a missing one included
   if (input.source_withholds !== false) codes.add("source_withholds");

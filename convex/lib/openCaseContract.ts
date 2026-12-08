@@ -23,12 +23,13 @@ export type VenueType = (typeof VENUE_TYPES)[number];
 export const SENSITIVITY_QUEUES = ["none", "public", "private"] as const;
 export const OPEN_SENSITIVITY_QUEUES: readonly string[] = ["none", "public"];
 
-// the screen's policy for a venue nobody classified. "hold" (the default)
-// holds the case for a reviewer; "area_only" publishes it at area precision
-// only (never a street pin or a point), with the reason venue_unknown
+// the screen's policy for a venue nobody classified. "area_only" (the
+// default) publishes it at area precision only,
+// generalised to 5 km or more and never a street pin or a point, with the
+// reason venue_unknown; "hold" (a deployment's choice) holds it for a reviewer
 export type UnknownVenuePolicy = "hold" | "area_only";
 export interface ScreenPolicy { unknown_venue: UnknownVenuePolicy }
-export const OPEN_CASE_SCREEN_POLICY: Readonly<ScreenPolicy> = Object.freeze({ unknown_venue: "hold" });
+export const OPEN_CASE_SCREEN_POLICY: Readonly<ScreenPolicy> = Object.freeze({ unknown_venue: "area_only" });
 
 // a street place is drawn as a hollow pin at its street's centroid, which
 // shows its uncertainty circle when clicked; an area place stays an area mark

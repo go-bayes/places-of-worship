@@ -1,6 +1,6 @@
 {
   "version": "open-case-screen.v2",
-  "note": "synthetic rows only; convex/lib/openCaseScreen.ts and crates/pow-cli/src/export.rs (open_case_screen) must both give each row its expected outcome and codes. a row's policy, when given, is the screen's policy for that row; the default holds a venue nobody classified",
+  "note": "synthetic rows only; convex/lib/openCaseScreen.ts and crates/pow-cli/src/export.rs (open_case_screen) must both give each row its expected outcome and codes. a row's policy, when given, is the screen's policy for that row; the default (area_only) publishes a venue nobody classified at area precision only; a row with policy hold keeps it for a reviewer",
   "rows": [
     {
       "label": "an ordinary church passes",
@@ -409,7 +409,7 @@
       ]
     },
     {
-      "label": "no venue given holds",
+      "label": "no venue given holds under the hold policy",
       "input": {
         "name": "St Synthetic's Anglican Church",
         "area_label": "Kahurangi Valley",
@@ -423,10 +423,13 @@
       "outcome": "held",
       "codes": [
         "venue_unknown"
-      ]
+      ],
+      "policy": {
+        "unknown_venue": "hold"
+      }
     },
     {
-      "label": "a null venue holds",
+      "label": "a null venue holds under the hold policy",
       "input": {
         "name": "St Synthetic's Anglican Church",
         "area_label": "Kahurangi Valley",
@@ -441,10 +444,13 @@
       "outcome": "held",
       "codes": [
         "venue_unknown"
-      ]
+      ],
+      "policy": {
+        "unknown_venue": "hold"
+      }
     },
     {
-      "label": "an unknown venue holds under the default policy",
+      "label": "an unknown venue holds under the hold policy under the hold policy",
       "input": {
         "name": "St Synthetic's Anglican Church",
         "area_label": "Kahurangi Valley",
@@ -459,7 +465,10 @@
       "outcome": "held",
       "codes": [
         "venue_unknown"
-      ]
+      ],
+      "policy": {
+        "unknown_venue": "hold"
+      }
     },
     {
       "label": "an unknown venue passes at area precision only under the area_only policy",
@@ -473,6 +482,39 @@
         "country_code": "NZ",
         "location_precision": "exact",
         "venue_type": "unknown",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "public",
+      "codes": [],
+      "area_only": true
+    },
+    {
+      "label": "an unknown venue passes at area precision only under the default policy",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
+        "venue_type": "unknown",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false
+      },
+      "outcome": "public",
+      "codes": [],
+      "area_only": true
+    },
+    {
+      "label": "a missing venue passes at area precision only under the default policy",
+      "input": {
+        "name": "St Synthetic's Anglican Church",
+        "area_label": "Kahurangi Valley",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location_precision": "exact",
         "source_withholds": false,
         "sensitivity_queue": "none",
         "worship_prohibited": false

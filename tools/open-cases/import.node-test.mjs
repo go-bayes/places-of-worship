@@ -148,16 +148,21 @@ test("with the screen, each withheld category is held and a marae and a whare ka
   const { calls, summary } = await planImport(FIXTURE, { screen });
   const sent = calls.flatMap((c) => c.args.cases);
   const refs = sent.map((c) => c.source_ref).sort();
-  assert.deepEqual(refs, ["fx-area-01", "fx-historic-01", "fx-marae-01", "fx-street-01", "fx-wharekarakia-01"]);
-  assert.equal(summary.public, 5);
-  assert.deepEqual(summary.status, { historic: 1, uncertain: 3, unverified: 1 });
-  assert.equal(summary.held, 7);
+  // a venue nobody classified is sent under the default policy (area_only): the backend publishes it at area precision only
+  assert.deepEqual(refs, ["fx-area-01", "fx-historic-01", "fx-marae-01", "fx-street-01", "fx-venue-unknown-01", "fx-wharekarakia-01"]);
+  assert.equal(summary.public, 6);
+  assert.deepEqual(summary.status, { historic: 1, uncertain: 4, unverified: 1 });
+  assert.equal(summary.held, 6);
   // each withheld sentinel is held for its own reason alone
-  const expected = { "fx-home-01": ["private_home"], "fx-withheld-01": ["source_withholds"], "fx-sensitive-01": ["sensitivity_private"], "fx-concealed-01": ["worship_concealed"], "fx-jurisdiction-01": ["jurisdiction_not_cleared"], "fx-unclassifiable-01": ["unclassifiable"], "fx-venue-unknown-01": ["venue_unknown"] };
+  const expected = { "fx-home-01": ["private_home"], "fx-withheld-01": ["source_withholds"], "fx-sensitive-01": ["sensitivity_private"], "fx-concealed-01": ["worship_concealed"], "fx-jurisdiction-01": ["jurisdiction_not_cleared"], "fx-unclassifiable-01": ["unclassifiable"] };
   for (const c of fixture().cases) {
     const got = screen.screenOpenCase(c);
     assert.deepEqual(got.codes, expected[c.source_ref] ?? [], c.source_ref);
   }
+  // under the hold policy (a deployment's choice) the unknown venue is held for that reason alone
+  const unknown = fixture().cases.find((c) => c.source_ref === "fx-venue-unknown-01");
+  assert.deepEqual(screen.screenOpenCase(unknown, { unknown_venue: "hold" }).codes, ["venue_unknown"]);
+  assert.equal(screen.screenOpenCase(unknown).area_only, true);
   assert.deepEqual(summary.held_by_code, Object.fromEntries(Object.values(expected).map(([code]) => [code, 1]).sort()));
   for (const c of sent) assert.deepEqual(Object.keys(c).sort(), [...SENT_KEYS].sort());
   for (const call of calls) assert.equal(call.path, "openCases:importLeads");

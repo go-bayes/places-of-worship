@@ -2615,7 +2615,8 @@ fn open_case_venue_unknown(value: Option<&Value>) -> bool {
 }
 
 /// The screen's policy for a venue nobody classified (convex/lib/openCaseContract.ts,
-/// ScreenPolicy): held by default; `area_only` lets it out at area precision only.
+/// ScreenPolicy): `area_only` by default, out at area precision only (5 km or more,
+/// never a street pin or a point); `hold` keeps it for a reviewer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OpenCaseVenuePolicy {
     Hold,
@@ -2629,8 +2630,8 @@ impl OpenCaseVenuePolicy {
             .and_then(|p| p.get("unknown_venue"))
             .and_then(Value::as_str)
         {
-            Some("area_only") => Self::AreaOnly,
-            _ => Self::Hold,
+            Some("hold") => Self::Hold,
+            _ => Self::AreaOnly,
         }
     }
 }
@@ -2638,7 +2639,7 @@ impl OpenCaseVenuePolicy {
 /// The open-case screen under the default policy.
 #[cfg(test)]
 fn open_case_screen(input: &Map<String, Value>) -> (bool, Vec<&'static str>) {
-    let (public, codes, _) = open_case_screen_with(input, OpenCaseVenuePolicy::Hold);
+    let (public, codes, _) = open_case_screen_with(input, OpenCaseVenuePolicy::AreaOnly);
     (public, codes)
 }
 

@@ -62,7 +62,9 @@ const REQUESTS = CASES.filter(({ s }) => s.request).map(({ s, c }) => ({ kind: s
 
 test("sentinels: the fixture holds one sentinel per withheld category, a marae, a whare karakia and each community request", () => {
   const codes = new Set(SENTINELS.flatMap((s) => s.expect.codes));
-  for (const code of HOLD_CODES) assert.ok(codes.has(code), "no sentinel for " + code);
+  // venue_unknown holds only under the hold policy (the shared screen table covers it); by default such a sentinel is public at area precision only
+  for (const code of HOLD_CODES.filter((c) => c !== "venue_unknown")) assert.ok(codes.has(code), "no sentinel for " + code);
+  assert.ok(SENTINELS.some((s) => s.id === "venue-unknown" && s.expect.public === "jittered"), "no unknown-venue sentinel");
   assert.ok(SENTINELS.some((s) => s.record.venue_type === "marae" && s.expect.public === "present"));
   assert.ok(SENTINELS.some((s) => s.record.venue_type === "whare_karakia" && s.expect.public === "present"));
   for (const kind of ["mask", "jitter", "remove"]) assert.ok(SENTINELS.some((s) => s.request === kind), "no " + kind + " request");
@@ -111,6 +113,8 @@ test("query: each sentinel is present, absent, masked or jittered as the fixture
       assert.notDeepEqual(p.centre, { lat: c.location.lat, lon: c.location.lon }, s.id + " is at its exact point");
       assert.equal(p.location_precision, "area", s.id);
       assert.ok(p.radius_m > 0, s.id);
+      // a venue nobody classified, under the default policy: 5 km or more, never a pin
+      if (!s.request) { assert.ok(p.radius_m >= 5000, s.id + " is finer than 5 km"); assert.ok(p.reasons.includes("venue_unknown"), s.id); }
     }
     // a point carries no radius; an area never draws as a pin
     if (p.draw === "point") assert.equal(p.radius_m, 0, s.id);
@@ -365,17 +369,37 @@ test("the screen on edit: an author's edit is screened again; a home name takes 
   // back to an ordinary name: still held, until a reviewer restores it
   await openCases.edit._handler(w.as(who), { caseId: out.case_id, name: "Sentinel Chapel Rowan" });
   assert.equal((await query(w)).some((c) => c.case_id === out.case_id), false);
-  // a venue edited to unknown holds under the default policy
+  // a venue edited to unknown: under the default policy the case stays, at area precision of 5 km or more only
   const second = await openCases.nominate._handler(w.as(stranger("editor-2")), { clientSubmissionId: "sentinel-edit-2", name: "Sentinel Chapel Holly", tradition: "christian", countryCode: "NZ", location: { lat: -41.279, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous" });
   await openCases.edit._handler(w.as(stranger("editor-2")), { caseId: second.case_id, venueType: "unknown" });
-  assert.equal((await query(w)).some((c) => c.case_id === second.case_id), false);
+  const generalised = (await query(w)).find((c) => c.case_id === second.case_id);
+  assert.equal(generalised.location_precision, "area");
+  assert.equal(generalised.draw, "area");
+  assert.ok(generalised.radius_m >= 5000);
+  // under the hold policy the same edit takes it off the layer
+  process.env.OPEN_CASE_UNKNOWN_VENUE = "hold";
+  try {
+    await openCases.edit._handler(w.as(stranger("editor-2")), { caseId: second.case_id, venueType: "unknown" });
+    assert.equal((await query(w)).some((c) => c.case_id === second.case_id), false);
+  } finally {
+    delete process.env.OPEN_CASE_UNKNOWN_VENUE;
+  }
   // only the nominator edits
   await assert.rejects(() => openCases.edit._handler(w.as(stranger("someone-else")), { caseId: second.case_id, name: "Sentinel Chapel Ivy" }));
 });
 
 test("fail closed: a nomination with no venue is held; a linked change is held when its C8 or C9 check is not a pass", async () => {
   const w = await openCaseWorld();
+  // by default a nomination with no venue is public at area precision only
+  const open = await openCases.nominate._handler(w.as(stranger("no-venue-0")), { clientSubmissionId: "sentinel-no-venue-0", name: "Sentinel Chapel Aspen", tradition: "christian", countryCode: "NZ", location: { lat: -41.278, lon: 174.781 }, locationPrecision: "exact", creditKind: "anonymous" });
+  assert.equal(open.status, "On the map as not yet checked");
+  const shown = (await query(w)).find((c) => c.case_id === open.case_id);
+  assert.deepEqual([shown.location_precision, shown.draw, shown.radius_m >= 5000], ["area", "area", true]);
+  w.rows.open_cases.length = 0;
+  // under the hold policy it waits for a reviewer
+  process.env.OPEN_CASE_UNKNOWN_VENUE = "hold";
   const out = await openCases.nominate._handler(w.as(stranger("no-venue")), { clientSubmissionId: "sentinel-no-venue", name: "Sentinel Chapel Aspen", tradition: "christian", countryCode: "NZ", location: { lat: -41.278, lon: 174.781 }, locationPrecision: "exact", creditKind: "anonymous" });
+  delete process.env.OPEN_CASE_UNKNOWN_VENUE;
   assert.equal(out.status, "Waiting for a reviewer");
   assert.equal(w.rows.open_cases.at(-1).screen.codes.includes("venue_unknown"), true);
   // a linked change under the area_only policy: public at area precision when C8 and C9 pass, held otherwise
@@ -401,8 +425,13 @@ test("fail closed: a nomination with no venue is held; a linked change is held w
   } finally {
     delete process.env.OPEN_CASE_UNKNOWN_VENUE;
   }
-  // under the default policy every linked case waits for a reviewer (no venue)
-  assert.equal((await query(w)).length, 0);
+  // under the hold policy every linked case waits for a reviewer (no venue)
+  process.env.OPEN_CASE_UNKNOWN_VENUE = "hold";
+  try {
+    assert.equal((await query(w)).length, 0);
+  } finally {
+    delete process.env.OPEN_CASE_UNKNOWN_VENUE;
+  }
 });
 function changeRow(serial, checklist, location, extra = {}) {
   return { _id: "place_changes:" + serial, change_serial: serial, place_key: "new:" + serial, place_label: "Sentinel Chapel " + trees(serial % 8), country_code: "NZ", location, proposal: [{ facet: "tradition", value: "christian" }], checklist, state: "open", ...extra };
@@ -612,8 +641,10 @@ test("nomination: Can you help? rides with the nomination (helpsCase), an unknow
   assert.equal(mine.cases.find((c) => c.case_id === helper.case_id).helps_case, first.case_id);
   await assert.rejects(() => openCases.nominate._handler(w.as(stranger("helper-3")), { clientSubmissionId: "sentinel-helper-3", name: "Sentinel Chapel Holly", tradition: "christian", countryCode: "NZ", location: { lat: -41.279, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous", helpsCase: "oc-999999" }), /No open case oc-999999/);
   await assert.rejects(() => openCases.nominate._handler(w.as(stranger("helper-4")), { clientSubmissionId: "sentinel-helper-4", name: "Sentinel Chapel Holly", tradition: "christian", countryCode: "NZ", location: { lat: -41.279, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous", helpsCase: "case 1" }), /malformed/);
-  // a nomination that names no kind of place waits for a reviewer
+  // under the hold policy a nomination that names no kind of place waits for a reviewer
+  process.env.OPEN_CASE_UNKNOWN_VENUE = "hold";
   const held = await openCases.nominate._handler(w.as(stranger("helper-5")), { clientSubmissionId: "sentinel-helper-5", name: "Sentinel Chapel Holly", tradition: "christian", countryCode: "NZ", location: { lat: -41.279, lon: 174.781 }, locationPrecision: "exact", creditKind: "anonymous" });
+  delete process.env.OPEN_CASE_UNKNOWN_VENUE;
   assert.equal(held.status, "Waiting for a reviewer");
   assert.match(held.next, /you can change its name, tradition, area or kind of place/);
   const heldMine = (await openCases.mine._handler(w.as(stranger("helper-5")), {})).cases.find((c) => c.case_id === held.case_id);
