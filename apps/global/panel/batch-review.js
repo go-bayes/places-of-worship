@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261208e";
+const CSS_FILE = "./batch-review.css?v=20261208f";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -838,12 +838,12 @@ export async function openBatchReview(host) {
   // the guide's last line is never under the pinned question box when a card
   // opens: the box's height is measured now (the body keeps that much clear
   // as its scroll padding), and the card scrolls just enough to lift the line
-  // above the box, as far as the card's title stays in view
+  // above the box, as far as the guide's first heading stays in view
   let liftToken = 0;
   function liftGuideEnd() {
     const ask = /** @type {HTMLElement | null} */ (body.querySelector(".br-ask"));
     const last = /** @type {HTMLElement | null} */ (body.querySelector("#br-dont li:last-child"));
-    const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"));
+    const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-why"));
     if (!ask || !last) return;
     const boxH = Math.ceil(ask.getBoundingClientRect().height);
     body.style.setProperty("--br-ask-h", `${boxH}px`);

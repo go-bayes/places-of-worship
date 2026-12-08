@@ -27,15 +27,18 @@
 .br-readonly { border: 1px dashed var(--caution); border-radius: var(--r-sm); padding: 6px 8px; }
 /* the question, the answers, Later and the evidence stay at the foot of the
    card's scroll, opaque over what scrolls under them */
-.br-ask { position: sticky; bottom: 0; z-index: 1; margin: 6px 0; padding: 8px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: linear-gradient(var(--chrome-wash), var(--chrome-wash)), var(--surface); box-shadow: 0 -6px 12px -6px rgba(0, 0, 0, 0.6); }
+.br-ask { position: sticky; bottom: 0; z-index: 1; margin: 6px 0; padding: 6px 8px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: linear-gradient(var(--chrome-wash), var(--chrome-wash)), var(--surface); box-shadow: 0 -6px 12px -6px rgba(0, 0, 0, 0.6); }
 /* read to screen readers with the box; the placeholder shows it on screen,
    so nothing in the pinned block changes height as focus moves */
 .br-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.br-question { margin: 0 0 6px; font-size: 1.05rem; }
+.br-question { margin: 0 0 3px; font-size: 1.05rem; }
+/* the box kept tight at every size, so a long guide's last line clears it
+   when a card opens with the guide's first heading still in view */
+.br-ask .br-answers, .br-ask .br-later-row, .br-ask .br-evidence-field { margin: 3px 0; }
 .br-answers { gap: 8px; flex-wrap: wrap; }
 .br-answer { min-width: 6.5rem; justify-content: center; font-weight: 600; }
 .br-answer:disabled, .pow-btn:disabled, .pow-btn[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
-.br-evidence-field textarea { min-height: 3rem; resize: vertical; }
+.br-evidence-field textarea { min-height: 2rem; resize: vertical; }
 .br-evidence-field textarea.br-need { outline: 2px solid var(--caution); outline-offset: 1px; }
 .br-error { margin: 4px 0 0; min-height: 0; color: var(--ink); font-weight: 600; }
 .br-error:empty { display: none; }
@@ -103,12 +106,7 @@
   .br-head { padding: 4px 8px; }
   .br-head .pow-row { margin: 0; }
   .br-hold { margin: 0; }
-  /* the question box kept tight, so a long guide's last line clears it when a
-     card opens with the card's title still in view */
-  .br-later-row { margin: 2px 0; }
-  .br-answers { margin: 3px 0; }
-  .br-evidence-field { margin: 2px 0; }
-  .br-evidence-field textarea { min-height: 2rem; }
+  .br-ask .br-answers, .br-ask .br-later-row, .br-ask .br-evidence-field { margin: 2px 0; }
   .br-ask { padding: 4px 8px; margin: 4px 0; }
   .br-question { margin: 0 0 2px; font-size: 1rem; }
   .br-guide h4, .br-guides > h4, .br-checks legend { margin: 4px 0 2px; }
