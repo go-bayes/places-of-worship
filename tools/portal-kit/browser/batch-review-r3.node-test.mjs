@@ -465,4 +465,56 @@ for (const engine of ENGINES) {
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
+  // regression checker, round 3: c3's two other clearings of the cached draw,
+  // which no test reached: a refused sign-off draws again on the next view,
+  // and reopening the batch draws again. the stand-in numbers each draw it
+  // answers, so a reused draw shows its old number
+  test(`c3 (${engine}): a refused sign-off and a reopened batch each clear the cached draw: the next sign-off view draws again, and the new draw is signed off without a reload`, { skip: absent(engine) }, async () => {
+    const t = await openStub(engine);
+    try {
+      await t.page.evaluate(() => {
+        window.__brDelay = 20;
+        window.__brDraws = 0;
+        const answer = window.__brCall;
+        window.__brCall = async (kind, path, args) => {
+          const out = await answer(kind, path, args);
+          if (path !== "batchReview:sampleDraw") return out;
+          window.__brDraws += 1;
+          return { ...out, draw: window.__brDraws };
+        };
+      });
+      const drawShown = (n) => t.page.waitForFunction((k) => new RegExp(`Draw ${k} from`).test(document.querySelector(".br-pane")?.innerText || ""), n, { timeout: 15000 });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await settled(t.page);
+      await t.page.click('[data-view="signoff"]');
+      await drawShown(1);
+      // reopened, the batch draws again
+      await backToBatches(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await settled(t.page);
+      await t.page.click('[data-view="signoff"]');
+      await drawShown(2);
+      for (const li of await t.page.locator("[data-sample]").all()) await li.locator('[data-mark="right"]').click();
+      assert.match(await t.page.locator("#br-signoff-why").innerText(), /Ready/);
+      // the backend refuses the sign-off once: the draw it was taken on is dropped
+      await t.page.evaluate(() => { window.__brRefuse = { signOff: "Synthetic refusal: the batch changed under the draw" }; });
+      await t.page.click('[data-act="sign-off"]');
+      await t.page.waitForFunction(() => /Not signed off: Synthetic refusal/.test(document.querySelector("#br-status")?.textContent || ""), null, { timeout: 15000 });
+      await t.page.evaluate(() => { window.__brRefuse = {}; });
+      await t.page.click('[data-view="card"]');
+      await t.page.locator(".br-card").waitFor();
+      await t.page.click('[data-view="signoff"]');
+      await drawShown(3);
+      assert.equal(await t.page.evaluate(() => window.__brDraws), 3);
+      // the new draw is signed off in the same session
+      for (const li of await t.page.locator("[data-sample]").all()) await li.locator('[data-mark="right"]').click();
+      await t.page.click('[data-act="sign-off"]');
+      await t.page.locator('.br-signed[data-signed="true"]').waitFor({ timeout: 15000 });
+      assert.match(await status(t.page), /Saved: the batch is signed off together/);
+      const signed = await t.page.evaluate(() => window.__brStubState().calls.filter((c) => c.name === "signOff").map((c) => c.args.draw));
+      assert.deepEqual(signed, [3], "one sign-off recorded, on the draw taken after the refusal");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
 }
