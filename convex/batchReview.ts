@@ -298,7 +298,9 @@ export const card = query({
       licence: batch.licence,
       review_location: batch.review_location,
       standing: standing ? publicEntry(standing) : null,
-      later_entry: laterRow && laterRow.kind === "later" ? publicEntry(laterRow) : null,
+      // the park's own entry, only while the card is parked: a decision
+      // clears the park (decide) and leaves the later entry in the history
+      later_entry: row.later && laterRow && laterRow.kind === "later" ? publicEntry(laterRow) : null,
     };
   },
 });

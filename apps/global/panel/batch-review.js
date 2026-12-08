@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261208f";
+const CSS_FILE = "./batch-review.css?v=20261208g";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -394,14 +394,14 @@ export function cardHtml(card, at) {
     : card.sampleWrong ? ' · <span data-signed="false">marked wrong in the sample, so not in the sign-off</span>'
     : ' · <span data-signed="false">not in the sign-off</span>';
   const remaining = typeof at.remaining === "number" ? ` · <span class="br-remaining" id="br-remaining" data-remaining="${at.remaining}">${remainingText(at.remaining)}</span>` : "";
-  return `<p class="br-instruction" id="br-instruction"><span class="br-long">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell.</span><span class="br-short">Check the place as the guide says, then answer.</span></p>
-<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${card.seq || at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[shownGroup] || shownGroup)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${parked ? " · Later" : ""}${signed}${remaining}</span></div>
+  return `<div class="br-card-top" id="br-card-top"><p class="br-instruction" id="br-instruction"><span class="br-long">Read the card and check the place as the guide says, then answer: <kbd>y</kbd> yes, <kbd>n</kbd> no, <kbd>u</kbd> can't tell.</span><span class="br-short">Check the place as the guide says, then answer.</span></p>
+<div class="br-card-head"><h3 class="pow-h br-name" id="br-card-title" tabindex="-1">${esc(card.name)}</h3><span class="pow-muted" id="br-card-state">Card ${card.seq || at.index + 1} of ${at.total} · ${esc(GROUP_TEXT[shownGroup] || shownGroup)}${card.decision ? ` · decided: ${esc(DISPOSITION_TEXT[card.decision] || card.decision)}` : ""}${parked ? " · Later" : ""}${signed}${remaining}</span></div></div>
 ${readOnly ? '<p class="br-readonly" role="note">This batch is reviewed on the local screen. You can read its cards here; decide them there.</p>' : ""}
 <div class="br-guides" id="br-guides" aria-busy="${loading}">${guide}</div>
 <section class="br-ask" aria-labelledby="br-question"><p class="br-question" id="br-question"><strong>Is this a place of worship in use now?</strong></p>
 <div class="pow-row br-answers">${answer("yes", "y", "Yes")}${answer("no", "n", "No")}${answer("unsure", "u", "Can't tell")}</div>
 <div class="pow-row br-later-row"><button type="button" class="pow-btn pow-btn-quiet" data-act="later" aria-keyshortcuts="l"${readOnly ? " disabled" : ""}>${parked ? "Undo Later" : "<kbd>l</kbd> Later"}</button><span class="br-later-line" id="br-later-line">${parked ? '<span class="br-long">Parked: last in Needs you until you decide it or undo Later.</span><span class="br-short">Parked, last in Needs you.</span>' : '<span class="br-long">Parks this card with no decision, your evidence as a note; it waits last in Needs you.</span><span class="br-short">Parks it, undecided, last in Needs you.</span>'}</span></div>
-<label class="pow-field br-evidence-field" for="br-evidence">Evidence <kbd>t</kbd> <span class="pow-muted" id="br-evidence-need">${need ? '<span class="br-long">needed: a link or a line, eight characters or more</span><span class="br-short">needed, eight characters or more</span>' : '<span class="br-long">optional for yes; needed for no and can\'t tell</span><span class="br-short">needed for no and can\'t tell</span>'}</span>
+<label class="pow-field br-evidence-field" for="br-evidence"><span class="br-evidence-label">Evidence <kbd>t</kbd> <span class="pow-muted" id="br-evidence-need">${need ? '<span class="br-long">needed: a link or a line, eight characters or more</span><span class="br-short">needed, eight characters or more</span>' : '<span class="br-long">optional for yes; needed for no and can\'t tell</span><span class="br-short">needed for no and can\'t tell</span>'}</span></span>
 <textarea id="br-evidence" rows="2" aria-describedby="br-evidence-need br-evidence-hint" placeholder="${typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches ? "A link, or a line on what you found" : "A link, or a line on what you found. Esc returns to the card; Enter saves an answer waiting for evidence."}"${readOnly ? " disabled" : ""}></textarea></label>
 <p class="br-sr" id="br-evidence-hint">While you type here, keys type text: Esc returns to the card (the text is kept); Enter saves an answer that waits for evidence.</p>
 <p class="br-error" id="br-card-error" role="alert"></p></section>
@@ -761,9 +761,11 @@ export async function openBatchReview(host) {
         // the guide paints now, so the settle guard starts again from here,
         // and a line asking the reviewer to wait for it is cleared
         if (view === "card" && cards[index] && cards[index].ref === ref) {
+          // the wait line goes first: the status line's height changes the
+          // card's room, so the refill measures the room it will keep
+          if (statusEl.textContent === GUIDE_WAIT) say("", "");
           renderCard(true);
           appearedAt = performance.now();
-          if (statusEl.textContent === GUIDE_WAIT) say("", "");
         }
       }).catch(() => { fetching.delete(ref); }));
     }
@@ -838,20 +840,28 @@ export async function openBatchReview(host) {
   // the guide's last line is never under the pinned question box when a card
   // opens: the box's height is measured now (the body keeps that much clear
   // as its scroll padding), and the card scrolls just enough to lift the line
-  // above the box, as far as the guide's first heading stays in view
+  // above the box. the card's name, its state and the instruction are pinned
+  // at the top (.br-card-top), so they always show; the guide scrolls beneath
+  // them only as far as its first heading (and its draft line) stays in view,
+  // or, on a screen too short for the whole guide, as far as its first tick
   let liftToken = 0;
   function liftGuideEnd() {
     const ask = /** @type {HTMLElement | null} */ (body.querySelector(".br-ask"));
     const last = /** @type {HTMLElement | null} */ (body.querySelector("#br-dont li:last-child"));
     const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-why"));
+    const tick = /** @type {HTMLElement | null} */ (body.querySelector(".br-check"));
+    const top = /** @type {HTMLElement | null} */ (body.querySelector(".br-card-top"));
     if (!ask || !last) return;
     const boxH = Math.ceil(ask.getBoundingClientRect().height);
+    const topH = top ? Math.ceil(top.getBoundingClientRect().height) : 0;
     body.style.setProperty("--br-ask-h", `${boxH}px`);
+    body.style.setProperty("--br-top-h", `${topH}px`);
     const view = body.getBoundingClientRect();
-    const need = last.getBoundingClientRect().bottom + 8 - (view.bottom - boxH);
+    const need = last.getBoundingClientRect().bottom + 4 - (view.bottom - boxH);
     if (need <= 0) return;
-    const room = first ? first.getBoundingClientRect().top - view.top : need;
-    body.scrollTop += Math.max(0, Math.min(need, room));
+    const below = (/** @type {HTMLElement | null} */ el) => (el ? el.getBoundingClientRect().top - view.top - topH - 2 : need);
+    const room = below(first);
+    body.scrollTop += Math.max(0, Math.min(need, need <= room ? room : Math.max(room, below(tick))));
   }
 
   // the main map follows the card where tiles are allowed; elsewhere it stays put
@@ -1025,6 +1035,10 @@ export async function openBatchReview(host) {
   function enqueue(p) {
     const here = cards[index];
     const wasNeeds = Boolean(here) && effectiveGroup(here) === "needs_you";
+    // whether the card was parked before this write (applyLocal changes it)
+    const wasParked = Boolean(here && here.later);
+    // the cards loaded so far: those that arrive later are new to the reviewer
+    const known = loadedAll ? null : new Set(cards.map((c) => c.ref));
     const nextRef = cards[index + 1] ? cards[index + 1].ref : null;
     box.add(p);
     applyLocal(p);
@@ -1041,7 +1055,7 @@ export async function openBatchReview(host) {
       const next = nextRef ? cards[at(nextRef)] : null;
       // while later pages load, a parked card or the end of Needs you among
       // the cards loaded so far waits for the rest, so no card is skipped
-      if (next && (!wasNeeds || effectiveGroup(next) === "needs_you") && (loadedAll || !next.later || Boolean(here && here.later))) { index = at(nextRef); renderCard(); }
+      if (next && (!wasNeeds || effectiveGroup(next) === "needs_you") && (loadedAll || !next.later || wasParked)) { index = at(nextRef); renderCard(); }
       else if (wasNeeds && !loadedAll) {
         index = Math.max(0, at(p.ref));
         view = "done";
@@ -1051,9 +1065,16 @@ export async function openBatchReview(host) {
         void loaded.then(() => {
           if (batch !== b || view !== "done" || !body.querySelector("#br-loading-rest")) return;
           const i = cards.findIndex((c) => c.ref === ref);
-          const following = cards[i + 1];
+          const needs = (/** @type {Card | undefined} */ c) => Boolean(c) && effectiveGroup(/** @type {Card} */ (c)) === "needs_you";
+          // the Needs you cards that arrived while the rest loaded come
+          // first, in the panel's order (a card parked here waits behind
+          // them); then the card that followed this one before it moved
+          const arrived = cards.findIndex((c) => known && !known.has(c.ref) && needs(c) && !c.later && !c.decision);
+          const after = nextRef ? cards.findIndex((c) => c.ref === nextRef) : -1;
           view = "card";
-          if (following && effectiveGroup(following) === "needs_you") { index = i + 1; renderCard(); }
+          if (arrived >= 0) { index = arrived; renderCard(); }
+          else if (after >= 0 && needs(cards[after])) { index = after; renderCard(); }
+          else if (needs(cards[i + 1])) { index = i + 1; renderCard(); }
           else { index = Math.max(0, i); renderDone(); }
         });
       }
@@ -1345,10 +1366,17 @@ ${n ? `<p class="br-wrong-back" id="br-wrong-back" data-wrong-back="${n}">${esc(
   function saveMarks() {
     try { localStorage.setItem(marksKey(), JSON.stringify(results)); } catch {}
   }
+  // a sign-off in flight: a second press waits for its answer
+  let signingOff = false;
   /** @param {{ candidate_ref: string }[]} sample */
   async function signOff(sample) {
+    // a draw dropped after a refusal is being drawn again: the button on
+    // screen belongs to the old draw, and a press on it does nothing
+    if (!batch || !draw || signingOff) return;
     const refusal = signOffRefusal({ batch, sample, results });
     if (refusal) { say(`Not signed off: ${refusal}`, "error"); return; }
+    signingOff = true;
+    body.querySelector('[data-act="sign-off"]')?.setAttribute("aria-disabled", "true");
     say("Signing off…", "saving");
     try {
       const wrongRefs = sample.filter((c) => results[c.candidate_ref] === "wrong").map((c) => c.candidate_ref);
@@ -1372,9 +1400,14 @@ ${n ? `<p class="br-wrong-back" id="br-wrong-back" data-wrong-back="${n}">${esc(
       if (view === "signoff") { await renderSignoff(); /** @type {HTMLElement | null} */ (body.querySelector("#br-signoff-title"))?.focus(); }
       void regroup(batch);
     } catch (err) {
-      // a refused sign-off may mean the batch changed under the draw: the next view draws again
+      // a refused sign-off may mean the batch changed under the draw: the
+      // draw is dropped and the sign-off view drawn again in place, so no
+      // control of the old draw stays live
       draw = null;
       say(`Not signed off: ${err instanceof Error ? err.message : String(err)}`, "error");
+      if (view === "signoff") void renderSignoff();
+    } finally {
+      signingOff = false;
     }
   }
 

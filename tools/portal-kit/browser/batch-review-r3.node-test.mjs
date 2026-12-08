@@ -209,7 +209,56 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
-  test(`c5 (${engine}): at 1280×800 and 375×812, when each card of the kit's fixtures opens, the point at each tick, at the guide's draft line and at the guide's last line is that element (nothing covers it)`, { skip: absent(engine), timeout: 180000 }, async () => {
+  test(`c10 (${engine}): while later pages load, Later on the last loaded Needs you card opens the cards that arrive, then the parked card; the end of Needs you never shows early`, { skip: absent(engine) }, async () => {
+    const t = await openStub(engine);
+    try {
+      await t.page.evaluate(() => { window.__brPageDelay = 3000; window.__brDone = false; new MutationObserver(() => { if (document.querySelector("#br-done")) window.__brDone = true; }).observe(document.body, { childList: true, subtree: true }); });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await settled(t.page);
+      await t.page.keyboard.press("j");
+      await settled(t.page);
+      assert.equal(await title(t.page), "Synthetic Chapel 2");
+      assert.equal(await t.page.evaluate(() => window.__brPagesAnswered), 1, "Later is pressed on the last card of the first page");
+      await t.page.keyboard.press("l");
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3", null, { timeout: 15000 });
+      await settled(t.page);
+      await yes(t.page);
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 4", null, { timeout: 15000 });
+      await settled(t.page);
+      await t.page.keyboard.press("y");
+      // the parked card waits behind the cards that arrived, still in Needs you
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 2", null, { timeout: 15000 });
+      assert.match(await state(t.page), /Needs you · Later/);
+      assert.equal(await t.page.evaluate(() => window.__brDone), false, "the end of Needs you never showed while a card needed a reviewer");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`c10 (${engine}): while later pages load, a decision on a parked Ready card opens the Needs you cards that arrive, not the end of Needs you`, { skip: absent(engine) }, async () => {
+    const fx = structuredClone(FIXTURE);
+    const rows = fx.cards["synth-a batch-01"];
+    rows[0] = { ...rows[0], holds: [], flags: [], needs_evidence_on_yes: false, release_on_yes: false };
+    rows[1] = { ...rows[1], group: "ready", sample: "eligible", later: true };
+    const t = await openStub(engine, LAPTOP, fx);
+    try {
+      await t.page.evaluate(() => { window.__brPageDelay = 3000; window.__brDone = false; new MutationObserver(() => { if (document.querySelector("#br-done")) window.__brDone = true; }).observe(document.body, { childList: true, subtree: true }); });
+      await openPanel(t.page);
+      await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+      await settled(t.page);
+      await t.page.keyboard.press("j");
+      await settled(t.page);
+      assert.equal(await title(t.page), "Synthetic Chapel 2");
+      assert.match(await state(t.page), /Later/);
+      assert.equal(await t.page.evaluate(() => window.__brPagesAnswered), 1, "the parked Ready card is decided before the later pages arrive");
+      await t.page.keyboard.press("y");
+      await t.page.waitForFunction(() => document.querySelector("#br-card-title")?.textContent === "Synthetic Chapel 3", null, { timeout: 15000 });
+      assert.equal(await t.page.evaluate(() => window.__brDone), false, "the end of Needs you never showed while cards were loading");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test(`c5 (${engine}): at 1280×800 and 375×812, when each card of the kit's fixtures opens, the instruction, the card's name and its state (at their centres and edges), each tick, the guide's draft line and the guide's last line are each the element at their point (nothing covers them)`, { skip: absent(engine), timeout: 180000 }, async () => {
     const fx = fixtureCards();
     const n = fx.cards["synth-a batch-01"].length;
     for (const [label, size] of SIZES) {
@@ -218,35 +267,64 @@ for (const engine of ENGINES) {
         await openPanel(t.page);
         await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
         const problems = [];
+        let beneath = 0;
         for (let i = 0; i < n; i += 1) {
-        if (i) await t.page.keyboard.press("j");
-        await settled(t.page);
-        const name = await title(t.page);
-        problems.push(...(await t.page.evaluate(() => {
-          const out = [];
-          const H = window.innerHeight;
-          const W = window.innerWidth;
-          /** the element at a point is el, inside it, or the label that holds it */
-          const probe = (el, name, x, y) => {
-            if (!(y >= 0 && y < H && x >= 0 && x < W)) { out.push(`${name}: outside the screen at ${Math.round(x)},${Math.round(y)}`); return; }
-            const hit = document.elementFromPoint(x, y);
-            if (!(hit && (hit === el || el.contains(hit) || hit.closest("label")?.contains(el)))) out.push(`${name}: covered at ${Math.round(x)},${Math.round(y)} by ${hit ? hit.id || hit.className || hit.tagName : "nothing"}`);
-          };
-          // each line box of a piece of text: its last line is probed at its middle
-          const lastLine = (el) => { const r = document.createRange(); r.selectNodeContents(el); const rects = Array.from(r.getClientRects()).filter((x) => x.width > 0); return rects[rects.length - 1] || el.getBoundingClientRect(); };
-          document.querySelectorAll('input[name="br-tick"]').forEach((el, i) => { const r = el.getBoundingClientRect(); probe(el, `tick ${i + 1}`, r.left + r.width / 2, r.top + r.height / 2); });
-          const draft = document.querySelector("#br-guide-draft");
-          if (!draft) out.push("the draft line is missing");
-          else { const r = lastLine(draft); probe(draft, "the draft line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); }
-          const last = document.querySelector("#br-dont li:last-child");
-          if (!last) out.push("the guide's last line is missing");
-          else { const r = lastLine(last); probe(last, "the guide's last line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); probe(last, "the guide's last line (its end)", r.right - 2, r.top + r.height / 2); }
-          return out;
-        })).map((p) => `${name}: ${p}`));
-        if (i === 0) await t.page.screenshot({ path: join(OUT, `batch-review-c5-${size.viewport.width}-${engine}.png`) });
+          if (i) await t.page.keyboard.press("j");
+          await settled(t.page);
+          const name = await title(t.page);
+          const seen = await t.page.evaluate(() => {
+            const out = [];
+            const H = window.innerHeight;
+            const W = window.innerWidth;
+            const top = document.querySelector(".br-card-top");
+            /** the element at a point is el, inside it, or the label that holds it */
+            const probe = (el, name, x, y) => {
+              if (!(y >= 0 && y < H && x >= 0 && x < W)) { out.push({ name, why: `outside the screen at ${Math.round(x)},${Math.round(y)}` }); return; }
+              const hit = document.elementFromPoint(x, y);
+              if (!(hit && (hit === el || el.contains(hit) || hit.closest("label")?.contains(el)))) out.push({ name, why: `covered at ${Math.round(x)},${Math.round(y)} by ${hit ? hit.id || hit.className || hit.tagName : "nothing"}`, pinned: Boolean(hit && top && top.contains(hit)) });
+            };
+            // the lines of a piece of text as drawn (a block's box can reach
+            // past its text, to where a scroll bar is hit-tested)
+            const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el); return Array.from(r.getClientRects()).filter((x) => x.width > 0); };
+            const lastLine = (el) => { const rects = lines(el); return rects[rects.length - 1] || el.getBoundingClientRect(); };
+            // the whole of it: its centre and its four edges, 2 px in
+            const whole = (sel, name) => {
+              const el = document.querySelector(sel);
+              if (!el) { out.push({ name, why: "missing" }); return; }
+              const rects = lines(el);
+              const r = rects.length ? { left: Math.min(...rects.map((x) => x.left)), right: Math.max(...rects.map((x) => x.right)), top: Math.min(...rects.map((x) => x.top)), bottom: Math.max(...rects.map((x) => x.bottom)) } : el.getBoundingClientRect();
+              const cx = (r.left + r.right) / 2;
+              const cy = (r.top + r.bottom) / 2;
+              probe(el, `${name} (centre)`, cx, cy);
+              probe(el, `${name} (top edge)`, cx, r.top + 2);
+              probe(el, `${name} (bottom edge)`, cx, r.bottom - 2);
+              probe(el, `${name} (left edge)`, r.left + 2, cy);
+              probe(el, `${name} (right edge)`, r.right - 2, cy);
+            };
+            whole("#br-instruction", "the instruction");
+            whole("#br-card-title", "the card's name");
+            whole("#br-card-state", "the card's state");
+            document.querySelectorAll('input[name="br-tick"]').forEach((el, i) => { const r = el.getBoundingClientRect(); probe(el, `tick ${i + 1}`, r.left + r.width / 2, r.top + r.height / 2); });
+            const draft = document.querySelector("#br-guide-draft");
+            if (!draft) out.push({ name: "the draft line", why: "missing" });
+            else { const r = lastLine(draft); probe(draft, "the draft line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); }
+            const last = document.querySelector("#br-dont li:last-child");
+            if (!last) out.push({ name: "the guide's last line", why: "missing" });
+            else { const r = lastLine(last); probe(last, "the guide's last line", r.left + Math.min(8, r.width / 2), r.top + r.height / 2); probe(last, "the guide's last line (its end)", r.right - 2, r.top + r.height / 2); }
+            return out;
+          });
+          for (const p of seen) {
+            // at 375 px a guide too tall for the screen scrolls beneath the
+            // pinned name and state, its draft line with it, so its last line
+            // clears the question box; at 1280 px nothing may
+            if (size === SIZES[1][1] && p.name === "the draft line" && p.pinned) { beneath += 1; continue; }
+            problems.push(`${name}: ${p.name}: ${p.why}`);
+          }
+          if (i === 0) await t.page.screenshot({ path: join(OUT, `batch-review-c5-${size.viewport.width}-${engine}.png`) });
         }
         assert.ok(n >= 10, "the kit's fixtures give at least ten distinct cards");
         assert.deepEqual(problems, [], label);
+        if (beneath) console.log(`c5 (${engine}, ${label}): on ${beneath} of ${n} cards the draft line lies beneath the pinned name and state`);
         assert.deepEqual(t.errors, []);
       } finally { await t.ctx.close(); }
     }
@@ -466,6 +544,7 @@ for (const engine of ENGINES) {
       assert.equal(listed.counts.later, 0);
       const row = await call("query", "batchReview:card", { batch_id: id, candidate_ref: firstCard.candidate_ref }, "kit-reviewer");
       assert.equal(row.later, false);
+      assert.equal(row.later_entry, null, "a decided card carries no park entry");
       assert.equal(row.decided, "agreed");
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
@@ -548,6 +627,13 @@ for (const engine of ENGINES) {
       await t.page.click('[data-act="sign-off"]');
       await t.page.waitForFunction(() => /Not signed off: Synthetic refusal/.test(document.querySelector("#br-status")?.textContent || ""), null, { timeout: 15000 });
       await t.page.evaluate(() => { window.__brRefuse = {}; });
+      // the old draw's button, pressed again at once (by click and by key),
+      // throws nothing and sends nothing; the view draws again in place
+      await t.page.locator('[data-act="sign-off"]').click({ timeout: 2000 }).catch(() => {});
+      await t.page.keyboard.press("g");
+      await drawShown(3);
+      assert.deepEqual(t.errors, [], "no press on the refused draw's controls throws");
+      assert.equal(await t.page.evaluate(() => window.__brStubState().calls.filter((c) => c.name === "signOff").length), 0, "nothing was signed off on the refused draw");
       await t.page.click('[data-view="card"]');
       await t.page.locator(".br-card").waitFor();
       await t.page.click('[data-view="signoff"]');

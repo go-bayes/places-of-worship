@@ -4,7 +4,10 @@
 /* opaque, and above the map's bars: nothing of the map shows through */
 .br-pane { width: min(600px, 96vw); padding: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); z-index: 60; }
 .br-head { padding: 10px 12px 6px; border-bottom: 1px solid var(--chrome-line); background: var(--surface); flex: none; }
-.br-body { padding: 8px 12px 0; overflow-y: auto; flex: 1 1 auto; min-height: 0; scroll-padding-bottom: calc(var(--br-ask-h, 0px) + 8px); }
+.br-body { padding: 8px 12px 0; overflow-y: auto; flex: 1 1 auto; min-height: 0; scroll-padding-top: calc(var(--br-top-h, 0px) + 4px); scroll-padding-bottom: calc(var(--br-ask-h, 0px) + 8px); }
+/* the instruction, the card's name and its state stay at the top of the
+   card's scroll, opaque over the guide that scrolls beneath them */
+.br-card-top { position: sticky; top: 0; z-index: 2; margin: -8px -12px 0; padding: 8px 12px 2px; background: var(--surface); border-bottom: 1px solid var(--chrome-line); }
 .br-body::after { content: ""; display: block; height: 16px; }
 .br-short { display: none; }
 .br-views { gap: 6px; flex-wrap: wrap; margin: 4px 0; }
@@ -21,8 +24,9 @@
 .br-hold-row[data-held="true"] .br-hold-line { color: var(--ink); font-weight: 600; }
 .br-hold-form .pow-row { gap: 8px; }
 .br-instruction { margin: 4px 0 8px; font-size: var(--fs-chrome); color: var(--ink); }
+.br-card-top .br-instruction { margin: 0 0 4px; font-size: var(--fs-chrome-xs); }
 .br-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.br-name { margin: 4px 0; font-size: 1.15rem; }
+.br-name { margin: 2px 0; font-size: 1.15rem; }
 .br-licence { margin: 2px 0 6px; font-size: var(--fs-chrome-xs); color: var(--ink); }
 .br-readonly { border: 1px dashed var(--caution); border-radius: var(--r-sm); padding: 6px 8px; }
 /* the question, the answers, Later and the evidence stay at the foot of the
@@ -52,13 +56,13 @@
 .br-fix { margin: 6px 0; padding: 8px; border: 1px solid var(--action); border-radius: var(--r-md); }
 .br-fix .pow-row { gap: 8px; flex-wrap: wrap; }
 .br-fix .pow-field { flex: 1 1 10rem; }
-.br-guides { margin: 4px 0; }
-.br-guide h4, .br-guides > h4, .br-checks legend { margin: 6px 0 2px; font-size: var(--fs-chrome); color: var(--ink); font-weight: 600; }
+.br-guides { margin: 2px 0; }
+.br-guide h4, .br-guides > h4, .br-checks legend { margin: 3px 0 1px; font-size: var(--fs-chrome); color: var(--ink); font-weight: 600; }
 .br-guide-loading { margin: 8px 0; padding: 8px; border: 1px dashed var(--chrome-line); border-radius: var(--r-sm); color: var(--ink); }
 .br-guide ul { margin: 0; padding-left: 1.2rem; }
-.br-guide li { margin: 2px 0; font-size: var(--fs-chrome); }
+.br-guide li { margin: 0; font-size: var(--fs-chrome); }
 .br-checks { border: 0; padding: 0; margin: 0; }
-.br-check { display: flex; align-items: flex-start; gap: 8px; min-height: 30px; padding: 3px 0; font-size: var(--fs-chrome); color: var(--ink); cursor: pointer; }
+.br-check { display: flex; align-items: flex-start; gap: 8px; min-height: 30px; padding: 1px 0; font-size: var(--fs-chrome); color: var(--ink); cursor: pointer; }
 .br-check input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--action); }
 .br-draft { font-style: italic; font-weight: 400; color: var(--muted); font-size: var(--fs-chrome-xs); }
 .br-later-row { align-items: center; gap: 8px; margin: 6px 0; font-size: var(--fs-chrome-xs); flex-wrap: nowrap; }
@@ -107,9 +111,13 @@
   .br-head .pow-row { margin: 0; }
   .br-hold { margin: 0; }
   .br-ask .br-answers, .br-ask .br-later-row, .br-ask .br-evidence-field { margin: 2px 0; }
+  /* the evidence's label beside its box, so the box at the foot is one row
+     shorter and the card's guide has that much more room */
+  .br-ask .br-evidence-field { display: grid; grid-template-columns: 7.5rem 1fr; align-items: center; column-gap: 6px; }
+  .br-evidence-label { font-size: var(--fs-chrome-xs); line-height: 1.2; }
   .br-ask { padding: 4px 8px; margin: 4px 0; }
   .br-question { margin: 0 0 2px; font-size: 1rem; }
-  .br-guide h4, .br-guides > h4, .br-checks legend { margin: 4px 0 2px; }
+  .br-guide h4, .br-guides > h4, .br-checks legend { margin: 3px 0 1px; }
   .br-head .pow-queue-head { gap: 6px; margin: 0; flex-wrap: nowrap; }
   .br-head h2 { font-size: 1rem; margin: 0; }
   .br-head .pow-btn { min-height: 32px; padding: 0 8px; font-size: var(--fs-chrome-xs); }
@@ -124,7 +132,9 @@
   .br-status { order: 3; border-bottom: 0; border-top: 1px solid var(--chrome-line); font-size: var(--fs-chrome-xs); }
   .br-body { order: 2; padding: 6px 10px 0; }
   .br-instruction { margin: 2px 0 4px; }
-  .br-name { font-size: 1.05rem; margin: 2px 0; }
+  .br-card-top { margin: -6px -10px 0; padding: 4px 10px 2px; }
+  .br-card-top .br-instruction { margin: 0 0 4px; }
+  .br-name { font-size: 1.05rem; margin: 1px 0; }
   .br-facts > div, .br-details-list > div { grid-template-columns: 1fr; }
   .br-answer { flex: 1 1 0; min-width: 0; }
   .br-check { min-height: 44px; }
