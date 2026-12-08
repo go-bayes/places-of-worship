@@ -287,6 +287,9 @@ const FILE_CONTENT_TYPES: Record<string, string> = {
 
 const V2_PLACE_FILENAMES: ReadonlySet<string> = new Set(["place_year_states.jsonl", "community_use_links.jsonl", "place_links.jsonl", "place_registry.jsonl"]);
 
+// the open cases of a full export only (open_case_scope "full"); an analysis
+// bundle neither declares nor serves the member
+const OPEN_CASES_FILENAME = "open_cases.jsonl";
 const FILE_KEYS: Record<string, string> = {
   "export_manifest.json": "export_manifest_json",
   "tasks.jsonl": "tasks_jsonl",
@@ -387,6 +390,7 @@ type BuiltFile = { text: string; content_type: string; sha256: string; byte_leng
 function flattenFiles(filesByFilename: Record<string, BuiltFile>): Record<string, string> {
   const flat: Record<string, string> = {};
   for (const [filename, key] of Object.entries(FILE_KEYS)) {
+    if (filename === OPEN_CASES_FILENAME && filesByFilename[filename] === undefined) continue;
     flat[key] = filesByFilename[filename]?.text ?? "";
   }
   return flat;
@@ -2452,7 +2456,7 @@ export const getExportBundle = action({
       // served empty, so materialising it adds no undeclared file
       const flat: Record<string, string> = {};
       for (const [filename, key] of Object.entries(FILE_KEYS)) {
-        if (V2_PLACE_FILENAMES.has(filename) && filesByFilename[filename] === undefined) continue;
+        if ((V2_PLACE_FILENAMES.has(filename) || filename === OPEN_CASES_FILENAME) && filesByFilename[filename] === undefined) continue;
         flat[key] = filesByFilename[filename] ?? "";
       }
 

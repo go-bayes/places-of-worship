@@ -2376,3 +2376,52 @@ test("retrieval refuses a stored v2 batch missing a member its contract requires
   const served = await getExportBundle._handler(actionCtx(w, storage), { exportBatchId: w.batch.export_batch_id });
   assert.equal(served.disposition.verified, true);
 });
+
+// a full export (open_case_scope "full") carries open_cases.jsonl, built from
+// the stored cases with their withholding fields and applied requests; an
+// analysis export neither declares nor serves it
+test("a full export freezes open_cases.jsonl from the stored cases; an analysis export carries no open cases", async () => {
+  const OPEN_CASE_SCREEN_VERSION = (await import("./lib/openCaseContract.ts")).OPEN_CASE_SCREEN_VERSION;
+  const seedCases = async (w) => {
+    for (const t of ["open_cases", "open_case_requests", "place_changes"]) w.rows[t] ??= [];
+    const base = { origin: "lead", area_label: "Synthetic Bay", tradition: "christian", country_code: "NZ", location: { lat: -41.2345678, lon: 174.7654321 }, location_precision: "area", radius_m: 4000, venue_type: "worship_building", source_withholds: false, sensitivity_queue: "none", worship_prohibited: false, reasons: ["not_yet_checked"], credit: { kind: "source", key: "synthetic" }, screen: { version: OPEN_CASE_SCREEN_VERSION, outcome: "public", codes: [], at: 0 }, state: "open", created_at: Date.UTC(2026, 11, 8) };
+    await w.db.insert("open_cases", { ...base, case_serial: 1, name: "Synthetic Chapel Alder", source_ref: "synthetic:1" });
+    await w.db.insert("open_cases", { ...base, case_serial: 2, name: "Synthetic Chapel Birch", source_ref: "synthetic:2" });
+    await w.db.insert("open_cases", { ...base, case_serial: 3, name: "Synthetic Chapel Cedar", source_ref: "synthetic:3", source_withholds: true });
+    await w.db.insert("open_cases", { ...base, case_serial: 4, name: "Synthetic Chapel Daphne", source_ref: "synthetic:4", state: "held" });
+    await w.db.insert("open_case_requests", { kind: "mask", case_serial: 2, state: "applied", created_at: 0 });
+  };
+  const full = await scene({ country: "NZ" });
+  await seedCases(full);
+  const pi = await full.addUser("pi-subject", ["pi"]);
+  const admin2 = await full.addUser("admin-subject-2", ["admin"]);
+  await reviewAndAccept(full, { pi });
+  const batch = await createExportBatch._handler(full.as(admin2), { countryCode: "NZ", taskIds: ["task_1"], openCaseScope: "full" });
+  const storage = fakeStorage();
+  const frozen = await freezeExportBatch._handler(actionCtx(full, storage), { exportBatchId: batch.export_batch_id });
+  assert.equal(frozen.status, "frozen");
+  const bundle = await getExportBundle._handler(actionCtx(full, storage), { exportBatchId: batch.export_batch_id });
+  assert.equal(bundle.disposition.verified, true);
+  assert.equal(bundle.export_manifest.open_case_scope, "full");
+  assert.ok(bundle.export_manifest.files.some((f) => f.filename === "open_cases.jsonl"));
+  const rows = bundle.files.open_cases_jsonl.trim().split("\n").map((l) => JSON.parse(l));
+  assert.deepEqual(rows.map((r) => r.case_id), ["oc-1", "oc-2"], "a withheld or held case is exported");
+  assert.equal(rows[0].state, "open_case");
+  assert.equal(rows[0].source_withholds, false);
+  assert.equal(rows[1].name, null, "the masked case is named");
+  assert.deepEqual(rows[1].community_requests, ["mask"]);
+  assert.deepEqual(rows[0].credit, { kind: "source", key: "synthetic", label: "a synthetic test source" });
+
+  const analysis = await scene({ country: "NZ" });
+  await seedCases(analysis);
+  const pi2 = await analysis.addUser("pi-subject", ["pi"]);
+  const admin3 = await analysis.addUser("admin-subject-2", ["admin"]);
+  await reviewAndAccept(analysis, { pi: pi2 });
+  const plain = await createExportBatch._handler(analysis.as(admin3), { countryCode: "NZ", taskIds: ["task_1"] });
+  const storage2 = fakeStorage();
+  await freezeExportBatch._handler(actionCtx(analysis, storage2), { exportBatchId: plain.export_batch_id });
+  const served = await getExportBundle._handler(actionCtx(analysis, storage2), { exportBatchId: plain.export_batch_id });
+  assert.equal(served.export_manifest.open_case_scope, undefined);
+  assert.equal(served.export_manifest.files.some((f) => f.filename === "open_cases.jsonl"), false);
+  assert.equal("open_cases_jsonl" in served.files, false);
+});
