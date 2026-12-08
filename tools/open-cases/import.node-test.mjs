@@ -74,9 +74,10 @@ test("the shape checks refuse a malformed case, naming no value", () => {
   bad.cases[6].radius_m = 0;
   bad.cases[7].credit = { kind: "contributor", label: "someone" };
   delete bad.cases[8].location;
-  bad.cases[9].source_withholds = "no";
+  bad.cases[10].source_withholds = "no";
+  bad.cases[9].status = "possible";
   const problems = checkImport(bad, stub, { synthetic: true });
-  for (const want of [/case 1: rated neither yes nor probably/, /case 2: a street case placed/, /case 3: a reason the contract does not list/, /case 4: an unknown key/, /case 6: a source reference named twice/, /case 7: an area or street case without a radius/, /case 8: a lead's credit/, /case 9: lacks location/, /case 10: a withholding flag/]) {
+  for (const want of [/case 1: rated neither yes nor probably/, /case 2: a street case placed/, /case 3: a reason the contract does not list/, /case 4: an unknown key/, /case 6: a source reference named twice/, /case 7: an area or street case without a radius/, /case 8: a lead's credit/, /case 9: lacks location/, /case 11: a withholding flag/, /case 10: a status that is not/]) {
     assert.ok(problems.some((p) => want.test(p)), String(want));
   }
   assert.ok(!problems.join("\n").includes("Synthetic"), "a problem names a value");
@@ -84,6 +85,17 @@ test("the shape checks refuse a malformed case, naming no value", () => {
   real.cases[0].source_ref = "web:abc";
   assert.ok(checkImport(real, stub, { synthetic: true }).some((p) => /not synthetic/.test(p)));
   assert.deepEqual(checkImport({ schema: "other" }, stub), ["not a open-case-import/1 file"]);
+});
+
+test("a historic case is area precision only, and an uncertain case carries evidence_thin", () => {
+  const f = fixture();
+  const h = f.cases.findIndex((c) => c.status === "historic");
+  f.cases[h].location_precision = "street";
+  const u = f.cases.findIndex((c) => c.status === "uncertain");
+  f.cases[u].reasons = ["not_yet_checked", "location_coarse"];
+  const problems = checkImport(f, stub, { synthetic: true });
+  assert.ok(problems.some((p) => p === "case " + (h + 1) + ": a historic case at any precision but area"));
+  assert.ok(problems.some((p) => p === "case " + (u + 1) + ": an uncertain case without evidence_thin"));
 });
 
 test("an area case placed by anything but its area's point is refused; a held street centroid passes", () => {
@@ -99,8 +111,9 @@ test("with the screen, each withheld category is held and a marae and a whare ka
   const { calls, summary } = await planImport(FIXTURE, { screen });
   const sent = calls.flatMap((c) => c.args.cases);
   const refs = sent.map((c) => c.source_ref).sort();
-  assert.deepEqual(refs, ["fx-area-01", "fx-marae-01", "fx-street-01", "fx-wharekarakia-01"]);
-  assert.equal(summary.public, 4);
+  assert.deepEqual(refs, ["fx-area-01", "fx-historic-01", "fx-marae-01", "fx-street-01", "fx-wharekarakia-01"]);
+  assert.equal(summary.public, 5);
+  assert.deepEqual(summary.status, { historic: 1, uncertain: 3, unverified: 1 });
   assert.equal(summary.held, 6);
   // each withheld sentinel is held for its own reason alone
   const expected = { "fx-home-01": ["private_home"], "fx-withheld-01": ["source_withholds"], "fx-sensitive-01": ["sensitivity_private"], "fx-concealed-01": ["worship_concealed"], "fx-jurisdiction-01": ["jurisdiction_not_cleared"], "fx-unclassifiable-01": ["unclassifiable"] };
