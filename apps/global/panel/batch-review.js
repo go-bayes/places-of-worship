@@ -807,7 +807,23 @@ export async function openBatchReview(host) {
     if (!refill) /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"))?.focus({ preventScroll: false });
     else if (focusId) /** @type {HTMLElement | null} */ (body.querySelector(`#${focusId}`))?.focus({ preventScroll: true });
     // a card opening, or its guide arriving before the reviewer has scrolled
-    if (card.full && (!refill || scrolled === 0)) liftGuideEnd();
+    if (card.full && (!refill || scrolled === 0)) liftSoon(card.ref);
+  }
+
+  // lifted now, and again once layout settles (a late font or focus scroll
+  // can move the guide after the first measure), unless the reviewer has
+  // scrolled or moved on since
+  function liftSoon(/** @type {string} */ ref) {
+    liftGuideEnd();
+    let top = body.scrollTop;
+    const again = () => {
+      if (view !== "card" || !cards[index] || cards[index].ref !== ref || body.scrollTop !== top) return;
+      liftGuideEnd();
+      top = body.scrollTop;
+    };
+    requestAnimationFrame(() => requestAnimationFrame(again));
+    setTimeout(again, 150);
+    setTimeout(again, 400);
   }
 
   // the guide's last line is never under the pinned question box when a card
