@@ -43,7 +43,10 @@ export const SYNTHETIC = /^fx-/;
 // only leads rated yes or probably become open cases
 export const ELIGIBLE_RATINGS = ["yes", "probably"];
 // the keys a case may carry, and the ones planned (sent); "private" stays behind
-export const CASE_KEYS = ["source_ref", "name", "area_label", "tradition", "country_code", "location", "location_precision", "radius_m", "placement", "venue_type", "source_withholds", "sensitivity_queue", "worship_prohibited", "rating", "reasons", "credit"];
+export const CASE_KEYS = ["source_ref", "name", "area_label", "tradition", "country_code", "location", "location_precision", "radius_m", "placement", "venue_type", "source_withholds", "sensitivity_queue", "worship_prohibited", "rating", "status", "reasons", "credit"];
+// the status indicator: every case sits under the one switch for uncertain, unverified and historic
+// places; a historic case is drawn with the former and possible places, at area precision only
+export const STATUSES = ["unverified", "uncertain", "historic"];
 export const SENT_KEYS = CASE_KEYS.filter((k) => k !== "rating");
 const PLACEMENT_KEYS = ["method", "by", "at", "source"];
 export const STREET_METHODS = ["area_point", "street_centroid"];
@@ -163,6 +166,9 @@ export function checkImport(payload, screen, { synthetic = false } = {}) {
     seen.add(c.source_ref);
     if (synthetic && !SYNTHETIC.test(String(c.source_ref))) problems.push(at + ": the fixture holds a case that is not synthetic (fx-)");
     if (!ELIGIBLE_RATINGS.includes(c.rating)) problems.push(at + ": rated neither yes nor probably");
+    if (!STATUSES.includes(c.status)) problems.push(at + ": a status that is not unverified, uncertain or historic");
+    else if (c.status === "historic" && c.location_precision !== "area") problems.push(at + ": a historic case at any precision but area");
+    else if (c.status === "uncertain" && Array.isArray(c.reasons) && !c.reasons.includes("evidence_thin")) problems.push(at + ": an uncertain case without evidence_thin");
     if (!c.location || !isNum(c.location.lat) || !isNum(c.location.lon) || Math.abs(c.location.lat) > 90 || Math.abs(c.location.lon) > 180) problems.push(at + ": no usable point");
     if (screen && !screen.LOCATION_PRECISIONS.includes(c.location_precision)) problems.push(at + ": an unknown location precision");
     const coarse = c.location_precision === "area" || c.location_precision === "street";
@@ -215,6 +221,8 @@ export function summarise(screened) {
     held: screened.length - pub.length,
     held_by_code: tally((s) => (s.outcome === "public" ? [] : s.codes)),
     precision: tally((s) => (s.outcome === "public" ? s.sent.location_precision : [])),
+    status: tally((s) => (s.outcome === "public" ? s.sent.status : [])),
+    held_by_status: tally((s) => (s.outcome === "public" ? [] : s.sent.status)),
     reasons: tally((s) => (s.outcome === "public" ? s.sent.reasons : [])),
     screen_version: screened[0]?.version ?? null,
   };

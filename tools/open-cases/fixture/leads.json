@@ -26,6 +26,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -64,6 +65,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "yes",
+      "status": "unverified",
       "reasons": [
         "not_yet_checked",
         "location_street"
@@ -101,6 +103,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -139,6 +142,46 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse",
+        "evidence_thin"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic"
+      },
+      "private": {
+        "evidence_urls": [
+          "https://example.org/synthetic"
+        ]
+      }
+    },
+    {
+      "source_ref": "fx-historic-01",
+      "name": "Synthetic Chapel Kowhai",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location": {
+        "lat": -41.5,
+        "lon": 173.25
+      },
+      "location_precision": "area",
+      "radius_m": 4000,
+      "placement": {
+        "method": "area_point",
+        "by": "import",
+        "at": "2026-12-08",
+        "source": "synthetic area point"
+      },
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "rating": "probably",
+      "status": "historic",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -177,6 +220,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -215,6 +259,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -253,6 +298,7 @@
       "sensitivity_queue": "private",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -291,6 +337,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": true,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -329,6 +376,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -367,6 +415,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
@@ -405,6 +454,7 @@
       "sensitivity_queue": "none",
       "worship_prohibited": false,
       "rating": "probably",
+      "status": "uncertain",
       "reasons": [
         "not_yet_checked",
         "location_coarse",
