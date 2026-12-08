@@ -248,10 +248,11 @@ async function as29(who, kind, path, args) {
   return api29(who, kind, path, kind === "mutation" ? { expectedUserKey: keys29.get(who), ...args } : args);
 }
 async function proposeNew29(who) {
-  // inland canterbury and otago, on land for c3's outline check
-  const location = { lat: Number((-44.5 + Math.random() * 0.8).toFixed(6)), lon: Number((170.0 + Math.random() * 1.0).toFixed(6)) };
+  // a tradition on an existing map place: lane 1. (a new place's typed name
+  // goes to lane 2 for its own confirmation, so a new place never filled
+  // lane 1, and these checks leaned on the lane-1 changes earlier tests left)
   const id = `r29${Date.now()}${Math.random().toString(16).slice(2, 10)}`;
-  return as29(who, "mutation", "placeChanges:propose", { clientSubmissionId: id, placeKey: "new", placeLabel: `Fixture Regress Chapel ${id.slice(-6)}`, location, baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: "Signboard and parish notice read so" }], nearbyKnown: [] });
+  return as29(who, "mutation", "placeChanges:propose", { clientSubmissionId: id, placeKey: `osm:n${Math.floor(Math.random() * 1e12) + 1}`, baseVersion: "v0", basis: "https://example.org/parish-notice", proposal: [{ facet: "tradition", value: "christian", reason: "Signboard and parish notice read so" }] });
 }
 // every open lane-1 change, paged, as the reviewer sees it
 async function laneOne(who) {
@@ -330,9 +331,8 @@ test("a3 check (laptop): the lane-1 count the reviewer sees equals the items N c
   // one lane-1 change the reviewer proposed: open in lane 1, but not one the
   // reviewer may decide
   await proposeNew29("kit-reviewer");
-  // lane 1 holds a change the reviewer may decide, whatever earlier runs
-  // released (a release empties lane 1, and an empty lane has no item to reach)
-  if (!(await laneOne("kit-reviewer")).items.some((c) => !c.blocked)) await proposeNew29("kit-ra");
+  // and changes the reviewer may decide, whatever earlier tests left in lane 1
+  for (let n = (await laneOne("kit-reviewer")).items.filter((c) => !c.blocked).length; n < 3; n += 1) await proposeNew29("kit-ra");
   const { count, items } = await laneOne("kit-reviewer");
   const decidable = items.filter((c) => !c.blocked).length;
   assert.equal(decidable, items.length, "a lane read lists only what the reviewer can decide");
