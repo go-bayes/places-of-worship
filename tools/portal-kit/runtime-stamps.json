@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261213z",
+  "sw_version": "20261214a",
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
@@ -63,9 +63,9 @@
     },
     "apps/regions/_shared/open-cases.js": {
       "stamps": [
-        "20261213y"
+        "20261214a"
       ],
-      "sha256": "12cbc0ffce3724195e88e6f73eae26f69176e049716cf697801d7bc317802548"
+      "sha256": "11076f091e77d668b39abc3c9e70015de2e108192a1db613c5405f6674198171"
     },
     "apps/regions/_shared/overview.css": {
       "stamps": [
@@ -93,9 +93,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261213z"
+        "20261214a"
       ],
-      "sha256": "4ed94ae743c67fdd806709dd1e2606ac4be0adfe91411cc27e4be4e6f60328a0"
+      "sha256": "fc78c878f03be502b7c923e1a365ad57c036789f2eb39707cce9076323c5d3cc"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [

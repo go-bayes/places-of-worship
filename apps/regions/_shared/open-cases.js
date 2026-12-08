@@ -343,6 +343,8 @@ export function reconcileShown(shown, cases) {
 }
 // how often, at most, the layer asks whether its cases are stale
 export const FRESH_CHECK_MS = 60000;
+// after a failed reload once the epoch moved: the waits before each retry
+export const RETRY_MS = Object.freeze([1000, 2000, 4000, 8000, 16000, 30000, 60000]);
 async function sendMutation(backend, path, args, token, fetchImpl = fetch) {
   const headers = { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
@@ -589,6 +591,11 @@ export function start(host) {
   let epoch = null;         // the epoch the cases in hand were drawn at
   let shown = null;         // the card or list open: { kind, id | ids, key, sig }
   let checkedAt = 0;
+  // set when the epoch moved and no fresh read has succeeded since: a failed
+  // reload then hides every case in hand and tries again, backing off
+  let staleSince = 0;
+  let retryTimer = null;
+  let retries = 0;
   let freshTimer = 0;
   let inFlight = 0;
   let cases = new Map();
@@ -675,12 +682,31 @@ export function start(host) {
       loaded = want;
       epoch = got.epoch;
       checkedAt = Date.now();
+      staleSince = 0;
+      retries = 0;
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
       draw();
       settleShown();
       if (returnTo && cases.has(returnTo)) { const id = returnTo; returnTo = null; openCase(id); }
     } catch (err) {
       console.warn("open cases did not load", err);
+      if (ticket === inFlight && staleSince) { hideStale(); retryLater(); }
     }
+  }
+  // fails closed: the cases in hand were drawn before the epoch moved, so
+  // any of them may have been removed or masked since; none stays drawn
+  function hideStale() {
+    if (!cases.size) return;
+    cases = new Map();
+    draw();
+    settleShown();
+  }
+  function retryLater() {
+    if (retryTimer) return;
+    const ms = RETRY_MS[Math.min(retries, RETRY_MS.length - 1)];
+    retries += 1;
+    retryTimer = setTimeout(() => { retryTimer = null; if (on && staleSince) { loaded = null; void load(); } }, ms);
+    if (retryTimer && typeof retryTimer === "object" && typeof retryTimer.unref === "function") retryTimer.unref();
   }
   // a card or list left open over a case that changed or left the layer:
   // redrawn from the fresh cases, or closed with a word to a screen reader
@@ -711,7 +737,7 @@ export function start(host) {
     checkedAt = Date.now();
     try {
       const now = await fetchEpoch(host.backend);
-      if (now && now !== epoch) { loaded = null; await load(); }
+      if (now && now !== epoch) { staleSince = Date.now(); loaded = null; await load(); }
     } catch (err) {
       console.warn("open cases: freshness check failed", err);
     }

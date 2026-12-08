@@ -277,6 +277,42 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     await ctl.checkFresh();
     assert.equal(fetched, 4, "a screen-version change fetches again");
     assert.equal(ctl.count(), 0);
+    // a failed reload after the epoch moved fails closed: the case removed on
+    // the server is not left drawn, its card closes, and the reload is tried
+    // again until a fresh read succeeds
+    world = { epoch: "open-case-screen.v3:dddd", cases: [exactCase] };
+    await ctl.checkFresh();
+    assert.equal(ctl.count(), 1);
+    click({ point: { x: 1, y: 1 }, features: [{ properties: { id: "oc-4" }, geometry: { coordinates: [174.78, -41.3] } }] });
+    const failFetch = globalThis.fetch;
+    let failing = true;
+    globalThis.fetch = async (url, init) => {
+      if (failing && JSON.parse(init.body).path === oc.CONTRACT.query) { fetched += 1; throw new Error("network down"); }
+      return failFetch(url, init);
+    };
+    const closedBefore = removed;
+    world = { epoch: "open-case-screen.v3:eeee", cases: [] };
+    const fetchedBefore = fetched;
+    await ctl.checkFresh();
+    assert.equal(fetched, fetchedBefore + 1, "the reload was tried");
+    assert.equal(ctl.count(), 0, "a failed reload leaves no stale case drawn");
+    assert.equal(sources[oc.OC_SOURCES.points].data.features.length, 0, "the removed case's mark is gone");
+    assert.ok(removed > closedBefore, "its open card is closed");
+    assert.equal(said[said.length - 1], "That place is no longer shown on the map.");
+    assert.equal(oc.RETRY_MS[0], 1000);
+    // the retry after the first wait fails as well, then one succeeds
+    await new Promise((r) => setTimeout(r, oc.RETRY_MS[0] + 100));
+    assert.equal(fetched, fetchedBefore + 2, "the reload is tried again after its wait");
+    failing = false;
+    world = { epoch: "open-case-screen.v3:ffff", cases: [areaCase] };
+    await new Promise((r) => setTimeout(r, oc.RETRY_MS[1] + 100));
+    assert.equal(fetched, fetchedBefore + 3, "and again, backing off");
+    assert.equal(ctl.count(), 1, "a fresh read draws the cases again");
+    // once fresh, no further retry runs
+    await new Promise((r) => setTimeout(r, oc.RETRY_MS[2] + 100));
+    assert.equal(fetched, fetchedBefore + 3);
+    globalThis.fetch = failFetch;
+    checks += 11;
     // the client checks on a pan inside its bounds, on a return to the tab and once a minute
     assert.match(source, /if \(boundsInside\(view, loaded\)\) void checkFresh\(\);/);
     assert.match(source, /document\.addEventListener\("visibilitychange"/);
@@ -332,7 +368,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.deepEqual(run({ panelOn: true, idle: true, shows: [false] }), [], "switch off: nothing loads");
     const once = run({ panelOn: true, idle: true, shows: [true, false, true] });
     assert.equal(once.length, 1, "one import at most");
-    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261213y");
+    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261214a");
     // the live backend is refused by the development switch, so on the live
     // site the open cases never load
     assert.match(lift("function powPanelOn("), /pastel-goshawk-398/);
