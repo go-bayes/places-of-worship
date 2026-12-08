@@ -60,7 +60,7 @@ The `card` object:
     how: { id: string, text: string }[],          // "How to check": the ids are the tick-box ids
     dont: string[]                                // "Don't rely on"
   },
-  details: { label: string, value: string }[],    // everything else, folded under Details
+  details: { label: string, value: string }[],    // everything else, folded under "More about this card"
   links: { label: string, url: string }[]         // never a map link on a card whose coordinates are withheld
 }
 ```
@@ -128,7 +128,7 @@ Every mutation takes `expectedUserKey` (the panel's `call` adds it) and passes `
 
 ## Sign-in on the preview
 
-On a branch alias host (one label under `places-of-worship.pages.dev`) the sign-in page reads `GET https://bold-fly-61.convex.site/preview/config` → {workos_client_id|null, passphrase: boolean}. The client id is given only while the deployment sets `POW_AUTH_WORKOS=1`. WorkOS sign-in uses PKCE (S256) with no client secret: `/apps/global/sign-in.html` sends the browser to WorkOS's authorize address with `redirect_uri` `<alias origin>/apps/global/callback.html`; the callback checks the state, exchanges the code with the verifier and saves {token, refresh_token, provider: "workos", client_id, saved_at} under `powConvexAuth:preview:v1`, the key the panel reads. Before each call the panel renews a session whose access token is within 60 seconds of expiry (`apps/global/panel/workos-renew.js`, one renewal at a time). An expired session is renewed on the sign-in page without asking again, so the panel's "Sign in again" link returns at once; `sign-in.html?sign_out=1` clears the session and ends it at WorkOS. The passphrase stand-in stays until the lead sets `PREVIEW_PASSPHRASE_OFF=1` on the deployment; the token route then answers 403 and the page hides it. None of this runs on any other host.
+On a branch alias host (one label under `places-of-worship.pages.dev`) the sign-in page reads `GET https://bold-fly-61.convex.site/preview/config` → {workos_client_id|null, passphrase: boolean}. The client id is given only while the deployment sets `POW_AUTH_WORKOS=1`. WorkOS sign-in uses PKCE (S256) with no client secret: `/apps/global/sign-in.html` sends the browser to WorkOS's authorize address with `redirect_uri` `<alias origin>/apps/global/callback.html`; the callback checks the state, exchanges the code with the verifier and saves {token, refresh_token, provider: "workos", client_id, saved_at} under `powConvexAuth:preview:v1`, the key the panel reads. Before each call the panel renews a session whose access token is within 60 seconds of expiry (`apps/global/panel/workos-renew.js`, one renewal at a time). An expired session is renewed on the sign-in page without asking again, so the panel's "Sign in again" link returns at once; `sign-in.html?sign_out=1` clears the session and ends it at WorkOS. The passphrase stand-in stays until the lead sets `PREVIEW_PASSPHRASE_OFF=1` on the deployment; the token route then answers 403 and the page hides it. While it is on it shows beside WorkOS, so the lead can fall back to it. If the config route does not answer, the page says so and offers neither. None of this runs on any other host.
 
 ## What the return tool relies on
 
