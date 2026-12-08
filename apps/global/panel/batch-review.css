@@ -103,10 +103,14 @@
   .br-head { padding: 4px 8px; }
   .br-head .pow-row { margin: 0; }
   .br-hold { margin: 0; }
-  .br-later-row { margin: 4px 0; }
-  .br-evidence-field textarea { min-height: 2.4rem; }
-  .br-ask { padding: 6px 8px; margin: 4px 0; }
-  .br-question { margin: 0 0 4px; font-size: 1rem; }
+  /* the question box kept tight, so a long guide's last line clears it when a
+     card opens with the card's title still in view */
+  .br-later-row { margin: 2px 0; }
+  .br-answers { margin: 3px 0; }
+  .br-evidence-field { margin: 2px 0; }
+  .br-evidence-field textarea { min-height: 2rem; }
+  .br-ask { padding: 4px 8px; margin: 4px 0; }
+  .br-question { margin: 0 0 2px; font-size: 1rem; }
   .br-guide h4, .br-guides > h4, .br-checks legend { margin: 4px 0 2px; }
   .br-head .pow-queue-head { gap: 6px; margin: 0; flex-wrap: nowrap; }
   .br-head h2 { font-size: 1rem; margin: 0; }

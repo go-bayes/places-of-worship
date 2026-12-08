@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261208d";
+const CSS_FILE = "./batch-review.css?v=20261208e";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -804,7 +804,9 @@ export async function openBatchReview(host) {
     if (!card.full) prefetch(index);
     try { if (localStorage.getItem(DETAILS_KEY) === "open") /** @type {HTMLDetailsElement} */ (body.querySelector("#br-details")).open = true; } catch {}
     const scrolled = body.scrollTop;
-    if (!refill) /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"))?.focus({ preventScroll: false });
+    // a new card opens at its top, its title focused where it stands (no
+    // engine's own focus scroll, which WebKit makes after this returns)
+    if (!refill) { body.scrollTop = 0; /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"))?.focus({ preventScroll: true }); }
     else if (focusId) /** @type {HTMLElement | null} */ (body.querySelector(`#${focusId}`))?.focus({ preventScroll: true });
     // a card opening, or its guide arriving before the reviewer has scrolled
     if (card.full && (!refill || scrolled === 0)) liftSoon(card.ref);
@@ -829,11 +831,11 @@ export async function openBatchReview(host) {
   // the guide's last line is never under the pinned question box when a card
   // opens: the box's height is measured now (the body keeps that much clear
   // as its scroll padding), and the card scrolls just enough to lift the line
-  // above the box, as far as the guide's first heading stays in view
+  // above the box, as far as the card's title stays in view
   function liftGuideEnd() {
     const ask = /** @type {HTMLElement | null} */ (body.querySelector(".br-ask"));
     const last = /** @type {HTMLElement | null} */ (body.querySelector("#br-dont li:last-child"));
-    const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-why"));
+    const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-card-title"));
     if (!ask || !last) return;
     const boxH = Math.ceil(ask.getBoundingClientRect().height);
     body.style.setProperty("--br-ask-h", `${boxH}px`);
