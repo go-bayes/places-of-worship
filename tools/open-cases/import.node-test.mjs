@@ -187,3 +187,17 @@ test("the command line refuses another deployment in the environment before read
   assert.match(run.stderr, /CONVEX_URL names a deployment other than the preview backend/);
   assert.equal(run.stdout, "");
 });
+
+test("street_source is the street dataset's identifier, a string; an object or an unknown placement key is refused; the rating is sent", () => {
+  const f = fixture();
+  const s = f.cases.findIndex((c) => c.location_precision === "street");
+  f.cases[s].placement = { method: "street_centroid", by: "import", at: "2026-12-08", source: "synthetic street layer", street_source: { dataset: "synthetic-streets", id: "1" } };
+  f.cases[0].placement = { ...f.cases[0].placement, extra: "x" };
+  const problems = checkImport(f, stub, { synthetic: true });
+  assert.ok(problems.some((p) => p === "case " + (s + 1) + ": a street_source that is not a dataset identifier (a string)"));
+  assert.ok(problems.some((p) => p === "case 1: an unknown placement key"));
+  const ok = fixture();
+  ok.cases[s].placement = { method: "street_centroid", by: "import", at: "2026-12-08", source: "synthetic street layer", street_source: "synthetic-streets-2026" };
+  assert.deepEqual(checkImport(ok, stub, { synthetic: true }), []);
+  assert.ok(SENT_KEYS.includes("rating"));
+});

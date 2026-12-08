@@ -47,7 +47,8 @@ export const CASE_KEYS = ["source_ref", "name", "area_label", "tradition", "coun
 // the status indicator: every case sits under the one switch for uncertain, unverified and historic
 // places; a historic case is drawn with the former and possible places, at area precision only
 export const STATUSES = ["unverified", "uncertain", "historic"];
-export const SENT_KEYS = CASE_KEYS.filter((k) => k !== "rating");
+// the rating is sent too: openCases:importLeads refuses a lead not rated yes or probably
+export const SENT_KEYS = [...CASE_KEYS];
 const PLACEMENT_KEYS = ["method", "by", "at", "source"];
 export const STREET_METHODS = ["area_point", "street_centroid"];
 const DEPLOY_ENV = ["CONVEX_DEPLOYMENT", "CONVEX_DEPLOY_KEY", "CONVEX_URL"];
@@ -175,6 +176,9 @@ export function checkImport(payload, screen, { synthetic = false } = {}) {
     if (!isNum(c.radius_m) || c.radius_m < 0 || (coarse && c.radius_m <= 0)) problems.push(at + ": an area or street case without a radius");
     const pl = c.placement ?? {};
     if (!PLACEMENT_KEYS.every((k) => typeof pl[k] === "string" && pl[k])) problems.push(at + ": the placement lacks its method, who, date or source");
+    // street_source, when given, is the street dataset's identifier: a string, never an object
+    if (pl.street_source !== undefined && !(typeof pl.street_source === "string" && pl.street_source && pl.street_source.length <= 200)) problems.push(at + ": a street_source that is not a dataset identifier (a string)");
+    for (const k of Object.keys(pl)) if (![...PLACEMENT_KEYS, "street_source"].includes(k)) problems.push(at + ": an unknown placement key");
     // no geocoding: an area case sits at its area's point; a street case at its area's point or at a street
     // centroid taken from street geometry the project already holds (placement.source names the dataset)
     if (c.location_precision === "area" && pl.method !== "area_point") problems.push(at + ": an area case placed by any method but the area's point");

@@ -51,7 +51,7 @@ import { targetYearsOrEmpty } from "./lib/countryYears";
 import { locationOutcomeColumns } from "./lib/locationOutcome";
 import { exportedWideEvidenceFields, readGeneratedWideRow, wideEvidenceFields, wideEvidenceRowValues } from "./lib/wideEvidenceFields";
 import { exportBatchDoc, exportRunDoc, userDoc } from "./lib/validators";
-import { openCaseExportRows, type CommunityRequest, type OpenCaseRecord } from "./lib/openCaseContract";
+import { openCaseExportRows, requestsFor, type CommunityRequest, type OpenCaseRecord } from "./lib/openCaseScreen";
 
 // frozen exports (docs/development/frozen-exports.md, D20 step two): freezing
 // captures the complete bundle contract `pow-export-bundle.v1` (every file's
@@ -2252,6 +2252,7 @@ type ExportBundleDisposition = {
   withdrawn_at?: number;
   withdrawn_by?: Id<"users">;
   withdrawal_reason?: string;
+  open_cases_withheld?: string;
   superseded_by_export_batch_id?: string;
   superseded_at?: number;
   legacy_unfrozen_bytes?: boolean;
@@ -2339,6 +2340,53 @@ export function assertContractMembers(
   }
 }
 
+// the frozen open-case rows: each row's case serial and what it already reflects
+type FrozenOpenCaseRow = { serial: number | null; masked: boolean; jittered: boolean };
+export function parseOpenCaseRows(text: string): FrozenOpenCaseRow[] {
+  const out: FrozenOpenCaseRow[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    let row: Record<string, unknown>;
+    try { row = JSON.parse(line) as Record<string, unknown>; } catch { out.push({ serial: null, masked: false, jittered: false }); continue; }
+    const m = /^oc-([1-9][0-9]*)$/.exec(String(row.case_id ?? ""));
+    const requests = Array.isArray(row.community_requests) ? row.community_requests : [];
+    out.push({ serial: m ? Number(m[1]) : null, masked: row.name === null, jittered: requests.includes("jitter") });
+  }
+  return out;
+}
+// how many frozen rows a request applied now covers and the row does not
+// already reflect: a remove always; a mask on a named row; a jitter on a row
+// not generalised. a row that cannot be read counts as covered (fails closed)
+export function frozenOpenCasesCovered(rows: readonly FrozenOpenCaseRow[], coverage: readonly { case_serial: number; kinds: string[] }[]): number {
+  const kindsBy = new Map(coverage.map((c) => [c.case_serial, new Set(c.kinds)]));
+  let n = 0;
+  for (const r of rows) {
+    if (r.serial === null) { n += 1; continue; }
+    const k = kindsBy.get(r.serial);
+    if (!k) continue;
+    if (k.has("remove") || (k.has("mask") && !r.masked) || (k.has("jitter") && !r.jittered)) n += 1;
+  }
+  return n;
+}
+// the community requests applied now to each named case (by its serial, or
+// its source reference across a re-import)
+export const openCaseRequestsNow = internalQuery({
+  args: { serials: v.array(v.number()) },
+  returns: v.array(v.object({ case_serial: v.number(), kinds: v.array(v.string()) })),
+  handler: async (ctx, args) => {
+    if (args.serials.length > 20000) throw new Error("Too many open cases to check at once.");
+    const requests: CommunityRequest[] = (await ctx.db.query("open_case_requests").withIndex("by_state", (q) => q.eq("state", "applied")).collect()).map((r) => ({ kind: r.kind, case_serial: r.case_serial ?? null, source_ref: r.source_ref ?? null }));
+    if (!requests.length) return [];
+    const out: { case_serial: number; kinds: string[] }[] = [];
+    for (const serial of new Set(args.serials)) {
+      const c = await ctx.db.query("open_cases").withIndex("by_serial", (q) => q.eq("case_serial", serial)).unique();
+      const kinds = requestsFor({ case_serial: serial, source_ref: c?.source_ref ?? null }, requests);
+      if (kinds.size) out.push({ case_serial: serial, kinds: [...kinds].sort() });
+    }
+    return out;
+  },
+});
+
 export const getExportBundle = action({
   args: { exportBatchId: v.string() },
   returns: v.object({
@@ -2352,6 +2400,9 @@ export const getExportBundle = action({
       withdrawn_at: v.optional(v.number()),
       withdrawn_by: v.optional(v.id("users")),
       withdrawal_reason: v.optional(v.string()),
+      // a frozen open_cases.jsonl that a community request applied since the
+      // freeze covers is not served (open cases only; the rest is unchanged)
+      open_cases_withheld: v.optional(v.string()),
       superseded_by_export_batch_id: v.optional(v.string()),
       superseded_at: v.optional(v.number()),
       legacy_unfrozen_bytes: v.optional(v.boolean()),
@@ -2451,12 +2502,24 @@ export const getExportBundle = action({
       // member out are refused too
       assertContractMembers(args.exportBatchId, batch.bundle_contract ?? manifestRecord.bundle_contract, manifestRecord, batch.frozen_files);
 
+      // a community request applied since the freeze (remove, mask or
+      // jitter) holds on a frozen bundle too: the open-case member is then
+      // not served, and the bundle is not for processing until it is exported again
+      let openCasesWithheld: string | undefined;
+      if (filesByFilename[OPEN_CASES_FILENAME] !== undefined) {
+        const rows = parseOpenCaseRows(filesByFilename[OPEN_CASES_FILENAME]);
+        const coverage: { case_serial: number; kinds: string[] }[] = await ctx.runQuery(internal.exports.openCaseRequestsNow, { serials: rows.map((r) => r.serial).filter((s): s is number => s !== null) });
+        const covered = frozenOpenCasesCovered(rows, coverage);
+        if (covered > 0) openCasesWithheld = `A community request applied since this bundle froze covers ${covered} of its open cases; export again for a current open_cases.jsonl.`;
+      }
+
       // a stored bundle is served as stored: a file its manifest does not
       // declare (the v2 place files of a v1 batch) is left out rather than
       // served empty, so materialising it adds no undeclared file
       const flat: Record<string, string> = {};
       for (const [filename, key] of Object.entries(FILE_KEYS)) {
         if ((V2_PLACE_FILENAMES.has(filename) || filename === OPEN_CASES_FILENAME) && filesByFilename[filename] === undefined) continue;
+        if (filename === OPEN_CASES_FILENAME && openCasesWithheld !== undefined) continue;
         flat[key] = filesByFilename[filename] ?? "";
       }
 
@@ -2467,7 +2530,8 @@ export const getExportBundle = action({
           status: batch.status,
           stored_bytes: true,
           verified: true,
-          processing_allowed: batch.status === "frozen",
+          processing_allowed: batch.status === "frozen" && openCasesWithheld === undefined,
+          ...(openCasesWithheld !== undefined ? { open_cases_withheld: openCasesWithheld } : {}),
           withdrawn_at: batch.withdrawn_at,
           withdrawn_by: batch.withdrawn_by,
           withdrawal_reason: batch.withdrawal_reason,

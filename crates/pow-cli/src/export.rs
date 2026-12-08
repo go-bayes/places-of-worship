@@ -2844,6 +2844,15 @@ fn verify_open_cases(
         .and_then(Value::as_str)
         .unwrap_or("analysis");
     if !listed.contains(OPEN_CASES_FILE) {
+        // a full export always lists its open-case member, even when it holds no row
+        if scope == "full" {
+            push_error(
+                errors,
+                "open_cases",
+                Some(OPEN_CASES_FILE),
+                "a full export (open_case_scope \"full\") must list open_cases.jsonl",
+            );
+        }
         return;
     }
     if scope != "full" {
@@ -3160,6 +3169,24 @@ mod tests {
             "{:?}",
             errors.iter().map(|e| e.message.clone()).collect::<Vec<_>>()
         );
+        // a full manifest that leaves the member out is refused; an analysis
+        // manifest without it is the ordinary case
+        let none: BTreeSet<String> = BTreeSet::new();
+        let mut errors = Vec::new();
+        verify_open_cases(
+            full.as_object().unwrap(),
+            &none,
+            &BTreeMap::new(),
+            &mut errors,
+        );
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.message.contains("must list open_cases.jsonl"))
+        );
+        let mut errors = Vec::new();
+        verify_open_cases(&Map::new(), &none, &BTreeMap::new(), &mut errors);
+        assert!(errors.is_empty());
     }
 
     /// A unique, cleaned-up temp directory per test, so parallel `cargo

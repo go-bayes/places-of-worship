@@ -181,3 +181,23 @@ test("status: the public case and the full export carry it; none stored reads un
   assert.equal(publicCase(record({ status: "possible" }), []), null);
   assert.deepEqual(openCaseExportRows([record({ status: "possible" })], [], "full"), []);
 });
+
+test("area_only: an unclassified venue already at area precision is generalised too: centre snapped and radius at least 5 km", () => {
+  const policy = { unknown_venue: "area_only" };
+  const c = record({ venue_type: "unknown", location_precision: "area", radius_m: 2500 });
+  const shown = publicCase(c, [], policy);
+  assert.equal(shown.location_precision, "area");
+  assert.ok(shown.radius_m >= 5000, String(shown.radius_m));
+  assert.deepEqual(shown.centre, jitteredCentre(c.location));
+  assert.notDeepEqual(shown.centre, { lat: c.location.lat, lon: c.location.lon });
+  const [row] = openCaseExportRows([c], [], "full", policy);
+  assert.ok(row.radius_m >= 5000);
+  assert.deepEqual(row.centre, jitteredCentre(c.location));
+});
+
+test("the full export screens each case's text again: a stored clearance alone is not trusted", () => {
+  // stored as public, but its name now reads as a private home
+  const c = record({ name: "Synthetic family home", screen: { version: OPEN_CASE_SCREEN_VERSION, outcome: "public", codes: [], at: 0 } });
+  assert.equal(screenOpenCase(c).outcome, "held");
+  assert.deepEqual(openCaseExportRows([c], [], "full"), []);
+});

@@ -4,6 +4,8 @@
 
 ### 2026-12-08 (open cases: fail closed, freshness, structured credit, full export)
 
+- Second withholding pass. A reviewer's restore and an author's edit run a linked change's C8 and C9 with the screen. A revision follows its place's case back through the whole revision chain, a revision without a location included, so a removed case is never opened again. A failed reload after the epoch moved hides every case in hand and retries with backoff. The full export screens each case's text again; a frozen bundle whose open cases a later request covers no longer serves them; `pow export verify` refuses a full manifest without `open_cases.jsonl`. `importLeads` refuses a lead not rated yes or probably. Under `area_only` an unclassified venue at area precision is generalised too. `placement.street_source` is a string.
+
 - Screen `open-case-screen.v2`. A missing or null venue, withholding flag or sensitivity queue holds a case; an unclassified venue is held (`venue_unknown`) unless the deployment sets `OPEN_CASE_UNKNOWN_VENUE=area_only`, which publishes it at area precision only. A linked change's case also needs its C8 and C9 checks to pass, and a revision keeps its place's case, so applied community requests carry over. Cases screened under v1 stay out until screened again.
 - Credit is a key from a fixed table, labelled from the table; no free text or address is accepted.
 - Freshness. `openCases.epoch` and the map's checks (a pan, a return to the tab, once a minute) refetch the layer when anything public changes, and an open card is redrawn or closed.

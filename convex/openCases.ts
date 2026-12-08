@@ -175,10 +175,20 @@ export const nominate = mutation({
 // a nomination by an invited account through placeChanges.propose: the new
 // place's change becomes an open case under the same screen
 export async function openCaseForChange(ctx: MutationCtx, user: Doc<"users">, row: Doc<"place_changes">): Promise<void> {
-  if (!row.location || !row.country_code) return;
   const existing = await ctx.db.query("open_cases").withIndex("by_change_serial", (q) => q.eq("change_serial", row.change_serial)).first();
   if (existing) return;
   const now = Date.now();
+  // the place's case, found through every revision before this one: a
+  // revision keeps its place's case (the same serial), so the community
+  // requests applied to it hold through the whole chain, and a removed case
+  // is never opened again as a new one
+  const prior = await caseOfRevisedPlace(ctx, row);
+  if (!row.location || !row.country_code) {
+    // a revision without a location keeps the chain: the case follows it,
+    // held for a reviewer (it cannot be screened without a place)
+    if (prior) await ctx.db.patch(prior._id, { change_serial: row.change_serial, ...(prior.state === "open" ? { state: "held" as const, hold: "screen" } : {}), updated_at: now });
+    return;
+  }
   const tradition = row.proposal.find((p) => p.facet === "tradition")?.value ?? "unknown";
   // a proposal names no venue, so under the default policy its case waits
   // for a reviewer (venue_unknown); the proposal's own personal-details and
@@ -188,11 +198,9 @@ export async function openCaseForChange(ctx: MutationCtx, user: Doc<"users">, ro
   const codes = new Set<string>([...screened.codes, ...changeCheckHolds(row.checklist)]);
   const screen = { version: screened.version, outcome: codes.size ? "held" : "public", codes: HOLD_CODES.filter((c) => codes.has(c)) as string[] };
   const key = `user:${String(user._id)}`;
-  // a revision of a new place keeps its case: the same serial, so every
-  // community request applied to the case still holds, re-pointed to the
-  // revising change and screened again. a held, hidden or settled case keeps
-  // its state; an open one is screened as new
-  const prior = row.revises !== undefined ? await ctx.db.query("open_cases").withIndex("by_change_serial", (q) => q.eq("change_serial", row.revises!)).first() : null;
+  // a revision of a new place keeps its case: re-pointed to the revising
+  // change and screened again. a held, hidden or settled case keeps its
+  // state; an open one is screened as new
   if (prior) {
     const placedAgain = prior.state === "open" ? await stateAfterScreen(ctx, screen.outcome, prior.nominator_key, prior._id) : { state: prior.state, hold: prior.hold };
     await ctx.db.patch(prior._id, {
@@ -237,6 +245,31 @@ export async function openCaseForChange(ctx: MutationCtx, user: Doc<"users">, ro
   });
 }
 
+// the case of the place a change revises: each change the revision chain
+// names, newest first, until one has a case (at most 100 steps)
+async function caseOfRevisedPlace(ctx: MutationCtx, row: Doc<"place_changes">): Promise<Doc<"open_cases"> | null> {
+  let serial = row.revises;
+  for (let step = 0; serial !== undefined && step < 100; step += 1) {
+    const s = serial;
+    const c = await ctx.db.query("open_cases").withIndex("by_change_serial", (q) => q.eq("change_serial", s)).first();
+    if (c) return c;
+    const back = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", s)).unique();
+    serial = back?.revises;
+  }
+  return null;
+}
+
+// a case linked to a place change is screened with its change's checks too:
+// a missing change, or a C8 or C9 that is not a pass, holds it
+async function screenWithLinked(ctx: QueryCtx | MutationCtx, c: Doc<"open_cases">, record: OpenCaseRecord): Promise<{ version: string; outcome: string; codes: string[] }> {
+  const screened = screenOpenCase(record, screenPolicy());
+  if (c.change_serial === undefined) return screened;
+  const s = c.change_serial;
+  const change = await ctx.db.query("place_changes").withIndex("by_serial", (q) => q.eq("change_serial", s)).unique();
+  const codes = new Set<string>([...screened.codes, ...changeCheckHolds(change?.checklist)]);
+  return { version: screened.version, outcome: codes.size ? "held" : "public", codes: HOLD_CODES.filter((x) => codes.has(x)) as string[] };
+}
+
 // the proposal's personal-details (C8) and location-sensitivity (C9) checks:
 // a hold for each that is not a pass, a missing one included
 export function changeCheckHolds(checklist: readonly { check: string; result: string }[] | undefined): string[] {
@@ -266,7 +299,7 @@ export const edit = mutation({
     assertName("area", args.areaLabel, 120);
     const next = { ...c, ...(args.name !== undefined ? { name: args.name.trim() } : {}), ...(args.tradition !== undefined ? { tradition: args.tradition } : {}), ...(args.areaLabel !== undefined ? { area_label: args.areaLabel.trim() } : {}), ...(args.venueType !== undefined ? { venue_type: args.venueType } : {}) };
     const now = Date.now();
-    const screen = screenOpenCase(next, screenPolicy());
+    const screen = await screenWithLinked(ctx, c, asRecord(next));
     // a held case stays held until a reviewer settles or restores it (fail
     // closed): an edit never moves a case onto the layer
     const placed = c.state === "held" ? { state: "held" as const, hold: c.hold ?? "screen" } : await stateAfterScreen(ctx, screen.outcome, c.nominator_key, c._id);
@@ -396,8 +429,9 @@ export const settle = mutation({
     const c = await caseOrThrow(ctx, args.caseId);
     const now = Date.now();
     if (args.outcome === "restore") {
-      // the screen still decides: a restored case it holds stays held
-      const screen = screenOpenCase(asRecord(c), screenPolicy());
+      // the screen still decides, with a linked change's C8 and C9: a
+      // restored case either holds stays held
+      const screen = await screenWithLinked(ctx, c, asRecord(c));
       await ctx.db.patch(c._id, { screen: { ...screen, at: now }, state: screen.outcome === "public" ? "open" : "held", hold: screen.outcome === "public" ? undefined : "screen", updated_at: now });
     } else if (args.outcome === "hold") {
       await ctx.db.patch(c._id, { state: "held", hold: "reviewer", updated_at: now });
@@ -450,6 +484,9 @@ export const importLeads = mutation({
       sensitivity_queue: v.optional(v.union(v.string(), v.null())),
       worship_prohibited: v.optional(v.union(v.boolean(), v.null())),
       reasons: v.array(v.string()),
+      // the lead's rating: only yes or probably is admitted (an unrated or
+      // unclear lead is refused, as the import tool refuses it)
+      rating: v.optional(v.union(v.string(), v.null())),
       // the import's status indicator; a historic case is at area precision only
       status: v.union(v.literal("unverified"), v.literal("uncertain"), v.literal("historic")),
       // a key from the credit table; no free text or address
@@ -463,6 +500,7 @@ export const importLeads = mutation({
     await requireUser(ctx, SERVICE);
     for (const r of args.cases) if (!SOURCE_CREDIT_KEYS.includes(r.credit.key)) throw new Error("A credit names no key in the credit table.");
     // refused, as the import tool refuses it: the whole call writes nothing
+    for (const r of args.cases) if (r.rating !== "yes" && r.rating !== "probably") throw new Error("A lead rated neither yes nor probably is refused.");
     for (const r of args.cases) if (r.status === "historic" && r.location_precision !== "area") throw new Error("A historic case is at area precision only.");
     if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(args.source_id)) throw new Error("The source identifier is malformed.");
     if (args.cases.length < 1 || args.cases.length > IMPORT_ROWS) throw new Error(`An import call carries between 1 and ${IMPORT_ROWS} cases.`);

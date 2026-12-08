@@ -172,7 +172,7 @@ export function openCaseExportRow(c: OpenCaseRecord, requests: readonly Communit
   if (kinds.has("remove")) return null;
   const status = caseStatus(c);
   if (!status) return null;
-  const areaOnly = venueUnknown(c.venue_type) && c.location_precision !== "area";
+  const areaOnly = venueUnknown(c.venue_type);
   const coarse = kinds.has("jitter") || areaOnly;
   const reasons = c.reasons.filter((r) => (REASON_CODES as readonly string[]).includes(r));
   if (venueUnknown(c.venue_type) && !reasons.includes("venue_unknown")) reasons.push("venue_unknown");
@@ -200,10 +200,14 @@ export function openCaseExportRow(c: OpenCaseRecord, requests: readonly Communit
   };
 }
 
-export function openCaseExportRows(cases: readonly OpenCaseRecord[], requests: readonly CommunityRequest[], scope: OpenCaseExportScope = "analysis", policy: ScreenPolicy = OPEN_CASE_SCREEN_POLICY): Record<string, unknown>[] {
+// admit: the screen run again on the case's text and fields at export time
+// (openCaseExportRows in lib/openCaseScreen.ts passes screenOpenCase), so a
+// stored clearance is never trusted on its own
+export function openCaseExportRowsWith(admit: (c: OpenCaseRecord) => boolean, cases: readonly OpenCaseRecord[], requests: readonly CommunityRequest[], scope: OpenCaseExportScope = "analysis", policy: ScreenPolicy = OPEN_CASE_SCREEN_POLICY): Record<string, unknown>[] {
   if (scope !== "full") return [];
   const rows: Record<string, unknown>[] = [];
   for (const c of cases) {
+    if (!admit(c)) continue;
     const row = openCaseExportRow(c, requests, policy);
     if (row) rows.push(row);
   }

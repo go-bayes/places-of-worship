@@ -94,6 +94,7 @@ async function seed() {
     reasons: s.record.reasons,
     credit: { kind: "source", key: s.record.credit.key },
     status: s.record.status ?? "unverified",
+    rating: "probably",
   }));
   const out = await call("kit-service", "mutation", "openCases:importLeads", { source_id: batch, cases });
   const ids = Object.fromEntries(out.results.map((r) => [r.source_ref.slice(ref("").length), r.case_id]));
@@ -305,7 +306,7 @@ async function importFresh(engine) {
     location: { lat, lon }, location_precision: "exact", radius_m: 0,
     placement: { method: "source", by: "kit import", at: "2026-12-08", source: "synthetic sentinel source" },
     venue_type: "worship_building", source_withholds: false, sensitivity_queue: "none", worship_prohibited: false,
-    reasons: ["not_yet_checked"], credit: { kind: "source", key: "synthetic" }, status: "unverified",
+    reasons: ["not_yet_checked"], credit: { kind: "source", key: "synthetic" }, status: "unverified", rating: "yes",
   });
   const out = await call("kit-service", "mutation", "openCases:importLeads", { source_id: batch, cases: [mk("Rowan", -41.2756), mk("Holly", -41.2744)] });
   const id = (word) => out.results.find((r) => r.source_ref.endsWith("/" + word)).case_id;

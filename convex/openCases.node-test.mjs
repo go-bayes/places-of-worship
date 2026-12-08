@@ -187,6 +187,7 @@ const importRow = (s) => ({
   reasons: s.record.reasons,
   credit: { kind: "source", key: s.record.credit.key },
   status: s.record.status ?? "unverified",
+  rating: "probably",
 });
 // the handler is called past the argument validator, so a value the
 // validator would refuse (an unknown precision) reaches the screen, which
@@ -520,4 +521,84 @@ test("import: the status indicator is stored and published; a historic case at a
   const full = await openCases.exportRows._handler(w.as(w.reviewer), { scope: "full" });
   assert.equal(JSON.stringify(full).includes(hist.record.name), false);
   assert.ok(JSON.stringify(full).includes(marae.record.name));
+});
+
+// ---- the second withholding pass: each test reproduces a probe that published a withheld case ----
+test("restore runs a linked change's C8 and C9 with the screen: a C9-flagged proposal is never published by a reviewer's restore, under either policy", async () => {
+  for (const policy of ["area_only", null]) {
+    if (policy) process.env.OPEN_CASE_UNKNOWN_VENUE = policy; else delete process.env.OPEN_CASE_UNKNOWN_VENUE;
+    try {
+      const w = await openCaseWorld();
+      const author = await w.addUser("sentinel-restore-author", ["ra"]);
+      const flagged = changeRow(40001, [{ check: "C8", result: "pass" }, { check: "C9", result: "flag" }], { lat: -41.2786, lon: 174.7796 });
+      w.rows.place_changes.push(flagged);
+      await openCases.openCaseForChange(w.as(author), author, flagged);
+      const c = w.rows.open_cases.find((x) => x.change_serial === 40001);
+      assert.equal(c.state, "held", String(policy));
+      await openCases.settle._handler(w.as(w.reviewer), { caseId: "oc-" + c.case_serial, outcome: "restore" });
+      assert.equal(c.state, "held", String(policy) + ": restore published a C9-flagged proposal");
+      assert.ok(c.screen.codes.includes("sensitivity_private"));
+      assert.equal((await query(w)).some((x) => x.case_id === "oc-" + c.case_serial), false);
+      // a linked change that cannot be found holds as well
+      flagged.checklist = [{ check: "C8", result: "pass" }, { check: "C9", result: "pass" }];
+      flagged.change_serial = 49999;
+      await openCases.settle._handler(w.as(w.reviewer), { caseId: "oc-" + c.case_serial, outcome: "restore" });
+      assert.equal(c.state, "held", String(policy) + ": restored with its change missing");
+    } finally {
+      delete process.env.OPEN_CASE_UNKNOWN_VENUE;
+    }
+  }
+});
+
+test("requests follow the place through every revision, one without a location included: a removed case is never published again", async () => {
+  process.env.OPEN_CASE_UNKNOWN_VENUE = "area_only";
+  try {
+    const w = await openCaseWorld();
+    const author = await w.addUser("sentinel-chain-author", ["ra"]);
+    const pass = [{ check: "C8", result: "pass" }, { check: "C9", result: "pass" }];
+    const first = changeRow(50001, pass, { lat: -41.2783, lon: 174.7793 });
+    w.rows.place_changes.push(first);
+    await openCases.openCaseForChange(w.as(author), author, first);
+    const c = w.rows.open_cases[0];
+    const id = "oc-" + c.case_serial;
+    await openCases.requestChange._handler(w.anonymous(), { caseId: id, kind: "remove" });
+    for (const r of w.rows.open_case_requests) await openCases.applyRequest._handler(w.as(w.reviewer), { requestId: r._id, apply: true });
+    // an intermediate revision with no location, then one with a location
+    const middle = changeRow(50002, pass, undefined, { revises: 50001 });
+    delete middle.location;
+    w.rows.place_changes.push(middle);
+    await openCases.openCaseForChange(w.as(author), author, middle);
+    const last = changeRow(50003, pass, { lat: -41.2784, lon: 174.7794 }, { revises: 50002 });
+    w.rows.place_changes.push(last);
+    await openCases.openCaseForChange(w.as(author), author, last);
+    assert.equal(w.rows.open_cases.length, 1, "a later revision opened a second case");
+    assert.equal(w.rows.open_cases[0].change_serial, 50003);
+    assert.equal((await query(w)).length, 0, "the removed case was published again");
+    assert.equal((await openCases.exportRows._handler(w.as(w.reviewer), { scope: "full" })).rows.length, 0);
+    // a chain whose middle change never re-pointed its case (written before
+    // this rule) is still followed back to the place's case
+    const w2 = await openCaseWorld();
+    const author2 = await w2.addUser("sentinel-chain-author-2", ["ra"]);
+    const a = changeRow(60001, pass, { lat: -41.2783, lon: 174.7793 });
+    w2.rows.place_changes.push(a, changeRow(60002, pass, undefined, { revises: 60001 }));
+    await openCases.openCaseForChange(w2.as(author2), author2, a);
+    const later = changeRow(60003, pass, { lat: -41.2784, lon: 174.7794 }, { revises: 60002 });
+    w2.rows.place_changes.push(later);
+    await openCases.openCaseForChange(w2.as(author2), author2, later);
+    assert.equal(w2.rows.open_cases.length, 1);
+  } finally {
+    delete process.env.OPEN_CASE_UNKNOWN_VENUE;
+  }
+});
+
+test("import: a lead not rated yes or probably is refused by the backend itself, and the call writes nothing", async () => {
+  const w = await openCaseWorld();
+  for (const rating of [undefined, null, "unclear", "no", "maybe"]) {
+    const row = { ...importRow(marae) };
+    if (rating === undefined) delete row.rating; else row.rating = rating;
+    await assert.rejects(() => openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-rating", cases: [importRow(marae), row] }), /rated neither yes nor probably/, String(rating));
+  }
+  assert.equal(w.rows.open_cases.length, 0);
+  await openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-rating-ok", cases: [{ ...importRow(marae), rating: "yes" }] });
+  assert.equal(w.rows.open_cases.length, 1);
 });

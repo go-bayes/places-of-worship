@@ -10,7 +10,7 @@
 import { holdsPersonalDetail, holdsSensitiveWords, TRADITIONS } from "./placeChangeChecks";
 import { rulesLabelScreen } from "./placeNames";
 import {
-  caseStatus, creditLabel, drawFor, HOLD_CODES, JITTER_RADIUS_M, jitteredCentre, LOCATION_PRECISIONS, OPEN_CASE_COUNTRIES, OPEN_CASE_SCREEN_POLICY,
+  caseStatus, creditLabel, drawFor, openCaseExportRowsWith, type OpenCaseExportScope, HOLD_CODES, JITTER_RADIUS_M, jitteredCentre, LOCATION_PRECISIONS, OPEN_CASE_COUNTRIES, OPEN_CASE_SCREEN_POLICY,
   OPEN_CASE_SCREEN_VERSION, OPEN_SENSITIVITY_QUEUES, REASON_CODES, requestsFor, screenedPublic, venueUnknown, VENUE_TYPES,
   type CommunityRequest, type HoldCode, type OpenCaseRecord, type ScreenPolicy,
 } from "./openCaseContract";
@@ -74,6 +74,12 @@ export function screenOpenCase(input: ScreenInput, policy: ScreenPolicy = OPEN_C
 // runs again under the current version and policy, and applied community
 // requests hold. a case public at area precision only is drawn as an area at
 // its 0.05-degree cell, never at its point
+// the full export's rows, with the screen run again on each case's text and
+// fields now (a stored clearance is not trusted alone)
+export function openCaseExportRows(cases: readonly OpenCaseRecord[], requests: readonly CommunityRequest[], scope: OpenCaseExportScope = "analysis", policy: ScreenPolicy = OPEN_CASE_SCREEN_POLICY): Record<string, unknown>[] {
+  return openCaseExportRowsWith((c) => screenOpenCase(c, policy).outcome === "public", cases, requests, scope, policy);
+}
+
 export function publicCase(c: OpenCaseRecord, requests: readonly CommunityRequest[], policy: ScreenPolicy = OPEN_CASE_SCREEN_POLICY): Record<string, unknown> | null {
   if (c.state !== "open") return null;
   if (!screenedPublic(c.screen)) return null;
@@ -83,7 +89,9 @@ export function publicCase(c: OpenCaseRecord, requests: readonly CommunityReques
   if (kinds.has("remove")) return null;
   const status = caseStatus(c);
   if (!status) return null;
-  const areaOnly = fresh.area_only && c.location_precision !== "area";
+  // under area_only an unclassified venue is always generalised: its centre
+  // snapped and its radius at least the jitter radius, whatever precision it came with
+  const areaOnly = fresh.area_only;
   const coarse = kinds.has("jitter") || areaOnly;
   const precision = coarse ? "area" : c.location_precision;
   const draw = drawFor(precision);

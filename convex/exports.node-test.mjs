@@ -2411,6 +2411,22 @@ test("a full export freezes open_cases.jsonl from the stored cases; an analysis 
   assert.equal(rows[1].name, null, "the masked case is named");
   assert.deepEqual(rows[1].community_requests, ["mask"]);
   assert.deepEqual(rows[0].credit, { kind: "source", key: "synthetic", label: "a synthetic test source" });
+  assert.equal(bundle.disposition.open_cases_withheld, undefined);
+  // a mask applied before the freeze is reflected, so the bundle is served whole;
+  // a request applied after it is not: a frozen download no longer serves the
+  // open cases, and the bundle is not for processing until exported again
+  await full.db.insert("open_case_requests", { kind: "remove", case_serial: 1, state: "applied", created_at: 1 });
+  const after = await getExportBundle._handler(actionCtx(full, storage), { exportBatchId: batch.export_batch_id });
+  assert.equal("open_cases_jsonl" in after.files, false, "a removed case is not served from the frozen bundle");
+  assert.equal(after.disposition.processing_allowed, false);
+  assert.match(after.disposition.open_cases_withheld, /covers 1 of its open cases/);
+  // a mask applied after the freeze on a case frozen with its name: withheld too
+  const { frozenOpenCasesCovered, parseOpenCaseRows } = await import("./exports.ts");
+  const frozenRows = parseOpenCaseRows(bundle.files.open_cases_jsonl);
+  assert.equal(frozenOpenCasesCovered(frozenRows, [{ case_serial: 1, kinds: ["mask"] }]), 1);
+  assert.equal(frozenOpenCasesCovered(frozenRows, [{ case_serial: 2, kinds: ["mask"] }]), 0, "a mask the row already reflects");
+  assert.equal(frozenOpenCasesCovered(frozenRows, [{ case_serial: 2, kinds: ["jitter", "mask"] }]), 1);
+  assert.equal(frozenOpenCasesCovered(parseOpenCaseRows("not json\n"), []), 1, "an unreadable row fails closed");
 
   const analysis = await scene({ country: "NZ" });
   await seedCases(analysis);
