@@ -6,13 +6,17 @@
 // that would load the cases that pass.
 //
 //   node tools/open-cases/import.mjs --file PATH [--dry-run] [--deployment NAME]
+//   node tools/open-cases/import.mjs --file PATH --apply --deployment bold-fly-61
 //
-// this version plans only: a load waits for the withholding check, so --apply
-// is refused and nothing is sent anywhere. the only deployment it will ever
-// name is the preview backend bold-fly-61; any other --deployment, and any
-// CONVEX_DEPLOYMENT, CONVEX_DEPLOY_KEY or CONVEX_URL in the environment that
-// does not name it, stops the run before the file is read. it makes no
-// network call and geocodes nothing: a case's point is the one in the file.
+// a dry run plans only and sends nothing. --apply sends the planned calls to
+// the preview backend bold-fly-61 and nowhere else: every deployment
+// indicator must be present and name it (each --deployment and --url flag,
+// CONVEX_URL and CONVEX_DEPLOYMENT; a CONVEX_DEPLOY_KEY, if set, too), and the
+// service account's token is read from OPEN_CASE_SERVICE_TOKEN. the
+// deployment refuses the load unless its own OPEN_CASE_IMPORT_ENABLED is set,
+// which only the preview's is. on a dry run any indicator that is present
+// must name the preview. a refusal stops the run before the file is read.
+// nothing geocodes: a case's point is the one in the file.
 // an area case carries its area's point (placement method area_point); a
 // street case carries its area's point or a street centroid taken from street
 // geometry the project already holds (street_centroid); no other method passes.
@@ -25,6 +29,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { SOURCE_CREDIT_KEYS } from "../../convex/lib/openCaseContract.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO = resolve(HERE, "..", "..");
@@ -75,17 +80,58 @@ export function namesPreview(key, value) {
   return false;
 }
 
-export function checkDeployment(argv, env = process.env) {
+// every value given for a flag, as --flag VALUE or --flag=VALUE
+export function flagValues(argv, flag) {
+  const out = [];
+  argv.forEach((a, i) => {
+    if (a === flag) out.push(argv[i + 1]);
+    else if (a.startsWith(flag + "=")) out.push(a.slice(flag.length + 1));
+  });
+  return out;
+}
+
+const bareName = (value) => String(value ?? "").trim().replace(/^https:\/\//, "").replace(/\.convex\.(cloud|site)\/?$/, "");
+
+// every deployment indicator must name the preview: each --deployment and
+// --url flag and each deployment variable that is set. with apply, the
+// flag, CONVEX_URL and CONVEX_DEPLOYMENT must all be present as well
+export function checkDeployment(argv, env = process.env, { apply = false } = {}) {
+  if (argv.some((a) => a === "--prod" || a === "--preview-name" || a.startsWith("--prod="))) throw new Error("open-case import: only the preview backend may be named; nothing was run");
   for (const k of DEPLOY_ENV) {
     if (env[k] && !namesPreview(k, env[k])) throw new Error("open-case import: " + k + " names a deployment other than the preview backend; unset it; nothing was run");
   }
-  const i = argv.findIndex((a) => a === "--deployment" || a.startsWith("--deployment="));
-  if (argv.some((a) => a === "--prod" || a === "--preview-name")) throw new Error("open-case import: only the preview backend may be named; nothing was run");
-  if (i < 0) return null;
-  const given = argv[i].includes("=") ? argv[i].slice(argv[i].indexOf("=") + 1) : argv[i + 1];
-  const bare = String(given ?? "").replace(/^https:\/\//, "").replace(/\.convex\.(cloud|site)\/?$/, "");
-  if (bare !== PREVIEW_DEPLOYMENT) throw new Error("open-case import: refused: the only deployment this import may name is the preview backend; nothing was run");
-  return PREVIEW_DEPLOYMENT;
+  const deployments = flagValues(argv, "--deployment");
+  const urls = flagValues(argv, "--url");
+  for (const d of deployments) if (bareName(d) !== PREVIEW_DEPLOYMENT) throw new Error("open-case import: refused: the only deployment this import may name is the preview backend; nothing was run");
+  for (const u of urls) if (!namesPreview("CONVEX_URL", u)) throw new Error("open-case import: refused: --url names a deployment other than the preview backend; nothing was run");
+  if (apply) {
+    if (!deployments.length || !env.CONVEX_URL || !env.CONVEX_DEPLOYMENT) throw new Error("open-case import: --apply needs --deployment, CONVEX_URL and CONVEX_DEPLOYMENT, each naming the preview backend; nothing was run");
+  }
+  return deployments.length || urls.length || env.CONVEX_URL || env.CONVEX_DEPLOYMENT ? PREVIEW_DEPLOYMENT : null;
+}
+
+// the planned calls sent to the preview, one at a time, as the service
+// account; returns counts only. fetchImpl is injectable so the tests send nothing
+export async function applyCalls(calls, { url, token, fetchImpl = fetch } = {}) {
+  if (!namesPreview("CONVEX_URL", url)) throw new Error("open-case import: the load goes to the preview backend only; nothing was sent");
+  if (!token) throw new Error("open-case import: --apply needs the service account's token in OPEN_CASE_SERVICE_TOKEN; nothing was sent");
+  const tally = { calls: 0, public: 0, held: 0, repeated: 0 };
+  for (const call of calls) {
+    const res = await fetchImpl(url.replace(/\/$/, "") + "/api/mutation", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer " + token },
+      body: JSON.stringify({ path: call.path, args: call.args, format: "json" }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (body.status !== "success") throw new Error("open-case import: call " + (tally.calls + 1) + " was refused (" + String(body.errorMessage || res.status).split("\n")[0].slice(0, 160) + "); later calls were not sent");
+    tally.calls += 1;
+    for (const r of body.value?.results ?? []) {
+      if (r.repeated) tally.repeated += 1;
+      else if (r.outcome === "public") tally.public += 1;
+      else tally.held += 1;
+    }
+  }
+  return tally;
 }
 
 // a path the import may read: outside this repository, or the synthetic fixture
@@ -130,7 +176,9 @@ export function checkImport(payload, screen, { synthetic = false } = {}) {
     if (![c.source_withholds, c.worship_prohibited].every(isBool)) problems.push(at + ": a withholding flag is not true or false");
     if (!Array.isArray(c.reasons) || !c.reasons.length) problems.push(at + ": no reasons");
     else if (screen && c.reasons.some((r) => !screen.REASON_CODES.includes(r))) problems.push(at + ": a reason the contract does not list");
-    if (!c.credit || c.credit.kind !== "source" || typeof c.credit.label !== "string" || !c.credit.label) problems.push(at + ": a lead's credit names no source");
+    // structured credit: { kind: "source", key } with a key from the credit table; no label, text or address
+    const creditKeys = screen?.SOURCE_CREDIT_KEYS ?? SOURCE_CREDIT_KEYS;
+    if (!c.credit || typeof c.credit !== "object" || c.credit.kind !== "source" || !creditKeys.includes(c.credit.key) || Object.keys(c.credit).some((k) => k !== "kind" && k !== "key")) problems.push(at + ": a lead's credit is not a key from the credit table");
   });
   return [...new Set(problems)];
 }
@@ -184,14 +232,19 @@ export async function planImport(dataPath, { screen } = {}) {
   return { calls: planCalls(payload.source_id, screened), summary: summarise(screened) };
 }
 
-export async function main(argv, env = process.env, log = console.log) {
-  const deployment = checkDeployment(argv, env);
-  if (argv.includes("--apply")) throw new Error("open-case import: loading waits for the withholding check; this version plans only (dry run); nothing was sent");
+export async function main(argv, env = process.env, log = console.log, { fetchImpl } = {}) {
+  const apply = argv.includes("--apply");
+  const deployment = checkDeployment(argv, env, { apply });
   const i = argv.indexOf("--file");
   const { calls, summary } = await planImport(i >= 0 ? argv[i + 1] : undefined);
   log("open-case import: " + JSON.stringify(summary));
-  log("open-case import: dry run: " + calls.length + " call(s) to " + IMPORT_PATH + " planned" + (deployment ? " for " + deployment : "") + "; none was sent");
-  return { calls, summary };
+  if (!apply) {
+    log("open-case import: dry run: " + calls.length + " call(s) to " + IMPORT_PATH + " planned" + (deployment ? " for " + deployment : "") + "; none was sent");
+    return { calls, summary };
+  }
+  const sent = await applyCalls(calls, { url: env.CONVEX_URL, token: env.OPEN_CASE_SERVICE_TOKEN, ...(fetchImpl ? { fetchImpl } : {}) });
+  log("open-case import: sent to " + PREVIEW_DEPLOYMENT + ": " + JSON.stringify(sent));
+  return { calls, summary, sent };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
