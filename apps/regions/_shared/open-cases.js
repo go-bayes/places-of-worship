@@ -71,7 +71,8 @@ export const REASONS = Object.freeze({
   evidence_thin: { words: "Only one weak source mentions it.", settles: "A second source, or someone who attends." },
   name_unconfirmed: { words: "The name is not confirmed.", settles: "The place's own sign, website or notice." },
   status_unknown: { words: "Not known whether worship still happens here.", settles: "A current service time, notice or visit." },
-  identity_unresolved: { words: "It may be the same as a place already on the map.", settles: "Someone who knows both places." }
+  identity_unresolved: { words: "It may be the same as a place already on the map.", settles: "Someone who knows both places." },
+  venue_unknown: { words: "Not yet known what kind of place meets here, so only the area is shown.", settles: "Someone who knows the place saying what kind of place it is." }
 });
 const REASON_FALLBACK = { words: "No reviewer has checked it yet.", settles: "A reviewer checking the evidence." };
 
@@ -269,7 +270,7 @@ export function areaListHtml(group, cases, ctx = {}) {
 // what a signed-out person sees under "Can you help?"
 export function helpSignedOutHtml(signInHref) {
   return `<p class="oc-slot-text">Sign in to send what you know about this place. A reviewer checks it before the map changes.</p>` +
-    `<p><a class="panel-action oc-sign-in" href="${esc(signInHref)}">Sign in</a></p>`;
+    `<p><a class="panel-action oc-sign-in" href="${esc(signInHref)}">Sign in to nominate</a></p>`;
 }
 // the community request: hide the name, show a general area only, or remove
 export const COMMUNITY_CHOICES = Object.freeze([
@@ -479,12 +480,14 @@ export const CARD_CSS = `body.oc-card-open #click-hint { visibility: hidden; }
 .oc-popup .oc-credit,
 .oc-popup .oc-note { margin: 8px 0 0; color: var(--muted); font-size: var(--fs-chrome-xs); }
 .oc-popup .oc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; }
+/* the card's links: #93c5fd holds 4.5:1 on the card's surface, which is
+   the map chrome's dark face in either theme */
 .oc-popup .oc-actions .counts-link {
   min-height: 32px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--action, #7fb3e6);
+  color: #93c5fd;
   font: inherit;
   font-size: var(--fs-chrome-xs);
   text-decoration: underline;
@@ -869,6 +872,9 @@ export function start(host) {
   // back to a hidden tab, and once a minute while the layer is on and seen
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void checkFresh(true); });
+    // a nomination just sent from this page: read the cases again at once,
+    // so the author's own case shows if it is public
+    document.addEventListener("pow:open-cases-changed", () => { if (on) { loaded = null; void load(); } });
   }
   function tick() {
     clearInterval(freshTimer);

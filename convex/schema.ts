@@ -1409,6 +1409,8 @@ export default defineSchema({
     // unverified, uncertain or historic (lib/openCaseContract.ts); a row
     // written before the field reads as unverified
     status: v.optional(v.union(v.literal("unverified"), v.literal("uncertain"), v.literal("historic"))),
+    // the open case a nomination helps place, from "Can you help?" on its card
+    helps_case_serial: v.optional(v.number()),
     // structured: a key from the credit table (lib/openCaseContract.ts) for a
     // source; the public label is read from the table. label is kept only so
     // rows written before the table stay valid, and is never published

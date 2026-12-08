@@ -16,6 +16,9 @@
 .pow-error::before, .pow-why-not::before { content: "⚠ "; }
 .pow-muted, .pow-keys { color: var(--muted); font-size: var(--fs-chrome-xs); }
 .pow-saved { color: var(--ink); font-size: var(--fs-chrome); font-weight: 600; }
+/* the author's own nominations under the sent form, each with its state */
+.pow-mine ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--fs-chrome-xs); }
+.pow-mine-name { font-weight: 600; }
 .pow-checks { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: var(--fs-chrome-xs); }
 .pow-check { padding: 1px 6px; border-radius: var(--r-sm); border: 1px solid var(--chrome-line); }
 .pow-check-fail, .pow-check-flag { border-color: var(--caution); color: var(--caution); }

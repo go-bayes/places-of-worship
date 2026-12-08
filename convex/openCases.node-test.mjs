@@ -602,3 +602,23 @@ test("import: a lead not rated yes or probably is refused by the backend itself,
   await openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-rating-ok", cases: [{ ...importRow(marae), rating: "yes" }] });
   assert.equal(w.rows.open_cases.length, 1);
 });
+
+test("nomination: Can you help? rides with the nomination (helpsCase), an unknown case is refused, and a held nomination tells its author what they can change without naming why it waits", async () => {
+  const w = await openCaseWorld();
+  const who = stranger("helper-1");
+  const first = await openCases.nominate._handler(w.as(who), { clientSubmissionId: "sentinel-helped-1", name: "Sentinel Chapel Rowan", tradition: "christian", countryCode: "NZ", location: { lat: -41.278, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous" });
+  const helper = await openCases.nominate._handler(w.as(stranger("helper-2")), { clientSubmissionId: "sentinel-helper-2", name: "Sentinel Chapel Rowan", tradition: "christian", countryCode: "NZ", location: { lat: -41.2781, lon: 174.7811 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous", helpsCase: first.case_id });
+  const mine = await openCases.mine._handler(w.as(stranger("helper-2")), {});
+  assert.equal(mine.cases.find((c) => c.case_id === helper.case_id).helps_case, first.case_id);
+  await assert.rejects(() => openCases.nominate._handler(w.as(stranger("helper-3")), { clientSubmissionId: "sentinel-helper-3", name: "Sentinel Chapel Holly", tradition: "christian", countryCode: "NZ", location: { lat: -41.279, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous", helpsCase: "oc-999999" }), /No open case oc-999999/);
+  await assert.rejects(() => openCases.nominate._handler(w.as(stranger("helper-4")), { clientSubmissionId: "sentinel-helper-4", name: "Sentinel Chapel Holly", tradition: "christian", countryCode: "NZ", location: { lat: -41.279, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous", helpsCase: "case 1" }), /malformed/);
+  // a nomination that names no kind of place waits for a reviewer
+  const held = await openCases.nominate._handler(w.as(stranger("helper-5")), { clientSubmissionId: "sentinel-helper-5", name: "Sentinel Chapel Holly", tradition: "christian", countryCode: "NZ", location: { lat: -41.279, lon: 174.781 }, locationPrecision: "exact", creditKind: "anonymous" });
+  assert.equal(held.status, "Waiting for a reviewer");
+  assert.match(held.next, /you can change its name, tradition, area or kind of place/);
+  const heldMine = (await openCases.mine._handler(w.as(stranger("helper-5")), {})).cases.find((c) => c.case_id === held.case_id);
+  assert.equal(heldMine.next, held.next);
+  for (const words of [held.status, held.next]) assert.doesNotMatch(words, /venue|home|private|sensitive|personal|withheld|screen/i);
+  // an open nomination has nothing to wait for
+  assert.equal(first.next, undefined);
+});

@@ -356,10 +356,10 @@ Open cases: leads and nominations not yet checked, drawn in the map's combined l
 | Function | Kind | Who | Purpose | Writes |
 | --- | --- | --- | --- | --- |
 | `inBounds` | query | anyone, signed out | The open cases in a box: only the allowed keys of a case that passes the current screen, with community requests applied; at most 500; with the epoch they were drawn at. | None |
-| `epoch` | query | anyone, signed out | The screen version and a digest of every public case; the map refetches when it moves. | None |
-| `nominate` | mutation | any signed-in identity, invited or not | A structured nomination, public at once when the screen passes; held ("Waiting for a reviewer") when it holds or the account has five unsettled public cases. Rate-limited per account and globally. | `open_cases` |
+| `epoch` | query | anyone, signed out | The screen version and a digest of what the public cases are made of (each open case's stored row, its linked change, the applied requests and the screen policy), computed without screening any case; the map refetches when it moves. | None |
+| `nominate` | mutation | any signed-in identity, invited or not | A structured nomination, public at once when the screen passes; held ("Waiting for a reviewer", with what the author can still change) when it holds or the account has five unsettled public cases. An optional `helpsCase` names the open case it helps place. Rate-limited per account and globally. | `open_cases` |
 | `edit` | mutation | the nominator | Changes a case's structured fields and screens it again; a held case stays held. | `open_cases` |
-| `mine` | query | any signed-in identity | The caller's own cases with their status words. | None |
+| `mine` | query | any signed-in identity | The caller's own cases with their status words, what a held one's author can still change, and the case each helps place. | None |
 | `report` | mutation | anyone | "Report this": signed in, hides the case pending review; signed out, only queues. Rate-limited. | `open_case_reports`, `open_cases` |
 | `requestChange` | mutation | anyone | A community's request to mask, jitter or remove a place; queued. | `open_case_requests` |
 | `applyRequest` | mutation | `reviewer`, `pi` | Applies or declines a queued request; an applied one holds on the query, the import and both exports. | `open_case_requests` |

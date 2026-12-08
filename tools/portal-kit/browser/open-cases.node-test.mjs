@@ -270,7 +270,15 @@ for (const engine of ENGINES) {
         assert.ok(boxed && boxed.x >= 0 && boxed.x + boxed.width <= vw + 1, "the card runs off the screen: " + JSON.stringify(boxed));
         await card.locator("[data-oc-act=help]").click();
         await card.locator(".oc-sign-in").waitFor({ state: "visible", timeout: 5000 });
+        assert.equal((await card.locator(".oc-sign-in").textContent()).trim(), "Sign in to nominate");
         await page.screenshot({ path: join(OUT, engine + "-" + size + "-help.png") });
+        // the missing-place route, signed out: sign in to nominate, never an invitation
+        await page.evaluate(() => { document.querySelector(".oc-popup .maplibregl-popup-close-button, .oc-popup ~ * .maplibregl-popup-close-button")?.click(); document.getElementById("contribute-toggle")?.click(); });
+        await page.locator("#contribute-panel").waitFor({ state: "visible", timeout: 5000 });
+        assert.match(await page.locator("#report-missing-note").textContent(), /^Sign in to nominate a missing place\./);
+        assert.equal((await page.locator("#report-missing-sign-in").textContent()).trim(), "Sign in to nominate");
+        assert.equal(await page.locator("#contribute-panel").evaluate((p) => [...p.querySelectorAll("*")].some((el) => el.children.length === 0 && /needs an invitation/.test(el.textContent || "") && el.getClientRects().length > 0)), false, "signed out, the panel says a nomination needs an invitation");
+        await page.evaluate(() => document.getElementById("contribute-close")?.click());
         // the key, for reading at this width
         await page.evaluate(() => { const d = document.getElementById("counts-more"); if (d) d.open = true; });
         await page.locator(TOGGLE).scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
@@ -380,6 +388,56 @@ for (const engine of ENGINES) {
     }
   });
 
+  test(engine + " laptop: the card's links and the invitation's action hold 4.5:1 on their surface in both themes", { skip: noBackend }, async () => {
+    const { ids } = await seed();
+    const browser = await launch(engine);
+    try {
+      const { context, record } = await guardedContext(browser, options);
+      await context.addInitScript((k) => { try { localStorage.setItem(k, "1"); } catch {} }, STORE_KEY);
+      const page = await context.newPage();
+      await openMap(page);
+      await clickCase(page, ids.marae);
+      for (const theme of ["dark", "light"]) {
+        const found = await page.evaluate((theme) => {
+          document.documentElement.setAttribute("data-theme-effective", theme);
+          // the invitation shows only where coverage is thin; its markup, in the chrome, stands in here
+          if (!document.getElementById("invite-add")) {
+            const div = document.createElement("div");
+            div.id = "invite-add";
+            div.className = "invite-add";
+            div.innerHTML = '<p class="invite-add-text">Few places here yet. <button type="button" id="invite-add-go" class="invite-add-go">Nominate missing PoW</button></p>';
+            (document.querySelector(".map-chrome") || document.body).appendChild(div);
+          }
+          document.getElementById("invite-add").hidden = false;
+          const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+          const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+          const over = (top, under) => { const a = top[3] === undefined ? 1 : top[3]; return [0, 1, 2].map((i) => top[i] * a + under[i] * (1 - a)); };
+          // the surface: the painted ancestors laid over white and over black (the map below), the worse taken
+          const surface = (el) => {
+            const layers = [];
+            for (let n = el; n && n !== document.documentElement; n = n.parentElement) {
+              const c = rgb(getComputedStyle(n).backgroundColor);
+              if (c.length >= 3 && (c[3] === undefined || c[3] > 0)) { layers.push(c); if (c[3] === undefined || c[3] >= 1) break; }
+            }
+            return [[255, 255, 255], [0, 0, 0]].map((base) => layers.reduceRight((under, top) => over(top, under), base));
+          };
+          const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+          return [...document.querySelectorAll(".oc-popup .oc-actions .counts-link, #invite-add-go")].filter((el) => el.getClientRects().length).map((el) => {
+            const ink = rgb(getComputedStyle(el).color);
+            return { what: el.id || el.textContent.trim(), ratio: Math.min(...surface(el).map((s) => ratio(ink, s))) };
+          });
+        }, theme);
+        assert.ok(found.some((f) => f.what === "invite-add-go"), theme + ": the invitation's action is not measured");
+        assert.ok(found.length >= 2, theme + ": the card's links are not measured");
+        for (const f of found) assert.ok(f.ratio >= 4.5, theme + ": " + f.what + " is " + f.ratio.toFixed(2) + ":1");
+      }
+      assert.deepEqual(record.liveAttempts, []);
+      assert.deepEqual(record.foreignBackendCalls, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test(engine + " laptop: signed in, Can you help? hands the case to the contribute panel's report form, naming it", { skip: noBackend }, async () => {
     const { ids } = await seed();
     const browser = await launch(engine);
@@ -428,6 +486,7 @@ for (const engine of ENGINES) {
     try {
       const { context, record } = await guardedContext(browser, options);
       await signInStored(context, mintToken(loadOrCreateKeys(KEYS_PATH), "kit-unlinked"));
+      await context.addInitScript((k) => { try { localStorage.setItem(k, "1"); } catch {} }, STORE_KEY);
       const page = await context.newPage();
       await openMap(page);
       await page.waitForFunction(() => document.body.classList.contains("pow-nominator"), null, { timeout: 15000 });
@@ -452,7 +511,37 @@ for (const engine of ENGINES) {
       await form.locator('button[type="submit"]').click();
       await page.waitForFunction(() => document.querySelector(".pow-nominator-form")?.getAttribute("data-status"), null, { timeout: 15000 });
       assert.match(await form.locator(".pow-saved").textContent(), /^Sent\. On the map as not yet checked\.$/);
+      // the layer reads the cases again: the author's own case is drawn, and
+      // their nominations are listed with the state of each
+      const sent = await form.getAttribute("data-case");
+      assert.match(sent || "", /^oc-\d+$/);
+      assert.ok(await casesDrawn(page, sent), "the author's own case is not drawn after sending");
+      await form.locator(".pow-mine li[data-case='" + sent + "']").waitFor({ state: "visible", timeout: 10000 });
+      assert.match(await form.locator(".pow-mine li[data-case='" + sent + "']").textContent(), /On the map as not yet checked/);
       await page.screenshot({ path: join(OUT, engine + "-laptop-uninvited-sent.png") });
+      // Can you help? on that case: the pin's nomination carries the case
+      await page.evaluate(() => { for (const b of document.querySelectorAll(".maplibregl-popup-close-button")) b.click(); });
+      const card = await clickCase(page, sent);
+      // the case attached is the one whose card was pressed (an earlier
+      // engine's pass may have drawn its own case at the same point)
+      const pressed = await card.locator("[data-open-case]").first().getAttribute("data-open-case");
+      assert.match(pressed || "", /^oc-\d+$/);
+      await card.locator("[data-oc-act=help]").click();
+      const help = page.locator("#contribute-report #pow-open-case-help");
+      await help.waitFor({ state: "visible", timeout: 10000 });
+      await help.locator('[data-act="open-case-pin"]').click();
+      await page.locator(".pow-pin-bar").waitFor({ state: "visible", timeout: 5000 });
+      await page.mouse.click(Math.round(size.width * 0.7), Math.round(size.height * 0.75));
+      const helpForm = page.locator(".pow-nominator-form").last();
+      await helpForm.waitFor({ state: "visible", timeout: 10000 });
+      assert.equal(await helpForm.locator(".pow-helps").getAttribute("data-case"), pressed);
+      await helpForm.locator('input[name="name"]').fill("Synthetic Chapel Juniper " + word);
+      await helpForm.locator('select[name="venue"]').selectOption("worship_building");
+      await helpForm.locator('button[type="submit"]').click();
+      await page.waitForFunction(() => [...document.querySelectorAll(".pow-nominator-form")].pop()?.getAttribute("data-case"), null, { timeout: 15000 });
+      const helper = await helpForm.getAttribute("data-case");
+      const mine = await call("kit-unlinked", "query", "openCases:mine", {});
+      assert.equal(mine.cases.find((c) => c.case_id === helper)?.helps_case, pressed, "the nomination does not carry the case it helps");
       assert.deepEqual(record.liveAttempts, []);
       assert.deepEqual(record.foreignBackendCalls, []);
     } finally {

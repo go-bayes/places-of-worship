@@ -146,13 +146,18 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.match(list, /data-oc-open="oc-1"/);
     assert.match(list, /no pin is shown/);
     // signed out, help is a sign-in; the community request has three choices
-    assert.match(oc.helpSignedOutHtml("../global/sign-in.html?return=x"), /href="\.\.\/global\/sign-in\.html\?return=x">Sign in</);
+    assert.match(oc.helpSignedOutHtml("../global/sign-in.html?return=x"), /href="\.\.\/global\/sign-in\.html\?return=x">Sign in to nominate</);
+    // signed out, the way on is to sign in to nominate, never an invitation
+    assert.doesNotMatch(oc.helpSignedOutHtml("x"), /invitation/);
+    // a case whose kind of place is not known says so plainly
+    assert.match(oc.REASONS.venue_unknown.words, /^Not yet known what kind of place meets here/);
+    assert.doesNotMatch(oc.REASONS.venue_unknown.words + oc.REASONS.venue_unknown.settles, /home|private|sensitive|withheld/i);
     const form = oc.communityFormHtml("oc-1");
     assert.deepEqual([...form.matchAll(/value="(\w+)"/g)].map((m) => m[1]), ["mask", "jitter", "remove"]);
     assert.match(form, /Hide the name.*Show only a general area.*Remove it from the map/s);
-    checks += 33 + Object.keys(oc.REASONS).length;
+    checks += 36 + Object.keys(oc.REASONS).length;
     // every code of the contract's reason table has its words
-    for (const code of ["not_yet_checked", "location_coarse", "location_street", "evidence_thin", "name_unconfirmed", "status_unknown", "identity_unresolved"]) assert.ok(oc.REASONS[code], code);
+    for (const code of ["not_yet_checked", "location_coarse", "location_street", "evidence_thin", "name_unconfirmed", "status_unknown", "identity_unresolved", "venue_unknown"]) assert.ok(oc.REASONS[code], code);
   }
 
   // 5. the one public query: unauthenticated, named by the contract, and its
@@ -368,7 +373,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     assert.deepEqual(run({ panelOn: true, idle: true, shows: [false] }), [], "switch off: nothing loads");
     const once = run({ panelOn: true, idle: true, shows: [true, false, true] });
     assert.equal(once.length, 1, "one import at most");
-    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261214a");
+    assert.equal(once[0], "https://example.org/apps/regions/_shared/open-cases.js?v=20261214c");
     // the live backend is refused by the development switch, so on the live
     // site the open cases never load
     assert.match(lift("function powPanelOn("), /pastel-goshawk-398/);

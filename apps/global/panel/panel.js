@@ -575,6 +575,8 @@ function startNominator({ token, host, map }) {
   }
   /** @param {{ lat: number, lon: number }} loc @param {any} at */
   function openForm(loc, at) {
+    // the case "Can you help?" attached: it rides with the nomination
+    const helping = HELP_CASE && OPEN_CASE_ID.test(HELP_CASE) ? HELP_CASE : null;
     const traditions = TRADITIONS.map((t) => `<option value="${t}">${esc(TRADITION_LABELS[t] || t)}</option>`).join("");
     const venues = [["worship_building", "A place of worship (a building)"], ["marae", "A marae"], ["whare_karakia", "A whare karakia"], ["shared_venue", "A shared or hired venue"], ["home", "A home"]].map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
     const html = `<div class="popup-header" data-drag-handle="true"><h2 class="popup-title">Nominate missing PoW</h2></div><div class="card-scroll"><form class="pow-form pow-nominator-form" novalidate aria-label="Nominate missing PoW">
@@ -583,6 +585,7 @@ function startNominator({ token, host, map }) {
       <label class="pow-label">Kind of place<select name="venue">${venues}</select></label>
       <label class="pow-label">Country<select name="country"><option value="NZ">New Zealand</option><option value="XX">Another country</option></select></label>
       <p class="pow-muted">Only places in New Zealand show on the map for now; elsewhere a nomination waits for a reviewer. A home is never shown.</p>
+      ${helping ? `<p class="pow-muted pow-helps" data-case="${esc(helping)}">This pin helps place a nominated place, not yet checked (${esc(helping)}).</p>` : ""}
       <fieldset class="pow-fieldset"><legend>Credit</legend><label><input type="radio" name="credit" value="contributor" checked> Credit me as a contributor</label><label><input type="radio" name="credit" value="anonymous"> Do not credit me</label></fieldset>
       <div class="pow-row"><button type="submit" class="pow-btn">Send nomination</button></div>
       <p class="pow-saved" role="status"></p></form></div>`;
@@ -603,17 +606,39 @@ function startNominator({ token, host, map }) {
         const res = await send(token, "mutation", "openCases:nominate", {
           clientSubmissionId: submissionId, name, tradition: String(data.get("tradition")), countryCode: String(data.get("country")),
           location: loc, locationPrecision: "exact", venueType: String(data.get("venue")), creditKind: data.get("credit") === "anonymous" ? "anonymous" : "contributor",
+          ...(helping ? { helpsCase: helping } : {}),
         });
-        // the author reads the nomination's status at once
-        status.textContent = `Sent. ${res.status}.`;
+        // the author reads the nomination's status at once, and what they can
+        // still change while it waits
+        status.textContent = `Sent. ${res.status}.${res.next ? ` ${res.next}` : ""}`;
         form.setAttribute("data-status", String(res.status));
+        form.setAttribute("data-case", String(res.case_id));
         HELP_CASE = null;
         document.getElementById("pow-open-case-help")?.remove();
+        // the layer reads the cases again, so the author's case shows if public
+        document.dispatchEvent(new CustomEvent("pow:open-cases-changed", { detail: { id: res.case_id } }));
+        void showMine(form);
       } catch (err) {
         status.textContent = `Not sent: ${err instanceof Error ? err.message : String(err)}`;
         button.disabled = false;
       }
     });
+  }
+  // the author's own nominations, with the state of each
+  /** @param {HTMLElement} form */
+  async function showMine(form) {
+    try {
+      const res = await send(token, "query", "openCases:mine", {});
+      const rows = Array.isArray(res?.cases) ? res.cases : [];
+      if (!rows.length || !form.isConnected) return;
+      form.querySelector(".pow-mine")?.remove();
+      const box = document.createElement("div");
+      box.className = "pow-mine";
+      box.innerHTML = `<h3 class="pow-label">Your nominations</h3><ul>${rows.map((/** @type {any} */ c) => `<li data-case="${esc(String(c.case_id))}"><span class="pow-mine-name">${esc(String(c.name || "Name withheld"))}</span>: ${esc(String(c.status))}</li>`).join("")}</ul>`;
+      form.appendChild(box);
+    } catch (err) {
+      console.warn("signed-in panel: own nominations did not load", err);
+    }
   }
   return { nominator: true };
 }
@@ -633,7 +658,7 @@ export async function start(host) {
   const signInHref = () => `${new URL("../sign-in.html", import.meta.url).href}?return=${encodeURIComponent(location.href)}`;
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = new URL("./panel.css?v=20261213w", import.meta.url).href;
+  css.href = new URL("./panel.css?v=20261214c", import.meta.url).href;
   document.head.appendChild(css);
 
   // a note at the top of the page: what happened to the session, and the way on

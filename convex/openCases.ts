@@ -96,6 +96,11 @@ const STATUS_WORDS: Record<Doc<"open_cases">["state"], string> = {
   hidden: "Hidden while a reviewer looks at a report",
   settled: "Settled by a reviewer",
 };
+// what the author can still do while a nomination waits: the fields the
+// edit takes, never the reason it waits
+const STATUS_NEXT: Partial<Record<Doc<"open_cases">["state"], string>> = {
+  held: "While it waits, you can change its name, tradition, area or kind of place.",
+};
 
 export const nominate = mutation({
   args: {
@@ -108,16 +113,19 @@ export const nominate = mutation({
     areaLabel: v.optional(v.string()),
     venueType: v.optional(v.string()),
     creditKind: v.union(v.literal("contributor"), v.literal("anonymous")),
+    // the open case this nomination helps place ("Can you help?" on its card)
+    helpsCase: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const who = await caller(ctx);
     if (!who) throw new Error("Sign in to nominate a place.");
+    const helped = args.helpsCase === undefined ? null : await caseOrThrow(ctx, args.helpsCase);
     if (!/^[A-Za-z0-9_-]{8,80}$/.test(args.clientSubmissionId)) throw new Error("The submission identifier is malformed.");
     assertName("name", args.name, 200);
     assertName("area", args.areaLabel, 120);
     const submissionKey = `${who.key}:${args.clientSubmissionId}`;
     const repeat = await ctx.db.query("open_cases").withIndex("by_submission_key", (q) => q.eq("submission_key", submissionKey)).unique();
-    if (repeat) return { case_id: `oc-${repeat.case_serial}`, status: STATUS_WORDS[repeat.state], repeated: true };
+    if (repeat) return { case_id: `oc-${repeat.case_serial}`, status: STATUS_WORDS[repeat.state], ...(STATUS_NEXT[repeat.state] ? { next: STATUS_NEXT[repeat.state] } : {}), repeated: true };
     await intakeRateLimiter.limit(ctx, "nominationPerAccount", { key: who.key, throws: true });
     await intakeRateLimiter.limit(ctx, "nominationGlobal", { throws: true });
     const now = Date.now();
@@ -155,6 +163,7 @@ export const nominate = mutation({
       radius_m: args.locationPrecision === "exact" ? 0 : AREA_RADIUS_M.town,
       placement: { method: args.locationPrecision === "exact" ? "nominator_map_tap" : "nominator_area", by: "nominator", at: now, source: "nomination" },
       ...(args.venueType ? { venue_type: args.venueType } : {}),
+      ...(helped ? { helps_case_serial: helped.case_serial } : {}),
       source_withholds: false,
       sensitivity_queue: "none",
       worship_prohibited: false,
@@ -168,7 +177,7 @@ export const nominate = mutation({
       created_at: now,
       updated_at: now,
     });
-    return { case_id: `oc-${serial}`, status: STATUS_WORDS[placed.state], repeated: false };
+    return { case_id: `oc-${serial}`, status: STATUS_WORDS[placed.state], ...(STATUS_NEXT[placed.state] ? { next: STATUS_NEXT[placed.state] } : {}), repeated: false };
   },
 });
 
@@ -332,7 +341,16 @@ export const mine = query({
     const who = await caller(ctx);
     if (!who) return { cases: [] };
     const rows = await ctx.db.query("open_cases").withIndex("by_nominator_state", (q) => q.eq("nominator_key", who.key)).take(200);
-    return { cases: rows.map((c) => ({ case_id: `oc-${c.case_serial}`, name: c.name, state: c.state, status: STATUS_WORDS[c.state] })) };
+    return {
+      cases: rows.map((c) => ({
+        case_id: `oc-${c.case_serial}`,
+        name: c.name,
+        state: c.state,
+        status: STATUS_WORDS[c.state],
+        ...(STATUS_NEXT[c.state] ? { next: STATUS_NEXT[c.state] } : {}),
+        ...(c.helps_case_serial ? { helps_case: `oc-${c.helps_case_serial}` } : {}),
+      })),
+    };
   },
 });
 
@@ -345,22 +363,46 @@ async function publicWorld(ctx: QueryCtx): Promise<{ cases: Record<string, unkno
   const requests = await appliedRequests(ctx);
   const rows = await ctx.db.query("open_cases").withIndex("by_state", (q) => q.eq("state", "open")).take(SCAN_LIMIT);
   const cases: Record<string, unknown>[] = [];
+  const linked: boolean[] = [];
   for (const c of rows) {
+    const still = await changeStillOpen(ctx, c);
+    linked.push(still);
     const shown = publicCase(asRecord(c), requests, screenPolicy());
-    if (!shown) continue;
-    if (!(await changeStillOpen(ctx, c))) continue;
+    if (!shown || !still) continue;
     cases.push(shown);
   }
   cases.sort((a, b) => String(a.case_id).localeCompare(String(b.case_id), "en", { numeric: true }));
-  return { cases, epoch: `${OPEN_CASE_SCREEN_VERSION}:${sha256(JSON.stringify(cases)).slice(0, 16)}` };
+  return { cases, epoch: epochOf(rows, linked, requests) };
+}
+
+// the epoch from what the public projection is made of, not from the
+// projection itself: each open case's stored row as it stands and whether
+// its linked change is still open, the applied requests, the screen's
+// version and its policy. any change to a stored case, by a mutation or by
+// hand, moves the epoch; a change that leaves the public cases as they were
+// may move it too, which costs a browser one extra read. a freshness check
+// then reads the open cases' index and their linked changes without
+// screening or projecting any of them (and Convex serves the query from its
+// cache until one of those rows changes)
+function epochOf(rows: Doc<"open_cases">[], linked: boolean[], requests: CommunityRequest[]): string {
+  const parts = rows.map((c, i) => `${linked[i] ? 1 : 0}${JSON.stringify(c)}`).sort();
+  const asked = requests.map((r) => `${r.kind}:${r.case_serial ?? ""}:${r.source_ref ?? ""}`).sort();
+  return `${OPEN_CASE_SCREEN_VERSION}:${sha256([screenPolicy().unknown_venue, parts.join(","), asked.join(",")].join("|")).slice(0, 16)}`;
+}
+
+async function epochNow(ctx: QueryCtx): Promise<string> {
+  const requests = await appliedRequests(ctx);
+  const rows = await ctx.db.query("open_cases").withIndex("by_state", (q) => q.eq("state", "open")).take(SCAN_LIMIT);
+  const linked: boolean[] = [];
+  for (const c of rows) linked.push(await changeStillOpen(ctx, c));
+  return epochOf(rows, linked, requests);
 }
 
 // the epoch alone, for a browser to ask cheaply whether what it holds is current
 export const epoch = query({
   args: {},
   handler: async (ctx) => {
-    const world = await publicWorld(ctx);
-    return { screen_version: OPEN_CASE_SCREEN_VERSION, epoch: world.epoch };
+    return { screen_version: OPEN_CASE_SCREEN_VERSION, epoch: await epochNow(ctx) };
   },
 });
 

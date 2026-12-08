@@ -1101,7 +1101,8 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--action, #7fb3e6);
+  /* 4.5:1 on the map chrome's dark face, in either theme */
+  color: #93c5fd;
   font: inherit;
   font-weight: 700;
   text-decoration: underline;
