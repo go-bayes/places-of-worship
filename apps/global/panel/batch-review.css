@@ -66,7 +66,8 @@
 .br-link[aria-pressed="true"] .link-dest { color: #fff; }
 
 /* the card: its name, the place's line and its position stay at the top */
-.br-card-top { position: sticky; top: 0; z-index: 2; margin: -10px -14px 0; padding: 10px 14px 6px; background: var(--surface); }
+/* stuck at the scroll box's own top edge, over its padding, so nothing shows above it */
+.br-card-top { position: sticky; top: -10px; z-index: 2; margin: -10px -14px 0; padding: 10px 14px 6px; background: var(--surface); }
 .br-name { margin: 0; font-size: var(--fs-chrome-xl); font-weight: 600; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
 .br-name:focus { outline: none; }
 .br-name:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
@@ -104,7 +105,8 @@
 .br-more > summary::-webkit-details-marker { display: none; }
 .br-more > summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
 .br-more[open] > summary::after { content: "▴"; }
-.br-more-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-chrome-xs); font-weight: 400; color: var(--muted); }
+.br-more-label { white-space: nowrap; }
+.br-more-what { flex: 1 1 0; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-chrome-xs); font-weight: 400; color: var(--muted); }
 .br-more-body { padding: 4px 2px 0; }
 .br-facts { margin: 8px 0; }
 .br-facts > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 2px 12px; padding: 5px 0; border-top: 1px solid var(--chrome-line); }
@@ -171,7 +173,7 @@
   .br-seg-btn { padding: 0 10px; }
   .br-status { order: 3; border-bottom: 0; border-top: 1px solid var(--chrome-line); }
   .br-body { order: 2; padding: 8px 12px 0; }
-  .br-card-top { margin: -8px -12px 0; padding: 8px 12px 4px; }
+  .br-card-top { top: -8px; margin: -8px -12px 0; padding: 8px 12px 4px; }
   .br-ask { margin: 8px -12px 0; padding: 8px 12px; }
   .br-question { margin: 0 0 6px; font-size: var(--fs-chrome); }
   .br-answer { padding: 0 4px; }

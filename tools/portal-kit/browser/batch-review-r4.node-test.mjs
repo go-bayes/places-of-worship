@@ -9,6 +9,10 @@ import test, { after, before } from "node:test";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { KEYS_PATH } from "../lib/backend.mjs";
+import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
+import { assertLocalBackend } from "../lib/local-switch.mjs";
 import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from "../lib/browser.mjs";
 import { FIXTURE, HARNESS_HTML, HARNESS_PATH, installStub } from "../lib/batch-review-stub.mjs";
 
@@ -18,6 +22,19 @@ mkdirSync(OUT, { recursive: true });
 let AXE = null;
 try { AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js"); } catch {}
 const HARNESS = SITE + HARNESS_PATH;
+// whether the kit's backend holds the batch-review functions (asked before any
+// test is registered, as in batch-review-a)
+const FIXTURE_FILE = join(ROOT, "tools/portal-kit/fixture/batch-review/import.json");
+const IMPORT_ENTRY = join(ROOT, "tools/batch-review/import.mjs");
+async function backendHasBatchReview() {
+  if (process.env.POW_KIT_NO_BACKEND === "1" || !process.env.POW_KIT_CLOUD) return false;
+  try {
+    const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD);
+    const res = await fetch(`${cloud}/api/query`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${mintToken(loadOrCreateKeys(KEYS_PATH), "kit-lead")}` }, body: JSON.stringify({ path: "batchReview:listBatches", args: {}, format: "json" }) });
+    return (await res.json()).status === "success";
+  } catch { return false; }
+}
+const onBackend = (await backendHasBatchReview()) && existsSync(FIXTURE_FILE) && existsSync(IMPORT_ENTRY) ? false : "needs the kit's backend with the batch-review functions, the import entry and the shared fixture";
 const liveAttempts = [];
 const browsers = {};
 const absent = (engine) => (engineInstalled(engine) ? false : `${engine} is not installed on this machine`);
@@ -369,6 +386,63 @@ for (const engine of ENGINES) {
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(wide <= 1, "no sideways scroll at 375 px");
       assert.deepEqual(errors, []);
+    } finally { await ctx.close(); }
+  });
+}
+
+// ---- d1 on the real map, against the kit's own backend ---------------------------
+// the global map signed in as the kit's lead: a card with a point centres the
+// map on it at street zoom (the page's own #map= address says where the map
+// is), its marker lies clear of the panel, and closing the panel puts the map
+// back. read only: nothing is decided. tiles are the kit's basemap stand-in
+for (const engine of ENGINES) {
+  test(`d1 on the map (${engine}): on the global map a card with a point centres the map on it at zoom 17, its marker clear of the panel, and closing the panel puts the map back`, { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+    const loaded = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", FIXTURE_FILE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
+    assert.equal(loaded.status, 0, loaded.stdout + loaded.stderr);
+    const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
+    const located = new Map(fixture.batches.flatMap((b) => b.cards).filter((c) => c.card && c.card.location && c.card.tiles === "allowed" && !(c.flags || []).length).map((c) => [c.candidate_ref, c.card.location]));
+    const ctx = await browsers[engine].newContext(LAPTOP);
+    await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+    try {
+      const page = await ctx.newPage();
+      const start = "16/-41.2780/174.7790";
+      await page.goto(`${SITE}/apps/global/sign-in.html?return=${encodeURIComponent(`${SITE}/apps/global/#map=${start}`)}`);
+      await page.click('button[data-subject="kit-lead"]');
+      await page.waitForURL(/\/apps\/global\//);
+      await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+      const note = page.locator("#onboard-dismiss");
+      if (await note.isVisible().catch(() => false)) await note.click();
+      const where = () => page.evaluate(() => { const m = /map=([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(location.hash); return m ? { z: Number(m[1]), lat: Number(m[2]), lon: Number(m[3]) } : null; });
+      const before = await where();
+      await page.click("#contribute-toggle");
+      await page.locator("#pow-batch-review-open").click();
+      await page.locator(".br-batch").first().waitFor({ timeout: 15000 });
+      // the batch whose cards include one the map may show
+      const batch = fixture.batches.find((b) => b.cards.some((c) => located.has(c.candidate_ref)));
+      assert.ok(batch, "the fixture holds a card with a point the map may show");
+      await page.click(`.br-batch[data-batch-id="${batch.batch.batch_id}"]`);
+      await page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
+      for (let i = 0; i < batch.cards.length && !(await page.locator(".br-marker").count()); i += 1) {
+        await page.locator("#br-card-title").focus();
+        await page.keyboard.press("j");
+        await page.waitForTimeout(400);
+      }
+      const marker = page.locator(".br-marker");
+      await marker.waitFor({ timeout: 10000 });
+      const ref = await marker.getAttribute("data-ref");
+      const at = located.get(ref);
+      assert.ok(at, `the marked card (${ref}) has a point`);
+      await page.waitForFunction(({ lat, lon }) => { const m = /map=([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(location.hash); return m && Math.abs(Number(m[2]) - lat) < 0.001 && Math.abs(Number(m[3]) - lon) < 0.001; }, at, { timeout: 10000 });
+      const now = await where();
+      assert.ok(Math.abs(now.z - 17) < 0.5, `street zoom (${now.z})`);
+      const m = await marker.boundingBox();
+      const pane = await page.locator(".br-pane").boundingBox();
+      assert.ok(m && m.x + m.width <= pane.x, `the marker (to ${m && Math.round(m.x + m.width)} px) is left of the panel (from ${Math.round(pane.x)} px)`);
+      assert.ok(m.y >= 0 && m.y + m.height <= LAPTOP.viewport.height, "the marker is on the screen");
+      await page.screenshot({ path: join(OUT, `batch-review-r4-on-map-${engine}.png`) });
+      await page.click('.br-head [data-act="close"]');
+      await page.waitForFunction((b) => { const m = /map=([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(location.hash); return m && Math.abs(Number(m[1]) - b.z) < 0.05 && Math.abs(Number(m[2]) - b.lat) < 0.001 && Math.abs(Number(m[3]) - b.lon) < 0.001; }, before, { timeout: 10000 });
+      assert.equal(await page.locator(".br-marker").count(), 0);
     } finally { await ctx.close(); }
   });
 }
