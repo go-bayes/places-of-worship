@@ -46,8 +46,10 @@ for (const engine of ENGINES) {
         }
         // the existing portals load google's sign-in library, whose frame can
         // raise a report-only content-security message (it blocks nothing);
-        // only that message, on those two pages, is set aside
-        const googleReportOnly = (e) => e.kind === "console" && /\/apps\/regions\/nz\/(verification|review)\.html$/.test(e.url) && /report[- ]only/i.test(e.text) && /accounts\.google\.com/.test(e.text);
+        // only that message, on those two pages, is set aside. webkit words it
+        // without the frame's host: a frame-ancestors directive ignored in a
+        // report-only policy, which a page's own meta policy cannot carry
+        const googleReportOnly = (e) => e.kind === "console" && /\/apps\/regions\/nz\/(verification|review)\.html$/.test(e.url) && /report[- ]only/i.test(e.text) && (/accounts\.google\.com/.test(e.text) || /^The Content Security Policy directive 'frame-ancestors' is ignored when delivered in a report-only policy\.$/.test(e.text));
         assert.deepEqual(record.errors.filter((e) => !googleReportOnly(e)), []);
         assert.deepEqual(record.liveAttempts, []);
         assert.deepEqual(record.foreignBackendCalls, []);
