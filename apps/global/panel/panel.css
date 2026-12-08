@@ -151,3 +151,7 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
 /* a typed name, confirmed on its own before Accept */
 .pow-name-confirm { border: 1px solid var(--caution); border-radius: var(--r-md); padding: 4px 8px; margin: 6px 0; font-size: var(--fs-chrome); }
 .pow-name-confirm[data-name-confirm="confirmed"] { border-color: var(--action); }
+/* the nomination an uninvited signed-in account makes: one field to a line */
+.pow-nominator-form .pow-label { display: block; margin: 0 0 8px; }
+.pow-nominator-form .pow-label input, .pow-nominator-form .pow-label select { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; }
+.pow-nominator-form .pow-fieldset label { display: block; }

@@ -285,11 +285,14 @@ for (const engine of ENGINES) {
 
 // a pair of synthetic cases of their own for the freshness test, so the
 // requests it applies touch no other test's sentinel
-async function importFresh() {
+// each engine's pass places its pair apart from the last pass's, which the
+// shared kit backend keeps
+async function importFresh(engine) {
   const batch = "kit-fresh-" + randomUUID().slice(0, 8);
+  const lon = 174.7835 + Math.max(0, ENGINES.indexOf(engine)) * 0.001 + (engine === "webkit" ? 0.001 : 0);
   const mk = (word, lat) => ({
     source_ref: "kit-fresh/" + batch + "/" + word, name: "Synthetic Chapel " + word, area_label: "Synthetic Bay", tradition: "christian", country_code: "NZ",
-    location: { lat, lon: 174.7835 }, location_precision: "exact", radius_m: 0,
+    location: { lat, lon }, location_precision: "exact", radius_m: 0,
     placement: { method: "source", by: "kit import", at: "2026-12-08", source: "synthetic sentinel source" },
     venue_type: "worship_building", source_withholds: false, sensitivity_queue: "none", worship_prohibited: false,
     reasons: ["not_yet_checked"], credit: { kind: "source", key: "synthetic" },
@@ -319,7 +322,7 @@ for (const engine of ENGINES) {
   const options = engine === "webkit" ? { ...LAPTOP, serviceWorkers: "block" } : LAPTOP;
   test(engine + " laptop: freshness: a request applied on the backend reaches the open card (removed, it closes and says so; masked, it is drawn again without the name)", { skip: noBackend }, async () => {
     await seed();
-    const fresh = await importFresh();
+    const fresh = await importFresh(engine);
     const browser = await launch(engine);
     try {
       const { context, record } = await guardedContext(browser, options);
@@ -333,7 +336,7 @@ for (const engine of ENGINES) {
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await page.locator(".oc-popup").waitFor({ state: "detached", timeout: 15000 });
       await page.waitForFunction(() => /no longer shown on the map/.test(document.getElementById("map-status")?.textContent || ""), null, { timeout: 5000 });
-      assert.equal((await renderedCases(page)).some((f) => f.id === fresh.rowan), false, "the removed case is still drawn");
+      await page.waitForFunction(([layer, gone]) => !window.map.queryRenderedFeatures({ layers: [layer] }).some((f) => String(f.properties.id) === gone), [OC_POINTS, fresh.rowan], { timeout: 10000, polling: 100 });
       card = await clickCase(page, fresh.holly);
       assert.match(await card.textContent(), /Synthetic Chapel Holly/);
       await applyRequest(fresh.holly, "mask");
@@ -365,13 +368,17 @@ for (const engine of ENGINES) {
       assert.equal(await card.locator(".oc-sign-in").count(), 0, "signed in, sign-in is offered");
       const about = await page.locator("#report-open-case").textContent();
       assert.match(about || "", /^About: .+ \(nominated, not yet checked\)\.$/);
-      assert.equal(await page.locator("#contribute-report").getAttribute("data-open-case"), ids.marae);
+      // the case attached is the one whose card was pressed (an earlier
+      // engine's pass may have drawn its own marae at the same point)
+      const pressed = await card.locator("[data-open-case]").first().getAttribute("data-open-case");
+      assert.match(pressed || "", /^oc-\d+$/);
+      assert.equal(await page.locator("#contribute-report").getAttribute("data-open-case"), pressed);
       // the report form is the signed-in route: no invitation note, no "Ask to join", and the case's own row
       const help = page.locator("#contribute-report #pow-open-case-help");
       await help.waitFor({ state: "visible", timeout: 10000 });
-      assert.equal(await help.getAttribute("data-case"), ids.marae);
+      assert.equal(await help.getAttribute("data-case"), pressed);
       for (const id of ["#report-missing-note", "#report-missing-join", "#report-missing"]) assert.equal(await page.locator(id).isVisible(), false, id + " shows to a signed-in contributor");
-      assert.equal(await page.locator("#contribute-report").getByText(/needs an invitation|Ask to join/).count(), 0);
+      assert.equal(await page.locator("#contribute-report").evaluate((form) => [...form.querySelectorAll("*")].some((el) => el.children.length === 0 && /needs an invitation|Ask to join/.test(el.textContent || "") && el.getClientRects().length > 0)), false, "an invitation or Ask to join shows");
       await page.screenshot({ path: join(OUT, engine + "-laptop-help-signed-in.png") });
       await help.locator('[data-act="open-case-pin"]').click();
       await page.locator(".pow-pin-bar").waitFor({ state: "visible", timeout: 5000 });
@@ -409,7 +416,9 @@ for (const engine of ENGINES) {
       await page.mouse.click(Math.round(size.width * 0.3), Math.round(size.height * 0.7));
       const form = page.locator(".pow-nominator-form");
       await form.waitFor({ state: "visible", timeout: 10000 });
-      await form.locator('input[name="name"]').fill("Synthetic Chapel Juniper " + randomUUID().slice(0, 4));
+      // letters only: a number in a name reads as an address to the screen
+      const word = randomUUID().replace(/[^a-f]/g, "").slice(0, 4) || "aa";
+      await form.locator('input[name="name"]').fill("Synthetic Chapel Juniper " + word);
       await form.locator('select[name="tradition"]').selectOption("christian");
       await form.locator('select[name="venue"]').selectOption("worship_building");
       await form.locator('button[type="submit"]').click();

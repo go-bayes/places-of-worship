@@ -443,9 +443,10 @@ export const importLeads = mutation({
       radius_m: v.number(),
       placement: v.object({ method: v.string(), by: v.string(), at: v.string(), source: v.string(), street_source: v.optional(v.string()) }),
       venue_type: v.optional(v.union(v.string(), v.null())),
-      source_withholds: v.boolean(),
+      // a missing withholding flag is accepted here and held by the screen
+      source_withholds: v.optional(v.union(v.boolean(), v.null())),
       sensitivity_queue: v.optional(v.union(v.string(), v.null())),
-      worship_prohibited: v.boolean(),
+      worship_prohibited: v.optional(v.union(v.boolean(), v.null())),
       reasons: v.array(v.string()),
       // a key from the credit table; no free text or address
       credit: v.object({ kind: v.literal("source"), key: v.string() }),
@@ -471,7 +472,7 @@ export const importLeads = mutation({
         continue;
       }
       const now = Date.now();
-      const input = { name: r.name.trim(), area_label: r.area_label?.trim() || null, tradition: r.tradition, country_code: r.country_code.trim().toUpperCase(), location_precision: r.location_precision, venue_type: r.venue_type ?? null, source_withholds: r.source_withholds, sensitivity_queue: r.sensitivity_queue ?? null, worship_prohibited: r.worship_prohibited };
+      const input = { name: r.name.trim(), area_label: r.area_label?.trim() || null, tradition: r.tradition, country_code: r.country_code.trim().toUpperCase(), location_precision: r.location_precision, venue_type: r.venue_type ?? null, source_withholds: r.source_withholds ?? null, sensitivity_queue: r.sensitivity_queue ?? null, worship_prohibited: r.worship_prohibited ?? null };
       const screen = screenOpenCase(input, screenPolicy());
       // a placement method that does not suit the precision, or an area or
       // street case with no radius, cannot be classified: held
@@ -494,9 +495,9 @@ export const importLeads = mutation({
         radius_m: r.location_precision === "exact" ? 0 : r.radius_m,
         placement: { method: r.placement.method, by: r.placement.by.slice(0, 80), at: Number.isFinite(placedAt) ? placedAt : now, source: r.placement.source.slice(0, 200), ...(r.placement.street_source ? { street_source: r.placement.street_source.slice(0, 200) } : {}) },
         ...(r.venue_type ? { venue_type: r.venue_type } : {}),
-        source_withholds: r.source_withholds,
+        ...(typeof r.source_withholds === "boolean" ? { source_withholds: r.source_withholds } : {}),
         ...(r.sensitivity_queue ? { sensitivity_queue: r.sensitivity_queue } : {}),
-        worship_prohibited: r.worship_prohibited,
+        ...(typeof r.worship_prohibited === "boolean" ? { worship_prohibited: r.worship_prohibited } : {}),
         source_ref: r.source_ref,
         reasons: reasonsFor("lead", r.location_precision, r.reasons),
         credit: { kind: "source", key: r.credit.key },
