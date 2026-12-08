@@ -165,3 +165,19 @@ test("the shared export rows: these records export exactly these rows (pow-cli a
   assert.equal(shared.version, OPEN_CASE_SCREEN_VERSION);
   assert.deepEqual(openCaseExportRows(shared.records, shared.requests, "full", shared.policy), shared.rows);
 });
+
+test("status: the public case and the full export carry it; none stored reads unverified; a historic case finer than an area, or a status off the list, is kept out", () => {
+  assert.equal(publicCase(record(), []).status, "unverified");
+  assert.equal(publicCase(record({ status: "uncertain" }), []).status, "uncertain");
+  const hist = record({ status: "historic", location_precision: "area", radius_m: 3000 });
+  assert.equal(publicCase(hist, []).status, "historic");
+  assert.equal(publicCase(hist, []).draw, "area");
+  assert.equal(openCaseExportRows([hist], [], "full")[0].status, "historic");
+  for (const p of ["exact", "street", "reviewer_placed"]) {
+    const finer = record({ status: "historic", location_precision: p, radius_m: p === "exact" ? 0 : 400 });
+    assert.equal(publicCase(finer, []), null, p);
+    assert.deepEqual(openCaseExportRows([finer], [], "full"), [], p);
+  }
+  assert.equal(publicCase(record({ status: "possible" }), []), null);
+  assert.deepEqual(openCaseExportRows([record({ status: "possible" })], [], "full"), []);
+});

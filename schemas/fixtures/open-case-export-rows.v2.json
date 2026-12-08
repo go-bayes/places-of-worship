@@ -1,6 +1,6 @@
 {
   "version": "open-case-screen.v2",
-  "note": "synthetic records only; rows are what convex/lib/openCaseContract.ts exports under the area_only policy, and pow-cli must accept each",
+  "note": "synthetic records only; rows are what convex/lib/openCaseContract.ts exports under the area_only policy (a historic case stored finer than an area is not exported), and pow-cli must accept each",
   "policy": {
     "unknown_venue": "area_only"
   },
@@ -51,7 +51,8 @@
       },
       "state": "open",
       "created_at": 1796688000000,
-      "case_serial": 1
+      "case_serial": 1,
+      "status": "uncertain"
     },
     {
       "origin": "nomination",
@@ -184,6 +185,78 @@
       "state": "open",
       "created_at": 1796688000000,
       "case_serial": 5
+    },
+    {
+      "origin": "lead",
+      "name": "Synthetic Chapel Kowhai",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "location_precision": "area",
+      "radius_m": 4000,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic"
+      },
+      "screen": {
+        "version": "open-case-screen.v2",
+        "outcome": "public",
+        "codes": [],
+        "at": 0
+      },
+      "state": "open",
+      "created_at": 1796688000000,
+      "case_serial": 6,
+      "status": "historic",
+      "source_ref": "fx-export-historic"
+    },
+    {
+      "origin": "lead",
+      "name": "Synthetic Chapel Totara",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "location_precision": "street",
+      "radius_m": 400,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "reasons": [
+        "not_yet_checked",
+        "location_street"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic"
+      },
+      "screen": {
+        "version": "open-case-screen.v2",
+        "outcome": "public",
+        "codes": [],
+        "at": 0
+      },
+      "state": "open",
+      "created_at": 1796688000000,
+      "case_serial": 7,
+      "status": "historic",
+      "source_ref": "fx-export-historic-street"
     }
   ],
   "rows": [
@@ -219,6 +292,7 @@
         "key": "synthetic",
         "label": "a synthetic test source"
       },
+      "status": "uncertain",
       "opened": "2026-12-08"
     },
     {
@@ -249,6 +323,7 @@
         "key": null,
         "label": "a contributor"
       },
+      "status": "unverified",
       "opened": "2026-12-08"
     },
     {
@@ -279,6 +354,7 @@
         "key": null,
         "label": null
       },
+      "status": "unverified",
       "opened": "2026-12-08"
     },
     {
@@ -312,6 +388,7 @@
         "key": "synthetic",
         "label": "a synthetic test source"
       },
+      "status": "unverified",
       "opened": "2026-12-08"
     },
     {
@@ -344,6 +421,39 @@
         "key": "synthetic",
         "label": "a synthetic test source"
       },
+      "status": "unverified",
+      "opened": "2026-12-08"
+    },
+    {
+      "case_id": "oc-6",
+      "state": "open_case",
+      "screen_version": "open-case-screen.v2",
+      "origin": "lead",
+      "name": "Synthetic Chapel Kowhai",
+      "area_label": "Synthetic Bay",
+      "tradition": "christian",
+      "country_code": "NZ",
+      "location_precision": "area",
+      "centre": {
+        "lat": -41.2345678,
+        "lon": 174.7654321
+      },
+      "radius_m": 4000,
+      "venue_type": "worship_building",
+      "source_withholds": false,
+      "sensitivity_queue": "none",
+      "worship_prohibited": false,
+      "community_requests": [],
+      "reasons": [
+        "not_yet_checked",
+        "location_coarse"
+      ],
+      "credit": {
+        "kind": "source",
+        "key": "synthetic",
+        "label": "a synthetic test source"
+      },
+      "status": "historic",
       "opened": "2026-12-08"
     }
   ]

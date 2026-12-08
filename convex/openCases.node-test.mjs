@@ -186,6 +186,7 @@ const importRow = (s) => ({
   worship_prohibited: s.record.worship_prohibited,
   reasons: s.record.reasons,
   credit: { kind: "source", key: s.record.credit.key },
+  status: s.record.status ?? "unverified",
 });
 // the handler is called past the argument validator, so a value the
 // validator would refuse (an unknown precision) reaches the screen, which
@@ -284,6 +285,8 @@ test("nomination: a signed-in stranger's screened nomination is public at once; 
     const cases = await query(w);
     if (s.expect.outcome === "public") {
       assert.ok(cases.some((c) => c.case_id === out.case_id), s.id + " is not public at once");
+      // a nomination is never historic: it is published as unverified
+      assert.equal(cases.find((c) => c.case_id === out.case_id).status, "unverified", s.id);
     } else {
       assert.equal(cases.some((c) => c.case_id === out.case_id), false, s.id + " is public");
       assert.equal(out.status, "Waiting for a reviewer", s.id);
@@ -493,4 +496,28 @@ test("rate limits: nominations, reports and community requests are charged to th
   const { readFileSync } = await import("node:fs");
   const config = readFileSync(new URL("./lib/rateLimits.ts", import.meta.url), "utf8");
   for (const name of ["nominationPerAccount", "nominationGlobal", "reportPerAccount", "reportGlobal", "communityRequestGlobal"]) assert.match(config, new RegExp("\\b" + name + ": \\{ kind: \"(fixed window|token bucket)\", rate: \\d"), name);
+});
+
+test("import: the status indicator is stored and published; a historic case at any precision but area is refused and the call writes nothing", async () => {
+  const w = await openCaseWorld();
+  const hist = SENTINELS.find((s) => s.id === "historic-area");
+  const street = { ...importRow(hist), source_ref: "sentinel/historic-street", location_precision: "street", radius_m: 400, placement: { method: "street_centroid", by: "sentinel import", at: "2026-12-08", source: "synthetic sentinel source" } };
+  await assert.rejects(() => openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-historic-street", cases: [importRow(marae), street] }), /historic case is at area precision only/);
+  await assert.rejects(() => openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-historic-exact", cases: [{ ...street, location_precision: "exact", radius_m: 0, placement: { ...street.placement, method: "source" } }] }), /historic case is at area precision only/);
+  assert.equal(w.rows.open_cases.length, 0);
+  await openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-historic", cases: [importRow(marae), importRow(hist), { ...importRow(SENTINELS.find((s) => s.id === "area-lead")), status: "uncertain" }] });
+  assert.deepEqual(w.rows.open_cases.map((c) => c.status).sort(), ["historic", "uncertain", "unverified"]);
+  const shown = await query(w);
+  assert.equal(byName(shown, hist.record.name).status, "historic");
+  assert.equal(byName(shown, hist.record.name).location_precision, "area");
+  assert.equal(byName(shown, hist.record.name).draw, "area");
+  assert.equal(byName(shown, marae.record.name).status, "unverified");
+  assert.equal(byName(shown, "Sentinel area lead").status, "uncertain");
+  // a stored historic case finer than an area (written past the import) is kept off the layer and out of the export
+  const row = w.rows.open_cases.find((c) => c.status === "historic");
+  row.location_precision = "street";
+  assert.equal(byName(await query(w), hist.record.name), undefined);
+  const full = await openCases.exportRows._handler(w.as(w.reviewer), { scope: "full" });
+  assert.equal(JSON.stringify(full).includes(hist.record.name), false);
+  assert.ok(JSON.stringify(full).includes(marae.record.name));
 });

@@ -788,6 +788,41 @@
           "key": "synthetic"
         }
       }
+    },
+    {
+      "id": "historic-area",
+      "category": "status",
+      "expect": {
+        "outcome": "public",
+        "codes": [],
+        "public": "present",
+        "draw": "area"
+      },
+      "record": {
+        "name": "Sentinel historic chapel",
+        "area_label": "Sentinel Downs",
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.2805,
+          "lon": 174.7745
+        },
+        "location_precision": "area",
+        "radius_m": 1500,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "location_coarse",
+          "evidence_thin"
+        ],
+        "credit": {
+          "kind": "source",
+          "key": "synthetic"
+        },
+        "status": "historic"
+      }
     }
   ]
 }

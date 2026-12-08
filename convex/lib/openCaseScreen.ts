@@ -10,7 +10,7 @@
 import { holdsPersonalDetail, holdsSensitiveWords, TRADITIONS } from "./placeChangeChecks";
 import { rulesLabelScreen } from "./placeNames";
 import {
-  creditLabel, drawFor, HOLD_CODES, JITTER_RADIUS_M, jitteredCentre, LOCATION_PRECISIONS, OPEN_CASE_COUNTRIES, OPEN_CASE_SCREEN_POLICY,
+  caseStatus, creditLabel, drawFor, HOLD_CODES, JITTER_RADIUS_M, jitteredCentre, LOCATION_PRECISIONS, OPEN_CASE_COUNTRIES, OPEN_CASE_SCREEN_POLICY,
   OPEN_CASE_SCREEN_VERSION, OPEN_SENSITIVITY_QUEUES, REASON_CODES, requestsFor, screenedPublic, venueUnknown, VENUE_TYPES,
   type CommunityRequest, type HoldCode, type OpenCaseRecord, type ScreenPolicy,
 } from "./openCaseContract";
@@ -81,6 +81,8 @@ export function publicCase(c: OpenCaseRecord, requests: readonly CommunityReques
   if (fresh.outcome !== "public") return null;
   const kinds = requestsFor(c, requests);
   if (kinds.has("remove")) return null;
+  const status = caseStatus(c);
+  if (!status) return null;
   const areaOnly = fresh.area_only && c.location_precision !== "area";
   const coarse = kinds.has("jitter") || areaOnly;
   const precision = coarse ? "area" : c.location_precision;
@@ -99,6 +101,7 @@ export function publicCase(c: OpenCaseRecord, requests: readonly CommunityReques
     reasons,
     credit: { kind: c.credit.kind, label: creditLabel(c.credit) },
     origin: c.origin,
+    status,
     opened: new Date(c.created_at).toISOString().slice(0, 10),
   };
 }

@@ -83,7 +83,23 @@ export function jitteredCentre(p: { lat: number; lon: number }): { lat: number; 
 }
 
 // the keys the public query returns, and nothing else
-export const OPEN_CASE_PUBLIC_KEYS = ["case_id", "name", "tradition", "location_precision", "draw", "centre", "radius_m", "area_label", "reasons", "credit", "origin", "opened"] as const;
+export const OPEN_CASE_PUBLIC_KEYS = ["case_id", "name", "tradition", "location_precision", "draw", "centre", "radius_m", "area_label", "reasons", "credit", "origin", "status", "opened"] as const;
+
+// a case's status: unverified (nobody has checked it), uncertain (a source
+// suggests it, thinly) or historic (worship here in the past). a historic case
+// is drawn with the former and possible places, at area precision only
+export const OPEN_CASE_STATUSES = ["unverified", "uncertain", "historic"] as const;
+export type OpenCaseStatus = (typeof OPEN_CASE_STATUSES)[number];
+
+// the status a case is published with: its stored status, or unverified when
+// none was stored. null (kept out) for a value off the list, or a historic
+// case stored finer than an area
+export function caseStatus(c: { status?: string | null; location_precision: string }): OpenCaseStatus | null {
+  const s = c.status ?? "unverified";
+  if (!(OPEN_CASE_STATUSES as readonly string[]).includes(s)) return null;
+  if (s === "historic" && c.location_precision !== "area") return null;
+  return s as OpenCaseStatus;
+}
 
 export interface OpenCaseRecord {
   case_serial: number;
@@ -100,6 +116,7 @@ export interface OpenCaseRecord {
   sensitivity_queue?: string | null;
   worship_prohibited?: boolean | null;
   source_ref?: string | null;
+  status?: string | null;
   reasons: string[];
   credit: Credit;
   screen: { version: string; outcome: string; codes: string[]; at: number } | null;
@@ -147,12 +164,14 @@ export function withholdingClear(c: Pick<OpenCaseRecord, "venue_type" | "source_
 // that no community asked to remove, marked state "open_case" with its
 // reasons, its withholding fields and the community requests applied to it
 export type OpenCaseExportScope = "analysis" | "full";
-export const OPEN_CASE_EXPORT_KEYS = ["case_id", "state", "screen_version", "origin", "name", "area_label", "tradition", "country_code", "location_precision", "centre", "radius_m", "venue_type", "source_withholds", "sensitivity_queue", "worship_prohibited", "community_requests", "reasons", "credit", "opened"] as const;
+export const OPEN_CASE_EXPORT_KEYS = ["case_id", "state", "screen_version", "origin", "name", "area_label", "tradition", "country_code", "location_precision", "centre", "radius_m", "venue_type", "source_withholds", "sensitivity_queue", "worship_prohibited", "community_requests", "reasons", "credit", "status", "opened"] as const;
 
 export function openCaseExportRow(c: OpenCaseRecord, requests: readonly CommunityRequest[], policy: ScreenPolicy = OPEN_CASE_SCREEN_POLICY): Record<string, unknown> | null {
   if (c.state !== "open" || !screenedPublic(c.screen) || !withholdingClear(c, policy)) return null;
   const kinds = requestsFor(c, requests);
   if (kinds.has("remove")) return null;
+  const status = caseStatus(c);
+  if (!status) return null;
   const areaOnly = venueUnknown(c.venue_type) && c.location_precision !== "area";
   const coarse = kinds.has("jitter") || areaOnly;
   const reasons = c.reasons.filter((r) => (REASON_CODES as readonly string[]).includes(r));
@@ -176,6 +195,7 @@ export function openCaseExportRow(c: OpenCaseRecord, requests: readonly Communit
     community_requests: [...kinds].sort(),
     reasons,
     credit: { kind: c.credit.kind, key: c.credit.kind === "source" ? (c.credit.key ?? null) : null, label: creditLabel(c.credit) },
+    status,
     opened: new Date(c.created_at).toISOString().slice(0, 10),
   };
 }

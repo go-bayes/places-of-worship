@@ -159,6 +159,7 @@ export const nominate = mutation({
       sensitivity_queue: "none",
       worship_prohibited: false,
       reasons: reasonsFor("nomination", args.locationPrecision),
+      status: "unverified",
       // structured: the public label comes from the credit table, never from here
       credit: { kind: args.creditKind },
       screen: { version: screen.version, outcome, codes, at: now },
@@ -226,6 +227,7 @@ export async function openCaseForChange(ctx: MutationCtx, user: Doc<"users">, ro
     sensitivity_queue: "none",
     worship_prohibited: false,
     reasons: reasonsFor("nomination", "exact"),
+    status: "unverified",
     credit: { kind: "contributor" },
     screen: { ...screen, at: now },
     state: placed.state,
@@ -448,6 +450,8 @@ export const importLeads = mutation({
       sensitivity_queue: v.optional(v.union(v.string(), v.null())),
       worship_prohibited: v.optional(v.union(v.boolean(), v.null())),
       reasons: v.array(v.string()),
+      // the import's status indicator; a historic case is at area precision only
+      status: v.union(v.literal("unverified"), v.literal("uncertain"), v.literal("historic")),
       // a key from the credit table; no free text or address
       credit: v.object({ kind: v.literal("source"), key: v.string() }),
     })),
@@ -458,6 +462,8 @@ export const importLeads = mutation({
     if (process.env.OPEN_CASE_IMPORT_ENABLED !== "1") throw new Error("Open-case import is not enabled on this deployment.");
     await requireUser(ctx, SERVICE);
     for (const r of args.cases) if (!SOURCE_CREDIT_KEYS.includes(r.credit.key)) throw new Error("A credit names no key in the credit table.");
+    // refused, as the import tool refuses it: the whole call writes nothing
+    for (const r of args.cases) if (r.status === "historic" && r.location_precision !== "area") throw new Error("A historic case is at area precision only.");
     if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(args.source_id)) throw new Error("The source identifier is malformed.");
     if (args.cases.length < 1 || args.cases.length > IMPORT_ROWS) throw new Error(`An import call carries between 1 and ${IMPORT_ROWS} cases.`);
     const requests = await appliedRequests(ctx);
@@ -500,6 +506,7 @@ export const importLeads = mutation({
         ...(typeof r.worship_prohibited === "boolean" ? { worship_prohibited: r.worship_prohibited } : {}),
         source_ref: r.source_ref,
         reasons: reasonsFor("lead", r.location_precision, r.reasons),
+        status: r.status,
         credit: { kind: "source", key: r.credit.key },
         screen: { version: screen.version, outcome, codes, at: now },
         state: outcome === "public" ? "open" : "held",

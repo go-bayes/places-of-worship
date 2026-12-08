@@ -67,6 +67,7 @@ No geocoding by any service or library, on any path.
 | `reasons` | reason codes (section 4) |
 | `credit` | `{ kind: "source" \| "contributor" \| "anonymous", label: string \| null }` |
 | `origin` | `lead` \| `nomination` |
+| `status` | `unverified` \| `uncertain` \| `historic`; a nomination is `unverified`, and a case stored without one reads as `unverified` |
 | `opened` | ISO date (day only) |
 
 Nothing else leaves the backend: no author, no account key, no evidence link, no source row, no free text. On religionmap.org the map never calls this query (`powPanelOn` stays inert there); the preview reads it from its own preview backend.
@@ -92,7 +93,7 @@ Nothing else leaves the backend: no author, no account key, no evidence link, no
 - `openCases.requestChange({ caseId, kind })`: `kind` is `mask`, `jitter` or `remove`. Anyone may ask; the request queues. A reviewer applies it with `openCases.applyRequest`, and from then on it holds on every path: the query, the card, the list, the import (a removed source reference is held on import) and both exports.
 - `openCases.settle`: a reviewer settles a case (confirmed, declined or withdrawn), which takes it off the layer; restores a hidden or held case (the screen still decides); or holds it.
 - `openCases.reviewQueue`: held and hidden cases, queued reports and queued requests, for reviewers.
-- `openCases.importLeads({ source_id, cases })`: the service account loads up to 100 leads a call, in the shape `tools/open-cases/import.mjs` plans; each is screened first, its placement method must suit its precision (`exact`: `source`; `area`: `area_point`; `street`: `area_point` or `street_centroid`), or it is held as unclassifiable, and a source reference a community asked to remove is held.
+- `openCases.importLeads({ source_id, cases })`: the service account loads up to 100 leads a call, in the shape `tools/open-cases/import.mjs` plans; each is screened first, its placement method must suit its precision (`exact`: `source`; `area`: `area_point`; `street`: `area_point` or `street_centroid`), or it is held as unclassifiable, and a source reference a community asked to remove is held. Each lead carries its `status` (`unverified`, `uncertain` or `historic`), which is stored; a historic lead at any precision but `area` refuses the whole call, as the import tool refuses the file. The import tool sends only leads rated yes or probably.
 
 Case states: `open` (public when its screen passes), `held` (waiting for a reviewer: the screen held it, its account is at the cap, or a reviewer held it), `hidden` (a signed-in report hid it), `settled`. A held case stays held until a reviewer settles or restores it; an edit never moves it onto the layer.
 
@@ -104,6 +105,7 @@ Case states: `open` (public when its screen passes), `held` (waiting for a revie
 - Freshness. `openCases.epoch()` and `inBounds` return an epoch: the screen version and a digest of every public case. The map asks for it on a pan inside the bounds it holds, on a return to the tab, when the layer is switched back on and once a minute; when it has moved, the map drops its cached bounds, fetches again, and redraws or closes (with a word to a screen reader) a card or list whose case changed or left the layer.
 - Credit. A source is credited by a key from a fixed table (`SOURCE_CREDIT_LABELS` in `convex/lib/openCaseContract.ts`: `public_directory`, `denomination_list`, `news_report`, `community_listing`, `project_search`, `synthetic`), and its public label comes from the table only. No free text or address is accepted at import, at nomination or in the projection.
 - Import gate. `openCases.importLeads` refuses unless the deployment's environment sets `OPEN_CASE_IMPORT_ENABLED=1`, which is set on the preview deployment and the kit's loopback backend only. `tools/open-cases/import.mjs --apply` sends the planned calls to the preview only: every deployment indicator (each `--deployment` and `--url` flag, `CONVEX_URL` and `CONVEX_DEPLOYMENT`) must be present and name it, and the service token is read from `OPEN_CASE_SERVICE_TOKEN`.
+- Status. A historic case is drawn with the possible and former places under the one switch, as an area only, with the possible or former ring's two strokes (slate over white) in place of the open-case edge, and its card reads "Worship here in the past, not yet checked". A stored historic case finer than an area, or a status off the list, is kept off the layer and out of the full export, and `pow export verify` refuses such a row.
 - Uninvited accounts. A signed-in account the project has not invited is offered "Nominate missing PoW" in the contribute panel (a pin, then a structured form calling `openCases.nominate`), reads its nomination's status at once, and has no other tool.
 
 ## 6. Exports

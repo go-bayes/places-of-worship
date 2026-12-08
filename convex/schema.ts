@@ -1406,6 +1406,9 @@ export default defineSchema({
     worship_prohibited: v.optional(v.boolean()),
     source_ref: v.optional(v.string()),
     reasons: v.array(v.string()),
+    // unverified, uncertain or historic (lib/openCaseContract.ts); a row
+    // written before the field reads as unverified
+    status: v.optional(v.union(v.literal("unverified"), v.literal("uncertain"), v.literal("historic"))),
     // structured: a key from the credit table (lib/openCaseContract.ts) for a
     // source; the public label is read from the table. label is kept only so
     // rows written before the table stay valid, and is never published

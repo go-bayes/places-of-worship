@@ -2508,7 +2508,10 @@ const OPEN_CASE_SOURCE_CREDITS: [(&str, &str); 6] = [
 ];
 const OPEN_CASE_CONTRIBUTOR_LABEL: &str = "a contributor";
 const OPEN_CASE_JITTER_RADIUS_M: f64 = 5000.0;
-const OPEN_CASE_EXPORT_KEYS: [&str; 19] = [
+/// A case's status (convex/lib/openCaseContract.ts, OPEN_CASE_STATUSES); a
+/// historic case is at area precision only.
+const OPEN_CASE_STATUSES: [&str; 3] = ["unverified", "uncertain", "historic"];
+const OPEN_CASE_EXPORT_KEYS: [&str; 20] = [
     "case_id",
     "state",
     "screen_version",
@@ -2527,6 +2530,7 @@ const OPEN_CASE_EXPORT_KEYS: [&str; 19] = [
     "community_requests",
     "reasons",
     "credit",
+    "status",
     "opened",
 ];
 
@@ -2819,6 +2823,13 @@ fn open_case_row_refusals(row: &Map<String, Value>) -> Vec<String> {
     if let Some(refusal) = open_case_credit_refusal(row.get("credit")) {
         out.push(refusal);
     }
+    match row.get("status").and_then(Value::as_str) {
+        Some("historic") if precision != Some("area") => {
+            out.push("is historic but not at area precision".to_owned());
+        }
+        Some(status) if OPEN_CASE_STATUSES.contains(&status) => {}
+        _ => out.push("has a status other than unverified, uncertain or historic".to_owned()),
+    }
     out
 }
 
@@ -2932,7 +2943,7 @@ mod tests {
 
     #[test]
     fn an_open_case_row_is_refused_outside_its_contract() {
-        let good = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "lead", "name": "Synthetic Fellowship", "area_label": "Kahurangi Valley", "tradition": "christian", "country_code": "NZ", "location_precision": "area", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 1500, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": ["location_coarse"], "credit": {"kind": "source", "key": "synthetic", "label": "a synthetic test source"}, "opened": "2026-12-08"});
+        let good = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "lead", "name": "Synthetic Fellowship", "area_label": "Kahurangi Valley", "tradition": "christian", "country_code": "NZ", "location_precision": "area", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 1500, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": ["location_coarse"], "credit": {"kind": "source", "key": "synthetic", "label": "a synthetic test source"}, "status": "unverified", "opened": "2026-12-08"});
         assert!(open_case_row_refusals(good.as_object().unwrap()).is_empty());
         let mut home = good.as_object().unwrap().clone();
         home.insert(
@@ -2945,11 +2956,53 @@ mod tests {
     }
 
     fn open_case_row_with(changes: Value) -> Map<String, Value> {
-        let mut row = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "lead", "name": "Synthetic Fellowship", "area_label": "Kahurangi Valley", "tradition": "christian", "country_code": "NZ", "location_precision": "area", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 1500, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": ["location_coarse"], "credit": {"kind": "source", "key": "synthetic", "label": "a synthetic test source"}, "opened": "2026-12-08"}).as_object().unwrap().clone();
+        let mut row = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "lead", "name": "Synthetic Fellowship", "area_label": "Kahurangi Valley", "tradition": "christian", "country_code": "NZ", "location_precision": "area", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 1500, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": ["location_coarse"], "credit": {"kind": "source", "key": "synthetic", "label": "a synthetic test source"}, "status": "unverified", "opened": "2026-12-08"}).as_object().unwrap().clone();
         for (k, v) in changes.as_object().unwrap() {
             row.insert(k.clone(), v.clone());
         }
         row
+    }
+
+    #[test]
+    fn an_open_case_row_carries_a_listed_status_and_a_historic_case_is_an_area() {
+        assert!(open_case_row_refusals(&open_case_row_with(json!({}))).is_empty());
+        assert!(
+            open_case_row_refusals(&open_case_row_with(json!({"status": "historic"}))).is_empty()
+        );
+        assert!(
+            open_case_row_refusals(&open_case_row_with(json!({"status": "uncertain"}))).is_empty()
+        );
+        let street = open_case_row_with(
+            json!({"status": "historic", "location_precision": "street", "radius_m": 400}),
+        );
+        assert!(
+            open_case_row_refusals(&street)
+                .iter()
+                .any(|r| r.contains("historic but not at area precision"))
+        );
+        let exact = open_case_row_with(
+            json!({"status": "historic", "location_precision": "exact", "radius_m": 0}),
+        );
+        assert!(
+            open_case_row_refusals(&exact)
+                .iter()
+                .any(|r| r.contains("historic but not at area precision"))
+        );
+        for bad in [json!("possible"), Value::Null, json!(3)] {
+            let row = open_case_row_with(json!({ "status": bad }));
+            assert!(
+                open_case_row_refusals(&row)
+                    .iter()
+                    .any(|r| r.contains("a status other than"))
+            );
+        }
+        let mut missing = open_case_row_with(json!({}));
+        missing.remove("status");
+        assert!(
+            open_case_row_refusals(&missing)
+                .iter()
+                .any(|r| r.contains("lacks the field status"))
+        );
     }
 
     #[test]
@@ -3053,7 +3106,9 @@ mod tests {
         ))
         .expect("the shared export rows are JSON");
         let rows = shared["rows"].as_array().expect("rows");
-        assert_eq!(rows.len(), 5);
+        // six of the seven records export; a historic case stored at street precision does not
+        assert_eq!(rows.len(), 6);
+        assert!(rows.iter().any(|r| r["status"] == "historic"));
         let mut bytes = Vec::new();
         for row in rows {
             let refusals = open_case_row_refusals(row.as_object().expect("row"));
@@ -3085,7 +3140,7 @@ mod tests {
     #[test]
     fn an_analysis_export_carries_no_open_cases() {
         let listed: BTreeSet<String> = [OPEN_CASES_FILE.to_owned()].into_iter().collect();
-        let row = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "nomination", "name": "Synthetic Fellowship", "area_label": null, "tradition": "christian", "country_code": "NZ", "location_precision": "exact", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 0, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": [], "credit": {"kind": "anonymous", "key": null, "label": null}, "opened": "2026-12-08"});
+        let row = json!({"case_id": "oc-1", "state": "open_case", "screen_version": OPEN_CASE_SCREEN_VERSION, "origin": "nomination", "name": "Synthetic Fellowship", "area_label": null, "tradition": "christian", "country_code": "NZ", "location_precision": "exact", "centre": {"lat": -41.0, "lon": 174.0}, "radius_m": 0, "venue_type": "worship_building", "source_withholds": false, "sensitivity_queue": "none", "worship_prohibited": false, "community_requests": [], "reasons": [], "credit": {"kind": "anonymous", "key": null, "label": null}, "status": "unverified", "opened": "2026-12-08"});
         let bytes: BTreeMap<String, Vec<u8>> =
             [(OPEN_CASES_FILE.to_owned(), format!("{row}\n").into_bytes())]
                 .into_iter()
