@@ -81,13 +81,20 @@ async function accepted(args = {}) {
 }
 
 // a point in New Zealand far from every other test's points: each call a new
-// 0.01-degree cell, so nothing lies within 50 m of it
+// cell (about 120 m by 310 m), so nothing lies within 50 m of it. the band
+// -45.002 to -46.0 and 168.6 to 169.5 (apart from round 3's points) is split
+// into five strips of 45 cell columns, one for each suite that draws points
+// here (0 the scale release, 1 repair r5, 2 round 4, 3 round 5 b, 4 repair
+// r4), so two suites never share a cell; within a strip a run starts at a
+// random cell
+const SUITE_STRIP = 3; // round 5 b
+const STRIP_CELLS = 900 * 45;
 let cellSeq = 0;
-const runBase = Math.floor(Math.random() * 200);
+const runBase = Math.floor(Math.random() * STRIP_CELLS);
 function here() {
   cellSeq += 1;
-  // inland southland and otago, -45.0 to -46.0 and 168.6 to 169.5, apart from round 3's points
-  return { lat: -45.0 - ((runBase * 1000 + cellSeq) % 900) * 0.0011 - Math.random() * 0.0002, lon: 168.6 + (Math.floor((runBase * 1000 + cellSeq) / 900) % 225) * 0.004 + Math.random() * 0.0002 };
+  const cell = (runBase + cellSeq) % STRIP_CELLS;
+  return { lat: -45.002 - (cell % 900) * 0.0011 - Math.random() * 0.0002, lon: 168.6 + (SUITE_STRIP * 45 + Math.floor(cell / 900)) * 0.004 + Math.random() * 0.0002 };
 }
 async function signedOffSource(source) {
   const licence = "CC BY 4.0";
