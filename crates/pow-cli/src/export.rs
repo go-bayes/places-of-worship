@@ -2451,9 +2451,9 @@ fn print_verify_text(report: &ExportVerifyReport) {
 
 // ---- open cases (docs/development/open-cases.md) ---------------------------
 // the mirror of convex/lib/openCaseScreen.ts (screenOpenCase): one
-// fail-closed screen; both read schemas/fixtures/open-case-screen.v1.json
+// fail-closed screen; both read schemas/fixtures/open-case-screen.v2.json
 
-const OPEN_CASE_SCREEN_VERSION: &str = "open-case-screen.v1";
+const OPEN_CASE_SCREEN_VERSION: &str = "open-case-screen.v2";
 const OPEN_CASE_COUNTRIES: [&str; 1] = ["NZ"];
 const OPEN_CASE_TRADITIONS: [&str; 10] = [
     "christian",
@@ -2718,7 +2718,7 @@ mod tests {
     #[test]
     fn the_open_case_screen_reads_the_shared_fixture_as_convex_reads_it() {
         let fixture: Value = serde_json::from_str(include_str!(
-            "../../../schemas/fixtures/open-case-screen.v1.json"
+            "../../../schemas/fixtures/open-case-screen.v2.json"
         ))
         .expect("the shared fixture is JSON");
         assert_eq!(fixture["version"], OPEN_CASE_SCREEN_VERSION);

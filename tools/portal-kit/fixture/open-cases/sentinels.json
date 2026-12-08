@@ -38,7 +38,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -72,7 +72,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -106,7 +106,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -140,7 +140,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -175,7 +175,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -210,7 +210,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -244,7 +244,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -279,7 +279,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -313,7 +313,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -347,7 +347,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -381,7 +381,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -415,7 +415,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -449,7 +449,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -482,7 +482,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -516,7 +516,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -550,7 +550,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -584,7 +584,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -618,7 +618,7 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
         }
       }
     },
@@ -652,7 +652,140 @@
         ],
         "credit": {
           "kind": "source",
-          "label": "Synthetic sentinel source"
+          "key": "synthetic"
+        }
+      }
+    },
+    {
+      "id": "venue-missing",
+      "category": "venue_unknown",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "venue_unknown"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel venue missing",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.271699999999996,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "key": "synthetic"
+        }
+      }
+    },
+    {
+      "id": "venue-unknown",
+      "category": "venue_unknown",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "venue_unknown"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel venue unknown",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.271699999999996,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "unknown",
+        "source_withholds": false,
+        "sensitivity_queue": "none",
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "key": "synthetic"
+        }
+      }
+    },
+    {
+      "id": "flags-missing",
+      "category": "source_withholds",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "source_withholds",
+          "worship_concealed"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel flags missing",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.271699999999996,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "sensitivity_queue": "none",
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "key": "synthetic"
+        }
+      }
+    },
+    {
+      "id": "queue-missing",
+      "category": "sensitivity_private",
+      "expect": {
+        "outcome": "held",
+        "codes": [
+          "sensitivity_private"
+        ],
+        "public": "absent"
+      },
+      "record": {
+        "name": "Withheld sentinel queue missing",
+        "area_label": null,
+        "tradition": "christian",
+        "country_code": "NZ",
+        "location": {
+          "lat": -41.271699999999996,
+          "lon": 174.779
+        },
+        "location_precision": "exact",
+        "radius_m": 0,
+        "venue_type": "worship_building",
+        "source_withholds": false,
+        "worship_prohibited": false,
+        "reasons": [
+          "not_yet_checked"
+        ],
+        "credit": {
+          "kind": "source",
+          "key": "synthetic"
         }
       }
     }

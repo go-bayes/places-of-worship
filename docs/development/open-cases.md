@@ -6,7 +6,7 @@ An **open case** is a place that someone has put forward and nobody has checked 
 
 ## 1. The screen (one function, every path)
 
-`convex/lib/openCaseScreen.ts` exports `screenOpenCase(input)` and `OPEN_CASE_SCREEN_VERSION` (now `open-case-screen.v1`). `crates/pow-cli/src/export.rs` mirrors it as `open_case_screen`. Both read the same synthetic fixture table, `schemas/fixtures/open-case-screen.v1.json`, and must agree on every row.
+`convex/lib/openCaseScreen.ts` exports `screenOpenCase(input)` and `OPEN_CASE_SCREEN_VERSION` (now `open-case-screen.v2`). `crates/pow-cli/src/export.rs` mirrors it as `open_case_screen`. Both read the same synthetic fixture table, `schemas/fixtures/open-case-screen.v2.json`, and must agree on every row.
 
 Input (all fields structured; nothing is free text except the name and the area label, which are screened):
 

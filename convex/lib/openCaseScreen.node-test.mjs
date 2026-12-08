@@ -15,15 +15,16 @@ registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { openCaseExportRows, screenOpenCase, publicCase, OPEN_CASE_PUBLIC_KEYS, OPEN_CASE_SCREEN_VERSION, drawFor, jitteredCentre } = await import("./openCaseScreen.ts");
-const fixture = JSON.parse(readFileSync(new URL("../../schemas/fixtures/open-case-screen.v1.json", import.meta.url), "utf8"));
+const { openCaseExportRows, screenOpenCase, publicCase, OPEN_CASE_PUBLIC_KEYS, OPEN_CASE_SCREEN_VERSION, OPEN_CASE_EXPORT_KEYS, SOURCE_CREDIT_LABELS, drawFor, jitteredCentre } = await import("./openCaseScreen.ts");
+const fixture = JSON.parse(readFileSync(new URL("../../schemas/fixtures/open-case-screen.v2.json", import.meta.url), "utf8"));
 
 test("every shared fixture row gets its outcome and codes", () => {
   assert.equal(fixture.version, OPEN_CASE_SCREEN_VERSION);
   for (const row of fixture.rows) {
-    const out = screenOpenCase(row.input);
+    const out = screenOpenCase(row.input, row.policy);
     assert.equal(out.outcome, row.outcome, row.label);
     assert.deepEqual(out.codes, row.codes, row.label);
+    if (row.area_only !== undefined) assert.equal(out.area_only, row.area_only, row.label);
   }
 });
 
@@ -37,7 +38,7 @@ const record = (over = {}) => ({
   case_serial: 7, origin: "nomination", name: "Synthetic Fellowship", area_label: "Kahurangi Valley", tradition: "christian", country_code: "NZ",
   location: { lat: -41.2345678, lon: 174.7654321 }, location_precision: "exact", radius_m: 0, venue_type: "worship_building",
   source_withholds: false, sensitivity_queue: "none", worship_prohibited: false, source_ref: "synthetic:1",
-  reasons: ["not_yet_checked"], credit: { kind: "contributor", label: "a contributor" },
+  reasons: ["not_yet_checked"], credit: { kind: "contributor" },
   screen: { version: OPEN_CASE_SCREEN_VERSION, outcome: "public", codes: [], at: 0 }, state: "open", created_at: Date.UTC(2026, 11, 8),
   nominator_key: "secret-key", author_user_id: "users:1", ...over,
 });
@@ -92,4 +93,69 @@ test("exports: the analysis scope carries no open case; the full scope marks eac
   assert.equal(full[0].state, "open_case");
   assert.equal(full[0].name, null);
   assert.deepEqual(full[0].reasons, ["not_yet_checked"]);
+});
+
+test("fail closed: a missing or null venue, missing withholding flags and a missing sensitivity queue each hold", () => {
+  const ok = { name: "Synthetic Church", tradition: "christian", country_code: "NZ", location_precision: "exact", venue_type: "worship_building", source_withholds: false, sensitivity_queue: "none", worship_prohibited: false };
+  assert.equal(screenOpenCase(ok).outcome, "public");
+  for (const [field, code] of [["venue_type", "venue_unknown"], ["source_withholds", "source_withholds"], ["worship_prohibited", "worship_concealed"], ["sensitivity_queue", "sensitivity_private"]]) {
+    const { [field]: _gone, ...rest } = ok;
+    assert.deepEqual(screenOpenCase(rest).codes, [code], "without " + field);
+    assert.deepEqual(screenOpenCase({ ...ok, [field]: null }).codes, [code], field + " null");
+  }
+  assert.deepEqual(screenOpenCase({ ...ok, venue_type: "unknown" }).codes, ["venue_unknown"]);
+  // a stored case with no venue is never served under the default policy
+  assert.equal(publicCase(record({ venue_type: undefined }), []), null);
+  assert.equal(publicCase(record({ source_withholds: undefined }), []), null);
+  assert.equal(publicCase(record({ sensitivity_queue: undefined }), []), null);
+});
+
+test("the area_only policy publishes an unclassified venue at area precision only, never a point or a street pin, with reason venue_unknown", () => {
+  const policy = { unknown_venue: "area_only" };
+  for (const precision of ["exact", "street", "area"]) {
+    const c = record({ venue_type: "unknown", location_precision: precision, radius_m: precision === "exact" ? 0 : 400 });
+    assert.equal(publicCase(c, []), null, precision + " is public under the default policy");
+    const p = publicCase(c, [], policy);
+    assert.ok(p, precision);
+    assert.equal(p.location_precision, "area", precision);
+    assert.equal(p.draw, "area", precision);
+    assert.ok(p.reasons.includes("venue_unknown"), precision);
+    if (precision !== "area") {
+      assert.deepEqual(p.centre, jitteredCentre(c.location), precision + " at its point");
+      assert.ok(p.radius_m >= 5000, precision);
+    }
+    const [row] = openCaseExportRows([c], [], "full", policy);
+    assert.equal(row.location_precision, "area", precision);
+    assert.ok(row.reasons.includes("venue_unknown"), precision);
+    assert.deepEqual(openCaseExportRows([c], [], "full"), [], precision + " exported under the default policy");
+  }
+  // a home is held under either policy
+  assert.equal(publicCase(record({ venue_type: "home" }), [], policy), null);
+});
+
+test("credit is structured: a key from the table, its label from the table, never a stored string or an address", () => {
+  const url = "https://social.example/u/synthetic-person";
+  assert.equal(publicCase(record({ credit: { kind: "source", key: "synthetic", label: url } }), []).credit.label, SOURCE_CREDIT_LABELS.synthetic);
+  assert.equal(publicCase(record({ credit: { kind: "source", label: url } }), []).credit.label, null);
+  assert.equal(publicCase(record({ credit: { kind: "source", key: url } }), []).credit.label, null);
+  assert.equal(publicCase(record({ credit: { kind: "contributor", label: url } }), []).credit.label, "a contributor");
+  const rows = openCaseExportRows([record({ credit: { kind: "source", key: "synthetic", label: url } })], [], "full");
+  assert.equal(JSON.stringify(rows).includes(url), false);
+  for (const label of Object.values(SOURCE_CREDIT_LABELS)) assert.doesNotMatch(label, /https?:|www\.|@/);
+});
+
+test("the full export is built from the stored case: its withholding fields and applied requests, a masked case with name null", () => {
+  const [row] = openCaseExportRows([record()], [{ kind: "mask", case_serial: 7 }, { kind: "jitter", case_serial: 7 }], "full");
+  assert.deepEqual(Object.keys(row).sort(), [...OPEN_CASE_EXPORT_KEYS].sort());
+  assert.equal(row.name, null);
+  assert.deepEqual(row.community_requests, ["jitter", "mask"]);
+  assert.equal(row.location_precision, "area");
+  assert.equal(row.source_withholds, false);
+  assert.equal(row.worship_prohibited, false);
+  assert.equal(row.sensitivity_queue, "none");
+  assert.equal(row.venue_type, "worship_building");
+  // a stored withholding flag that is not plainly clear keeps the case out, whatever its stored screen says
+  assert.deepEqual(openCaseExportRows([record({ source_withholds: true })], [], "full"), []);
+  assert.deepEqual(openCaseExportRows([record({ sensitivity_queue: "private" })], [], "full"), []);
+  assert.deepEqual(openCaseExportRows([record({ country_code: "XX" })], [], "full"), []);
 });

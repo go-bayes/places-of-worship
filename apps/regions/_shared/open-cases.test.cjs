@@ -161,7 +161,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     const sent = [];
     const fake = async (url, init) => {
       sent.push({ url, init });
-      return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v1", cases: [{ ...areaCase, address: "1 Example Road" }, { ...areaCase, case_id: "bad id!" }] } }) };
+      return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v2", cases: [{ ...areaCase, address: "1 Example Road" }, { ...areaCase, case_id: "bad id!" }] } }) };
     };
     const got = await oc.fetchCases("http://127.0.0.1:3210", { west: 1, south: 2, east: 3, north: 4 }, fake);
     assert.equal(sent.length, 1);
@@ -203,7 +203,7 @@ const placedCase = { ...base, case_id: "oc-5", location_precision: "reviewer_pla
     globalThis.sessionStorage = { getItem: (k) => session[k] ?? null, removeItem: (k) => { delete session[k]; } };
     let fetched = 0;
     const realFetch = globalThis.fetch;
-    globalThis.fetch = async () => { fetched += 1; return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v1", cases: [areaCase, exactCase] } }) }; };
+    globalThis.fetch = async () => { fetched += 1; return { json: async () => ({ status: "success", value: { screen_version: "open-case-screen.v2", cases: [areaCase, exactCase] } }) }; };
     let opened = 0;
     const host = {
       map, maplibregl: { Popup: class { setLngLat() { return this; } setHTML() { return this; } addTo() { opened += 1; return this; } on() {} remove() {} getElement() { return null; } } },

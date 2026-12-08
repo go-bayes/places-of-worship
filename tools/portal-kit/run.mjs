@@ -103,6 +103,9 @@ if (!noBackend) {
   // the batch review's allow-list on the loopback backend: the synthetic
   // prefixes only (a trailing star is honoured on loopback alone)
   setBackendEnv("POW_BATCH_REVIEW_ALLOW", "syn-*,kit-*,fx-*");
+  // open-case import is enabled on the preview deployment and this loopback
+  // backend only (docs/development/open-cases.md); the kit seeds synthetic leads
+  setBackendEnv("OPEN_CASE_IMPORT_ENABLED", "1");
   modelEnv.POW_KIT_MODEL_STUB = stub.url;
   console.log(`portal kit: stub model ${STUB_MODEL} at ${stub.url}`);
   if (previewKey) {

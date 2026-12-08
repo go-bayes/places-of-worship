@@ -51,6 +51,7 @@ import { targetYearsOrEmpty } from "./lib/countryYears";
 import { locationOutcomeColumns } from "./lib/locationOutcome";
 import { exportedWideEvidenceFields, readGeneratedWideRow, wideEvidenceFields, wideEvidenceRowValues } from "./lib/wideEvidenceFields";
 import { exportBatchDoc, exportRunDoc, userDoc } from "./lib/validators";
+import { openCaseExportRows, type CommunityRequest, type OpenCaseRecord } from "./lib/openCaseContract";
 
 // frozen exports (docs/development/frozen-exports.md, D20 step two): freezing
 // captures the complete bundle contract `pow-export-bundle.v1` (every file's
@@ -280,6 +281,8 @@ const FILE_CONTENT_TYPES: Record<string, string> = {
   "community_use_links.jsonl": "application/x-ndjson",
   "place_links.jsonl": "application/x-ndjson",
   "place_registry.jsonl": "application/x-ndjson",
+  // a full export's open cases (open_case_scope "full"; docs/development/open-cases.md)
+  "open_cases.jsonl": "application/x-ndjson",
 };
 
 const V2_PLACE_FILENAMES: ReadonlySet<string> = new Set(["place_year_states.jsonl", "community_use_links.jsonl", "place_links.jsonl", "place_registry.jsonl"]);
@@ -305,6 +308,7 @@ const FILE_KEYS: Record<string, string> = {
   "place_links.jsonl": "place_links_jsonl",
   "place_registry.jsonl": "place_registry_jsonl",
   "review_snapshots.jsonl": "review_snapshots_jsonl",
+  "open_cases.jsonl": "open_cases_jsonl",
 };
 
 // batch budgets (lean-storage brief section 3.1, rulings 1 and 2, jb
@@ -838,6 +842,25 @@ function bundleFileTexts(countryCode: string, rows: BundleRows) {
   return { wide, fileTexts, recordCounts, placeFiles };
 }
 
+declare const process: { env: Record<string, string | undefined> };
+// the open cases of a full export: open, in the batch's country, their
+// linked change (if any) still open, with the applied community requests
+async function openCaseBundleRows(ctx: any, countryCode: string): Promise<Record<string, unknown>[]> {
+  const cases: Doc<"open_cases">[] = await ctx.db.query("open_cases").withIndex("by_state", (q: any) => q.eq("state", "open")).take(5000);
+  const requests: CommunityRequest[] = (await ctx.db.query("open_case_requests").withIndex("by_state", (q: any) => q.eq("state", "applied")).collect())
+    .map((r: Doc<"open_case_requests">) => ({ kind: r.kind, case_serial: r.case_serial ?? null, source_ref: r.source_ref ?? null }));
+  const live: OpenCaseRecord[] = [];
+  for (const c of cases) {
+    if (c.country_code !== countryCode) continue;
+    if (c.change_serial !== undefined) {
+      const change = await ctx.db.query("place_changes").withIndex("by_serial", (q: any) => q.eq("change_serial", c.change_serial)).unique();
+      if (!change || (change.state !== "open" && change.state !== "accepted")) continue;
+    }
+    live.push(c as unknown as OpenCaseRecord);
+  }
+  return openCaseExportRows(live, requests, "full", { unknown_venue: process.env.OPEN_CASE_UNKNOWN_VENUE === "area_only" ? "area_only" : "hold" });
+}
+
 async function buildBundle(
   ctx: any,
   batch: Doc<"export_batches">,
@@ -850,6 +873,14 @@ async function buildBundle(
 }> {
   const rows = await collectBundleRows(ctx, batch);
   const { wide, fileTexts, recordCounts, placeFiles } = bundleFileTexts(batch.country_code, rows);
+  // a full export carries the country's open cases, built from the stored
+  // cases (never the public projection); an analysis export carries none
+  const fullOpenCases = batch.open_case_scope === "full";
+  if (fullOpenCases) {
+    const openRows = await openCaseBundleRows(ctx, batch.country_code);
+    fileTexts["open_cases.jsonl"] = jsonl(openRows);
+    recordCounts["open_cases.jsonl"] = openRows.length;
+  }
   // the counting unit: a frozen bundle never holds a row with no site_id.
   // a task accepted before the registry is registered by the backfill
   // first; a draft preview still shows it, listed in unregistered_task_ids
@@ -891,6 +922,7 @@ async function buildBundle(
     created_at: batch.created_at,
     frozen_at: frozenAt,
     supersedes_export_batch_id: batch.supersedes_export_batch_id,
+    ...(fullOpenCases ? { open_case_scope: "full" } : {}),
     included_task_ids: rows.taskIds,
     included_review_decision_ids: rows.reviewDecisionIds,
     included_acceptance_ids: rows.acceptanceIds,
@@ -1251,6 +1283,8 @@ export const createExportBatch = mutation({
     // The earlier batch changes status only when this one completes its
     // freeze.
     supersedesExportBatchId: v.optional(v.string()),
+    // "full" adds the open cases (open_cases.jsonl); the default analysis export carries none
+    openCaseScope: v.optional(v.union(v.literal("analysis"), v.literal("full"))),
   },
   returns: v.object({
     export_batch_id: v.string(),
@@ -1384,6 +1418,7 @@ export const createExportBatch = mutation({
       pow_validation_status: "not_run",
       notes: args.notes,
       supersedes_export_batch_id: args.supersedesExportBatchId,
+      ...(args.openCaseScope === "full" ? { open_case_scope: "full" as const } : {}),
       estimated_bytes: estimate.bytes,
       estimated_documents: estimate.reads.documents,
       estimated_index_ranges: estimate.reads.index_ranges,
@@ -2195,6 +2230,8 @@ const exportBundleFiles = v.object({
   community_use_links_jsonl: v.optional(v.string()),
   place_links_jsonl: v.optional(v.string()),
   place_registry_jsonl: v.optional(v.string()),
+  // a full export's open cases
+  open_cases_jsonl: v.optional(v.string()),
 });
 
 // getExportBundle: an action returning the manifest, the sixteen files as
@@ -2253,8 +2290,9 @@ export function assertStoredMembersMatchManifest(
 // the members a stored bundle must hold under the contract it was frozen
 // under: the manifest and every content file that contract names, each
 // once. null for a contract this reader does not know
-export function requiredBundleMembers(contract: unknown): string[] | null {
-  const content = Object.keys(FILE_CONTENT_TYPES);
+export function requiredBundleMembers(contract: unknown, openCaseScope?: unknown): string[] | null {
+  // open_cases.jsonl is a member of a full export only (open_case_scope "full")
+  const content = Object.keys(FILE_CONTENT_TYPES).filter((name) => name !== "open_cases.jsonl" || openCaseScope === "full");
   if (contract === "pow-export-bundle.v1") return ["export_manifest.json", ...content.filter((name) => !V2_PLACE_FILENAMES.has(name))].sort();
   if (contract === "pow-export-bundle.v2") return ["export_manifest.json", ...content].sort();
   return null;
@@ -2271,7 +2309,7 @@ export function assertContractMembers(
   manifest: Record<string, unknown>,
   stored: readonly { filename: string }[],
 ): void {
-  const required = requiredBundleMembers(contract);
+  const required = requiredBundleMembers(contract, manifest.open_case_scope);
   if (required === null) {
     throw new Error(`Export batch ${exportBatchId}: bundle contract ${String(contract)} is not one this reader verifies.`);
   }

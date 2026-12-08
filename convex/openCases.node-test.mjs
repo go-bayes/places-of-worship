@@ -15,6 +15,10 @@ import { fileURLToPath } from "node:url";
 // extensionless name, which the shared resolver passes over
 registerHooks({ resolve(specifier, context, nextResolve) { if (specifier.startsWith(".") && !/\.(m?[jt]s|json)$/i.test(specifier)) { for (const ext of [".ts", ".js"]) { const candidate = new URL(specifier + ext, context.parentURL); if (fs.existsSync(fileURLToPath(candidate))) return nextResolve(candidate.href, context); } } return nextResolve(specifier, context); } });
 
+// open-case import is enabled on the preview and the kit only; here, for the import tests
+process.env.OPEN_CASE_IMPORT_ENABLED = "1";
+delete process.env.OPEN_CASE_UNKNOWN_VENUE;
+
 // the shared world after the resolver above, so its own imports resolve too
 const { world } = await import("./testing/exportWorld.node-test.mjs");
 const fixture = JSON.parse(fs.readFileSync(new URL("../tools/portal-kit/fixture/open-cases/sentinels.json", import.meta.url), "utf8"));
@@ -181,7 +185,7 @@ const importRow = (s) => ({
   sensitivity_queue: s.record.sensitivity_queue,
   worship_prohibited: s.record.worship_prohibited,
   reasons: s.record.reasons,
-  credit: { kind: "source", label: s.record.credit.label },
+  credit: { kind: "source", key: s.record.credit.key },
 });
 // the handler is called past the argument validator, so a value the
 // validator would refuse (an unknown precision) reaches the screen, which
@@ -261,7 +265,7 @@ test("community requests: a reviewer applies mask, jitter and remove, and each h
 
 test("nomination: a signed-in stranger's screened nomination is public at once; a withheld one is held and its author reads Waiting for a reviewer", async () => {
   const w = await openCaseWorld();
-  const nominable = SENTINELS.filter((s) => !s.request && !s.stale_screen_version && ["exact", "street", "area"].includes(s.record.location_precision) && !s.record.source_withholds && !s.record.worship_prohibited && s.record.sensitivity_queue === "none");
+  const nominable = SENTINELS.filter((s) => !s.request && !s.stale_screen_version && ["exact", "street", "area"].includes(s.record.location_precision) && s.record.source_withholds === false && s.record.worship_prohibited === false && s.record.sensitivity_queue === "none");
   assert.ok(nominable.length >= 8);
   let n = 0;
   for (const s of nominable) {
@@ -300,7 +304,7 @@ test("nomination: past the account cap a nomination is held, not public", async 
   const who = stranger("cap");
   const outs = [];
   for (let i = 0; i < openCases.OPEN_CASE_ACCOUNT_CAP + 1; i += 1) {
-    outs.push(await openCases.nominate._handler(w.as(who), { clientSubmissionId: "sentinel-cap-" + i, name: "Sentinel Chapel " + trees(i), tradition: "christian", countryCode: "NZ", location: { lat: -41.278 + i * 0.0005, lon: 174.781 }, locationPrecision: "exact", creditKind: "contributor" }));
+    outs.push(await openCases.nominate._handler(w.as(who), { clientSubmissionId: "sentinel-cap-" + i, name: "Sentinel Chapel " + trees(i), tradition: "christian", countryCode: "NZ", location: { lat: -41.278 + i * 0.0005, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "contributor" }));
   }
   const ids = new Set((await query(w)).map((c) => c.case_id));
   assert.equal(outs.slice(0, -1).every((o) => ids.has(o.case_id)), true);
@@ -321,4 +325,172 @@ test("report: signed in, a case is hidden at once; signed out, the report only q
   assert.equal(signed.hidden, true);
   assert.equal((await query(w)).some((c) => c.case_id === marae.case_id), false, "a signed-in report left the case public");
   assert.equal(w.rows.open_case_reports.length, 2);
+});
+
+// ---- the repair pass: fail closed, requests across a revision, freshness, credit, import gate, rate limits ----
+const intake = (await import("./lib/rateLimits.ts")).intakeRateLimiter;
+const marae = SENTINELS.find((s) => s.id === "marae");
+
+test("import: refused unless the deployment enables it, and a credit must be a key from the table (no free text or address)", async () => {
+  const w = await openCaseWorld();
+  delete process.env.OPEN_CASE_IMPORT_ENABLED;
+  try {
+    await assert.rejects(() => openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-off", cases: [importRow(marae)] }), /not enabled/);
+  } finally {
+    process.env.OPEN_CASE_IMPORT_ENABLED = "1";
+  }
+  assert.equal(w.rows.open_cases.length, 0);
+  const url = "https://social.example/u/synthetic-person";
+  await assert.rejects(() => openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-url", cases: [{ ...importRow(marae), credit: { kind: "source", key: url } }] }), /credit/);
+  await assert.rejects(() => openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-text", cases: [{ ...importRow(marae), credit: { kind: "source", key: "Synthetic Person" } }] }), /credit/);
+  assert.equal(w.rows.open_cases.length, 0);
+  await openCases.importLeads._handler(w.as(w.service), { source_id: "sentinel-ok", cases: [importRow(marae)] });
+  const [shown] = await query(w);
+  assert.equal(shown.credit.label, "a synthetic test source");
+  assert.equal(JSON.stringify(w.rows.open_cases).includes(url), false);
+});
+
+test("the screen on edit: an author's edit is screened again; a home name takes the case off the layer, and a held case stays held", async () => {
+  const w = await openCaseWorld();
+  const who = stranger("editor");
+  const out = await openCases.nominate._handler(w.as(who), { clientSubmissionId: "sentinel-edit-1", name: "Sentinel Chapel Rowan", tradition: "christian", countryCode: "NZ", location: { lat: -41.278, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous" });
+  assert.ok((await query(w)).some((c) => c.case_id === out.case_id));
+  const edited = await openCases.edit._handler(w.as(who), { caseId: out.case_id, name: "Tane family home church" });
+  assert.equal(edited.status, "Waiting for a reviewer");
+  assert.equal((await query(w)).some((c) => c.case_id === out.case_id), false);
+  // back to an ordinary name: still held, until a reviewer restores it
+  await openCases.edit._handler(w.as(who), { caseId: out.case_id, name: "Sentinel Chapel Rowan" });
+  assert.equal((await query(w)).some((c) => c.case_id === out.case_id), false);
+  // a venue edited to unknown holds under the default policy
+  const second = await openCases.nominate._handler(w.as(stranger("editor-2")), { clientSubmissionId: "sentinel-edit-2", name: "Sentinel Chapel Holly", tradition: "christian", countryCode: "NZ", location: { lat: -41.279, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous" });
+  await openCases.edit._handler(w.as(stranger("editor-2")), { caseId: second.case_id, venueType: "unknown" });
+  assert.equal((await query(w)).some((c) => c.case_id === second.case_id), false);
+  // only the nominator edits
+  await assert.rejects(() => openCases.edit._handler(w.as(stranger("someone-else")), { caseId: second.case_id, name: "Sentinel Chapel Ivy" }));
+});
+
+test("fail closed: a nomination with no venue is held; a linked change is held when its C8 or C9 check is not a pass", async () => {
+  const w = await openCaseWorld();
+  const out = await openCases.nominate._handler(w.as(stranger("no-venue")), { clientSubmissionId: "sentinel-no-venue", name: "Sentinel Chapel Aspen", tradition: "christian", countryCode: "NZ", location: { lat: -41.278, lon: 174.781 }, locationPrecision: "exact", creditKind: "anonymous" });
+  assert.equal(out.status, "Waiting for a reviewer");
+  assert.equal(w.rows.open_cases.at(-1).screen.codes.includes("venue_unknown"), true);
+  // a linked change under the area_only policy: public at area precision when C8 and C9 pass, held otherwise
+  process.env.OPEN_CASE_UNKNOWN_VENUE = "area_only";
+  try {
+    const author = await w.addUser("sentinel-author", ["ra"]);
+    const ctx = w.as(author);
+    const pass = [{ check: "C8", result: "pass" }, { check: "C9", result: "pass" }];
+    for (const [serial, checklist, expectPublic] of [[20001, pass, true], [20002, [{ check: "C8", result: "flag" }, { check: "C9", result: "pass" }], false], [20003, [{ check: "C8", result: "pass" }, { check: "C9", result: "flag" }], false], [20004, [{ check: "C8", result: "pass" }], false]]) {
+      const row = changeRow(serial, checklist, { lat: -41.2785 + serial * 1e-6, lon: 174.7795 });
+      w.rows.place_changes.push(row);
+      await openCases.openCaseForChange(ctx, author, row);
+      const c = w.rows.open_cases.find((x) => x.change_serial === serial);
+      assert.equal(c.state === "open", expectPublic, "change " + serial);
+      const shown = (await query(w)).find((x) => x.case_id === "oc-" + c.case_serial);
+      assert.equal(!!shown, expectPublic, "change " + serial);
+      if (shown) {
+        assert.equal(shown.location_precision, "area");
+        assert.ok(shown.reasons.includes("venue_unknown"));
+        assert.notDeepEqual(shown.centre, row.location);
+      }
+    }
+  } finally {
+    delete process.env.OPEN_CASE_UNKNOWN_VENUE;
+  }
+  // under the default policy every linked case waits for a reviewer (no venue)
+  assert.equal((await query(w)).length, 0);
+});
+function changeRow(serial, checklist, location, extra = {}) {
+  return { _id: "place_changes:" + serial, change_serial: serial, place_key: "new:" + serial, place_label: "Sentinel Chapel " + trees(serial % 8), country_code: "NZ", location, proposal: [{ facet: "tradition", value: "christian" }], checklist, state: "open", ...extra };
+}
+
+test("community requests attach to the place: mask, jitter and remove hold across a revision on the query and the full export", async () => {
+  process.env.OPEN_CASE_UNKNOWN_VENUE = "area_only";
+  try {
+    for (const kind of ["mask", "jitter", "remove"]) {
+      const w = await openCaseWorld();
+      const author = await w.addUser("sentinel-reviser-" + kind, ["ra"]);
+      const pass = [{ check: "C8", result: "pass" }, { check: "C9", result: "pass" }];
+      const first = changeRow(30001, pass, { lat: -41.2781, lon: 174.7791 });
+      w.rows.place_changes.push(first);
+      await openCases.openCaseForChange(w.as(author), author, first);
+      const c = w.rows.open_cases.find((x) => x.change_serial === 30001);
+      const id = "oc-" + c.case_serial;
+      assert.ok((await query(w)).some((x) => x.case_id === id), kind + ": not public before the request");
+      await openCases.requestChange._handler(w.anonymous(), { caseId: id, kind });
+      for (const r of w.rows.open_case_requests) await openCases.applyRequest._handler(w.as(w.reviewer), { requestId: r._id, apply: true });
+      // the author revises: the first change is withdrawn, the revision opens
+      first.state = "withdrawn";
+      const revision = changeRow(30002, pass, { lat: -41.2782, lon: 174.7792 }, { revises: 30001, place_label: "Sentinel Chapel Rowan" });
+      w.rows.place_changes.push(revision);
+      await openCases.openCaseForChange(w.as(author), author, revision);
+      assert.equal(w.rows.open_cases.length, 1, kind + ": the revision made a second case");
+      assert.equal(w.rows.open_cases[0].change_serial, 30002);
+      const shown = (await query(w)).find((x) => x.case_id === id);
+      const full = (await openCases.exportRows._handler(w.as(w.reviewer), { scope: "full" })).rows.find((x) => x.case_id === id);
+      if (kind === "remove") { assert.equal(shown, undefined); assert.equal(full, undefined); }
+      if (kind === "mask") { assert.equal(shown.name, null); assert.equal(full.name, null); assert.deepEqual(full.community_requests, ["mask"]); }
+      if (kind === "jitter") {
+        assert.equal(shown.location_precision, "area");
+        assert.deepEqual(full.community_requests, ["jitter"]);
+        assert.notDeepEqual(full.centre, revision.location);
+      }
+    }
+  } finally {
+    delete process.env.OPEN_CASE_UNKNOWN_VENUE;
+  }
+});
+
+test("freshness: the epoch changes when an applied request, a withholding edit or a report changes what is public", async () => {
+  const w = await openCaseWorld();
+  await importSentinels(w);
+  const e0 = (await openCases.epoch._handler(w.anonymous(), {})).epoch;
+  assert.equal((await openCases.inBounds._handler(w.anonymous(), BOUNDS)).epoch, e0);
+  assert.equal((await openCases.epoch._handler(w.anonymous(), {})).epoch, e0, "the epoch is stable while nothing changes");
+  const masked = w.rows.open_cases.find((x) => x.source_ref === "sentinel/marae");
+  await openCases.requestChange._handler(w.anonymous(), { caseId: "oc-" + masked.case_serial, kind: "mask" });
+  assert.equal((await openCases.epoch._handler(w.anonymous(), {})).epoch, e0, "a queued request changes nothing public");
+  await openCases.applyRequest._handler(w.as(w.reviewer), { requestId: w.rows.open_case_requests.at(-1)._id, apply: true });
+  const e1 = (await openCases.epoch._handler(w.anonymous(), {})).epoch;
+  assert.notEqual(e1, e0, "an applied request");
+  // a withholding edit on the stored case
+  const karakia = w.rows.open_cases.find((x) => x.source_ref === "sentinel/whare-karakia");
+  karakia.source_withholds = true;
+  const e2 = (await openCases.epoch._handler(w.anonymous(), {})).epoch;
+  assert.notEqual(e2, e1, "a withholding edit");
+  assert.ok(e2.startsWith("open-case-screen.v2:"), "the epoch names the screen version");
+});
+
+test("rate limits: nominations, reports and community requests are charged to their limits, and a refusal writes nothing", async () => {
+  const w = await openCaseWorld();
+  await importSentinels(w);
+  const saved = intake.limit;
+  const calls = [];
+  let refuse = null;
+  intake.limit = async (_ctx, name, opts = {}) => { calls.push([name, opts.key ? "keyed" : "global"]); if (name === refuse) throw new Error("rate limited: " + name); return { ok: true, retryAfter: 0 }; };
+  try {
+    const nomination = { clientSubmissionId: "sentinel-rate-1", name: "Sentinel Chapel Larch", tradition: "christian", countryCode: "NZ", location: { lat: -41.278, lon: 174.781 }, locationPrecision: "exact", venueType: "worship_building", creditKind: "anonymous" };
+    await openCases.nominate._handler(w.as(stranger("rate")), nomination);
+    const caseId = (await query(w))[0].case_id;
+    await openCases.report._handler(w.as(stranger("rate")), { caseId, reason: "wrong_details" });
+    await openCases.report._handler(w.anonymous(), { caseId, reason: "wrong_details" });
+    await openCases.requestChange._handler(w.anonymous(), { caseId, kind: "mask" });
+    assert.deepEqual(calls, [["nominationPerAccount", "keyed"], ["nominationGlobal", "global"], ["reportPerAccount", "keyed"], ["reportGlobal", "global"], ["reportGlobal", "global"], ["communityRequestGlobal", "global"]]);
+    for (const [name, run, table] of [
+      ["nominationPerAccount", () => openCases.nominate._handler(w.as(stranger("rate")), { ...nomination, clientSubmissionId: "sentinel-rate-2" }), "open_cases"],
+      ["nominationGlobal", () => openCases.nominate._handler(w.as(stranger("rate-b")), { ...nomination, clientSubmissionId: "sentinel-rate-3" }), "open_cases"],
+      ["reportGlobal", () => openCases.report._handler(w.anonymous(), { caseId, reason: "offensive" }), "open_case_reports"],
+      ["communityRequestGlobal", () => openCases.requestChange._handler(w.anonymous(), { caseId, kind: "jitter" }), "open_case_requests"],
+    ]) {
+      refuse = name;
+      const before = w.rows[table].length;
+      await assert.rejects(run, /rate limited/);
+      assert.equal(w.rows[table].length, before, name + " wrote a row");
+    }
+  } finally {
+    intake.limit = saved;
+  }
+  const { readFileSync } = await import("node:fs");
+  const config = readFileSync(new URL("./lib/rateLimits.ts", import.meta.url), "utf8");
+  for (const name of ["nominationPerAccount", "nominationGlobal", "reportPerAccount", "reportGlobal", "communityRequestGlobal"]) assert.match(config, new RegExp("\\b" + name + ": \\{ kind: \"(fixed window|token bucket)\", rate: \\d"), name);
 });

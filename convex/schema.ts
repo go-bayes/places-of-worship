@@ -1105,6 +1105,8 @@ export default defineSchema({
   export_batches: defineTable({
     export_batch_id: v.string(),
     country_code: v.string(),
+    // "full": the bundle carries the country's open cases (open_cases.jsonl)
+    open_case_scope: v.optional(v.literal("full")),
     status: exportBatchStatus,
     created_by: v.id("users"),
     created_at: v.number(),
@@ -1404,7 +1406,10 @@ export default defineSchema({
     worship_prohibited: v.optional(v.boolean()),
     source_ref: v.optional(v.string()),
     reasons: v.array(v.string()),
-    credit: v.object({ kind: v.union(v.literal("source"), v.literal("contributor"), v.literal("anonymous")), label: v.union(v.string(), v.null()) }),
+    // structured: a key from the credit table (lib/openCaseContract.ts) for a
+    // source; the public label is read from the table. label is kept only so
+    // rows written before the table stay valid, and is never published
+    credit: v.object({ kind: v.union(v.literal("source"), v.literal("contributor"), v.literal("anonymous")), key: v.optional(v.union(v.string(), v.null())), label: v.optional(v.union(v.string(), v.null())) }),
     screen: v.object({ version: v.string(), outcome: v.string(), codes: v.array(v.string()), at: v.number() }),
     // open: public when its screen passes; held: waiting for a reviewer (the
     // screen held it, or its account is at the cap); hidden: a signed-in

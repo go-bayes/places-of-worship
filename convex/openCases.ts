@@ -13,7 +13,14 @@ import { findUserForIdentity, requireUser, type ProjectRole } from "./lib/auth";
 import { countryAtPoint } from "./lib/placeChangeChecks";
 import { intakeRateLimiter } from "./lib/rateLimits";
 import { sha256 } from "./lib/sha256";
-import { AREA_RADIUS_M, OPEN_CASE_SCREEN_VERSION, openCaseExportRows, publicCase, screenOpenCase, type CommunityRequest, type OpenCaseRecord } from "./lib/openCaseScreen";
+import { AREA_RADIUS_M, HOLD_CODES, OPEN_CASE_SCREEN_VERSION, openCaseExportRows, publicCase, screenOpenCase, SOURCE_CREDIT_KEYS, type CommunityRequest, type OpenCaseRecord, type ScreenPolicy } from "./lib/openCaseScreen";
+
+declare const process: { env: Record<string, string | undefined> };
+
+// the screen's policy for a venue nobody classified, from the deployment's
+// environment: OPEN_CASE_UNKNOWN_VENUE=area_only publishes such a case at
+// area precision only; anything else (the default) holds it for a reviewer
+export const screenPolicy = (): ScreenPolicy => ({ unknown_venue: process.env.OPEN_CASE_UNKNOWN_VENUE === "area_only" ? "area_only" : "hold" });
 
 const DECIDERS: readonly ProjectRole[] = ["reviewer", "pi"];
 const SERVICE: readonly ProjectRole[] = ["service"];
@@ -126,7 +133,7 @@ export const nominate = mutation({
       sensitivity_queue: "none",
       worship_prohibited: false,
     };
-    const screen = screenOpenCase(input);
+    const screen = screenOpenCase(input, screenPolicy());
     // a point outside the stated country cannot be classified: held
     const located = countryAtPoint(args.location, country) === country;
     const outcome = located ? screen.outcome : "held";
@@ -152,7 +159,8 @@ export const nominate = mutation({
       sensitivity_queue: "none",
       worship_prohibited: false,
       reasons: reasonsFor("nomination", args.locationPrecision),
-      credit: { kind: args.creditKind, label: args.creditKind === "contributor" ? "a contributor" : null },
+      // structured: the public label comes from the credit table, never from here
+      credit: { kind: args.creditKind },
       screen: { version: screen.version, outcome, codes, at: now },
       state: placed.state,
       ...(placed.hold ? { hold: placed.hold } : {}),
@@ -171,9 +179,34 @@ export async function openCaseForChange(ctx: MutationCtx, user: Doc<"users">, ro
   if (existing) return;
   const now = Date.now();
   const tradition = row.proposal.find((p) => p.facet === "tradition")?.value ?? "unknown";
+  // a proposal names no venue, so under the default policy its case waits
+  // for a reviewer (venue_unknown); the proposal's own personal-details and
+  // location-sensitivity checks (C8, C9) hold it as well when either is not a pass
   const input = { name: (row.place_label ?? "").trim(), area_label: null, tradition, country_code: row.country_code, location_precision: "exact", venue_type: null, source_withholds: false, sensitivity_queue: "none", worship_prohibited: false };
-  const screen = screenOpenCase(input);
+  const screened = screenOpenCase(input, screenPolicy());
+  const codes = new Set<string>([...screened.codes, ...changeCheckHolds(row.checklist)]);
+  const screen = { version: screened.version, outcome: codes.size ? "held" : "public", codes: HOLD_CODES.filter((c) => codes.has(c)) as string[] };
   const key = `user:${String(user._id)}`;
+  // a revision of a new place keeps its case: the same serial, so every
+  // community request applied to the case still holds, re-pointed to the
+  // revising change and screened again. a held, hidden or settled case keeps
+  // its state; an open one is screened as new
+  const prior = row.revises !== undefined ? await ctx.db.query("open_cases").withIndex("by_change_serial", (q) => q.eq("change_serial", row.revises!)).first() : null;
+  if (prior) {
+    const placedAgain = prior.state === "open" ? await stateAfterScreen(ctx, screen.outcome, prior.nominator_key, prior._id) : { state: prior.state, hold: prior.hold };
+    await ctx.db.patch(prior._id, {
+      change_serial: row.change_serial,
+      name: input.name,
+      tradition,
+      country_code: row.country_code,
+      location: row.location,
+      screen: { ...screen, at: now },
+      state: placedAgain.state,
+      hold: placedAgain.hold,
+      updated_at: now,
+    });
+    return;
+  }
   const placed = await stateAfterScreen(ctx, screen.outcome, key);
   await ctx.db.insert("open_cases", {
     case_serial: await nextSerial(ctx),
@@ -193,13 +226,23 @@ export async function openCaseForChange(ctx: MutationCtx, user: Doc<"users">, ro
     sensitivity_queue: "none",
     worship_prohibited: false,
     reasons: reasonsFor("nomination", "exact"),
-    credit: { kind: "contributor", label: "a contributor" },
+    credit: { kind: "contributor" },
     screen: { ...screen, at: now },
     state: placed.state,
     ...(placed.hold ? { hold: placed.hold } : {}),
     created_at: now,
     updated_at: now,
   });
+}
+
+// the proposal's personal-details (C8) and location-sensitivity (C9) checks:
+// a hold for each that is not a pass, a missing one included
+export function changeCheckHolds(checklist: readonly { check: string; result: string }[] | undefined): string[] {
+  const result = (id: string) => (checklist ?? []).find((c) => c.check === id)?.result;
+  const out: string[] = [];
+  if (result("C8") !== "pass") out.push("private_home");
+  if (result("C9") !== "pass") out.push("sensitivity_private");
+  return out;
 }
 
 // the author edits a case's structured fields; the screen runs again
@@ -221,7 +264,7 @@ export const edit = mutation({
     assertName("area", args.areaLabel, 120);
     const next = { ...c, ...(args.name !== undefined ? { name: args.name.trim() } : {}), ...(args.tradition !== undefined ? { tradition: args.tradition } : {}), ...(args.areaLabel !== undefined ? { area_label: args.areaLabel.trim() } : {}), ...(args.venueType !== undefined ? { venue_type: args.venueType } : {}) };
     const now = Date.now();
-    const screen = screenOpenCase(next);
+    const screen = screenOpenCase(next, screenPolicy());
     // a held case stays held until a reviewer settles or restores it (fail
     // closed): an edit never moves a case onto the layer
     const placed = c.state === "held" ? { state: "held" as const, hold: c.hold ?? "screen" } : await stateAfterScreen(ctx, screen.outcome, c.nominator_key, c._id);
@@ -258,6 +301,34 @@ export const mine = query({
   },
 });
 
+// every case the public may see now, as the public sees it, and the epoch:
+// a digest of all of them under the screen's version. any change to what is
+// public (an applied request, a withholding edit, a report, a decision on a
+// linked change, a new screen version) changes the epoch, so a browser that
+// holds an older one fetches again and closes or redraws what changed
+async function publicWorld(ctx: QueryCtx): Promise<{ cases: Record<string, unknown>[]; epoch: string }> {
+  const requests = await appliedRequests(ctx);
+  const rows = await ctx.db.query("open_cases").withIndex("by_state", (q) => q.eq("state", "open")).take(SCAN_LIMIT);
+  const cases: Record<string, unknown>[] = [];
+  for (const c of rows) {
+    const shown = publicCase(asRecord(c), requests, screenPolicy());
+    if (!shown) continue;
+    if (!(await changeStillOpen(ctx, c))) continue;
+    cases.push(shown);
+  }
+  cases.sort((a, b) => String(a.case_id).localeCompare(String(b.case_id), "en", { numeric: true }));
+  return { cases, epoch: `${OPEN_CASE_SCREEN_VERSION}:${sha256(JSON.stringify(cases)).slice(0, 16)}` };
+}
+
+// the epoch alone, for a browser to ask cheaply whether what it holds is current
+export const epoch = query({
+  args: {},
+  handler: async (ctx) => {
+    const world = await publicWorld(ctx);
+    return { screen_version: OPEN_CASE_SCREEN_VERSION, epoch: world.epoch };
+  },
+});
+
 // the public layer: unauthenticated, bounded, allowed keys only
 export const inBounds = query({
   args: { west: v.number(), south: v.number(), east: v.number(), north: v.number() },
@@ -265,17 +336,9 @@ export const inBounds = query({
     const { west, south, east, north } = args;
     if (![west, south, east, north].every(Number.isFinite) || south > north || south < -90 || north > 90 || west < -180 || east > 180) throw new Error("The bounds are malformed.");
     const within = (p: { lat: number; lon: number }) => p.lat >= south && p.lat <= north && (west <= east ? p.lon >= west && p.lon <= east : p.lon >= west || p.lon <= east);
-    const requests = await appliedRequests(ctx);
-    const rows = await ctx.db.query("open_cases").withIndex("by_state", (q) => q.eq("state", "open")).take(SCAN_LIMIT);
-    const cases: Record<string, unknown>[] = [];
-    for (const c of rows) {
-      if (cases.length >= PUBLIC_LIMIT) break;
-      const shown = publicCase(asRecord(c), requests);
-      if (!shown || !within(shown.centre as { lat: number; lon: number })) continue;
-      if (!(await changeStillOpen(ctx, c))) continue;
-      cases.push(shown);
-    }
-    return { screen_version: OPEN_CASE_SCREEN_VERSION, cases };
+    const world = await publicWorld(ctx);
+    const cases = world.cases.filter((c) => within(c.centre as { lat: number; lon: number })).slice(0, PUBLIC_LIMIT);
+    return { screen_version: OPEN_CASE_SCREEN_VERSION, epoch: world.epoch, cases };
   },
 });
 
@@ -332,7 +395,7 @@ export const settle = mutation({
     const now = Date.now();
     if (args.outcome === "restore") {
       // the screen still decides: a restored case it holds stays held
-      const screen = screenOpenCase(asRecord(c));
+      const screen = screenOpenCase(asRecord(c), screenPolicy());
       await ctx.db.patch(c._id, { screen: { ...screen, at: now }, state: screen.outcome === "public" ? "open" : "held", hold: screen.outcome === "public" ? undefined : "screen", updated_at: now });
     } else if (args.outcome === "hold") {
       await ctx.db.patch(c._id, { state: "held", hold: "reviewer", updated_at: now });
@@ -384,11 +447,16 @@ export const importLeads = mutation({
       sensitivity_queue: v.optional(v.union(v.string(), v.null())),
       worship_prohibited: v.boolean(),
       reasons: v.array(v.string()),
-      credit: v.object({ kind: v.literal("source"), label: v.string() }),
+      // a key from the credit table; no free text or address
+      credit: v.object({ kind: v.literal("source"), key: v.string() }),
     })),
   },
   handler: async (ctx, args) => {
+    // the load is enabled on the preview deployment only, by its environment
+    // (OPEN_CASE_IMPORT_ENABLED=1, set there and on the kit's loopback backend)
+    if (process.env.OPEN_CASE_IMPORT_ENABLED !== "1") throw new Error("Open-case import is not enabled on this deployment.");
     await requireUser(ctx, SERVICE);
+    for (const r of args.cases) if (!SOURCE_CREDIT_KEYS.includes(r.credit.key)) throw new Error("A credit names no key in the credit table.");
     if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(args.source_id)) throw new Error("The source identifier is malformed.");
     if (args.cases.length < 1 || args.cases.length > IMPORT_ROWS) throw new Error(`An import call carries between 1 and ${IMPORT_ROWS} cases.`);
     const requests = await appliedRequests(ctx);
@@ -403,8 +471,8 @@ export const importLeads = mutation({
         continue;
       }
       const now = Date.now();
-      const input = { name: r.name.trim(), area_label: r.area_label?.trim() || null, tradition: r.tradition, country_code: r.country_code.trim().toUpperCase(), location_precision: r.location_precision, venue_type: r.venue_type ?? null, source_withholds: r.source_withholds, sensitivity_queue: r.sensitivity_queue ?? "none", worship_prohibited: r.worship_prohibited };
-      const screen = screenOpenCase(input);
+      const input = { name: r.name.trim(), area_label: r.area_label?.trim() || null, tradition: r.tradition, country_code: r.country_code.trim().toUpperCase(), location_precision: r.location_precision, venue_type: r.venue_type ?? null, source_withholds: r.source_withholds, sensitivity_queue: r.sensitivity_queue ?? null, worship_prohibited: r.worship_prohibited };
+      const screen = screenOpenCase(input, screenPolicy());
       // a placement method that does not suit the precision, or an area or
       // street case with no radius, cannot be classified: held
       const placedBy = (PLACEMENT_METHODS[r.location_precision] ?? []).includes(r.placement?.method) && (r.location_precision === "exact" || r.radius_m > 0);
@@ -431,7 +499,7 @@ export const importLeads = mutation({
         worship_prohibited: r.worship_prohibited,
         source_ref: r.source_ref,
         reasons: reasonsFor("lead", r.location_precision, r.reasons),
-        credit: { kind: "source", label: r.credit.label.slice(0, 120) },
+        credit: { kind: "source", key: r.credit.key },
         screen: { version: screen.version, outcome, codes, at: now },
         state: outcome === "public" ? "open" : "held",
         ...(outcome === "public" ? {} : { hold: removed ? "community_removed" : "screen" }),
@@ -458,6 +526,6 @@ export const exportRows = query({
     const cases = await ctx.db.query("open_cases").withIndex("by_state", (q) => q.eq("state", "open")).take(SCAN_LIMIT);
     const live: Doc<"open_cases">[] = [];
     for (const c of cases) if (await changeStillOpen(ctx, c)) live.push(c);
-    return { scope, rows: openCaseExportRows(live.map(asRecord), await appliedRequests(ctx), scope) };
+    return { scope, rows: openCaseExportRows(live.map(asRecord), await appliedRequests(ctx), scope, screenPolicy()) };
   },
 });
