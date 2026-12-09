@@ -971,8 +971,10 @@ export async function openBatchReview(host) {
     const need = last.getBoundingClientRect().bottom + 4 - (view.bottom - boxH);
     if (need <= 0) return;
     const below = (/** @type {HTMLElement | null} */ el) => (el ? el.getBoundingClientRect().top - view.top - topH - 2 : need);
-    // never past the first line under the pinned top, so nothing is tucked beneath it
-    const room = below(first);
+    // on a laptop, never past the first line under the pinned top, so nothing
+    // is tucked beneath it; on a phone a guide too tall for the screen scrolls
+    // beneath the pinned top, so its last line clears the question box
+    const room = window.matchMedia(PHONE_MEDIA).matches ? need : below(first);
     body.scrollTop += Math.max(0, Math.min(need, room));
   }
 
@@ -1020,20 +1022,35 @@ export async function openBatchReview(host) {
     try {
       camera = { center: m.getCenter(), zoom: m.getZoom(), bearing: m.getBearing ? m.getBearing() : 0, pitch: m.getPitch ? m.getPitch() : 0, padding: m.getPadding ? m.getPadding() : undefined };
     } catch { camera = null; }
-    // Satellite at card zoom, from the site's own backdrops, unless the person
-    // has chosen a backdrop in the menu (panel.js keeps that choice)
+    // Satellite at card zoom, from the site's own backdrops, or the backdrop
+    // the person chose in the menu while signed in (panel.js keeps that
+    // choice). the switch to Satellite outlines the menu until it is first
+    // opened or changed, so the way to another backdrop shows
     const sel = backdropSelect();
     /** @type {string | null} */
     let chosen = null;
-    try { chosen = localStorage.getItem("powBackdropChoice:v1"); } catch {}
-    if (sel && backdropWas === null && !chosen && sel.value !== "satellite" && hasBackdrop("satellite")) { backdropWas = sel.value; setBackdrop("satellite"); }
+    let seen = false;
+    try { chosen = localStorage.getItem("powBackdropChoice:v1"); seen = localStorage.getItem("powBackdropSeen:v1") === "1"; } catch {}
+    const want = chosen && hasBackdrop(chosen) ? chosen : hasBackdrop("satellite") ? "satellite" : null;
+    if (sel && backdropWas === null && want && sel.value !== want) {
+      backdropWas = sel.value;
+      setBackdrop(want);
+      if (want === "satellite" && !chosen && !seen) sel.classList.add("pow-backdrop-auto");
+    }
   }
   function dropMarker() { try { marker?.remove(); } catch {} marker = null; }
   // the map back where it was before the first card moved it
   function leaveMap() {
     dropMarker();
     insetFor(null);
-    if (backdropWas !== null) { setBackdrop(backdropWas); backdropWas = null; }
+    // the backdrop as it was, unless the person has since chosen one in the menu
+    const sel = backdropSelect();
+    /** @type {string | null} */
+    let chosen = null;
+    try { chosen = localStorage.getItem("powBackdropChoice:v1"); } catch {}
+    if (backdropWas !== null && !(chosen && sel && sel.value === chosen)) setBackdrop(backdropWas);
+    backdropWas = null;
+    sel?.classList.remove("pow-backdrop-auto");
     if (!camera || !host.map) { camera = null; return; }
     try { host.map.jumpTo(camera); } catch {}
     camera = null;

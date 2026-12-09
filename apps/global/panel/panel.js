@@ -26,19 +26,11 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261209r5c";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261209r5d";
 // the backdrop a signed-in person chose in the menu, and whether the menu has
-// been opened since the switch to Satellite (both kept on this device)
+// been opened since batch review's switch to Satellite (both kept on this device)
 export const BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
 export const BACKDROP_SEEN_KEY = "powBackdropSeen:v1";
-/** a backdrop set by the panel, not by the person: its change event says so
- * @param {HTMLSelectElement} sel @param {string} id */
-export function setBackdropAuto(sel, id) {
-  sel.value = id;
-  const ev = new Event("change", { bubbles: true });
-  Object.assign(ev, { powAuto: true });
-  sel.dispatchEvent(ev);
-}
 // the renewal of a preview workos session, loaded only for such a session, so
 // no other sign-in fetches anything more than before
 const WORKOS_RENEW_MODULE = "./workos-renew.js?v=20261208a";
@@ -583,22 +575,15 @@ export async function start(host) {
   document.body.classList.add("pow-signed-in");
   document.body.dataset.powRoles = session.roles.join(" ");
 
-  // the backdrop once signed in: Satellite, where the site offers it, unless
-  // the person has chosen a backdrop in the menu while signed in (kept on
-  // this device). the menu is outlined in the action blue from the switch
-  // until it is first opened or changed, so the way to another backdrop
-  // shows. signing out reloads the page, which opens on the site's default
+  // the backdrop a signed-in person chooses in the menu is kept on this
+  // device; batch review opens its cards on it, or on Satellite while there
+  // is none (the switch happens there, not at sign-in, so signing in never
+  // reloads the map's style under the places). opening or changing the menu
+  // clears batch review's outline on it. signing out reloads the page, which
+  // opens on the site's default
   {
     const sel = document.getElementById("basemapSelect");
     if (sel instanceof HTMLSelectElement) {
-      const has = (/** @type {string} */ id) => Array.from(sel.options).some((o) => o.value === id);
-      /** @type {string | null} */
-      let chosen = null;
-      let seen = false;
-      try { chosen = localStorage.getItem(BACKDROP_CHOICE_KEY); seen = localStorage.getItem(BACKDROP_SEEN_KEY) === "1"; } catch {}
-      const want = chosen && has(chosen) ? chosen : has("satellite") ? "satellite" : null;
-      if (want && sel.value !== want) setBackdropAuto(sel, want);
-      if (want === "satellite" && !chosen && !seen) sel.classList.add("pow-backdrop-auto");
       const markSeen = () => {
         sel.classList.remove("pow-backdrop-auto");
         try { localStorage.setItem(BACKDROP_SEEN_KEY, "1"); } catch {}

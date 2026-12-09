@@ -349,8 +349,8 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
-  test("e8 (" + engine + "): at 1280×800 and 375×812, Focus on and off, on opening a card and on the next card, the card's title, the Street View row and the first why line are each visible and uncovered, and nothing sits under the pinned title", { skip: absent(engine) }, async () => {
-    for (const size of [LAPTOP, PHONE]) for (const focus of [true, false]) {
+  test("e8 (" + engine + "): at 1280×800 (the laptop layout; on a phone a tall guide scrolls beneath the pinned top, c5), Focus on and off, on opening a card and on the next card, the card's title, the Street View row and the first why line are each visible and uncovered, and nothing sits under the pinned title", { skip: absent(engine) }, async () => {
+    for (const size of [LAPTOP]) for (const focus of [true, false]) {
       const t = await open(engine, size, { focus });
       try {
         await openPanel(t.page);
@@ -507,11 +507,11 @@ for (const engine of ENGINES) {
   });
 }
 
-// ---- the backdrop on sign-in (e9, e10), on the global map against the kit's backend
-// signed out the map keeps the site's default; signing in switches to
-// Satellite, outlines the backdrop menu until it is opened or changed, and a
-// card shows Satellite pressed; a backdrop chosen in the menu holds across a
-// reload and the next card; signing out returns to the site's default
+// ---- the backdrop once signed in (e9, e10), on the global map against the kit's backend
+// signing in leaves the backdrop alone; batch review's first located card
+// switches to Satellite and outlines the backdrop menu until it is opened or
+// changed; a backdrop chosen in the menu holds across a reload and the next
+// card; signing out returns to the site's default
 const BACKDROP_KEYS = ["powBackdropChoice:v1", "powBackdropSeen:v1"];
 async function mapPage(engine, size = LAPTOP) {
   const loaded = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", FIXTURE_FILE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
@@ -553,7 +553,7 @@ async function openCard(page) {
 }
 
 for (const engine of ENGINES) {
-  test("e9 (" + engine + "): signed out the map keeps the site's default backdrop; signing in switches it to Satellite and outlines the backdrop menu; a card shows Satellite pressed; signing out returns to the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+  test("e9 (" + engine + "): signed out, and on signing in, the map keeps the site's default backdrop; batch review's first located card switches it to Satellite, presses the card's Satellite and outlines the backdrop menu; closing the panel puts the backdrop back and clears the outline; signing out leaves the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
     const t = await mapPage(engine);
     try {
       const { page } = t;
@@ -564,10 +564,10 @@ for (const engine of ENGINES) {
       assert.notEqual(out.value, "satellite", "signed out: the site's default, not Satellite");
       assert.equal(out.outlined, false);
       await signIn(page);
-      await page.waitForFunction(() => document.getElementById("basemapSelect").value === "satellite", null, { timeout: 10000 });
-      const on = await menu(page);
-      assert.equal(on.outlined, true, "the menu is outlined after the switch");
-      assert.equal(on.outline, "solid");
+      await page.waitForTimeout(800);
+      const signed = await menu(page);
+      assert.equal(signed.value, out.value, "signing in leaves the backdrop alone, so the places never reload under the first click");
+      assert.equal(signed.outlined, false);
       // a card at street zoom on Satellite: its button pressed; the tile requests it makes, counted
       const tiles = [];
       const count = (r) => { if (isMaptilerUrl(r.url()) && /\/tiles\//.test(r.url())) tiles.push(r.url().split("?")[0]); };
@@ -575,27 +575,35 @@ for (const engine of ENGINES) {
       await openCard(page);
       await page.waitForTimeout(2500);
       page.context().off("request", count);
+      const on = await menu(page);
+      assert.equal(on.value, "satellite", "the first located card switches to Satellite");
+      assert.equal(on.outlined, true, "the menu is outlined after the switch");
+      assert.equal(on.outline, "solid");
       assert.equal(await page.locator('[data-act="satellite"]').getAttribute("aria-pressed"), "true");
-      assert.equal((await menu(page)).value, "satellite");
       writeFileSync(join(OUT, "batch-review-r5-satellite-tiles-" + engine + ".txt"), "basemap tile requests from opening batch review to the first located card at zoom 17, Satellite (kit stand-in, 1280x800): " + tiles.length + " (" + new Set(tiles).size + " distinct)\n" + [...new Set(tiles)].join("\n") + "\n");
-      // signing out: the page opens on the site's default again, with no outline
+      // closing the panel: the backdrop as it was, the outline gone
       await page.click('.br-head [data-act="close"]');
+      const closed = await menu(page);
+      assert.equal(closed.value, out.value);
+      assert.equal(closed.outlined, false);
+      // signing out: the page opens on the site's default
       await page.click("#contribute-toggle");
       await page.locator("#pow-sign-out").click();
       await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && !document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
       await page.waitForTimeout(500);
       const after = await menu(page);
-      assert.equal(after.value, out.value, "signed out: the backdrop from before signing in");
+      assert.equal(after.value, out.value, "signed out: the site's default");
       assert.equal(after.outlined, false);
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
 
-  test("e10 (" + engine + "): a backdrop chosen in the menu while signed in clears the outline and holds across a reload and the next card", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+  test("e10 (" + engine + "): a backdrop chosen in the menu while signed in clears the outline, stays when the panel closes, and holds across a reload, the next sign-in's first card and the next card", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
     const t = await mapPage(engine);
     try {
       const { page } = t;
       await signIn(page);
+      await openCard(page);
       await page.waitForFunction(() => document.getElementById("basemapSelect").value === "satellite", null, { timeout: 10000 });
       assert.equal((await menu(page)).outlined, true);
       await page.selectOption("#basemapSelect", "streets");
@@ -603,14 +611,15 @@ for (const engine of ENGINES) {
       assert.equal(chosen.value, "streets");
       assert.equal(chosen.outlined, false, "the outline clears once the menu is changed");
       assert.deepEqual(await page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), BACKDROP_KEYS), ["streets", "1"]);
+      await page.click('.br-head [data-act="close"]');
+      assert.equal((await menu(page)).value, "streets", "closing the panel keeps the choice");
       await page.reload();
       await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
       await page.waitForTimeout(800);
-      const again = await menu(page);
-      assert.equal(again.value, "streets", "the choice holds across a reload");
-      assert.equal(again.outlined, false);
+      assert.equal((await menu(page)).outlined, false);
       await openCard(page);
-      assert.equal((await menu(page)).value, "streets", "a card keeps the choice");
+      assert.equal((await menu(page)).value, "streets", "the choice holds across a reload: a card opens on it");
+      assert.equal((await menu(page)).outlined, false);
       assert.equal(await page.locator('[data-act="satellite"]').getAttribute("aria-pressed"), "false");
       await page.locator("#br-card-title").focus();
       await page.keyboard.press("j");
