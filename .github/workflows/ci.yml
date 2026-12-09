@@ -8,6 +8,12 @@ on:
     branches: [main]
   pull_request:
 
+# a newer commit on a pull request cancels the run still going for an
+# older one; a push to main has a group of its own run, so none is cancelled
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -102,9 +108,55 @@ jobs:
         run: node --test 'apps/labs/**/*.node-test.mjs'
 
   # the portal kit: a loopback backend seeded with the synthetic fixture, the
-  # site served through the local switch, and chromium at laptop and phone
-  # sizes. synthetic data only; nothing is uploaded, traces included
+  # site served through the local switch, and the browsers at laptop and phone
+  # sizes. synthetic data only; nothing is uploaded, traces included. the kit
+  # runs as parallel jobs, each on its own runner with its own fresh backend:
+  # the main run in three shards (the unit, integration and scale steps; the
+  # browser files dealt over the other two), the preview tests and the
+  # batch-review tests. every job runs the leak guard over what it wrote
   portal-kit:
+    runs-on: ubuntu-latest
+    name: portal-kit (shard ${{ matrix.shard }} of 3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: install
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix tools/portal-kit
+          npx --prefix tools/portal-kit playwright install --with-deps chromium
+      - name: fetch the climb's base for the signed-out budget
+        # the shallow checkout lacks it; the 2 KB test compares against it
+        run: git fetch --no-tags --depth=1 origin 45b037421e437cadbc0acada47b817c072694f75
+      - name: kit unit tests, sign-in on the local backend and browser tests
+        # the kit unsets the convex deployment variables for every command and
+        # refuses any backend that is not on loopback. POW_KIT_SHARD gives this
+        # job its share of the run: shard 1 the kit unit tests, the sign-in
+        # (integration) files and the scale step, shards 2 and 3 the browser
+        # files in turn, so each file runs in one shard. its output is kept in
+        # out/ for the leak guard
+        env:
+          POW_KIT_SHARD: ${{ matrix.shard }}/3
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p tools/portal-kit/out
+          node tools/portal-kit/run.mjs --fresh --skip-existing --no-timings 2>&1 | tee tools/portal-kit/out/kit-main.log
+      - name: leak guard over this shard's artefacts and logs
+        # the same guard as the batch-review job's, over this shard's tap
+        # files, run summary and log
+        if: ${{ !cancelled() }}
+        run: node tools/portal-kit/preview/guard.mjs scan tools/portal-kit/out
+
+  portal-kit-preview:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -118,18 +170,6 @@ jobs:
           npm ci --no-audit --no-fund
           npm ci --no-audit --no-fund --prefix tools/portal-kit
           npx --prefix tools/portal-kit playwright install --with-deps chromium webkit
-      - name: fetch the climb's base for the signed-out budget
-        # the shallow checkout lacks it; the 2 KB test compares against it
-        run: git fetch --no-tags --depth=1 origin 45b037421e437cadbc0acada47b817c072694f75
-      - name: kit unit tests, sign-in on the local backend and browser tests
-        # the kit unsets the convex deployment variables for every command and
-        # refuses any backend that is not on loopback. its output is kept in
-        # out/ for the leak guard
-        shell: bash
-        run: |
-          set -o pipefail
-          mkdir -p tools/portal-kit/out
-          node tools/portal-kit/run.mjs --fresh --skip-existing --no-timings 2>&1 | tee tools/portal-kit/out/kit-main.log
       - name: preview browser tests in chromium and webkit
         # on a branch preview host the panel never falls back to the portals'
         # key and nothing reaches the live backend (laptop and 375 px, with the
@@ -144,6 +184,26 @@ jobs:
           mkdir -p tools/portal-kit/out
           POW_KIT_ONLY=preview node tools/portal-kit/run.mjs --fresh --preview --engines chromium,webkit --no-timings 2>&1 | tee tools/portal-kit/out/kit-preview.log
           node tools/portal-kit/preview/ci-check.mjs chromium=tools/portal-kit/out/browser-chromium.tap webkit=tools/portal-kit/out/browser-webkit.tap
+      - name: leak guard over the preview run's artefacts and logs
+        # the same guard as the batch-review job's, over this job's tap files,
+        # run summary and log
+        if: ${{ !cancelled() }}
+        run: node tools/portal-kit/preview/guard.mjs scan tools/portal-kit/out
+
+  portal-kit-batch-review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: install
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --no-audit --no-fund --prefix tools/portal-kit
+          npx --prefix tools/portal-kit playwright install --with-deps chromium webkit
       - name: batch-review browser tests in chromium and webkit
         # the batch-review panel's tests (a1 to a16), the batch review's api
         # and count-parity tests, its b6 sign-in tests in both engines and

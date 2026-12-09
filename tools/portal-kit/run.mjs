@@ -21,6 +21,12 @@
 //   each engine in --engines runs every browser test file; an engine other than
 //   chromium runs them through lib/engine.mjs, and the summary names each
 //   failing test by engine (out/browser-<engine>.tap)
+//   --shard K/N       POW_KIT_SHARD        one of N parallel jobs of the full run (continuous
+//                                          integration): shard 1 takes every step that is not a
+//                                          browser pass (the kit's unit tests, the repository's
+//                                          checks, the integration files and the scale step), and
+//                                          the browser files are dealt in turn over shards 2 to N,
+//                                          so each runs in exactly one shard; N = 1 runs everything
 //   POW_KIT_PORT_LOCK a directory taken with mkdir for the port while the site is up;
 //                     the kit waits for it (POW_KIT_LOCK_WAIT_S, default 900)
 //
@@ -50,6 +56,16 @@ const runs = flag("--runs") || process.env.POW_KIT_RUNS || "20";
 const noBackend = argv.includes("--no-backend") || process.env.POW_KIT_NO_BACKEND === "1";
 const preview = !noBackend && (argv.includes("--preview") || process.env.POW_KIT_PREVIEW === "1");
 const fresh = argv.includes("--fresh") || process.env.POW_KIT_FRESH === "1";
+const shardSpec = String(flag("--shard") || process.env.POW_KIT_SHARD || "").trim();
+const shardMatch = /^(\d+)\/(\d+)$/.exec(shardSpec);
+if (shardSpec && (!shardMatch || Number(shardMatch[1]) < 1 || Number(shardMatch[1]) > Number(shardMatch[2]))) {
+  console.error(`portal kit: --shard wants K/N with 1 <= K <= N, not "${shardSpec}"`);
+  process.exit(2);
+}
+const shard = shardMatch ? { k: Number(shardMatch[1]), n: Number(shardMatch[2]) } : { k: 1, n: 1 };
+// shard 1 of several takes the steps that are not browser passes; with one
+// shard, the one job takes them all
+const runsOthers = shard.k === 1;
 const previewEnv = {};
 const modelEnv = {};
 const lock = process.env.POW_KIT_PORT_LOCK;
@@ -164,19 +180,23 @@ const testFiles = (dir) => readdirSync(join(KIT_DIR, dir)).filter((f) => f.endsW
 // and nothing else (a lane's quick run; the full run takes every step)
 const only = (process.env.POW_KIT_ONLY || "").split(",").map((s) => s.trim()).filter(Boolean);
 // matched on the file's own name, so a checkout whose path holds a word does not take every file
-const browserFiles = () => testFiles("browser").filter((f) => !only.length || only.some((w) => basename(f).includes(w)));
+// a shard of several (k > 1) takes the browser files whose place in the sorted
+// list falls to it; shard 1 of several takes none
+const inShard = (_, i) => shard.n === 1 || (shard.k > 1 && i % (shard.n - 1) === shard.k - 2);
+const browserFiles = () => testFiles("browser").filter((f) => !only.length || only.some((w) => basename(f).includes(w))).filter(inShard);
+if (shard.n > 1) console.log(`portal kit: shard ${shard.k} of ${shard.n}: ${runsOthers ? "the unit, integration and scale steps" : `browser files ${browserFiles().map((f) => basename(f)).join(", ")}`}`);
 const env = { POW_KIT_SITE: site, POW_KIT_CLOUD: targets.cloud, POW_KIT_SITE_PORT: String(cloudPort + 1), POW_KIT_ENGINES: engines, POW_KIT_RUNS: runs, POW_KIT_ROOT: root, POW_KIT_NO_BACKEND: noBackend ? "1" : "", POW_KIT_PORT: String(port), ...previewEnv, ...modelEnv };
-if (!only.length) await step("kit unit tests", process.execPath, ["--test", ...testFiles("tests")]);
-if (!only.length && !argv.includes("--skip-existing")) {
+if (!only.length && runsOthers) await step("kit unit tests", process.execPath, ["--test", ...testFiles("tests")]);
+if (!only.length && runsOthers && !argv.includes("--skip-existing")) {
   await step("repository node tests", process.execPath, ["--test", "convex/lib/*.node-test.mjs", "convex/*.node-test.mjs", "scripts/stamp_csp.node-test.mjs"]);
   await step("csp stamp check", process.execPath, ["scripts/stamp_csp.mjs", "--check"]);
 }
 // one file at a time: the files share one backend, and a batch release in one would take another's changes
-if (!noBackend && !only.length) await step("sign-in against the local backend", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("integration")], env);
+if (!noBackend && !only.length && runsOthers) await step("sign-in against the local backend", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("integration")], env);
 // a lane's quick run takes the integration files and the tool tests named by
 // its words too (POW_KIT_ONLY=batch-review: the batch review's api tests, in
 // each engine named, and tools/batch-review's own tests)
-if (!noBackend && only.length) {
+if (!noBackend && only.length && runsOthers) {
   const named = testFiles("integration").filter((f) => only.some((w) => basename(f).includes(w)));
   if (named.length) await step("integration tests named by POW_KIT_ONLY", process.execPath, ["--test", "--test-concurrency=1", ...named], env);
   const toolDirs = only.map((w) => join(REPO, "tools", w)).filter((d) => existsSync(d));
@@ -187,7 +207,9 @@ if (!noBackend && only.length) {
 // the failures, and a pass in which the guard recorded a live attempt fails
 const failures = {};
 mkdirSync(OUT, { recursive: true });
-for (const engine of engines.split(",").map((s) => s.trim()).filter(Boolean)) {
+// a shard dealt no browser file runs no pass: node --test with no file named
+// would take every test file under the working directory
+for (const engine of browserFiles().length || shard.n === 1 ? engines.split(",").map((s) => s.trim()).filter(Boolean) : []) {
   const tap = join(OUT, `browser-${engine}.tap`);
   const liveLog = join(OUT, `live-attempts-${engine}.txt`);
   rmSync(liveLog, { force: true });
@@ -207,10 +229,10 @@ for (const engine of engines.split(",").map((s) => s.trim()).filter(Boolean)) {
 // timings are taken locally only, before the scale step (round 5 repair):
 // the scale step leaves thousands of released places and open changes, which
 // the table must not meet;: shared runners are too uneven to time on
-if (!only.length && !argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);
+if (!only.length && runsOthers && !argv.includes("--no-timings") && !process.env.CI) await step("timing table", process.execPath, [join(KIT_DIR, "timings.mjs")], env);
 // release in pages at scale (b2): a lane-1 batch of 502 and of 5,000, after
 // the browser tests so the places it releases meet no other test
-if (!noBackend && !only.length) await step("release in pages at scale", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("scale")], env);
+if (!noBackend && !only.length && runsOthers) await step("release in pages at scale", process.execPath, ["--test", "--test-concurrency=1", ...testFiles("scale")], env);
 
 mkdirSync(OUT, { recursive: true });
 const summary = { finished_at: new Date().toISOString(), seconds: Math.round((Date.now() - started) / 1000), root, site, steps, browser_failures: failures };
