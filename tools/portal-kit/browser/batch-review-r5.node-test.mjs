@@ -39,8 +39,6 @@ const onBackend = (await backendHasBatchReview()) && existsSync(FIXTURE_FILE) &&
 const liveAttempts = [];
 const basemapHits = [];
 const basemapPending = [];
-// the addresses the stand-in answered (to the page or to the site's service worker)
-const stubbedUrls = new Set();
 const browsers = {};
 const absent = (engine) => (engineInstalled(engine) ? false : engine + " is not installed on this machine");
 before(async () => { for (const e of ENGINES) if (!absent(e)) browsers[e] = await launch(e); });
@@ -49,7 +47,10 @@ after(async () => {
   for (const b of Object.values(browsers)) await b.close();
   assert.deepEqual(liveAttempts, [], "no request or socket may reach a hosted backend");
   // e6: every request for the basemap host was answered by the kit's stand-in
-  assert.deepEqual(basemapHits.filter((h) => !h.stub && !(h.fromWorker && stubbedUrls.has(h.url))).map((h) => h.url + (h.how ? " " + h.how : "")), [], "no request reaches the basemap host");
+  // a page's request the site's service worker answered: the worker's own
+  // request went through the stand-in (chromium's route, or the proxy each
+  // context of another engine uses), which refuses anything else
+  assert.deepEqual(basemapHits.filter((h) => !h.stub && !h.fromWorker).map((h) => h.url + (h.how ? " " + h.how : "")), [], "no request reaches the basemap host");
   assert.deepEqual(maptilerStats().refused, [], "no request tried to leave for the basemap host");
 });
 // every request to the basemap host is recorded with whether the stand-in
@@ -60,7 +61,6 @@ function watchBasemap(ctx) {
     const url = r.url().split("?")[0];
     basemapPending.push(r.response().then((res) => {
       const stub = servedByStub(r) || Boolean(res && res.headers()[STAND_IN_HEADER]);
-      if (stub) stubbedUrls.add(url);
       // a page's request the site's service worker answered from what the stand-in gave it
       basemapHits.push({ url, stub, fromWorker: Boolean(res && res.fromServiceWorker()) });
     }).catch(() => { basemapHits.push({ url, stub: false, how: "no response" }); }));
