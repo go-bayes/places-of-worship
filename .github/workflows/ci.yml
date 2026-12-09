@@ -8,10 +8,10 @@ on:
     branches: [main]
   pull_request:
 
-# a newer commit on a pull request's branch cancels the run still going for an
+# a newer commit on a pull request cancels the run still going for an
 # older one; a push to main has a group of its own run, so none is cancelled
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.head_ref) || format('run-{0}', github.run_id) }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
