@@ -11810,14 +11810,27 @@ function pulotuViewBounds() {
   return b ? { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() } : null;
 }
 // the panel when the view holds none of the source's cultures: the fact, no
-// counts, and the way to the place's own data, which is the data maps pill's
-// offer when the view rests over another data country
+// counts, and the way to the place's own data: when the view rests over
+// another data country, a button that takes the data maps pill's offer, so
+// a phone, whose bar shows only this country's cell, needs no second step
 function pulotuEmptyViewHtml(offer) {
   const lead = `<div class="census-legend-title">No Pulotu cultures in this view</div>`;
-  const next = offer && offer.name
-    ? `This view is in ${escText(offer.name)}. Choose “${escText(offer.name)} Data” at the bottom of the map for its own data.`
-    : "Move the map to the cultures' points to read them again.";
-  return `${lead}<div class="census-legend-note pulotu-empty-next">${next}</div>`;
+  if (offer && offer.name) {
+    const name = escText(offer.name);
+    return `${lead}<div class="census-legend-note pulotu-empty-next">This view is in ${name}, which has its own data map.</div>` +
+      `<button type="button" class="pulotu-empty-go">Open the ${name} data map<span aria-hidden="true">→</span></button>`;
+  }
+  return `${lead}<div class="census-legend-note pulotu-empty-next">Move the map to the cultures' points to read them again.</div>`;
+}
+// the button acts through the data maps pill itself, so the hand-off carries
+// the view and the return row exactly as the pill does
+function wirePulotuEmptyGo(scale) {
+  const go = scale.querySelector(".pulotu-empty-go");
+  if (!go) return;
+  go.addEventListener("click", () => {
+    const pill = document.getElementById("datamaps-go");
+    if (pill && pulotuViewOffer()) pill.click();
+  });
 }
 // what the panel last drew from, so a move that changes nothing redraws nothing
 let pulotuViewKey = "";
@@ -11844,6 +11857,7 @@ function renderPulotuLegend() {
   pulotuViewKey = pulotuLegendKey(feats, offer);
   if (!feats.length) {
     scale.innerHTML = pulotuEmptyViewHtml(offer);
+    wirePulotuEmptyGo(scale);
     return;
   }
   const counts = new Map();

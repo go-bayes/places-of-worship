@@ -4,7 +4,8 @@
 // bottom light their whole pill while the layer is on, carry a check and a
 // pressed state, and stay in step; "Compare and more" opens with the
 // comparison named for what it does; a view without pulotu cultures shows
-// no counts and the way to the place's own data. the basemap is the kit's
+// no counts and a button to the place's own data map; on a laptop the census
+// switch keeps its place through a press and stays on the screen. the basemap is the kit's
 // stand-in; screenshots go to out/map-controls/
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -214,9 +215,12 @@ for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
       assert.doesNotMatch(now.text, /Present and/);
       // the data maps pill offers new zealand, and the panel points to it
       await page.waitForFunction(() => document.getElementById("datamaps-pill")?.classList.contains("offering"), null, { timeout: 10000 });
-      await page.waitForFunction(() => /New Zealand Data/.test(document.getElementById("census-legend-scale")?.textContent || ""), null, { timeout: 10000 });
+      await page.waitForFunction(() => /Open the New Zealand data map/.test(document.querySelector("#census-legend-scale .pulotu-empty-go")?.textContent || ""), null, { timeout: 10000 });
       now = await legend();
       assert.equal(now.counts, 0);
+      // the panel names the place, not a control a phone does not show
+      assert.match(now.text, /This view is in New Zealand, which has its own data map\./);
+      assert.doesNotMatch(now.text, /at the bottom of the map/);
       await page.evaluate(() => { const fold = document.getElementById("census-fold"); if (fold && !fold.hidden) fold.click(); });
       await page.waitForTimeout(400);
       await page.screenshot({ path: join(OUT, `${size}-pulotu-away.png`) });
@@ -226,6 +230,74 @@ for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
       now = await legend();
       assert.match(now.text, /Adoption of a world religion \(Post-contact\)/);
       assert.equal(await page.evaluate(() => document.getElementById("censusSource").value), "pulotu");
+      // away again: the panel's button opens new zealand's data map, on a
+      // phone as on a laptop
+      await page.evaluate(() => window.map.jumpTo({ center: [174.7762, -41.2865], zoom: 14 }));
+      const go = page.locator("#census-legend-scale .pulotu-empty-go");
+      await go.waitFor({ state: "attached", timeout: 10000 });
+      if (!(await go.isVisible())) await page.evaluate(() => { const fold = document.getElementById("census-fold"); if (fold && !fold.hidden) fold.click(); });
+      await go.scrollIntoViewIfNeeded();
+      await go.waitFor({ state: "visible", timeout: 5000 });
+      const goBox = await go.boundingBox();
+      const width = await page.evaluate(() => innerWidth);
+      assert.ok(goBox.x >= 0 && goBox.x + goBox.width <= width, "the button runs off the screen");
+      assert.ok(goBox.height >= 44, `the button is ${goBox.height} px tall`);
+      assert.deepEqual(record.errors, []);
+      await go.click();
+      await page.waitForURL(/\/apps\/regions\/nz\//, { timeout: 15000 });
+      assert.deepEqual(record.liveAttempts, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+// the desktop census switch stays put through a press and on the screen, at
+// laptop widths with new zealand's longest measure and geography in the row
+for (const width of [1024, 1151, 1205, 1280, 1920]) {
+  test(`map controls (laptop ${width} px): the census switch stays at one place through a press and on the screen with the longest labels`, async () => {
+    const browser = await launch();
+    try {
+      const { context, record } = await guardedContext(browser, { ...LAPTOP, viewport: { width, height: 800 } });
+      const page = await context.newPage();
+      await openCountry(page, "nz");
+      // the longest measure, then the longest geography it offers
+      for (const id of ["censusMetric", "censusLevel"]) {
+        await page.evaluate((sel) => {
+          const select = document.getElementById(sel);
+          const longest = [...select.options].filter((o) => !o.disabled).sort((a, b) => b.text.length - a.text.length)[0];
+          select.value = longest.value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }, id);
+        await page.waitForTimeout(800);
+      }
+      const label = await page.evaluate(() => document.querySelector("#census-fold .census-fold-text")?.textContent || "");
+      const place = () => page.evaluate(() => {
+        const r = document.getElementById("census-switch").getBoundingClientRect();
+        const w = document.getElementById("wordmark")?.getBoundingClientRect();
+        return { x: r.x, right: r.right, y: r.y, w: r.width, h: r.height, screen: innerWidth, wordmark: w && w.width ? { x: w.x, y: w.y, bottom: w.bottom } : null };
+      });
+      const onScreen = (b, what) => {
+        assert.ok(b.w > 0 && b.h >= 44, `${what}: the switch is not shown`);
+        assert.ok(b.x >= 0 && b.right <= b.screen, `${what}: the switch runs off the screen (${Math.round(b.x)} to ${Math.round(b.right)} of ${b.screen}) with "${label}"`);
+        if (b.wordmark && b.y < b.wordmark.bottom) assert.ok(b.right <= b.wordmark.x + 0.5, `${what}: the switch runs under the wordmark`);
+      };
+      const on = await place();
+      onScreen(on, "on");
+      await page.screenshot({ path: join(OUT, `laptop-${width}-switch-on.png`) });
+      await page.locator("#census-switch").click();
+      await page.waitForFunction(() => document.getElementById("census-switch")?.getAttribute("aria-pressed") === "false", null, { timeout: 10000 });
+      await page.waitForTimeout(300);
+      const off = await place();
+      onScreen(off, "off");
+      await page.screenshot({ path: join(OUT, `laptop-${width}-switch-off.png`) });
+      // the pointer that pressed it is still over it
+      assert.ok(Math.abs(off.x - on.x) <= 1 && Math.abs(off.right - on.right) <= 1 && Math.abs(off.y - on.y) <= 1, `the switch moved from x ${Math.round(on.x)} to x ${Math.round(off.x)}`);
+      await page.locator("#census-switch").click();
+      await page.waitForFunction(() => document.getElementById("census-switch")?.getAttribute("aria-pressed") === "true", null, { timeout: 10000 });
+      await page.waitForTimeout(300);
+      const again = await place();
+      assert.ok(Math.abs(again.x - on.x) <= 1 && Math.abs(again.y - on.y) <= 1, `the switch moved back from x ${Math.round(off.x)} to x ${Math.round(again.x)}`);
       assert.deepEqual(record.errors, []);
       assert.deepEqual(record.liveAttempts, []);
     } finally {

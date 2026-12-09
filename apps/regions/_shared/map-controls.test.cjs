@@ -116,9 +116,13 @@ checks += 1;
   vm.runInNewContext(slice("function pulotuEmptyViewHtml(", "// what the panel last drew from"), ctx);
   const away = ctx.pulotuEmptyViewHtml({ code: "nz", name: "New Zealand" });
   assert.match(away, /No Pulotu cultures in this view/);
-  assert.match(away, /Choose “New Zealand Data” at the bottom of the map/);
+  // the panel names the place and offers its data map as a button, on every
+  // screen, rather than pointing to a control a phone does not show
+  assert.match(away, /This view is in New Zealand, which has its own data map\./);
+  assert.match(away, /<button type="button" class="pulotu-empty-go">Open the New Zealand data map<span aria-hidden="true">→<\/span><\/button>/);
+  assert.doesNotMatch(away, /at the bottom of the map/);
   assert.doesNotMatch(away, /pulotu-legend-count/);
-  assert.doesNotMatch(ctx.pulotuEmptyViewHtml(null), /pulotu-legend-count|Data”/);
+  assert.doesNotMatch(ctx.pulotuEmptyViewHtml(null), /pulotu-legend-count|pulotu-empty-go/);
   checks += 1;
 }
 // each time point's note is one complete sentence
@@ -128,6 +132,15 @@ checks += 1;
   assert.equal(ctx.points.length, 3);
   for (const point of ctx.points) assert.match(point.note, /^[A-Z][^.]*\.$/, point.note);
   assert.doesNotMatch(runtime, /processes spanning the interval/);
+  checks += 1;
+}
+
+// the desktop switch ends the right-anchored census row, which keeps left of
+// the wordmark from 1151 px
+{
+  const css = fs.readFileSync(path.join(__dirname, "region-map.css"), "utf8");
+  assert.match(css, /#census-switch \{\s*order: 2;/);
+  assert.match(css, /@media \(min-width: 1151px\)[^{]*\{\s*#census-fold-row \{ max-width: calc\(100vw - var\(--safe-left\) - var\(--safe-right\) - var\(--wordmark-w, 440px\) - 24px\); \}/);
   checks += 1;
 }
 

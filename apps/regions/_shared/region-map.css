@@ -328,12 +328,19 @@
   text-overflow: ellipsis;
 }
 /* wide screens have room for the whole sentence beside the pill: the bar
-   shows it whole rather than cutting its own label short */
+   shows it whole where the row fits, and where it does not the geography
+   and then the metric end in an ellipsis, so the row (and the switch at its
+   right end) never runs off the screen */
 @media (min-width: 901px) and (min-height: 481px), (min-width: 901px) and (pointer: fine) {
   #census-fold-row { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px); }
   #census-fold { max-width: none; }
-  .census-fold-metric { flex: none; min-width: 0; overflow: visible; }
-  .census-fold-level { flex: none; overflow: visible; }
+  .census-fold-metric { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .census-fold-level { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* from 1151 px the row hangs from the pill's right edge, left of the
+   wordmark, so it takes only the width left of the wordmark */
+@media (min-width: 1151px) and (min-height: 481px), (min-width: 1151px) and (pointer: fine) {
+  #census-fold-row { max-width: calc(100vw - var(--safe-left) - var(--safe-right) - var(--wordmark-w, 440px) - 24px); }
 }
 .census-fold-change {
   flex: none;
@@ -517,6 +524,23 @@
 }
 .pulotu-legend-label { flex: 1; }
 .pulotu-legend-count { color: var(--muted); font-size: var(--fs-chrome-xs); }
+/* the empty panel's way to the place's own data map */
+.pulotu-empty-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--action);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pulotu-empty-go:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--action); }
 #census-panel.pulotu-mode .census-slider { accent-color: #6d28d9; }
 .pulotu-ticks span { letter-spacing: 0.01em; }
 
@@ -996,7 +1020,8 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
    back, from the top of the screen in either state. on, the whole pill
    lights in the action colour with white words and a check (white on the
    action blue clears 4.5:1); off, it is the quiet pill with no check. it
-   leads the census row under the top bar, and the head of the open panel.
+   sits in the census row under the top bar (its right end on a laptop, its
+   start on a phone), and at the head of the open panel.
    the data maps pill's toggle at the bottom follows the same state */
 #census-switch { display: none; }
 #census-switch[hidden], #census-select-area[hidden] { display: none !important; }
@@ -1009,8 +1034,10 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
 #census-switch .layer-check[hidden] { display: none; }
 #census-switch:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--action); }
 @media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  /* the row's right end, on or off: the row is anchored at the right, so a
+     press never moves the switch from under the pointer */
   #census-switch {
-    order: -2;
+    order: 2;
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -1024,6 +1051,9 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
     white-space: nowrap;
     cursor: pointer;
   }
+  /* off, the check keeps its room, so the switch keeps its width and its
+     left edge as well as its right */
+  #census-fold-row > #census-switch .layer-check[hidden] { display: inline-block !important; visibility: hidden; }
   /* at the head of the open panel */
   #census-panel > #census-switch { margin: 0 0 10px; }
 }
