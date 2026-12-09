@@ -26,7 +26,7 @@ const JUDGING_MODULE = "./judging.js?v=20261207c";
 // the contributor's own page, stamped likewise
 const CONTRIBUTIONS_MODULE = "./contributions.js?v=20261207d";
 // batch review of the imported batches (reviewers and the lead), stamped likewise
-const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261209r5d";
+const BATCH_REVIEW_MODULE = "./batch-review.js?v=20261209r5e";
 // the backdrop a signed-in person chose in the menu, and whether the menu has
 // been opened since batch review's switch to Satellite (both kept on this device)
 export const BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";

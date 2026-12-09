@@ -1138,6 +1138,10 @@ export async function openBatchReview(host) {
   const creditEl = /** @type {HTMLElement} */ (pane.querySelector("#br-inset-credit"));
   /** @type {{ map: any, marker: any, failed: boolean } | null} */
   let inset = null;
+  // the wait for the big map's new style, and whether its style.load is watched
+  /** @type {any} */
+  let insetWait = 0;
+  let bigStyleWatched = false;
   // the card on screen, when the view is the card
   const shownCard = () => (view === "card" && batch && cards.length ? cardOf(cards[index].ref) || cards[index] : null);
   /** @param {boolean} on */
@@ -1231,6 +1235,25 @@ export async function openBatchReview(host) {
     const at = [card.location.longitude, card.location.latitude];
     insetBox.dataset.ref = card.ref;
     insetBox.dataset.at = at.join(",");
+    watchBigStyle();
+    // the big map between backdrops (a card's switch to Satellite) has no
+    // style to copy yet: the inset is made once that style has loaded
+    if (!inset && bigStyleLoading()) {
+      if (!insetWait) {
+        insetBox.dataset.inset = "wait";
+        creditEl.textContent = "";
+        insetMapEl.textContent = "";
+        insetWait = setTimeout(() => {
+          insetWait = 0;
+          if (inset) return;
+          // no style after ten seconds: the coordinates, as when the style fails
+          inset = { map: null, marker: null, failed: true };
+          const c = shownCard();
+          if (!insetBox.hidden && c && c.location) insetText(c);
+        }, 10000);
+      }
+      return;
+    }
     if (!inset) inset = makeInset(at);
     if (inset.failed || !inset.map) { insetText(card); return; }
     try {
@@ -1239,7 +1262,36 @@ export async function openBatchReview(host) {
       inset.marker?.setLngLat(at);
     } catch { insetText(card); }
   }
+  // whether the big map is loading a new style (getStyle() gives nothing until it has)
+  function bigStyleLoading() {
+    const m = host.map;
+    if (!m || typeof m.once !== "function" || typeof m.isStyleLoaded !== "function" || typeof m.getStyle !== "function") return false;
+    try { return !m.isStyleLoaded() && !m.getStyle(); } catch { return false; }
+  }
+  // the big map's backdrop changed: the inset is made now if it was waiting,
+  // or takes the new style, so the two maps show the same backdrop
+  function onBigStyle() {
+    clearTimeout(insetWait);
+    insetWait = 0;
+    const card = shownCard();
+    if (!inset) { if (card && !insetBox.hidden) insetFor(card); return; }
+    if (inset.failed || !inset.map || typeof inset.map.setStyle !== "function") return;
+    const style = insetStyle();
+    if (!style) return;
+    try {
+      inset.map.setStyle(style, { diff: false });
+      creditEl.textContent = creditOf(style);
+    } catch {}
+  }
+  function watchBigStyle() {
+    if (bigStyleWatched || !host.map || typeof host.map.on !== "function") return;
+    host.map.on("style.load", onBigStyle);
+    bigStyleWatched = true;
+  }
   function dropInset() {
+    clearTimeout(insetWait);
+    insetWait = 0;
+    if (bigStyleWatched) { try { host.map.off("style.load", onBigStyle); } catch {} bigStyleWatched = false; }
     try { inset?.marker?.remove(); } catch {}
     try { inset?.map?.remove(); } catch {}
     inset = null;
