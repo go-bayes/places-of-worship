@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-09 (the lit data switch names the source on screen)
+
+- Data-layer switch. On a country page that offers Pulotu cultures, the census switch reads "Pulotu data" while Pulotu is the source and "Census data" while the census is, and changes when the source changes; before, it read "Census data" over a panel of Pulotu cultures. Its accessible name follows its words. The data pill beside it reads "Show Pulotu Data" or "Show Census Data" on the same rule, and the data maps pill's toggle and, on a phone, the first row of the country list are named "VU Data: Pulotu data on the map" or "VU Data: census data on the map". Pages without Pulotu are unchanged.
+- Stamps. `region-map.min.js` and the service worker at `20261214i`.
+- Tests. `apps/regions/_shared/map-controls.test.cjs` and the portal kit's `browser/map-controls.node-test.mjs` check the names on the Vanuatu page with each source and on the New Zealand page, at laptop and 375 px sizes.
+
 ### 2026-12-09 (the map's data-layer switches, the comparison's name and Pulotu out of view)
 
 - Data-layer switches. On every country page the census switch leads the census row under the top bar on every screen (it was shown on phones only), and the head of the open panel. While the layer is drawn the whole switch lights in the action blue with white words and a check, and its pressed state says so; off, it is the quiet pill with no check. The data maps pill's toggle at the bottom ("NZ Data"), and on a phone the first row of the country list that its cell opens, light and go quiet in step with it, replacing the on/off dot. White on the action blue is 4.65:1.

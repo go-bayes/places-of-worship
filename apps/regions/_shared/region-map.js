@@ -9841,9 +9841,12 @@ function syncCensusPanel() {
     if (shown && typeof closeCountriesList === "function") closeCountriesList();
   }
   if (!censusToggle) return;
-  const noun = RC.dataNoun || "Census";
+  // the pill names the source on screen, census or pulotu
+  const noun = dataSourceNoun();
   const caret = censusToggle.querySelector(".census-caret");
   const shortLabel = censusToggle.querySelector(".census-label-short");
+  const longLabel = censusToggle.querySelector(".census-label-long");
+  if (longLabel) longLabel.textContent = `Show ${noun} Data`;
   censusToggle.classList.toggle("census-off", off);
   if (off) {
     // an action, not a disclosure: no expanded state and no controlled
@@ -9883,6 +9886,22 @@ function placeCensusSwitch(panelShown) {
   else row.appendChild(button);
   if (hadFocus) button.focus({ preventScroll: true });
 }
+// the name of the source the panel shows: the page's census noun, or Pulotu
+// on a page that offers its cultures and has them chosen. lower, the census
+// noun in lower case for the middle of a sentence; Pulotu keeps its capital.
+// pulotuState is declared further down the runtime; before it is, the
+// source is the census
+function dataSourceNoun(lower = false) {
+  let pulotu = false;
+  try {
+    pulotu = Boolean(pulotuState.active);
+  } catch (err) {
+    pulotu = false;
+  }
+  if (pulotu) return "Pulotu";
+  const noun = RC.dataNoun || "Census";
+  return lower ? noun.toLowerCase() : noun;
+}
 // the census switch names the layer; while the layer is drawn the whole
 // pill lights in the action colour and carries a check, and its pressed
 // state says the same to a screen reader. off, it is the quiet pill. the
@@ -9890,9 +9909,9 @@ function placeCensusSwitch(panelShown) {
 function syncCensusSwitch(off = censusLayerOff()) {
   const button = typeof document !== "undefined" && document.getElementById("census-switch");
   if (!button) return;
-  const noun = (RC.dataNoun || "census").toLowerCase();
+  const noun = dataSourceNoun(true);
   const text = button.querySelector(".census-switch-text");
-  if (text) text.textContent = `${RC.dataNoun || "Census"} data`;
+  if (text) text.textContent = `${dataSourceNoun()} data`;
   const check = button.querySelector(".layer-check");
   if (check) check.hidden = off;
   button.setAttribute("aria-pressed", off ? "false" : "true");
@@ -11992,6 +12011,9 @@ async function setDataSource(src) {
     else updateCensusLegend();
   }
   syncPlaceDotEra();
+  // the switch, the data pill and the data maps pill's toggle name the
+  // source now on screen
+  syncCensusChrome();
 }
 // redraws the panel after a move when the cultures in view, or the offer
 // under the centre, have changed; the person's metric and time stay as set
@@ -13270,14 +13292,16 @@ function renderOfferToggle() {
   // re-rendering an unchanged toggle would spam the pill's polite live
   // region on every moveend; only a real state change speaks
   const want = on ? "true" : "false";
-  if (offerGo.getAttribute("aria-pressed") === want && offerGo.querySelector(".dm-check")) return;
-  const noun = (RC.dataNoun || "census").toLowerCase();
+  // the name follows the source on screen, so a source switch re-renders
+  const noun = dataSourceNoun(true);
+  const label = `${RC.countryCode.toUpperCase()} Data: ${noun} data on the map`;
+  if (offerGo.getAttribute("aria-pressed") === want && offerGo.getAttribute("aria-label") === label && offerGo.querySelector(".dm-check")) return;
   // on: the whole zone lights in the action colour with a check before the
   // name; off: the quiet zone with no check. the name stays the same in both
   // states and the pressed state carries which
   offerGo.innerHTML = `<span class="dm-check" aria-hidden="true"${on ? "" : " hidden"}>✓</span><span>${RC.countryCode.toUpperCase()} Data</span>`;
   offerGo.setAttribute("aria-pressed", want);
-  offerGo.setAttribute("aria-label", `${RC.countryCode.toUpperCase()} Data: ${noun} data on the map`);
+  offerGo.setAttribute("aria-label", label);
 }
 
 function setOffer(mode, region) {

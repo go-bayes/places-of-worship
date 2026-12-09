@@ -5,7 +5,8 @@
 // pressed state, and stay in step; "Compare and more" opens with the
 // comparison named for what it does; a view without pulotu cultures shows
 // no counts and a button to the place's own data map; on a laptop the census
-// switch keeps its place through a press and stays on the screen. the basemap is the kit's
+// switch keeps its place through a press and stays on the screen; the lit
+// switch names the source on screen, Pulotu or the census. the basemap is the kit's
 // stand-in; screenshots go to out/map-controls/
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -245,6 +246,84 @@ for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
       assert.deepEqual(record.errors, []);
       await go.click();
       await page.waitForURL(/\/apps\/regions\/nz\//, { timeout: 15000 });
+      assert.deepEqual(record.liveAttempts, []);
+    } finally {
+      await browser.close();
+    }
+  });
+  test(`map controls (${size}): the lit switch names the source on screen, Pulotu or the census, and its accessible name matches`, async () => {
+    const browser = await launch();
+    try {
+      const { context, record } = await guardedContext(browser, options);
+      const page = await context.newPage();
+      const phone = Boolean(options.isMobile);
+      // what the switch, the data pill and the data maps pill's toggle say,
+      // to a person and to a screen reader
+      const names = async () => {
+        const read = await page.evaluate(() => {
+          const sw = document.getElementById("census-switch");
+          const go = document.getElementById("datamaps-go");
+          return {
+            text: sw.querySelector(".census-switch-text").textContent,
+            swLabel: sw.getAttribute("aria-label"),
+            pressed: sw.getAttribute("aria-pressed"),
+            pill: document.querySelector("#census-toggle .census-label-long")?.textContent || "",
+            go: go ? go.getAttribute("aria-label") : null
+          };
+        });
+        read.accessible = await page.locator("#census-switch").ariaSnapshot();
+        if (phone) {
+          await page.locator("#datamaps-caret").click();
+          await page.locator("#dm-lead").waitFor({ state: "visible", timeout: 5000 });
+          read.lead = await page.locator("#dm-lead").ariaSnapshot();
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(300);
+        }
+        return read;
+      };
+      const expectSource = (read, code, source) => {
+        assert.equal(read.text, `${source} data`, "the switch's words");
+        // the switch's name comes from its words, with the check hidden
+        assert.equal(read.swLabel, null);
+        assert.match(read.accessible, new RegExp(`button "${source} data"`), `the switch's accessible name: ${read.accessible}`);
+        assert.equal(read.pill, `Show ${source} Data`, "the data pill's words");
+        const noun = source === "Pulotu" ? "Pulotu" : source.toLowerCase();
+        assert.equal(read.go, `${code} Data: ${noun} data on the map`, "the data maps pill's toggle");
+        if (phone) assert.match(read.lead, new RegExp(`${code} Data: ${noun} data on the map`), `the country list's first row: ${read.lead}`);
+      };
+      const setSource = (value) => page.evaluate((v) => {
+        const select = document.getElementById("censusSource");
+        select.value = v;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }, value);
+      await openCountry(page, "vu", "#map=7/-16.0/167.5");
+      await page.waitForFunction(() => document.querySelector("#datamaps-go")?.getAttribute("aria-pressed") === "true", null, { timeout: 15000 });
+      expectSource(await names(), "VU", "Census");
+      // pulotu chosen: the lit switch reads pulotu over pulotu's cultures
+      await setSource("pulotu");
+      await page.waitForFunction(() => /Pulotu cultures:/.test(document.getElementById("census-legend-scale")?.textContent || ""), null, { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector("#census-switch .census-switch-text")?.textContent === "Pulotu data", null, { timeout: 5000 });
+      const lit = await names();
+      assert.equal(lit.pressed, "true");
+      expectSource(lit, "VU", "Pulotu");
+      await page.screenshot({ path: join(OUT, `${size}-switch-pulotu.png`) });
+      // off and on again, it still names pulotu
+      await page.locator("#census-switch").click();
+      await page.waitForFunction(() => document.getElementById("census-switch")?.getAttribute("aria-pressed") === "false", null, { timeout: 10000 });
+      assert.equal((await names()).text, "Pulotu data");
+      await page.locator("#census-switch").click();
+      await page.waitForFunction(() => document.getElementById("census-switch")?.getAttribute("aria-pressed") === "true", null, { timeout: 10000 });
+      expectSource(await names(), "VU", "Pulotu");
+      // back to the census: the switch names the census again
+      await setSource("census");
+      await page.waitForFunction(() => document.querySelector("#census-switch .census-switch-text")?.textContent === "Census data", null, { timeout: 10000 });
+      expectSource(await names(), "VU", "Census");
+      await page.screenshot({ path: join(OUT, `${size}-switch-census.png`) });
+      // new zealand offers no pulotu source: the switch names the census
+      await openCountry(page, "nz");
+      await page.waitForFunction(() => document.querySelector("#datamaps-go")?.getAttribute("aria-pressed") === "true", null, { timeout: 15000 });
+      expectSource(await names(), "NZ", "Census");
+      assert.deepEqual(record.errors, []);
       assert.deepEqual(record.liveAttempts, []);
     } finally {
       await browser.close();

@@ -40,7 +40,7 @@ function element(attrs = {}) {
   button.kids[".census-switch-text"] = element();
   button.kids[".layer-check"] = element();
   const ctx = { RC: { dataNoun: "Census" }, document: { getElementById: (id) => (id === "census-switch" ? button : null) }, censusLayerOff: () => false };
-  vm.runInNewContext(slice("function syncCensusSwitch(", "\n{\n  const button"), ctx);
+  vm.runInNewContext(slice("function dataSourceNoun(", "\n{\n  const button"), ctx);
   ctx.syncCensusSwitch(false);
   assert.equal(button.kids[".census-switch-text"].textContent, "Census data");
   assert.equal(button.getAttribute("aria-pressed"), "true");
@@ -51,6 +51,15 @@ function element(attrs = {}) {
   assert.equal(button.getAttribute("aria-pressed"), "false");
   assert.equal(button.kids[".layer-check"].hidden, true);
   assert.equal(button.getAttribute("title"), "Show census data on the map");
+  // with pulotu's cultures on screen the switch names pulotu, and names the
+  // census again once the census is the source
+  ctx.pulotuState = { active: true };
+  ctx.syncCensusSwitch(false);
+  assert.equal(button.kids[".census-switch-text"].textContent, "Pulotu data");
+  assert.equal(button.getAttribute("title"), "Hide Pulotu data on the map");
+  ctx.pulotuState.active = false;
+  ctx.syncCensusSwitch(false);
+  assert.equal(button.kids[".census-switch-text"].textContent, "Census data");
   checks += 1;
 }
 // the switch's markup carries the check, not a dot
@@ -62,7 +71,7 @@ checks += 1;
 {
   const offerGo = element();
   const ctx = { RC: { countryCode: "nz", dataNoun: "Census" }, censusState: { enabled: true }, offerGo };
-  vm.runInNewContext(slice("function renderOfferToggle() {", "function setOffer("), ctx);
+  vm.runInNewContext(slice("function dataSourceNoun(", "// the census switch names the layer") + slice("function renderOfferToggle() {", "function setOffer("), ctx);
   ctx.renderOfferToggle();
   assert.match(offerGo.innerHTML, /<span class="dm-check" aria-hidden="true">✓<\/span><span>NZ Data<\/span>/);
   assert.equal(offerGo.getAttribute("aria-pressed"), "true");
@@ -73,6 +82,14 @@ checks += 1;
   assert.equal(offerGo.getAttribute("aria-pressed"), "false");
   assert.equal(offerGo.getAttribute("aria-label"), onName, "the toggle's name changes with its state");
   assert.match(onName, /^NZ Data/, "the name starts with the visible label");
+  assert.equal(onName, "NZ Data: census data on the map");
+  // a source switch with the state unchanged renders the new name
+  ctx.pulotuState = { active: true };
+  ctx.renderOfferToggle();
+  assert.equal(offerGo.getAttribute("aria-label"), "NZ Data: Pulotu data on the map");
+  ctx.pulotuState.active = false;
+  ctx.renderOfferToggle();
+  assert.equal(offerGo.getAttribute("aria-label"), onName);
   checks += 1;
 }
 

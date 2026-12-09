@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261214h",
+  "sw_version": "20261214i",
   "files": {
     "apps/global/panel/contributions.js": {
       "stamps": [
@@ -69,9 +69,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261214h"
+        "20261214i"
       ],
-      "sha256": "e76f36384a1a913f426a15709a5be23af03f751afe0f87bed757a979640e17be"
+      "sha256": "738c4e8377bdd381e5f2beb7b186132d52d97694a17a9f79ae75d884788ef082"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [
