@@ -348,6 +348,37 @@ for (const engine of ENGINES) {
     } finally { await t.ctx.close(); }
   });
 
+  test("e8 (" + engine + "): at 1280×800 and 375×812, Focus on and off, on opening a card and on the next card, the card's title, the Street View row and the first why line are each visible and uncovered, and nothing sits under the pinned title", { skip: absent(engine) }, async () => {
+    for (const size of [LAPTOP, PHONE]) for (const focus of [true, false]) {
+      const t = await open(engine, size, { focus });
+      try {
+        await openPanel(t.page);
+        await openBatch(t.page, "synth-a batch-01");
+        for (const step of ["opening", "next card"]) {
+          if (step === "next card") { await t.page.locator("#br-card-title").focus(); await t.page.keyboard.press("j"); await settled(t.page); }
+          // the lift runs for the card's first second
+          await t.page.waitForTimeout(1100);
+          const what = size.viewport.width + " px, Focus " + (focus ? "on" : "off") + ", " + step;
+          const seen = await t.page.evaluate(() => {
+            const body = document.querySelector("#br-body").getBoundingClientRect();
+            const pinned = document.querySelector(".br-card-top").getBoundingClientRect();
+            return ["#br-card-title", "#br-go", "#br-why li"].map((s) => {
+              const el = document.querySelector(s);
+              if (!el) return s + ": missing";
+              const r = el.getBoundingClientRect();
+              if (!(r.height > 0 && r.top >= body.top - 1 && r.bottom <= body.bottom + 1)) return s + ": outside the card (" + Math.round(r.top) + ".." + Math.round(r.bottom) + ")";
+              if (s !== "#br-card-title" && r.top < pinned.bottom - 1) return s + ": under the pinned title (" + Math.round(r.top) + " < " + Math.round(pinned.bottom) + ")";
+              const hit = document.elementFromPoint(r.left + Math.min(20, r.width / 2), r.top + r.height / 2);
+              return hit && (hit === el || el.contains(hit)) ? "" : s + ": covered by " + (hit ? hit.className || hit.tagName : "nothing");
+            }).filter(Boolean);
+          });
+          assert.deepEqual(seen, [], what);
+        }
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    }
+  });
+
   test("e5 (" + engine + "): closing the panel, and a sign-out's leave, remove the small map", { skip: absent(engine) }, async () => {
     const t = await open(engine, LAPTOP, { focus: true });
     try {

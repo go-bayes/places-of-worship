@@ -951,14 +951,14 @@ export async function openBatchReview(host) {
   // as its scroll padding), and the card scrolls just enough to lift the line
   // above the box. the card's name, its state and the instruction are pinned
   // at the top (.br-card-top), so they always show; the guide scrolls beneath
-  // them only as far as its first heading (and its draft line) stays in view,
-  // or, on a screen too short for the whole guide, as far as its first tick
+  // them only as far as the first line under them (Street View, or the
+  // guide's heading and its draft line) stays in view
   let liftToken = 0;
   function liftGuideEnd() {
     const ask = /** @type {HTMLElement | null} */ (body.querySelector(".br-ask"));
     const last = /** @type {HTMLElement | null} */ (body.querySelector("#br-how .br-check:last-of-type") || body.querySelector("#br-why li:last-child"));
-    const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-why"));
-    const tick = /** @type {HTMLElement | null} */ (body.querySelector(".br-check"));
+    // the first line under the pinned top: Street View and Satellite where the card has them, else the guide's heading
+    const first = /** @type {HTMLElement | null} */ (body.querySelector("#br-go") || body.querySelector("#br-why"));
     const top = /** @type {HTMLElement | null} */ (body.querySelector(".br-card-top"));
     if (!ask || !last) return;
     const boxH = Math.ceil(ask.getBoundingClientRect().height);
@@ -969,8 +969,9 @@ export async function openBatchReview(host) {
     const need = last.getBoundingClientRect().bottom + 4 - (view.bottom - boxH);
     if (need <= 0) return;
     const below = (/** @type {HTMLElement | null} */ el) => (el ? el.getBoundingClientRect().top - view.top - topH - 2 : need);
+    // never past the first line under the pinned top, so nothing is tucked beneath it
     const room = below(first);
-    body.scrollTop += Math.max(0, Math.min(need, need <= room ? room : Math.max(room, below(tick))));
+    body.scrollTop += Math.max(0, Math.min(need, room));
   }
 
   // ---- the map follows the card -------------------------------------------------
