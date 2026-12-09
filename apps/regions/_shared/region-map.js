@@ -218,7 +218,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
       <span class="census-fold-change"><span class="census-fold-change-long">Change measure or year</span><span class="census-fold-change-short">Change</span> <span aria-hidden="true">▾</span></span>
     </button>
     <button id="census-select-area" class="shell-pill" type="button" aria-controls="census-panel">Select an area</button>
-    <button id="census-switch" class="shell-pill" type="button" aria-pressed="true"><span class="census-switch-dot" aria-hidden="true"></span><span class="census-switch-text">Hide ${(RC.dataNoun || "census").toLowerCase()} data</span></button>
+    <button id="census-switch" class="shell-pill" type="button" aria-pressed="true"><span class="layer-check" aria-hidden="true">✓</span><span class="census-switch-text">${RC.dataNoun || "Census"} data</span></button>
     </div>
     <section id="census-panel" hidden aria-labelledby="census-panel-heading">
       <h2 id="census-panel-heading" class="sr-only">${RC.dataNoun || "Census"} data</h2>
@@ -7310,7 +7310,9 @@ function syncCountsToggleLabel() {
     showPairCities(compare);
   });
 }
-// "Compare and more" starts open on a desktop, folded on a phone
+// "Compare and more" starts open on a desktop, folded on a phone: open, it
+// takes a 375 px phone's summary sheet to its full height (about four
+// fifths of the screen against three fifths folded), covering the map
 {
   const more = document.getElementById("counts-more");
   if (more && !IS_MOBILE) more.open = true;
@@ -8605,8 +8607,8 @@ function pinStatus(text) {
 function pinSectionHtml(s) {
   if (!s || s.state !== "ready" || !s.total) return "";
   if (!pinnedView) {
-    return `<button type="button" class="counts-link" data-pin="pin">Pin this view</button>` +
-      `<span class="counts-pin-note">to read another view beside it; kept on this device</span>`;
+    return `<button type="button" class="counts-link" data-pin="pin">Compare this view with another</button>` +
+      `<span class="counts-pin-note">keeps this view's counts on this device; then move the map to the other view</span>`;
   }
   return `<button type="button" class="counts-link" data-pin="open">Compare with ${escText(pinViewPhrase(pinViewName(pinnedView.label, "Pinned view")))}</button>` +
     `<button type="button" class="counts-link" data-pin="unpin">Unpin</button>`;
@@ -9187,7 +9189,7 @@ document.addEventListener("click", (event) => {
     const c = map.getCenter();
     const view = shareableView({ center: [normaliseLng(c.lng), c.lat], zoom: map.getZoom() }, viewCameFromNearMe(), pinFixes());
     if (!view) {
-      status = "This view came from Near me, so it is not pinned. Move the map by hand, then pin.";
+      status = "This view came from Near me, so it is not kept for a comparison. Move the map by hand, then compare.";
     } else {
       const label = pinLabelNow();
       keepPinnedView(pinnedViewRecord(summaryState, label, view.center, view.zoom, PLACE_SNAPSHOT ? PLACE_SNAPSHOT.iso : null, HAS_CENSUS ? censusState.year : null, viewBoundsNow()), [c.lng, c.lat]);
@@ -9823,9 +9825,9 @@ function syncCensusPanel() {
   // the open summary takes the bar's place, so the bar folds away
   if (censusFold) censusFold.hidden = off || censusPanelOpen || countsUserEnabled;
   const foldRow = document.getElementById("census-fold-row");
-  // a phone keeps the row for its on and off switch in both states, so the
-  // census layer is one tap from off and one tap from on again
-  if (foldRow && censusFold) foldRow.hidden = censusFold.hidden && (!IS_MOBILE || countsUserEnabled);
+  // every screen keeps the row for its on and off switch in both states, so
+  // the census layer is one tap from off and one tap from on again
+  if (foldRow && censusFold) foldRow.hidden = censusFold.hidden && countsUserEnabled;
   const selectArea = document.getElementById("census-select-area");
   if (selectArea) selectArea.hidden = Boolean(censusFold && censusFold.hidden);
   syncCensusSwitch(off);
@@ -9865,9 +9867,12 @@ function syncCensusPanel() {
 
 // on a phone the open census panel takes the top of the screen, so the
 // switch moves to the head of the panel while it is open, and back to the
-// census row when it folds: the layer is one tap from off either way
+// census row when it folds: the layer is one tap from off either way. a
+// desktop does the same: the top bar has no room for another pill beside
+// the summary on a laptop, so the switch leads the census row under it.
+// the data maps pill's toggle at the bottom stays in step with it
 function placeCensusSwitch(panelShown) {
-  if (!IS_MOBILE || typeof document === "undefined") return;
+  if (typeof document === "undefined") return;
   const button = document.getElementById("census-switch");
   const row = document.getElementById("census-fold-row");
   if (!button || !row || !censusPanel) return;
@@ -9878,15 +9883,20 @@ function placeCensusSwitch(panelShown) {
   else row.appendChild(button);
   if (hadFocus) button.focus({ preventScroll: true });
 }
-// the phone's census switch names what a tap does, and its pressed state
-// and dot say whether the layer is drawn
+// the census switch names the layer; while the layer is drawn the whole
+// pill lights in the action colour and carries a check, and its pressed
+// state says the same to a screen reader. off, it is the quiet pill. the
+// title says what a press does
 function syncCensusSwitch(off = censusLayerOff()) {
   const button = typeof document !== "undefined" && document.getElementById("census-switch");
   if (!button) return;
   const noun = (RC.dataNoun || "census").toLowerCase();
   const text = button.querySelector(".census-switch-text");
-  if (text) text.textContent = `${off ? "Show" : "Hide"} ${noun} data`;
+  if (text) text.textContent = `${RC.dataNoun || "Census"} data`;
+  const check = button.querySelector(".layer-check");
+  if (check) check.hidden = off;
   button.setAttribute("aria-pressed", off ? "false" : "true");
+  button.setAttribute("title", `${off ? "Show" : "Hide"} ${noun} data on the map`);
   button.classList.toggle("census-switch-off", off);
 }
 {
@@ -11585,11 +11595,11 @@ const pulotuState = { active: false, time: "traditional", metric: "belief_in_god
 // renders exactly those three points — nothing between them exists
 const PULOTU_TIME_POINTS = [
   { id: "traditional", label: "Traditional", metrics: ["belief_in_gods", "belief_in_ancestral_spirits", "supernatural_punishment_for_impiety"],
-    note: "reconstructed to each culture's own traditional anchor year (range 1521–1983) — the popup declares it" },
+    note: "Values are reconstructed for each culture's own traditional anchor year, between 1521 and 1983; each culture's card gives its year." },
   { id: "postcontact", label: "Post-contact", metrics: ["adoption_world_religion"],
-    note: "processes spanning the interval between each culture's traditional and contemporary anchors" },
+    note: "Values describe change between each culture's traditional anchor year and its contemporary anchor year; each culture's card gives both years." },
   { id: "current", label: "Current", metrics: ["dominant_world_religion"],
-    note: "each culture at its own contemporary anchor year (mostly 2014–2020) — the popup declares it" }
+    note: "Values describe each culture at its own contemporary anchor year, mostly between 2014 and 2020; each culture's card gives its year." }
 ];
 // the curated set with the record's own code frame: [code, legend label,
 // colour]. ordinal scales ride a violet ramp and the nominal dominant-
@@ -11779,6 +11789,47 @@ function applyPulotuPaint() {
 // the pulotu legend is categorical: one swatch per code the country's
 // cultures actually carry, with counts, plus the regime declaration the
 // measurement-diversity principle requires
+// the cultures whose points lie in a view's bounds ({ west, south, east,
+// north }, east past 180 when the view crosses the antimeridian); with no
+// bounds, every culture
+function pulotuCulturesInView(features, bounds) {
+  if (!bounds) return features.slice();
+  const { west, south, east, north } = bounds;
+  if (![west, south, east, north].every(Number.isFinite)) return features.slice();
+  const wholeWorld = east - west >= 360;
+  return features.filter((f) => {
+    const c = f && f.geometry && f.geometry.coordinates;
+    if (!c || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) return false;
+    if (c[1] < south || c[1] > north) return false;
+    return wholeWorld || [c[0], c[0] - 360, c[0] + 360].some((x) => x >= west && x <= east);
+  });
+}
+function pulotuViewBounds() {
+  if (typeof map === "undefined" || !map || typeof map.getBounds !== "function") return null;
+  const b = map.getBounds();
+  return b ? { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() } : null;
+}
+// the panel when the view holds none of the source's cultures: the fact, no
+// counts, and the way to the place's own data, which is the data maps pill's
+// offer when the view rests over another data country
+function pulotuEmptyViewHtml(offer) {
+  const lead = `<div class="census-legend-title">No Pulotu cultures in this view</div>`;
+  const next = offer && offer.name
+    ? `This view is in ${escText(offer.name)}. Choose “${escText(offer.name)} Data” at the bottom of the map for its own data.`
+    : "Move the map to the cultures' points to read them again.";
+  return `${lead}<div class="census-legend-note pulotu-empty-next">${next}</div>`;
+}
+// what the panel last drew from, so a move that changes nothing redraws nothing
+let pulotuViewKey = "";
+function pulotuViewOffer() {
+  // the offer's state is declared further down the runtime; before it is,
+  // there is no offer
+  try {
+    return offerMode === "offer" && offerRegion ? offerRegion : null;
+  } catch (err) {
+    return null;
+  }
+}
 function renderPulotuLegend() {
   if (!censusLegend) return;
   const scale = document.getElementById("census-legend-scale");
@@ -11786,7 +11837,15 @@ function renderPulotuLegend() {
   censusLegend.hidden = false;
   const tp = pulotuTimePoint();
   const def = PULOTU_METRICS[pulotuState.metric];
-  const feats = (pulotuStore && pulotuStore.countryFeatures) || [];
+  // the counts are the cultures in the view, so a view away from them shows
+  // no figures rather than the country's
+  const feats = pulotuCulturesInView((pulotuStore && pulotuStore.countryFeatures) || [], pulotuViewBounds());
+  const offer = pulotuViewOffer();
+  pulotuViewKey = pulotuLegendKey(feats, offer);
+  if (!feats.length) {
+    scale.innerHTML = pulotuEmptyViewHtml(offer);
+    return;
+  }
   const counts = new Map();
   let missing = 0;
   for (const f of feats) {
@@ -11919,6 +11978,21 @@ async function setDataSource(src) {
     else updateCensusLegend();
   }
   syncPlaceDotEra();
+}
+// redraws the panel after a move when the cultures in view, or the offer
+// under the centre, have changed; the person's metric and time stay as set
+function pulotuLegendKey(feats, offer) {
+  return `${pulotuState.metric}|${pulotuState.time}|${offer ? offer.code : ""}|${feats.map((f) => f.properties && f.properties.culture_id).join(",")}`;
+}
+function refreshPulotuForView() {
+  if (!pulotuState.active || !censusState.enabled || !pulotuStore) return;
+  const feats = pulotuCulturesInView(pulotuStore.countryFeatures || [], pulotuViewBounds());
+  if (pulotuLegendKey(feats, pulotuViewOffer()) === pulotuViewKey) return;
+  renderPulotuLegend();
+}
+if (RC.pulotuCultures && typeof map !== "undefined" && map && typeof map.on === "function") {
+  // after the move's other handlers, the data maps pill's offer among them
+  map.on("moveend", () => setTimeout(refreshPulotuForView, 0));
 }
 function syncPulotuCultures() {
   if (!RC.pulotuCultures) return;
@@ -13182,15 +13256,20 @@ function renderOfferToggle() {
   // re-rendering an unchanged toggle would spam the pill's polite live
   // region on every moveend; only a real state change speaks
   const want = on ? "true" : "false";
-  if (offerGo.getAttribute("aria-pressed") === want && offerGo.querySelector(".dm-dot")) return;
+  if (offerGo.getAttribute("aria-pressed") === want && offerGo.querySelector(".dm-check")) return;
   const noun = (RC.dataNoun || "census").toLowerCase();
-  offerGo.innerHTML = `<span class="dm-dot${on ? " on" : ""}" aria-hidden="true"></span><span>${RC.countryCode.toUpperCase()} Data</span>`;
+  // on: the whole zone lights in the action colour with a check before the
+  // name; off: the quiet zone with no check. the name stays the same in both
+  // states and the pressed state carries which
+  offerGo.innerHTML = `<span class="dm-check" aria-hidden="true"${on ? "" : " hidden"}>✓</span><span>${RC.countryCode.toUpperCase()} Data</span>`;
   offerGo.setAttribute("aria-pressed", want);
-  offerGo.setAttribute("aria-label", `${on ? "Hide" : "Show"} ${noun} data`);
+  offerGo.setAttribute("aria-label", `${RC.countryCode.toUpperCase()} Data: ${noun} data on the map`);
 }
 
 function setOffer(mode, region) {
   if (!offerGo) return;
+  // the pulotu panel names the offer when its cultures are out of view
+  if (typeof refreshPulotuForView === "function") setTimeout(refreshPulotuForView, 0);
   if (mode === offerMode) {
     if (mode === "toggle") renderOfferToggle();
     if (region && offerRegion && region.code === offerRegion.code) {
@@ -13365,6 +13444,11 @@ let handoffArmed = false;
 // requestIdleCallback is missing). a page prerendered from the switcher
 // (speculation rules) reads it only when the visitor arrives, so an unseen
 // prerender never fetches the manifest
+// map.loaded() is false again whenever a tile is loading, long after the
+// load event has fired once; a first press during such a load waited for a
+// load event that had already passed, and the data maps pill never armed
+let mapLoadFired = false;
+map.once("load", () => { mapLoadFired = true; });
 function afterLoadWhenIdle(arm) {
   const armWhenIdle = () => {
     if (document.prerendering) {
@@ -13374,7 +13458,7 @@ function afterLoadWhenIdle(arm) {
     if ("requestIdleCallback" in window) window.requestIdleCallback(arm, { timeout: 5000 });
     else window.setTimeout(arm, 1);
   };
-  if (map.loaded()) armWhenIdle();
+  if (mapLoadFired || map.loaded()) armWhenIdle();
   else map.once("load", armWhenIdle);
 }
 

@@ -992,13 +992,41 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   #census-select-area { display: none; }
 }
 
-/* the phone's census switch: one tap hides the census layer and one tap
-   brings it back, from the census row at the top in either state. the row
-   puts the switch and "Select an area" on its first line and the folded
-   bar, full width, under them; the data pill steps aside, as the switch
-   now does its work. desktop keeps the data pill's own switch */
+/* the census switch: one tap hides the census layer and one tap brings it
+   back, from the top of the screen in either state. on, the whole pill
+   lights in the action colour with white words and a check (white on the
+   action blue clears 4.5:1); off, it is the quiet pill with no check. it
+   leads the census row under the top bar, and the head of the open panel.
+   the data maps pill's toggle at the bottom follows the same state */
 #census-switch { display: none; }
 #census-switch[hidden], #census-select-area[hidden] { display: none !important; }
+#census-switch[aria-pressed="true"] {
+  --pill-bg: var(--action);
+  --pill-border: var(--action);
+  color: #fff;
+}
+#census-switch .layer-check { flex: none; font-weight: 700; line-height: 1; }
+#census-switch .layer-check[hidden] { display: none; }
+#census-switch:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--action); }
+@media (min-width: 641px) and (min-height: 481px), (min-width: 641px) and (pointer: fine) {
+  #census-switch {
+    order: -2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    min-height: 44px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: var(--fs-chrome);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  /* at the head of the open panel */
+  #census-panel > #census-switch { margin: 0 0 10px; }
+}
 @media (max-width: 640px), (pointer: coarse) and (max-height: 480px) {
   #data-pill { display: none; }
   #census-fold-row { flex-wrap: wrap; }
@@ -1021,26 +1049,19 @@ body.area-picking .maplibregl-canvas { cursor: crosshair; }
   }
   #census-select-area { order: -1; }
   #census-fold { flex: 1 1 100%; }
-  .census-switch-dot {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #3b82f6;
-    border: 2px solid #3b82f6;
-  }
-  #census-switch.census-switch-off .census-switch-dot { background: transparent; border-color: currentColor; }
   /* at the head of the open panel, clear of its close button */
   #census-panel > #census-switch { margin: 0 52px 10px 0; }
 }
 /* a very short screen (a phone at 400 per cent): the switch and the folded
    bar share one line, so the row stays clear of the bottom bar, and the line
    ends clear of Reset map and the credits beside it: the switch in the row
-   keeps its dot, its words kept for screen readers */
+   keeps its check (on) or an empty ring (off), its words kept for screen
+   readers */
 @media (max-width: 640px) and (max-height: 260px) {
   #census-fold-row { flex-wrap: nowrap; width: 100%; max-width: calc(100vw - var(--safe-left, 12px) - 116px); box-sizing: border-box; }
   #census-fold { flex: 1 1 0; min-width: 0; }
   #census-switch { padding: 0 10px; gap: 6px; font-size: 0.875rem; }
   #census-fold-row > #census-switch { flex: 0 0 44px; min-width: 44px; justify-content: center; padding: 0; }
   #census-fold-row > #census-switch .census-switch-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  #census-fold-row > #census-switch.census-switch-off::before { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50%; }
 }

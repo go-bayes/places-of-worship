@@ -1,0 +1,235 @@
+// the public map's data-layer toggles, the comparison's way in and the
+// pulotu panel away from its cultures, at laptop and phone size, signed out.
+// the census switch in the top bar and the data maps pill's toggle at the
+// bottom light their whole pill while the layer is on, carry a check and a
+// pressed state, and stay in step; "Compare and more" opens with the
+// comparison named for what it does; a view without pulotu cultures shows
+// no counts and the way to the place's own data. the basemap is the kit's
+// stand-in; screenshots go to out/map-controls/
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import { LAPTOP, PHONE, SITE, guardedContext, launch } from "../lib/browser.mjs";
+
+const OUT = join(process.env.POW_KIT_ROOT || process.cwd(), "tools/portal-kit/out/map-controls");
+mkdirSync(OUT, { recursive: true });
+
+async function openCountry(page, code, camera = "") {
+  await page.goto(`${SITE}/apps/regions/${code}/${camera}`, { waitUntil: "load" });
+  await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true, null, { timeout: 30000, polling: 50 });
+  const note = page.locator("#onboard-dismiss");
+  if (await note.isVisible().catch(() => false)) await note.click();
+  // a country page arms the data maps pill on the visitor's first press
+  await page.evaluate(() => document.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+  await page.waitForTimeout(600);
+}
+
+// the switch's state as a person and a screen reader meet it
+function toggleState(page, selector) {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const rgb = (s) => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+      .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const cs = getComputedStyle(el);
+    const fg = lum(rgb(cs.color));
+    const bg = lum(rgb(cs.backgroundColor));
+    const check = [...el.querySelectorAll("span")].find((s) => s.textContent === "✓");
+    const box = el.getBoundingClientRect();
+    return {
+      pressed: el.getAttribute("aria-pressed"),
+      visible: box.width > 0 && box.height > 0 && cs.display !== "none" && cs.visibility !== "hidden",
+      background: cs.backgroundColor,
+      contrast: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05),
+      checkShown: Boolean(check && !check.hidden && getComputedStyle(check).display !== "none"),
+      height: box.height
+    };
+  }, selector);
+}
+
+function boxes(page, selectors) {
+  return page.evaluate((sels) => sels.map((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || cs.display === "none" || cs.visibility === "hidden" || el.closest("[hidden]")) return null;
+    return { sel, x: r.x, y: r.y, w: r.width, h: r.height };
+  }).filter(Boolean), selectors);
+}
+const overlaps = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
+function assertNoOverlap(list) {
+  for (let i = 0; i < list.length; i += 1) {
+    for (let j = i + 1; j < list.length; j += 1) {
+      assert.ok(!overlaps(list[i], list[j]), `${list[i].sel} overlaps ${list[j].sel}`);
+    }
+  }
+}
+
+for (const [size, options] of [["laptop", LAPTOP], ["phone", PHONE]]) {
+  test(`map controls (${size}): the census switch at the top and the data pill's toggle light their whole pill while on, and stay in step`, async () => {
+    const browser = await launch();
+    try {
+      const { context, record } = await guardedContext(browser, options);
+      const page = await context.newPage();
+      await openCountry(page, "nz");
+      const top = "#census-switch";
+      // a phone folds the data maps pill into one cell that opens the country
+      // list, whose first row is the pill's own toggle
+      const phone = Boolean(options.isMobile);
+      const bottom = phone ? "#dm-lead" : "#datamaps-go";
+      const openBottom = async () => {
+        if (!phone) return;
+        await page.locator("#datamaps-caret").click();
+        await page.locator("#dm-lead").waitFor({ state: "visible", timeout: 5000 });
+      };
+      const closeBottom = async () => {
+        if (phone && await page.locator("#dm-lead").isVisible().catch(() => false)) await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+      };
+      const bottomState = async () => {
+        await openBottom();
+        const s = await toggleState(page, bottom);
+        if (phone) await page.screenshot({ path: join(OUT, `${size}-list-${s.pressed === "true" ? "on" : "off"}.png`) });
+        await closeBottom();
+        return s;
+      };
+      await page.waitForFunction(() => document.querySelector("#datamaps-go")?.getAttribute("aria-pressed") === "true", null, { timeout: 15000 });
+      for (const sel of [top, bottom]) {
+        const on = sel === bottom ? await bottomState() : await toggleState(page, sel);
+        assert.ok(on && on.visible, `${sel} is not shown`);
+        assert.equal(on.pressed, "true", `${sel} is not pressed while the layer is on`);
+        assert.ok(on.checkShown, `${sel} carries no check while on`);
+        assert.ok(on.contrast >= 4.5, `${sel} words on its lit face: ${on.contrast.toFixed(2)}:1`);
+        assert.ok(on.height >= 44, `${sel} is ${on.height} px tall`);
+      }
+      // the switch sits at the top of the screen, above the map's middle
+      const [topBox] = await boxes(page, [top]);
+      assert.ok(topBox && topBox.y < 200, "the census switch is not in the top bar");
+      await page.screenshot({ path: join(OUT, `${size}-on.png`) });
+      const onFaces = [(await toggleState(page, top)).background, (await bottomState()).background];
+      // the top switch turns the layer off: both pills go quiet together
+      await page.locator(top).click();
+      await page.waitForFunction(() => document.querySelector("#datamaps-go")?.getAttribute("aria-pressed") === "false", null, { timeout: 10000 });
+      for (const [i, sel] of [top, bottom].entries()) {
+        const off = sel === bottom ? await bottomState() : await toggleState(page, sel);
+        assert.equal(off.pressed, "false", `${sel} still pressed after the layer went off`);
+        assert.ok(!off.checkShown, `${sel} keeps its check while off`);
+        assert.notEqual(off.background, onFaces[i], `${sel} stays lit while off`);
+      }
+      await page.screenshot({ path: join(OUT, `${size}-off.png`) });
+      // the bottom toggle turns it on again: both light together
+      await openBottom();
+      await page.locator(bottom).click();
+      await page.waitForFunction(() => document.querySelector("#census-switch")?.getAttribute("aria-pressed") === "true", null, { timeout: 10000 });
+      assert.equal((await bottomState()).pressed, "true");
+      // nothing in the top row or the bar overlaps
+      const tops = await boxes(page, ["#global-back", "#counts-toggle", "#census-switch", "#census-select-area", "#census-fold", "#data-pill", "#wordmark", "#corner-reset"]);
+      assertNoOverlap(tops);
+      const bar = await boxes(page, ["#bottom-actions"]);
+      for (const t of tops) for (const b of bar) assert.ok(!overlaps(t, b), `${t.sel} overlaps the bottom bar`);
+      assert.deepEqual(record.errors, []);
+      assert.deepEqual(record.liveAttempts, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test(`map controls (${size}): the comparison is named for what it does, and "Compare and more" opens on a desktop`, async () => {
+    const browser = await launch();
+    try {
+      const { context, record } = await guardedContext(browser, options);
+      const page = await context.newPage();
+      await openCountry(page, "nz", "#map=15/-41.2865/174.7762");
+      // a desktop opens it; a phone keeps it folded, because open it takes the
+      // summary sheet to its full height over the map
+      const phone = Boolean(options.isMobile);
+      assert.equal(await page.evaluate(() => document.getElementById("counts-more").open), !phone, "Compare and more's first state");
+      await page.locator("#counts-toggle").click();
+      await page.locator("#counts-more > summary").waitFor({ state: "visible", timeout: 15000 });
+      await page.waitForTimeout(800);
+      // how much of the screen the open summary takes, folded and open
+      const share = () => page.evaluate(() => {
+        const r = document.getElementById("counts").getBoundingClientRect();
+        return Math.round(100 * (Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / innerHeight);
+      });
+      if (phone) {
+        const folded = await share();
+        await page.screenshot({ path: join(OUT, `${size}-compare-folded.png`) });
+        await page.locator("#counts-more > summary").click();
+        const open = await share();
+        console.log(`# ${size}: the summary takes ${folded} per cent of the screen's height with Compare and more folded, ${open} per cent open`);
+        assert.ok(open > folded, "opening Compare and more does not change the sheet");
+      } else {
+        console.log(`# ${size}: the summary with Compare and more open takes ${await share()} per cent of the screen's height`);
+      }
+      const compare = page.locator('#countsPin [data-pin="pin"]');
+      await compare.scrollIntoViewIfNeeded();
+      await compare.waitFor({ state: "visible", timeout: 15000 });
+      assert.equal((await compare.innerText()).trim(), "Compare this view with another");
+      assert.equal(await page.locator("text=Pin this view").count(), 0);
+      await page.screenshot({ path: join(OUT, `${size}-compare.png`) });
+      assert.deepEqual(record.errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test(`map controls (${size}): the pulotu panel shows no figures for a view without its cultures, and returns with the person's measure and time`, async () => {
+    const browser = await launch();
+    try {
+      const { context, record } = await guardedContext(browser, options);
+      const page = await context.newPage();
+      await openCountry(page, "vu", "#map=7/-16.0/167.5");
+      await page.evaluate(() => {
+        const select = document.getElementById("censusSource");
+        select.value = "pulotu";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await page.waitForFunction(() => /Pulotu cultures:/.test(document.getElementById("census-legend-scale")?.textContent || ""), null, { timeout: 15000 });
+      // the person moves to the post-contact time point
+      await page.evaluate(() => {
+        const slider = document.getElementById("census-slider");
+        slider.value = "1";
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      const legend = () => page.evaluate(() => {
+        const el = document.getElementById("census-legend-scale");
+        return { text: el.textContent, counts: el.querySelectorAll(".pulotu-legend-count").length, notes: [...el.querySelectorAll(".census-legend-note")].map((n) => n.textContent) };
+      });
+      let now = await legend();
+      assert.match(now.text, /Adoption of a world religion \(Post-contact\)/);
+      assert.ok(now.counts > 0, "no counts over the cultures");
+      // the time point's note is one complete sentence
+      assert.match(now.notes[0], /^[A-Z][^.]*\.$/, `note: ${now.notes[0]}`);
+      assert.doesNotMatch(now.text, /processes spanning/);
+      // to wellington, where vanuatu has no cultures
+      await page.evaluate(() => window.map.jumpTo({ center: [174.7762, -41.2865], zoom: 14 }));
+      await page.waitForFunction(() => /No Pulotu cultures in this view/.test(document.getElementById("census-legend-scale")?.textContent || ""), null, { timeout: 10000 });
+      await page.waitForTimeout(1500);
+      now = await legend();
+      assert.equal(now.counts, 0, "counts shown for a view without cultures");
+      assert.doesNotMatch(now.text, /Present and/);
+      // the data maps pill offers new zealand, and the panel points to it
+      await page.waitForFunction(() => document.getElementById("datamaps-pill")?.classList.contains("offering"), null, { timeout: 10000 });
+      await page.waitForFunction(() => /New Zealand Data/.test(document.getElementById("census-legend-scale")?.textContent || ""), null, { timeout: 10000 });
+      now = await legend();
+      assert.equal(now.counts, 0);
+      await page.evaluate(() => { const fold = document.getElementById("census-fold"); if (fold && !fold.hidden) fold.click(); });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: join(OUT, `${size}-pulotu-away.png`) });
+      // back to vanuatu: pulotu with the same measure and time
+      await page.evaluate(() => window.map.jumpTo({ center: [167.5, -16.0], zoom: 7 }));
+      await page.waitForFunction(() => document.querySelectorAll("#census-legend-scale .pulotu-legend-count").length > 0, null, { timeout: 10000 });
+      now = await legend();
+      assert.match(now.text, /Adoption of a world religion \(Post-contact\)/);
+      assert.equal(await page.evaluate(() => document.getElementById("censusSource").value), "pulotu");
+      assert.deepEqual(record.errors, []);
+      assert.deepEqual(record.liveAttempts, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}
