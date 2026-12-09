@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261209r4d";
+const CSS_FILE = "./batch-review.css?v=20261209r5a";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -37,6 +37,11 @@ const FIRST_PAGE = 40;
 const PAGE_CARDS = 200;
 const OUTBOX_PREFIX = "powBatchOutbox:v1:";
 const DETAILS_KEY = "powBatchDetails:v1";
+// the Focus switch, kept on this device: the card fills the screen, with a
+// small map of the place at its top. off on a laptop, on on a phone, until
+// it is first pressed
+export const FOCUS_KEY = "powBatchFocus:v1";
+const PHONE_MEDIA = "(max-width: 700px)";
 // the sample's right and wrong marks, kept on this device until the sign-off
 const SAMPLE_PREFIX = "powBatchSample:v1:";
 // the backend's function names (lane b's contract, docs/development/batch-review.md)
@@ -574,10 +579,12 @@ export async function openBatchReview(host) {
   pane.setAttribute("aria-labelledby", "br-title");
   // the status line follows the header; on a phone it sits at the foot of
   // the panel (batch-review.css), so the header stays short
-  pane.innerHTML = `<div class="sheet-head br-head"><div class="sheet-titles"><h2 id="br-title" tabindex="-1">Batch review</h2><p class="br-sub" id="br-sub">Choose a batch</p></div><button type="button" class="panel-close" data-act="close" aria-label="Back to the map" title="Back to the map"><span aria-hidden="true">×</span></button></div>
+  pane.innerHTML = `<div class="sheet-head br-head"><div class="sheet-titles"><h2 id="br-title" tabindex="-1">Batch review</h2><p class="br-sub" id="br-sub">Choose a batch</p></div><button type="button" class="br-focus-btn" data-act="focus" aria-pressed="false" title="The card fills the screen">Focus</button><button type="button" class="panel-close" data-act="close" aria-label="Back to the map" title="Back to the map"><span aria-hidden="true">×</span></button></div>
 <nav class="br-views" aria-label="Batch review views" hidden></nav>
 <div class="br-hold" id="br-hold" hidden></div>
 <p class="br-status" id="br-status" role="status" aria-live="polite"></p>
+<div class="br-mapnote" id="br-mapnote" role="status" hidden><p class="br-mapnote-text" id="br-mapnote-text"></p><button type="button" class="br-action br-mapnote-retry" data-act="map-retry">Retry</button></div>
+<div class="br-inset" id="br-inset" hidden><div class="br-inset-map" id="br-inset-map" aria-hidden="true"></div><button type="button" class="br-inset-go" data-act="inset" aria-label="Show this place on the big map"><span class="br-inset-label">Big map</span></button><p class="br-inset-credit" id="br-inset-credit"></p></div>
 <div class="br-body" id="br-body"><p class="pow-muted" role="status">Loading the batches…</p></div>`;
   (document.querySelector(".map-chrome") || document.body).appendChild(pane);
   // the map's controls step aside while the panel is open (batch-review.css)
@@ -638,9 +645,12 @@ export async function openBatchReview(host) {
     document.removeEventListener("pointerdown", onPointer, true);
     window.removeEventListener("online", onOnline);
     clearTimeout(retryTimer);
+    bannerWatch?.disconnect();
+    phoneQuery?.removeEventListener?.("change", syncMapNote);
     leaveMap();
+    dropInset();
     pane.remove();
-    document.body.classList.remove("br-open");
+    document.body.classList.remove("br-open", "br-focus");
     host.opener?.focus();
   };
   // sign-out or an account change in another tab (panel.js) closes the panel,
@@ -650,6 +660,10 @@ export async function openBatchReview(host) {
     const t = /** @type {HTMLElement} */ (e.target);
     const act = t.closest("[data-act]")?.getAttribute("data-act");
     if (act === "close") close();
+    else if (act === "focus") setFocus(!focus);
+    else if (act === "map-retry") /** @type {HTMLElement | null} */ (document.getElementById("map-banner-retry"))?.click();
+    // the inset: Focus off, and the big map on the place
+    else if (act === "inset") { setFocus(false); /** @type {HTMLElement | null} */ (pane.querySelector('[data-act="focus"]'))?.focus(); }
   });
   document.addEventListener("keydown", onAnyKey, true);
   document.addEventListener("pointerdown", onPointer, true);
@@ -984,6 +998,8 @@ export async function openBatchReview(host) {
   // whether Satellite is on (null when the site offers no satellite backdrop)
   const satelliteState = () => (hasBackdrop("satellite") && host.map ? backdropSelect()?.value === "satellite" : null);
   function cameraPadding() {
+    // Focus: the panel covers the map, so the map is centred plainly
+    if (focus) return { top: 0, bottom: 0, left: 0, right: 0 };
     const r = pane.getBoundingClientRect();
     const W = window.innerWidth;
     const H = window.innerHeight;
@@ -1006,6 +1022,7 @@ export async function openBatchReview(host) {
   // the map back where it was before the first card moved it
   function leaveMap() {
     dropMarker();
+    insetFor(null);
     if (backdropWas !== null) { setBackdrop(backdropWas); backdropWas = null; }
     if (!camera || !host.map) { camera = null; return; }
     try { host.map.jumpTo(camera); } catch {}
@@ -1014,6 +1031,7 @@ export async function openBatchReview(host) {
   /** @param {Card} card */
   function showOnMap(card) {
     dropMarker();
+    insetFor(card);
     const m = host.map;
     if (!m) return;
     const state = mapState(card);
@@ -1055,6 +1073,7 @@ export async function openBatchReview(host) {
   // and a card whose point may not be shown all show it
   function showBatch() {
     dropMarker();
+    insetFor(null);
     const m = host.map;
     if (!m) return;
     try {
@@ -1072,6 +1091,151 @@ export async function openBatchReview(host) {
     const btn = body.querySelector('[data-act="satellite"]');
     if (btn) btn.setAttribute("aria-pressed", String(!on));
   }
+
+  // ---- Focus: the card fills the screen, with a small map of the place ---------
+  // the switch in the header; its state is kept on this device. with Focus
+  // on, the panel fills the screen between the site's top bar and its bottom
+  // bar, and a small map at the card's top shows the place at street zoom (a
+  // second map, not interactive, made the first time it is needed from the
+  // big map's own style, removed when the panel closes). a tap on it turns
+  // Focus off with the big map on the place. where the map library or the
+  // style fails, it shows the place's coordinates
+  const phoneQuery = typeof window.matchMedia === "function" ? window.matchMedia(PHONE_MEDIA) : null;
+  let focus = (() => {
+    try { const v = localStorage.getItem(FOCUS_KEY); if (v === "on" || v === "off") return v === "on"; } catch {}
+    return Boolean(phoneQuery && phoneQuery.matches);
+  })();
+  const focusBtn = /** @type {HTMLElement} */ (pane.querySelector('[data-act="focus"]'));
+  const insetBox = /** @type {HTMLElement} */ (pane.querySelector("#br-inset"));
+  const insetMapEl = /** @type {HTMLElement} */ (pane.querySelector("#br-inset-map"));
+  const creditEl = /** @type {HTMLElement} */ (pane.querySelector("#br-inset-credit"));
+  /** @type {{ map: any, marker: any, failed: boolean } | null} */
+  let inset = null;
+  // the card on screen, when the view is the card
+  const shownCard = () => (view === "card" && batch && cards.length ? cardOf(cards[index].ref) || cards[index] : null);
+  /** @param {boolean} on */
+  function applyFocus(on) {
+    focus = on;
+    document.body.classList.toggle("br-focus", on);
+    focusBtn.setAttribute("aria-pressed", String(on));
+    syncMapNote();
+  }
+  /** @param {boolean} on */
+  function setFocus(on) {
+    applyFocus(on);
+    try { localStorage.setItem(FOCUS_KEY, on ? "on" : "off"); } catch {}
+    // the map and the inset follow the card again, padded for the new layout
+    const card = shownCard();
+    if (card) showOnMap(card);
+  }
+  // the big map's style for the inset: the same sources, less the data
+  // drawn on the page (geojson), which the inset does not show
+  function insetStyle() {
+    const s = host.map && typeof host.map.getStyle === "function" ? host.map.getStyle() : null;
+    if (!s || !s.sources || !Array.isArray(s.layers)) return null;
+    /** @type {Record<string, any>} */
+    const sources = {};
+    for (const [id, src] of Object.entries(s.sources)) if (src && src.type !== "geojson") sources[id] = src;
+    return { ...s, sources, layers: s.layers.filter((/** @type {any} */ l) => !l.source || sources[l.source]) };
+  }
+  /** the style's credit lines, as text @param {any} style */
+  function creditOf(style) {
+    const lines = new Set();
+    for (const src of Object.values(style.sources || {})) {
+      if (!src || !src.attribution) continue;
+      const t = (new DOMParser().parseFromString(String(src.attribution), "text/html").body.textContent || "").replace(/\s+/g, " ").trim();
+      if (t) lines.add(t);
+    }
+    return [...lines].join(" · ");
+  }
+  /** the place's coordinates as text, when the inset cannot draw a map @param {Card} card */
+  function insetText(card) {
+    insetBox.dataset.inset = "text";
+    creditEl.textContent = "";
+    const loc = /** @type {{ latitude: number, longitude: number }} */ (card.location);
+    insetMapEl.innerHTML = `<p class="br-inset-text">${esc(loc.latitude.toFixed(5))}, ${esc(loc.longitude.toFixed(5))}</p>`;
+  }
+  /** @param {[number, number]} at */
+  function makeInset(at) {
+    const gl = host.maplibregl;
+    /** @type {{ map: any, marker: any, failed: boolean }} */
+    const made = { map: null, marker: null, failed: false };
+    const fail = () => {
+      made.failed = true;
+      try { made.map?.remove(); } catch {}
+      made.map = null;
+      made.marker = null;
+      const card = shownCard();
+      if (inset === made && card && card.location) insetText(card);
+    };
+    try {
+      const style = insetStyle();
+      if (!gl || typeof gl.Map !== "function" || !style) throw new Error("no map for the inset");
+      let loaded = false;
+      const m = new gl.Map({ container: insetMapEl, style, center: at, zoom: STREET_ZOOM, interactive: false, attributionControl: false, fadeDuration: 0 });
+      made.map = m;
+      m.once("load", () => { loaded = true; });
+      // a tile's error is not the style's; the style failing before the map
+      // loads leaves the coordinates instead
+      m.on("error", (/** @type {any} */ e) => { if (!loaded && !(e && (e.sourceId || e.tile))) fail(); });
+      if (gl.Marker) {
+        const el = document.createElement("div");
+        el.className = "br-inset-marker";
+        el.setAttribute("aria-hidden", "true");
+        made.marker = new gl.Marker({ element: el, anchor: "center" }).setLngLat(at).addTo(m);
+      }
+      creditEl.textContent = creditOf(style);
+      insetBox.dataset.inset = "map";
+    } catch {
+      made.failed = true;
+      made.map = null;
+      made.marker = null;
+    }
+    return made;
+  }
+  // the inset shows the card on screen while Focus is on, when the card has a
+  // point the map may show; otherwise it is hidden
+  /** @param {Card | null} card */
+  function insetFor(card) {
+    const show = Boolean(focus && card && host.map && card.location && !card.coordinatesPrivate && mapState(card).tiles);
+    insetBox.hidden = !show;
+    if (!show || !card || !card.location) return;
+    /** @type {[number, number]} */
+    const at = [card.location.longitude, card.location.latitude];
+    insetBox.dataset.ref = card.ref;
+    insetBox.dataset.at = at.join(",");
+    if (!inset) inset = makeInset(at);
+    if (inset.failed || !inset.map) { insetText(card); return; }
+    try {
+      inset.map.resize();
+      inset.map.jumpTo({ center: at, zoom: STREET_ZOOM });
+      inset.marker?.setLngLat(at);
+    } catch { insetText(card); }
+  }
+  function dropInset() {
+    try { inset?.marker?.remove(); } catch {}
+    try { inset?.map?.remove(); } catch {}
+    inset = null;
+    insetMapEl.textContent = "";
+  }
+  // the site's load notice (places that could not load, with Retry) sits
+  // where the panel is with Focus on, and over the strip of map on a phone;
+  // there it hides (batch-review.css) and the panel carries its words and
+  // its Retry
+  const noteEl = /** @type {HTMLElement} */ (pane.querySelector("#br-mapnote"));
+  function syncMapNote() {
+    const banner = document.getElementById("map-banner");
+    const on = Boolean(banner && !banner.hidden && (focus || (phoneQuery && phoneQuery.matches)));
+    noteEl.hidden = !on;
+    if (!on || !banner) return;
+    /** @type {HTMLElement} */ (noteEl.querySelector("#br-mapnote-text")).textContent = banner.querySelector("#map-banner-text")?.textContent || "";
+    /** @type {HTMLElement} */ (noteEl.querySelector('[data-act="map-retry"]')).textContent = banner.querySelector("#map-banner-retry")?.textContent || "Retry";
+  }
+  const bannerEl = document.getElementById("map-banner");
+  const bannerWatch = bannerEl && typeof MutationObserver === "function" ? new MutationObserver(() => syncMapNote()) : null;
+  bannerWatch?.observe(/** @type {HTMLElement} */ (bannerEl), { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true, characterData: true });
+  phoneQuery?.addEventListener?.("change", syncMapNote);
+  applyFocus(focus);
 
   /** the form's state for the card on screen */
   function snapshot() {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-09 (batch review: the Focus switch)
+
+- Batch review. A Focus switch beside the panel's close button gives the card the whole screen between the site's top bar and its bottom bar, at any width, with a small map of the place (120 px tall) at the card's top at street zoom. The small map is a second, non-interactive map drawn from the big map's own style, made the first time it is needed and removed when the panel closes or the account signs out; where the map library or the style fails it shows the place's coordinates. A tap on it turns Focus off with the big map on the place. The switch's state is kept on the device: off by default on a laptop, on by default on a phone. With Focus off on a phone, the count pill and the load notice leave the strip of map above the panel while it is open, and the panel carries the notice's words and its Retry.
+- Portal kit. Round-5 browser tests (e1 to e7, `batch-review-r5.node-test.mjs`) run in Chromium and WebKit, and CI counts them; the round-4 layout tests store Focus off.
+- The runtime's stamp is `20261214c`, the batch-review module and its style `20261209r5a`, and the service worker's version `20261214c`.
+
 ### 2026-12-09 (batch review: repairs to the map, paging, contrast, layout and labels)
 
 - Batch review. A card whose point the map may not show, History, Sign-off and the end of Needs you show the batch's located cards (zoom 14 or wider), or the view from before the batch opened, never an earlier card's street. While later pages load, an arriving Needs you card counts whatever its decision. A disabled primary button takes the action's wash and hairline, so its words keep 4.5:1 contrast. Signing out or switching account in another tab closes the panel, its marker and its keys. The panel sits where the Places panel does, leaving the top bar, the bottom bar and the map's controls clear; on a phone the tab bar stays visible. A card opened by a pointer focuses its name with no drawn ring. The card shows each guide line's optional short label (`guides.why_short`, `guides.how[].short`, at most eight words) and keeps the whole wording under More; a guide without labels shows each check's first sentence as before.

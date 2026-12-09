@@ -14,6 +14,36 @@
   body.br-open .map-chrome .maplibregl-ctrl-bottom-right { right: calc(min(420px, calc(100vw - 24px)) + var(--safe-right) + 4px); }
 }
 .br-head { padding: 6px 4px 6px 14px; align-items: center; }
+/* the Focus switch, beside the close button: pressed, it is filled in the
+   action blue, as the views' control in force */
+.br-focus-btn { flex: none; min-height: 36px; margin-left: auto; padding: 0 12px; border: 1px solid var(--chrome-line); border-radius: var(--r-pill); background: var(--chrome-wash); color: var(--ink); font: inherit; font-size: var(--fs-chrome); font-weight: 600; cursor: pointer; }
+.br-focus-btn:hover { background: var(--chrome-line); }
+.br-focus-btn[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: #fff; }
+.br-focus-btn:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+
+/* Focus on: the sheet fills the screen between the site's top bar and its
+   bottom bar, at any width; the map's controls under it step out of the way,
+   and the load notice gives way to the sheet's own line with its Retry */
+body.br-focus .br-pane { top: calc(var(--safe-top) + 60px); right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 8px); left: var(--safe-left); width: auto; }
+body.br-focus .map-chrome .maplibregl-ctrl-bottom-right, body.br-open.br-focus #map-banner { visibility: hidden; }
+
+/* the load notice's words and Retry, inside the sheet */
+.br-mapnote { flex: none; display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 11px; border-bottom: 1px solid var(--chrome-line); border-left: 3px solid var(--caution); }
+.br-mapnote[hidden] { display: none; }
+.br-mapnote-text { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-chrome-xs); color: var(--ink); }
+.br-mapnote-retry { flex: none; }
+
+/* the small map of the place at the card's top, with Focus on: a tap
+   returns to the big map */
+.br-inset { position: relative; flex: none; width: min(200px, calc(100% - 28px)); margin: 8px 14px 0; }
+.br-inset[hidden] { display: none; }
+.br-inset-map { height: 120px; border-radius: var(--r-md); overflow: hidden; background: var(--chrome-wash); }
+.br-inset-go { position: absolute; top: 0; left: 0; display: flex; align-items: flex-end; justify-content: flex-end; width: 100%; height: 120px; padding: 6px; border: 1px solid var(--chrome-line); border-radius: var(--r-md); background: transparent; font: inherit; cursor: pointer; }
+.br-inset-go:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.br-inset-label { padding: 2px 8px; border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-size: var(--fs-chrome-xs); font-weight: 600; }
+.br-inset-text { margin: 0; padding: 10px; font-size: var(--fs-chrome); color: var(--ink); font-variant-numeric: tabular-nums; }
+.br-inset-credit { margin: 2px 0 0; font-size: var(--fs-chrome-xs); color: var(--muted); overflow-wrap: anywhere; }
+.br-inset-credit:empty { display: none; }
 .br-head h2 { margin: 0; font-size: var(--fs-chrome-lg); font-weight: 600; color: var(--ink); }
 .br-head h2:focus { outline: none; }
 .br-head h2:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
@@ -165,7 +195,7 @@
 .br-refusal { margin: 8px 0; }
 
 /* the selected place on the map */
-.br-marker { box-sizing: border-box; width: 24px; height: 24px; border-radius: var(--r-pill); background: var(--action); border: 4px solid var(--ink); box-shadow: 0 0 0 2px var(--surface), var(--shadow-2); pointer-events: none; }
+.br-marker, .br-inset-marker { box-sizing: border-box; width: 24px; height: 24px; border-radius: var(--r-pill); background: var(--action); border: 4px solid var(--ink); box-shadow: 0 0 0 2px var(--surface), var(--shadow-2); pointer-events: none; }
 
 /* a touch screen has no keys to name, and its rows take a finger */
 @media (hover: none) and (pointer: coarse) {
@@ -179,6 +209,13 @@
 @media (max-width: 700px) {
   .br-pane { top: 168px; right: var(--safe-right); bottom: calc(var(--bar-clear, 64px) + 4px); left: var(--safe-left); width: auto; }
   body.br-open #corner-refresh, body.br-open .map-chrome .maplibregl-ctrl-bottom-right { visibility: hidden; }
+  /* with Focus off the strip of map above the sheet shows the place: the
+     count pill and the load notice leave it (the sheet carries the notice
+     and its Retry) */
+  body.br-open:not(.br-focus) #counts-wrap, body.br-open #map-banner { visibility: hidden; }
+  body.br-focus .br-pane { bottom: calc(var(--bar-clear, 64px) + 4px); }
+  .br-mapnote, .br-inset { order: 1; }
+  .br-inset { width: auto; margin: 6px 12px 0; }
   .br-head { padding: 4px 4px 4px 12px; }
   .br-views { padding: 4px 8px; gap: 4px; }
   .br-seg-btn { padding: 0 10px; }

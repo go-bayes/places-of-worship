@@ -122,6 +122,8 @@ async function open(engine, size = LAPTOP, fixture = FIXTURE) {
   await ctx.route(HARNESS, (route) => route.fulfill({ status: 200, contentType: "text/html", body: MAP_HARNESS }));
   await ctx.addInitScript(installStub, fixture);
   await ctx.addInitScript(fakeMap);
+  // these tests read the layout with Focus off (a phone's default is on; batch-review-r5 tests Focus)
+  await ctx.addInitScript(() => { try { localStorage.setItem("powBatchFocus:v1", "off"); } catch {} });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(HARNESS);
@@ -538,6 +540,8 @@ for (const engine of ENGINES) {
     const located = new Map(fixture.batches.flatMap((b) => b.cards).filter((c) => c.card && c.card.location && c.card.tiles === "allowed" && !(c.flags || []).length).map((c) => [c.candidate_ref, c.card.location]));
     const ctx = await browsers[engine].newContext(size);
     await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+    // the layout with Focus off (a phone's default is on; batch-review-r5 tests Focus)
+    await ctx.addInitScript(() => { try { localStorage.setItem("powBatchFocus:v1", "off"); } catch {} });
     try {
       const page = await ctx.newPage();
       const start = "16/-41.2780/174.7790";
@@ -579,7 +583,8 @@ for (const engine of ENGINES) {
       const checked = await uncoveredChrome(page);
       for (const [what, ok] of checked) assert.ok(ok, `${what} is covered by the panel`);
       assert.ok(checked.some(([w]) => w.startsWith("bottom bar")), "the bottom bar shows");
-      assert.ok(checked.some(([w]) => w.startsWith("top bar")), "the top bar shows");
+      // on a phone the count pill leaves the strip of map while the panel is open (batch-review-r5, e4)
+      if (size === LAPTOP) assert.ok(checked.some(([w]) => w.startsWith("top bar")), "the top bar shows");
       if (size === LAPTOP) assert.ok(checked.some(([w]) => w.startsWith("map controls")), "the zoom controls show");
       await page.screenshot({ path: join(OUT, `batch-review-r4-on-map-${size.viewport.width}-${engine}.png`) });
       await page.click('.br-head [data-act="close"]');

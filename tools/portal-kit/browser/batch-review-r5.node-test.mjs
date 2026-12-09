@@ -1,0 +1,476 @@
+// round 5 of the batch-review climb: the Focus switch. a switch in the
+// panel's header (e1) gives the card the whole screen between the site's top
+// bar and its bottom bar, with a small map of the place at the card's top
+// (e2); a tap on the small map returns to the big map on the place (e3); with
+// Focus off on a phone, the count pill and the load notice leave the strip of
+// map above the panel and the panel carries Retry (e4); closing and a
+// sign-out in another tab remove the small map (e5); no request reaches the
+// basemap host (e6); screenshots of Focus on and off (e7). the panel runs on
+// the stub harness with stand-ins for the map and the map library, and on the
+// global map against the kit's own backend. synthetic data only
+import assert from "node:assert/strict";
+import test, { after, before } from "node:test";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { KEYS_PATH } from "../lib/backend.mjs";
+import { loadOrCreateKeys, mintToken } from "../lib/issuer.mjs";
+import { assertLocalBackend } from "../lib/local-switch.mjs";
+import { ENGINES, HOSTED, LAPTOP, PHONE, SITE, engineInstalled, launch } from "../lib/browser.mjs";
+import { STAND_IN_HEADER, isMaptilerUrl, maptilerStats, servedByStub } from "../lib/maptiler-stub.mjs";
+import { FIXTURE, HARNESS_HTML, HARNESS_PATH, installStub } from "../lib/batch-review-stub.mjs";
+
+const ROOT = process.env.POW_KIT_ROOT || process.cwd();
+const OUT = join(ROOT, "tools/portal-kit/out");
+mkdirSync(OUT, { recursive: true });
+const HARNESS = SITE + HARNESS_PATH;
+const FOCUS_KEY = "powBatchFocus:v1";
+const FIXTURE_FILE = join(ROOT, "tools/portal-kit/fixture/batch-review/import.json");
+const IMPORT_ENTRY = join(ROOT, "tools/batch-review/import.mjs");
+async function backendHasBatchReview() {
+  if (process.env.POW_KIT_NO_BACKEND === "1" || !process.env.POW_KIT_CLOUD) return false;
+  try {
+    const cloud = assertLocalBackend(process.env.POW_KIT_CLOUD);
+    const res = await fetch(cloud + "/api/query", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + mintToken(loadOrCreateKeys(KEYS_PATH), "kit-lead") }, body: JSON.stringify({ path: "batchReview:listBatches", args: {}, format: "json" }) });
+    return (await res.json()).status === "success";
+  } catch { return false; }
+}
+const onBackend = (await backendHasBatchReview()) && existsSync(FIXTURE_FILE) && existsSync(IMPORT_ENTRY) ? false : "needs the kit's backend with the batch-review functions, the import entry and the shared fixture";
+const liveAttempts = [];
+const basemapHits = [];
+const basemapPending = [];
+// the addresses the stand-in answered (to the page or to the site's service worker)
+const stubbedUrls = new Set();
+const browsers = {};
+const absent = (engine) => (engineInstalled(engine) ? false : engine + " is not installed on this machine");
+before(async () => { for (const e of ENGINES) if (!absent(e)) browsers[e] = await launch(e); });
+after(async () => {
+  await Promise.all(basemapPending);
+  for (const b of Object.values(browsers)) await b.close();
+  assert.deepEqual(liveAttempts, [], "no request or socket may reach a hosted backend");
+  // e6: every request for the basemap host was answered by the kit's stand-in
+  assert.deepEqual(basemapHits.filter((h) => !h.stub && !(h.fromWorker && stubbedUrls.has(h.url))).map((h) => h.url + (h.how ? " " + h.how : "")), [], "no request reaches the basemap host");
+  assert.deepEqual(maptilerStats().refused, [], "no request tried to leave for the basemap host");
+});
+// every request to the basemap host is recorded with whether the stand-in
+// answered it (by route, or through the kit's proxy, which marks its answers)
+function watchBasemap(ctx) {
+  ctx.on("requestfinished", (r) => {
+    if (!isMaptilerUrl(r.url())) return;
+    const url = r.url().split("?")[0];
+    basemapPending.push(r.response().then((res) => {
+      const stub = servedByStub(r) || Boolean(res && res.headers()[STAND_IN_HEADER]);
+      if (stub) stubbedUrls.add(url);
+      // a page's request the site's service worker answered from what the stand-in gave it
+      basemapHits.push({ url, stub, fromWorker: Boolean(res && res.fromServiceWorker()) });
+    }).catch(() => { basemapHits.push({ url, stub: false, how: "no response" }); }));
+  });
+  ctx.on("requestfailed", (r) => { if (isMaptilerUrl(r.url())) basemapHits.push({ url: r.url().split("?")[0], stub: false, how: "failed " + (r.failure() && r.failure().errorText) }); });
+}
+
+// ---- the harness: the site's top bar (the count pill), its load notice, a
+// stand-in for the big map, and a stand-in map library whose Map records
+// what the inset asks of it
+const OPEN_CALL = 'openBatchReview({ call: window.__brCall, userKey: "kit-lead", opener: document.getElementById("opener") })';
+assert.ok(HARNESS_HTML.includes(OPEN_CALL), "the harness opens the panel as this test expects");
+const CHROME = '<div id="counts-wrap" class="shell-top-centre"><div id="counts-bar"><span class="shell-pill" style="display:inline-flex;min-height:44px;align-items:center;padding:0 14px">Counts unavailable</span></div></div>'
+  + '<div id="map-banner" class="shell-banner" role="alert"><p id="map-banner-text" style="margin:0">Some or all places could not load here. This is not an absence of places.</p><button type="button" id="map-banner-retry">Retry</button></div>';
+const MAP_HARNESS = HARNESS_HTML
+  .replace(OPEN_CALL, () => 'openBatchReview({ call: window.__brCall, userKey: "kit-lead", opener: document.getElementById("opener"), map: window.__fakeMap, maplibregl: window.__fakeGl })')
+  .replace('<button type="button" id="opener">', () => CHROME + '<button type="button" id="opener">');
+function fakeMap(opts) {
+  window.__mapCalls = [];
+  window.__insets = [];
+  window.__retries = 0;
+  document.addEventListener("click", (e) => { if (e.target && e.target.id === "map-banner-retry") window.__retries += 1; }, true);
+  const plain = (o) => JSON.parse(JSON.stringify(o));
+  window.__fakeMap = {
+    c: { lng: 174.78, lat: -41.28 }, z: 5,
+    getCenter() { return { ...this.c }; },
+    getZoom() { return this.z; },
+    getBearing() { return 0; },
+    getPitch() { return 0; },
+    getPadding() { return { top: 0, bottom: 0, left: 0, right: 0 }; },
+    getMaxZoom() { return 22; },
+    getStyle() {
+      return { version: 8, sources: { base: { type: "vector", tiles: ["https://tiles.invalid/{z}/{x}/{y}.pbf"], attribution: '<a href="https://example.invalid">© Synthetic tiles</a>' }, drawn: { type: "geojson", data: { type: "FeatureCollection", features: [] } } }, layers: [{ id: "bg", type: "background" }, { id: "land", type: "fill", source: "base", "source-layer": "land" }, { id: "dots", type: "circle", source: "drawn" }] };
+    },
+    jumpTo(o) { window.__mapCalls.push({ kind: "jumpTo", ...plain(o) }); if (o.center) this.c = Array.isArray(o.center) ? { lng: o.center[0], lat: o.center[1] } : { ...o.center }; if (o.zoom != null) this.z = o.zoom; },
+    fitBounds(b, o) { window.__mapCalls.push({ kind: "fitBounds", bounds: plain(b), ...plain(o || {}) }); },
+  };
+  class Marker {
+    constructor(o) { this.el = o.element; }
+    setLngLat(at) { this.at = at; this.el.dataset.at = at.join(","); return this; }
+    addTo() { document.body.appendChild(this.el); return this; }
+    remove() { this.el.remove(); }
+  }
+  // the map library's Map, as the inset uses it; opts.styleFails fires a
+  // style error before the map loads
+  class Map {
+    constructor(o) {
+      this.o = o; this.center = o.center; this.zoom = o.zoom; this.removed = false; this.h = {};
+      this.style = plain(o.style);
+      this.canvas = document.createElement("canvas");
+      this.canvas.className = "fake-inset-canvas";
+      o.container.appendChild(this.canvas);
+      window.__insets.push(this);
+      setTimeout(() => (opts && opts.styleFails ? this.fire("error", { error: new Error("style") }) : this.fire("load", {})), 0);
+    }
+    on(ev, f) { (this.h[ev] ||= []).push(f); return this; }
+    once(ev, f) { return this.on(ev, f); }
+    fire(ev, e) { for (const f of this.h[ev] || []) f(e); }
+    resize() {}
+    jumpTo(o) { this.center = o.center; this.zoom = o.zoom; }
+    remove() { this.removed = true; this.canvas.remove(); }
+  }
+  window.__fakeGl = opts && opts.noMap ? { Marker } : { Marker, Map };
+}
+async function open(engine, size = LAPTOP, { focus = null, opts = {} } = {}) {
+  const ctx = await browsers[engine].newContext(size);
+  const errors = [];
+  watchBasemap(ctx);
+  await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+  await ctx.route(HARNESS, (route) => route.fulfill({ status: 200, contentType: "text/html", body: MAP_HARNESS }));
+  await ctx.addInitScript(installStub, FIXTURE);
+  await ctx.addInitScript(fakeMap, opts);
+  if (focus !== null) await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch {} }, [FOCUS_KEY, focus ? "on" : "off"]);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(HARNESS);
+  await page.waitForFunction(() => window.__ready === true);
+  return { ctx, page, errors };
+}
+async function openPanel(page) {
+  await page.evaluate(() => window.__open());
+  await page.locator(".br-batch").first().waitFor();
+}
+async function settled(page) {
+  await page.locator('.br-card[data-full="true"]').waitFor();
+  await page.waitForTimeout(350);
+}
+async function openBatch(page, id) {
+  await page.click('.br-batch[data-batch-id="' + id + '"]');
+  await settled(page);
+}
+const pressed = (page) => page.locator('.br-head [data-act="focus"]').getAttribute("aria-pressed");
+const lastInset = (page) => page.evaluate(() => { const m = window.__insets.at(-1); return m ? { center: m.center, zoom: m.zoom, removed: m.removed, style: m.style, interactive: m.o.interactive } : null; });
+// the panel's box against the space between the site's bars: the top bar's
+// foot (the top of the panel today on a laptop) and the bottom bar's clearance
+function between(page) {
+  return page.evaluate(() => {
+    const r = document.querySelector(".br-pane").getBoundingClientRect();
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;top:calc(var(--safe-top) + 60px);left:var(--safe-left);right:var(--safe-right);bottom:calc(var(--bar-clear, 64px) + " + (innerWidth <= 700 ? 4 : 8) + "px)";
+    document.querySelector(".map-chrome").appendChild(probe);
+    const p = probe.getBoundingClientRect();
+    probe.remove();
+    return { pane: { top: r.top, bottom: r.bottom, left: r.left, right: r.right }, room: { top: p.top, bottom: p.bottom, left: p.left, right: p.right }, W: innerWidth, H: innerHeight };
+  });
+}
+// points over the panel's box (inside its rounded corners): each must hit the panel itself
+function coveredPoints(page) {
+  return page.evaluate(() => {
+    const pane = document.querySelector(".br-pane");
+    const r = pane.getBoundingClientRect();
+    const bad = [];
+    for (let i = 0; i <= 8; i += 1) for (let j = 0; j <= 8; j += 1) {
+      const x = r.left + 8 + ((r.width - 16) * i) / 8;
+      const y = r.top + 8 + ((r.height - 16) * j) / 8;
+      const at = document.elementFromPoint(x, y);
+      if (!at || !pane.contains(at)) bad.push(Math.round(x) + "," + Math.round(y) + ": " + (at ? at.id || at.className || at.tagName : "nothing"));
+    }
+    return bad;
+  });
+}
+// whether an element shows inside a band of the screen
+function intersects(page, sel, top, bottom) {
+  return page.evaluate(([s, t, b]) => {
+    const el = document.querySelector(s);
+    if (!el) return false;
+    const cs = getComputedStyle(el);
+    if (el.hidden || cs.display === "none" || cs.visibility === "hidden") return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > t && r.top < b;
+  }, [sel, top, bottom]);
+}
+
+for (const engine of ENGINES) {
+  test("e1 (" + engine + "): the Focus switch is in the header, in the tab order after the title; off by default at 1280 px and on at 375 px; it toggles, aria-pressed follows, and the state survives a reload", { skip: absent(engine) }, async () => {
+    for (const [size, def] of [[LAPTOP, "false"], [PHONE, "true"]]) {
+      const t = await open(engine, size);
+      try {
+        await openPanel(t.page);
+        assert.equal(await pressed(t.page), def, size.viewport.width + " px default");
+        assert.equal(await t.page.locator('.br-head [data-act="focus"]').innerText(), "Focus");
+        assert.equal(await t.page.evaluate(() => document.body.classList.contains("br-focus")), def === "true");
+        // from the title, Tab reaches the switch next
+        await t.page.locator("#br-title").focus();
+        await t.page.keyboard.press("Tab");
+        assert.equal(await t.page.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-act")), "focus", "Tab from the title reaches the switch");
+        await t.page.keyboard.press("Enter");
+        const flipped = def === "true" ? "false" : "true";
+        assert.equal(await pressed(t.page), flipped, "the switch toggles from the keyboard");
+        assert.equal(await t.page.evaluate(() => document.body.classList.contains("br-focus")), flipped === "true");
+        await t.page.reload();
+        await t.page.waitForFunction(() => window.__ready === true);
+        await openPanel(t.page);
+        assert.equal(await pressed(t.page), flipped, "the state survives a reload");
+        await t.page.click('.br-head [data-act="focus"]');
+        assert.equal(await pressed(t.page), def);
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    }
+  });
+
+  for (const [label, size] of [["1280×800", LAPTOP], ["375×812", PHONE]]) {
+    test("e2 (" + engine + ", " + label + "): Focus on, the panel fills the space between the site's top bar and its bottom bar and nothing covers it; the small map shows the card's place with its marker at street zoom, from the big map's style less its drawn data, and follows the next card; a card the map may not show has none", { skip: absent(engine) }, async () => {
+      const t = await open(engine, size, { focus: true });
+      try {
+        await openPanel(t.page);
+        await openBatch(t.page, "synth-a batch-01");
+        const box = await between(t.page);
+        for (const k of ["top", "bottom", "left", "right"]) assert.ok(Math.abs(box.pane[k] - box.room[k]) <= 1, "the panel's " + k + " (" + Math.round(box.pane[k]) + ") is the room's (" + Math.round(box.room[k]) + ")");
+        assert.ok(box.pane.right - box.pane.left >= box.W - 2 * 16, "the panel spans the screen");
+        assert.deepEqual(await coveredPoints(t.page), [], "nothing covers the panel");
+        assert.equal(await intersects(t.page, "#map-banner", box.pane.top, box.pane.bottom), false, "the load notice is not over the panel");
+        assert.equal(await t.page.locator("#br-mapnote").isVisible(), true, "the panel carries the load notice");
+        // the small map: card 1, street zoom, its marker, not interactive
+        const inset = t.page.locator("#br-inset");
+        assert.equal(await inset.isVisible(), true);
+        const m = await lastInset(t.page);
+        assert.deepEqual(m.center, [170.01, -40.01]);
+        assert.equal(m.zoom, 17);
+        assert.equal(m.interactive, false);
+        assert.deepEqual(Object.keys(m.style.sources), ["base"], "the big map's sources, less its drawn data");
+        assert.deepEqual(m.style.layers.map((l) => l.id), ["bg", "land"]);
+        assert.equal(await t.page.locator(".br-inset-marker").getAttribute("data-at"), "170.01,-40.01");
+        assert.match(await t.page.locator("#br-inset-credit").innerText(), /© Synthetic tiles/);
+        const mapBox = await t.page.locator("#br-inset-map").boundingBox();
+        assert.ok(Math.abs(mapBox.height - 120) <= 1, "the map is 120 px tall (" + mapBox.height + ")");
+        if (size === LAPTOP) assert.ok(mapBox.width <= 200, "at most 200 px wide on a laptop (" + mapBox.width + ")");
+        else assert.ok(mapBox.width >= box.pane.right - box.pane.left - 2 * 14, "the card's width on a phone (" + mapBox.width + ")");
+        assert.ok(mapBox.y < (await t.page.locator("#br-card-title").boundingBox()).y, "at the card's top");
+        // the next card moves it, the same one map
+        await t.page.locator("#br-card-title").focus();
+        await t.page.keyboard.press("j");
+        await settled(t.page);
+        assert.equal(await t.page.evaluate(() => window.__insets.length), 1, "one small map, made once");
+        assert.deepEqual((await lastInset(t.page)).center, [170.02, -40.02]);
+        assert.equal(await t.page.locator(".br-inset-marker").getAttribute("data-at"), "170.02,-40.02");
+        // card 3's location is flagged: no small map
+        await t.page.keyboard.press("j");
+        await settled(t.page);
+        assert.equal(await inset.isVisible(), false, "no small map for a point the map may not show");
+        // History: none either; back on a card with a point it returns
+        await t.page.keyboard.press("h");
+        await t.page.waitForTimeout(300);
+        assert.equal(await inset.isVisible(), false);
+        await t.page.keyboard.press("r");
+        await settled(t.page);
+        await t.page.keyboard.press("k");
+        await settled(t.page);
+        assert.equal(await inset.isVisible(), true);
+        assert.deepEqual((await lastInset(t.page)).center, [170.02, -40.02]);
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    });
+  }
+
+  test("e2 (" + engine + "): where the map library has no map, or the style fails before the map loads, the small map shows the place's coordinates and the card works", { skip: absent(engine) }, async () => {
+    for (const opts of [{ noMap: true }, { styleFails: true }]) {
+      const t = await open(engine, LAPTOP, { focus: true, opts });
+      try {
+        await openPanel(t.page);
+        await openBatch(t.page, "synth-a batch-01");
+        await t.page.waitForFunction(() => document.querySelector("#br-inset")?.dataset.inset === "text");
+        assert.equal(await t.page.locator(".br-inset-text").innerText(), "-40.01000, 170.01000", JSON.stringify(opts));
+        await t.page.locator("#br-card-title").focus();
+        await t.page.keyboard.press("j");
+        await settled(t.page);
+        assert.equal(await t.page.locator(".br-inset-text").innerText(), "-40.02000, 170.02000");
+        assert.equal(await t.page.locator("#br-card-title").innerText(), "Synthetic Chapel 2", "the card works");
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    }
+  });
+
+  for (const [label, size] of [["1280×800", LAPTOP], ["375×812", PHONE]]) {
+    test("e3 (" + engine + ", " + label + "): a tap on the small map turns Focus off and the big map is centred on the place, padded clear of the panel", { skip: absent(engine) }, async () => {
+      const t = await open(engine, size, { focus: true });
+      try {
+        await openPanel(t.page);
+        await openBatch(t.page, "synth-a batch-01");
+        await t.page.locator("#br-card-title").focus();
+        await t.page.keyboard.press("j");
+        await settled(t.page);
+        await t.page.click('[data-act="inset"]');
+        assert.equal(await pressed(t.page), "false");
+        assert.equal(await t.page.locator("#br-inset").isVisible(), false);
+        assert.equal(await t.page.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-act")), "focus", "focus moves to the switch");
+        const jump = (await t.page.evaluate(() => window.__mapCalls.slice())).filter((c) => c.kind === "jumpTo").at(-1);
+        assert.deepEqual(jump.center, [170.02, -40.02]);
+        assert.equal(jump.zoom, 17);
+        const pane = await t.page.locator(".br-pane").boundingBox();
+        if (size === LAPTOP) assert.ok(jump.padding.right >= size.viewport.width - pane.x, "padded clear of the panel at the right");
+        else assert.ok(pane.y >= 120 && jump.padding.bottom >= size.viewport.height - pane.y, "padded clear of the panel below the strip");
+        assert.equal(await t.page.locator('.br-marker[data-ref="synth-a:c2"]').count(), 1, "the big map's marker on the place");
+        assert.equal(await t.page.evaluate(() => localStorage.getItem("powBatchFocus:v1")), "off");
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    });
+  }
+
+  test("e4 (" + engine + ", 375×812): Focus off on a phone, the count pill and the load notice leave the strip of map above the panel while it is open, and the panel carries the notice with its Retry; they return when it closes", { skip: absent(engine) }, async () => {
+    const t = await open(engine, PHONE, { focus: false });
+    try {
+      assert.equal(await intersects(t.page, "#counts-wrap", 0, 168), true, "the pill shows before the panel opens");
+      assert.equal(await intersects(t.page, "#map-banner", 0, 168), true, "the notice shows before the panel opens");
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      const pane = await t.page.locator(".br-pane").boundingBox();
+      assert.ok(pane.y >= 120, "the strip of map above the panel (" + pane.y + ")");
+      assert.equal(await intersects(t.page, "#counts-wrap", 0, pane.y), false, "the count pill is off the strip");
+      assert.equal(await intersects(t.page, "#map-banner", 0, pane.y), false, "the load notice is off the strip");
+      const note = t.page.locator("#br-mapnote");
+      assert.equal(await note.isVisible(), true);
+      assert.match(await note.innerText(), /could not load/);
+      const retry = note.locator('[data-act="map-retry"]');
+      assert.equal(await retry.innerText(), "Retry");
+      assert.ok((await retry.boundingBox()).height >= 44, "Retry takes a finger");
+      await retry.tap();
+      assert.equal(await t.page.evaluate(() => window.__retries), 1, "the panel's Retry is the notice's");
+      // the notice clears: the panel's line goes with it
+      await t.page.evaluate(() => { document.getElementById("map-banner").hidden = true; });
+      await t.page.waitForFunction(() => document.getElementById("br-mapnote").hidden === true);
+      await t.page.click('.br-head [data-act="close"]');
+      assert.equal(await intersects(t.page, "#counts-wrap", 0, 168), true, "the pill returns when the panel closes");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test("e5 (" + engine + "): closing the panel, and a sign-out's leave, remove the small map", { skip: absent(engine) }, async () => {
+    const t = await open(engine, LAPTOP, { focus: true });
+    try {
+      for (const how of ["close", "leave"]) {
+        await openPanel(t.page);
+        await openBatch(t.page, "synth-a batch-01");
+        assert.equal(await t.page.locator(".fake-inset-canvas").count(), 1, how + ": the small map is there");
+        if (how === "close") await t.page.click('.br-head [data-act="close"]');
+        else await t.page.evaluate(() => document.querySelectorAll(".br-pane").forEach((el) => el.dispatchEvent(new CustomEvent("pow-leave"))));
+        assert.equal(await t.page.locator(".br-pane").count(), 0);
+        assert.equal((await lastInset(t.page)).removed, true, how + ": the small map is removed");
+        assert.equal(await t.page.locator(".br-inset, .fake-inset-canvas, .br-inset-marker").count(), 0, how + ": nothing of it is left");
+        assert.equal(await t.page.evaluate(() => document.body.classList.contains("br-focus") || document.body.classList.contains("br-open")), false);
+      }
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+}
+
+// ---- on the global map, against the kit's own backend ----------------------------
+// signed in as the kit's lead, on a card with a point: Focus on and off at
+// both sizes, the real small map (its canvas and its marker at the map's
+// centre), the tap back to the big map, the strip on a phone, the load
+// notice's Retry in the panel, closing and a sign-out in another tab. tiles
+// are the kit's basemap stand-in
+async function signedInOnCard(engine, size, focus) {
+  const loaded = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", FIXTURE_FILE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
+  assert.equal(loaded.status, 0, loaded.stdout + loaded.stderr);
+  const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
+  const located = new Map(fixture.batches.flatMap((b) => b.cards).filter((c) => c.card && c.card.location && c.card.tiles === "allowed" && !(c.flags || []).length).map((c) => [c.candidate_ref, c.card.location]));
+  const ctx = await browsers[engine].newContext(size);
+  watchBasemap(ctx);
+  await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+  await ctx.addInitScript(([k, v]) => { try { if (!sessionStorage.getItem("__focusSet")) { localStorage.setItem(k, v); sessionStorage.setItem("__focusSet", "1"); } } catch {} }, [FOCUS_KEY, focus ? "on" : "off"]);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(SITE + "/apps/global/sign-in.html?return=" + encodeURIComponent(SITE + "/apps/global/#map=16/-41.2780/174.7790"));
+  await page.click('button[data-subject="kit-lead"]');
+  await page.waitForURL(/\/apps\/global\//);
+  await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+  const note = page.locator("#onboard-dismiss");
+  if (await note.isVisible().catch(() => false)) await note.click();
+  await page.click(size === PHONE ? "#contribute-go" : "#contribute-toggle");
+  await page.locator("#pow-batch-review-open").click();
+  await page.locator(".br-batch").first().waitFor({ timeout: 15000 });
+  const batch = fixture.batches.find((b) => b.cards.some((c) => located.has(c.candidate_ref)));
+  await page.click('.br-batch[data-batch-id="' + batch.batch.batch_id + '"]');
+  await page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
+  for (let i = 0; i < batch.cards.length && !(await page.locator(".br-marker").count()); i += 1) {
+    await page.locator("#br-card-title").focus();
+    await page.keyboard.press("j");
+    await page.waitForTimeout(400);
+  }
+  await page.locator(".br-marker").waitFor({ timeout: 10000 });
+  const ref = await page.locator(".br-marker").getAttribute("data-ref");
+  return { ctx, page, errors, at: located.get(ref), ref };
+}
+const hashAt = (page, at) => page.waitForFunction(({ lat, lon }) => { const m = /map=([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/.exec(location.hash); return m && Math.abs(Number(m[2]) - lat) < 0.001 && Math.abs(Number(m[3]) - lon) < 0.001; }, at, { timeout: 10000 });
+const canvases = (page) => page.locator("canvas.maplibregl-canvas").count();
+
+for (const engine of ENGINES) {
+  for (const [label, size] of [["1280×800", LAPTOP], ["375×812", PHONE]]) {
+    test("e2, e3, e6 and e7 on the map (" + engine + ", " + label + "): Focus on, the panel fills the space between the bars and nothing of the site's chrome covers it; the small map draws the place with its marker at its centre; a tap on it returns to the big map on the place; screenshots with Focus on and off", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+      const t = await signedInOnCard(engine, size, true);
+      try {
+        const { page } = t;
+        assert.equal(await pressed(page), "true");
+        await page.locator("#br-inset canvas.maplibregl-canvas").waitFor({ timeout: 15000 });
+        assert.equal(await canvases(page), 2, "the big map and the small map");
+        const box = await between(page);
+        for (const k of ["top", "bottom", "left", "right"]) assert.ok(Math.abs(box.pane[k] - box.room[k]) <= 1, "the panel's " + k + " (" + Math.round(box.pane[k]) + ") is the room's (" + Math.round(box.room[k]) + ")");
+        assert.deepEqual(await coveredPoints(page), [], "nothing of the site's chrome covers the panel");
+        // the bars show: each visible piece of them is the element at its centre
+        const bars = await page.evaluate(() => [...document.querySelectorAll("#bottom-actions > *, #counts-bar")].filter((el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 8 && r.height > 8 && cs.visibility !== "hidden" && cs.display !== "none"; }).map((el) => { const r = el.getBoundingClientRect(); const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [el.id || el.className, Boolean(at && (at === el || el.contains(at)))]; }));
+        assert.ok(bars.some(([n]) => n === "counts-bar"), "the top bar shows");
+        assert.ok(bars.length >= 2, "the bottom bar shows");
+        for (const [n, ok] of bars) assert.ok(ok, n + " is uncovered");
+        // the marker at the small map's centre, the map centred on the place
+        await page.waitForFunction(() => document.querySelector(".br-inset-marker"));
+        const geo = await page.evaluate(() => { const m = document.querySelector("#br-inset-map").getBoundingClientRect(); const k = document.querySelector(".br-inset-marker").getBoundingClientRect(); return { mx: m.left + m.width / 2, my: m.top + m.height / 2, kx: k.left + k.width / 2, ky: k.top + k.height / 2, w: m.width, h: m.height }; });
+        assert.ok(Math.abs(geo.mx - geo.kx) <= 2 && Math.abs(geo.my - geo.ky) <= 2, "the marker is at the small map's centre (" + JSON.stringify(geo) + ")");
+        assert.equal(await page.locator("#br-inset").getAttribute("data-at"), t.at.lon + "," + t.at.lat);
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: join(OUT, "batch-review-r5-focus-on-" + size.viewport.width + "-" + engine + ".png") });
+        // the tap back: Focus off, the big map on the place
+        await page.click('[data-act="inset"]');
+        assert.equal(await pressed(page), "false");
+        await hashAt(page, t.at);
+        const m = await page.locator(".br-marker").boundingBox();
+        const pane = await page.locator(".br-pane").boundingBox();
+        if (size === LAPTOP) assert.ok(m.x + m.width <= pane.x, "the big map's marker is left of the panel");
+        else assert.ok(m.y + m.height <= pane.y, "the big map's marker is above the panel");
+        if (size === PHONE) {
+          // e4 on the map: the strip is clear of the pill and the notice
+          assert.equal(await intersects(page, "#counts-wrap", 0, pane.y), false, "the count pill is off the strip");
+          assert.equal(await intersects(page, "#map-banner", 0, pane.y), false, "the load notice is off the strip");
+          const bannerShown = await page.evaluate(() => !document.getElementById("map-banner").hidden);
+          assert.equal(await page.locator("#br-mapnote").isVisible(), bannerShown, "the panel carries the notice exactly when it stands");
+        }
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: join(OUT, "batch-review-r5-focus-off-" + size.viewport.width + "-" + engine + ".png") });
+        // e5: closing removes the small map
+        await page.click('.br-head [data-act="close"]');
+        assert.equal(await page.locator(".br-inset").count(), 0);
+        assert.equal(await canvases(page), 1, "only the big map's canvas is left");
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    });
+  }
+
+  test("e5 on the map (" + engine + "): a sign-out in another tab removes the small map with the panel", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+    const t = await signedInOnCard(engine, LAPTOP, true);
+    try {
+      await t.page.locator("#br-inset canvas.maplibregl-canvas").waitFor({ timeout: 15000 });
+      assert.equal(await canvases(t.page), 2);
+      const second = await t.ctx.newPage();
+      await second.goto(SITE + "/apps/global/sign-in.html");
+      await second.evaluate(() => localStorage.removeItem("powConvexAuth:v1"));
+      await t.page.waitForFunction(() => !document.querySelector(".br-pane") && !document.querySelector(".br-inset") && !document.body.classList.contains("br-focus"), null, { timeout: 3000, polling: "raf" });
+      assert.equal(await canvases(t.page), 1, "only the big map's canvas is left");
+      assert.deepEqual(t.errors, []);
+      await second.close();
+    } finally { await t.ctx.close(); }
+  });
+}
