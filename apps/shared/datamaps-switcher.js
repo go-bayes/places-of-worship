@@ -118,6 +118,13 @@
         cursor: pointer;
       }
       #dm-lead[hidden] { display: none; }
+      /* the census toggle as the lead row: lit whole in the action blue with
+         a check while the layer is on (white on it clears 4.5:1), quiet with
+         no check while it is off; its pressed state says which */
+      #dm-lead[aria-pressed] { justify-content: flex-start; }
+      #dm-lead[aria-pressed="true"] { background: #2b6fe6; border-color: #2b6fe6; color: #fff; }
+      #dm-lead[aria-pressed="false"] { background: transparent; border-color: rgba(255, 255, 255, 0.28); color: #e2e8f0; }
+      #dm-lead[aria-pressed="true"]:focus-visible { outline-color: #fff; }
       #dm-lead:focus-visible { outline: 3px solid #2b6fe6; outline-offset: 2px; }
       .dm-sr {
         position: absolute;
@@ -511,6 +518,19 @@
       const long = goTrigger.querySelector(".dm-label-long");
       const text = goTrigger.getAttribute("aria-label") || (long ? long.textContent : goTrigger.textContent);
       leadEl.textContent = String(text || "").replace(/\s+/g, " ").trim();
+      // the census toggle keeps its pressed state and, while on, its check
+      const pressed = goTrigger.getAttribute("aria-pressed");
+      if (pressed === "true" || pressed === "false") {
+        leadEl.setAttribute("aria-pressed", pressed);
+        if (pressed === "true") {
+          const check = document.createElement("span");
+          check.setAttribute("aria-hidden", "true");
+          check.textContent = "✓";
+          leadEl.prepend(check);
+        }
+      } else {
+        leadEl.removeAttribute("aria-pressed");
+      }
       const arrow = document.createElement("span");
       arrow.setAttribute("aria-hidden", "true");
       arrow.textContent = shell.classList.contains("offering") ? "→" : "";

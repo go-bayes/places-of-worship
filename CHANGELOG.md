@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### 2026-12-09 (the map's data-layer switches, the comparison's name and Pulotu out of view)
+
+- Data-layer switches. On every country page the census switch leads the census row under the top bar on every screen (it was shown on phones only), and the head of the open panel. While the layer is drawn the whole switch lights in the action blue with white words and a check, and its pressed state says so; off, it is the quiet pill with no check. The data maps pill's toggle at the bottom ("NZ Data"), and on a phone the first row of the country list that its cell opens, light and go quiet in step with it, replacing the on/off dot. White on the action blue is 4.65:1.
+- Data maps pill. The pill arms after a first press made while a map tile is still loading; before, such a press left it reading "Data Maps" for the rest of the visit.
+- Comparison. "Pin this view" is now "Compare this view with another", with the note "keeps this view's counts on this device; then move the map to the other view". "Compare and more" still opens on a desktop and starts folded on a phone, where opening it takes the summary sheet from about 60 to about 80 per cent of a 375 px screen's height.
+- Pulotu cultures. The panel counts the cultures in the view. A view holding none of the page's cultures shows "No Pulotu cultures in this view" and no counts and, where the view rests over another data country, offers that country's data map (below); moving back to the cultures restores the panel with the chosen measure and time point. Each time point's note is one complete sentence.
+- Census switch on a laptop. The switch ends the census row at its right edge whether the layer is on or off, and keeps its width (the check's room is kept while off), so a press never moves it from under the pointer. From 1151 px the row takes only the width left of the wordmark, and the measure and geography end in an ellipsis where they do not fit, so the switch stays on the screen with New Zealand's longest labels.
+- Pulotu panel away from its cultures. Where the view rests over another data country, the panel says "This view is in New Zealand, which has its own data map." with a button, "Open the New Zealand data map", that takes the data maps pill's offer, on a phone as on a laptop; before, it named a bottom-bar label a phone does not show.
+- Stamps. `region-map.min.js` and `region-map.min.css` at `20261214h`, `maplibre-flat.min.css` and `datamaps-switcher.js` at `20261214f`, and the service worker at `20261214h`.
+- Tests. `apps/regions/_shared/map-controls.test.cjs` and the portal kit's `browser/map-controls.node-test.mjs`, at laptop and 375 px sizes, and at 1024, 1151, 1205, 1280 and 1920 px with New Zealand's longest measure and geography.
+
 ### 2026-12-07 (the kit answers the basemap locally)
 
 - Portal kit. Every browser the kit starts (its browser tests, the timing table and `preview/try-it.mjs`) answers requests to the basemap host from a local stand-in, `tools/portal-kit/lib/maptiler-stub.mjs`: a minimal style, tile lists, empty vector tiles and glyphs, and one-pixel raster tiles. No kit browser contacts MapTiler: a test's own routes never see a basemap request, Chromium resolves no MapTiler host, and WebKit contexts go through a loopback proxy that answers the basemap host itself, including the map's service worker's requests. `browser/maptiler-stub.node-test.mjs` checks the main map and the contributor portal in Chromium and WebKit at laptop size and 375 px.
