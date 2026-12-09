@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 2026-12-09 (signed-in backdrop: Satellite at sign-in)
+
+- Signed-in backdrop. Anyone signed in on a public map page (a contributor correcting a record, a reviewer or the lead, on the preview or the kit) opens the map on Satellite where the site offers it, unless a backdrop they chose while signed in is kept on the device. The choice is made before the map's first style, so signing in, which returns to a fresh page, never loads a second style under the places: they draw once and stay clickable. The backdrop menu is outlined in the action blue from that switch until it is first opened or changed. A backdrop chosen in the menu, or with a batch-review card's Satellite button, holds across reloads and later sign-ins; signing out returns the site's default. Signed-out visitors see no change, even on a device holding a choice. Batch review's switch on opening a located card is unchanged. The RA guide's section on revising from the main map says so.
+- Portal kit. Browser tests s1 to s4 (`batch-review-satellite-sign-in.node-test.mjs`) run in Chromium and WebKit, and CI counts them; e9 expects a signed-in page on Satellite.
+- The runtime's stamp is `20261214s`, the panel's `20261214s`, and the service worker's version `20261214s`.
+
 ### 2026-12-09 (batch review: the Focus switch)
 
 - Batch review. A Focus switch beside the panel's close button gives the card the whole screen between the site's top bar and its bottom bar, at any width, with a small map of the place at the card's top at street zoom (120 px tall on a laptop and 88 px on a phone, so a phone's card has more room with Focus on than with Focus off; the map's credit lies over its top edge). The small map is a second, non-interactive map drawn from the big map's own style, made the first time it is needed and removed when the panel closes or the account signs out; where the map library or the style fails it shows the place's coordinates. A tap on it turns Focus off with the big map on the place. The switch's state is kept on the device: off by default on a laptop, on by default on a phone. With Focus off on a phone, the count pill and the load notice leave the strip of map above the panel while it is open, and the panel carries the notice's words and its Retry.

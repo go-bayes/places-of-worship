@@ -586,6 +586,21 @@ function dotRingWidthExpression(width, hollow, later = null) {
   return ["interpolate", ["linear"], ["zoom"], 6, hollowAt(hollow * 0.55), 9, hollowAt(hollow * 0.8), 11, hollowAt(hollow)];
 }
 
+// development switch: the panels, the map's sign-in control and every backend
+// call stay inert unless the configured backend is the evidence kit's
+// loopback backend (the kit's server rewrites this address in the copy it
+// serves) or a backend named in POW_PANEL_BACKENDS. the committed list is
+// empty, and the live backend is refused even when listed. on cloudflare's
+// branch preview hosts alone (one label under places-of-worship.pages.dev)
+// the panel uses the preview backend, which holds synthetic places only;
+// every other host, religionmap.org included, keeps the committed backend
+const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
+const POW_PANEL_BACKENDS = [];
+// a branch alias host only: one label under places-of-worship.pages.dev that
+// is not an eight-hex deployment hash (cloudflare gives every deployment,
+// production included, such a hash host)
+const POW_PANEL_PREVIEW = { backend: "https://bold-fly-61.convex.cloud", host: /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/ };
+
 const basemapSelect = document.getElementById("basemapSelect");
 const hasMaptilerKey = Boolean(MAPTILER_API_KEY && !MAPTILER_API_KEY.includes("REPLACE_WITH_MAPTILER_KEY"));
 // keyless fallback basemap: openstreetmap standard tiles replaced the
@@ -665,9 +680,23 @@ const DEFAULT_BASEMAP_ID = "backdrop";
 const defaultBasemapId = hasMaptilerKey
   ? (basemapOptions.some((s) => s.id === DEFAULT_BASEMAP_ID) ? DEFAULT_BASEMAP_ID : BACKDROP_BASEMAP_ID)
   : cartoStyle.id;
-let activeBasemapId = defaultBasemapId;
+// the backdrop a signed-in person opens on: the one they chose while
+// signed in (the panel keeps it on this device), else Satellite where the
+// site offers it. signing in returns to a fresh page, so the choice is made
+// here, before the first style: the map never loads a second style under
+// the places at sign-in. signed out, the site's default
+const POW_BACKDROP_CHOICE_KEY = "powBackdropChoice:v1";
+function signedInBasemapId() {
+  if (!hasMaptilerKey || !powSessionSaved()) return null;
+  let chosen = null;
+  try { chosen = localStorage.getItem(POW_BACKDROP_CHOICE_KEY); } catch {}
+  if (chosen && basemapOptions.some((s) => s.id === chosen)) return chosen;
+  return basemapOptions.some((s) => s.id === "satellite") ? "satellite" : null;
+}
+const openingBasemapId = signedInBasemapId() || defaultBasemapId;
+let activeBasemapId = openingBasemapId;
 
-const initialBasemap = basemapOptions.find((s) => s.id === defaultBasemapId) || cartoStyle;
+const initialBasemap = basemapOptions.find((s) => s.id === openingBasemapId) || cartoStyle;
 const initialStyle = initialBasemap.style || initialBasemap.url || cartoStyle.style;
 
 // the layers of a basemap style that draw an icon or a pattern from its
@@ -2806,7 +2835,7 @@ function initBasemapSelect() {
     option.textContent = style.label;
     basemapSelect.appendChild(option);
   });
-  basemapSelect.value = defaultBasemapId;
+  basemapSelect.value = openingBasemapId;
   // No need to setStyle here; initial style is already chosen above.
   basemapSelect.addEventListener("change", (event) => {
     const selected = basemapOptions.find((style) => style.id === event.target.value);
@@ -2886,20 +2915,8 @@ function coordsFromFeature(feature, fallbackLngLat) {
 // origin, by the contributor portal or the map's own sign-in page, loads the
 // panel module once the map is idle. signed out, nothing more loads and no
 // request is made; the card and its links stay as they are
-// development switch: the panels, the map's sign-in control and every backend
-// call stay inert unless the configured backend is the evidence kit's
-// loopback backend (the kit's server rewrites this address in the copy it
-// serves) or a backend named in POW_PANEL_BACKENDS. the committed list is
-// empty, and the live backend is refused even when listed. on cloudflare's
-// branch preview hosts alone (one label under places-of-worship.pages.dev)
-// the panel uses the preview backend, which holds synthetic places only;
-// every other host, religionmap.org included, keeps the committed backend
-const POW_PANEL_BACKEND = "https://pastel-goshawk-398.convex.cloud";
-const POW_PANEL_BACKENDS = [];
-// a branch alias host only: one label under places-of-worship.pages.dev that
-// is not an eight-hex deployment hash (cloudflare gives every deployment,
-// production included, such a hash host)
-const POW_PANEL_PREVIEW = { backend: "https://bold-fly-61.convex.cloud", host: /^(?![0-9a-f]{8}\.)[a-z0-9-]+\.places-of-worship\.pages\.dev$/ };
+// (the development switch, POW_PANEL_BACKEND and the preview host, sit
+// above the basemaps, which read the saved session before the first style)
 // the session the map's panel keeps: on a branch preview host, its own key,
 // which the contributor portals (powConvexAuth:v1) never read, so a preview
 // token never reaches a portal page and the portals open signed out there
@@ -2924,7 +2941,7 @@ let powPanelLoad = null;
 let powLastPlace = null;
 function powPanel() {
   if (!powPanelLoad && powSessionSaved()) {
-    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261214h", new URL(SHARED_BASE, location.href)).href)
+    powPanelLoad = import(new URL("../global/panel/panel.js?v=20261214s", new URL(SHARED_BASE, location.href)).href)
       .then((m) => m.start({ backend: powPanelBackend(), sessionKey: powSessionKey(), map, maplibregl, trackPlacePopup, openPlace: handlePlaceFeatureClick, placesLayer: LAYERS.places, renderContributeRoutes }))
       // a card already open when the panel arrives (one restored with the
       // page, say) gets its panel too

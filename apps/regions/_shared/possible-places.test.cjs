@@ -488,7 +488,7 @@ function interactiveMap(rendered, isMobile) {
     requestAnimationFrame: (fn) => fn(),
     setTimeout: (fn) => queued.push(fn),
     basemapSelect: select, basemapOptions: [{ id: "light" }, { id: "satellite", style: {} }],
-    defaultBasemapId: "light", activeBasemapId: "light", setTerrainStateFromBasemap() {},
+    defaultBasemapId: "light", openingBasemapId: "light", activeBasemapId: "light", setTerrainStateFromBasemap() {},
     watchBasemapStyle() {}, maptilerFallbackDone: false,
     updateTerrainToggleAvailability() {}, filtersBootstrapped: false,
     censusState: { enabled: true, year: 2000 }, activeDomainId: "religion", censusPanelOpen: false, censusLayerOff: () => false,

@@ -44,10 +44,11 @@ export function requiredTests(engine, suite = "preview") {
 // case aside
 // round 3 added c1 to c10 (batch-review-r3.node-test.mjs), round 4 d1 to d5
 // (batch-review-r4.node-test.mjs), round 5 e1 to e7, the Focus switch
-// (batch-review-r5.node-test.mjs)
-export const BATCH_REVIEW_CRITERIA = Object.freeze(["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15", "a16", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "d1", "d2", "d3", "d4", "d5", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14"]);
+// (batch-review-r5.node-test.mjs), and s1 to s4 the backdrop at sign-in
+// (batch-review-satellite-sign-in.node-test.mjs)
+export const BATCH_REVIEW_CRITERIA = Object.freeze(["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15", "a16", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "d1", "d2", "d3", "d4", "d5", "e1", "e2", "e3", "e4", "e5", "e6", "e7", "e8", "e9", "e10", "e11", "e12", "e13", "e14", "s1", "s2", "s3", "s4"]);
 export function criteriaOf(title) {
-  const lead = /^\s*([acde]\d+(?:\s*(?:,|and|&)\s*[acde]\d+)*)(?![0-9])\b/i.exec(title);
+  const lead = /^\s*([acdes]\d+(?:\s*(?:,|and|&)\s*[acdes]\d+)*)(?![0-9])\b/i.exec(title);
   return lead ? lead[1].toLowerCase().split(/\s*(?:,|and|&)\s*/) : [];
 }
 

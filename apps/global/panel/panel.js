@@ -576,14 +576,21 @@ export async function start(host) {
   document.body.dataset.powRoles = session.roles.join(" ");
 
   // the backdrop a signed-in person chooses in the menu is kept on this
-  // device; batch review opens its cards on it, or on Satellite while there
-  // is none (the switch happens there, not at sign-in, so signing in never
-  // reloads the map's style under the places). opening or changing the menu
-  // clears batch review's outline on it. signing out reloads the page, which
+  // device. a signed-in page opens on it, or on Satellite while there is
+  // none (region-map.js chooses before the map's first style, so signing in,
+  // which returns to a fresh page, never reloads the style under the places);
+  // batch review opens its cards on it too. from that switch to Satellite the
+  // menu is outlined in the action blue until it is first opened or changed,
+  // so the way to another backdrop shows. signing out reloads the page, which
   // opens on the site's default
   {
     const sel = document.getElementById("basemapSelect");
     if (sel instanceof HTMLSelectElement) {
+      /** @type {string | null} */
+      let chosen = null;
+      let seen = false;
+      try { chosen = localStorage.getItem(BACKDROP_CHOICE_KEY); seen = localStorage.getItem(BACKDROP_SEEN_KEY) === "1"; } catch {}
+      if (sel.value === "satellite" && !chosen && !seen) sel.classList.add("pow-backdrop-auto");
       const markSeen = () => {
         sel.classList.remove("pow-backdrop-auto");
         try { localStorage.setItem(BACKDROP_SEEN_KEY, "1"); } catch {}

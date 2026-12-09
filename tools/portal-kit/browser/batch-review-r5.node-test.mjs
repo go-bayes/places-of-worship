@@ -633,10 +633,10 @@ for (const engine of ENGINES) {
 }
 
 // ---- the backdrop once signed in (e9, e10), on the global map against the kit's backend
-// signing in leaves the backdrop alone; batch review's first located card
-// switches to Satellite and outlines the backdrop menu until it is opened or
-// changed; a backdrop chosen in the menu holds across a reload and the next
-// card; signing out returns to the site's default
+// a signed-in page opens on Satellite and outlines the backdrop menu until it
+// is opened or changed; batch review's first located card opens on it; a
+// backdrop chosen in the menu holds across a reload and the next card;
+// signing out returns to the site's default
 const BACKDROP_KEYS = ["powBackdropChoice:v1", "powBackdropSeen:v1"];
 async function mapPage(engine, size = LAPTOP) {
   const loaded = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", FIXTURE_FILE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
@@ -678,7 +678,7 @@ async function openCard(page, size = LAPTOP) {
 }
 
 for (const engine of ENGINES) {
-  test("e9 (" + engine + "): signed out, and on signing in, the map keeps the site's default backdrop; batch review's first located card switches it to Satellite, presses the card's Satellite and outlines the backdrop menu; closing the panel puts the backdrop back and clears the outline; signing out leaves the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+  test("e9 (" + engine + "): signed out the map keeps the site's default backdrop; signing in opens it on Satellite with the backdrop menu outlined; batch review's first located card stays on Satellite with the card's Satellite pressed; closing the panel keeps Satellite; signing out returns the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
     const t = await mapPage(engine);
     try {
       const { page } = t;
@@ -691,8 +691,8 @@ for (const engine of ENGINES) {
       await signIn(page);
       await page.waitForTimeout(800);
       const signed = await menu(page);
-      assert.equal(signed.value, out.value, "signing in leaves the backdrop alone, so the places never reload under the first click");
-      assert.equal(signed.outlined, false);
+      assert.equal(signed.value, "satellite", "a signed-in page opens on Satellite");
+      assert.equal(signed.outlined, true, "the menu is outlined from the switch");
       // a card at street zoom on Satellite: its button pressed; the tile requests it makes, counted
       const tiles = [];
       const count = (r) => { if (isMaptilerUrl(r.url()) && /\/tiles\//.test(r.url())) tiles.push(r.url().split("?")[0]); };
@@ -701,16 +701,15 @@ for (const engine of ENGINES) {
       await page.waitForTimeout(2500);
       page.context().off("request", count);
       const on = await menu(page);
-      assert.equal(on.value, "satellite", "the first located card switches to Satellite");
-      assert.equal(on.outlined, true, "the menu is outlined after the switch");
+      assert.equal(on.value, "satellite", "the first located card is on Satellite");
+      assert.equal(on.outlined, true, "the menu stays outlined until it is used");
       assert.equal(on.outline, "solid");
       assert.equal(await page.locator('[data-act="satellite"]').getAttribute("aria-pressed"), "true");
       writeFileSync(join(OUT, "batch-review-r5-satellite-tiles-" + engine + ".txt"), "basemap tile requests from opening batch review to the first located card at zoom 17, Satellite (kit stand-in, 1280x800): " + tiles.length + " (" + new Set(tiles).size + " distinct)\n" + [...new Set(tiles)].join("\n") + "\n");
-      // closing the panel: the backdrop as it was, the outline gone
+      // closing the panel: the backdrop the page opened on
       await page.click('.br-head [data-act="close"]');
       const closed = await menu(page);
-      assert.equal(closed.value, out.value);
-      assert.equal(closed.outlined, false);
+      assert.equal(closed.value, "satellite");
       // signing out: the page opens on the site's default
       await page.click("#contribute-toggle");
       await page.locator("#pow-sign-out").click();
