@@ -157,7 +157,7 @@ const title = (page) => page.locator("#br-card-title").innerText();
 
 for (const engine of ENGINES) {
   for (const [label, size] of [["1280×800", LAPTOP], ["375×812", PHONE]]) {
-    test(`d1 and d2 (${engine}, ${label})` + ": a card with a point moves the map to it at street zoom with a marker, padded clear of the panel, on the streets backdrop; Satellite and Street View; a flagged or private card leaves the map; Batches and closing put the map and its backdrop back", { skip: absent(engine) }, async () => {
+    test(`d1 and d2 (${engine}, ${label})` + ": a card with a point moves the map to it at street zoom with a marker, padded clear of the panel, on the satellite backdrop; Satellite and Street View; a flagged or private card leaves the map; Batches and closing put the map and its backdrop back", { skip: absent(engine) }, async () => {
       const t = await open(engine, size);
       try {
         await openPanel(t.page);
@@ -182,7 +182,7 @@ for (const engine of ENGINES) {
           assert.ok(y < pane.y, `the point (at ${Math.round(y)} px) is above the panel`);
         }
         assert.equal(await t.page.locator('.br-marker[data-ref="synth-a:c1"]').count(), 1, "a marker at the card");
-        assert.equal(await backdrop(t.page), "streets", "streets and labels at card zoom");
+        assert.equal(await backdrop(t.page), "satellite", "Satellite at card zoom");
         // the Street View link out, built from the point
         const sv = t.page.locator('[data-link="streetview"]');
         assert.equal(await sv.getAttribute("href"), "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=-40.010000,170.010000");
@@ -191,12 +191,12 @@ for (const engine of ENGINES) {
         assert.match(await sv.getAttribute("rel"), /noreferrer/);
         // Satellite on and off, on the site's own backdrop menu
         const sat = t.page.locator('[data-act="satellite"]');
-        assert.equal(await sat.getAttribute("aria-pressed"), "false");
-        await sat.click();
-        assert.equal(await backdrop(t.page), "satellite");
         assert.equal(await sat.getAttribute("aria-pressed"), "true");
         await sat.click();
         assert.equal(await backdrop(t.page), "streets");
+        assert.equal(await sat.getAttribute("aria-pressed"), "false");
+        await sat.click();
+        assert.equal(await backdrop(t.page), "satellite");
         // the next card moves the map and the marker with it
         await t.page.locator("#br-card-title").focus();
         await t.page.keyboard.press("j");
@@ -245,7 +245,7 @@ for (const engine of ENGINES) {
         // closing from a card: the map back too
         await t.page.click('[data-view="batches"]');
         await openBatch(t.page, "synth-a batch-01");
-        assert.equal(await backdrop(t.page), "streets");
+        assert.equal(await backdrop(t.page), "satellite");
         await t.page.click('.br-head [data-act="close"]');
         assert.equal(await t.page.locator(".br-pane").count(), 0);
         const closed = (await mapCalls(t.page)).at(-1);

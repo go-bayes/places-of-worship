@@ -170,3 +170,6 @@ fieldset.pow-field > legend { padding: 0 4px; font-size: var(--fs-chrome); color
 /* a typed name, confirmed on its own before Accept */
 .pow-name-confirm { border: 1px solid var(--caution); border-radius: var(--r-md); padding: 4px 8px; margin: 6px 0; font-size: var(--fs-chrome); }
 .pow-name-confirm[data-name-confirm="confirmed"] { border-color: var(--action); }
+/* the backdrop menu after the switch to Satellite on sign-in: outlined in the
+   action blue until it is first opened or changed */
+#basemapSelect.pow-backdrop-auto { outline: 2px solid var(--action); outline-offset: 2px; border-radius: var(--r-sm); }

@@ -10,7 +10,7 @@
 // global map against the kit's own backend. synthetic data only
 import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { KEYS_PATH } from "../lib/backend.mjs";
@@ -65,7 +65,8 @@ function watchBasemap(ctx) {
       basemapHits.push({ url, stub, fromWorker: Boolean(res && res.fromServiceWorker()) });
     }).catch(() => { basemapHits.push({ url, stub: false, how: "no response" }); }));
   });
-  ctx.on("requestfailed", (r) => { if (isMaptilerUrl(r.url())) basemapHits.push({ url: r.url().split("?")[0], stub: false, how: "failed " + (r.failure() && r.failure().errorText) }); });
+  // a request the page itself cancelled (a style replaced while it loads) is not one that left
+  ctx.on("requestfailed", (r) => { if (isMaptilerUrl(r.url()) && !/ABORTED|cancelled/i.test((r.failure() && r.failure().errorText) || "")) basemapHits.push({ url: r.url().split("?")[0], stub: false, how: "failed " + (r.failure() && r.failure().errorText) }); });
 }
 
 // ---- the harness: the site's top bar (the count pill), its load notice, a
@@ -502,6 +503,120 @@ for (const engine of ENGINES) {
       assert.equal(await canvases(t.page), 1, "only the big map's canvas is left");
       assert.deepEqual(t.errors, []);
       await second.close();
+    } finally { await t.ctx.close(); }
+  });
+}
+
+// ---- the backdrop on sign-in (e9, e10), on the global map against the kit's backend
+// signed out the map keeps the site's default; signing in switches to
+// Satellite, outlines the backdrop menu until it is opened or changed, and a
+// card shows Satellite pressed; a backdrop chosen in the menu holds across a
+// reload and the next card; signing out returns to the site's default
+const BACKDROP_KEYS = ["powBackdropChoice:v1", "powBackdropSeen:v1"];
+async function mapPage(engine, size = LAPTOP) {
+  const loaded = spawnSync(process.execPath, [IMPORT_ENTRY, "--file", FIXTURE_FILE], { cwd: ROOT, encoding: "utf8", env: { ...process.env, CONVEX_DEPLOYMENT: "", CONVEX_DEPLOY_KEY: "", CONVEX_URL: "" } });
+  assert.equal(loaded.status, 0, loaded.stdout + loaded.stderr);
+  const ctx = await browsers[engine].newContext(size);
+  watchBasemap(ctx);
+  await ctx.route((url) => HOSTED.test(url.hostname), (route) => { liveAttempts.push(route.request().url()); return route.abort(); });
+  await ctx.addInitScript(([k, v]) => { try { localStorage.setItem(k, v); } catch {} }, [FOCUS_KEY, "off"]);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  return { ctx, page, errors };
+}
+const MAP_AT = "/apps/global/#map=16/-41.2780/174.7790";
+async function signIn(page) {
+  await page.goto(SITE + "/apps/global/sign-in.html?return=" + encodeURIComponent(SITE + MAP_AT));
+  await page.click('button[data-subject="kit-lead"]');
+  await page.waitForURL(/\/apps\/global\//);
+  await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+  const note = page.locator("#onboard-dismiss");
+  if (await note.isVisible().catch(() => false)) await note.click();
+}
+const menu = (page) => page.evaluate(() => { const s = document.getElementById("basemapSelect"); return { value: s.value, outlined: s.classList.contains("pow-backdrop-auto"), outline: getComputedStyle(s).outlineStyle, options: [...s.options].map((o) => o.value) }; });
+async function openCard(page) {
+  const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
+  const located = new Set(fixture.batches.flatMap((b) => b.cards).filter((c) => c.card && c.card.location && c.card.tiles === "allowed" && !(c.flags || []).length).map((c) => c.candidate_ref));
+  await page.click("#contribute-toggle");
+  await page.locator("#pow-batch-review-open").click();
+  await page.locator(".br-batch").first().waitFor({ timeout: 15000 });
+  const batch = fixture.batches.find((b) => b.cards.some((c) => located.has(c.candidate_ref)));
+  await page.click('.br-batch[data-batch-id="' + batch.batch.batch_id + '"]');
+  await page.waitForFunction(() => document.querySelector(".br-card")?.getAttribute("data-full") === "true", null, { timeout: 15000 });
+  for (let i = 0; i < batch.cards.length && !(await page.locator(".br-marker").count()); i += 1) {
+    await page.locator("#br-card-title").focus();
+    await page.keyboard.press("j");
+    await page.waitForTimeout(400);
+  }
+  await page.locator(".br-marker").waitFor({ timeout: 10000 });
+}
+
+for (const engine of ENGINES) {
+  test("e9 (" + engine + "): signed out the map keeps the site's default backdrop; signing in switches it to Satellite and outlines the backdrop menu; a card shows Satellite pressed; signing out returns to the default", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+    const t = await mapPage(engine);
+    try {
+      const { page } = t;
+      await page.goto(SITE + MAP_AT);
+      await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true, null, { timeout: 45000 });
+      const out = await menu(page);
+      assert.ok(out.options.includes("satellite"), "the kit's site offers Satellite (" + out.options.join(", ") + ")");
+      assert.notEqual(out.value, "satellite", "signed out: the site's default, not Satellite");
+      assert.equal(out.outlined, false);
+      await signIn(page);
+      await page.waitForFunction(() => document.getElementById("basemapSelect").value === "satellite", null, { timeout: 10000 });
+      const on = await menu(page);
+      assert.equal(on.outlined, true, "the menu is outlined after the switch");
+      assert.equal(on.outline, "solid");
+      // a card at street zoom on Satellite: its button pressed; the tile requests it makes, counted
+      const tiles = [];
+      const count = (r) => { if (isMaptilerUrl(r.url()) && /\/tiles\//.test(r.url())) tiles.push(r.url().split("?")[0]); };
+      page.context().on("request", count);
+      await openCard(page);
+      await page.waitForTimeout(2500);
+      page.context().off("request", count);
+      assert.equal(await page.locator('[data-act="satellite"]').getAttribute("aria-pressed"), "true");
+      assert.equal((await menu(page)).value, "satellite");
+      writeFileSync(join(OUT, "batch-review-r5-satellite-tiles-" + engine + ".txt"), "basemap tile requests from opening batch review to the first located card at zoom 17, Satellite (kit stand-in, 1280x800): " + tiles.length + " (" + new Set(tiles).size + " distinct)\n" + [...new Set(tiles)].join("\n") + "\n");
+      // signing out: the page opens on the site's default again, with no outline
+      await page.click('.br-head [data-act="close"]');
+      await page.click("#contribute-toggle");
+      await page.locator("#pow-sign-out").click();
+      await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && !document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+      await page.waitForTimeout(500);
+      const after = await menu(page);
+      assert.equal(after.value, out.value, "signed out: the backdrop from before signing in");
+      assert.equal(after.outlined, false);
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test("e10 (" + engine + "): a backdrop chosen in the menu while signed in clears the outline and holds across a reload and the next card", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+    const t = await mapPage(engine);
+    try {
+      const { page } = t;
+      await signIn(page);
+      await page.waitForFunction(() => document.getElementById("basemapSelect").value === "satellite", null, { timeout: 10000 });
+      assert.equal((await menu(page)).outlined, true);
+      await page.selectOption("#basemapSelect", "streets");
+      const chosen = await menu(page);
+      assert.equal(chosen.value, "streets");
+      assert.equal(chosen.outlined, false, "the outline clears once the menu is changed");
+      assert.deepEqual(await page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), BACKDROP_KEYS), ["streets", "1"]);
+      await page.reload();
+      await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+      await page.waitForTimeout(800);
+      const again = await menu(page);
+      assert.equal(again.value, "streets", "the choice holds across a reload");
+      assert.equal(again.outlined, false);
+      await openCard(page);
+      assert.equal((await menu(page)).value, "streets", "a card keeps the choice");
+      assert.equal(await page.locator('[data-act="satellite"]').getAttribute("aria-pressed"), "false");
+      await page.locator("#br-card-title").focus();
+      await page.keyboard.press("j");
+      await page.waitForTimeout(600);
+      assert.equal((await menu(page)).value, "streets", "and so does the next card");
+      assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
 }

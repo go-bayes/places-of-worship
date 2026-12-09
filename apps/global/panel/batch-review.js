@@ -907,6 +907,8 @@ export async function openBatchReview(host) {
     restore(card.ref, keep || drafts[card.ref]);
     wireCard(card);
     showOnMap(card);
+    // the first card may have just switched the backdrop to Satellite
+    body.querySelector('[data-act="satellite"]')?.setAttribute("aria-pressed", String(satelliteState() === true));
     prefetch(index + 1);
     if (!card.full) prefetch(index);
     try { if (localStorage.getItem(DETAILS_KEY) === "open") /** @type {HTMLDetailsElement} */ (body.querySelector("#br-details")).open = true; } catch {}
@@ -994,7 +996,10 @@ export async function openBatchReview(host) {
     const sel = backdropSelect();
     if (!sel || sel.value === id || !hasBackdrop(id)) return;
     sel.value = id;
-    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    // the panel's own switch, not the person's choice (panel.js keeps a choice)
+    const ev = new Event("change", { bubbles: true });
+    Object.assign(ev, { powAuto: true });
+    sel.dispatchEvent(ev);
   }
   // whether Satellite is on (null when the site offers no satellite backdrop)
   const satelliteState = () => (hasBackdrop("satellite") && host.map ? backdropSelect()?.value === "satellite" : null);
@@ -1015,9 +1020,13 @@ export async function openBatchReview(host) {
     try {
       camera = { center: m.getCenter(), zoom: m.getZoom(), bearing: m.getBearing ? m.getBearing() : 0, pitch: m.getPitch ? m.getPitch() : 0, padding: m.getPadding ? m.getPadding() : undefined };
     } catch { camera = null; }
-    // streets and labels at card zoom, from the site's own backdrops
+    // Satellite at card zoom, from the site's own backdrops, unless the person
+    // has chosen a backdrop in the menu (panel.js keeps that choice)
     const sel = backdropSelect();
-    if (sel && backdropWas === null && sel.value !== "streets" && sel.value !== "satellite" && hasBackdrop("streets")) { backdropWas = sel.value; setBackdrop("streets"); }
+    /** @type {string | null} */
+    let chosen = null;
+    try { chosen = localStorage.getItem("powBackdropChoice:v1"); } catch {}
+    if (sel && backdropWas === null && !chosen && sel.value !== "satellite" && hasBackdrop("satellite")) { backdropWas = sel.value; setBackdrop("satellite"); }
   }
   function dropMarker() { try { marker?.remove(); } catch {} marker = null; }
   // the map back where it was before the first card moved it
