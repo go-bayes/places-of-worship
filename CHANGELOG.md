@@ -6,7 +6,7 @@
 
 - Batch review. A Focus switch beside the panel's close button gives the card the whole screen between the site's top bar and its bottom bar, at any width, with a small map of the place (120 px tall) at the card's top at street zoom. The small map is a second, non-interactive map drawn from the big map's own style, made the first time it is needed and removed when the panel closes or the account signs out; where the map library or the style fails it shows the place's coordinates. A tap on it turns Focus off with the big map on the place. The switch's state is kept on the device: off by default on a laptop, on by default on a phone. With Focus off on a phone, the count pill and the load notice leave the strip of map above the panel while it is open, and the panel carries the notice's words and its Retry.
 - Portal kit. Round-5 browser tests (e1 to e7, `batch-review-r5.node-test.mjs`) run in Chromium and WebKit, and CI counts them; the round-4 layout tests store Focus off.
-- The runtime's stamp is `20261214c`, the batch-review module and its style `20261209r5a`, and the service worker's version `20261214c`.
+- The runtime's stamp is `20261214d`, the batch-review module `20261209r5b` and its style `20261209r5a`, and the service worker's version `20261214d`. On opening a card, the card scrolls no further than the first line under its pinned title, so Street View and the first why line are never tucked beneath it (e8).
 
 ### 2026-12-09 (batch review: repairs to the map, paging, contrast, layout and labels)
 
