@@ -14,7 +14,7 @@
 // hands over its own backend call; the backend checks the role and the
 // batch's review location on every write.
 
-const CSS_FILE = "./batch-review.css?v=20261209r5a";
+const CSS_FILE = "./batch-review.css?v=20261209r5b";
 // decision keys are ignored this long after a card appears (as the local screen)
 export const SETTLE_MS = 300;
 // said when an answer is given before the card's guide has arrived; cleared when it does
@@ -639,7 +639,13 @@ export async function openBatchReview(host) {
   let byPointer = false;
   const onPointer = () => { byPointer = true; };
   const onAnyKey = () => { byPointer = false; pane.querySelectorAll(".br-focus-quiet").forEach((el) => el.classList.remove("br-focus-quiet")); };
+  // set once the panel closes: a page or a card still loading then draws
+  // nothing, makes no small map and never moves the map
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
+    opening += 1;
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("keydown", onAnyKey, true);
     document.removeEventListener("pointerdown", onPointer, true);
@@ -805,7 +811,7 @@ export async function openBatchReview(host) {
       try {
         page = await api.batchCardsPage(b.batch_id, after, painted || after !== null ? PAGE_CARDS : FIRST_PAGE);
       } catch (err) {
-        if (token !== opening) { done(); return; }
+        if (closed || token !== opening) { done(); return; }
         const text = `The cards did not load: ${err instanceof Error ? err.message : String(err)}`;
         if (!painted) body.innerHTML = `<p class="pow-error" role="alert">${esc(text)}</p>`;
         else say(`${text}. Reopen the batch to load the rest.`, "error");
@@ -813,7 +819,7 @@ export async function openBatchReview(host) {
         done();
         return;
       }
-      if (token !== opening || batch !== b) { done(); return; }
+      if (closed || token !== opening || batch !== b) { done(); return; }
       const here = painted && cards[index] ? cards[index].ref : null;
       const fresh = page.rows.map((r) => cardView(r, b));
       for (const c of fresh) if (c.full) full.set(c.ref, c);
@@ -894,7 +900,7 @@ export async function openBatchReview(host) {
 
   /** @param {boolean} [refill] the same card again, now complete */
   function renderCard(refill = false) {
-    if (!batch) return;
+    if (closed || !batch) return;
     if (!cards.length) { body.innerHTML = '<p class="pow-muted">This batch has no cards.</p>'; return; }
     index = Math.max(0, Math.min(index, cards.length - 1));
     const slim = cards[index];
@@ -973,8 +979,11 @@ export async function openBatchReview(host) {
     const below = (/** @type {HTMLElement | null} */ el) => (el ? el.getBoundingClientRect().top - view.top - topH - 2 : need);
     // on a laptop, never past the first line under the pinned top, so nothing
     // is tucked beneath it; on a phone a guide too tall for the screen scrolls
-    // beneath the pinned top, so its last line clears the question box
-    const room = window.matchMedia(PHONE_MEDIA).matches ? need : below(first);
+    // beneath the pinned top, so its last line clears the question box, while
+    // one that nearly fits (within 8 px, the line's foot at the box's edge)
+    // keeps Street View and the guide's heading in view
+    const cap = below(first);
+    const room = window.matchMedia(PHONE_MEDIA).matches && need - cap > 8 ? need : cap;
     body.scrollTop += Math.max(0, Math.min(need, room));
   }
 
@@ -1017,7 +1026,7 @@ export async function openBatchReview(host) {
     return { top: Math.min(64, Math.max(8, Math.round(r.top / 3))), left: 24, right: 24, bottom: Math.max(16, Math.round(H - r.top + 12)) };
   }
   function keepCamera() {
-    if (camera || !host.map) return;
+    if (closed || camera || !host.map) return;
     const m = host.map;
     try {
       camera = { center: m.getCenter(), zoom: m.getZoom(), bearing: m.getBearing ? m.getBearing() : 0, pitch: m.getPitch ? m.getPitch() : 0, padding: m.getPadding ? m.getPadding() : undefined };
@@ -1057,14 +1066,17 @@ export async function openBatchReview(host) {
   }
   /** @param {Card} card */
   function showOnMap(card) {
+    if (closed) return;
     dropMarker();
-    insetFor(card);
     const m = host.map;
-    if (!m) return;
+    if (!m) { insetFor(null); return; }
     const state = mapState(card);
     try {
       if (state.tiles && card.location) {
         keepCamera();
+        // the small map once the backdrop switch is asked for, so it is made
+        // on the new backdrop rather than drawn on the old one and reloaded
+        insetFor(card);
         const at = [card.location.longitude, card.location.latitude];
         const maxZoom = typeof m.getMaxZoom === "function" ? Number(m.getMaxZoom()) : STREET_ZOOM;
         m.jumpTo({ center: at, zoom: Math.min(STREET_ZOOM, Number.isFinite(maxZoom) ? maxZoom : STREET_ZOOM), bearing: 0, pitch: 0, padding: cameraPadding() });
@@ -1077,6 +1089,7 @@ export async function openBatchReview(host) {
         }
         return;
       }
+      insetFor(null);
       // no point: the municipality's located cards, where the map may show them
       if (!card.location && !card.coordinatesPrivate && state.why.includes("no location") && card.municipality) {
         const near = [...full.values()].filter((c) => c.municipality === card.municipality && c.location && mapState(c).tiles).map((c) => /** @type {{ latitude: number, longitude: number }} */ (c.location));
@@ -1099,6 +1112,7 @@ export async function openBatchReview(host) {
   // before the batch moved the map. History, Sign-off, the end of Needs you
   // and a card whose point may not be shown all show it
   function showBatch() {
+    if (closed) return;
     dropMarker();
     insetFor(null);
     const m = host.map;
@@ -1111,10 +1125,18 @@ export async function openBatchReview(host) {
     } catch {}
   }
   // Satellite: the site's satellite backdrop on, or back to streets
+  // the person's own choice, as in the menu (which a phone does not show):
+  // panel.js keeps it on this device, so later cards and a reload open on
+  // it, and the menu's outline clears
   function toggleSatellite() {
-    const on = backdropSelect()?.value === "satellite";
-    if (!on && backdropWas === null) { const sel = backdropSelect(); if (sel) backdropWas = sel.value; }
-    setBackdrop(on ? "streets" : "satellite");
+    const sel = backdropSelect();
+    const on = sel?.value === "satellite";
+    const want = on ? "streets" : "satellite";
+    if (!sel || !hasBackdrop(want)) return;
+    if (!on && backdropWas === null) backdropWas = sel.value;
+    sel.value = want;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+    sel.classList.remove("pow-backdrop-auto");
     const btn = body.querySelector('[data-act="satellite"]');
     if (btn) btn.setAttribute("aria-pressed", String(!on));
   }
@@ -1228,7 +1250,7 @@ export async function openBatchReview(host) {
   // point the map may show; otherwise it is hidden
   /** @param {Card | null} card */
   function insetFor(card) {
-    const show = Boolean(focus && card && host.map && card.location && !card.coordinatesPrivate && mapState(card).tiles);
+    const show = Boolean(!closed && focus && card && host.map && card.location && !card.coordinatesPrivate && mapState(card).tiles);
     insetBox.hidden = !show;
     if (!show || !card || !card.location) return;
     /** @type {[number, number]} */
@@ -1273,6 +1295,7 @@ export async function openBatchReview(host) {
   function onBigStyle() {
     clearTimeout(insetWait);
     insetWait = 0;
+    if (closed) return;
     const card = shownCard();
     if (!inset) { if (card && !insetBox.hidden) insetFor(card); return; }
     if (inset.failed || !inset.map || typeof inset.map.setStyle !== "function") return;

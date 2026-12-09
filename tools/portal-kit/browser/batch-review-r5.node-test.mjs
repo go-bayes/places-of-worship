@@ -5,7 +5,11 @@
 // Focus off on a phone, the count pill and the load notice leave the strip of
 // map above the panel and the panel carries Retry (e4); closing and a
 // sign-out in another tab remove the small map (e5); no request reaches the
-// basemap host (e6); screenshots of Focus on and off (e7). the panel runs on
+// basemap host (e6); screenshots of Focus on and off (e7). round 5's repair:
+// on a phone the card has more room with Focus on, and its first lines show
+// (e11); the small map is made on the card's new backdrop (e12); a panel
+// closed while a batch loads makes nothing later (e13); the card's Satellite
+// button is the person's choice (e14). the panel runs on
 // the stub harness with stand-ins for the map and the map library, and on the
 // global map against the kit's own backend. synthetic data only
 import assert from "node:assert/strict";
@@ -99,6 +103,33 @@ function fakeMap(opts) {
     jumpTo(o) { window.__mapCalls.push({ kind: "jumpTo", ...plain(o) }); if (o.center) this.c = Array.isArray(o.center) ? { lng: o.center[0], lat: o.center[1] } : { ...o.center }; if (o.zoom != null) this.z = o.zoom; },
     fitBounds(b, o) { window.__mapCalls.push({ kind: "fitBounds", bounds: plain(b), ...plain(o || {}) }); },
   };
+  // opts.backdrop: a backdrop menu (streets, satellite) whose change makes
+  // the big map load a new style, as the site's does: no style until it has
+  // loaded, then style.load
+  if (opts && opts.backdrop) {
+    const big = window.__fakeMap;
+    const base = big.getStyle;
+    big.h = {};
+    big.loading = false;
+    big.backdrop = "streets";
+    big.on = function (ev, f) { (this.h[ev] ||= []).push(f); return this; };
+    big.once = big.on;
+    big.off = function (ev, f) { this.h[ev] = (this.h[ev] || []).filter((x) => x !== f); return this; };
+    big.isStyleLoaded = function () { return !this.loading; };
+    big.getStyle = function () { if (this.loading) return undefined; const s = base.call(this); s.sources.base.tiles = ["https://tiles.invalid/" + this.backdrop + "/{z}/{x}/{y}.pbf"]; return s; };
+    window.__styleSwitches = [];
+    document.addEventListener("DOMContentLoaded", () => {
+      const sel = document.createElement("select");
+      sel.id = "basemapSelect";
+      sel.innerHTML = '<option value="streets">Streets</option><option value="satellite">Satellite</option>';
+      sel.addEventListener("change", (e) => {
+        window.__styleSwitches.push({ to: sel.value, auto: Boolean(e.powAuto) });
+        big.loading = true;
+        setTimeout(() => { big.loading = false; big.backdrop = sel.value; for (const f of big.h["style.load"] || []) f({}); }, 80);
+      });
+      document.body.appendChild(sel);
+    });
+  }
   class Marker {
     constructor(o) { this.el = o.element; }
     setLngLat(at) { this.at = at; this.el.dataset.at = at.join(","); return this; }
@@ -121,6 +152,7 @@ function fakeMap(opts) {
     once(ev, f) { return this.on(ev, f); }
     fire(ev, e) { for (const f of this.h[ev] || []) f(e); }
     resize() {}
+    setStyle(s) { this.restyled = (this.restyled || 0) + 1; this.style = plain(s); }
     jumpTo(o) { this.center = o.center; this.zoom = o.zoom; }
     remove() { this.removed = true; this.canvas.remove(); }
   }
@@ -247,7 +279,8 @@ for (const engine of ENGINES) {
         assert.equal(await t.page.locator(".br-inset-marker").getAttribute("data-at"), "170.01,-40.01");
         assert.match(await t.page.locator("#br-inset-credit").innerText(), /© Synthetic tiles/);
         const mapBox = await t.page.locator("#br-inset-map").boundingBox();
-        assert.ok(Math.abs(mapBox.height - 120) <= 1, "the map is 120 px tall (" + mapBox.height + ")");
+        const tall = size === LAPTOP ? 120 : 88;
+        assert.ok(Math.abs(mapBox.height - tall) <= 1, "the map is " + tall + " px tall (" + mapBox.height + ")");
         if (size === LAPTOP) assert.ok(mapBox.width <= 200, "at most 200 px wide on a laptop (" + mapBox.width + ")");
         else assert.ok(mapBox.width >= box.pane.right - box.pane.left - 2 * 14, "the card's width on a phone (" + mapBox.width + ")");
         assert.ok(mapBox.y < (await t.page.locator("#br-card-title").boundingBox()).y, "at the card's top");
@@ -397,6 +430,98 @@ for (const engine of ENGINES) {
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
+
+  test("e11 (" + engine + ", 375×812): on a phone with no load notice, the small map is compact (88 px) with its credit laid over it, so the card has more room with Focus on than with Focus off; Focus on and off, on opening a card and on the next card, the card's title, the Street View row and the \"Why you're seeing it\" heading are each whole, uncovered and clear of the pinned title", { skip: absent(engine) }, async () => {
+    const room = {};
+    for (const focus of [true, false]) {
+      const t = await open(engine, PHONE, { focus });
+      try {
+        // the ordinary case: no load notice (e4 covers the notice)
+        await t.page.evaluate(() => { document.getElementById("map-banner").hidden = true; });
+        await openPanel(t.page);
+        await openBatch(t.page, "synth-a batch-01");
+        for (const step of ["opening", "next card"]) {
+          if (step === "next card") { await t.page.locator("#br-card-title").focus(); await t.page.keyboard.press("j"); await settled(t.page); }
+          // the lift runs for the card's first second
+          await t.page.waitForTimeout(1100);
+          const what = "375 px, Focus " + (focus ? "on" : "off") + ", " + step;
+          const seen = await t.page.evaluate(() => {
+            const body = document.querySelector("#br-body").getBoundingClientRect();
+            const pinned = document.querySelector(".br-card-top").getBoundingClientRect();
+            const ask = document.querySelector(".br-ask").getBoundingClientRect();
+            return ["#br-card-title", "#br-go", "#br-why h4"].map((s) => {
+              const el = document.querySelector(s);
+              if (!el) return s + ": missing";
+              const r = el.getBoundingClientRect();
+              if (!(r.height > 0 && r.top >= body.top - 1 && r.bottom <= Math.min(body.bottom, ask.top) + 1)) return s + ": not whole in the card (" + Math.round(r.top) + ".." + Math.round(r.bottom) + ")";
+              if (s !== "#br-card-title" && r.top < pinned.bottom - 1) return s + ": under the pinned title (" + Math.round(r.top) + " < " + Math.round(pinned.bottom) + ")";
+              for (const y of [r.top + 2, (r.top + r.bottom) / 2, r.bottom - 2]) {
+                const hit = document.elementFromPoint(r.left + Math.min(20, r.width / 2), y);
+                if (!(hit && (hit === el || el.contains(hit)))) return s + ": covered at " + Math.round(y) + " by " + (hit ? hit.className || hit.tagName : "nothing");
+              }
+              return "";
+            }).filter(Boolean);
+          });
+          seen.push(await t.page.evaluate(() => {
+            const h = (s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return Math.round(r.top) + "+" + Math.round(r.height); };
+            return "layout: " + JSON.stringify({ pane: h(".br-pane"), head: h(".br-head"), views: h(".br-views"), note: h("#br-mapnote"), inset: h("#br-inset"), status: h("#br-status"), body: h("#br-body"), top: h(".br-card-top"), go: h("#br-go"), why: h("#br-why"), how: h("#br-how"), ask: h(".br-ask"), scroll: document.querySelector("#br-body").scrollTop });
+          }));
+          const layout = seen.pop();
+          assert.deepEqual(seen, [], what + " " + layout);
+        }
+        if (focus) {
+          const geo = await t.page.evaluate(() => {
+            const m = document.querySelector("#br-inset-map").getBoundingClientRect();
+            const c = document.querySelector("#br-inset-credit").getBoundingClientRect();
+            const box = document.querySelector("#br-inset").getBoundingClientRect();
+            return { map: m.height, box: box.height, credit: c.height, inside: c.top >= m.top - 1 && c.bottom <= m.bottom + 1 && c.left >= m.left - 1 && c.right <= m.right + 1 };
+          });
+          assert.ok(Math.abs(geo.map - 88) <= 1, "the small map is 88 px tall on a phone (" + geo.map + ")");
+          assert.ok(geo.credit > 0 && geo.inside, "its credit lies inside it (" + JSON.stringify(geo) + ")");
+          assert.ok(geo.box <= geo.map + 1, "nothing of it sits below the map (" + JSON.stringify(geo) + ")");
+        }
+        room[focus ? "on" : "off"] = await t.page.evaluate(() => document.querySelector("#br-body").getBoundingClientRect().height);
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    }
+    assert.ok(room.on > room.off, "the card is taller with Focus on (" + room.on + " px) than with Focus off (" + room.off + " px)");
+  });
+
+  test("e12 (" + engine + "): the first located card asks for Satellite before the small map is made, so the small map is made once, on Satellite, and never reloaded", { skip: absent(engine) }, async () => {
+    const t = await open(engine, LAPTOP, { focus: true, opts: { backdrop: true } });
+    try {
+      await openPanel(t.page);
+      await openBatch(t.page, "synth-a batch-01");
+      await t.page.locator(".fake-inset-canvas").waitFor();
+      await t.page.waitForTimeout(300);
+      const got = await t.page.evaluate(() => ({ switches: window.__styleSwitches, insets: window.__insets.map((m) => ({ tiles: m.style.sources.base.tiles[0], restyled: m.restyled || 0 })) }));
+      assert.deepEqual(got.switches, [{ to: "satellite", auto: true }], "one switch, by the panel");
+      assert.equal(got.insets.length, 1, "one small map");
+      assert.match(got.insets[0].tiles, /\/satellite\//, "made on Satellite");
+      assert.equal(got.insets[0].restyled, 0, "never reloaded");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test("e13 (" + engine + "): the panel closed, or a sign-out's leave, while a batch's first page loads: when the page arrives no small map is made, no listener is added, the backdrop stays and the map does not move", { skip: absent(engine) }, async () => {
+    for (const how of ["close", "leave"]) {
+      const t = await open(engine, LAPTOP, { focus: true, opts: { backdrop: true } });
+      try {
+        // the batch's pages arrive 800 ms late
+        await t.page.evaluate(() => { const call = window.__brCall; window.__brCall = async (kind, path, args) => { if (/batchCards/i.test(path)) await new Promise((r) => setTimeout(r, 800)); return call(kind, path, args); }; });
+        await openPanel(t.page);
+        await t.page.click('.br-batch[data-batch-id="synth-a batch-01"]');
+        await t.page.waitForTimeout(100);
+        if (how === "close") await t.page.click('.br-head [data-act="close"]');
+        else await t.page.evaluate(() => document.querySelectorAll(".br-pane").forEach((el) => el.dispatchEvent(new CustomEvent("pow-leave"))));
+        const calls = await t.page.evaluate(() => window.__mapCalls.length);
+        await t.page.waitForTimeout(1500);
+        const got = await t.page.evaluate(() => ({ insets: window.__insets.length, listeners: (window.__fakeMap.h["style.load"] || []).length, calls: window.__mapCalls.length, switches: window.__styleSwitches.length, panes: document.querySelectorAll(".br-pane").length, markers: document.querySelectorAll(".br-marker, .br-inset-marker").length }));
+        assert.deepEqual(got, { insets: 0, listeners: 0, calls, switches: 0, panes: 0, markers: 0 }, how);
+        assert.deepEqual(t.errors, []);
+      } finally { await t.ctx.close(); }
+    }
+  });
 }
 
 // ---- on the global map, against the kit's own backend ----------------------------
@@ -535,10 +660,10 @@ async function signIn(page) {
   if (await note.isVisible().catch(() => false)) await note.click();
 }
 const menu = (page) => page.evaluate(() => { const s = document.getElementById("basemapSelect"); return { value: s.value, outlined: s.classList.contains("pow-backdrop-auto"), outline: getComputedStyle(s).outlineStyle, options: [...s.options].map((o) => o.value) }; });
-async function openCard(page) {
+async function openCard(page, size = LAPTOP) {
   const fixture = JSON.parse(readFileSync(FIXTURE_FILE, "utf8"));
   const located = new Set(fixture.batches.flatMap((b) => b.cards).filter((c) => c.card && c.card.location && c.card.tiles === "allowed" && !(c.flags || []).length).map((c) => c.candidate_ref));
-  await page.click("#contribute-toggle");
+  await page.click(size === PHONE ? "#contribute-go" : "#contribute-toggle");
   await page.locator("#pow-batch-review-open").click();
   await page.locator(".br-batch").first().waitFor({ timeout: 15000 });
   const batch = fixture.batches.find((b) => b.cards.some((c) => located.has(c.candidate_ref)));
@@ -625,6 +750,38 @@ for (const engine of ENGINES) {
       await page.keyboard.press("j");
       await page.waitForTimeout(600);
       assert.equal((await menu(page)).value, "streets", "and so does the next card");
+      assert.deepEqual(t.errors, []);
+    } finally { await t.ctx.close(); }
+  });
+
+  test("e14 (" + engine + ", 375×812): on a phone, where the backdrop menu is hidden, the card's Satellite button is the person's choice: pressed on Satellite it leaves it, clears the outline and is kept, so the next card, closing the panel and a reload stay off Satellite", { skip: onBackend || absent(engine), timeout: 120000 }, async () => {
+    const t = await mapPage(engine, PHONE);
+    try {
+      const { page } = t;
+      await signIn(page);
+      await openCard(page, PHONE);
+      await page.waitForFunction(() => document.getElementById("basemapSelect").value === "satellite", null, { timeout: 10000 });
+      assert.equal((await menu(page)).outlined, true);
+      const button = page.locator('[data-act="satellite"]');
+      assert.equal(await button.getAttribute("aria-pressed"), "true");
+      await button.click();
+      const off = await menu(page);
+      assert.equal(off.value, "streets", "the button leaves Satellite");
+      assert.equal(off.outlined, false, "the outline clears");
+      assert.equal(await button.getAttribute("aria-pressed"), "false");
+      assert.deepEqual(await page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), BACKDROP_KEYS), ["streets", "1"], "the choice is kept on this device");
+      await page.locator("#br-card-title").focus();
+      await page.keyboard.press("j");
+      await page.waitForTimeout(600);
+      assert.equal((await menu(page)).value, "streets", "the next card stays off Satellite");
+      await page.click('.br-head [data-act="close"]');
+      assert.equal((await menu(page)).value, "streets", "closing the panel keeps the choice");
+      await page.reload();
+      await page.waitForFunction(() => window.__DATAMAP_FIRST_IDLE__ === true && document.body.classList.contains("pow-signed-in"), null, { timeout: 45000 });
+      await openCard(page, PHONE);
+      assert.equal((await menu(page)).value, "streets", "after a reload a card opens off Satellite");
+      assert.equal((await menu(page)).outlined, false);
+      assert.equal(await page.locator('[data-act="satellite"]').getAttribute("aria-pressed"), "false");
       assert.deepEqual(t.errors, []);
     } finally { await t.ctx.close(); }
   });
