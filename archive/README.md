@@ -23,4 +23,4 @@ chain, not dead code.
 
 ## Legacy (retired)
 
-The pre-2026-02 prototype under `legacy/` (FastAPI stubs, original `frontend/` and `src/` apps, one-off extraction scripts, planning notes, and backup TA JSON experiments) was removed from the checkout on 2026-12-11 and remains in Git history. Only `legacy/ta-json/ta_aggregated_data_statsNZ.json` and `legacy/ta-json/ta_complete_census_data.json` remain until private NZ TA scripts are retargeted.
+The pre-2026-02 prototype under `legacy/` (FastAPI stubs, original `frontend/` and `src/` apps, one-off extraction scripts, planning notes, and backup TA JSON experiments) was removed from the checkout on 2026-12-11 and remains in Git history. Only `legacy/ta-json/ta_aggregated_data_statsNZ.json` and `legacy/ta-json/ta_complete_census_data.json` remain until downstream NZ TA scripts are retargeted.

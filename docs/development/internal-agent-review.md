@@ -30,7 +30,7 @@ The [approved review and release design](content-addressed-review.md) makes PI b
 
 ## Relationship to the earlier review design
 
-The earlier [contribution design](../portal-free-contribution-design.md) distinguishes human-confirmed agent drafts from autonomous submissions and proposes run manifests, duplicate prevention, sensitivity routing, pause controls, and sampled batch inspection. The [Claude batch-review design](../portal-claude-batch-review.md) treats AI reviews as append-only recommendations. This pilot retains that authority boundary and reuses `agent_reviews` and task events.
+The earlier [contribution design](../archive/portal-free-contribution-design.md) distinguishes human-confirmed agent drafts from autonomous submissions and proposes run manifests, duplicate prevention, sensitivity routing, pause controls, and sampled batch inspection. The [Claude batch-review design](../archive/portal-claude-batch-review.md) treats AI reviews as append-only recommendations. This pilot retains that authority boundary and reuses `agent_reviews` and task events.
 
 The first implementation adds a narrow transport contract and manual execution. Coordination remains operator-driven: choose a seed, run research and review, validate, and explicitly submit to an enabled development deployment. Automatic scheduling, country-wide fan-out, source-file ingestion, and sample-based acceptance need further implementation and evaluation.
 

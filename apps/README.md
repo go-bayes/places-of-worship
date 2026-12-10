@@ -1,6 +1,6 @@
 # Apps
 
-Cloudflare Pages serves the static, browser-facing applications at `religionmap.org` and preview subdomains. See the [hosting guide](../docs/development/cloudflare-pages-hosting.md).
+GitHub Pages currently serves `religionmap.org`, and Cloudflare Pages serves `places-of-worship.pages.dev` and branch previews pending the custom-domain cutover. See the [hosting guide](../docs/development/cloudflare-pages-hosting.md).
 
 ## Structure
 

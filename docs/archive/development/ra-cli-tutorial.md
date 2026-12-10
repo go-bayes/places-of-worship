@@ -70,7 +70,7 @@ Follow these rules when this fallback path is explicitly requested:
    through the agreed project channel.
 8. Send the exported CSV, terminal output, and notes back to the project team.
 
-![Do not open pull requests](assets/ra-cli-tutorial/06-no-pull-requests.svg)
+![Do not open pull requests](../assets/ra-cli-tutorial/06-no-pull-requests.svg)
 
 ## What You Need
 
@@ -122,7 +122,7 @@ git pull --ff-only
 If `git pull --ff-only` reports an error, do not try to resolve it. Stop and
 send the full message to the project team.
 
-![Open the project folder](assets/ra-cli-tutorial/01-open-terminal.svg)
+![Open the project folder](../assets/ra-cli-tutorial/01-open-terminal.svg)
 
 ## Step 3: Check The Tool Is Available
 
@@ -140,7 +140,7 @@ For validation and staging, the project-specific section begins with
 `pow validate:` or `pow stage:`. Proposal output may begin with a warning or a
 JSON line.
 
-![Check the pow tool](assets/ra-cli-tutorial/02-help-command.svg)
+![Check the pow tool](../assets/ra-cli-tutorial/02-help-command.svg)
 
 If the command fails, copy the full terminal output and send it to the project
 team.
@@ -157,7 +157,7 @@ Replace `/path/to/NZ pilot batch.csv` with the path to your exported CSV.
 
 Keep quotation marks around the file path if it contains spaces.
 
-![Validate a CSV successfully](assets/ra-cli-tutorial/03-validate-success.svg)
+![Validate a CSV successfully](../assets/ra-cli-tutorial/03-validate-success.svg)
 
 Validation reads the CSV and checks it. It does not stage, approve, upload, or
 publish anything.
@@ -198,7 +198,7 @@ Run:
 cargo run -p pow-cli -- stage "/path/to/NZ pilot batch.csv"
 ```
 
-![Stage a valid batch](assets/ra-cli-tutorial/04-stage-success.svg)
+![Stage a valid batch](../assets/ra-cli-tutorial/04-stage-success.svg)
 
 The output includes a `batch id`. Copy that value if the project team asks you
 to run `pow propose`.
@@ -223,7 +223,7 @@ cargo run -p pow-cli -- propose <staged_batch_id>
 
 Replace `<staged_batch_id>` with the real batch id.
 
-![Propose draft events](assets/ra-cli-tutorial/05-propose-output.svg)
+![Propose draft events](../assets/ra-cli-tutorial/05-propose-output.svg)
 
 `pow propose` prints draft JSONL events for review. It does not approve the
 batch, upload data, or change the public map.

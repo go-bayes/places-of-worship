@@ -31,7 +31,7 @@ flowchart LR
 
 The export queue shows the evidence and proposal versions, reviewer decisions, unresolved questions, and proposed batch membership. Queue visibility supports PI inspection; explicit batch release records the PI's authority. Earlier evidence and decisions remain retrievable when a case returns to review.
 
-The live backend currently implements per-item PI acceptance in `convex/acceptances.ts`, and `convex/exports.ts` selects `pi_accepted` tasks. The approved design moves PI acceptance to batch release. Those existing controls remain in force until the replacement is implemented and tested. The [2026-09-04 PI acceptance brief](pi-acceptance-layer-brief-2026-09-04.md) remains the historical record of the earlier design.
+The live backend currently implements per-item PI acceptance in `convex/acceptances.ts`, and `convex/exports.ts` selects `pi_accepted` tasks. The approved design moves PI acceptance to batch release. Those existing controls remain in force until the replacement is implemented and tested. The [2026-09-04 PI acceptance brief](../archive/development/pi-acceptance-layer-brief-2026-09-04.md) remains the historical record of the earlier design.
 
 ## The Pull-Request Analogy
 

@@ -38,7 +38,7 @@ The project has a configured private Google Cloud Storage archive. Its access in
 
 The [human review and occasional release design](development/human-review-and-release.md) permits evidence inspection and review between releases. Retained inspection collections need verified storage references before operational intake. Routine viewing preserves workflow state; freezing export bytes is a later, deliberate operation. An `exported` task identifies the current freeze transition and requires separate processing evidence before it can be described as accepted master data.
 
-The broader export-storage changes proposed in the [lean-storage brief](development/lean-storage-brief-2026-09-12.md) are not in effect. A possible relocation of export bytes is distinct from the existing source archive, and any migration of stored objects is a separate, recorded operation. A source manifest and verified object establish whether a particular source has been archived.
+The broader export-storage changes proposed in the [lean-storage brief](archive/development/lean-storage-brief-2026-09-12.md) are not in effect. A possible relocation of export bytes is distinct from the existing source archive, and any migration of stored objects is a separate, recorded operation. A source manifest and verified object establish whether a particular source has been archived.
 
 ## Current Data Flow And Locations
 
