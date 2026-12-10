@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-pe-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-yZVj0MIvBM91v4fscIsK+ADTkT6a2CIbfLKXe9+/kIM='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-OJs1L+9lPcE0AeT6d9DhGJ13Kw5csLz0ZM+IWqOyvRQ='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Peru</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -141,16 +141,8 @@
       onboarding: {
         title: "Peru research map",
         intro: "Census religious affiliation across Peru's 25 departments over two waves, 2007 and 2017, from the Instituto Nacional de Estadística e Informática (INEI). Both waves count the population aged 12 and over with the same four INEI categories (Católica, Evangélica, Otra, Ninguna); the department series is therefore comparable with no universe or frame break. The construct is census affiliation; it does not measure belief, practice, attendance, or membership.",
-        bullets: [
-          "Departments are shaded by the share reporting a religious affiliation (Católica, Evangélica, or Otra), or by the share in the INEI <code>Ninguna</code> category, shown as No religion %. The four categories partition the population aged 12 and over; the two shares are exact complements and sum to 100 by construction.",
-          "Two census waves, 2007 and 2017, at department level. The 2017 wave carries exact published counts. For 2007 the department Total and the Ninguna percentage are exact-published; the Católica, Evangélica and Otra counts are derived from the published one-decimal percentages under a recorded per-category rounding bound of ceiling(Total × 0.0005).",
-          "A change metric reports the percentage-point change in the affiliation share between 2007 and 2017 on the stable 25-department frame. A wave-to-wave difference is not an annual rate, and national population growth (20.85M to 23.20M) is never treated as a religion change.",
-          "No religion (Ninguna) varies sharply: San Martín is the national maximum (2007 8.5%, 2017 11.3%), against Piura and Apurímac near 1-2%. Evangélica concentrates in the Amazon and central highlands (2017 Ucayali 27.6%, Huánuco 26.4%, Huancavelica 25.2%); that per-category split is source context on each area-summary row, not a shipped map metric.",
-          "Open <strong>Show Census Data</strong> (top centre) for the metric and year controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -162,7 +154,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

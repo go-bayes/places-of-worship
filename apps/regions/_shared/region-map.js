@@ -307,7 +307,7 @@ const SEARCH_NOTE_SUGGEST = "Address suggestions are on: what you type goes to t
     <!-- a missing place: the invitation comes first, before any pin -->
     <div id="contribute-report" class="panel-invited">
       <h3 id="report-missing-heading" class="panel-sub">Report a missing place</h3>
-      <p id="report-missing-note" class="invited-note">Sending a missing place to the project needs an invitation. You can place a pin to try it first.</p>
+      <p id="report-missing-note" class="invited-note">Invitation required to send a missing place; place a pin to preview.</p>
       <div class="invited-actions"><span id="report-missing-join"></span><button type="button" id="report-missing" class="panel-action" aria-describedby="report-missing-note">Try placing a pin</button></div>
     </div>
     <p class="panel-note">A reviewer checks each submission against evidence before the record changes.</p>
@@ -1304,7 +1304,7 @@ function contributePortalMarkup(decision, idPrefix) {
 // openstreetmap editor: contributors correct a record through the project
 function contributeOsmRouteMarkup(view, isMobile) {
   const at = `${view.zoom}/${view.lat}/${view.lng}`;
-  return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>View on OpenStreetMap</strong><span>The places on this map come from OpenStreetMap. This opens the same view on openstreetmap.org.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
+  return `<a id="contribute-osm" class="panel-route" href="https://www.openstreetmap.org/#map=${escText(at)}" target="_blank" rel="noopener"><span class="route-text"><strong>View on OpenStreetMap</strong><span>Opens this view on openstreetmap.org.</span></span><span class="route-go" aria-hidden="true">↗</span></a>`;
 }
 let contributeOpener = null;
 // the portal a hand-off goes to for the view now, or "" where none applies

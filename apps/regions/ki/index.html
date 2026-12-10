@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-ki-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-eUBSpdeDbzif7rrI1S0tm/IoDjTVqzbAXy812KNWayo='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-j8+D+YxyICMjH3yeAbl1zJUbjzzoXXsDMQKSQXv4wBo='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Kiribati</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -180,20 +180,8 @@
       onboarding: {
         title: "Kiribati research map",
         intro: "Census religious-affiliation overlays for the 24 islands of Kiribati across six censuses, 1990, 1995, 2000, 2005, 2010 and 2015, from the Kiribati National Statistics Office (KINSO). The construct is census affiliation; it does not measure belief, practice, attendance, or registered membership.",
-        bullets: [
-          "Islands are shaded by the share reporting affiliation with a named religion, or by the share in the census <code>No religion</code> / <code>None</code> category, shown as No religion %.",
-          "Percentages use each island's printed census Total for its own wave. Every wave counts all persons of all ages and there is no universe break; the island denominators are directly comparable across 1990, 1995, 2000, 2005, 2010 and 2015.",
-          "Broad affiliation is comparable across all six waves. The denomination detail widens from eight categories in 1990 to fourteen in 2015; the Kiribati Protestant Church (KPC) is one category through 2015, the Kiribati Uniting Church (KUC) formed in 2014, and the 2020 national frame splits KPC (10,016) and KUC (25,322), combining to 35,338. That composition lives in the source religion tables; the broad-affiliation headline does not carry it.",
-          "No religion is a real but very small category (national 51 in 2015). A not-stated or unaccounted residual (the 2000, 2005 and 2010 Not Stated columns, and the disclosed 1990 nine-person unaccounted residual) stays in the denominator and outside both numerators, and the two shares do not add to 100. The 1995 frame carries no No religion category; every enumerated island therefore reads 100 percent affiliation and the no-religion layer is null that wave.",
-          "Nine island-waves render as no-data and are never imputed. Betio was enumerated within South Tarawa through 2010 (null 1990-2010) and separately in 2015; the Line and Phoenix islands Teeraina, Tabuaeran, Kiritimati and Kanton were enumerated in one combined column in 1995 (null that wave).",
-          "The 2020 census published religion nationally only (119,438); 2020 island religion exists only as Census Atlas pie charts and in the licensed microdata; 2020 is therefore carried as national context and never shipped as an island wave.",
-          "A change metric reports the percentage-point change in the affiliation share since the previous census; the roughly five-yearly spacing means a wave-to-wave difference is not an annual rate.",
-          "Kiribati straddles the antimeridian: the Gilberts sit west of the dateline and the Line Islands far to the east. The camera frames both clusters together.",
-          "Open <strong>Show Census Data</strong> (top centre) for the metric and year controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -205,7 +193,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

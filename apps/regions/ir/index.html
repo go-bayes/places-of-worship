@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-ir-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-CT9GfjxUDVonRQ6izwKHRO68b4ANt+v4MKWyD4Cy2Xg='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-KXinhb9thO/zSmU/8+BV7SAYEb10TjQB5iAjoLy+yt4='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Iran</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -110,17 +110,8 @@
       onboarding: {
         title: "Iran research map",
         intro: "Census religious-affiliation overlays for 28 analytical units under the 2006–2016 concordance, across three censuses 2006, 2011 and 2016, from the Statistical Centre of Iran (SCI). The product renders the census record in the SCI recognised categories; it does not measure belief, practice, or attendance.",
-        bullets: [
-          "Units are shaded by the share of the census population reporting a recognised religion, computed as the census Total minus Not stated over the census Total.",
-          "The published categories are Total, Muslim, Christian, Zoroastrian, Jew, Other, and Not stated; identities outside these recognised categories, including unrecognised religious minorities, do not appear in the official record, and this product assigns nothing to Other or Not stated.",
-          "The SCI publishes no no-religion category; Not stated is a non-response category and is not a measure of no religion.",
-          "The 28 units come from two aggregations (Tehran with Alborz; Razavi Khorasan, South Khorasan and Yazd) that absorb the 2010 Alborz separation and the Ferdows and Tabas transfers; boundary stability across the census nights is not verified.",
-          "The About page records the categories, the licence position, and the boundary caveats.",
-          "Open <strong>Show Census Data</strong> (top centre) for the metric and year controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -132,7 +123,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

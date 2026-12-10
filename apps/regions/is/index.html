@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-is-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-30eUqe3eYz+EWdqr+NGKnB2I63Lhhc1jESaIdpaxRW0='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-4PVs7tExDwfGjspeTVcAY1Hlnw9mk9ISUwZ1rovyLzk='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Iceland</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -116,17 +116,8 @@
       onboarding: {
         title: "Iceland research map",
         intro: "Administrative register membership in religious and life-stance organisations, from Statistics Iceland's National Register of Persons (PX-Web table MAN10001), 29 annual waves 1998–2026. This register construct records neither census self-declaration, belief, practice, nor attendance.",
-        bullets: [
-          "Statistics Iceland publishes this register as a national total; the map therefore shades a single national polygon by the membership share rather than sub-national areas.",
-          "The membership share sums Statistics Iceland's 61 named religious and life-stance organisation rows; Other and not specified (an unrecognised organisation or unknown status) stays outside it.",
-          "No religious organisation is Statistics Iceland's own source category; the label keeps that name and is not framed as irreligion, belief, or attendance.",
-          "A change metric reports the percentage-point change in the membership share since the previous annual register year, across the 1998–2026 series.",
-          "The About page records the register construct, the source categories, and the national-polygon policy.",
-          "Open <strong>Show Register Data</strong> (top centre) for the metric and year controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -138,7 +129,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

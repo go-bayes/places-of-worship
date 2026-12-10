@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-kz-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-79yBbx3VMVYJpZlv/+9tLYrMPX1wu6ZSHO/HvGKePrU='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-x/2Pda1jgj+bC0tDvMxoKSZwDO8KjvtjRBPV2viw9g0='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Kazakhstan</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -150,17 +150,8 @@
       onboarding: {
         title: "Kazakhstan research map",
         intro: "Census religious affiliation across Kazakhstan's regions, two waves from the Bureau of National Statistics (BNS): the 2009 census on the 16-region frame and the 2021 census on the 17-region frame. Both waves are count-valued and close exactly at both margins. The construct is census affiliation; it does not measure belief, practice, attendance, or registered membership.",
-        bullets: [
-          "Regions are shaded by the share reporting a religious affiliation (Islam, Christianity, Judaism, Buddhism, or Other), or by the share in the source's Non-believers category, shown as No religion %.",
-          "The year slider switches the boundary vintage: 2009 renders on the 16-region frame and 2021 on the 17-region frame. South Kazakhstan Region split into Turkistan Region and Shymkent city in 2018; the two waves therefore ride different region frames.",
-          "Refused to indicate is a separate residual kept in the denominator and in neither share; affiliation and no religion therefore need not sum to 100. The residual is small in 2009 (0.5% nationally) and large in 2021 (11.0% nationally, up to about 22% in Mangystau); a lower 2021 affiliation share reflects more non-response rather than measured secularisation.",
-          "No cross-wave change metric is offered. The 2018 region frame break bars an area-by-area change, and the 2021 Refused surge would swamp any comparison of the affiliation shares.",
-          "Affiliation is high across the country: about 92.5% to 99.7% in 2009, and 73.5% to 98.1% in 2021 once the large Refused residual is set aside.",
-          "Open <strong>Show Census Data</strong> (top centre) for the metric and year slider."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -172,7 +163,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-bd-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-/arPv+NB67mz6goHtQzBj1w7i3YnEqYoesPpGae+eUU='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-dw1ip/sJZPvRRw7DheEtPS1CZgQJTlvYJsk6t387N8o='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Bangladesh</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -107,17 +107,8 @@
       onboarding: {
         title: "Bangladesh research map",
         intro: "Census religious-affiliation composition by district (zila) across two waves, 2011 and 2022, from the Bangladesh Bureau of Statistics (BBS): the 2011 Community Report series (Table C-13) and the 2022 National Report (Table P08), on the stable 64-zila frame.",
-        bullets: [
-          "Districts carry the census composition in five recognised categories: Muslim, Hindu, Christian, Buddhist and Others, in both the 2011 and 2022 waves.",
-          "Two metrics are shown: the Muslim (%) share, the reference group and Bangladesh's largest published category, and the Minority share (%), its exact complement (Hindu + Christian + Buddhist + Others). The minority share is highest in districts such as Rangamati and Bandarban. Use the year control to switch between the 2011 and 2022 waves.",
-          "A change metric reports the percentage-point change in the Muslim share between 2011 and 2022 on the stable 64-zila frame; the minority-share change is the same magnitude with the opposite sign. A wave-to-wave difference is not an annual rate, and population growth is never treated as religion change.",
-          "The minority share is arithmetic on the published affiliation categories; it is not a measure of no religion, belief, practice, or secularity. Neither wave has a no-religion or not-stated category. Tap a district for its Muslim share and minority share by census year; the verbatim five-category counts ride every row of the downloadable area summary (see About this map).",
-          "The two waves carry a disclosed universe difference immaterial to the shares: 2011 is the full enumerated population (no third-gender enumeration), and the 2022 table is the sex-classified basis, which excludes the 8,124 hijra (third gender) persons, religion-classified only at division level. Lalmonirhat's 2011 row uses the Zila Series report (its Buddhist count of 5 is marked as fewer than ten), and Bhola's 2011 composition is withheld on a source-PDF defect and reads no-data, never zero.",
-          "Open <strong>Show Census Data</strong> (top centre) for the geography and metric controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -129,7 +120,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 {
-  "sw_version": "20261214zg",
+  "sw_version": "20261214zh",
   "files": {
     "apps/global/panel/batch-review.css": {
       "stamps": [
@@ -87,9 +87,9 @@
     },
     "apps/regions/_shared/region-map.min.js": {
       "stamps": [
-        "20261214zg"
+        "20261214zh"
       ],
-      "sha256": "cfdc7c62555d3b5f7d85756dc084cac8fbd5c9fb5fe211cca2b34f00d22fbc40"
+      "sha256": "d2467da9b4491191530b7a1988bd8bea83d07b104cb4045630e721709819f6b4"
     },
     "apps/regions/_shared/state.css": {
       "stamps": [

@@ -134,9 +134,12 @@ const render = (markdown) => {
       <p class="purpose" id="map-counts">The map's dots and counts are OpenStreetMap records that the project has not reviewed: the criteria below say what a reviewed place of worship must meet, and a mapped place has not yet been checked against them.</p>
 ${intro.map((text) => `      <p class="purpose">${inline(text)}</p>
 `).join("")}      <nav class="site-nav" aria-label="Guide links">
+        <a href="../global/">World map</a>
+        <a href="../regions/">Data maps</a>
+        <a href="definition.html" aria-current="page">Operational definition</a>
+        <a href="acknowledgements.html">Sources and credits</a>
         <a href="ra.html">RA field guide</a>
         <a href="pi.html">PI &amp; reviewer guide</a>
-        <a href="../regions/">Data maps</a>
       </nav>
       <p class="storage-note">${escapeHtml(version)} This page is rendered from the <a href="${repoDocsUrl}operational-definition.md">canonical definition</a> in the repository; the Markdown is the source, and dated snapshots of every adopted version are linked under Version history.</p>
     </div>

@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-mm-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-LHzacDuMneQkWRRlVb7RJeR77Mdn5Y8i4YO311Ni59A='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-ddlwFDzcVchcCmFrjvTm4kWsdqjlWyQLs3hj1pe3FKQ='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Myanmar</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -133,16 +133,8 @@
       onboarding: {
         title: "Myanmar research map",
         intro: "Census religion across Myanmar's fifteen units (fourteen States and Regions plus Nay Pyi Taw Union Territory) for a single wave, 2014. This product renders the religion categories of the 2014 Myanmar Population and Housing Census exactly as the Department of Population prints them in \"The Union Report: Religion — Census Report Volume 2-C\" (July 2016), Table 1. The seven published categories are Buddhist, Christian, Islam, Hindu, Animist, Other religion, and No religion. The counts are the enumerated population by state/region; nothing is combined, reallocated, or estimated. The census presents two figures for the national religious composition and this product keeps them separate: an ENUMERATED presentation (Part I, denominator 50,279,900) shown here per state/region, and an ESTIMATED-total presentation (Part II, denominator 51,486,253) that adds the non-enumerated Rakhine population under the report's stated Islam assumption and that the record publishes only at the Union level. The two presentations are never blended. The construct is census affiliation; it does not measure belief, practice, attendance, or registered membership.",
-        bullets: [
-          "States and regions are shaded by the share of the enumerated population reporting a religious affiliation (Buddhist, Christian, Islam, Hindu, Animist, or Other religion), or by the share in the census <code>No religion</code> category, shown as No religion %.",
-          "The 2014 Census enumerated 50,279,900 persons. An estimated 1,090,000 persons in Rakhine State, 69,753 in Kayin State and 46,600 in Kachin State were not enumerated (1,206,353 in total, 2.3 per cent of the estimated overall population of 51,486,253). This product's counts and shares are the ENUMERATED population only (Part I of the Census Report Volume 2-C). The estimated non-enumerated population is carried as disclosed context and is never added into any state/region count or share.",
-          "The Department of Population states that the size of the non-enumerated population in Rakhine State is significant enough to affect the results on religion at both the Rakhine State and the Union level, and that the Part I (enumerated) results are \"inconclusive in terms of drawing a profile on the composition of religion in Rakhine State and at the Union level\". The report's Part II applies the assumption that the non-enumerated Rakhine population is mainly affiliated with the Islamic faith; under that assumption the Union-level share of Islam rises from 2.3 per cent (enumerated) to 4.3 per cent (estimated overall). That Part II adjustment is a Union-level presentation in the record and is NOT distributed to any state/region row in this product.",
-          "The 2024 census (conducted October 2024 under the State Administration Council military government, with substantial areas not enumerated: 32,191,407 enumerated + 19,125,349 estimated = 51,316,756) is a frame-and-universe break from 2014 and publishes no state/region religion table yet; it is deferred, never blended with 2014.",
-          "Open <strong>Show Census Data</strong> (top centre) for the metric controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -154,7 +146,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

@@ -514,3 +514,10 @@ Confirmed by Joseph on 2026-09-19.
   map layout.
 
 These rules were confirmed by Joseph on 2026-09-19.
+
+## Public Map Chrome
+
+- **One control per destination:** avoid duplicating top-level links in the wordmark, bottom bar, and panels (for example, keep the project repository link in Contribute rather than repeating it in the wordmark).
+- **Scannable hubs and guides:** place navigation and licence context in the page header, fold long country method notes behind a `<details>` disclosure on `apps/regions/index.html`, and keep one consistent `nav.site-nav` order across all four pages under `apps/guides/`.
+- **Live config only:** keep `REGION_CONFIG` free of unused onboarding fields (`bullets`, `ariaLabel`, or unrendered links) so editors see only rendered copy.
+- **Rebuild and restamp after every map chrome change:** run `node scripts/build_runtime.mjs`, `node scripts/build_boot_shell.mjs`, `node scripts/stamp_csp.mjs`, and `node tools/portal-kit/lib/stamps.mjs --write` (bumping `?v=` and `SW_VERSION` in `apps/map-sw.js` when served runtime or panel files change), then verify with `--check`.

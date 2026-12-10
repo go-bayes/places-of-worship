@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-np-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-xFDT7uAmKrrg6i4dKWsP9NzOXJnxzxD1eKK30rm4UAo='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-Tax85LIAv4mNo7rh9pXTLjXy4AXQ+QVONZeeLWKpXeA='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Nepal</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -124,16 +124,8 @@
       onboarding: {
         title: "Nepal research map",
         intro: "District census religion for Nepal, a single 2021 snapshot from the National Statistics Office of Nepal (NSO), National Population and Housing Census 2021, Table 5 (Population by Religion and Sex). The construct is census affiliation over the ten-category official frame, rendered exactly as the NSO prints it; the map shades the reference-group (Hindu) share and its exact complement, the minority share. It does not measure belief, practice, or attendance.",
-        bullets: [
-          "Districts carry the census composition in ten recognised categories printed verbatim by the NSO: Hindu, Bouddha, Islam, Kirat, Christian, Prakriti, Bon, Jain, Bahai and Sikha. Nothing is combined and no count is suppressed.",
-          "Two metrics are shown: the Hindu (%) share, the reference group and Nepal's largest published national category, and the Minority share (%), its exact complement (Bouddha + Islam + Kirat + Christian + Prakriti + Bon + Jain + Bahai + Sikha). The minority share is highest in the northern and eastern hill and mountain districts, led by Rasuwa (74.4), Panchthar (70.8) and Taplejung (69.6); it is lowest in the far-western hills, at Baitadi (0.04).",
-          "The minority share is arithmetic on the published census categories; it is not a measure of no religion, belief, practice, or secularity. The 2021 frame has no no-religion category and no not-stated category. Tap a district for its Hindu share and minority share; the verbatim ten-category counts ride every row of the downloadable area summary (see About this map).",
-          "The composition, carried verbatim in every row, is sharply regional: Rasuwa is 70.8 percent Bouddha, Panchthar 55.7 percent Kirat, and Rautahat 22.5 percent Islam. Buddhism concentrates in the high mountains and the Kathmandu Valley, Kirat in the eastern hills of Koshi province, and Islam in the Madhesh Terai.",
-          "Only the 2021 wave is mapped, and no change metric is offered; the 2011 district religion table is held pending recovery. Open <strong>Show Census Data</strong> (top centre) for the geography and metric controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -145,7 +137,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

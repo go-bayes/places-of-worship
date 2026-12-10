@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-id-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-L4L+HhU57orpZFgH2v1TRK4H7sAaGahvpurKlC9NME0='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-KyPB2DyEJbAK7DEj8eQ36QhZ/j9d1WquOOKJraVS6w0='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Indonesia</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -140,17 +140,8 @@
       onboarding: {
         title: "Indonesia research map",
         intro: "Census religious-affiliation overlays for Indonesia's 33 provinces, a single 2010 snapshot from the Badan Pusat Statistik (BPS) Sensus Penduduk 2010, Penduduk Menurut Wilayah dan Agama yang Dianut. The construct is census affiliation; it does not measure belief, practice, attendance, or registered membership.",
-        bullets: [
-          "Provinces carry the census composition in the seven official religions printed verbatim by BPS: Islam, Kristen (Protestant), Katolik (Catholic), Hindu, Budha (Buddhist), Khong Hu Chu (Confucian), and Lainnya (other religion or belief). Nothing is merged, redistributed, or backcast.",
-          "The map shades the reference-group Islam share, or the Minority share — the summed share of the six other named religions (Kristen, Katolik, Hindu, Budha, Khong Hu Chu, Lainnya). Both are arithmetic on the published categories under the minority-share design; neither is a no-religion measure. The two non-response columns (Tidak Terjawab, not answered; Tidak Ditanyakan, not asked) stay in the denominator and in neither share.",
-          "The substantive signal is the seven-religion composition, which rides every row of the downloadable area summary verbatim. It varies sharply across provinces: Islam is the largest reported religion across the western provinces (Aceh 98.2 percent, Jawa Barat 97.0 percent) and nationally (87.2 percent); Protestant and Catholic affiliations are largest in several eastern provinces (Nusa Tenggara Timur 54.1 percent Catholic, 88.9 percent Protestant and Catholic together; Papua 65.5 percent Protestant; Sulawesi Utara 63.6 percent Protestant); and Hindu affiliation concentrates in Bali (83.5 percent).",
-          "The official Indonesian frame has no no-religion category, and the Minority share is never a no-religion measure. The composition is the signal the two shares surface: Islam runs from 9.1 percent (Nusa Tenggara Timur) and 13.4 percent (Bali) to 98.2 percent (Aceh). Tap a province for its two shares; the verbatim seven-religion counts ride every row of the downloadable area summary (see About this map).",
-          "Only the 2010 wave ships. SP2020 dropped the religion question (pandemic short form), and the 2020+ Dukcapil civil-registration religion figures are a separate administrative construct that is never merged. The kabupaten/kota grain is data-available but boundary-blocked, so the map stays at province level.",
-          "Open <strong>Show Census Data</strong> (top centre) for the geography and metric controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -167,7 +158,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

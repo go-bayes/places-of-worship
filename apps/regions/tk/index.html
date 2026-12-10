@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-tk-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-tEPWdxoHRyLBmnQCcRby41LvjafQgmu3AJhWKQLtYR8='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-b8SVZhZOAxMPw9un0N2DpOAn2do8S77XAg39Eh6uDbM='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Tokelau</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -126,18 +126,8 @@
       onboarding: {
         title: "Tokelau research map",
         intro: "Census religious-affiliation overlays for Tokelau's three atolls, Atafu, Fakaofo and Nukunonu, across three censuses 2006, 2011 and 2016, from the Tokelau National Statistics Office (TNSO) and Stats NZ. The construct is census affiliation. It does not measure belief, practice, attendance, or registered membership.",
-        bullets: [
-          "Atolls are shaded by the share with a stated religious affiliation, summing every named denomination plus Spiritualism and New Age religions, or by the share in the source <code>No religion</code> category, shown as No religion %.",
-          "Percentages use each atoll's present usual residents (the population present in Tokelau on census night, not the absentee-inclusive usual-resident total). No religion and Not stated stay in the denominator and outside both headline numerators, and the two shares do not add to 100.",
-          "Tokelau is effectively universally Christian: affiliation is near 100 percent in every atoll and wave, and the national no-religion count is 0, 0 and 1 person across 2006, 2011 and 2016. The near-flat affiliation headline is genuine.",
-          "The substantive subnational structure is denominational. Congregational Christian dominates Atafu and Fakaofo, Roman Catholic dominates Nukunonu, and Congregational shares fall on Atafu and Fakaofo across the waves. That composition lives in the source census tables (Table 2.5 and Table 5.8) and the build manifest; the headline affiliation metric does not carry it.",
-          "A change metric reports the percentage-point change in the affiliation share since the previous census (2006 to 2011, 2011 to 2016); because affiliation is near-universal, this change moves very little.",
-          "The 2022 census exists only as licensed microdata with no open religion-by-atoll table, and pre-2006 waves publish no atoll religion table; the series ceiling is 2006 to 2016.",
-          "Open <strong>Show Census Data</strong> (top centre) for the metric and year controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -149,7 +139,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>

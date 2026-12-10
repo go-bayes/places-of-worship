@@ -2,7 +2,7 @@
 <html lang="en" data-onboard-key="pow-ge-onboard-dismissed">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-2XbJglQZHnfTLw9qxd4/S0DonjgKFg4yMVYq190RKY8='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client 'sha256-k3cuBDfb4pFOJoi+n7Mj9IAdonNSLT5t7YBpm9K2BEE=' 'sha256-66JxmC5nLxzcGSs35ZHVYpOn2nainqmTN5K2zWlDLwE=' 'sha256-zcCfuRVqMRQ81xpT98y2Wwb9C3Kli1U9/rKLDVPPfaY='; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://pub-7ea3480b1cda47698311dce4dbab438c.r2.dev; font-src 'self'; connect-src 'self' https://tiles.placemap.org https://api.maptiler.com https://tile.openstreetmap.org https://photon.komoot.io https://nominatim.openstreetmap.org https://api.openstreetmap.org https://pastel-goshawk-398.convex.cloud https://bold-fly-61.convex.cloud https://bold-fly-61.convex.site https://api.workos.com https://*.r2.cloudflarestorage.com https://accounts.google.com/gsi/; worker-src 'self' blob:; frame-src https://accounts.google.com/gsi/ https://www.google.com/maps/embed/; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>try{var k=document.documentElement.getAttribute("data-onboard-key");if(k&&localStorage.getItem(k))document.documentElement.classList.add("onboard-seen")}catch(e){}</script>
   <title>religionmap.org · Georgia</title>
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://tiles.placemap.org" crossorigin>
   <link rel="preload" href="../../shared/map-boot.js?v=20261210a" as="script" fetchpriority="high">
   <link rel="preload" href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.js" as="script" fetchpriority="high">
-  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zg" as="script" fetchpriority="high">
+  <link rel="preload" href="../_shared/region-map.min.js?v=20261214zh" as="script" fetchpriority="high">
   <link href="../../vendor/maplibre-gl@3.6.1/dist/maplibre-gl.css" rel="stylesheet">
   <link href="../../shared/map-shell.min.css?v=20261212d" rel="stylesheet">
   <link href="../../global/styles/maplibre-flat.min.css?v=20261214f" rel="stylesheet">
@@ -153,16 +153,8 @@
       onboarding: {
         title: "Georgia research map",
         intro: "Region census religion for Georgia's twelve regions across three censuses, 2002, 2014 and 2024, from the National Statistics Office of Georgia (Geostat). The construct is census affiliation: each resident's reported religion, asked of the whole enumerated population of all ages. It does not measure belief, practice, attendance, or membership.",
-        bullets: [
-          "Regions are shaded by the share reporting a named religious affiliation, or by the share in the census <code>None</code> category, shown as No religion %. Orthodox affiliation dominates; the sharpest contrasts are Muslim concentration in Adjara, Kvemo Kartli and Kakheti and Armenian Apostolic in Samtskhe-Javakheti.",
-          "Three census waves ship at region level, 2002, 2014 and 2024, as exact counts. The category frames differ across waves and are never merged; no cross-wave change metric is offered, and the comparable spine is the five great-tradition shares (Orthodox, Muslim, Armenian Apostolic, Catholic, Judaism).",
-          "For 2002 the affiliation share is a recorded lower bound, the summed share of the five named religions (Orthodox, Catholic, Armenian-Gregorian, Judaism, Muslim); the 2002 'other religion' residual folds other-religion and no-religion together inseparably; 2002 no religion is therefore null, and no split is invented. For 2014 and 2024, Refusal and Not stated stay in the denominator and in neither share, and the two shares need not sum to 100. The 2014 wave carries verbatim …(≤10) suppression on small affiliation sub-categories; the two headline shares stay exact.",
-          "Territorial scope (render the record): Geostat does not enumerate Abkhazia or the Tskhinvali Region / former South Ossetia. The 2002 Abkhazia figure is a 1,956-person enumerated fraction, flagged as not representative of Abkhazia; 2014 and 2024 exclude the occupied territories. Shida Kartli is enumerated in its Georgian-controlled part only in every wave, against a polygon drawn to the full administrative extent.",
-          "Open <strong>Show Census Data</strong> (top centre) for the metric and year controls."
-        ],
         links: [
-          { label: "About this map", href: "overview.html" },
-          { label: "Global map", href: "../../global/" }
+          { label: "About this map", href: "overview.html" }
         ]
       },
       wordmarkLinks: [
@@ -174,7 +166,7 @@
   </script>
   <script src="../../shared/map-boot.js?v=20261210a"></script>
   <script defer src="../../shared/region-resolve.js?v=20260904a"></script>
-  <script defer src="../_shared/region-map.min.js?v=20261214zg"></script>
+  <script defer src="../_shared/region-map.min.js?v=20261214zh"></script>
   <script defer src="../../shared/datamaps-switcher.js?v=20261214f"></script>
 </body>
 </html>
