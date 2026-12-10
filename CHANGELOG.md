@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 2026-12-11 (ordered system map, stale-doc archive, interface declutter, and legacy code cut)
+
+- **Data lifecycle (`docs/system-map.md`):** Rewrote the public system map around one ordered seven-stage lifecycle (Input, Check and Stage, Review, Accept and Freeze, Store and Reconstruct, Publish, Revise), separating the unified `placeChanges` / `batchReview` path from the transitional legacy task-map portals.
+- **Documentation hygiene (`docs/archive/`):** Archived 67 superseded 2026-04 to 2026-10 plans, completed development briefs, and point-in-time reviews under `docs/archive/`, keeping every live standard, guide, schema, and CI-verified example in place.
+- **Interface declutter:** Moved back-navigation and licence notes into the header of `apps/regions/index.html` and folded the 102 country source essays behind `<details>` disclosures; unified `nav.site-nav` across all four pages under `apps/guides/` and removed the stale "New Zealand" country label from `ra.html` and `pi.html`; removed the duplicate `#wordmark-repo` GitHub link from the global map wordmark; tightened Contribute panel copy; stripped unused onboarding config fields across 103 map pages; documented public map chrome rules in `docs/ui-style-guide.md`. Stamps: `region-map.min.js` and the service worker at `20261214zh`.
+- **Codebase cut:** Retired the unlinked `apps/workbench/` prototype, legacy prototype files under `archive/legacy/` (preserving the two TA JSON inputs referenced by private builders), and three unreferenced July 2026 tile validation JSON reports under `tools/tiles-r2/manifests/` (~23,800 tracked lines removed).
+
 ### 2026-12-10 (a batch moves from the local screen to the preview)
 
 - Batch review. A new internal function, `batchReview:switchToPreview`, moves a batch imported for the local screen to the preview when it has no entry, sign-off or hold and the caller names its import digest; it changes only the batch's review location (unit test in `convex/lib/batchReviewChain.node-test.mjs`, kit test in `integration/batch-review.node-test.mjs`).

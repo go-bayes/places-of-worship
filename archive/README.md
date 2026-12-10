@@ -21,14 +21,6 @@ chain, not dead code.
 - `geoboundaries-vut/`, `osm-vu-pow/` — Vanuatu boundary and OSM
   place-of-worship manifests behind the VU research map.
 
-## Legacy (dead; kept only for the record)
+## Legacy (retired)
 
-`legacy/` holds the pre-2026-02 prototype: the FastAPI stubs, the original
-`frontend/` stylesheet and `src/` apps, one-off extraction scripts, the
-territorial-authority JSON experiments and their test script
-(`legacy/ta-json/`), and two planning notes (`legacy/planning/`). Nothing
-here runs or is referenced by live code or docs. Reorganised 2026-08-25
-(stocktake item from 2026-08-14). The eight legacy HTML pages
-(`legacy/html/` and `legacy/frontend/*.html`) were removed on 2026-10-15:
-the site served them, and they loaded third-party scripts on the portal's
-origin. They remain in the Git history.
+The pre-2026-02 prototype under `legacy/` (FastAPI stubs, original `frontend/` and `src/` apps, one-off extraction scripts, planning notes, and backup TA JSON experiments) was removed from the checkout on 2026-12-11 and remains in Git history. Only `legacy/ta-json/ta_aggregated_data_statsNZ.json` and `legacy/ta-json/ta_complete_census_data.json` remain until private NZ TA scripts are retargeted.

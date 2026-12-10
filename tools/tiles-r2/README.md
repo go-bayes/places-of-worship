@@ -34,7 +34,7 @@ By default a place without a valid `country_code` is routed by its `country` att
 tmux new -d -s places-v2 'caffeinate -is tools/tiles-r2/run_places_v2.sh'
 ```
 
-Nothing in it writes to R2, and the source `places.mbtiles` is opened read-only. The archive is untracked; the manifest and validation report are tracked in `manifests/` (`places-v2-20260722.manifest.json`, `validation-report-places-v2-20260722.{json,md}`), with aggregates only.
+Nothing in it writes to R2, and the source `places.mbtiles` is opened read-only. The archive is untracked; the manifest and validation report are tracked in `manifests/` (`places-v2-20260722.manifest.json`, `validation-report-places-v2-20260722.md`), with aggregates only.
 
 Stages:
 

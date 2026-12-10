@@ -23,7 +23,6 @@ import {
 import { partialDateLower, partialDateUpper } from "./historicalClaims.ts";
 import { importRowDateProblems, NOMINATION_CONFIRMABLE_COLUMNS, validateImportRow } from "./importRow.ts";
 import { dateBounds } from "./agentIntake.ts";
-import { isHistoricalDate as workbenchHistorical, isObservationDate as workbenchObservation } from "../../apps/workbench/src/data/partialDates.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..");
@@ -196,26 +195,6 @@ test("portal: the review page's date helpers (occupancy-review.js)", () => {
   }
 });
 
-test("workbench: the prototype's copy (apps/workbench/src/data/partialDates.ts)", () => {
-  expectEach("workbench isHistoricalDate", rows, workbenchHistorical, (row) => row.historical);
-  expectEach("workbench isObservationDate", rows, workbenchObservation, (row) => row.observation);
-});
-
-test("workbench: the evidence form binds each source date by its purpose", async () => {
-  const { isSourceDate } = await import("../../apps/workbench/src/data/partialDates.ts");
-  for (const row of given) {
-    const early = row.historical && Number(row.value.slice(0, 4)) < 1000;
-    for (const sourceType of ["street_imagery", "aerial_imagery", "field_observation"]) {
-      assert.equal(isSourceDate(sourceType, row.value), row.observation, `${sourceType} ${row.value}`);
-    }
-    assert.equal(isSourceDate("denominational_yearbook", row.value), row.observation || early, `documentary ${row.value}`);
-  }
-  // the form calls it with the source's own type (a .tsx file node does not load)
-  const form = fs.readFileSync(path.join(repoRoot, "apps/workbench/src/screens/EvidenceForm.tsx"), "utf8");
-  assert.match(form, /isSourceDate\(source\.sourceType, source\.sourceDate\)/);
-  assert.doesNotMatch(form, /isHistoricalDate\(source\.sourceDate\)/);
-});
-
 test("json schemas: every partial-date property checks the form only", async () => {
   // the properties bound to the partial-date pattern, found by walking each
   // schema; a new date property must join this list, and every one is run
@@ -294,7 +273,7 @@ test("no copy of the validators keeps a pattern of its own", () => {
   // the patterns this stage replaced; a new copy should call a validator the
   // shared test reaches, or join this test
   const retired = ["PARTIAL_DATE = /", "1\\d{3}|20\\d{2}|2100"];
-  const roots = ["convex", "apps/workbench/src", "apps/regions/nz/js"];
+  const roots = ["convex", "apps/regions/nz/js"];
   const found = [];
   const walk = (dir) => {
     for (const entry of fs.readdirSync(path.join(repoRoot, dir), { withFileTypes: true })) {

@@ -14,8 +14,6 @@
   Cache-Control: public, max-age=600, stale-while-revalidate=86400
 /apps/shared/*
   Cache-Control: public, max-age=600, stale-while-revalidate=86400
-/apps/workbench/*
-  Cache-Control: public, max-age=600, stale-while-revalidate=86400
 /schemas/*
   Cache-Control: public, max-age=600, stale-while-revalidate=86400
 # versioned vendor directory: library versions are in the path

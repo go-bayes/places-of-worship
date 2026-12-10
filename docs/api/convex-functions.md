@@ -168,11 +168,10 @@ Server side of `evidence-version.v1` (`docs/development/evidence-versions.md`). 
 ## `batchImport.ts`
 
 Convex mirror of the curator batch import
-(`docs/portal-batch-import-and-corrections.md`). Rows are parsed client-side
-and re-validated server-side with the same rules as
-`apps/workbench/src/data/batchImport.ts`; rule changes must land in both
-places. Curator-imported rows arrive as drafts, never auto-submitted, so the
-review gates are untouched. The admin-key occupancy ingest (PR-D) is the
+(`docs/portal-batch-import-and-corrections.md`). Rows are validated
+server-side by `convex/lib/importRow.ts`. Curator-imported rows arrive as
+drafts, never auto-submitted, so the review gates are untouched. The
+admin-key occupancy ingest (PR-D) is the
 exception by design: the admin running it under a named service or admin user
 is the deliberate human act, and its places land submitted for review.
 

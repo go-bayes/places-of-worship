@@ -266,9 +266,7 @@ export function stamp(html, page) {
     : `${bare.slice(0, at)}${meta}${bare.slice(at)}`;
 }
 
-// the workbench page is a vite development entry: vite serves it with inline
-// hot-reload scripts, and in production its module 404s and nothing runs
-const SKIP = new Set(["apps/workbench/index.html"]);
+const SKIP = new Set();
 
 function servedPages() {
   const out = execFileSync("git", ["ls-files", "-z", "*.html"], { cwd: ROOT, encoding: "utf8" });
