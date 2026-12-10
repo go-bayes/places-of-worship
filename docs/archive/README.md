@@ -2,8 +2,11 @@
 
 Superseded or completed documents kept for the historical record. Nothing here describes the current system.
 
-- `architecture.md`, `runbook.md`, `deployment-strategy.md`: pre-2026-07 architecture and operations notes. They document the retired `placesmap.org` domain and the retired GCP-VM tile stack; the site is now `religionmap.org` and tiles serve from Cloudflare R2 (`tools/tiles-r2/`).
-- `api-specification.md`, `schema-integration.md`: the 2025-08 Parquet + FastAPI two-layer design. The FastAPI prototype (`api/`) was removed on 2026-08-14; the Convex task layer (`convex/`) is the live backend.
-- `global-extractor-audit.md`, `nz-data-cleanup-audit.md`, `nz-manual-review-queue.{md,csv}`, `review_queues/`: completed one-shot audits and their review queues.
+For the current architecture and ordered data lifecycle, start at [`docs/system-map.md`](../system-map.md).
 
-For the current architecture, start at `docs/system-map.md`.
+## Contents
+
+- **Early architecture and operations (archived 2026-08):** `architecture.md`, `runbook.md`, `deployment-strategy.md` (retired `placesmap.org` and GCP-VM tile stack); `api-specification.md`, `schema-integration.md` (retired FastAPI prototype); `global-extractor-audit.md`, `nz-data-cleanup-audit.md`, `nz-manual-review-queue.{md,csv}`, `review_queues/`.
+- **Superseded 2026-04 to 2026-10 plans (archived 2026-12-11):** `community-ingestion-api-plan.md`, `country-backend-scheme.md`, `data-pipeline-architecture.md`, `master-verification-workflow-plan.md`, `portal-auth-security-plan.md`, `portal-claude-batch-review.md`, `portal-data-entry-plan.md`, `portal-database-storage-plan.md`, `portal-entry-ui-plan.md`, `portal-free-contribution-design.md`, `portal-location-and-occupancy-plan.md`, `portal-media-and-provider-evaluation-plan.md`, `portal-ra-feedback-and-training.md`, `portal-ra-issues-and-pin-drops.md`, `portal-submission-review-plan.md`, `portal-temporal-redesign-plan.md`, `ui-review-feedback-backlog.md`.
+- **Completed or superseded development briefs (`development/`, archived 2026-12-11):** 37 dated design briefs, audits, completed porting plans, and the archived `ra-cli-tutorial.md` (diagrams under `assets/ra-cli-tutorial/`).
+- **Point-in-time visual reviews (`reviews/2026-09-04/`, archived 2026-12-11):** September 2026 UI review page and annotated screenshots.

@@ -1,6 +1,6 @@
 # Using the census-religion data
 
-This tutorial shows a researcher how to load, interpret, and responsibly reuse the census-religion data products. It complements the [FAQ](../FAQ.md), which explains the project's workflow, and [Religious change in the census-religion corpus](religious-change-highlights.md), which describes what the products document. The older [RA CSV validation tutorial](development/ra-cli-tutorial.md) covers the evidence-entry workflow and is archived; nothing here depends on it.
+This tutorial shows a researcher how to load, interpret, and responsibly reuse the census-religion data products. It complements the [FAQ](../FAQ.md), which explains the project's workflow, and [Religious change in the census-religion corpus](religious-change-highlights.md), which describes what the products document. The older [RA CSV validation tutorial](archive/development/ra-cli-tutorial.md) covers the evidence-entry workflow and is archived; nothing here depends on it.
 
 ## Where the data live
 

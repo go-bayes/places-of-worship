@@ -4,7 +4,7 @@ The first ingestion milestone is a local command-line tool named `pow`. It is
 intended to validate research-assistant evidence batches and staged revision
 events before any portal or backend writes exist.
 
-For the archived research-assistant walkthrough, see `ra-cli-tutorial.md`.
+For the archived research-assistant walkthrough, see `../archive/development/ra-cli-tutorial.md`.
 For the staged CSV to draft event mapping, see `ra-propose-mapping.md`.
 
 ## Current commands

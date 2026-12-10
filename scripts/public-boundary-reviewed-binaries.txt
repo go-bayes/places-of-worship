@@ -23,9 +23,9 @@ dfb754d4743e701e08b4b45c04d3e3f0eb06c995 apps/labs/shared/fonts/source-serif-4-l
 9fd2979532a19a15b824ce763c76e04a8dafadfb apps/vendor/leaflet@1.9.4/dist/images/marker-shadow.png
 8a725fdf7371b4f8c004c7172943a848e2f0c823 archive/statsnz-territorial-authority-2025-SHP/territorial-authority-2025-ISO.pdf
 9db26b83b73cc2c3acb2e9c9ca07214a4b802c98 data/nz_places_optimized.geojson
-ec62dd59ce6e04f0c00ffed0407ea1cf7c287a20 docs/reviews/2026-09-04/img/fiji-page-contribute-panel.jpg
-b571c982f1cd7b36072b96847fb34a14eb2d12ce docs/reviews/2026-09-04/img/fiji-portal-signed-out.jpg
-96d02b24bbeab67aa5f3adf5b09d9458894825bb docs/reviews/2026-09-04/img/fiji-sign-in-names-place.jpg
-d0f998e4c18dcf126afaf2692980d64093ba524e docs/reviews/2026-09-04/img/nz-popup-revise-crop.jpg
-938c6938d65b2dcfaed01901ba30bfb0ec12d5ba docs/reviews/2026-09-04/img/portal-add-place-options.jpg
-1286ad6517bd353f95e9947fb6e2ee31c095fa08 docs/reviews/2026-09-04/img/portal-periods.jpg
+ec62dd59ce6e04f0c00ffed0407ea1cf7c287a20 docs/archive/reviews/2026-09-04/img/fiji-page-contribute-panel.jpg
+b571c982f1cd7b36072b96847fb34a14eb2d12ce docs/archive/reviews/2026-09-04/img/fiji-portal-signed-out.jpg
+96d02b24bbeab67aa5f3adf5b09d9458894825bb docs/archive/reviews/2026-09-04/img/fiji-sign-in-names-place.jpg
+d0f998e4c18dcf126afaf2692980d64093ba524e docs/archive/reviews/2026-09-04/img/nz-popup-revise-crop.jpg
+938c6938d65b2dcfaed01901ba30bfb0ec12d5ba docs/archive/reviews/2026-09-04/img/portal-add-place-options.jpg
+1286ad6517bd353f95e9947fb6e2ee31c095fa08 docs/archive/reviews/2026-09-04/img/portal-periods.jpg
